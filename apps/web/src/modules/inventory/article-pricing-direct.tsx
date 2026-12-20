@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { GovernedPriceActions } from "@/components/erp/sales-price-review";
 import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
 import { Alert, Badge, Button, Input, Loading } from "@/components/ui/primitives";
@@ -16,6 +16,8 @@ import {
   type SalesPriceRuleInput,
   type SalesPriceRuleRevision,
 } from "../../../../../packages/schemas/src/sales-pricing";
+import type { ArticlePriceTaxPreview } from "../../../../../packages/schemas/src/sales-article-prices";
+import { ArticlePriceTaxControls } from "./article-price-tax-preview";
 import type { ArticleDetail, InventoryUnit } from "./api";
 import {
   articleSaleUnits,
@@ -46,6 +48,12 @@ type FixedSlot = {
 };
 type PriceTarget = { kind: DirectKind; listId?: string; groupId?: string };
 type AmountPreview = { net: string; gross: string | null; taxBasisPoints: number | null };
+type TaxInput = {
+  taxMode: ArticlePriceTaxPreview["mode"];
+  taxCountryCode?: string;
+  taxOn?: string;
+  manualTaxBasisPoints?: number;
+};
 type SalesPriceDraft = { basis: "net" | "gross"; text: string; versionKey: string; requestId: string; tax: number | null };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -158,14 +166,14 @@ function ResolvedPriceDetails({ quote, source, currency, locale, L }: {
 
 function DirectPriceForm({
   articleId, projectId, locale, unit, unitName, currency, on, target, slot, title,
-  netLabel, grossLabel, quote, source, taxBasis, manualTax, onTaxChanged, setup, precise,
+  netLabel, grossLabel, quote, source, effectiveTax, taxInput, setup, precise, previewFixedGross = false,
   refreshPending, capabilities, onDraftChange, onPublished, onConflict,
 }: {
   articleId: string; projectId: string; locale: Locale; unit: string; unitName: string;
   currency: PricingContext["currency"]; on: string; target: PriceTarget; slot: FixedSlot;
   title: string; netLabel: string; grossLabel?: string; quote?: PricingQuote; source?: PriceSource;
-  taxBasis: number | null; manualTax?: number; onTaxChanged?: (tax?: number) => void; setup?: "missing" | "inactive";
-  precise: boolean; refreshPending: boolean; capabilities: PricingCapabilities;
+  effectiveTax: number | null; taxInput: TaxInput; setup?: "missing" | "inactive";
+  precise: boolean; refreshPending: boolean; capabilities: PricingCapabilities; previewFixedGross?: boolean;
   onDraftChange: (draft: DraftState) => void; onPublished: () => void; onConflict: () => void;
 }) {
   const L: PricingLocale = (de, en) => locale === "de" ? de : en;
@@ -178,7 +186,6 @@ function DirectPriceForm({
   const [input, setInput] = useState<SalesPriceDraft>();
   const [amount, setAmount] = useState<{ key: string; value: AmountPreview }>();
   const [grossFocused, setGrossFocused] = useState(false);
-  const [taxEdit, setTaxEdit] = useState<{ text: string; context?: number }>();
   const [listConfirmation, setListConfirmation] = useState(false);
   const [setupListId, setSetupListId] = useState<string>();
   const [reviewed, setReviewed] = useState<{ rule: SalesPriceRuleInput; amountKey: string }>();
@@ -187,11 +194,6 @@ function DirectPriceForm({
   const inFlight = useRef(false);
   const dirtyRef = useRef(false);
   const [error, setError] = useState("");
-  const displayedTax = taxEdit && taxEdit.context === manualTax ? taxEdit.text
-    : manualTax === undefined ? "" : formatPriceQuantity(String(manualTax / 100), locale);
-  const parsedTax = parsePricingTax(displayedTax);
-  const tax = parsedTax ?? undefined;
-  const effectiveTax = taxBasis ?? tax ?? null;
   const hasTax = effectiveTax !== null;
   const setupRequired = setup && !setupListId && !target.listId;
   const reactivating = setup === "inactive";
@@ -203,7 +205,7 @@ function DirectPriceForm({
   const parsed = salesPositiveDecimal.safeParse(inputAmount(entered));
   const normalized = parsed.success ? parsed.data : null;
   const amountBasis = input?.basis ?? "net";
-  const amountKey = JSON.stringify([currency, amountBasis, normalized, effectiveTax]);
+  const amountKey = JSON.stringify([currency, amountBasis, normalized, effectiveTax, taxInput]);
   const converted = amount?.key === amountKey ? amount.value : undefined;
   const net = amountBasis === "gross" ? converted?.net ?? "" : entered;
   const ruleGross = current && source === "individual" && quote?.status === "resolved" &&
@@ -213,23 +215,22 @@ function DirectPriceForm({
   const awaitingPublication = capabilities.approve && capabilities.prepare && !unavailable && !stale && validReview;
   const canPublish = awaitingPublication && !busy && !refreshPending;
 
-  const isStandard = Boolean(onTaxChanged);
   useEffect(() => {
-    if (!grossLabel || !hasTax || !normalized || (!input && !grossFocused && !isStandard)) return;
+    if (refreshPending || !grossLabel || !hasTax || !normalized || (!input && !grossFocused && !previewFixedGross)) return;
     if (!input && ruleGross !== null) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       api<AmountPreview>(articleEndpoint + "/amount-preview", {
         method: "POST",
-        body: JSON.stringify({ currency, basis: amountBasis, amount: normalized, manualTaxBasisPoints: tax }),
+        body: JSON.stringify({ currency, basis: amountBasis, amount: normalized, ...taxInput }),
         signal: controller.signal,
       }).then(
-        (value) => { if (!controller.signal.aborted) setAmount({ key: amountKey, value }); },
+        (value) => { if (!controller.signal.aborted && value.taxBasisPoints === effectiveTax) setAmount({ key: amountKey, value }); },
         () => { /* An explicit review retries or reports the error. */ },
       );
     }, 180);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [amountBasis, amountKey, articleEndpoint, currency, grossFocused, grossLabel, hasTax, input, normalized, isStandard, ruleGross, tax]);
+  }, [amountBasis, amountKey, articleEndpoint, currency, grossFocused, grossLabel, hasTax, input, normalized, previewFixedGross, effectiveTax, refreshPending, ruleGross, taxInput]);
 
   function reportPending(pending: boolean) {
     inFlight.current = pending;
@@ -271,6 +272,9 @@ function DirectPriceForm({
       setReviewed(undefined);
       setError(L("Der Preis wurde zwischenzeitlich geändert.", "The price changed while you were editing."));
       onConflict();
+    } else if (reason instanceof ApiError && reason.code === "SALES_PRICE_TAX_RATE_REQUIRED") {
+      setError(L("Für diesen Bruttopreis fehlt ein gültiger Steuersatz. Prüfe Steuerland und Stichtag.", "This gross price needs a valid VAT rate. Review the tax country and date."));
+      onConflict();
     } else if (reason instanceof ApiError && reason.code === "SALES_STANDARD_PRICE_LIST_INACTIVE") {
       setListConfirmation(false);
       setError(L("Der Status der Standardpreisliste hat sich geändert. Prüfe die aktualisierte Einrichtung.", "The default price list status changed. Review the updated setup."));
@@ -302,8 +306,8 @@ function DirectPriceForm({
     setReviewed(undefined);
     setGoverned(false);
     try {
-      const checked = converted ?? await post<AmountPreview>(articleEndpoint + "/amount-preview", {
-        currency, basis: input.basis, amount: normalized, manualTaxBasisPoints: tax,
+      const checked = await post<AmountPreview>(articleEndpoint + "/amount-preview", {
+        currency, basis: input.basis, amount: normalized, ...taxInput,
       });
       if (input.basis === "gross" && checked.taxBasisPoints !== effectiveTax) {
         setError(L("Der Steuersatz wurde geändert. Prüfe den Preis erneut.", "The VAT rate changed. Review the price again."));
@@ -404,23 +408,7 @@ function DirectPriceForm({
               onChange={(event) => edit("gross", event.target.value)} />
           </Field>
         )}
-        {onTaxChanged && taxBasis === null && (
-          <Field name={L("Steuersatz (%)", "VAT rate (%)")}>
-            <Input inputMode="decimal" maxLength={6} readOnly={busy || !capabilities.prepare}
-              aria-invalid={parsedTax === null} value={displayedTax}
-              onChange={(event) => {
-                const text = event.target.value;
-                const basisPoints = parsePricingTax(text);
-                setTaxEdit({ text, context: basisPoints === null ? manualTax : basisPoints });
-                if (basisPoints !== null) onTaxChanged(basisPoints);
-                setReviewed(undefined);
-                setGoverned(false);
-                setError("");
-              }} />
-          </Field>
-        )}
       </div>
-      {onTaxChanged && taxBasis !== null && <small>{L("Artikelsteuersatz", "Article VAT rate")} · {formatPriceQuantity(String(taxBasis / 100), locale)} %</small>}
       {input?.basis === "gross" && converted?.gross && normalized && decimalToMicros(converted.gross) !== decimalToMicros(normalized) && (
         <small>{L("Bruttopreis nach Währungsrundung", "Gross price after currency rounding")} · {formatPrice(converted.gross, currency, locale, true)}</small>
       )}
@@ -503,13 +491,27 @@ export function ArticleDirectSalesPrices({
   const [precise, setPrecise] = useState(false);
   const [retry, setRetry] = useState(0);
   const [notice, setNotice] = useState(false);
+  const [taxMode, setTaxMode] = useState<TaxInput["taxMode"]>("automatic");
+  const [taxCountryCode, setTaxCountryCode] = useState<string>();
+  const [taxOn, setTaxOn] = useState<string>();
+  const [manualTaxText, setManualTaxText] = useState("");
+  const manualTax = parsePricingTax(manualTaxText);
+  const invalidManual = taxMode === "manual" && manualTax === null;
+  const taxInput = useMemo<TaxInput>(() => ({
+    taxMode, taxCountryCode, taxOn,
+    ...(taxMode === "manual" && manualTax != null && { manualTaxBasisPoints: manualTax }),
+  }), [taxMode, taxCountryCode, taxOn, manualTax]);
+  const taxKey = JSON.stringify(taxInput);
   const search = new URLSearchParams({ page: String(page) });
   if (currencyOverride) search.set("currency", currencyOverride);
-  if (context.manualTaxBasisPoints !== undefined) search.set("manualTaxBasisPoints", String(context.manualTaxBasisPoints));
+  search.set("taxMode", taxInput.taxMode);
+  if (taxInput.taxCountryCode) search.set("taxCountryCode", taxInput.taxCountryCode);
+  if (taxInput.taxOn) search.set("taxOn", taxInput.taxOn);
+  if (taxInput.manualTaxBasisPoints !== undefined) search.set("manualTaxBasisPoints", String(taxInput.manualTaxBasisPoints));
   const path = base + "/articles/" + article.id + "/overview?" + search;
   const scopeKey = [base, article.id, currencyOverride, page].join("/");
   const requested = [path, revision, retry].join("\n");
-  const [response, setResponse] = useState<{ key: string; data: DirectPriceData }>();
+  const [response, setResponse] = useState<{ key: string; taxKey: string; data: DirectPriceData }>();
   const [settled, setSettled] = useState<{ key: string; error?: Error }>();
   const [pinned, setPinned] = useState<Record<string, DisplayPrice>>({});
   const drafts = useRef(new Map<string, DraftState>());
@@ -520,7 +522,7 @@ export function ArticleDirectSalesPrices({
     loadDirectPrices(path, base, article.id, capabilities.conditions, controller.signal).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setResponse({ key: scopeKey, data });
+        setResponse({ key: scopeKey, taxKey, data });
         setSettled({ key: requested });
       },
       (reason: unknown) => {
@@ -529,7 +531,7 @@ export function ArticleDirectSalesPrices({
       },
     );
     return () => controller.abort();
-  }, [article.id, base, capabilities.conditions, capabilities.sales, path, requested, scopeKey]);
+  }, [article.id, base, capabilities.conditions, capabilities.sales, path, requested, scopeKey, taxKey]);
 
   function updateDraft(row: DisplayPrice, state: DraftState) {
     if (state.dirty || state.saving) drafts.current.set(row.key, state);
@@ -556,18 +558,17 @@ export function ArticleDirectSalesPrices({
   const currency = overview?.currency ?? currencyOverride ?? context.currency;
   const unit = overview ? overview.unit : articleSaleUnits(article)[0];
   const unitName = unit ? formatPriceUnit(unit, locale, units?.find(({ code }) => code === unit)) : "";
-  const requestedTax = overview?.configuredTaxBasisPoints ?? context.manualTaxBasisPoints ?? null;
-  const updatingTax = Boolean(overview && requestedTax !== overview.taxBasisPoints);
+  const updatingTax = Boolean(overview && taxKey !== response?.taxKey);
+  const effectiveTax = updatingTax || invalidManual ? null : overview?.taxBasisPoints ?? null;
   function freshQuote(quote: PricingQuote | undefined) {
-    return updatingTax && quote?.status === "resolved" ? { ...quote, unitGross: null } : quote;
+    return (updatingTax || invalidManual) && quote?.status === "resolved" ? { ...quote, unitGross: null } : quote;
   }
   const on = overview?.on ?? today();
   const canEdit = article.master.lifecycle !== "archived";
   const shared = {
     articleId: article.id, projectId, locale, unit: unit ?? "", unitName, currency, on, precise,
-    taxBasis: overview?.configuredTaxBasisPoints ?? null,
-    manualTax: context.manualTaxBasisPoints,
-    refreshPending: loading || Boolean(error),
+    effectiveTax, taxInput,
+    refreshPending: loading || Boolean(error) || invalidManual,
     capabilities: canEdit ? capabilities : { ...capabilities, prepare: false, approve: false },
     onConflict: () => setRetry((value) => value + 1),
     onPublished: () => {
@@ -616,7 +617,7 @@ export function ArticleDirectSalesPrices({
       {showSummary && overview && <ArticlePricingSummary {...{ projectId, locale, canReadPurchase, revision }}
         articleId={article.id} sales calculation={capabilities.calculation} quote={standard.quote}
         updatingTax={updatingTax} unitName={unitName}
-        context={{ on, currency, quantity: "1", unit: unit ?? undefined, manualTaxBasisPoints: overview.taxBasisPoints ?? undefined }} />}
+        context={{ on, currency, quantity: "1", unit: unit ?? undefined, manualTaxBasisPoints: effectiveTax ?? undefined }} />}
       {notice && <Alert kind="success">{L("Die Preisrevision ist freigegeben.", "The price revision is published.")}</Alert>}
       <div className={styles.rowHeader}>
         <h3>{L("Verkaufspreise", "Sales prices")}</h3>
@@ -634,6 +635,29 @@ export function ArticleDirectSalesPrices({
           {L("Mehr Nachkommastellen", "More decimal places")}
         </Button>
       </div>
+      <ArticlePriceTaxControls
+        locale={locale} mode={taxMode} countryCode={taxCountryCode ?? overview?.taxPreview?.countryCode ?? ""}
+        on={taxOn ?? overview?.taxPreview?.on ?? today()} manualText={manualTaxText}
+        invalidManual={invalidManual} status={updatingTax ? undefined : overview?.taxPreview?.status} basisPoints={effectiveTax}
+        updating={loading && !error} disabled={[...drafts.current.values()].some(({ saving }) => saving)}
+        onMode={(mode) => {
+          setTaxMode(mode);
+          if (mode === "manual") {
+            const fallback = overview?.configuredTaxBasisPoints;
+            if (manualTaxText === "" && fallback != null) {
+              setManualTaxText(formatPriceQuantity(String(fallback / 100), locale));
+              onPreviewTaxChange?.(fallback);
+            } else onPreviewTaxChange?.(manualTax ?? undefined);
+          } else onPreviewTaxChange?.(undefined);
+        }}
+        onCountry={(country) => setTaxCountryCode(country || undefined)}
+        onDate={(date) => setTaxOn(date || undefined)}
+        onManualText={(text) => {
+          setManualTaxText(text);
+          const rate = parsePricingTax(text);
+          if (rate !== null) onPreviewTaxChange?.(rate);
+        }}
+      />
       {loading && !data && <Loading label={L("Verkaufspreise werden geladen …", "Loading selling prices…")} />}
       {error && <InventoryRequestError {...{ error, locale }} retry={shared.onConflict} />}
       {data && overview && (
@@ -651,8 +675,7 @@ export function ArticleDirectSalesPrices({
               <DirectPriceForm {...shared} key={scopeKey + ":standard"} target={standardTarget} title={standard.name}
                 netLabel={L("Standard-VK netto", "Standard selling price (net)")}
                 grossLabel={L("Standard-VK brutto", "Standard selling price (gross)")}
-                setup={setup} quote={standard.quote} source={standard.source}
-                onTaxChanged={onPreviewTaxChange}
+                setup={setup} previewFixedGross quote={standard.quote} source={standard.source}
                 slot={standardChanged || standardUnavailable ? { unavailable: "listChanged" } : standardSlot}
                 onDraftChange={(state) => updateDraft(standard, state)} />
             )}

@@ -5,6 +5,7 @@ import { readOfferPriceEvidence, saveOfferPriceEvidence } from "./offer-prices.t
 import { pinOrderDraftPrices } from "./order-draft-prices.ts";
 import { readOrderDraft } from "./order-drafts.ts";
 import { queueSalesDeliveryFollowup } from "./delivery-followup.ts";
+import { verifyInvoiceTaxJurisdiction } from "./invoice-tax-jurisdiction.ts";
 import { assertNoLegacyInvoiceAdvance } from "./invoice-advances.ts";
 import { assertOrderAdvanceDelivery, createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import { assertOrderProcessContent, baselineDraftProcess } from "./order-process-policy.ts";
@@ -2243,6 +2244,20 @@ export async function issueDelivery(
   const original = offerSnapshot.parse(source.snapshot);
   if (original.taxContext)
     throw new DomainError("SALES_MANAGED_TAX_INVOICE_DRAFT_REQUIRED", 409);
+  await verifyInvoiceTaxJurisdiction(tx, s, [{
+    id: delivery.id,
+    destination: saleDestination.safeParse(delivery.destination).data ?? original.destination,
+    shippingCountry: original.documentAddresses?.shipping?.countryCode,
+    recipientCountry: original.recipient.country,
+    shippingPostalCode: original.documentAddresses?.shipping?.postalCode,
+    businessType: original.businessType,
+    directFulfillment: delivery.directFulfillment,
+  }], {
+    businessType: original.businessType,
+    recipientCountry: original.recipient.country,
+    immediateSale: false,
+    rawIssuer: issuer.snapshot,
+  });
   const term = original.paymentConditions?.term;
   const dueDate =
     i.dueDate ??

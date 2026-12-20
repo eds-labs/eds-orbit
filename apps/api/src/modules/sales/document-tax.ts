@@ -12,7 +12,10 @@ import {
   salesPricingArticles,
   type PricingArticle,
 } from "../inventory/contract.ts";
-import { previewExemptSalesTax } from "./cross-border-tax.ts";
+import {
+  assertManagedTaxJurisdiction,
+  previewExemptSalesTax,
+} from "./cross-border-tax.ts";
 import { offerCustomerPartnerId } from "./offer-customer.ts";
 
 type Destination = { country: string; kind: "delivery" | "pickup" | "service" };
@@ -76,6 +79,15 @@ export async function resolveDocumentTaxes<Line extends TaxLine>(
       },
     }));
   }
+
+  if (taxContext.dispatchCountry && destination)
+    assertManagedTaxJurisdiction({
+      origin: taxContext.dispatchCountry,
+      destination: destination.country,
+      taxCountry: taxContext.countryCode,
+      kind: destination.kind,
+      businessType,
+    });
 
   const catalogReferences = references.filter(
     (reference) => reference !== null,

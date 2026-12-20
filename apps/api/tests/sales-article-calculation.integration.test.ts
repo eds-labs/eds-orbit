@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
+import { previewArticlePriceAmount, readArticlePriceOverview } from "../src/modules/sales/article-price-overview.ts";
+import { saveCompanyData } from "../src/platform/management/company-data.ts";
+import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
 import {
   articleCalculationView,
   type ArticleCalculationInput,
@@ -573,6 +576,99 @@ describe.skipIf(
     expect(archived.items[0]?.prices).toMatchObject({ saleNet: "100.00", selectedListNet: null });
     const foreign = await success<Page>(call("GET", prices, undefined, "owner", sibling));
     expect(foreign.items).toEqual([]);
+  });
+
+  it("uses the company country and the dated country rate for article prices and gross conversion", async () => {
+    await scoped(workspaceId, projectId, (tx) => saveCompanyData(
+      tx,
+      { workspaceId, projectId, userId: accounts.get("owner")!.id, role: "owner" },
+      { version: 0, profile: { ...emptyCompanyProfile, address: { ...emptyCompanyProfile.address, country: "DE" } } },
+    ));
+    const taxClass = await success<{ id: string; version: number }>(
+      call("POST", "/inventory/tax-classes", {
+        code: "PR079-COUNTRY-VAT", name: "Synthetic dated rate", pricePreviewTaxBasisPoints: 1750,
+      }),
+    );
+    let version = taxClass.version;
+    for (const [countryCode, basisPoints, effectiveFrom] of [
+      ["DE", 1600, "2024-01-01"], ["DE", 1900, "2025-01-01"], ["AT", 2000, "2025-01-01"],
+    ] as const) {
+      const rate = await success<{ version: number }>(call(
+        "POST", `/inventory/tax-classes/${taxClass.id}/rates`,
+        { version, countryCode, basisPoints, effectiveFrom },
+      ));
+      version = rate.version;
+    }
+    const { id } = await article({ taxClassId: taxClass.id });
+    await fixed(id, "100");
+    const path = `/sales/pricing/articles/${id}`;
+    const overview = (params: string) => success(call("GET", `${path}/overview?currency=EUR&${params}`));
+    expect(await overview("taxMode=automatic&taxOn=2026-12-20")).toMatchObject({
+      configuredTaxBasisPoints: 1750,
+      taxBasisPoints: 1900,
+      taxPreview: { mode: "automatic", status: "resolved", defaultCountryCode: "DE", countryCode: "DE", on: "2026-12-20" },
+      standard: { unitNet: "100.00", unitGross: "119.00" },
+    });
+    expect(await overview("taxMode=automatic&taxOn=2024-12-31&taxCountryCode=DE")).toMatchObject({
+      taxBasisPoints: 1600,
+      standard: { unitNet: "100.00", unitGross: "116.00" },
+    });
+    expect(await overview("taxMode=automatic&taxCountryCode=AT")).toMatchObject({
+      taxBasisPoints: 2000,
+      standard: { unitNet: "100.00", unitGross: "120.00" },
+    });
+    expect(await overview("taxMode=automatic&taxCountryCode=CH&manualTaxBasisPoints=1900")).toMatchObject({
+      taxBasisPoints: null,
+      taxPreview: { status: "missing_rate", countryCode: "CH" },
+      standard: { unitNet: "100.00", unitGross: null },
+    });
+    expect(await overview("taxMode=manual&taxCountryCode=CH&manualTaxBasisPoints=810")).toMatchObject({
+      taxBasisPoints: 810,
+      taxPreview: { status: "manual", countryCode: "CH" },
+      standard: { unitNet: "100.00", unitGross: "108.10" },
+    });
+    const amount = (country: string) => call("POST", path + "/amount-preview", {
+      currency: "EUR", basis: "gross", amount: "120.00",
+      taxMode: "automatic", taxCountryCode: country, taxOn: "2026-12-20",
+    });
+    expect(await success(amount("AT"))).toMatchObject({
+      net: "100.000000", gross: "120.00", taxBasisPoints: 2000,
+    });
+    expect((await amount("CH")).json()).toMatchObject({
+      error: { code: "SALES_PRICE_TAX_RATE_REQUIRED" },
+    });
+    expect((await call("GET", path + "/overview?taxMode=automatic", undefined, "owner", sibling)).statusCode)
+      .toBe(404);
+
+    await authDb.project.update({ where: { id: projectId }, data: { timezone: "Europe/Berlin" } });
+    const beforeUtcMidnight = new Date();
+    beforeUtcMidnight.setUTCHours(23, 30, 0, 0);
+    const projectTomorrow = new Date(beforeUtcMidnight.getTime() + 3_600_000).toISOString().slice(0, 10);
+    await success(call("POST", `/inventory/tax-classes/${taxClass.id}/rates`, {
+      version, countryCode: "DE", basisPoints: 2100, effectiveFrom: projectTomorrow,
+    }));
+    const ownerScope = { workspaceId, projectId, userId: accounts.get("owner")!.id, role: "owner" as const };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(beforeUtcMidnight);
+      const datedOverview = await scoped(workspaceId, projectId, (tx) =>
+        readArticlePriceOverview(tx, ownerScope, id, { currency: "EUR", page: 1, taxMode: "automatic" }),
+      );
+      expect(datedOverview).toMatchObject({
+        on: beforeUtcMidnight.toISOString().slice(0, 10),
+        taxBasisPoints: 2100,
+        taxPreview: { on: projectTomorrow },
+      });
+      const datedAmount = await scoped(workspaceId, projectId, (tx) =>
+        previewArticlePriceAmount(tx, ownerScope, id, {
+          currency: "EUR", basis: "gross", amount: "121.00", taxMode: "automatic",
+        }),
+      );
+      expect(datedAmount).toMatchObject({ net: "100.000000", taxBasisPoints: 2100 });
+    } finally {
+      vi.useRealTimers();
+    }
+
   });
 
   it("keeps article sales and purchase projections behind their module roles", async () => {

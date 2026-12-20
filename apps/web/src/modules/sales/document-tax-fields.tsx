@@ -42,6 +42,41 @@ export function taxDocumentMessage(code: string, L: Localize) {
         "Für den Kunden fehlt eine verwendbare USt-IdNr. eines anderen Mitgliedstaats.",
         "The customer needs a VAT ID from another member state.",
       );
+    case "SALES_TAX_JURISDICTION_MISMATCH":
+      return L(
+        "Das Steuerland muss bei Inlandsgeschäften dem Land der Lieferung entsprechen.",
+        "Use the delivery country for an ordinary domestic supply.",
+      );
+    case "SALES_TAX_REVERSE_CHARGE_UNSUPPORTED":
+      return L(
+        "Prüfe die Steuerschuldnerschaft für diese grenzüberschreitende B2B-Dienstleistung. Orbit berechnet dafür keinen automatischen Steuersatz.",
+        "Review reverse charge for this cross-border B2B service. Orbit cannot determine its VAT automatically.",
+      );
+    case "SALES_TAX_OSS_REVIEW_REQUIRED":
+      return L(
+        "Prüfe die Besteuerung dieses grenzüberschreitenden B2C-Geschäfts einschließlich möglicher OSS-Pflichten.",
+        "Review VAT on this cross-border consumer sale, including any OSS obligations.",
+      );
+    case "SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED":
+      return L(
+        "Für diesen grenzüberschreitenden Umsatz ist eine fachliche Prüfung erforderlich.",
+        "This cross-border transaction needs a tax review.",
+      );
+    case "SALES_TAX_DIRECT_FULFILLMENT_REVIEW_REQUIRED":
+      return L(
+        "Direktlieferungen durch Lieferanten erfordern eine fachliche Steuerprüfung.",
+        "Supplier-direct shipments require a tax review.",
+      );
+    case "SALES_CROSS_BORDER_NOT_ENABLED":
+      return L(
+        "Steuerbefreiungen sind für dieses Projekt noch nicht aktiviert.",
+        "VAT exemptions are unavailable for this project.",
+      );
+    case "SALES_CROSS_BORDER_TAX_CONTEXT_INVALID":
+      return L(
+        "Prüfe Versandland, Lieferland und Geschäftstyp für den gewählten Steuerfall.",
+        "Check the dispatch country, delivery country and business type for this tax treatment.",
+      );
     case "SALES_TAX_EXEMPT_GOODS_REQUIRED":
       return L(
         "Dieser Steuerfall lässt sich nur für Warenpositionen verwenden.",
@@ -248,24 +283,26 @@ export function DocumentTaxFields({
               />
             </label>
           </div>
-          {treatment !== "taxable" && (
+          {(treatment !== "taxable" ||
+            (allowExemptions && destination?.kind === "delivery")) && (
             <label htmlFor={id + "-dispatch"}>
-              <input
+              {L("Versandland", "Dispatch country")}
+              <select
                 id={id + "-dispatch"}
-                type="checkbox"
-                checked={value.dispatchCountry === "DE"}
+                value={value.dispatchCountry ?? ""}
                 onChange={(event) =>
                   patchTax({
-                    dispatchCountry: event.currentTarget.checked
-                      ? "DE"
-                      : undefined,
+                    dispatchCountry: event.currentTarget.value || undefined,
                   })
                 }
-              />
-              {L(
-                "Warenversand aus Deutschland bestätigen",
-                "Confirm dispatch from Germany",
-              )}
+              >
+                <option value="">{L("Land wählen", "Choose country")}</option>
+                {countries.map(({ code, name }) => (
+                  <option key={code} value={code}>
+                    {name} ({code})
+                  </option>
+                ))}
+              </select>
             </label>
           )}
           <Button
@@ -275,7 +312,7 @@ export function DocumentTaxFields({
             disabled={
               !reference ||
               !salesTaxContext.safeParse(value).success ||
-              (treatment !== "taxable" && value.dispatchCountry !== "DE")
+              (treatment !== "taxable" && !value.dispatchCountry)
             }
             onClick={apply}
           >
@@ -292,6 +329,14 @@ export function DocumentTaxFields({
             ? `${L("Ländersatz fehlt für Position", "Country rate missing for line")} ${missing.join(", ")}.`
             : taxDocumentMessage("SALES_TAX_EXEMPT_VAT_ID_REQUIRED", L)}
         </Alert>
+      )}
+      {value && treatment === "taxable" && (
+        <span>
+          {L(
+            "Reverse Charge und grenzüberschreitende B2C-Umsätze einschließlich OSS erfordern eine fachliche Prüfung.",
+            "Reverse charge and cross-border consumer sales, including OSS, require a tax review.",
+          )}
+        </span>
       )}
       {value && treatment !== "taxable" && (
         <span>

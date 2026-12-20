@@ -7,6 +7,11 @@ export type CountryTaxRate = {
   basisPoints: number;
   effectiveFrom: string;
   sourceUrl: string | null;
+  validUntilExclusive: string | null;
+  statutoryEffectiveFrom: string | null;
+  sourceCheckedOn: string | null;
+  sourceRecognized: boolean | null;
+  recordedAt: string;
 };
 
 export type TaxRateCandidate = {
@@ -16,6 +21,8 @@ export type TaxRateCandidate = {
   sourceUrl: string;
   checkedOn: string;
   effectiveFrom: string;
+  statutoryEffectiveFrom: string | null;
+  validUntilExclusive: string | null;
 };
 
 export type CountryTaxRates = {

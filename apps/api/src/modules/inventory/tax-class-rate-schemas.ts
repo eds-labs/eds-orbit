@@ -7,12 +7,20 @@ const basisPoints = z.int().min(0).max(10_000);
 const sourceUrl = z.url({ protocol: /^https$/ }).max(2048);
 const version = z.int().positive().max(2_147_483_647);
 
-export const taxClassRate = z.strictObject({
-  id: z.uuid(),
+const rateIdentity = z.strictObject({
   countryCode,
   basisPoints,
   effectiveFrom: date,
   sourceUrl: sourceUrl.nullable(),
+});
+
+export const taxClassRate = rateIdentity.extend({
+  id: z.uuid(),
+  validUntilExclusive: date.nullable(),
+  statutoryEffectiveFrom: date.nullable(),
+  sourceCheckedOn: date.nullable(),
+  sourceRecognized: z.boolean().nullable(),
+  recordedAt: z.iso.datetime(),
 });
 
 export const taxClassRates = z.strictObject({
@@ -28,13 +36,15 @@ export const taxClassRates = z.strictObject({
           sourceUrl,
           checkedOn: date,
           effectiveFrom: date,
+          statutoryEffectiveFrom: date.nullable(),
+          validUntilExclusive: date.nullable(),
         }),
       ),
     }),
   ),
 });
 
-export const createTaxClassRate = taxClassRate.omit({ id: true }).extend({
+export const createTaxClassRate = rateIdentity.extend({
   sourceUrl: sourceUrl.nullable().optional(),
   version,
 });

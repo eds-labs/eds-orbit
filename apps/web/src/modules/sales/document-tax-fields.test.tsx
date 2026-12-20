@@ -86,7 +86,7 @@ describe("Sales VAT editor", () => {
     ]);
   });
 
-  it("requires explicit German dispatch confirmation before previewing exempt tax", async () => {
+  it("requires an explicit dispatch country for exempt tax", async () => {
     await act(() =>
       root.render(
         <TaxEditor
@@ -103,11 +103,13 @@ describe("Sales VAT editor", () => {
     expect(container.textContent).toContain(
       "A tax-exempt invoice requires verified evidence.",
     );
-    await act(() =>
-      container
-        .querySelector<HTMLInputElement>('input[type="checkbox"]')
-        ?.click(),
-    );
+    const dispatch = container.querySelector<HTMLSelectElement>(
+      'select[id$="-dispatch"]',
+    )!;
+    await act(() => {
+      dispatch.value = "FR";
+      dispatch.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     expect(applyButton.disabled).toBe(false);
     api.mockResolvedValueOnce({ lines: [] });
     await act(() => applyButton.click());
@@ -115,7 +117,7 @@ describe("Sales VAT editor", () => {
       taxContext: {
         countryCode: "AT",
         treatment: "intra_community",
-        dispatchCountry: "DE",
+        dispatchCountry: "FR",
       },
     });
   });

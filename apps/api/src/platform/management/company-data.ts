@@ -84,6 +84,12 @@ export async function readCompanyDisplayName(tx: DbTx, scope: Scope) {
   return data.profile?.legalName || null;
 }
 
+/** Article price previews need the configured jurisdiction, without the company profile. */
+export async function readCompanyTaxCountry(tx: DbTx, scope: Scope) {
+  const data = await load(tx, scope);
+  return data.profile?.address.country || null;
+}
+
 export async function readCompanyData(
   tx: DbTx,
   scope: Scope,

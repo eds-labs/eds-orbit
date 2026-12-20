@@ -1,5 +1,6 @@
 "use client";
 
+import { taxDocumentMessage } from "./document-tax-fields";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -175,6 +176,8 @@ function describeError(error: unknown, L: Localize, service: boolean) {
   if (error instanceof ApiError) {
     if (error.code === "SALES_INVOICE_TAX_RATE_UNVERIFIED")
       return L("Die Steuerentscheidung für eine Artikelposition fehlt. Prüfe den Auftrag.", "A line is missing its tax determination. Review the order.");
+    const taxError = taxDocumentMessage(error.code, L);
+    if (taxError) return taxError;
     if (error.code === "SALES_INVOICE_TAX_RATE_CHANGED")
       return L(
         "Der Steuersatz am Leistungsdatum weicht vom Auftrag ab. Kläre den Steuerfall vor der Ausgabe.",

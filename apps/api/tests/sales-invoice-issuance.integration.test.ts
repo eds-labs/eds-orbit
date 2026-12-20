@@ -44,6 +44,7 @@ import {
 } from "../src/modules/sales/service.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import { buildServer } from "../src/server.ts";
+import { storeGeneratedPdf } from "../src/platform/files/files.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
 type Actor = "owner" | "editor" | "viewer";
@@ -188,7 +189,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       termId?: string,
       currency = "EUR",
       splits: readonly number[] = [quantity],
-      trade?: { country: string; treatment: "intra_community" | "export" | "taxable"; on?: string },
+      trade?: {
+        country: string;
+        treatment: "intra_community" | "export" | "taxable";
+        on?: string;
+        dispatchCountry?: string;
+        businessType?: "B2B" | "B2C";
+        legacy?: boolean;
+        keepInitialRate?: boolean;
+      },
     ) {
       return fixture.run(async (tx, s) => {
         const item = await createStockItem(tx, s, {
@@ -204,7 +213,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           reason: "Synthetic AP08.19 receipt",
         });
         if (trade?.treatment === "taxable" && trade.on) {
-          const tax = await addTaxClass(tx, s, { code: "BILLING-CHANGE", name: "Synthetic dated rate" });
+          const tax = await addTaxClass(tx, s, {
+            code: `BILLING-${randomUUID().slice(0, 8)}`.toUpperCase(),
+            name: "Synthetic dated rate",
+          });
           const stock = await tx.financeStockItem.findFirstOrThrow({
             where: { projectId: s.projectId, id: item.id },
             select: { articleId: true },
@@ -214,11 +226,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             data: { taxClassId: tax.id },
           });
           const first = await addTaxClassRate(tx, s, tax.id, {
-            version: tax.version, countryCode: trade.country, basisPoints: 1900, effectiveFrom: trade.on,
+            version: tax.version,
+            countryCode: trade.country,
+            basisPoints: 1900,
+            effectiveFrom: trade.on,
           });
-          await addTaxClassRate(tx, s, tax.id, {
-            version: first.version, countryCode: trade.country, basisPoints: 2000, effectiveFrom: today,
-          });
+          if (!trade.keepInitialRate)
+            await addTaxClassRate(tx, s, tax.id, {
+              version: first.version,
+              countryCode: trade.country,
+              basisPoints: 2000,
+              effectiveFrom: today,
+            });
         }
         const template = fixture.offerInput;
         const offerLineId = randomUUID();
@@ -231,11 +250,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             currency,
             destination: { kind: "delivery", country: trade?.country ?? "DE" },
             ...(trade && {
-              recipient: { ...template.snapshot.recipient, country: trade.country },
-              taxContext: {
-                countryCode: trade.country, on: trade.on ?? today, dispatchCountry: "DE",
-                treatment: trade.treatment,
+              recipient: {
+                ...template.snapshot.recipient,
+                country: trade.country,
               },
+              ...(trade.businessType && { businessType: trade.businessType }),
+              ...(!trade.legacy && {
+                taxContext: {
+                  countryCode: trade.country,
+                  on: trade.on ?? today,
+                  dispatchCountry:
+                    trade.dispatchCountry ??
+                    (trade.treatment !== "taxable" ? "DE" : undefined),
+                  treatment: trade.treatment,
+                },
+              }),
             }),
             lines: [
               {
@@ -395,16 +424,137 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(Buffer.from(frozen.pdf).toString("latin1")).toContain("ATU00000001");
     });
 
+    it("classifies a previously quoted cross-border consumer rate for OSS review before issue", async () => {
+      const previous = new Date(Date.parse(today) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const source = await delivered(2, undefined, "EUR", [2], {
+        country: "AT",
+        treatment: "taxable",
+        on: previous,
+        businessType: "B2C",
+      });
+      const draft = await create(source, 2);
+      await denied(
+        call(
+          "POST",
+          draftPath(draft.id) + "/issue-preview",
+          input(draft.version),
+        ),
+        422,
+        "SALES_TAX_OSS_REVIEW_REQUIRED",
+      );
+    });
+
+    it("reviews international consumer deliveries even if an old client omits the tax context", async () => {
+      const source = await delivered(2, undefined, "EUR", [2], {
+        country: "AT",
+        treatment: "taxable",
+        businessType: "B2C",
+        legacy: true,
+      });
+      const draft = await create(source, 2);
+      await denied(
+        call(
+          "POST",
+          draftPath(draft.id) + "/issue-preview",
+          input(draft.version),
+        ),
+        422,
+        "SALES_TAX_OSS_REVIEW_REQUIRED",
+      );
+      await denied(
+        call("POST", `/deliveries/${source.deliveryId}/issue`, {
+          issuerReleaseId,
+          ...effectiveDates(),
+          confirmed: true,
+        }),
+        422,
+        "SALES_TAX_OSS_REVIEW_REQUIRED",
+      );
+    });
+
     it("blocks issuance when the applicable country rate changed by the delivery date", async () => {
-      const previous = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
-      const source = await delivered(2, undefined, "EUR", [2], { country: "DE", treatment: "taxable", on: previous });
+      const previous = new Date(Date.parse(today) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const source = await delivered(2, undefined, "EUR", [2], {
+        country: "DE",
+        treatment: "taxable",
+        on: previous,
+      });
       const draft = await create(source, 2);
       expect(draft.lines[0]?.taxBasisPoints).toBe(1900);
       await denied(
-        call("POST", draftPath(draft.id) + "/issue-preview", input(draft.version)),
+        call(
+          "POST",
+          draftPath(draft.id) + "/issue-preview",
+          input(draft.version),
+        ),
         409,
         "SALES_INVOICE_TAX_RATE_CHANGED",
       );
+    });
+
+    it("preserves the issued tax decision and PDF after a new rate supersedes the project timeline", async () => {
+      const previous = new Date(Date.parse(today) - 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const source = await delivered(2, undefined, "EUR", [2], {
+        country: "DE",
+        treatment: "taxable",
+        on: previous,
+        keepInitialRate: true,
+      });
+      const draft = await create(source, 2);
+      const fields = input(draft.version);
+      const reviewed = await approval(draft.id, fields);
+      const issued = salesInvoiceIssueReceipt.parse(await okay(call("POST", draftPath(draft.id) + "/issue", {
+        ...fields, approvalHash: reviewed.approvalHash, confirmed: true, requestId: randomUUID(),
+      })));
+      const loadIssued = () =>
+        fixture.run((tx) =>
+          tx.financeIssuedInvoice.findFirstOrThrow({
+            where: { id: issued.id },
+            select: { snapshot: true, pdf: true },
+          }),
+        );
+      const original = await loadIssued();
+      expect(original.snapshot).toMatchObject({
+        lines: [
+          {
+            taxBasisPoints: 1900,
+            taxEvidence: {
+              treatment: "taxable",
+              countryCode: "DE",
+              status: "resolved",
+              basisPoints: 1900,
+              classId: expect.any(String),
+              rateId: expect.any(String),
+            },
+          },
+        ],
+      });
+      const {
+        lines: [line],
+      } = original.snapshot as {
+        lines: [{ taxEvidence: { classId: string } }];
+      };
+      await fixture.run(async (tx, scope) => {
+        const { id, version } = await tx.erpTaxClass.findFirstOrThrow({
+          where: { id: line.taxEvidence.classId, projectId: scope.projectId },
+          select: { id: true, version: true },
+        });
+        await addTaxClassRate(tx, scope, id, {
+          version,
+          countryCode: "DE",
+          basisPoints: 2000,
+          effectiveFrom: today,
+        });
+      });
+      const retained = await loadIssued();
+      expect(retained.snapshot).toEqual(original.snapshot);
+      expect(retained.pdf).toEqual(original.pdf);
     });
 
     async function effects() {
@@ -2160,6 +2310,202 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         reservedMicros: "0",
         availableMicros: "138000000",
       });
+    });
+
+    it("uses the approved Austrian VAT registration and recorded route to issue to a German business", async () => {
+      const austrianIssuer = await fixture.run(async (tx, scope) => {
+        const { workspaceId, projectId, userId } = scope;
+        const company = await tx.crmCompany.findFirstOrThrow({
+          where: { workspaceId, projectId, id: fixture.offerInput.companyId },
+          select: { counterpartyId: true },
+        });
+        await tx.crmPartnerTaxIdentifiers.upsert({
+          where: {
+            projectId_partnerId: {
+              projectId,
+              partnerId: company.counterpartyId!,
+            },
+          },
+          create: {
+            workspaceId,
+            projectId,
+            partnerId: company.counterpartyId!,
+            vatCountryCode: "DE",
+            vatNumber: "DE000000009",
+          },
+          update: {
+            vatCountryCode: "DE",
+            vatNumber: "DE000000009",
+            version: { increment: 1 },
+          },
+        });
+        return tx.financeIssuerRelease.create({
+          data: {
+            workspaceId,
+            projectId,
+            id: randomUUID(),
+            profileVersion: 1,
+            approvedBy: userId,
+            snapshot: {
+              legalName: "Synthetic Austrian seller",
+              vatId: "ATU00000002",
+              address: {
+                street: "1 Synthetic Street",
+                city: "Vienna",
+                postalCode: "1010",
+                country: "AT",
+              },
+            },
+          },
+        });
+      });
+      const source = await delivered(2, undefined, "EUR", [2], {
+        dispatchCountry: "AT",
+        country: "DE",
+        treatment: "intra_community",
+      });
+      async function recordShipment(sender: string) {
+        return fixture.run(async (tx, scope) => {
+          const label = await storeGeneratedPdf(tx, scope, {
+            moduleId: "logistics",
+            name: "synthetic-label.pdf",
+            bytes: Buffer.from("%PDF-1.4 Synthetic shipping label"),
+          });
+          return tx.financeShipment.create({
+            data: {
+              workspaceId: scope.workspaceId,
+              projectId: scope.projectId,
+              id: randomUUID(),
+              companyId: fixture.offerInput.companyId,
+              deliveryId: source.deliveryId,
+              externalKey: randomUUID(),
+              providerReference: randomUUID(),
+              requestHash: randomUUID(),
+              carrier: "synthetic",
+              service: "parcel",
+              bookingState: "booked",
+              bookingId: randomUUID(),
+              trackingNumber: randomUUID(),
+              labelFileId: label.id,
+              lines: [{ lineId: source.lineId, quantity: 2 }],
+              parcel: {
+                ...fixture.parcel,
+                sender: {
+                  ...fixture.parcel.sender,
+                  country: sender,
+                  postalCode: "1010",
+                },
+              },
+            },
+          });
+        });
+      }
+      const shipment = await recordShipment("AT");
+      const draft = await create(source, 2);
+      const path = draftPath(draft.id);
+      const fields = {
+        ...input(draft.version),
+        issuerReleaseId: austrianIssuer.id,
+      };
+      const online = `/deliveries/${source.deliveryId}/vies-check`;
+      const proofPath = `/deliveries/${source.deliveryId}/cross-border-evidence`;
+      const proof = {
+        kind: "transport",
+        confirmed: true,
+        filename: "synthetic-export-proof.pdf",
+        reference: "SYNTHETIC-EVIDENCE-AT-DE",
+        pdfBase64: Buffer.from("%PDF-1.4 Synthetic evidence fixture").toString(
+          "base64",
+        ),
+      };
+      await denied(
+        call("POST", online, { issuerReleaseId }),
+        422,
+        "SALES_CROSS_BORDER_ISSUER_INVALID",
+      );
+      await denied(
+        call("POST", path + "/issue-preview", input(draft.version)),
+        422,
+        "SALES_CROSS_BORDER_ISSUER_INVALID",
+      );
+      await okay(call("POST", proofPath, proof));
+      await denied(
+        call("POST", path + "/issue-preview", fields),
+        409,
+        "SALES_CROSS_BORDER_EVIDENCE_REQUIRED",
+      );
+      const originalFetch = globalThis.fetch;
+      const request = vi.fn<typeof fetch>();
+      request.mockImplementation((url, options) => {
+        if (
+          !String(url).startsWith("https://ec.europa.eu/taxation_customs/vies/")
+        )
+          return originalFetch(url, options);
+        expect(JSON.parse(String(options?.body))).toMatchObject({
+          countryCode: "DE",
+          vatNumber: "000000009",
+          requesterMemberStateCode: "AT",
+          requesterNumber: "U00000002",
+        });
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              countryCode: "DE",
+              vatNumber: "000000009",
+              requestDate: today,
+              valid: true,
+            }),
+          ),
+        );
+      });
+      vi.stubGlobal("fetch", request);
+      try {
+        expect(
+          await okay(
+            call("POST", online, { issuerReleaseId: austrianIssuer.id }),
+          ),
+        ).toMatchObject({ status: "valid" });
+      } finally {
+        vi.stubGlobal("fetch", originalFetch);
+      }
+      const reviewed = await approval(draft.id, fields);
+      expect(reviewed.totals.tax).toBe("0.00");
+      const issued = salesInvoiceIssueReceipt.parse(
+        await okay(
+          call("POST", path + "/issue", {
+            ...fields,
+            approvalHash: reviewed.approvalHash,
+            confirmed: true,
+            requestId: randomUUID(),
+          }),
+        ),
+      );
+      const frozen = await fixture.run((tx) =>
+        tx.financeIssuedInvoice.findFirstOrThrow({ where: { id: issued.id } }),
+      );
+      expect(frozen.snapshot).toMatchObject({
+        crossBorderTax: {
+          treatment: "intra_community",
+          dispatchCountry: "AT",
+          destinationCountry: "DE",
+          sellerTaxRegistration: { country: "AT", vatId: "ATU00000002" },
+          buyerVatId: "DE000000009",
+        },
+      });
+      const mismatched = await recordShipment("DE");
+      const response = await call("POST", proofPath, proof);
+      expect(response.statusCode, response.body).toBe(422);
+      expect(response.json()).toMatchObject({
+        error: { code: "SALES_CROSS_BORDER_DESTINATION_UNVERIFIED" },
+      });
+      const retained = await fixture.run((tx) =>
+        tx.financeIssuedInvoice.findFirstOrThrow({ where: { id: issued.id } }),
+      );
+      expect({ snapshot: retained.snapshot, sha256: retained.sha256 }).toEqual({
+        snapshot: frozen.snapshot,
+        sha256: frozen.sha256,
+      });
+      expect(mismatched.id).not.toBe(shipment.id);
     });
   },
 );

@@ -90,4 +90,5 @@ export {
   type PricingUnit,
 } from "./sales-pricing-references.ts";
 
-export { resolveTaxClassRate } from "./tax-class-rates.ts";
+export { projectDay as articleProjectDay } from "./article-master.ts";
+export { describeMissingTaxClassRate, resolveTaxClassRate } from "./tax-class-rates.ts";

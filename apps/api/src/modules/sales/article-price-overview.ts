@@ -8,6 +8,8 @@ import {
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   articlePriceSource,
+  articlePriceTaxPreview,
+  type ArticlePriceTaxPreview,
   articlePricingAmountInput,
   articlePricingOverviewQuery,
   articleStandardListSetup,
@@ -20,10 +22,17 @@ import {
   salesPriceListQuery,
   salesPriceListRevision,
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
+import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import { readCompanyTaxCountry } from "../../platform/management/company-data.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
 import { CURRENCY_DECIMALS, readFinanceSettings } from "../finance/contract.ts";
-import { articlePriceMaintenanceReference } from "../inventory/contract.ts";
+import {
+  articlePriceMaintenanceReference,
+  articleProjectDay,
+  describeMissingTaxClassRate,
+  resolveTaxClassRate,
+} from "../inventory/contract.ts";
 import { CONDITIONS_READ } from "./permissions.ts";
 import {
   projectPriceQuote,
@@ -67,6 +76,7 @@ export const articlePricingOverviewView = z.strictObject({
   on: salesPriceDay,
   taxBasisPoints: z.int().min(0).max(10_000).nullable(),
   configuredTaxBasisPoints: z.int().min(0).max(10_000).nullable(),
+  taxPreview: articlePriceTaxPreview.optional(),
   standardList: salesPriceListRevision.nullable(),
   standardListStatus: articleStandardListStatus,
   standard: publicPriceQuote,
@@ -159,6 +169,45 @@ export async function setupArticleStandardList(
   return { list, created: true };
 }
 
+type PriceTaxInput = Pick<z.output<typeof articlePricingAmountInput>,
+  "taxMode" | "taxCountryCode" | "taxOn" | "manualTaxBasisPoints"
+>;
+
+async function resolvePricePreviewTax(
+  tx: DbTx,
+  scope: Scope,
+  article: Awaited<ReturnType<typeof articlePriceMaintenanceReference>>,
+  input: PriceTaxInput,
+  describeMissing: boolean,
+): Promise<{ basisPoints: number | null; context?: ArticlePriceTaxPreview }> {
+  if (!input.taxMode) {
+    return { basisPoints: article.taxBasisPoints ?? input.manualTaxBasisPoints ?? null };
+  }
+  const configuredCountry = await readCompanyTaxCountry(tx, scope);
+  const defaultCountryCode = configuredCountry && isErpCountryCode(configuredCountry)
+    ? configuredCountry
+    : null;
+  const countryCode = input.taxCountryCode ?? defaultCountryCode;
+  const taxOn = input.taxOn ?? await articleProjectDay(tx, scope);
+  const context = { mode: input.taxMode, countryCode, defaultCountryCode, on: taxOn };
+  if (input.taxMode === "manual") {
+    const basisPoints = input.manualTaxBasisPoints ?? null;
+    return {
+      basisPoints,
+      context: { ...context, status: basisPoints === null ? "manual_required" : "manual" },
+    };
+  }
+  if (!countryCode) return { basisPoints: null, context: { ...context, status: "missing_country" } };
+  if (!article.taxClassId) return { basisPoints: null, context: { ...context, status: "missing_class" } };
+  const lookup = { taxClassId: article.taxClassId, countryCode, on: taxOn };
+  const rate = await resolveTaxClassRate(tx, scope, lookup);
+  if (rate) return { basisPoints: rate.basisPoints, context: { ...context, status: "resolved" } };
+  const status = describeMissing && await describeMissingTaxClassRate(tx, scope, lookup) === "ambiguous"
+    ? "ambiguous"
+    : "missing_rate";
+  return { basisPoints: null, context: { ...context, status } };
+}
+
 export async function previewArticlePriceAmount(
   tx: DbTx,
   scope: Scope,
@@ -166,8 +215,7 @@ export async function previewArticlePriceAmount(
   input: z.output<typeof articlePricingAmountInput>,
 ) {
   const article = await articlePriceMaintenanceReference(tx, scope, articleId);
-  const taxBasisPoints =
-    article.taxBasisPoints ?? input.manualTaxBasisPoints ?? null;
+  const { basisPoints: taxBasisPoints } = await resolvePricePreviewTax(tx, scope, article, input, false);
   let amount = decimalToMicros(input.amount);
   if (input.basis === "gross") {
     if (taxBasisPoints === null)
@@ -243,8 +291,9 @@ export async function readArticlePriceOverview(
   const { page: pageNumber } = query;
   const on = today();
   const configuredTaxBasisPoints = article.taxBasisPoints;
-  const taxBasisPoints =
-    configuredTaxBasisPoints ?? query.manualTaxBasisPoints ?? null;
+  const { basisPoints: taxBasisPoints, context: taxPreview } = await resolvePricePreviewTax(
+    tx, scope, article, query, true,
+  );
   const mayReadConditions = can(scope, CONDITIONS_READ);
   const groupWhere = { ...tenant(scope), active: true };
   const [standardList, lists, groups, groupTotal, published] =
@@ -342,6 +391,7 @@ export async function readArticlePriceOverview(
     on,
     taxBasisPoints,
     configuredTaxBasisPoints,
+    ...(taxPreview && { taxPreview }),
     standardList: standardList.list,
     standardListStatus: standardList.status,
     standard: standard.quote,

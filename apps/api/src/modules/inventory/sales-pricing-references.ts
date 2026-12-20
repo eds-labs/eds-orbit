@@ -107,6 +107,7 @@ export async function articlePriceMaintenanceReference(tx: DbTx, scope: Scope, i
   if (!article) throw new DomainError("NOT_FOUND", 404);
   return {
     unit: effectiveBaseUnit(article),
+    taxClassId: article.taxClassId,
     taxBasisPoints: await readArticlePricePreviewTaxRate(tx, scope, article.taxClassId),
     lifecycle: article.lifecycle,
   };

@@ -32,6 +32,22 @@ test("shows all 30 standard countries and persists a custom country rate", async
     rates.getByRole("row", { name: /CH · Switzerland/ }),
   ).toContainText("8.1%");
 
+  await rates
+    .getByRole("button", { name: "CH · Switzerland", exact: true })
+    .click();
+  const swiss = page.getByRole("dialog", { name: "CH · Switzerland" });
+  const activeVersion = swiss
+    .getByRole("listitem")
+    .filter({ hasText: "Applied in project from" })
+    .filter({ hasText: "8.1%" });
+  await expect(activeVersion).toContainText("Statutory start");
+  await expect(activeVersion).toContainText("Recorded on");
+  await expect(activeVersion).toContainText("Source checked on");
+  await expect(
+    swiss.getByRole("listitem").filter({ hasText: "7.7%" }),
+  ).toContainText("Ends on (exclusive)");
+  await swiss.getByRole("button", { name: "Cancel", exact: true }).click();
+
   await page
     .getByLabel("Tax class", { exact: true })
     .selectOption({ label: "Reduced" });
@@ -121,11 +137,16 @@ test("shows all 30 standard countries and persists a custom country rate", async
   const articleResponse = await articleCreated;
   expect(articleResponse.status()).toBe(200);
   const { id: articleId } = (await articleResponse.json()) as { id: string };
-  await page.getByRole("tab", { name: "Master data", exact: true }).click();
-  const quick = page.getByRole("tabpanel", {
-    name: "Master data",
+  await expect(
+    page.getByRole("tab", { name: "Master data", exact: true }),
+  ).toBeVisible();
+  const commercial = page.getByRole("tab", {
+    name: "Commercial data",
     exact: true,
   });
+  const tab = (await commercial.count()) ? "Commercial data" : "Master data";
+  await page.getByRole("tab", { name: tab, exact: true }).click();
+  const quick = page.getByRole("tabpanel", { name: tab, exact: true });
   await quick.getByLabel("Tax class", { exact: true }).selectOption(id);
   await expect(
     quick.getByRole("link", { name: "Open tax rate management" }),

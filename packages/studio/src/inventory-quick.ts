@@ -177,6 +177,7 @@ export function quickArticleStandardLayout(locale: "de" | "en"): StudioLayout {
             isDefault: true,
           },
           tab("commerce", label("Kaufmännische Daten", "Commercial data"), [
+            field("taxClassId"),
             component("eligibility"),
           ]),
           tab("prices", label("Preise", "Prices"), [

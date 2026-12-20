@@ -1,3 +1,11 @@
+## ERP PR07.9 price management and VAT
+
+The shared price editor uses country- and date-specific VAT, while the
+project VAT directory separates official validity from recording and source
+verification. Sales routes supported transactions through the existing
+invoice evidence and snapshot workflow and surfaces cases requiring review.
+See the [PR07.9 acceptance report](erp/Orbit_ERP_Preismanagement/PR/PR07_9_ACCEPTANCE.md).
+
 ## ERP country VAT and cross-border Sales (local)
 
 The project VAT directory and article selection support dated rates for 30

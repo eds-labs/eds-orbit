@@ -66,6 +66,7 @@ const definitions: readonly CountryDefinition[] = [
       ),
     ],
     "https://www.usp.gv.at/themen/steuern-finanzen/umsatzsteuer-ueberblick/steuersaetze-und-steuerbefreiungen-der-umsatzsteuer.html",
+    "1984-01-01",
   ],
   ["BE", 2100, [reduced(600), reduced(1200)]],
   ["BG", 2000, [reduced(900)]],
@@ -230,19 +231,24 @@ const definitions: readonly CountryDefinition[] = [
   ],
   ["PL", 2300, [reduced(500), reduced(800)]],
   ["PT", 2300, [reduced(600), reduced(1300)]],
-  ["RO", 2100, [reduced(1100)]],
+  [
+    "RO",
+    2100,
+    [
+      reduced(
+        1100,
+        label("Unter anderem bestimmte Lebensmittel", "Including certain food"),
+        "2025-08-01",
+      ),
+    ],
+    "https://static.anaf.ro/static/10/Iasi/material_informativ_17-12-2025.pdf",
+    "2025-08-01",
+  ],
   [
     "SE",
     2500,
     [
-      reduced(
-        600,
-        label(
-          "Beispielsweise Bücher und Lebensmittel seit April 2026",
-          "For example books and food since April 2026",
-        ),
-        "2026-04-01",
-      ),
+      reduced(600, label("Beispielsweise Bücher", "For example books")),
       reduced(
         1200,
         label(
@@ -251,10 +257,33 @@ const definitions: readonly CountryDefinition[] = [
         ),
       ),
     ],
-    "https://www.skatteverket.se/servicelankar/otherlanguages/englishengelska/businessesandemployers/startingandrunningaswedishbusiness/declaringtaxesbusinesses/vat/vatratesandvatexemption.4.676f4884175c97df419255d.html",
+    "https://www.skatteverket.se/foretag/moms/saljavarorochtjanster/momssatserochundantagfranmoms.4.58d555751259e4d66168000409.html",
   ],
   ["SI", 2200, [reduced(500), reduced(950)]],
-  ["SK", 2300, [reduced(500), reduced(1900)]],
+  [
+    "SK",
+    2300,
+    [
+      reduced(
+        500,
+        label(
+          "Bestimmte Waren nach § 27",
+          "Specified supplies under section 27",
+        ),
+        "2025-01-01",
+      ),
+      reduced(
+        1900,
+        label(
+          "Bestimmte Waren und Leistungen nach § 27",
+          "Specified goods and services under section 27",
+        ),
+        "2025-01-01",
+      ),
+    ],
+    "https://www.financnasprava.sk/sk/podnikatelia/dane/dan-z-pridanej-hodnoty/sadzby-dane/",
+    "2025-01-01",
+  ],
 ];
 
 const labels: Record<VatRateKind, Labels> = {
@@ -441,6 +470,96 @@ const examples: Record<string, Labels> = {
   ),
 };
 
+type VatRateReference = {
+  basisPoints: number;
+  category: VatRateKind;
+  description: Labels;
+  sourceUrl: string;
+  checkedOn: string;
+  effectiveFrom: string;
+  statutoryEffectiveFrom: string | null;
+  validUntilExclusive: string | null;
+};
+
+const swissHistory = "https://www.estv.admin.ch/en/development-swiss-vat-rates";
+const germanTemporary =
+  "https://www.baden-wuerttemberg.de/fileadmin/redaktion/m-fm/intern/Publikationen/Leistungsbilanz_2020.pdf";
+const swedishFood =
+  "https://www.skatteverket.se/servicelankar/otherlanguages/englishengelska/businessesandemployers/startingandrunningaswedishbusiness/declaringtaxesbusinesses/vat/vatratesandvatexemption.4.676f4884175c97df419255d.html";
+const slovakTransition =
+  "https://www.financnasprava.sk/_img/pfsedit/Dokumenty_PFS/Zverejnovane_dok/Aktualne/DPH/2024/2024.12.03_008_DPH_2024_IM.pdf";
+
+function datedReference(
+  basisPoints: number,
+  category: VatRateKind,
+  sourceUrl: string,
+  effectiveFrom: string,
+  validUntilExclusive: string | null,
+  description = labels[category],
+): VatRateReference {
+  return {
+    basisPoints,
+    category,
+    sourceUrl,
+    description,
+    effectiveFrom,
+    statutoryEffectiveFrom: effectiveFrom,
+    validUntilExclusive,
+    checkedOn: auditedOn,
+  };
+}
+
+// Periods explicitly documented by the competent authorities. Historical and
+// temporary entries are suggestions for a managed class, not automatic changes
+// to the rates that a project has already selected.
+const datedReferences: Readonly<Record<string, readonly VatRateReference[]>> = {
+  CH: [
+    datedReference(770, "standard", swissHistory, "2018-01-01", "2024-01-01"),
+    datedReference(250, "reduced", swissHistory, "2018-01-01", "2024-01-01"),
+    datedReference(
+      370,
+      "special",
+      swissHistory,
+      "2018-01-01",
+      "2024-01-01",
+      label("Beherbergung", "Accommodation"),
+    ),
+  ],
+  DE: [
+    datedReference(
+      1600,
+      "standard",
+      germanTemporary,
+      "2020-07-01",
+      "2021-01-01",
+    ),
+    datedReference(500, "reduced", germanTemporary, "2020-07-01", "2021-01-01"),
+  ],
+  SE: [
+    datedReference(
+      600,
+      "reduced",
+      swedishFood,
+      "2026-04-01",
+      "2028-01-01",
+      label("Befristeter Satz für Lebensmittel", "Temporary rate for food"),
+    ),
+  ],
+  SK: [
+    {
+      ...datedReference(
+        2000,
+        "standard",
+        slovakTransition,
+        "2024-01-01",
+        "2025-01-01",
+      ),
+      // The transitional guidance covers 2024 without asserting when the preceding rate originally started.
+      statutoryEffectiveFrom: null,
+    },
+  ],
+};
+
 export const vatRateReferences = definitions.map(
   ([countryCode, standard, options, sourceUrl = eu, standardFrom]) => {
     const rates: readonly RateDefinition[] = [
@@ -449,27 +568,77 @@ export const vatRateReferences = definitions.map(
     ];
     return {
       countryCode,
-      candidates: rates.map(
-        ([basisPoints, category, description, effectiveFrom]) => ({
-          basisPoints,
-          category,
-          description:
-            description ??
-            examples[`${countryCode}:${basisPoints}`] ??
-            labels[category],
-          sourceUrl:
-            !description && examples[`${countryCode}:${basisPoints}`]
-              ? tedb
-              : sourceUrl,
-          checkedOn: auditedOn,
-          // A current-rate publication without a historical start supports an
-          // initial reference from the verification date only.
-          effectiveFrom: effectiveFrom ?? auditedOn,
-        }),
-      ),
+      candidates: [
+        ...rates.map(
+          ([
+            basisPoints,
+            category,
+            description,
+            effectiveFrom,
+          ]): VatRateReference => ({
+            basisPoints,
+            category,
+            description:
+              description ??
+              examples[`${countryCode}:${basisPoints}`] ??
+              labels[category],
+            sourceUrl:
+              category === "standard" && countryCode === "AT"
+                ? "https://www.statistik.at/fileadmin/user_upload/Umsatzsteuer_2020.pdf"
+                : !description && examples[`${countryCode}:${basisPoints}`]
+                  ? tedb
+                  : sourceUrl,
+            checkedOn: auditedOn,
+            // A current-rate publication without a historical start supports an
+            // initial reference from the verification date only.
+            effectiveFrom: effectiveFrom ?? auditedOn,
+            statutoryEffectiveFrom: effectiveFrom ?? null,
+            validUntilExclusive: null,
+          }),
+        ),
+        ...(datedReferences[countryCode] ?? []),
+      ],
     };
   },
 );
+
+// Preserve the identities carried by rows provisioned before these national
+// sources were added. The Swedish 6% alias is intentionally absent: the
+// previous source is retained on the explicitly bounded food candidate.
+const legacyReferenceSources: Readonly<Record<string, string>> = {
+  "AT:2000":
+    "https://www.usp.gv.at/themen/steuern-finanzen/umsatzsteuer-ueberblick/steuersaetze-und-steuerbefreiungen-der-umsatzsteuer.html",
+  "RO:2100": eu,
+  "RO:1100": tedb,
+  "SE:2500": swedishFood,
+  "SE:1200": swedishFood,
+  "SK:2300": eu,
+  "SK:500": tedb,
+  "SK:1900": tedb,
+};
+
+export function matchesVatReferenceSource(
+  countryCode: string,
+  rate: VatRateReference,
+  sourceUrl: string,
+) {
+  return (
+    rate.sourceUrl === sourceUrl ||
+    (!rate.validUntilExclusive &&
+      legacyReferenceSources[`${countryCode}:${rate.basisPoints}`] ===
+        sourceUrl)
+  );
+}
+
+export function isVatReferenceEffective(
+  rate: Pick<VatRateReference, "effectiveFrom" | "validUntilExclusive">,
+  on: string,
+) {
+  return (
+    rate.effectiveFrom <= on &&
+    (!rate.validUntilExclusive || on < rate.validUntilExclusive)
+  );
+}
 
 export type BuiltinTaxKind = "standard" | "reduced";
 export const builtinTaxKinds = ["standard", "reduced"] as const;

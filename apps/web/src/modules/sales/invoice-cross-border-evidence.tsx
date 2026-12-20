@@ -1,5 +1,6 @@
 "use client";
 
+import { taxDocumentMessage } from "./document-tax-fields";
 import { useId, useState } from "react";
 import { Alert, Button, Input } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
@@ -70,6 +71,8 @@ function DeliveryEvidence({
 
   function message(cause: unknown) {
     if (cause instanceof ApiError) {
+      const taxError = taxDocumentMessage(cause.code, L);
+      if (taxError) return taxError;
       switch (cause.code) {
         case "FILES_NOT_CONFIGURED":
           return L(
@@ -78,8 +81,8 @@ function DeliveryEvidence({
           );
         case "SALES_CROSS_BORDER_ISSUER_INVALID":
           return L(
-            "Für den gewählten Aussteller fehlt eine gültig formatierte deutsche USt-IdNr.",
-            "The selected issuer needs a German VAT ID.",
+            "Für den gewählten Aussteller fehlt eine USt-IdNr. aus dem Versandland.",
+            "The selected issuer needs a VAT ID from the dispatch country.",
           );
         case "SALES_CROSS_BORDER_EVIDENCE_REQUIRED":
           return L(
@@ -279,8 +282,8 @@ function DeliveryEvidence({
                   "I confirm the official evidence covers the VAT ID on the delivery date.",
                 )
               : L(
-                  "Ich habe den Nachweis für diese Warenmenge und den Versand aus Deutschland in das zutreffende Umsatzsteuergebiet geprüft.",
-                  "I have reviewed the evidence for these quantities and the dispatch from Germany to the applicable VAT territory.",
+                  "Ich habe den Nachweis für diese Warenmenge, den Versandursprung und das zutreffende Umsatzsteuergebiet des Lieferziels geprüft.",
+                  "I have reviewed the evidence for these quantities, the dispatch origin and the VAT territory of the delivery destination.",
                 )}
           </label>
           <Button

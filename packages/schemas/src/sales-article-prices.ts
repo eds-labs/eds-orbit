@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import {
   salesPositiveDecimal,
   salesPriceCurrency,
@@ -23,7 +24,24 @@ export const articlePriceListInput = z.strictObject({
   pageSize: z.int().min(1).max(20).default(10),
 });
 const taxBasisPoints = z.int().min(0).max(10_000);
+const taxCountryCode = z.string().regex(/^[A-Z]{2}$/).refine(isErpCountryCode);
+const articlePriceTaxMode = z.enum(["automatic", "manual"]);
+const articlePriceTaxFields = {
+  taxMode: articlePriceTaxMode.optional(),
+  taxCountryCode: taxCountryCode.optional(),
+  taxOn: salesPriceDay.optional(),
+};
+export const articlePriceTaxPreview = z.strictObject({
+  mode: articlePriceTaxMode,
+  countryCode: taxCountryCode.nullable(),
+  defaultCountryCode: taxCountryCode.nullable(),
+  on: salesPriceDay,
+  status: z.enum(["resolved", "manual", "manual_required", "missing_country", "missing_class", "missing_rate", "ambiguous"]),
+});
+export type ArticlePriceTaxPreview = z.output<typeof articlePriceTaxPreview>;
+
 export const articlePricingOverviewQuery = z.strictObject({
+  ...articlePriceTaxFields,
   currency: salesPriceCurrency.optional(),
   page: z.coerce.number().int().min(1).max(1_000).default(1),
   manualTaxBasisPoints: z.string().regex(/^\d{1,5}$/).transform(Number).pipe(taxBasisPoints).optional(),
@@ -38,6 +56,7 @@ export const articleStandardListSetupResult = z.strictObject({
   created: z.boolean(),
 });
 export const articlePricingAmountInput = z.strictObject({
+  ...articlePriceTaxFields,
   currency: salesPriceCurrency,
   basis: z.enum(["net", "gross"]),
   amount: salesPositiveDecimal,

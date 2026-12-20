@@ -85,6 +85,18 @@ function Source({ url, locale }: { url: string | null; locale: Locale }) {
   );
 }
 
+function activeOn(
+  {
+    effectiveFrom,
+    validUntilExclusive,
+  }: Pick<CountryTaxRate, "effectiveFrom" | "validUntilExclusive">,
+  on: string,
+) {
+  return (
+    effectiveFrom <= on && (!validUntilExclusive || on < validUntilExclusive)
+  );
+}
+
 function versionHistory(catalog: CountryTaxRates, country: string) {
   return catalog.items
     .filter((rate) => rate.countryCode === country)
@@ -278,7 +290,17 @@ function TaxRatesDirectory({
                   });
                   rates.refresh({
                     ...rateCatalog,
-                    items: [...rateCatalog.items, item],
+                    items: [
+                      ...rateCatalog.items.map((row) =>
+                        row.countryCode === item.countryCode &&
+                        row.effectiveFrom < item.effectiveFrom &&
+                        (!row.validUntilExclusive ||
+                          row.validUntilExclusive > item.effectiveFrom)
+                          ? { ...row, validUntilExclusive: item.effectiveFrom }
+                          : row,
+                      ),
+                      item,
+                    ],
                   });
                   setCountryDialog(null);
                   setNotice(
@@ -351,16 +373,27 @@ function CountryRateTable({
         <tbody>
           {countries.map(({ code, name }) => {
             const history = versionHistory(catalog, code);
-            const current = history.find(
-              ({ effectiveFrom }) => effectiveFrom <= today,
-            );
+            const current = history.find((rate) => rate.effectiveFrom <= today);
+            const applied =
+              current &&
+              current.sourceRecognized !== false &&
+              activeOn(current, today)
+                ? current
+                : null;
             const candidates =
               catalog.references.find(({ countryCode }) => countryCode === code)
                 ?.candidates ?? [];
             const pending =
               showCandidatePending &&
-              candidates.filter(({ category }) => category === "reduced")
-                .length > 1;
+              new Set(
+                candidates
+                  .filter(
+                    (candidate) =>
+                      candidate.category === "reduced" &&
+                      activeOn(candidate, today),
+                  )
+                  .map(({ basisPoints }) => basisPoints),
+              ).size > 1;
             return (
               <tr key={code}>
                 <th scope="row">
@@ -374,8 +407,12 @@ function CountryRateTable({
                   </Button>
                 </th>
                 <td>
-                  {current ? (
-                    rateLabel(current.basisPoints, locale)
+                  {applied ? (
+                    rateLabel(applied.basisPoints, locale)
+                  ) : current?.sourceRecognized === false ? (
+                    <Badge tone="warning">
+                      {L("Quelle prüfen", "Review source")}
+                    </Badge>
                   ) : pending ? (
                     <Badge tone="warning">
                       {L("Auswahl offen", "Selection pending")}
@@ -385,9 +422,9 @@ function CountryRateTable({
                   )}
                 </td>
                 <td>
-                  {current ? (
-                    <time dateTime={current.effectiveFrom}>
-                      {formatArticleDay(current.effectiveFrom, locale)}
+                  {applied ? (
+                    <time dateTime={applied.effectiveFrom}>
+                      {formatArticleDay(applied.effectiveFrom, locale)}
                     </time>
                   ) : (
                     "—"
@@ -441,7 +478,7 @@ function CountryRateDialog({
   const duplicateDate = history.some(
     ({ effectiveFrom }) => effectiveFrom === date,
   );
-  const beforeSource = !!chosen && date < chosen.effectiveFrom;
+  const outsideSource = !!chosen && !!date && !activeOn(chosen, date);
 
   function changeCountry(next: string) {
     setCountry(next);
@@ -468,7 +505,7 @@ function CountryRateDialog({
       !date ||
       basisPoints === null ||
       duplicateDate ||
-      beforeSource
+      outsideSource
     )
       return;
     const saved = await mutation.run(async () => {
@@ -541,9 +578,42 @@ function CountryRateDialog({
                 {history.map((item) => (
                   <li key={item.id}>
                     <strong>{rateLabel(item.basisPoints, locale)}</strong>
-                    <time dateTime={item.effectiveFrom}>
+                    <span>
+                      {L("Im Projekt gültig ab", "Applied in project from")}{" "}
                       {formatArticleDay(item.effectiveFrom, locale)}
-                    </time>
+                    </span>
+                    {item.validUntilExclusive && (
+                      <span>
+                        {L("Endet am (exklusiv)", "Ends on (exclusive)")}{" "}
+                        {formatArticleDay(item.validUntilExclusive, locale)}
+                      </span>
+                    )}
+                    {item.sourceUrl && (
+                      <span>
+                        {L("Gesetzlich gültig ab", "Statutory start")}{" "}
+                        {item.statutoryEffectiveFrom
+                          ? formatArticleDay(
+                              item.statutoryEffectiveFrom,
+                              locale,
+                            )
+                          : L("nicht belegt", "unverified")}
+                      </span>
+                    )}
+                    <span>
+                      {L("Erfasst am", "Recorded on")}{" "}
+                      {formatArticleDay(item.recordedAt.slice(0, 10), locale)}
+                    </span>
+                    {item.sourceCheckedOn && (
+                      <span>
+                        {L("Quelle geprüft am", "Source checked on")}{" "}
+                        {formatArticleDay(item.sourceCheckedOn, locale)}
+                      </span>
+                    )}
+                    {item.sourceRecognized === false && (
+                      <Badge tone="warning">
+                        {L("Quelle prüfen", "Review source")}
+                      </Badge>
+                    )}
                     <Source url={item.sourceUrl} locale={locale} />
                   </li>
                 ))}
@@ -568,9 +638,26 @@ function CountryRateDialog({
                 <li key={index}>
                   <strong>{candidateLabel(candidate)}</strong>
                   <span>
-                    {L("Gültig ab", "Effective from")}{" "}
-                    {formatArticleDay(candidate.effectiveFrom, locale)}
+                    {L("Gesetzlich gültig ab", "Statutory start")}{" "}
+                    {candidate.statutoryEffectiveFrom
+                      ? formatArticleDay(
+                          candidate.statutoryEffectiveFrom,
+                          locale,
+                        )
+                      : L("nicht belegt", "unverified")}
                   </span>
+                  {!candidate.statutoryEffectiveFrom && (
+                    <span>
+                      {L("Belegt ab", "Evidence from")}{" "}
+                      {formatArticleDay(candidate.effectiveFrom, locale)}
+                    </span>
+                  )}
+                  {candidate.validUntilExclusive && (
+                    <span>
+                      {L("Endet am (exklusiv)", "Ends on (exclusive)")}{" "}
+                      {formatArticleDay(candidate.validUntilExclusive, locale)}
+                    </span>
+                  )}
                   <span>
                     {L("Geprüft am", "Checked on")}{" "}
                     {formatArticleDay(candidate.checkedOn, locale)}
@@ -636,7 +723,7 @@ function CountryRateDialog({
                   min={chosen?.effectiveFrom}
                   onChange={(event) => setDate(event.currentTarget.value)}
                   disabled={mutation.pending}
-                  aria-invalid={duplicateDate || beforeSource || undefined}
+                  aria-invalid={duplicateDate || outsideSource || undefined}
                   required
                 />
               </Field>
@@ -646,6 +733,14 @@ function CountryRateDialog({
                 {L(
                   "Gib einen Wert von 0 bis 100 % mit höchstens zwei Nachkommastellen ein.",
                   "Enter 0 to 100% with up to two decimal places.",
+                )}
+              </Alert>
+            )}
+            {outsideSource && (
+              <Alert kind="error">
+                {L(
+                  "Das Datum liegt außerhalb des belegten Zeitraums der Quelle.",
+                  "The date is outside the period supported by this source.",
                 )}
               </Alert>
             )}
@@ -678,7 +773,7 @@ function CountryRateDialog({
                 !date ||
                 basisPoints === null ||
                 duplicateDate ||
-                beforeSource
+                outsideSource
               }
             >
               {mutation.pending

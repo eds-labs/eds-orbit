@@ -139,6 +139,23 @@ function button(label: string, scope: Element = container) {
   return [...scope.querySelectorAll("button")].find((item) => item.textContent?.trim() === label);
 }
 
+async function select(label: string, value: string) {
+  const match = [...container.querySelectorAll("label")].find((item) =>
+    item.querySelector("span")?.textContent?.trim() === label ||
+    item.firstChild?.textContent?.trim() === label,
+  );
+  const input = match?.querySelector("select");
+  if (!input) throw new Error(`Missing selector ${label}`);
+  await act(() => {
+    input.value = value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+async function manualVat(value: string) {
+  await select("VAT calculation", "manual");
+  await change("Manual VAT rate for preview (%)", value);
+}
+
 async function change(label: string, value: string, scope?: Element) {
   await act(() => {
     const input = field(label, scope);
@@ -161,7 +178,7 @@ describe("direct article sales price editing", () => {
     await render();
     expect(field("Standard selling price (net)").value).toBe("60.00");
     expect(field("Standard selling price (gross)").readOnly).toBe(true);
-    await change("VAT rate (%)", "19");
+    await manualVat("19");
     await vi.waitFor(() => expect(field("Standard selling price (gross)").value).toBe("71.40"));
     await change("Standard selling price (gross)", "119.00");
     await submit("Standard selling price");
@@ -172,11 +189,11 @@ describe("direct article sales price editing", () => {
     })));
     const reviewed = post.mock.calls.find(([path]) => path === endpoint + "/preview")?.[1];
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
-    expect(onPreviewTaxChange).toHaveBeenCalledExactlyOnceWith(1900);
+    expect(onPreviewTaxChange).toHaveBeenLastCalledWith(1900);
     await act(() => button("Publish price revision", form("Standard selling price"))!.click());
     expect(post).toHaveBeenCalledWith(endpoint + "/publish", reviewed);
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(onPreviewTaxChange).toHaveBeenCalledTimes(1);
+    expect(onPreviewTaxChange.mock.calls.filter(([rate]) => rate !== undefined)).toEqual([[1900]]);
     expect(onDraftStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
   });
 
@@ -199,14 +216,82 @@ describe("direct article sales price editing", () => {
   it("refreshes gross from the native preview when VAT changes without saving the net price", async () => {
     await render();
     const gross = () => field("Standard selling price (gross)");
-    await change("VAT rate (%)", "19");
+    await manualVat("19");
     await vi.waitFor(() => expect(gross().value).toBe("71.40"));
-    await change("VAT rate (%)", "7");
+    await change("Manual VAT rate for preview (%)", "7");
     expect(gross().value).not.toBe("71.40");
     await vi.waitFor(() => expect(gross().value).toBe("64.20"));
     expect(field("Standard selling price (net)").value).toBe("60.00");
-    expect(onPreviewTaxChange.mock.calls).toEqual([[1900], [700]]);
+    expect(onPreviewTaxChange.mock.calls.filter(([rate]) => rate !== undefined)).toEqual([[1900], [700]]);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("keeps a gross entry while recalculating it against the explicitly selected country", async () => {
+    const gross = () => field("Standard selling price (gross)");
+    const net = () => field("Standard selling price (net)");
+    const read = api.getMockImplementation()!;
+    api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/overview?")) {
+        const query = new URL(path, "https://test.invalid").searchParams;
+        const countryCode = query.get("taxCountryCode") ?? "DE";
+        return overview({
+          configuredTaxBasisPoints: 900,
+          taxBasisPoints: countryCode === "AT" ? 2000 : 1900,
+          taxPreview: { mode: "automatic", countryCode, defaultCountryCode: "DE", on: day, status: "resolved" },
+        });
+      }
+      if (path.endsWith("/amount-preview")) {
+        const value = JSON.parse(String(init?.body)) as {
+          basis: string;
+          taxMode: string;
+          taxCountryCode?: string;
+          taxOn?: string;
+        };
+        expect(value.taxMode).toBe("automatic");
+        if (value.taxCountryCode === "AT") expect(value.taxOn).toBe("2026-12-01");
+        return value.taxCountryCode === "AT"
+          ? { net: value.basis === "gross" ? "99.166667" : "60", gross: "119.00", taxBasisPoints: 2000 }
+          : { net: value.basis === "gross" ? "100" : "60", gross: "71.40", taxBasisPoints: 1900 };
+      }
+      return read(path, init);
+    });
+
+    await render();
+    await vi.waitFor(() => expect(gross().value).toBe("71.40"));
+    await change("Standard selling price (gross)", "119.00");
+    await vi.waitFor(() => expect(net().value).toBe("100.00"));
+    await change("VAT date", "2026-12-01");
+    await select("Tax country", "AT");
+    expect(gross().value).toBe("119.00");
+    await vi.waitFor(() => expect(net().value).toBe("99.17"));
+    expect(container.textContent).toContain("Resolved country rate · 20 %");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows ambiguous and missing country rates without using the legacy preview percentage", async () => {
+    const read = api.getMockImplementation()!;
+    api.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path.includes("/overview?")) {
+        const countryCode = new URL(path, "https://test.invalid").searchParams.get("taxCountryCode") ?? "AT";
+        return overview({
+          configuredTaxBasisPoints: 1900,
+          taxBasisPoints: null,
+          taxPreview: {
+            mode: "automatic", countryCode, defaultCountryCode: "AT", on: day,
+            status: countryCode === "AT" ? "ambiguous" : "missing_rate",
+          },
+        });
+      }
+      return read(path, init);
+    });
+    await render();
+    expect(field("Standard selling price (net)").value).toBe("60.00");
+    expect(field("Standard selling price (gross)").readOnly).toBe(true);
+    expect(container.textContent).toContain("Several rates apply in this country");
+    await select("Tax country", "CH");
+    await vi.waitFor(() => expect(container.textContent).toContain("No valid rate exists for this tax class, country and date"));
+    expect(field("Standard selling price (gross)").value).toBe("");
+    expect(api.mock.calls.every(([path]) => !path.endsWith("/amount-preview"))).toBe(true);
   });
 
   it("shows two decimals and exposes stored precision with a dedicated view control", async () => {

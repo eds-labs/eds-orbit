@@ -1,5 +1,16 @@
 # Requirements traceability
 
+## ERP PR07.9 price management and VAT
+
+| Scope | Implementation |
+| --- | --- |
+| Purchasing source, supplier net price and preference | Full and Quick Edit share existing source records and a Chromium round-trip regression. |
+| Article list price and gross/net preview | Tax-class, country and date use the central rate resolver, with explicit manual previews. |
+| International Sales VAT | Approved issuer, delivery route, IDs and evidence gate supported exemptions. Unsupported VAT cases surface review states. |
+| Historical evidence | Project validity intervals and dated source metadata are distinct. Issued documents retain their snapshots. |
+
+See the [implementation and acceptance notes](erp/Orbit_ERP_Preismanagement/PR/PR07_9_ACCEPTANCE.md).
+
 ## ERP country VAT and cross-border Sales (local)
 
 | Requirement | Implementation and evidence |

@@ -1125,6 +1125,65 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await fails(call("PATCH", `/tax-classes/${reduced.id}`, { version: changed.version, active: false }), 409, "ERP_TAX_CLASS_BUILTIN_REQUIRED");
     });
 
+    it("keeps reference, recorded and project dates separate and never carries an expired official rate forward", async () => {
+      const cls = await ok<{ id: string; version: number }>(
+        call("POST", "/tax-classes", { code: "CH-HISTORY", name: "Swiss history" }),
+      );
+      const route = `/tax-classes/${cls.id}/rates`;
+      const sourceUrl = "https://www.estv.admin.ch/en/development-swiss-vat-rates";
+      const historical = {
+        version: cls.version,
+        countryCode: "CH",
+        basisPoints: 770,
+        effectiveFrom: "2019-01-01",
+        sourceUrl,
+      };
+      await fails(
+        call("POST", route, { ...historical, effectiveFrom: "2024-01-01" }),
+        422,
+        "ERP_TAX_CLASS_RATE_SOURCE_INVALID",
+      );
+      const registered = await ok<{ version: number; item: unknown }>(call("POST", route, historical));
+      expect(registered.item).toMatchObject({
+        effectiveFrom: "2019-01-01",
+        statutoryEffectiveFrom: "2018-01-01",
+        sourceCheckedOn: "2026-12-20",
+        recordedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        validUntilExclusive: "2024-01-01",
+      });
+      const resolve = (on: string) => scoped(workspaceId, project, (tx) =>
+        resolveTaxClassRate(tx, { workspaceId, projectId: project }, {
+          taxClassId: cls.id, countryCode: "CH", on,
+        }),
+      );
+      expect(await resolve("2018-12-31")).toBeNull();
+      expect(await resolve("2023-12-31")).toMatchObject({ basisPoints: 770 });
+      expect(await resolve("2024-01-01")).toBeNull();
+      await ok(call("POST", route, {
+        version: registered.version,
+        countryCode: "CH",
+        basisPoints: 810,
+        effectiveFrom: "2027-01-01",
+      }));
+      expect(await resolve("2026-12-31")).toBeNull();
+      expect(await resolve("2027-01-01")).toMatchObject({ basisPoints: 810 });
+      await scoped(workspaceId, project, (tx) => tx.erpTaxClassRate.create({
+        data: {
+          workspaceId, projectId: project, id: randomUUID(), taxClassId: cls.id,
+          countryCode: "CH", basisPoints: 770, effectiveFrom: new Date("2028-01-01"),
+          sourceUrl: "https://example.invalid/retired-official-reference",
+          sourceCheckedOn: new Date("2026-12-20"),
+        },
+      }));
+      expect(await resolve("2028-01-01")).toBeNull();
+      const directory = await ok<{ items: unknown[] }>(call("GET", route));
+      expect(directory.items).toMatchObject([
+        { effectiveFrom: "2028-01-01", sourceRecognized: false },
+        { effectiveFrom: "2027-01-01", statutoryEffectiveFrom: null, sourceCheckedOn: null, validUntilExclusive: "2028-01-01" },
+        { effectiveFrom: "2019-01-01", statutoryEffectiveFrom: "2018-01-01", validUntilExclusive: "2024-01-01" },
+      ]);
+    });
+
     it("keeps notes private to detail, stores calendar days and preserves textual customs identifiers", async () => {
       expect(erpCountryCodes).toHaveLength(249);
       expect(

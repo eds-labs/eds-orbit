@@ -6,6 +6,8 @@ import type { CreateTaxClassRate } from "./tax-class-rate-schemas.ts";
 import {
   builtinTaxId,
   builtinTaxKinds,
+  isVatReferenceEffective,
+  matchesVatReferenceSource,
   vatRateReferences,
 } from "./vat-rate-reference.ts";
 
@@ -26,6 +28,8 @@ const rateSelect = {
   basisPoints: true,
   effectiveFrom: true,
   sourceUrl: true,
+  sourceCheckedOn: true,
+  createdAt: true,
 } as const;
 
 type StoredRate = {
@@ -34,10 +38,54 @@ type StoredRate = {
   basisPoints: number;
   effectiveFrom: Date;
   sourceUrl: string | null;
+  sourceCheckedOn: Date | null;
+  createdAt: Date;
 };
 
-function taxRateView(rate: StoredRate) {
-  return { ...rate, effectiveFrom: toDay(rate.effectiveFrom) };
+function referenceFor(
+  rate: {
+    countryCode: string;
+    basisPoints: number;
+    sourceUrl: string | null;
+    effectiveFrom: string;
+  },
+  managedKind?: string | null,
+) {
+  const { sourceUrl } = rate;
+  if (!sourceUrl) return undefined;
+  return vatRateReferences
+    .find(({ countryCode }) => countryCode === rate.countryCode)
+    ?.candidates.find(
+      (candidate) =>
+        matchesVatReferenceSource(
+          rate.countryCode,
+          candidate,
+          sourceUrl,
+        ) &&
+        candidate.basisPoints === rate.basisPoints &&
+        (!managedKind || candidate.category === managedKind) &&
+        isVatReferenceEffective(candidate, rate.effectiveFrom),
+    );
+}
+
+function taxRateView(rate: StoredRate, nextStart: string | null) {
+  const { createdAt, sourceCheckedOn, ...rest } = rate;
+  const effectiveFrom = toDay(rate.effectiveFrom);
+  const reference = referenceFor({ ...rest, effectiveFrom });
+  const endsBefore = reference?.validUntilExclusive ?? null;
+  const validUntilExclusive =
+    endsBefore && (!nextStart || endsBefore < nextStart)
+      ? endsBefore
+      : nextStart;
+  return {
+    ...rest,
+    effectiveFrom,
+    validUntilExclusive,
+    statutoryEffectiveFrom: reference?.statutoryEffectiveFrom ?? null,
+    sourceCheckedOn: sourceCheckedOn ? toDay(sourceCheckedOn) : null,
+    sourceRecognized: rate.sourceUrl ? !!reference : null,
+    recordedAt: createdAt.toISOString(),
+  };
 }
 
 /**
@@ -74,7 +122,12 @@ export async function provisionBuiltinTaxClasses(
       select: { id: true },
     });
     const rates = vatRateReferences.flatMap(({ countryCode, candidates }) => {
-      const applicable = candidates.filter(({ category }) => category === kind);
+      const applicable = candidates.filter(
+        ({ category, validUntilExclusive, effectiveFrom, checkedOn }) =>
+          category === kind &&
+          !validUntilExclusive &&
+          effectiveFrom <= checkedOn,
+      );
       // Where multiple regular reduced rates exist, defer to the administrator
       // instead of inferring the applicable rate from the percentage.
       if (applicable.length !== 1) return [];
@@ -112,7 +165,18 @@ export async function listTaxClassRates(
     orderBy: [{ countryCode: "asc" }, { effectiveFrom: "desc" }],
     select: rateSelect,
   });
-  return { items: items.map(taxRateView), references: vatRateReferences };
+  const followingStarts = new Map<string, string>();
+  return {
+    items: items.map((item) => {
+      const current = taxRateView(
+        item,
+        followingStarts.get(item.countryCode) ?? null,
+      );
+      followingStarts.set(item.countryCode, current.effectiveFrom);
+      return current;
+    }),
+    references: vatRateReferences,
+  };
 }
 
 export async function addTaxClassRate(
@@ -140,17 +204,15 @@ export async function addTaxClassRate(
     select: { id: true },
   });
   if (exists) throw new DomainError("ERP_TAX_CLASS_RATE_DATE_CONFLICT", 409);
-  const reference = sourceUrl
-    ? vatRateReferences
-        .find((value) => value.countryCode === countryCode)
-        ?.candidates.find(
-          (rate) =>
-            rate.sourceUrl === sourceUrl &&
-            rate.basisPoints === basisPoints &&
-            (!taxClass.managedKind || rate.category === taxClass.managedKind) &&
-            rate.effectiveFrom <= input.effectiveFrom,
-        )
-    : undefined;
+  const reference = referenceFor(
+    {
+      countryCode,
+      basisPoints,
+      sourceUrl: sourceUrl ?? null,
+      effectiveFrom: input.effectiveFrom,
+    },
+    taxClass.managedKind,
+  );
   if (sourceUrl && !reference)
     throw new DomainError("ERP_TAX_CLASS_RATE_SOURCE_INVALID", 422);
   const { count } = await tx.erpTaxClass.updateMany({
@@ -174,7 +236,15 @@ export async function addTaxClassRate(
     basisPoints,
     effectiveFrom: input.effectiveFrom,
   });
-  return { item: taxRateView(saved), version: input.version + 1 };
+  const following = await tx.erpTaxClassRate.findFirst({
+    where: { ...key, effectiveFrom: { gt: effectiveFrom } },
+    orderBy: { effectiveFrom: "asc" },
+    select: { effectiveFrom: true },
+  });
+  return {
+    item: taxRateView(saved, following ? toDay(following.effectiveFrom) : null),
+    version: input.version + 1,
+  };
 }
 
 export async function resolveTaxClassRate(
@@ -185,7 +255,12 @@ export async function resolveTaxClassRate(
     countryCode,
     on,
     includeArchived = false,
-  }: { taxClassId: string; countryCode: string; on: string; includeArchived?: boolean },
+  }: {
+    taxClassId: string;
+    countryCode: string;
+    on: string;
+    includeArchived?: boolean;
+  },
 ) {
   const rate = await tx.erpTaxClassRate.findFirst({
     where: {
@@ -198,12 +273,44 @@ export async function resolveTaxClassRate(
     orderBy: { effectiveFrom: "desc" },
     select: rateSelect,
   });
-  return rate
-    ? {
-        taxClassId,
-        rateId: rate.id,
-        basisPoints: rate.basisPoints,
-        effectiveFrom: toDay(rate.effectiveFrom),
-      }
-    : null;
+  if (!rate) return null;
+  const applied = taxRateView(rate, null);
+  if (
+    applied.sourceRecognized === false ||
+    (applied.validUntilExclusive && on >= applied.validUntilExclusive)
+  )
+    return null;
+  return {
+    taxClassId,
+    rateId: rate.id,
+    basisPoints: rate.basisPoints,
+    effectiveFrom: applied.effectiveFrom,
+  };
+}
+
+/** Explains a failed lookup without choosing among national reduced rates. */
+export async function describeMissingTaxClassRate(
+  tx: DbTx,
+  scope: ProjectScope,
+  {
+    taxClassId,
+    countryCode,
+    on,
+  }: { taxClassId: string; countryCode: string; on: string },
+): Promise<"missing" | "ambiguous"> {
+  const taxClass = await tx.erpTaxClass.findFirst({
+    where: { ...projectOf(scope), id: taxClassId, active: true },
+    select: { managedKind: true },
+  });
+  if (!taxClass?.managedKind) return "missing";
+  const candidates = vatRateReferences
+    .find((reference) => reference.countryCode === countryCode)
+    ?.candidates.filter(
+      (candidate) =>
+        candidate.category === taxClass.managedKind &&
+        isVatReferenceEffective(candidate, on),
+    );
+  return new Set(candidates?.map(({ basisPoints }) => basisPoints)).size > 1
+    ? "ambiguous"
+    : "missing";
 }

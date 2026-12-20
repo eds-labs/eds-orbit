@@ -5,7 +5,7 @@ import type {
   SourcePrice,
 } from "../../../packages/schemas/src/purchasing";
 import { body, mutate } from "./ap08-invoice-helpers";
-import { expect, test } from "./fixtures";
+import { expect, test, type Locator } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
 test.skip(
@@ -67,9 +67,8 @@ test("links suppliers from the article and publishes versioned purchase prices",
     },
   );
 
-  await page.goto(
-    `/p/${projectId}/inventory/articles/${article.id}?articleSection=pricing-purchase`,
-  );
+  const fullPath = `/p/${projectId}/inventory/articles/${article.id}?articleSection=pricing-purchase`;
+  await page.goto(fullPath);
   const panel = page.getByTestId("article-pricing").filter({ visible: true });
   const register = page.getByRole("dialog", { name: "Add supplier" });
   const createSource = page.getByRole("dialog", {
@@ -284,4 +283,54 @@ test("links suppliers from the article and publishes versioned purchase prices",
     ]),
   );
   expect(supplierRegistrations).toBe(1);
+
+  const sourceRow = (view: Locator, name: string) =>
+    view
+      .getByRole("link", { name, exact: true })
+      .locator("xpath=ancestor::li[1]");
+  const currentPrices = (row: Locator) =>
+    row.getByRole("list", { name: "Current purchase prices" });
+  async function expectSamePurchasePrices(view: Locator, preferred: string) {
+    const existingRow = sourceRow(view, existingSupplier);
+    const newRow = sourceRow(view, newSupplier);
+    await expect(currentPrices(existingRow)).toContainText("14.75 EUR / piece");
+    await expect(currentPrices(newRow)).toContainText("18.25 EUR / piece");
+    await expect(
+      sourceRow(view, preferred).getByText("Preferred", { exact: true }),
+    ).toBeVisible();
+    await expect(view.getByText("Preferred", { exact: true })).toHaveCount(1);
+  }
+
+  await expectSamePurchasePrices(panel, existingSupplier);
+  await page.goto(`/p/${projectId}/inventory?erpView=articles`);
+  const search = page.getByLabel("Search articles", { exact: true });
+  await search.fill(`PURCHASE-${suffix}`);
+  await search.press("Enter");
+  await page
+    .getByRole("button", {
+      name: `PURCHASE-${suffix} · Synthetic purchase price article ${suffix}`,
+      exact: true,
+    })
+    .click();
+  const quick = page.getByRole("region", {
+    name: "Article quick details",
+    exact: true,
+  });
+  await quick.getByRole("tab", { name: "Prices", exact: true }).click();
+  await expectSamePurchasePrices(quick, existingSupplier);
+
+  await quick
+    .getByRole("button", { name: `Prefer ${newSupplier}`, exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Set preferred source", exact: true })
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expectSamePurchasePrices(quick, newSupplier);
+  const sources = await listSources();
+  expect(sources.preferredSourceId).toBe(linked.id);
+  expect(sources.items.filter(({ preferred }) => preferred)).toHaveLength(1);
+
+  await page.goto(fullPath);
+  await expectSamePurchasePrices(panel, newSupplier);
 });

@@ -161,10 +161,13 @@ test("TEST-PR078 flows from article prices and supplier quotes to native sales a
     (await read<{ items: SalesPriceListRevision[] }>(listPath)).items.filter(
       ({ standard }) => standard,
     );
-  const tax = await write<Id>("/inventory/tax-classes", {
+  const tax = await write<Id & { version: number }>("/inventory/tax-classes", {
     code: "PR078-VAT",
     name: "Test 19 %",
     pricePreviewTaxBasisPoints: taxBasisPoints,
+  });
+  await write(`/inventory/tax-classes/${tax.id}/rates`, {
+    version: tax.version, countryCode: "DE", basisPoints: taxBasisPoints, effectiveFrom: asOf,
   });
   const article = await write<Id & { positions: Id[] }>("/inventory/articles", {
     sku,
@@ -214,6 +217,7 @@ test("TEST-PR078 flows from article prices and supplier quotes to native sales a
       exact: true,
     });
     await quick.getByRole("tab", { name: "Prices", exact: true }).click();
+    await quick.getByRole("combobox", { name: "Tax country", exact: true }).selectOption("DE");
     await expect(
       quick.getByRole("combobox", { name: "Price currency", exact: true }),
     ).toHaveValue("EUR");
@@ -379,6 +383,12 @@ test("TEST-PR078 flows from article prices and supplier quotes to native sales a
 
   await test.step("check full view, change preference, restore it, and verify de/en amounts", async () => {
     await page.goto(articlePath);
+    await panel
+      .getByRole("combobox", { name: "Tax country", exact: true })
+      .selectOption("DE");
+    await panel
+      .getByRole("combobox", { name: "Tax country", exact: true })
+      .selectOption("DE");
     await expect(
       panel.getByRole("form", { name: /^(Standard selling price|Standard)$/ }),
     ).toHaveCount(1);

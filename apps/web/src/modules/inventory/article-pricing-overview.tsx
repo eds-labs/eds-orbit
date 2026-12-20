@@ -7,6 +7,7 @@ import { formatPrice, formatPricePercent } from "@/platform/ui/price-format";
 import { formatPriceUnit } from "@/platform/ui/unit-label";
 import type { PurchaseCostBasis } from "../../../../../packages/schemas/src/purchasing-cost-basis";
 import type { ArticleCalculationView } from "../../../../../packages/schemas/src/sales-article-calculation";
+import type { ArticlePriceTaxPreview } from "../../../../../packages/schemas/src/sales-article-prices";
 import type { SalesPriceListRevision } from "../../../../../packages/schemas/src/sales-pricing";
 import { pricePath, priceUnavailableLabel, type PricingContext, type PricingLocale, type PricingQuote } from "./article-pricing-context";
 import { useArticlePricePost } from "./article-pricing-sales";
@@ -24,6 +25,7 @@ export type DailyArticlePricing = {
   on: string;
   taxBasisPoints: number | null;
   configuredTaxBasisPoints: number | null;
+  taxPreview?: ArticlePriceTaxPreview;
   standardList: SalesPriceListRevision | null;
   standardListStatus: "active" | "missing" | "inactive" | "scheduled";
   standard: PricingQuote;

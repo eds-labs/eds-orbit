@@ -38,6 +38,7 @@ test("blocks export invoice review until transport evidence is confirmed", async
         profile: {
           ...emptyCompanyProfile,
           legalName: "Synthetic German exporter",
+          vatId: "DE000000001",
           address: {
             ...emptyCompanyProfile.address,
             street: "1 Synthetic Street",
@@ -54,7 +55,7 @@ test("blocks export invoice review until transport evidence is confirmed", async
     await mutate(page, `${sales}/issuer-releases`, {
       profileVersion: version + 1,
       confirmed: true,
-      fields: ["legalName", "address"],
+      fields: ["legalName", "address", "vatId"],
     }),
   );
   const customer = await body<{ id: string }>(

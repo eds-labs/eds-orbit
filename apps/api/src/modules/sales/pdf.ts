@@ -102,7 +102,7 @@ export function invoicePdf(snapshot: {
   immediateSale?: { orderReference: string; soldOn: string };
   total: string;
   advanceApplication?: SalesInvoiceAdvanceApplication;
-  crossBorderTax?: { treatment: "intra_community" | "export"; buyerVatId?: string };
+  crossBorderTax?: { treatment: "intra_community" | "export"; buyerVatId?: string; dispatchCountry?: string };
   lines: Array<{
     description: string;
     articleName?: string;
@@ -190,11 +190,15 @@ export function invoicePdf(snapshot: {
       : []),
     ...(snapshot.crossBorderTax?.treatment === "intra_community"
       ? [german
-        ? "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG)"
+        ? snapshot.crossBorderTax.dispatchCountry === "DE"
+          ? "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG)"
+          : "Steuerfreie innergemeinschaftliche Lieferung (Art. 138 der Richtlinie 2006/112/EG)"
         : "VAT-exempt intra-Community supply (Article 138 of Directive 2006/112/EC)"]
       : snapshot.crossBorderTax?.treatment === "export"
         ? [german
-          ? "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG)"
+          ? snapshot.crossBorderTax.dispatchCountry === "DE"
+            ? "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG)"
+            : "Steuerfreie Ausfuhrlieferung (Art. 146 der Richtlinie 2006/112/EG)"
           : "VAT-exempt export (Article 146 of Directive 2006/112/EC)"]
         : []),
     ...snapshot.lines.flatMap((l) => [

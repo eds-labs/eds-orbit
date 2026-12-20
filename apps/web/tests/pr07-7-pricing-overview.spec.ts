@@ -19,8 +19,11 @@ test("sets up the first standard price in Quick edit and maintains group prices 
   async function write<T>(route: string, value: object) {
     return body<T>(await mutate(page, path + route, value));
   }
-  const tax = await write<{ id: string }>("/inventory/tax-classes", {
+  const tax = await write<{ id: string; version: number }>("/inventory/tax-classes", {
     code: sku, name: name("VAT"), pricePreviewTaxBasisPoints: 1900,
+  });
+  await write(`/inventory/tax-classes/${tax.id}/rates`, {
+    version: tax.version, countryCode: "DE", basisPoints: 1900, effectiveFrom: "2026-01-01",
   });
   const article = await write<{ id: string }>("/inventory/articles", {
     sku, name: articleName, baseUnitCode: "piece", activate: true, master: { taxClassId: tax.id },
@@ -37,6 +40,7 @@ test("sets up the first standard price in Quick edit and maintains group prices 
   await quick.getByRole("tab", { name: "Prices", exact: true }).click();
   const currency = quick.getByRole("combobox", { name: "Price currency", exact: true });
   await currency.selectOption("CHF");
+  await quick.getByRole("combobox", { name: "Tax country", exact: true }).selectOption("DE");
   const listPath = path + "/sales/pricing/lists?currency=CHF";
   const lists = () => page.request.get(listPath).then(body<{ items: { standard: boolean }[] }>);
   expect((await lists()).items.filter(({ standard }) => standard)).toHaveLength(0);

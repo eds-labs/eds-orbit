@@ -2,6 +2,8 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import { crmPartnerTaxIdentifiersPatch } from "../../../../../packages/schemas/src/crm-partner-tax-identifiers.ts";
+import { salesOrderConfirmationIssuer } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
 import { DomainError } from "../../shared.ts";
 
 const euVatCountries = new Set(
@@ -36,8 +38,8 @@ export function supportedCrossBorderTreatment(
   const { countryCode, treatment, dispatchCountry } = taxContext;
   if (treatment !== "intra_community" && treatment !== "export") return null;
   if (
-    dispatchCountry !== "DE" ||
-    countryCode === "DE" ||
+    !isEuVatCountry(dispatchCountry) ||
+    countryCode === dispatchCountry ||
     !isErpCountryCode(countryCode) ||
     (destination &&
       (destination.kind !== "delivery" ||
@@ -50,10 +52,72 @@ export function supportedCrossBorderTreatment(
   return treatment;
 }
 
+export function isEuVatCountry(country: string | undefined): country is string {
+  return typeof country === "string" && euVatCountries.has(country);
+}
+
+export function euVatRegistration(raw: string | undefined) {
+  const number = raw?.trim().toUpperCase().replaceAll(" ", "");
+  if (!number) return;
+  const prefix = number.slice(0, 2);
+  const country = prefix === "EL" ? "GR" : prefix;
+  if (!isEuVatCountry(country)) return;
+  const vat = crmPartnerTaxIdentifiersPatch.safeParse({
+    version: 0,
+    vatId: { countryCode: country, number },
+  });
+  if (vat.success && vat.data.vatId)
+    return { country, number: vat.data.vatId.number };
+}
+
+export function crossBorderSeller(rawIssuer: unknown, dispatchCountry: string) {
+  const issuer = salesOrderConfirmationIssuer.safeParse(rawIssuer);
+  const vat = issuer.success ? euVatRegistration(issuer.data.vatId) : undefined;
+  if (
+    !issuer.success ||
+    !isErpCountryCode(issuer.data.address.country) ||
+    !vat ||
+    vat.country !== dispatchCountry
+  )
+    throw new DomainError("SALES_CROSS_BORDER_ISSUER_INVALID", 422);
+  return { vat, legalCountry: issuer.data.address.country };
+}
+
+/** The automated taxable lane handles ordinary domestic supplies. */
+export function assertManagedTaxJurisdiction({
+  origin,
+  destination,
+  taxCountry,
+  kind,
+  businessType,
+}: {
+  origin: string;
+  destination: string;
+  taxCountry: string;
+  kind: string;
+  businessType: string;
+}) {
+  if (origin === destination) {
+    if (taxCountry !== origin)
+      throw new DomainError("SALES_TAX_JURISDICTION_MISMATCH", 422);
+    return;
+  }
+  if (kind === "service" && businessType === "B2B")
+    throw new DomainError("SALES_TAX_REVERSE_CHARGE_UNSUPPORTED", 422);
+  if (
+    businessType === "B2C" &&
+    isEuVatCountry(origin) &&
+    isEuVatCountry(destination)
+  )
+    throw new DomainError("SALES_TAX_OSS_REVIEW_REQUIRED", 422);
+  throw new DomainError("SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED", 422);
+}
+
 export async function readIntraCommunityVat(
   tx: DbTx,
   scope: Scope,
   partnerId: string,
+  dispatchCountry: string,
 ) {
   const identifiers = await tx.crmPartnerTaxIdentifiers.findFirst({
     where: {
@@ -63,23 +127,15 @@ export async function readIntraCommunityVat(
     },
     select: { vatCountryCode: true, vatNumber: true, version: true },
   });
-  const country = identifiers?.vatCountryCode;
-  const number = identifiers?.vatNumber;
+  const vat = euVatRegistration(identifiers?.vatNumber ?? undefined);
   if (
     !identifiers ||
-    !country ||
-    country === "DE" ||
-    !euVatCountries.has(country) ||
-    !number
+    !vat ||
+    vat.country !== identifiers.vatCountryCode ||
+    vat.country === dispatchCountry
   )
     return null;
-  const normalized = number.replaceAll(" ", "");
-  if (
-    !normalized.startsWith(country === "GR" ? "EL" : country) ||
-    !/^[A-Z]{2}[A-Z0-9]{2,14}$/u.test(normalized)
-  )
-    return null;
-  return { number: normalized, version: identifiers.version };
+  return { number: vat.number, version: identifiers.version };
 }
 
 export async function previewExemptSalesTax(
@@ -92,7 +148,12 @@ export async function previewExemptSalesTax(
   requireCrossBorderEnabled(scope);
   if (
     treatment === "intra_community" &&
-    !(await readIntraCommunityVat(tx, scope, input.partnerId))
+    !(await readIntraCommunityVat(
+      tx,
+      scope,
+      input.partnerId,
+      input.taxContext.dispatchCountry!,
+    ))
   )
     return { status: "missing" };
   // An offer or order can only quote a provisional exemption. The evidence

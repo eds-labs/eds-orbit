@@ -136255,13 +136255,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            /** Format: uuid */
-                            id: string;
                             countryCode: string;
                             basisPoints: number;
                             /** Format: date */
                             effectiveFrom: string;
                             sourceUrl: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            validUntilExclusive: string | null;
+                            statutoryEffectiveFrom: string | null;
+                            sourceCheckedOn: string | null;
+                            sourceRecognized: null | boolean;
+                            /** Format: date-time */
+                            recordedAt: string;
                         }[];
                         references: {
                             countryCode: string;
@@ -136279,6 +136285,8 @@ export interface operations {
                                 checkedOn: string;
                                 /** Format: date */
                                 effectiveFrom: string;
+                                statutoryEffectiveFrom: string | null;
+                                validUntilExclusive: string | null;
                             }[];
                         }[];
                     };
@@ -136292,13 +136300,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            /** Format: uuid */
-                            id: string;
                             countryCode: string;
                             basisPoints: number;
                             /** Format: date */
                             effectiveFrom: string;
                             sourceUrl: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            validUntilExclusive: string | null;
+                            statutoryEffectiveFrom: string | null;
+                            sourceCheckedOn: string | null;
+                            sourceRecognized: null | boolean;
+                            /** Format: date-time */
+                            recordedAt: string;
                         }[];
                         references: {
                             countryCode: string;
@@ -136316,6 +136330,8 @@ export interface operations {
                                 checkedOn: string;
                                 /** Format: date */
                                 effectiveFrom: string;
+                                statutoryEffectiveFrom: string | null;
+                                validUntilExclusive: string | null;
                             }[];
                         }[];
                     };
@@ -136438,13 +136454,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         item: {
-                            /** Format: uuid */
-                            id: string;
                             countryCode: string;
                             basisPoints: number;
                             /** Format: date */
                             effectiveFrom: string;
                             sourceUrl: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            validUntilExclusive: string | null;
+                            statutoryEffectiveFrom: string | null;
+                            sourceCheckedOn: string | null;
+                            sourceRecognized: null | boolean;
+                            /** Format: date-time */
+                            recordedAt: string;
                         };
                         version: number;
                     };
@@ -136458,13 +136480,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         item: {
-                            /** Format: uuid */
-                            id: string;
                             countryCode: string;
                             basisPoints: number;
                             /** Format: date */
                             effectiveFrom: string;
                             sourceUrl: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            validUntilExclusive: string | null;
+                            statutoryEffectiveFrom: string | null;
+                            sourceCheckedOn: string | null;
+                            sourceRecognized: null | boolean;
+                            /** Format: date-time */
+                            recordedAt: string;
                         };
                         version: number;
                     };
@@ -215729,6 +215757,9 @@ export interface operations {
     GET__api_projects__projectId_sales_pricing_articles__id_overview: {
         parameters: {
             query?: {
+                taxMode?: "automatic" | "manual";
+                taxCountryCode?: string;
+                taxOn?: string;
                 currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                 page?: number;
                 manualTaxBasisPoints?: string;
@@ -215758,6 +215789,16 @@ export interface operations {
                         on: string;
                         taxBasisPoints: number | null;
                         configuredTaxBasisPoints: number | null;
+                        taxPreview?: {
+                            /** @enum {string} */
+                            mode: "automatic" | "manual";
+                            countryCode: string | null;
+                            defaultCountryCode: string | null;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            status: "resolved" | "manual" | "manual_required" | "missing_country" | "missing_class" | "missing_rate" | "ambiguous";
+                        };
                         standardList: {
                             /** Format: uuid */
                             listId: string;
@@ -216208,6 +216249,16 @@ export interface operations {
                         on: string;
                         taxBasisPoints: number | null;
                         configuredTaxBasisPoints: number | null;
+                        taxPreview?: {
+                            /** @enum {string} */
+                            mode: "automatic" | "manual";
+                            countryCode: string | null;
+                            defaultCountryCode: string | null;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            status: "resolved" | "manual" | "manual_required" | "missing_country" | "missing_class" | "missing_rate" | "ambiguous";
+                        };
                         standardList: {
                             /** Format: uuid */
                             listId: string;
@@ -216910,6 +216961,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    taxMode?: "automatic" | "manual";
+                    taxCountryCode?: string;
+                    /** Format: date */
+                    taxOn?: string;
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
                     /** @enum {string} */

@@ -193,6 +193,7 @@ async function resolveContext(
       orderRevision: true,
       externalKey: true,
       deliveredOn: true,
+      directFulfillment: true,
       destination: true,
       lines: true,
     },
@@ -475,10 +476,15 @@ async function resolveContext(
       reference: delivery.externalKey,
       deliveredOn: delivery.deliveredOn.toISOString().slice(0, 10),
       partnerId: taxPartner?.counterpartyId ?? first.source.companyId,
+      directFulfillment: delivery.directFulfillment,
+      confirmedIssuerReleaseId: criteria?.issuer,
       businessType: first.frozen.businessType,
       taxContext: first.frozen.taxContext,
-      destination: saleDestination.safeParse(delivery.destination).data,
-      shippingPostalCode: first.frozen.documentAddresses?.shipping?.postalCode,
+      destination: saleDestination.safeParse(delivery.destination).data ?? first.frozen.destination,
+      shippingCountry: first.frozen.documentAddresses?.shipping?.countryCode,
+      recipientCountry: first.frozen.recipient.country,
+      shippingPostalCode: first.frozen.documentAddresses?.shipping?.postalCode ??
+        manualAddress.safeParse(first.source.snapshot).data?.address?.postalCode,
       lineEvidence: lines.map(({ line, sold, evidence }) => ({
         lineId: line.lineId, evidence, referenced: Boolean(sold.articleId || sold.itemId),
       })),
@@ -490,7 +496,7 @@ type DeliveryContext = Awaited<ReturnType<typeof resolveContext>>;
 export type DeliveryTaxSource = DeliveryContext["taxDeliveries"][number];
 
 export async function readDeliveryTaxSource(tx: DbTx, scope: Scope, deliveryId: string) {
-  return (await resolveContext(tx, scope, deliveryId)).taxDeliveries[0]!;
+  return (await resolveContext(tx, scope, deliveryId, true)).taxDeliveries[0]!;
 }
 
 function groupContext(anchor: DeliveryContext, deliveries: DeliveryContext[]) {

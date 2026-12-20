@@ -38,6 +38,7 @@ import {
   verifyManagedInvoiceRates,
   verifyNonDeliveryInvoiceRates,
 } from "./invoice-cross-border.ts";
+import { verifyInvoiceTaxJurisdiction } from "./invoice-tax-jurisdiction.ts";
 import { invoicePdf } from "./pdf.ts";
 import { publishRepresentativeInvoiceEvent } from "./representative-events.ts";
 import { nextSalesInvoiceNumber } from "./service.ts";
@@ -207,6 +208,19 @@ async function prepare(
     : undefined;
   if (crossBorderTax && snapshot.lines.some(({ taxBasisPoints }) => taxBasisPoints !== 0))
     throw new DomainError("SALES_CROSS_BORDER_TAX_CONTEXT_INVALID", 422);
+  if (!exempt)
+    await verifyInvoiceTaxJurisdiction(
+      tx,
+      s,
+      taxDeliveries.filter(({ id }) => claimedDeliveryIds.has(id)),
+      {
+        taxContext: original.taxContext,
+        businessType: original.businessType,
+        recipientCountry: original.documentAddresses?.billing?.countryCode ?? original.recipient.country,
+        immediateSale: Boolean(snapshot.immediateSale),
+        rawIssuer: release.snapshot,
+      },
+    );
   if (!exempt && taxDeliveries.length)
     await verifyManagedInvoiceRates(tx, s, taxDeliveries, snapshot.lines, snapshot.deliveryId);
   else if (!exempt && original.taxContext)
