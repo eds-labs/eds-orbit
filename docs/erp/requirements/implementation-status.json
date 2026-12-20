@@ -2076,10 +2076,11 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-001",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
@@ -2087,76 +2088,83 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — Physical stock is on hand plus inspection. Reservation and block movements leave the physical total intact.",
         "AP08.27 local review — The Inventory owner exposes distinct sellable, inspection and physical totals. Local tests reconcile the balance after physical receipt, return to saleable stock, continued hold and disposal.",
         "Observed — Receipt and adjustment change FinanceStockItem.onHand and append signed movement. Article detail and list read per-location and total physical counts; code-verified UI renders both.",
         "Gap or follow-up — Base physical count is covered. Warehouse-specific quarantine and transit remain separate BST-004/BST-006.",
         "Audit dependencies — BST-022, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-002",
       "status": {
-        "database": "implemented",
+        "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-002",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — Available stock excludes reserved and blocked quantities once and is zero at ineligible locations.",
         "Observed — Article availability is derived from onHand minus reserved and uses the selected stock location. Executed tests assert persisted input or calculated output including the last-unit reservation scenario.",
         "Gap or follow-up — Retain derived availability. Add independent blocked and channel policies only when BST-004 and BST-025 define scope.",
         "Audit dependencies — BST-001, BST-003, BST-004, BST-025, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-003",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-003",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — Native Sales commitments and standalone reservations use the same reserve counter. Only standalone rows can enter the automated expiry workflow.",
         "Observed — Sales reserve writes reservedDelta and per-order reserved in the same project transaction; inventory list/detail display current reserved values. Executed last-unit and synthetic replay cases exercise persistence.",
         "Gap or follow-up — Core reserved quantity is covered. Expiry lifecycle is separately recorded in BST-026.",
         "Audit dependencies — BST-026, module:inventory, module:sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-004",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — Inventory books and releases scoped blocks through the existing ledger, protecting the free-quantity invariant.",
         "AP08.27 local review — Return-specific inspection stock is excluded from sellable availability. The scoped ledger and Logistics owner views support receipt, inspection, a continuing hold and authorized release or disposal. Other stock holds and warehouse workflows remain separate.",
         "Observed — Current invariant only protects reserved count. FinanceStockItem has no blocked balance, and a generic location string does not exclude stock from availability.",
         "Gap or follow-up — Define quarantine/blocked state, change authority and available equation; carry onHand, reserved and blocked invariants through ledger, APIs and UI.",
         "Audit dependencies — BST-002, LAG-006, LAG-012, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-12T21:03:54+01:00"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-005",
@@ -2393,22 +2401,24 @@
     {
       "requirementId": "BST-016",
       "status": {
-        "database": "missing",
-        "backend": "partial",
-        "frontend": "missing",
+        "database": "verified",
+        "backend": "blocked",
+        "frontend": "blocked",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — The physical no-oversell invariant is verified. Sales must approve a configurable backorder policy, including when demand can be accepted without reserving stock.",
         "Observed — Inventory enforces a hard no-negative/no-overreservation rule and the concurrent-order test checks it. No intended toggle or backorder setting exists.",
         "Gap or follow-up — Keep ledger invariant. Model intentional backorder as order policy without negative physical stock and add authorized controls and tests.",
         "Audit dependencies — BST-003, BST-026, module:sales, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-017",
@@ -2513,24 +2523,26 @@
     {
       "requirementId": "BST-022",
       "status": {
-        "database": "implemented",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.27.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-022"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05.",
         "AP08.27 local review — Return-related inventory movements retain signed sellable and inspection deltas and exact receipt origins. The Logistics record exposes disposition history. The broader Inventory position ledger remains open.",
         "Observed — FinanceStockMovement records signed physical and reservation deltas with timestamp, reason and stable project key. Single-key movement read and booking response do not expose chronological history.",
         "Gap or follow-up — Add scoped per-position/article paginated ledger endpoint and visible history, covering sort, reversals, stable identifiers and archived references.",
         "Audit dependencies — BST-001, BST-003, LAG-018, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "BST-023",
@@ -2575,32 +2587,35 @@
     {
       "requirementId": "BST-025",
       "status": {
-        "database": "partial",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
-      },
-      "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-025"
-      ],
-      "relatedIssues": [],
-      "relatedPullRequests": [],
-      "notes": [
-        "Observed — Base available calculation consumes reservation once, but no buffer, mapping or external publishable-stock dimension exists.",
-        "Gap or follow-up — Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.",
-        "Audit dependencies — BST-002, BST-017, module:inventory, module:commerce"
-      ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
-    },
-    {
-      "requirementId": "BST-026",
-      "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
         "frontend": "partial",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-025"
+      ],
+      "relatedIssues": [],
+      "relatedPullRequests": [],
+      "notes": [
+        "AP04.02 local acceptance — Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
+        "Observed — Base available calculation consumes reservation once, but no buffer, mapping or external publishable-stock dimension exists.",
+        "Gap or follow-up — Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.",
+        "Audit dependencies — BST-002, BST-017, module:inventory, module:commerce"
+      ],
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
+    },
+    {
+      "requirementId": "BST-026",
+      "status": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "docs/erp/requirements/ap01-6a-bundles-bom.md",
         "apps/api/src/modules/inventory/service.ts",
         "apps/api/src/modules/sales/service.ts",
@@ -2611,12 +2626,13 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.02 local acceptance — Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
         "Set reservations, cancellations and shipments use the existing scoped stock transaction. General reservation expiry and policy remain AP04 work.",
         "Observed — Sales reserve/deliver/cancel uses stable movement keys and shared project lock. Executed tests prove single last-unit winner and synthetic replay. Source exposes reserve/deliver UI, with no general reservation release/expiry UI.",
         "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
         "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce"
       ],
-      "lastReviewedAt": "2026-12-03T06:34:52Z"
+      "lastReviewedAt": "2026-12-20T12:31:00Z"
     },
     {
       "requirementId": "MER-001",

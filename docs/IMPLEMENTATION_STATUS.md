@@ -70,6 +70,14 @@ movements. The ERP warehouse workspace exposes scoped defaults, preferences,
 structured filters, and Studio tables and details. See the [AP04.01
 implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md).
 
+## ERP AP04.02 stock holds and movement history (local)
+
+Inventory uses the existing position balance and ledger for generic blocks,
+standalone reservations and gated availability. The Inventory worker expires
+due standalone holds without releasing Sales commitments. ERP articles show
+physical, inspection, reserved, blocked and local publishable stock, with
+paged history and authorized hold actions. See the [AP04.02 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md).
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

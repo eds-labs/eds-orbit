@@ -25,3 +25,4 @@
 ## Implementation record
 
 - [AP04.01 · Warehouses and stable stock positions](AP04.01_IMPLEMENTATION.md)
+- [AP04.02 · Stock, holds, reservations and movement history](AP04.02_IMPLEMENTATION.md)

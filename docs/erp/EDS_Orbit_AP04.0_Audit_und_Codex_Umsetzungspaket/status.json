@@ -49,8 +49,10 @@
         "BST-025",
         "BST-026"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.02_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.03",
@@ -312,50 +314,102 @@
     {
       "id": "BST-001",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "V"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Physical stock is on hand plus inspection. Reservation and block movements leave the physical total intact.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-002",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "V"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Available stock excludes reserved and blocked quantities once and is zero at ineligible locations.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-003",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "V"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Native Sales commitments and standalone reservations use the same reserve counter. Only standalone rows can enter the automated expiry workflow.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-004",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Inventory books and releases scoped blocks through the existing ledger, protecting the free-quantity invariant.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-005",
@@ -531,14 +585,27 @@
     {
       "id": "BST-016",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "P",
         "frontend": "N",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "blocked",
+          "frontend": "blocked",
+          "tests": "partial"
+        },
+        "finding": "The physical no-oversell invariant is verified. Sales must approve a configurable backorder policy, including when demand can be accepted without reserving stock.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_PHYSICAL_BOUND_POLICY_BLOCKED"
+      }
     },
     {
       "id": "BST-017",
@@ -603,14 +670,27 @@
     {
       "id": "BST-022",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-023",
@@ -639,26 +719,52 @@
     {
       "id": "BST-025",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "P",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED"
+      "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "BST-026",
       "owner": "AP04.02",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
     },
     {
       "id": "LAG-001",
@@ -1989,5 +2095,34 @@
       "mainGitHubActions": "https://github.com/eds-labs/eds-orbit/actions/runs/50618111514"
     },
     "pullRequest": "https://github.com/eds-labs/eds-orbit/pull/211"
+  },
+  "implementations": {
+    "AP04.02": {
+      "branch": "codex/orbit-ap04-02",
+      "base": "8a635b6945b3eae05059d10a4ea88ede86d1fb58",
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-016"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "rls": "PASS_35",
+        "api": "PASS_14",
+        "accessMatrix": "PASS_7",
+        "workerExpiry": "PASS",
+        "salesPurchasingLogistics": "PASS_77_FAIL_3_PREEXISTING",
+        "salesReadProjections": "PASS_15",
+        "studio": "PASS_15",
+        "productionBrowser": "PASS_2",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    }
   }
 }

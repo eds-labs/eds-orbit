@@ -61,6 +61,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Physical stock is on hand plus inspection. Reservation and block movements leave the physical total intact.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -123,6 +136,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Available stock excludes reserved and blocked quantities once and is zero at ineligible locations.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -185,6 +211,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Native Sales commitments and standalone reservations use the same reserve counter. Only standalone rows can enter the automated expiry workflow.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -248,6 +287,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L237"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Inventory books and releases scoped blocks through the existing ledger, protecting the free-quantity invariant.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -1019,6 +1071,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/sales-operations.integration.test.ts (concurrent reservation case only)"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "blocked",
+        "frontend": "blocked",
+        "tests": "partial"
+      },
+      "finding": "The physical no-oversell invariant is verified. Sales must approve a configurable backorder policy, including when demand can be accepted without reserving stock.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_PHYSICAL_BOUND_POLICY_BLOCKED"
     }
   },
   {
@@ -1387,6 +1452,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -1570,6 +1648,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PARTIAL_FOLLOW_UP",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "finding": "Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {
@@ -1637,6 +1728,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_02_SCOPE"
     }
   },
   {

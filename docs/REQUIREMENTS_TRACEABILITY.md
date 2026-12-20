@@ -283,6 +283,17 @@ See the [Studio verification and manual acceptance guide](ORBIT_STUDIO.md#focuse
 The [implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md)
 links the per-requirement matrix and PostgreSQL, API and browser evidence.
 
+## ERP AP04.02 stock, holds, reservations and movement history
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-001–004, BST-026 | Signed inventory balances, eligible free stock, atomic standalone reservation and block movements, and expiry isolated from Sales commitments. |
+| BST-022 | Scoped ledger browsing and compensating references for holds and return inspections. |
+| BST-016, BST-025 | Verified physical no-oversell bound and local publishable stock. Sales backorder configuration and channel publication retain their owning contracts. |
+
+The [AP04.02 implementation and test evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md) records local
+upgrade, permission, scheduling, AP01/AP02/AP08 and browser checks.
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

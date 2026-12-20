@@ -148,3 +148,19 @@ The source anchors and observed commands are in the [acceptance record](AP04.01_
 | LAG-011 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a. |
 | LAG-012 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement. |
 | LAG-014 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution. |
+
+## AP04.02 implementation
+
+Implementation `a0a48c79160724dae97327a6d0a153bcf0d9d6a1`. PASS applies to the implemented AP04.02 slice.
+[Execution evidence and follow-up scope](AP04.02_IMPLEMENTATION.md)
+
+| ID | AP04.02 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-001 | PR_READY | verified / verified / verified / verified | Physical stock is on hand plus inspection. Reservation and block movements leave the physical total intact. |
+| BST-002 | PR_READY | verified / verified / verified / verified | Available stock excludes reserved and blocked quantities once and is zero at ineligible locations. |
+| BST-003 | PR_READY | verified / verified / verified / verified | Native Sales commitments and standalone reservations use the same reserve counter. Only standalone rows can enter the automated expiry workflow. |
+| BST-004 | PR_READY | verified / verified / verified / verified | Inventory books and releases scoped blocks through the existing ledger, protecting the free-quantity invariant. |
+| BST-016 | BLOCKED | verified / blocked / blocked / partial | The physical no-oversell invariant is verified. Sales must approve a configurable backorder policy, including when demand can be accepted without reserving stock. |
+| BST-022 | PR_READY | verified / verified / verified / verified | The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05. |
+| BST-025 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06. |
+| BST-026 | PR_READY | verified / verified / verified / verified | Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06. |
