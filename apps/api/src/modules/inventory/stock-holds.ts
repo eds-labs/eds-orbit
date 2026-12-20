@@ -82,6 +82,8 @@ async function position(tx: DbTx, scope: Scope, id: string) {
         id: true,
         articleId: true,
         stockLocationId: true,
+        unit: true,
+        version: true,
         onHand: true,
         reserved: true,
         blocked: true,
@@ -170,6 +172,47 @@ export async function listStockHolds(tx: DbTx, scope: Scope, itemId: string) {
   return { items: holds.map(holdDto) };
 }
 
+/** Uses the native creation checks before either a preview or a stock posting. */
+export async function previewStockHold(
+  tx: DbTx,
+  scope: Scope,
+  itemId: string,
+  input: Pick<z.infer<typeof createStockHoldInput>, "kind" | "quantity" | "expiresAt">,
+  at = new Date(),
+) {
+  const expiry = input.expiresAt ? new Date(input.expiresAt) : null;
+  if (expiry && +expiry <= +at) fail("STOCK_HOLD_EXPIRY_INVALID", 422);
+  const stock = await position(tx, scope, itemId);
+  const article = await tx.inventoryArticle.findFirst({
+    where: { ...tenant(scope), id: stock.articleId },
+    select: {
+      version: true,
+      articleType: true,
+      lifecycle: true,
+      stockMode: true,
+      trackingMode: true,
+      salesEnabled: true,
+      purchasingEnabled: true,
+    },
+  });
+  if (!article || !canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
+  if (article.trackingMode !== "none") fail("TRACKED_STOCK_HOLD_UNSUPPORTED");
+  if (input.kind === "reservation") {
+    const saleBlocked = articleOperations(article).sale;
+    if (saleBlocked) fail(saleBlocked);
+  }
+  const locations = await readStockLocations(tx, scope, [stock]);
+  if (
+    input.kind === "reservation" &&
+    !withStockAvailability(stock, locations).reservationEligible
+  )
+    fail("STOCK_LOCATION_NOT_RESERVABLE");
+  const free = stock.onHand - stock.reserved - stock.blocked;
+  if (input.quantity > free)
+    fail("STOCK_UNAVAILABLE");
+  return { stock, articleVersion: article.version, free };
+}
+
 export async function createStockHold(
   tx: DbTx,
   scope: Scope,
@@ -188,33 +231,7 @@ export async function createStockHold(
   });
   const existing = await replay(tx, scope, receiptKey, requestHash);
   if (existing) return existing;
-  if (expiry && +expiry <= +at) fail("STOCK_HOLD_EXPIRY_INVALID", 422);
-  const stock = await position(tx, scope, itemId);
-  const article = await tx.inventoryArticle.findFirst({
-    where: { ...tenant(scope), id: stock.articleId },
-    select: {
-      articleType: true,
-      lifecycle: true,
-      stockMode: true,
-      trackingMode: true,
-      salesEnabled: true,
-      purchasingEnabled: true,
-    },
-  });
-  if (!article || !canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
-  if (article.trackingMode !== "none") fail("TRACKED_STOCK_HOLD_UNSUPPORTED");
-  if (fields.kind === "reservation") {
-    const saleBlocked = articleOperations(article).sale;
-    if (saleBlocked) fail(saleBlocked);
-  }
-  const locations = await readStockLocations(tx, scope, [stock]);
-  if (
-    fields.kind === "reservation" &&
-    !withStockAvailability(stock, locations).reservationEligible
-  )
-    fail("STOCK_LOCATION_NOT_RESERVABLE");
-  if (fields.quantity > stock.onHand - stock.reserved - stock.blocked)
-    fail("STOCK_UNAVAILABLE");
+  const { stock } = await previewStockHold(tx, scope, itemId, input, at);
   const hold = await tx.inventoryStockHold.create({
     data: {
       ...ids(scope),

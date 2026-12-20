@@ -5,6 +5,7 @@ import { packagingRoutes } from "./packaging-routes.ts";
 import { requireActiveShippingClass, shippingClassRoutes } from "./shipping-classes.ts";
 import { shipmentProvider, returnProvider } from "./customer-objects.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
+import { logisticsCommerceRoutes, logisticsCommerceTools } from "./commerce-read.ts";
 import { logisticsOperationSummaryRoutes } from "./operation-summary.ts";
 import { routes } from "./routes.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
@@ -13,12 +14,14 @@ export const logisticsContributions: ModuleContributions = {
   routes(context) {
     routes(context);
     logisticsOperationSummaryRoutes(context);
+    logisticsCommerceRoutes(context);
     shippingClassRoutes(context);
     packagingRoutes(context);
     shippingMasterRoutes(context);
     tariffAdminRoutes(context);
     returnLabelRoutes(context);
   },
+  tools: logisticsCommerceTools,
   validateShippingClass: requireActiveShippingClass,
   productRecallTrace,
   customerObjects: [shipmentProvider, returnProvider],

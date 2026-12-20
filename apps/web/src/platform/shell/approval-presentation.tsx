@@ -31,6 +31,7 @@ type Text = { en: string; de: string };
 
 const AGENT_LIFECYCLE = "platform.mcp.agent_lifecycle_propose";
 const AGENT_RUN = "platform.mcp.agent_run_propose";
+const INVENTORY_STOCK_BLOCK = "inventory.mcp.inventory_propose_stock_block";
 const SEO_RESEARCH = "seo.mcp.seo_keyword_research_propose";
 const SEO_RESEARCH_ADOPT = "seo.mcp.seo_keyword_research_adopt_propose";
 const SEO_COMPETITIVE_RESEARCH = "seo.mcp.seo_competitive_research_propose";
@@ -181,6 +182,10 @@ const TITLES: Record<string, Text> = {
     en: "Add selected research keywords",
     de: "Ausgewählte Recherche-Keywords übernehmen",
   },
+  [INVENTORY_STOCK_BLOCK]: {
+    en: "Temporarily block stock",
+    de: "Bestand vorübergehend sperren",
+  },
   "finance.mcp.finance_retry_extraction": {
     en: "Read document again",
     de: "Beleg erneut auslesen",
@@ -215,6 +220,7 @@ const MODULES: Record<string, Text> = {
   support: { en: "Support", de: "Support" },
   knowledge: { en: "Knowledge", de: "Wissen" },
   finance: { en: "Finance", de: "Finanzen" },
+  inventory: { en: "Inventory", de: "Lager" },
   work: { en: "Projects", de: "Projektmanagement" },
   issues: { en: "Issues", de: "Issues" },
   seo: { en: "SEO", de: "SEO" },
@@ -503,6 +509,18 @@ const AGENT_FIELDS = new Map<string, Text>([
   ["monthlyCeilingMicros", { en: "Monthly cost limit", de: "Monatliche Kostenobergrenze" }],
   ["triggers", { en: "Triggers", de: "Auslöser" }],
 ]);
+const INVENTORY_STOCK_BLOCK_FIELDS: Record<string, Text> = {
+  itemId: { en: "Stock position", de: "Bestandsposition" },
+  articleId: { en: "Article", de: "Artikel" },
+  stockLocationId: { en: "Stock location", de: "Lagerplatz" },
+  positionVersion: { en: "Stock position revision", de: "Stand der Bestandsposition" },
+  articleVersion: { en: "Article revision", de: "Artikelstand" },
+  baseUnit: { en: "Base unit", de: "Basiseinheit" },
+  quantity: { en: "Quantity to block", de: "Sperrmenge" },
+  freeBefore: { en: "Available before", de: "Vorher frei" },
+  freeAfter: { en: "Available after", de: "Nachher frei" },
+  expiresAt: { en: "Block expires at", de: "Sperre endet am" },
+};
 const SEO_KEYWORD_FIELDS: Record<string, Text> = {
   websiteId: { en: "Website ID", de: "Website-ID" },
   keywordId: { en: "Keyword ID", de: "Keyword-ID" },
@@ -667,7 +685,9 @@ export function OperationFields({
           ? AGENT_FIELDS.get(key)
           : seoKeywordRequest
             ? SEO_KEYWORD_FIELDS[key]
-            : undefined;
+            : actionType === INVENTORY_STOCK_BLOCK
+              ? INVENTORY_STOCK_BLOCK_FIELDS[key]
+              : undefined;
         return (
           <div key={key}>
             <dt>{label ? (de ? label.de : label.en) : fieldLabel(key)}</dt>

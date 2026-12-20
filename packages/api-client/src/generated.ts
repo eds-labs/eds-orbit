@@ -11091,6 +11091,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/commerce/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/commerce/availability */
+        get: operations["GET__api_projects__projectId_inventory_commerce_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/upload": {
         parameters: {
             query?: never;
@@ -12281,6 +12298,23 @@ export interface paths {
         };
         /** /api/projects/:projectId/finance/shipping/operation-summary */
         get: operations["GET__api_projects__projectId_finance_shipping_operation_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/commerce-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/commerce-eligibility */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_commerce_eligibility"];
         put?: never;
         post?: never;
         delete?: never;
@@ -154407,6 +154441,185 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_commerce_availability: {
+        parameters: {
+            query: {
+                articleId: string;
+                warehouseId: string;
+                channelId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        projectId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        baseUnitCode: null | string;
+                        availableQuantity: number;
+                        reasons: ("ARTICLE_NOT_OPERATIONAL" | "ARTICLE_SALE_DISABLED" | "ARTICLE_STOCK_DISABLED" | "WAREHOUSE_UNSUPPORTED" | "WAREHOUSE_INACTIVE" | "BASE_UNIT_REQUIRED" | "NO_STOCK_POSITIONS" | "NO_ELIGIBLE_QUANTITY")[];
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reason: "CHANNEL_REQUIRED" | "CHANNEL_POLICY_UNAVAILABLE";
+                        };
+                        positions: {
+                            /** Format: uuid */
+                            positionId: string;
+                            /** Format: uuid */
+                            stockLocationId: string;
+                            availableQuantity: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        projectId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        baseUnitCode: null | string;
+                        availableQuantity: number;
+                        reasons: ("ARTICLE_NOT_OPERATIONAL" | "ARTICLE_SALE_DISABLED" | "ARTICLE_STOCK_DISABLED" | "WAREHOUSE_UNSUPPORTED" | "WAREHOUSE_INACTIVE" | "BASE_UNIT_REQUIRED" | "NO_STOCK_POSITIONS" | "NO_ELIGIBLE_QUANTITY")[];
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reason: "CHANNEL_REQUIRED" | "CHANNEL_POLICY_UNAVAILABLE";
+                        };
+                        positions: {
+                            /** Format: uuid */
+                            positionId: string;
+                            /** Format: uuid */
+                            stockLocationId: string;
+                            availableQuantity: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     POST__api_projects__projectId_inventory__ownerKind__id_media_upload: {
         parameters: {
             query: {
@@ -165770,6 +165983,166 @@ export interface operations {
                         awaitingDispatch: number;
                         inTransit: number;
                         openReturns: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_commerce_eligibility: {
+        parameters: {
+            query?: {
+                channelId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        local: {
+                            /** @enum {string} */
+                            decision: "allowed" | "blocked" | "incomplete";
+                            reasonCodes: string[];
+                        };
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
+                            /** @enum {string} */
+                            mapping: "unsupported";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        local: {
+                            /** @enum {string} */
+                            decision: "allowed" | "blocked" | "incomplete";
+                            reasonCodes: string[];
+                        };
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
+                            /** @enum {string} */
+                            mapping: "unsupported";
+                        };
                     };
                 };
             };

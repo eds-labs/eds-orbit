@@ -301,6 +301,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (process.env.E2E_AP04_12 === "1") {
+    await run([spec("erp-stock-block-approval")]);
   } else if (warehouseWorkspaceAcceptance) {
     await run([spec("erp-warehouse-acceptance"), spec("orbit-studio-profiles-admin")]);
   } else if (shipmentOperationsAcceptance) {

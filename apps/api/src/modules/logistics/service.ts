@@ -286,7 +286,7 @@ async function shipmentOperation(
   return { operation, shipmentItems };
 }
 
-async function assessShipment(tx: DbTx, scope: Scope, row: BookingRecord) {
+export async function assessShipment(tx: DbTx, scope: Scope, row: BookingRecord) {
   const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
   const assessment = await assessProductOperation(tx, scope, operation);
   return assessShipmentArticleLogistics(tx, scope, assessment, shipmentItems);
