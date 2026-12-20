@@ -1,3 +1,5 @@
+import { shipmentParcelLines } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
+import { parcelLinesForDelivery } from "./parcel-lines.ts";
 import { managedShipmentRoutes } from "./managed-shipment-routes.ts";
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
@@ -119,6 +121,10 @@ export const routes: RoutesContribution = (context) => {
   app.get(b + "/shipping", (req) =>
     inFinance(auth, req, FINANCE_READ, ship.shippingOverview),
   );
+  app.get(b + "/shipping/deliveries/:id/parcel-lines", historyOptions(z.object({}), shipmentParcelLines), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, scope, params) => parcelLinesForDelivery(tx, scope, id(params)));
+  });
   const partnerHistory = b + "/shipping/partners/:id/history";
   app.get(
     partnerHistory,

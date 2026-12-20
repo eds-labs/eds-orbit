@@ -255,6 +255,15 @@ export async function regulatoryItems(
   positions: Array<{ line: RegulatoryLine; quantity: SalesQuantity }>,
   stockQuantityUnit: "commercial" | "base" = "commercial",
 ): Promise<RegulatoryItem[]> {
+  return (await regulatoryItemsByPosition(tx, s, positions, stockQuantityUnit)).flat();
+}
+
+export async function regulatoryItemsByPosition(
+  tx: DbTx,
+  s: Scope,
+  positions: Array<{ line: RegulatoryLine; quantity: SalesQuantity }>,
+  stockQuantityUnit: "commercial" | "base",
+): Promise<RegulatoryItem[][]> {
   const where = { workspaceId: s.workspaceId, projectId: s.projectId };
   const stockIds = [
     ...new Set(
@@ -286,7 +295,7 @@ export async function regulatoryItems(
   ]);
   const stockById = new Map(stock.map((row) => [row.id, row]));
   const articlesById = new Map(articles.map((row) => [row.id, row]));
-  return positions.flatMap(({ line, quantity }) => {
+  return positions.map(({ line, quantity }) => {
     const set = frozenSet(line);
     if (line.itemId && !stockById.has(line.itemId.toLowerCase()))
       throw new DomainError("NOT_FOUND", 404);

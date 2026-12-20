@@ -1,3 +1,7 @@
+import {
+  actualShippingCostInput,
+  projectActualShippingCost,
+} from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { WRITE } from "./permissions.ts";
 import { requireModule } from "./gate.ts";
@@ -39,11 +43,14 @@ import {
 
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import { assessShipmentArticleLogistics } from "./shipment-article-logistics.ts";
+import { assignedParcelQuantities, requireParcelIsolation } from "./parcel-lines.ts";
+import { storedParcelPositions } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
 import {
   managedDispatched,
   managedPending,
   manualShipment,
   pickupShipment,
+  returnOriginEligible,
 } from "./shipment-modes.ts";
 
 export const SUPPLIER_DISPATCHED = "supplier_dispatched";
@@ -66,12 +73,7 @@ export async function shipment(tx: DbTx, s: Scope, id: string) {
   return shipmentRecord(tx, s, id);
 }
 
-export const shipmentPositions = z.array(
-  z.object({
-    lineId: z.uuid().transform((id) => id.toLowerCase()),
-    quantity: z.number().int().positive(),
-  }),
-);
+export const shipmentPositions = storedParcelPositions;
 type OutboundRecipient = ShipmentInput["parcel"]["recipient"];
 type ConsolidatedRecipient = Awaited<
   ReturnType<typeof fulfilmentReference>
@@ -144,23 +146,16 @@ export async function validateOutboundShipment(
     recipient,
     pickupCountry,
   );
-  const packages = await tx.financeShipment.findMany({
-    where: {
-      projectId: s.projectId,
-      deliveryId: delivery.id,
-      originShipmentId: null,
-    },
-  });
-  for (const line of i.lines) {
-    const capacity = shippable.find((p) => p.lineId === line.lineId)?.quantity;
-    if (capacity === undefined)
-      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
-    const used = packages
-      .flatMap((p) => shipmentPositions.parse(p.lines))
-      .filter((p) => p.lineId === line.lineId)
-      .reduce((n, p) => n + p.quantity, 0);
-    if (line.quantity + used > capacity) conflict("SHIPMENT_QUANTITY_EXCEEDED");
+  const positions = shipmentPositions.parse(i.lines);
+  if (new Set(positions.map(({ lineId }) => lineId)).size !== positions.length)
+    throw new DomainError("SHIPMENT_DUPLICATE_POSITIONS", 422);
+  const assigned = await assignedParcelQuantities(tx, s, delivery.id);
+  for (const { lineId, quantity } of positions) {
+    const capacity = shippable.find((position) => position.lineId === lineId)?.quantity;
+    if (capacity === undefined) throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    if (quantity + (assigned.get(lineId) ?? 0) > capacity) conflict("SHIPMENT_QUANTITY_EXCEEDED");
   }
+  await requireParcelIsolation(tx, s, delivery.id, positions);
   return reference.companyId;
 }
 
@@ -208,8 +203,7 @@ async function insertShipment(
         .map(({ lineId, quantity }) => [lineId, quantity]),
     );
     if (
-      origin.originShipmentId ||
-      origin.bookingState !== "booked" ||
+      !returnOriginEligible(origin) ||
       origin.deliveryId !== i.deliveryId ||
       !i.lines.length ||
       new Set(i.lines.map(({ lineId }) => lineId)).size !== i.lines.length ||
@@ -368,6 +362,7 @@ async function requireConfiguredCarrierMode(
   tx: DbTx,
   scope: Scope,
   row: BookingRecord,
+  forLabelBooking = false,
 ) {
   const binding = await tx.logisticsShipmentMethod.findFirst({
     where: {
@@ -386,6 +381,9 @@ async function requireConfiguredCarrierMode(
   ) {
     conflict("SHIPPING_TEST_ACCOUNT_DISABLED");
   }
+  if (forLabelBooking && (snapshot.labelFormat !== "pdf" || !snapshot.capabilities.pdfLabel)) {
+    conflict("SHIPPING_LABEL_FORMAT_UNSUPPORTED");
+  }
 }
 
 function validBooking(b: CarrierBooking, reference: string) {
@@ -395,10 +393,10 @@ function validBooking(b: CarrierBooking, reference: string) {
     b.bookingId.length > 250 ||
     !b.trackingNumber ||
     b.trackingNumber.length > 250 ||
-    !Number.isSafeInteger(b.costMinor) ||
-    b.costMinor < 0 ||
-    b.costMinor > 2147483647 ||
-    !/^[A-Z]{3}$/.test(b.currency) ||
+    !actualShippingCostInput.safeParse({
+      minorAmount: b.costMinor,
+      currency: b.currency,
+    }).success ||
     !(b.labelPdf instanceof Uint8Array)
   )
     conflict("CARRIER_RESPONSE_INVALID");
@@ -419,7 +417,7 @@ export async function bookShipment(s: Scope, id: string) {
       return { row, token: null };
     if (row.bookingState === "pending")
       await requirePackagingNotReturned(tx, s, id);
-    await requireConfiguredCarrierMode(tx, s, row);
+    await requireConfiguredCarrierMode(tx, s, row, row.bookingState === "pending");
     const carrier = shippingCarrier(row.carrier);
     if (!carrier || !carrier.idempotentBooking)
       throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
@@ -498,7 +496,7 @@ async function beginBooking(
     try {
       await requireFinance(tx, scope);
       await requirePackagingNotReturned(tx, scope, current.id);
-      await requireConfiguredCarrierMode(tx, scope, current);
+      await requireConfiguredCarrierMode(tx, scope, current, true);
       const assessment = await assertShipmentHandoff(tx, scope, current);
       if (
         assessment.articleLogistics.articles.some(
@@ -698,38 +696,46 @@ export async function insertReturnShipment(
   externalKey: string,
   returnTransport: z.output<typeof returnInput>["returnTransport"],
   lines: ShipmentInput["lines"],
+  manual = false,
 ) {
   const { transport: _outboundContext, ...parcel } =
     shipmentInput.shape.parcel.parse(origin.parcel);
+  const input = {
+    externalKey: "return:" + externalKey,
+    deliveryId: origin.deliveryId,
+    carrier: returnTransport?.carrier ?? origin.carrier,
+    service: returnTransport?.service ?? origin.service,
+    lines,
+    parcel: {
+      ...parcel,
+      sender: parcel.recipient,
+      recipient: parcel.sender,
+      ...(returnTransport
+        ? {
+            weightGrams: returnTransport.weightGrams,
+            lengthMm: returnTransport.lengthMm,
+            widthMm: returnTransport.widthMm,
+            heightMm: returnTransport.heightMm,
+            transport: {
+              mode: returnTransport.mode,
+              packaging: returnTransport.packaging,
+              condition: returnTransport.condition,
+            },
+          }
+        : {}),
+    },
+  };
   return insertShipment(
     tx,
     s,
-    {
-      externalKey: "return:" + externalKey,
-      deliveryId: origin.deliveryId,
-      carrier: returnTransport?.carrier ?? origin.carrier,
-      service: returnTransport?.service ?? origin.service,
-      lines,
-      parcel: {
-        ...parcel,
-        sender: parcel.recipient,
-        recipient: parcel.sender,
-        ...(returnTransport
-          ? {
-              weightGrams: returnTransport.weightGrams,
-              lengthMm: returnTransport.lengthMm,
-              widthMm: returnTransport.widthMm,
-              heightMm: returnTransport.heightMm,
-              transport: {
-                mode: returnTransport.mode,
-                packaging: returnTransport.packaging,
-                condition: returnTransport.condition,
-              },
-            }
-          : {}),
-      },
-    },
+    input,
     origin.id,
+    manual
+      ? {
+          bookingState: managedPending,
+          creationKey: hash({ input, originShipmentId: origin.id, manual }),
+        }
+      : undefined,
   );
 }
 export async function shippingOverview(tx: DbTx, s: Scope) {
@@ -761,20 +767,34 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
           ...where,
           shipmentId: { in: shipments.map(({ id }) => id) },
         },
-        select: { shipmentId: true },
+        select: { shipmentId: true, snapshot: true },
       })
     : [];
-  const configured = new Set(bindings.map(({ shipmentId }) => shipmentId));
+  const configured = new Map(
+    bindings.map(({ shipmentId, snapshot }) => [shipmentId, snapshot]),
+  );
   return {
     carriers: availableCarriers(),
-    shipments: shipments.map((row) => ({
-      ...row,
-      hasMethod: configured.has(row.id),
-      carrierReady:
-        row.bookingState !== SUPPLIER_DISPATCHED &&
-        !manualShipment(row.bookingState) &&
-        !!shippingCarrier(row.carrier),
-    })),
+    shipments: shipments.map((row) => {
+      const hasMethod = configured.has(row.id);
+      const method = shippingMethodSnapshot.safeParse(configured.get(row.id));
+      const permitsFixtureLabel =
+        !hasMethod || (method.success &&
+          method.data.environment === "test" &&
+          method.data.labelFormat === "pdf" &&
+          method.data.capabilities.pdfLabel &&
+          method.data.carrierCode?.toLowerCase() === row.carrier);
+      return {
+        ...row,
+        hasMethod,
+        actualCost: projectActualShippingCost(row.costMinor, row.currency),
+        carrierReady:
+          row.bookingState !== SUPPLIER_DISPATCHED &&
+          !manualShipment(row.bookingState) &&
+          permitsFixtureLabel &&
+          !!shippingCarrier(row.carrier),
+      };
+    }),
     returns,
     deliveries: sales[0],
     pendingBundlePicks: sales[1],

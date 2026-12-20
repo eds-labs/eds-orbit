@@ -28,6 +28,7 @@ const uniqueLines = (lines: readonly { lineId: string }[]) =>
 
 export const logisticsReturnCreateInput = returnInput.extend({
   originShipmentId: uuid,
+  labelMode: z.enum(["manual", "fixture"]).optional(),
   lines: z.array(claimSelection).min(1).max(100).refine(uniqueLines),
 });
 export const logisticsReturnReceiptInput = z.strictObject({

@@ -206,6 +206,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const r = await ship.shipment(tx, s, row.id);
         expect(r.bookingState).toBe("booked");
         expect(r.trackingNumber).toBe("TEST-1");
+        expect(r).toMatchObject({
+          costMinor: 499,
+          currency: "EUR",
+          bookingId: Object.values(carrier.data().records)[0]!.bookingId,
+        });
         expect(await tx.file.count()).toBe(1);
         expect(await tx.fileBlob.count()).toBe(1);
         expect(await tx.financeSaleOrder.count()).toBe(1);

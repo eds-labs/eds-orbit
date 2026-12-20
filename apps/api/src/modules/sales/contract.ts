@@ -74,7 +74,7 @@ import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src
 import {
   orderSource,
   readOrderSource,
-  regulatoryItems,
+  regulatoryItemsByPosition,
 } from "./operations-context.ts";
 export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
 
@@ -276,6 +276,7 @@ async function committedShipmentLines(
     select: {
       id: true,
       orderId: true,
+      description: true,
       articleId: true,
       itemId: true,
       setSnapshot: true,
@@ -345,7 +346,19 @@ async function shipmentRegulatoryEvidence(
         delivery.orderRevision ?? null,
       )
     : null;
-  const items = await regulatoryItems(tx, s, selected, "base");
+  const byPosition = await regulatoryItemsByPosition(tx, s, selected, "base");
+  const items = byPosition.flat();
+  const lineArticles = byPosition.map((articles, index) => {
+    const { line } = selected[index]!;
+    const set = storedSetSnapshot(line);
+    return {
+      lineId: line.id,
+      description: line.description,
+      unitCode: articles[0]?.unit ?? null,
+      articleIds: [...new Set(articles.map(({ articleId }) => articleId))],
+      physicalArticleIds: [...new Set((set ? articles.slice(1) : articles).map(({ articleId }) => articleId))],
+    };
+  });
   const sets = new Map(
     selected.flatMap(({ line }) => {
       const set = storedSetSnapshot(line);
@@ -354,6 +367,7 @@ async function shipmentRegulatoryEvidence(
   );
   return {
     items,
+    lineArticles,
     physicalItems: items.filter(
       ({ articleId, setVersionId }) =>
         !setVersionId || sets.get(setVersionId) !== articleId,

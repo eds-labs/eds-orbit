@@ -31,8 +31,20 @@ import {
 } from "./managed-shipping";
 import { shippingText } from "./shipping-text";
 import { transportFields, transportFromForm } from "./shipping-transport";
+import {
+  ParcelLines,
+  parcelLinesError,
+  readParcelLines,
+  useParcelLines,
+} from "./parcel-lines";
+import {
+  ActualCost,
+  ManualTrackingAction,
+  type ActualShippingCost,
+} from "./shipment-operational-facts";
 import { LogisticsReturnsWorkspace } from "./returns-workspace";
 import { ReturnRequestAction } from "./return-request";
+import { ManualReturnLabel } from "./manual-return-label";
 import { returnHref } from "./return-links";
 import type { LogisticsReturnDetail } from "../../../../../packages/schemas/src/logistics-return";
 type Shipment = {
@@ -47,8 +59,7 @@ type Shipment = {
   labelFileId: string | null;
   carrierReady: boolean;
   hasMethod?: boolean;
-  costMinor: number | null;
-  currency: string | null;
+  actualCost?: ActualShippingCost | null;
 };
 type Shipping = {
   carriers: Array<{ id: string; name: string }>;
@@ -121,6 +132,8 @@ function ShipmentsWorkspace({
     : null;
   const base = financePath(project.id),
     data = useResource<Shipping>(base + "/shipping");
+  const [legacyOpen, setLegacyOpen] = useState(false);
+  const legacySelection = useParcelLines(base + "/shipping", legacyOpen);
   const [createdReturn, setCreatedReturn] =
     useState<LogisticsReturnDetail | null>(null);
   const logisticsHref = shell.hrefOf("logistics");
@@ -219,7 +232,12 @@ function ShipmentsWorkspace({
         </Link>
       )}
       <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
-      <PackagingCatalog path={base + "/shipping/packaging"} projectId={project.id} owner={owner} L={L} />
+      <PackagingCatalog
+        path={base + "/shipping/packaging"}
+        projectId={project.id}
+        owner={owner}
+        L={L}
+      />
       <ShippingMaster base={base + "/shipping"} owner={owner} L={L} />
       <TariffSettings base={base + "/shipping"} owner={owner} L={L} />
       {write && d.deliveries.length > 0 && (
@@ -261,20 +279,15 @@ function ShipmentsWorkspace({
         ) : null,
       )}
       {write && d.carriers.length > 0 && d.deliveries.length > 0 && (
-        <details className="panel">
+        <details
+          className="panel"
+          onToggle={(event) => setLegacyOpen(event.currentTarget.open)}
+        >
           <summary>{L("Paket vorbereiten", "Prepare parcel")}</summary>
           <ActionForm
             title="shipment"
             submit={L("Paket speichern", "Save parcel")}
             fields={[
-              {
-                name: "deliveryId",
-                label: L("Lieferung", "Delivery"),
-                options: d.deliveries.map((o) => ({
-                  value: o.id,
-                  label: o.externalKey,
-                })),
-              },
               {
                 name: "carrier",
                 label: L("Versanddienstleister", "Carrier"),
@@ -310,15 +323,12 @@ function ShipmentsWorkspace({
               })),
             ]}
             onSubmit={(f, key) => {
-              const delivery = d.deliveries.find(
-                (o) => o.id === t(f, "deliveryId"),
-              )!;
               return act("/shipping", {
                 externalKey: key,
-                deliveryId: delivery.id,
+                deliveryId: legacySelection.deliveryId,
                 carrier: t(f, "carrier"),
                 service: t(f, "service"),
-                lines: delivery.lines,
+                lines: readParcelLines(f, legacySelection, L),
                 parcel: {
                   sender: address(f, "sender"),
                   recipient: address(f, "recipient"),
@@ -328,134 +338,163 @@ function ShipmentsWorkspace({
                   widthMm: n(f, "widthMm"),
                   heightMm: n(f, "heightMm"),
                 },
+              }).catch((error: unknown) => {
+                if (
+                  error instanceof ApiError &&
+                  error.code === "SHIPMENT_QUANTITY_EXCEEDED"
+                )
+                  legacySelection.resource.refresh();
+                parcelLinesError(error, L);
               });
             }}
           >
-            <p className="muted">
-              {L(
-                "Dieses Paket enthält alle Positionen der ausgewählten Lieferung.",
-                "This parcel contains all positions of the selected delivery.",
-              )}
-            </p>
+            <ParcelLines
+              deliveries={d.deliveries}
+              selection={legacySelection}
+              L={L}
+            />
           </ActionForm>
         </details>
       )}
       {!d.shipments.length && (
         <Empty title={L("Noch keine Pakete.", "No parcels yet.")} />
       )}
-      {d.shipments.map((p) => (
-        <article className="panel work-stack" key={p.id}>
-          <h2 id={`shipment-${p.id}`} tabIndex={-1}>
-            {p.bookingState === "supplier_dispatched"
-              ? `${L("Lieferantensendung", "Supplier shipment")} · ${p.carrier}`
-              : p.externalKey}
-          </h2>
-          <p>
-            {shippingText(p.bookingState, de)} · {shippingText(p.status, de)}
-          </p>
-          {p.bookingState === "supplier_dispatched" && <p>{p.service}</p>}
-          {(p.hasMethod || hasManagedMethod(p.bookingState)) && (
-            <ManagedShipmentDetails
-              path={`${base}/shipping/${p.id}`}
-              write={write}
-              onChanged={data.refresh}
-              L={L}
-            />
-          )}
-          {p.originShipmentId && (
+      {d.shipments.map((p) => {
+        const returnCase = p.originShipmentId
+          ? d.returns.find((record) => record.shipmentId === p.id)
+          : undefined;
+        return (
+          <article className="panel work-stack" key={p.id}>
+            <h2 id={`shipment-${p.id}`} tabIndex={-1}>
+              {p.bookingState === "supplier_dispatched"
+                ? `${L("Lieferantensendung", "Supplier shipment")} · ${p.carrier}`
+                : p.externalKey}
+            </h2>
             <p>
-              {L("Retoure zu", "Return for")}:{" "}
-              {d.shipments.find((o) => o.id === p.originShipmentId)
-                ?.externalKey ?? p.originShipmentId}
+              {shippingText(p.bookingState, de)} · {shippingText(p.status, de)}
             </p>
-          )}
-          {p.trackingNumber && (
-            <p>
-              {L("Sendungsnummer", "Tracking number")}: {p.trackingNumber}
-            </p>
-          )}
-          {p.costMinor !== null && (
-            <p>
-              {L("Versandkosten", "Shipping cost")}:{" "}
-              {(p.costMinor / 100).toFixed(2)} {p.currency}
-            </p>
-          )}
-          {p.bookingState !== "supplier_dispatched" && (
-            <ShipmentOperationPreview
-              path={`${base}/shipping/${p.id}/operation`}
-              articleHref={inventoryHref}
-              labelAwaitingDispatch={Boolean(
-                p.labelFileId && p.status === "label_created",
-              )}
-              L={L}
-            />
-          )}
-          {p.bookingState !== "supplier_dispatched" &&
-            !p.bookingState.startsWith("pickup_") &&
-            !p.originShipmentId && (
-              <ShipmentPackaging
-                path={`${base}/shipping/${p.id}/packaging`}
-                catalogPath={base + "/shipping/packaging"}
-                projectId={project.id}
+            {p.bookingState === "supplier_dispatched" && <p>{p.service}</p>}
+            {(p.hasMethod || hasManagedMethod(p.bookingState)) && (
+              <ManagedShipmentDetails
+                path={`${base}/shipping/${p.id}`}
                 write={write}
-                owner={owner}
+                onChanged={data.refresh}
                 L={L}
               />
             )}
-          {p.labelFileId && (
-            <a
-              className="text-link"
-              href={`/api${base}/shipping/${p.id}/label`}
-            >
-              {L("Etikett herunterladen", "Download label")}
-            </a>
-          )}
-          {write &&
-            !hasManagedMethod(p.bookingState) &&
-            p.carrierReady &&
-            p.bookingState !== "booked" && (
-              <ActionForm
-                title={`book-${p.externalKey}`}
-                fields={[]}
-                submit={L(
-                  "Buchung prüfen und fortsetzen",
-                  "Check and resume booking",
+            {p.originShipmentId && (
+              <p>
+                {L("Retoure zu", "Return for")}:{" "}
+                {d.shipments.find((o) => o.id === p.originShipmentId)
+                  ?.externalKey ?? p.originShipmentId}
+              </p>
+            )}
+            {p.trackingNumber && (
+              <p>
+                {L("Sendungsnummer", "Tracking number")}: {p.trackingNumber}
+              </p>
+            )}
+            {p.actualCost && <ActualCost cost={p.actualCost} L={L} />}
+            {write &&
+              p.trackingNumber &&
+              p.bookingState === "managed_dispatched" &&
+              p.status !== "delivered" && (
+                <ManualTrackingAction
+                  path={`${base}/shipping/${p.id}`}
+                  trackingNumber={p.trackingNumber}
+                  onChanged={data.refresh}
+                  L={L}
+                />
+              )}
+            {p.bookingState !== "supplier_dispatched" && (
+              <ShipmentOperationPreview
+                path={`${base}/shipping/${p.id}/operation`}
+                articleHref={inventoryHref}
+                labelAwaitingDispatch={Boolean(
+                  p.labelFileId && p.status === "label_created",
                 )}
-                onSubmit={() => act(`/shipping/${p.id}/book`)}
+                L={L}
               />
             )}
-          {write && p.carrierReady && p.bookingState === "booked" && (
-            <ActionForm
-              title={`track-${p.externalKey}`}
-              fields={[]}
-              submit={L("Tracking aktualisieren", "Refresh tracking")}
-              onSubmit={() => act(`/shipping/${p.id}/tracking`)}
-            />
-          )}
-          {d.returns
-            .filter((record) => record.originShipmentId === p.id)
-            .map((record) => (
-              <AppLink
-                key={record.id}
-                className="text-link [overflow-wrap:anywhere]"
-                href={returnHref(logisticsHref, record.id)}
+            {p.bookingState !== "supplier_dispatched" &&
+              !p.bookingState.startsWith("pickup_") &&
+              !p.originShipmentId && (
+                <ShipmentPackaging
+                  path={`${base}/shipping/${p.id}/packaging`}
+                  catalogPath={base + "/shipping/packaging"}
+                  projectId={project.id}
+                  write={write}
+                  owner={owner}
+                  L={L}
+                />
+              )}
+            {p.labelFileId && (
+              <a
+                className="text-link"
+                href={`/api${base}/shipping/${p.id}/label`}
               >
-                {L("Retoure", "Return")} {record.externalKey}
-              </AppLink>
-            ))}
-          {write && p.bookingState === "booked" && !p.originShipmentId && (
-            <ReturnRequestAction
-              shipmentId={p.id}
-              reference={p.externalKey}
-              carriers={d.carriers}
-              onCreated={(record) => {
-                setCreatedReturn(record);
-                data.refresh();
-              }}
-            />
-          )}
-        </article>
-      ))}
+                {L("Etikett herunterladen", "Download label")}
+              </a>
+            )}
+            {write &&
+              !hasManagedMethod(p.bookingState) &&
+              p.carrierReady &&
+              p.bookingState !== "booked" && (
+                <ActionForm
+                  title={`book-${p.externalKey}`}
+                  fields={[]}
+                  submit={L(
+                    "Buchung prüfen und fortsetzen",
+                    "Check and resume booking",
+                  )}
+                  onSubmit={() => act(`/shipping/${p.id}/book`)}
+                />
+              )}
+            {write && p.carrierReady && p.bookingState === "booked" && (
+              <ActionForm
+                title={`track-${p.externalKey}`}
+                fields={[]}
+                submit={L("Tracking aktualisieren", "Refresh tracking")}
+                onSubmit={() => act(`/shipping/${p.id}/tracking`)}
+              />
+            )}
+            {d.returns
+              .filter((record) => record.originShipmentId === p.id)
+              .map((record) => (
+                <AppLink
+                  key={record.id}
+                  className="text-link [overflow-wrap:anywhere]"
+                  href={returnHref(logisticsHref, record.id)}
+                >
+                  {L("Retoure", "Return")} {record.externalKey}
+                </AppLink>
+              ))}
+            {write && returnCase && p.bookingState === "managed_pending" && (
+              <ManualReturnLabel
+                path={`${base}/returns/${returnCase.id}`}
+                hasLabel={Boolean(p.labelFileId)}
+                labelHref={`/api${base}/shipping/${p.id}/label`}
+                onChanged={data.refresh}
+                L={L}
+              />
+            )}
+            {write &&
+              ["booked", "managed_dispatched"].includes(p.bookingState) &&
+              !p.originShipmentId && (
+                <ReturnRequestAction
+                  shipmentId={p.id}
+                  reference={p.externalKey}
+                  carriers={d.carriers}
+                  manualOnly={p.bookingState === "managed_dispatched"}
+                  onCreated={(record) => {
+                    setCreatedReturn(record);
+                    data.refresh();
+                  }}
+                />
+              )}
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -477,9 +516,10 @@ function ShipmentOperationPreview({
   const review = useResource<ShipmentOperationAssessment>(open ? path : null);
   const assessment = review.data;
   const summary = assessment?.articleLogistics;
-  const formatWeight = (weight: number | null) => weight === null
-    ? L("Unbekannt", "Unknown")
-    : `${new Intl.NumberFormat(L("de", "en")).format(weight)} g`;
+  const formatWeight = (weight: number | null) =>
+    weight === null
+      ? L("Unbekannt", "Unknown")
+      : `${new Intl.NumberFormat(L("de", "en")).format(weight)} g`;
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>
@@ -516,9 +556,19 @@ function ShipmentOperationPreview({
           </p>
           {summary && (
             <dl>
-              <dt>{L("Nettogewicht laut Artikelstamm", "Net weight from article profiles")}</dt>
+              <dt>
+                {L(
+                  "Nettogewicht laut Artikelstamm",
+                  "Net weight from article profiles",
+                )}
+              </dt>
               <dd>{formatWeight(summary.netWeightGrams)}</dd>
-              <dt>{L("Versandgewicht laut Artikelstamm", "Shipping weight from article profiles")}</dt>
+              <dt>
+                {L(
+                  "Versandgewicht laut Artikelstamm",
+                  "Shipping weight from article profiles",
+                )}
+              </dt>
               <dd>{formatWeight(summary.shippingWeightGrams)}</dd>
             </dl>
           )}
@@ -533,7 +583,9 @@ function ShipmentOperationPreview({
           {assessment.issues.length > 0 && (
             <ul>
               {assessment.issues.map((issue, index) => {
-                const shippingClassIssue = issue.code === "SHIPMENT_CLASS_UNAVAILABLE" || issue.code === "SHIPMENT_CLASS_CAPABILITY_REQUIRED";
+                const shippingClassIssue =
+                  issue.code === "SHIPMENT_CLASS_UNAVAILABLE" ||
+                  issue.code === "SHIPMENT_CLASS_CAPABILITY_REQUIRED";
                 const recall = issue.code.includes("RECALL");
                 const country = issue.code.includes("COUNTRY");
                 const pane = recall
@@ -547,20 +599,26 @@ function ShipmentOperationPreview({
                 return (
                   <li key={index}>
                     {issue.code === "SHIPMENT_CLASS_UNAVAILABLE"
-                      ? L("Die zugewiesene Versandklasse ist nicht verfügbar.", "The assigned shipping class is unavailable.")
+                      ? L(
+                          "Die zugewiesene Versandklasse ist nicht verfügbar.",
+                          "The assigned shipping class is unavailable.",
+                        )
                       : issue.code === "SHIPMENT_CLASS_CAPABILITY_REQUIRED"
-                        ? L("Für diese Versandklasse fehlt eine passende Freigabe des Versanddienstes.", "The shipping service has no verified capability for this shipping class.")
-                        : recall
-                      ? L("Aktive Rückrufsperre.", "Active recall hold.")
-                      : country
                         ? L(
-                            "Bestimmungsland prüfen.",
-                            "Review destination country.",
+                            "Für diese Versandklasse fehlt eine passende Freigabe des Versanddienstes.",
+                            "The shipping service has no verified capability for this shipping class.",
                           )
-                        : L(
-                            "Transportangaben oder Nachweise prüfen.",
-                            "Review transport details or evidence.",
-                          )}
+                        : recall
+                          ? L("Aktive Rückrufsperre.", "Active recall hold.")
+                          : country
+                            ? L(
+                                "Bestimmungsland prüfen.",
+                                "Review destination country.",
+                              )
+                            : L(
+                                "Transportangaben oder Nachweise prüfen.",
+                                "Review transport details or evidence.",
+                              )}
                     {link && (
                       <>
                         {" "}

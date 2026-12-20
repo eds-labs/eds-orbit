@@ -5,6 +5,8 @@ import {
   createManagedShipmentInput,
   dispatchManagedShipmentInput,
   managedShipmentView,
+  managedTrackingEventInput,
+  managedTrackingEventView,
   managedShipmentDraftInput,
   shippingMethodOptions,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
@@ -27,6 +29,7 @@ import {
   managedShipmentView as readManagedShipment,
   managedShippingOptions,
   prepareManagedShipment,
+  recordManagedTracking,
   stageManagedShipmentLabel,
 } from "./managed-shipment.ts";
 import { READ, WRITE } from "./permissions.ts";
@@ -90,6 +93,19 @@ export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
           scope,
           uuid.parse(params.id),
           dispatchManagedShipmentInput.parse(req.body),
+        ),
+      ),
+  );
+  app.post(
+    base + "/:id/tracking/events",
+    options(managedTrackingEventView, managedTrackingEventInput),
+    (req) =>
+      inModule(auth, req, WRITE, (tx, scope, params) =>
+        recordManagedTracking(
+          tx,
+          scope,
+          uuid.parse(params.id),
+          managedTrackingEventInput.parse(req.body),
         ),
       ),
   );

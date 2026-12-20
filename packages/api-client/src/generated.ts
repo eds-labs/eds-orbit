@@ -11911,6 +11911,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/{id}/tracking/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/tracking/events */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_tracking_events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/shipping/tariffs/preview": {
         parameters: {
             query?: never;
@@ -11957,6 +11974,23 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/shipping */
         post: operations["POST__api_projects__projectId_finance_shipping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/deliveries/{id}/parcel-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/deliveries/:id/parcel-lines */
+        get: operations["GET__api_projects__projectId_finance_shipping_deliveries__id_parcel_lines"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12589,6 +12623,23 @@ export interface paths {
         patch: operations["PATCH__api_projects__projectId_finance_shipping_tariffs_rules__id"];
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/returns/{id}/external-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/returns/:id/external-dispatch */
+        post: operations["POST__api_projects__projectId_finance_returns__id_external_dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/shipping/{id}/label-file": {
         parameters: {
             query?: never;
@@ -12599,6 +12650,23 @@ export interface paths {
         get?: never;
         /** /api/projects/:projectId/finance/shipping/:id/label-file */
         put: operations["PUT__api_projects__projectId_finance_shipping__id_label_file"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/returns/{id}/label-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/finance/returns/:id/label-file */
+        put: operations["PUT__api_projects__projectId_finance_returns__id_label_file"];
         post?: never;
         delete?: never;
         options?: never;
@@ -160383,6 +160451,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160442,6 +160515,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160599,6 +160677,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160658,6 +160741,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160807,6 +160895,10 @@ export interface operations {
                     trackingNumber?: string;
                     /** Format: uuid */
                     labelFileId?: string;
+                    actualCost?: {
+                        minorAmount: number;
+                        currency: string;
+                    };
                 };
             };
         };
@@ -160826,6 +160918,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160885,6 +160982,11 @@ export interface operations {
                         trackingUrl: string | null;
                         labelFileId: string | null;
                         dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
                         method: {
                             /** Format: uuid */
                             methodId: string;
@@ -160926,6 +161028,155 @@ export interface operations {
                                 insurance: boolean;
                             };
                         };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_tracking_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {string} */
+                    state: "in_transit" | "out_for_delivery" | "delivered";
+                    /** Format: date-time */
+                    occurredAt: string;
+                    trackingNumber: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        externalKey: string;
+                        /** @enum {string} */
+                        state: "in_transit" | "out_for_delivery" | "delivered";
+                        /** Format: date-time */
+                        occurredAt: string;
+                        notified: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        externalKey: string;
+                        /** @enum {string} */
+                        state: "in_transit" | "out_for_delivery" | "delivered";
+                        /** Format: date-time */
+                        occurredAt: string;
+                        notified: boolean;
                     };
                 };
             };
@@ -161695,6 +161946,146 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_deliveries__id_parcel_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            deliveredQuantity: number;
+                            assignedQuantity: number;
+                            remainingQuantity: number;
+                            separatelyShipped: boolean;
+                            separateSetConflict: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            deliveredQuantity: number;
+                            assignedQuantity: number;
+                            remainingQuantity: number;
+                            separatelyShipped: boolean;
+                            separateSetConflict: boolean;
+                        }[];
                     };
                 };
             };
@@ -163248,6 +163639,8 @@ export interface operations {
                     };
                     /** Format: uuid */
                     originShipmentId: string;
+                    /** @enum {string} */
+                    labelMode?: "manual" | "fixture";
                     lines: {
                         /** Format: uuid */
                         lineId: string;
@@ -170934,7 +171327,274 @@ export interface operations {
             };
         };
     };
+    POST__api_projects__projectId_finance_returns__id_external_dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    trackingNumber?: string;
+                    actualCost?: {
+                        minorAmount: number;
+                        currency: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** @enum {string} */
+                        bookingState: "managed_dispatched";
+                        status: string;
+                        trackingNumber: null | string;
+                        labelFileId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** @enum {string} */
+                        bookingState: "managed_dispatched";
+                        status: string;
+                        trackingNumber: null | string;
+                        labelFileId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     PUT__api_projects__projectId_finance_shipping__id_label_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_returns__id_label_file: {
         parameters: {
             query?: never;
             header?: never;

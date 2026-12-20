@@ -383,6 +383,12 @@ function ReturnLayout({
             {copy.origin}
           </AppLink>
         </Button>
+        <AppLink
+          className="text-link"
+          href={shipmentHref(hrefOf("logistics"), record.shipmentId)}
+        >
+          {locale === "de" ? "Rücksendung öffnen" : "Open return shipment"}
+        </AppLink>
         {canBook && waitingForReceipt && (
           <ReceiveReturnAction
             record={record}

@@ -4,6 +4,7 @@ import type { ProductOperationAssessment } from "../../../../../packages/schemas
 import type { ShipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics.ts";
 import { shipmentArticleLogistics } from "../inventory/contract.ts";
 import type { shipmentRegulatoryItems } from "../sales/contract.ts";
+import { parcelIsolationIssue } from "./parcel-lines.ts";
 import { readShippingClassesForShipment } from "./shipping-classes.ts";
 
 type ShipmentItems = Awaited<ReturnType<typeof shipmentRegulatoryItems>>;
@@ -30,7 +31,7 @@ export async function assessShipmentArticleLogistics(
   tx: DbTx,
   scope: Scope,
   assessment: ProductOperationAssessment,
-  { items, physicalItems, hasUnidentifiedItems }: ShipmentItems,
+  { items, physicalItems, hasUnidentifiedItems, lineArticles }: ShipmentItems,
 ): Promise<ShipmentOperationAssessment> {
   const articleIds = [...new Set(items.map(({ articleId }) => articleId))];
   const profiles = await shipmentArticleLogistics(tx, scope, articleIds);
@@ -76,9 +77,15 @@ export async function assessShipmentArticleLogistics(
     };
   });
 
+  const explicitlySeparate = new Set(
+    articles.flatMap(({ articleId, separatelyShipped }) => separatelyShipped ? [articleId] : []),
+  );
+  const isolation = parcelIsolationIssue(lineArticles, explicitlySeparate);
+  if (isolation) issues.push(isolation);
+
   return {
     ...assessment,
-    configured: assessment.configured || classIds.length > 0,
+    configured: assessment.configured || classIds.length > 0 || explicitlySeparate.size > 0,
     decision: issues.length ? "blocked" : assessment.decision,
     issues: [...assessment.issues, ...issues],
     articleLogistics: {

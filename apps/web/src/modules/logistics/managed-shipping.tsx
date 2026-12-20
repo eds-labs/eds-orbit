@@ -10,6 +10,16 @@ import {
   type ActionField,
 } from "@/platform/ui/action-form";
 import { transportFields, transportFromForm } from "./shipping-transport";
+import {
+  ParcelLines,
+  parcelLinesError,
+  readParcelLines,
+  useParcelLines,
+} from "./parcel-lines";
+import {
+  actualCostFields,
+  actualCostFromForm,
+} from "./shipment-operational-facts";
 import type { ManagedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment";
 import type { ShippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master";
 
@@ -151,6 +161,7 @@ export function PrepareManagedShipment({
 }) {
   const [open, setOpen] = useState(false);
   const [methodId, setMethodId] = useState("");
+  const selection = useParcelLines(base, open);
   const [preview, setPreview] = useState<{
     fingerprint: string;
     result: ShippingTariffPreview;
@@ -169,14 +180,6 @@ export function PrepareManagedShipment({
     ["country", L("Empfänger-Ländercode", "Recipient country code")],
   ];
   const fields: ActionField[] = [
-    {
-      name: "deliveryId",
-      label: L("Lieferung", "Delivery"),
-      options: deliveries.map(({ id, externalKey }) => ({
-        value: id,
-        label: externalKey,
-      })),
-    },
     ...address.map(([name, label]) => ({ name: name!, label: label! })),
     ...(pickup ? [] : transportFields(L)),
     {
@@ -264,14 +267,9 @@ export function PrepareManagedShipment({
           submit={L("Sendung speichern", "Save shipment")}
           fields={fields}
           onSubmit={async (data, key, _requestedAt, submitter) => {
-            const delivery = deliveries.find(
-              ({ id }) => id === t(data, "deliveryId"),
-            );
-            if (!delivery)
-              throw new Error(L("Lieferung auswählen.", "Select a delivery."));
             const draft = {
-              deliveryId: delivery.id,
-              lines: delivery.lines,
+              deliveryId: selection.deliveryId,
+              lines: readParcelLines(data, selection, L),
               parcel: {
                 recipient: Object.fromEntries(
                   address.map(([name]) => [
@@ -336,10 +334,22 @@ export function PrepareManagedShipment({
                   ),
                 );
               }
+              if (
+                error instanceof ApiError &&
+                error.code === "SHIPMENT_QUANTITY_EXCEEDED"
+              )
+                selection.resource.refresh();
+              if (
+                error instanceof ApiError &&
+                (error.code.startsWith("PARCEL_") ||
+                  error.code === "SHIPMENT_QUANTITY_EXCEEDED")
+              )
+                parcelLinesError(error, L);
               dispatchError(error, L);
             }
           }}
         >
+          <ParcelLines deliveries={deliveries} selection={selection} L={L} />
           <Button type="submit" data-action="preview-tariff">
             {L("Tarif prüfen", "Preview tariff")}
           </Button>
@@ -388,8 +398,8 @@ export function PrepareManagedShipment({
           )}
           <p>
             {L(
-              "Der Absender stammt aus dem Profil der Versandart. Alle Positionen der gewählten Lieferung werden übernommen.",
-              "The shipping method provides the sender profile. All positions of the selected delivery are included.",
+              "Der Absender stammt aus dem Profil der Versandart.",
+              "The shipping method provides the sender profile.",
             )}
           </p>
         </ActionForm>
@@ -431,6 +441,7 @@ export function ManagedShipmentDetails({
             label: L("Sendungsnummer", "Tracking number"),
             required: data?.method.trackingRequired,
           },
+          ...actualCostFields(L),
         ]
       : []),
     {
@@ -570,6 +581,9 @@ export function ManagedShipmentDetails({
                     externalKey: key,
                     confirmed: form.has("confirmed"),
                     trackingNumber: t(form, "trackingNumber") || undefined,
+                    actualCost: pickup
+                      ? undefined
+                      : actualCostFromForm(form, L),
                   });
                   record.refresh();
                   onChanged();

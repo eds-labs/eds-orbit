@@ -1,6 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { authDb, closeDatabase } from "../../../packages/db/src/index.ts";
+import {
+  actualShippingCostExponent,
+  projectActualShippingCost,
+} from "../../../packages/schemas/src/logistics-actual-cost.ts";
 import type { ManagedShipmentView } from "../../../packages/schemas/src/logistics-managed-shipment.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import * as sales from "../src/modules/sales/service.ts";
@@ -8,8 +12,25 @@ import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts"
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
+it("preserves exact shipping minor units for zero-, two- and three-decimal currencies", () => {
+  expect(actualShippingCostExponent("JPY")).toBe(0);
+  expect(actualShippingCostExponent("EUR")).toBe(2);
+  expect(projectActualShippingCost(1532, "KWD")).toEqual({
+    minorAmount: 1532,
+    currency: "KWD",
+    minorUnitExponent: 3,
+  });
+  expect(projectActualShippingCost(0, "JPY")).toEqual({
+    minorAmount: 0,
+    currency: "JPY",
+    minorUnitExponent: 0,
+  });
+  expect(projectActualShippingCost(100, "ZZZ")).toBeNull();
+  expect(projectActualShippingCost(null, "EUR")).toBeNull();
+});
+
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
-  "AP04.08c configured shipments",
+  "Configured shipments and AP04.10 handoff evidence",
   () => {
     let app: Awaited<ReturnType<typeof buildServer>>;
     let f: Awaited<ReturnType<typeof shippingFixture>>;
@@ -304,6 +325,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ...dispatch,
         trackingNumber: "TEST 123",
         labelFileId: uploaded.id,
+        actualCost: { minorAmount: 1532, currency: "KWD" },
       };
       expect(
         await result(call("owner", "GET", path + "/packaging")),
@@ -329,6 +351,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           confirmed: true,
         }),
       );
+      expect(
+        (
+          await call("owner", "POST", path + "/dispatch", {
+            ...withTracking,
+            actualCost: { minorAmount: 1532, currency: "ZZZ" },
+          })
+        ).statusCode,
+      ).toBe(400);
       const [dispatched, replay] = await Promise.all([
         result<ManagedShipmentView>(
           call("owner", "POST", path + "/dispatch", withTracking),
@@ -344,6 +374,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         labelFileId: uploaded.id,
         trackingNumber: "TEST 123",
         trackingUrl: "https://track.example.invalid/status?id=TEST%20123",
+        actualCost: {
+          minorAmount: 1532,
+          currency: "KWD",
+          minorUnitExponent: 3,
+        },
         method: {
           sender: f.parcel.sender,
           accountVersion: 1,
@@ -354,7 +389,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (
           await call("owner", "POST", path + "/dispatch", {
             ...withTracking,
-            trackingNumber: "DIFFERENT",
+            actualCost: { minorAmount: 999, currency: "JPY" },
           })
         ).statusCode,
       ).toBe(409);
@@ -365,12 +400,100 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const row = await tx.financeShipment.findUniqueOrThrow({
           where: { id: view.shipmentId },
         });
-        expect(row).toMatchObject({ bookingId: null, parcel: f.parcel });
+        expect(row).toMatchObject({
+          bookingId: null,
+          parcel: f.parcel,
+          costMinor: 1532,
+          currency: "KWD",
+        });
         expect(
           await tx.financeTrackingEvent.count({
             where: { shipmentId: row.id },
           }),
         ).toBe(1);
+      });
+      const tracking = path + "/tracking/events";
+      const handoffTime = Date.parse(dispatched.dispatchedAt!);
+      const event = {
+        externalKey: "observed-delivery",
+        state: "delivered",
+        occurredAt: new Date(handoffTime + 2000).toISOString(),
+        trackingNumber: withTracking.trackingNumber,
+      };
+      expect(
+        (
+          await call("owner", "POST", tracking, {
+            ...event,
+            trackingNumber: "WRONG",
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect((await call("viewer", "POST", tracking, event)).statusCode).toBe(
+        403,
+      );
+      expect(
+        (
+          await call("owner", "POST", tracking, {
+            ...event,
+            occurredAt: new Date(handoffTime - 1000).toISOString(),
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await call(
+            "owner",
+            "POST",
+            `/api/projects/${f.otherProjectId}/finance/shipping${tracking}`,
+            event,
+          )
+        ).statusCode,
+      ).toBe(404);
+      const [observed, duplicate] = await Promise.all([
+        result(call("owner", "POST", tracking, event)),
+        result(call("owner", "POST", tracking, event)),
+      ]);
+      expect(observed).toEqual(duplicate);
+      expect(observed).toMatchObject({ state: "delivered", notified: true });
+      expect(
+        (
+          await call("owner", "POST", tracking, {
+            ...event,
+            state: "out_for_delivery",
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        await result(
+          call("owner", "POST", tracking, {
+            ...event,
+            externalKey: "late-out-for-delivery",
+            state: "out_for_delivery",
+            occurredAt: new Date(handoffTime + 1000).toISOString(),
+          }),
+        ),
+      ).toMatchObject({ notified: false });
+      expect(
+        await result(call("owner", "GET", path + "/method")),
+      ).toMatchObject({
+        status: "delivered",
+        actualCost: {
+          minorAmount: 1532,
+          currency: "KWD",
+          minorUnitExponent: 3,
+        },
+      });
+      expect(await result(call("owner", "GET", ""))).toMatchObject({
+        shipments: expect.arrayContaining([
+          expect.objectContaining({
+            id: view.shipmentId,
+            actualCost: {
+              minorAmount: 1532,
+              currency: "KWD",
+              minorUnitExponent: 3,
+            },
+          }),
+        ]),
       });
     }, 30_000);
 
@@ -454,7 +577,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     }, 30_000);
 
-    it("blocks a bound fixture account at the adapter boundary outside the test runtime", async () => {
+    it("requires an explicit PDF workflow and blocks fixture I/O outside the test runtime", async () => {
       const fixtureId = "synthetic-mode-fixture";
       const unexpected = async (): Promise<never> => {
         throw new Error("The runtime guard must precede fixture I/O");
@@ -511,7 +634,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             insuranceText: null,
             trackingRequired: true,
             mailEnabled: false,
-            labelFormat: "pdf",
+            labelFormat: null,
             defaultPackagingId: null,
           }),
         );
@@ -546,6 +669,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         );
         expect(prepared.method.environment).toBe("test");
+        const noLabelWorkflow = await call(
+          "owner",
+          "POST",
+          `/${prepared.shipmentId}/book`,
+        );
+        expect(noLabelWorkflow.statusCode).toBe(409);
+        expect(noLabelWorkflow.json()).toMatchObject({
+          error: { code: "SHIPPING_LABEL_FORMAT_UNSUPPORTED" },
+        });
         process.env.EXECUTION_MODE = "live";
         const refused = await call(
           "owner",

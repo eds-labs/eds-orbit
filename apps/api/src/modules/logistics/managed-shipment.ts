@@ -1,3 +1,4 @@
+import { projectActualShippingCost } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   ids,
@@ -8,6 +9,7 @@ import type {
   CreateManagedShipmentInput,
   DispatchManagedShipmentInput,
   ManagedShipmentView,
+  ManagedTrackingEventInput,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import {
@@ -76,6 +78,7 @@ export async function managedShipmentView(
       : null,
     labelFileId: row.labelFileId,
     dispatchedAt: binding.dispatchedAt?.toISOString() ?? null,
+    actualCost: projectActualShippingCost(row.costMinor, row.currency),
     method: scopedSnapshot(scope, snapshot),
   };
 }
@@ -238,7 +241,7 @@ export async function dispatchManagedShipment(
   ) {
     throw new DomainError("SHIPPING_MANUAL_DISPATCH_UNAVAILABLE", 409);
   }
-  if (pickup && (input.trackingNumber || input.labelFileId))
+  if (pickup && (input.trackingNumber || input.labelFileId || input.actualCost))
     throw new DomainError("SHIPPING_PICKUP_CARRIER_DATA_INVALID", 409);
   if (snapshot.trackingRequired && !input.trackingNumber)
     throw new DomainError("SHIPPING_TRACKING_REQUIRED", 409);
@@ -267,6 +270,8 @@ export async function dispatchManagedShipment(
     data: {
       bookingState: pickup ? pickupCompleted : managedDispatched,
       trackingNumber: input.trackingNumber ?? null,
+      costMinor: input.actualCost?.minorAmount ?? null,
+      currency: input.actualCost?.currency ?? null,
     },
   });
   await appendTrackingEvent(
@@ -294,7 +299,80 @@ export async function dispatchManagedShipment(
       methodId: snapshot.methodId,
       hasTracking: Boolean(input.trackingNumber),
       hasLabel: Boolean(row.labelFileId),
+      actualCost: input.actualCost ?? null,
     },
   );
   return managedShipmentView(tx, scope, id);
+}
+
+async function returnHandoffTime(
+  tx: DbTx,
+  scope: Scope,
+  row: Awaited<ReturnType<typeof shipment>>,
+) {
+  if (!row.originShipmentId) return null;
+  const request = await tx.financeReturnCase.findFirst({
+    where: {
+      ...tenant(scope),
+      shipmentId: row.id,
+      originShipmentId: row.originShipmentId,
+      companyId: row.companyId,
+    },
+    select: { id: true },
+  });
+  if (!request) return null;
+  const event = await tx.financeTrackingEvent.findFirst({
+    where: {
+      ...tenant(scope),
+      shipmentId: row.id,
+      externalKey: { startsWith: "return-handoff:" },
+      state: "in_transit",
+      notified: true,
+    },
+    orderBy: { occurredAt: "asc" },
+    select: { occurredAt: true },
+  });
+  return event?.occurredAt ?? null;
+}
+
+/** Record an observed event on the tracking identity confirmed at dispatch. */
+export async function recordManagedTracking(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  input: ManagedTrackingEventInput,
+) {
+  const row = await shipment(tx, scope, id);
+  if (row.bookingState !== managedDispatched) {
+    throw new DomainError("SHIPPING_MANUAL_TRACKING_UNAVAILABLE", 409);
+  }
+  const binding = await readBinding(tx, scope, id);
+  const handedOffAt =
+    binding?.dispatchedAt ?? (await returnHandoffTime(tx, scope, row));
+  if (!handedOffAt) {
+    throw new DomainError("SHIPPING_MANUAL_TRACKING_UNAVAILABLE", 409);
+  }
+  const permitsTracking = binding
+    ? shippingMethodSnapshot.parse(binding.snapshot).capabilities.tracking
+    : Boolean(row.originShipmentId);
+  if (!permitsTracking || !row.trackingNumber) {
+    throw new DomainError("SHIPPING_TRACKING_NOT_SUPPORTED", 409);
+  }
+  if (row.trackingNumber !== input.trackingNumber) {
+    throw new DomainError("SHIPPING_TRACKING_NUMBER_MISMATCH", 409);
+  }
+  const occurredAt = new Date(input.occurredAt);
+  if (occurredAt < handedOffAt) {
+    throw new DomainError("SHIPPING_TRACKING_BEFORE_DISPATCH", 409);
+  }
+  const event = await appendTrackingEvent(tx, scope, row, input, occurredAt);
+  const { externalKey, state, notified } = event;
+  return {
+    id: event.id,
+    shipmentId: event.shipmentId,
+    externalKey,
+    state,
+    notified,
+    occurredAt: event.occurredAt.toISOString(),
+  };
 }
