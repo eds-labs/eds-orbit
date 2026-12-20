@@ -40,6 +40,9 @@
       "apps/api/src/modules/agents/runtime/",
       "apps/api/src/modules/agents/tools/registry.ts"
     ],
+    "module:erp-data-transfer": [
+      "apps/api/src/modules/erp-data-transfer/"
+    ],
     "module:knowledge": [
       "apps/api/src/modules/knowledge/"
     ],
@@ -289,6 +292,12 @@
     ],
     "module:finance": [
       "module:crm"
+    ],
+    "module:erp-data-transfer": [
+      "module:crm",
+      "module:inventory",
+      "module:purchasing",
+      "module:sales"
     ],
     "module:sales": [
       "module:crm",

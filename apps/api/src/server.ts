@@ -1,3 +1,4 @@
+import { erpDataTransferRoutes } from "./modules/erp-data-transfer/routes.ts";
 import { recordModuleApiRoute } from "./platform/modules/contributions.ts";
 import { registerTeamReads } from "./platform/analytics/team-report.ts";
 import {
@@ -1130,6 +1131,8 @@ export async function buildServer(
   // Module routes at their existing paths (WP2.1f).
   // A disabled module's project routes answer 404 after membership is checked
   // (WP2.4). Public webhooks keep their own checks.
+  erpDataTransferRoutes({ app, auth, config });
+
   for (const [owner, routes] of registeredRoutesByOwner())
     await app.register(async (child) => {
       child.addHook("onRoute", route => recordModuleApiRoute(owner, route.method, route.url));

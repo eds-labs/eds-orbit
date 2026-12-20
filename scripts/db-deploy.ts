@@ -333,6 +333,9 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "SalesPricingPublication","SalesPricingPublicationEntry" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesOfferPriceEvidence" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesArticleMarginRevision" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT ON "ErpTransferRun", "ErpTransferTemplate", "ErpTransferIdentity" TO orbit_app');
+  await migrator.query('GRANT UPDATE (result) ON "ErpTransferRun" TO orbit_app');
+  await migrator.query('GRANT UPDATE (options) ON "ErpTransferTemplate" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "PricingChangeSet" TO orbit_app');
   await migrator.query('GRANT UPDATE (version, cursor, phase, results, runs) ON "PricingChangeSet" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "SalesCostWatch" TO orbit_app');

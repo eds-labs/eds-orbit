@@ -388,3 +388,6 @@ export {
   canReadSupplierDocumentSnapshot,
   requireSupplierDocumentAccess,
 } from "./supplier-document-details.ts";
+
+export { changePartnerMaster } from "./partner-master.ts";
+export { READ as ERP_MASTER_READ, WRITE as ERP_MASTER_WRITE } from "./permissions.ts";

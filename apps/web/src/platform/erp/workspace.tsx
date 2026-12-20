@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  ArrowDownUp,
   ChevronRight,
   ClipboardList,
   ContactRound,
@@ -36,6 +37,7 @@ import {
 } from "lucide-react";
 import { Button, Alert, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { useResource } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { PageHead } from "../ui/collection";
 import { RecordNavigationSlot, RecordWorkspace } from "../ui/record-workspace";
@@ -65,6 +67,8 @@ import {
 } from "./favorites";
 import {
   activeErpTarget,
+  erpDataTransfer,
+  erpDataTransferPath,
   erpNavigationTargets,
   erpOrigin,
   isSalesWorkspace,
@@ -542,6 +546,16 @@ export function ErpDashboard() {
   const favorites = useErpFavorites();
   const available = useErpAvailable();
   const { hrefOf, homeSections, features } = useShell();
+  const transferPath = available ? erpDataTransferPath(project.id) : null;
+  const transfer = useResource<{
+    datasets: { canImport: boolean; canExport: boolean }[];
+  }>(transferPath);
+  const canTransfer =
+    transferPath !== null &&
+    transfer.path === transferPath &&
+    transfer.data?.datasets.some(
+      ({ canImport, canExport }) => canImport || canExport,
+    );
   const FinanceSummary = favorites?.availableTargetIds.has("invoice-payments")
     ? homeSections.find(({ moduleId }) => moduleId === "finance")?.component
     : undefined;
@@ -561,7 +575,16 @@ export function ErpDashboard() {
     );
   return (
     <>
-      <PageHead title={erpDashboard.label[locale]} description="" />
+      <PageHead title={erpDashboard.label[locale]} description="">
+        {canTransfer && (
+          <Button asChild variant="outline">
+            <Link href={hrefOf(erpDataTransfer.routeKey)}>
+              <ArrowDownUp size={16} aria-hidden="true" />
+              {erpDataTransfer.label[locale]}
+            </Link>
+          </Button>
+        )}
+      </PageHead>
       {features?.studioDashboards ? (
         <>
           <DashboardLinks source="erp" />

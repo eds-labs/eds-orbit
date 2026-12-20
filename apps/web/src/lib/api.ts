@@ -343,3 +343,22 @@ export async function patchNoContent(
   const value = await response.json().catch(() => null);
   throw new ApiError(value?.error?.code ?? "REQUEST_FAILED", response.status);
 }
+
+/** Downloads a scoped export while retaining session and API error handling. */
+export async function postFile(
+  path: string,
+  data: unknown,
+): Promise<{ blob: Blob; filename?: string }> {
+  const response = await send(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/csv" },
+    body: JSON.stringify(data),
+  });
+  if (response.ok) {
+    const disposition = response.headers.get("content-disposition");
+    const filename = disposition?.match(/filename="([a-z0-9._-]+\.csv)"/i)?.[1];
+    return { blob: await response.blob(), filename };
+  }
+  const value = await response.json().catch(() => null);
+  throw new ApiError(value?.error?.code ?? "REQUEST_FAILED", response.status);
+}

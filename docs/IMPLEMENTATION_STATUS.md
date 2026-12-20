@@ -1,3 +1,11 @@
+## ERP CSV import and export (local)
+
+The ERP dashboard provides scoped CSV data transfer for master data, article
+relationships, prices and warehouse stock. The assistant maps source fields,
+checks changes before confirmation and keeps the normal price approval and
+inventory movement workflows. See the [transfer contract and pilot
+instructions](erp/ERP_CSV_DATA_TRANSFER.md).
+
 ## ERP PR07.9 price management and VAT
 
 The shared price editor uses country- and date-specific VAT, while the
