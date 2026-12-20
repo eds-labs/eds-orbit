@@ -418,6 +418,15 @@ try {
       GRANT UPDATE ("materialItemId","consumptionMovementId","returnMovementId","confirmedAt","returnedAt","confirmationKey","returnKey")
         ON "LogisticsShipmentPackaging" TO orbit_app;
     END IF;
+
+    IF to_regclass('public."LogisticsShipmentMethod"') IS NOT NULL THEN
+      GRANT SELECT, INSERT ON "LogisticsCarrier", "LogisticsSenderProfile", "LogisticsCarrierAccount", "LogisticsShippingMethod", "LogisticsShipmentMethod" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "logoFileId", "trackingUrlTemplate") ON "LogisticsCarrier" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "address") ON "LogisticsSenderProfile" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "carrierId", "customerNumber", "contractReference", "connectionId", "environment", "productCodes", "capabilities") ON "LogisticsCarrierAccount" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "type", "accountId", "senderProfileId", "productCode", "baseAmount", "baseCurrency", "taxClassId", "transitDays", "insuranceText", "trackingRequired", "mailEnabled", "labelFormat", "defaultPackagingId") ON "LogisticsShippingMethod" TO orbit_app;
+      GRANT UPDATE ("dispatchKey", "dispatchedAt") ON "LogisticsShipmentMethod" TO orbit_app;
+    END IF;
     IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN
       GRANT SELECT,INSERT ON "InventoryCountSession","InventoryCountLine","InventoryCountEvent" TO orbit_app;
       GRANT UPDATE (status,version,round,"countedAsOf","assigneeId") ON "InventoryCountSession" TO orbit_app;

@@ -258,6 +258,7 @@ const baseConfigSchema = z.object({
   ORBIT_PURCHASING: z.enum(["false", "true"]).default("false"),
   ORBIT_REPRESENTATIVES: z.enum(["false", "true"]).default("false"),
   ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),
+  ORBIT_LOGISTICS_TRACKING_HOSTS: z.string().max(4096).default(""),
   ORBIT_CONTRACTS: z.enum(["false", "true"]).optional(),
   ORBIT_HR: z.enum(["false", "true"]).optional(),
   ORBIT_ASSETS: z.enum(["false", "true"]).optional(),

@@ -105,6 +105,11 @@ const PROJECT_TABLES = [
   "InventoryCountSession",
   "InventoryArticleLogistics",
   "LogisticsShippingClass",
+  "LogisticsCarrier",
+  "LogisticsCarrierAccount",
+  "LogisticsSenderProfile",
+  "LogisticsShippingMethod",
+  "LogisticsShipmentMethod",
   "LogisticsPackaging",
   "LogisticsPackagingPreference",
   "LogisticsShipmentPackaging",
@@ -434,6 +439,11 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryCountSession: [true, true, false, false],
     InventoryArticleLogistics: [true, true, false, false],
     LogisticsShippingClass: [true, true, false, false],
+    LogisticsCarrier: [true, true, false, false],
+    LogisticsCarrierAccount: [true, true, false, false],
+    LogisticsSenderProfile: [true, true, false, false],
+    LogisticsShippingMethod: [true, true, false, false],
+    LogisticsShipmentMethod: [true, true, false, false],
     LogisticsPackaging: [true, true, false, false],
     LogisticsPackagingPreference: [true, true, false, false],
     LogisticsShipmentPackaging: [true, true, false, false],
@@ -1363,6 +1373,24 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           externalKey: "fixture:package-shipment", requestHash: "fixture-shipment", carrier: "test",
           service: "test", providerReference: "fixture:package-shipment", parcel: {}, lines: [],
         },
+      });
+      const carrier = await tx.logisticsCarrier.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic carrier" },
+      });
+      const account = await tx.logisticsCarrierAccount.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic carrier account",
+          carrierId: carrier.id, environment: "manual", productCodes: ["PARCEL"] },
+      });
+      const sender = await tx.logisticsSenderProfile.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic sender", address: {} },
+      });
+      const shippingMethod = await tx.logisticsShippingMethod.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic shipping method",
+          type: "standard", accountId: account.id, senderProfileId: sender.id, productCode: "PARCEL" },
+      });
+      await tx.logisticsShipmentMethod.create({
+        data: { ...projectScope, id: randomUUID(), shipmentId: shipment.id, methodId: shippingMethod.id,
+          snapshot: {}, creationKey: "fixture:method" },
       });
       await tx.logisticsShipmentPackaging.create({
         data: {
@@ -3764,6 +3792,31 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "LogisticsShippingClass",
         `INSERT INTO "LogisticsShippingClass" (id, "workspaceId", "projectId", code, name, kind) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'standard')`,
         [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsCarrier",
+        `INSERT INTO "LogisticsCarrier" (id, "workspaceId", "projectId", code, name) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsCarrierAccount",
+        `INSERT INTO "LogisticsCarrierAccount" (id, "workspaceId", "projectId", code, name, "carrierId", environment) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', $4::uuid, 'manual')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsSenderProfile",
+        `INSERT INTO "LogisticsSenderProfile" (id, "workspaceId", "projectId", code, name, address) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', '{}')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingMethod",
+        `INSERT INTO "LogisticsShippingMethod" (id, "workspaceId", "projectId", code, name, type, "senderProfileId") VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'pickup', $4::uuid)`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsShipmentMethod",
+        `INSERT INTO "LogisticsShipmentMethod" (id, "workspaceId", "projectId", "shipmentId", "methodId", snapshot, "creationKey") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'foreign')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
       ],
       [
         "LogisticsPackaging",

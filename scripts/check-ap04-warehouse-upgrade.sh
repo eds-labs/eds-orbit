@@ -15,7 +15,8 @@ case "${1:-ap04.01}" in
   ap04.07) migration=packages/db/prisma/migrations/202612200010_inventory_stock_counts/migration.sql ;;
   ap04.08a) migration=packages/db/prisma/migrations/202612200011_article_logistics_shipping_classes/migration.sql ;;
   ap04.08b) migration=packages/db/prisma/migrations/202612200012_packaging_material/migration.sql ;;
-  *) printf 'Expected ap04.01, ap04.02, ap04.03, ap04.04, ap04.05, ap04.06, ap04.07, ap04.08a or ap04.08b\n' >&2; exit 2 ;;
+  ap04.08c) migration=packages/db/prisma/migrations/202612200013_shipping_master/migration.sql ;;
+  *) printf 'Expected ap04.01, ap04.02, ap04.03, ap04.04, ap04.05, ap04.06, ap04.07, ap04.08a, ap04.08b or ap04.08c\n' >&2; exit 2 ;;
 esac
 test "$#" -le 1
 image=pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
@@ -58,6 +59,10 @@ SQL
     cat "$fixture"
   elif [[ "${1:-}" == "ap04.05" ]]; then
     fixture=scripts/fixtures/ap04-stock-transfers-upgrade.sql
+    cat "$fixture"
+  elif [[ "${1:-}" == "ap04.08c" ]]; then
+    cat scripts/fixtures/ap04-packaging-material-upgrade.sql
+    fixture=scripts/fixtures/ap04-shipping-master-upgrade.sql
     cat "$fixture"
   elif [[ "${1:-}" == "ap04.08b" ]]; then
     fixture=scripts/fixtures/ap04-packaging-material-upgrade.sql

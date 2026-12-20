@@ -22,6 +22,12 @@ import { useFinanceAccess } from "./access";
 import { PackagingCatalog } from "./packaging-catalog";
 import { ShipmentPackaging } from "./shipment-packaging";
 import { ShippingClasses } from "./shipping-classes";
+import { ShippingMaster } from "./shipping-master";
+import {
+  hasManagedMethod,
+  ManagedShipmentDetails,
+  PrepareManagedShipment,
+} from "./managed-shipping";
 import { shippingText } from "./shipping-text";
 import { transportFields, transportFromForm } from "./shipping-transport";
 import { LogisticsReturnsWorkspace } from "./returns-workspace";
@@ -39,6 +45,7 @@ type Shipment = {
   service: string;
   labelFileId: string | null;
   carrierReady: boolean;
+  hasMethod?: boolean;
   costMinor: number | null;
   currency: string | null;
 };
@@ -212,11 +219,20 @@ function ShipmentsWorkspace({
       )}
       <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
       <PackagingCatalog path={base + "/shipping/packaging"} projectId={project.id} owner={owner} L={L} />
+      <ShippingMaster base={base + "/shipping"} owner={owner} L={L} />
+      {write && d.deliveries.length > 0 && (
+        <PrepareManagedShipment
+          base={base + "/shipping"}
+          deliveries={d.deliveries}
+          onChanged={data.refresh}
+          L={L}
+        />
+      )}
       {!d.carriers.length && (
         <Alert>
           {L(
-            "Es ist noch kein Versanddienstleister eingerichtet. Vor der ersten Buchung ist ein geprüfter Anbieterzugang erforderlich.",
-            "No shipping carrier is configured. A verified provider connection is required before the first booking.",
+            "Für die direkte Anbieterbuchung ist ein geprüfter Anbieterzugang erforderlich.",
+            "Direct carrier booking requires a verified provider connection.",
           )}
         </Alert>
       )}
@@ -336,6 +352,14 @@ function ShipmentsWorkspace({
             {shippingText(p.bookingState, de)} · {shippingText(p.status, de)}
           </p>
           {p.bookingState === "supplier_dispatched" && <p>{p.service}</p>}
+          {(p.hasMethod || hasManagedMethod(p.bookingState)) && (
+            <ManagedShipmentDetails
+              path={`${base}/shipping/${p.id}`}
+              write={write}
+              onChanged={data.refresh}
+              L={L}
+            />
+          )}
           {p.originShipmentId && (
             <p>
               {L("Retoure zu", "Return for")}:{" "}
@@ -364,10 +388,18 @@ function ShipmentsWorkspace({
               L={L}
             />
           )}
-          {p.bookingState !== "supplier_dispatched" && !p.originShipmentId && (
-            <ShipmentPackaging path={`${base}/shipping/${p.id}/packaging`}
-              catalogPath={base + "/shipping/packaging"} projectId={project.id} write={write} owner={owner} L={L} />
-          )}
+          {p.bookingState !== "supplier_dispatched" &&
+            !p.bookingState.startsWith("pickup_") &&
+            !p.originShipmentId && (
+              <ShipmentPackaging
+                path={`${base}/shipping/${p.id}/packaging`}
+                catalogPath={base + "/shipping/packaging"}
+                projectId={project.id}
+                write={write}
+                owner={owner}
+                L={L}
+              />
+            )}
           {p.labelFileId && (
             <a
               className="text-link"
@@ -376,17 +408,20 @@ function ShipmentsWorkspace({
               {L("Etikett herunterladen", "Download label")}
             </a>
           )}
-          {write && p.carrierReady && p.bookingState !== "booked" && (
-            <ActionForm
-              title={`book-${p.externalKey}`}
-              fields={[]}
-              submit={L(
-                "Buchung prüfen und fortsetzen",
-                "Check and resume booking",
-              )}
-              onSubmit={() => act(`/shipping/${p.id}/book`)}
-            />
-          )}
+          {write &&
+            !hasManagedMethod(p.bookingState) &&
+            p.carrierReady &&
+            p.bookingState !== "booked" && (
+              <ActionForm
+                title={`book-${p.externalKey}`}
+                fields={[]}
+                submit={L(
+                  "Buchung prüfen und fortsetzen",
+                  "Check and resume booking",
+                )}
+                onSubmit={() => act(`/shipping/${p.id}/book`)}
+              />
+            )}
           {write && p.carrierReady && p.bookingState === "booked" && (
             <ActionForm
               title={`track-${p.externalKey}`}

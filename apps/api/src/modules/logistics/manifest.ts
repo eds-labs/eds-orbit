@@ -10,6 +10,11 @@ export const logisticsModule: ServerModule = {
   permissions,
   tables: [
     "FinanceShipment",
+    "LogisticsCarrier",
+    "LogisticsSenderProfile",
+    "LogisticsCarrierAccount",
+    "LogisticsShippingMethod",
+    "LogisticsShipmentMethod",
     "LogisticsShippingClass",
     "LogisticsPackaging",
     "LogisticsPackagingPreference",

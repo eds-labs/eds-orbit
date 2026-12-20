@@ -69,6 +69,7 @@ export {
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
 export { shipmentArticleLogistics, shipmentPackagingContents } from "./article-logistics.ts";
+export { shippingTaxClassExists } from "./tax-class-rates.ts";
 export {
   availablePackagingPositions,
   consumePackagingMaterial,

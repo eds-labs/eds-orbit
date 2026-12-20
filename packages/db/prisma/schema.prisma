@@ -2004,6 +2004,7 @@ model Connection {
 
   @@index([workspaceId])
   @@index([projectId])
+  @@unique([workspaceId, projectId, id], map: "logistics_connection_scope_key")
 }
 
 /// A versioned, encrypted secret of a connection; one active at a time.
@@ -5746,6 +5747,96 @@ model LogisticsShipmentPackaging {
   @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_packaging_shipment_key")
   @@unique([consumptionMovementId], map: "logistics_shipment_packaging_consumption_key")
   @@unique([returnMovementId], map: "logistics_shipment_packaging_return_key")
+}
+
+model LogisticsCarrier {
+  id                   String @id @db.Uuid
+  workspaceId          String @db.Uuid
+  projectId            String @db.Uuid
+  code                 String
+  name                 String
+  active               Boolean @default(true)
+  version              Int @default(1)
+  logoFileId           String? @db.Uuid
+  logoModuleId         String @default("logistics")
+  trackingUrlTemplate  String?
+
+  @@unique([workspaceId, projectId, id], map: "logistics_carrier_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_carrier_code_key")
+}
+
+model LogisticsSenderProfile {
+  id           String @id @db.Uuid
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  code         String
+  name         String
+  active       Boolean @default(true)
+  version      Int @default(1)
+  address      Json
+
+  @@unique([workspaceId, projectId, id], map: "logistics_sender_profile_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_sender_profile_code_key")
+}
+
+model LogisticsCarrierAccount {
+  id                 String @id @db.Uuid
+  workspaceId        String @db.Uuid
+  projectId          String @db.Uuid
+  code               String
+  name               String
+  active             Boolean @default(true)
+  version            Int @default(1)
+  carrierId          String @db.Uuid
+  customerNumber     String?
+  contractReference  String?
+  connectionId       String? @db.Uuid
+  environment        String
+  productCodes       Json @default("[]")
+  capabilities       Json @default("{}")
+
+  @@unique([workspaceId, projectId, id], map: "logistics_carrier_account_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_carrier_account_code_key")
+}
+
+model LogisticsShippingMethod {
+  id                  String @id @db.Uuid
+  workspaceId         String @db.Uuid
+  projectId           String @db.Uuid
+  code                String
+  name                String
+  active              Boolean @default(true)
+  version             Int @default(1)
+  type                String
+  accountId           String? @db.Uuid
+  senderProfileId     String @db.Uuid
+  productCode         String?
+  baseAmount          Decimal? @db.Decimal(18, 6)
+  baseCurrency        String?
+  taxClassId          String? @db.Uuid
+  transitDays         Int?
+  insuranceText       String?
+  trackingRequired    Boolean @default(false)
+  mailEnabled         Boolean @default(false)
+  labelFormat         String?
+  defaultPackagingId  String? @db.Uuid
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_method_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_method_code_key")
+}
+
+model LogisticsShipmentMethod {
+  id            String @id @db.Uuid
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  shipmentId    String @db.Uuid
+  methodId      String @db.Uuid
+  snapshot      Json
+  creationKey   String
+  dispatchKey   String?
+  dispatchedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_method_shipment_key")
 }
 
 model FinanceShipment {

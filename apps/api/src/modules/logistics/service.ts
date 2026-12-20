@@ -37,7 +37,14 @@ import {
   type CarrierBooking,
 } from "./carrier.ts";
 
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import { assessShipmentArticleLogistics } from "./shipment-article-logistics.ts";
+import {
+  managedDispatched,
+  managedPending,
+  manualShipment,
+  pickupShipment,
+} from "./shipment-modes.ts";
 
 export const SUPPLIER_DISPATCHED = "supplier_dispatched";
 
@@ -102,13 +109,18 @@ function assertShipmentDestination(
   recorded: unknown,
   actual: OutboundRecipient,
   recipient: ConsolidatedRecipient,
+  pickupCountry?: string,
 ) {
   const destination = saleDestination.nullish().parse(recorded);
-  if (
+  if (pickupCountry) {
+    if (destination?.kind !== "pickup" || destination.country !== pickupCountry)
+      conflict("SHIPMENT_PICKUP_LOCATION_MISMATCH");
+  } else if (
     destination &&
     (destination.kind !== "delivery" || destination.country !== actual.country)
-  )
+  ) {
     conflict("SHIPMENT_DESTINATION_MISMATCH");
+  }
   if (recipient && !matchesRecordedRecipient(recipient, actual))
     conflict("SHIPMENT_DESTINATION_MISMATCH");
 }
@@ -118,13 +130,25 @@ export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
   const i = shipmentInput.parse(raw);
   return insertShipment(tx, s, i, null);
 }
+export function createConfiguredShipment(
+  tx: DbTx,
+  scope: Scope,
+  input: ShipmentInput,
+  configuration: { bookingState: string; creationKey: string },
+) {
+  return insertShipment(tx, scope, input, null, configuration);
+}
+
 async function insertShipment(
   tx: DbTx,
   s: Scope,
   i: ShipmentInput,
   originShipmentId: string | null,
+  configuration?: { bookingState: string; creationKey: string },
 ) {
-  const requestHash = hash({ ...i, originShipmentId });
+  const requestHash = configuration
+    ? hash({ managedShipment: configuration.creationKey })
+    : hash({ ...i, originShipmentId });
   const old = await tx.financeShipment.findFirst({
     where: { projectId: s.projectId, externalKey: i.externalKey },
   });
@@ -141,6 +165,9 @@ async function insertShipment(
       delivery.destination,
       i.parcel.recipient,
       recipient,
+      configuration && pickupShipment(configuration.bookingState)
+        ? i.parcel.sender.country
+        : undefined,
     );
     const packages = await tx.financeShipment.findMany({
       where: {
@@ -193,6 +220,7 @@ async function insertShipment(
       companyId,
       requestHash,
       originShipmentId,
+      ...(configuration && { bookingState: configuration.bookingState }),
       providerReference: `orbit:${s.projectId}:${id}`,
     },
   });
@@ -204,8 +232,15 @@ async function insertShipment(
 }
 type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
 
-async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
-  assertCarrierShipment(row);
+async function shipmentOperation(
+  tx: DbTx,
+  s: Scope,
+  row: BookingRecord,
+  dispatch = false,
+) {
+  if (row.bookingState === SUPPLIER_DISPATCHED)
+    conflict("SUPPLIER_DISPATCH_EXTERNAL");
+  const pickup = pickupShipment(row.bookingState);
   const parcel = shipmentInput.shape.parcel.parse(row.parcel);
   const shipmentItems = await shipmentRegulatoryItems(
     tx,
@@ -215,24 +250,34 @@ async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
   );
   const { items, destination, recipient } = shipmentItems;
   if (!row.originShipmentId)
-    assertShipmentDestination(destination, parcel.recipient, recipient);
+    assertShipmentDestination(
+      destination,
+      parcel.recipient,
+      recipient,
+      pickup ? parcel.sender.country : undefined,
+    );
   const operation = {
     action: row.originShipmentId
       ? ("return_transport" as const)
-      : ("label" as const),
+      : dispatch || manualShipment(row.bookingState)
+        ? ("dispatch" as const)
+        : ("label" as const),
     items,
-    destinationCountry: parcel.recipient.country,
-    shipment: parcel.transport
-      ? {
-          ...parcel.transport,
-          carrier: row.carrier,
-          service: row.service,
-          weightGrams: parcel.weightGrams,
-          lengthMm: parcel.lengthMm,
-          widthMm: parcel.widthMm,
-          heightMm: parcel.heightMm,
-        }
-      : null,
+    destinationCountry: pickup
+      ? parcel.sender.country
+      : parcel.recipient.country,
+    shipment:
+      !pickup && parcel.transport
+        ? {
+            ...parcel.transport,
+            carrier: row.carrier,
+            service: row.service,
+            weightGrams: parcel.weightGrams,
+            lengthMm: parcel.lengthMm,
+            widthMm: parcel.widthMm,
+            heightMm: parcel.heightMm,
+          }
+        : null,
     reference: { kind: "shipment", id: row.id },
   };
   return { operation, shipmentItems };
@@ -252,8 +297,14 @@ export async function assertShipmentHandoff(
   tx: DbTx,
   scope: Scope,
   row: BookingRecord,
+  dispatch = false,
 ) {
-  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
+  const { operation, shipmentItems } = await shipmentOperation(
+    tx,
+    scope,
+    row,
+    dispatch,
+  );
   const regulatory = await assertProductOperation(tx, scope, operation);
   const assessment = await assessShipmentArticleLogistics(
     tx,
@@ -288,7 +339,7 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   if (!row.labelFileId) return row;
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
-  if (row.status === "label_created") {
+  if (row.status === "label_created" || row.bookingState === managedPending) {
     await requirePackagingNotReturned(tx, s, id);
     requireProductOperationAllowed(await assessShipment(tx, s, row));
   }
@@ -298,6 +349,32 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
 function assertCarrierShipment(row: BookingRecord) {
   if (row.bookingState === SUPPLIER_DISPATCHED)
     conflict("SUPPLIER_DISPATCH_EXTERNAL");
+  if (manualShipment(row.bookingState))
+    conflict("SHIPMENT_EXTERNAL_HANDOFF_ONLY");
+}
+
+async function requireConfiguredCarrierMode(
+  tx: DbTx,
+  scope: Scope,
+  row: BookingRecord,
+) {
+  const binding = await tx.logisticsShipmentMethod.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      shipmentId: row.id,
+    },
+    select: { snapshot: true },
+  });
+  if (!binding) return;
+  const snapshot = shippingMethodSnapshot.parse(binding.snapshot);
+  if (
+    snapshot.environment !== "test" ||
+    loadConfig().EXECUTION_MODE !== "test" ||
+    snapshot.carrierCode?.toLowerCase() !== row.carrier
+  ) {
+    conflict("SHIPPING_TEST_ACCOUNT_DISABLED");
+  }
 }
 
 function validBooking(b: CarrierBooking, reference: string) {
@@ -331,6 +408,7 @@ export async function bookShipment(s: Scope, id: string) {
       return { row, token: null };
     if (row.bookingState === "pending")
       await requirePackagingNotReturned(tx, s, id);
+    await requireConfiguredCarrierMode(tx, s, row);
     const carrier = shippingCarrier(row.carrier);
     if (!carrier || !carrier.idempotentBooking)
       throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
@@ -409,6 +487,7 @@ async function beginBooking(
     try {
       await requireFinance(tx, scope);
       await requirePackagingNotReturned(tx, scope, current.id);
+      await requireConfiguredCarrierMode(tx, scope, current);
       const assessment = await assertShipmentHandoff(tx, scope, current);
       if (
         assessment.articleLogistics.articles.some(
@@ -467,12 +546,33 @@ export async function recordTracking(
   const i = trackingInput.parse(raw),
     row = await shipment(tx, s, id),
     occurredAt = new Date(i.occurredAt);
-  if (row.bookingState !== "booked" && row.bookingState !== SUPPLIER_DISPATCHED)
+  if (
+    row.bookingState !== "booked" &&
+    row.bookingState !== SUPPLIER_DISPATCHED &&
+    row.bookingState !== managedDispatched
+  )
     conflict("SHIPMENT_NOT_BOOKED");
   if (row.bookingState === SUPPLIER_DISPATCHED && i.state === "label_created")
     conflict("SUPPLIER_TRACKING_STATE_INVALID");
+  if (
+    row.bookingState === managedDispatched &&
+    (i.state === "label_created" || !row.trackingNumber)
+  )
+    conflict("SHIPMENT_MANUAL_TRACKING_INVALID");
+  return appendTrackingEvent(tx, s, row, i, occurredAt);
+}
+
+/** Record the real handoff in the same native timeline as existing carrier facts. */
+export async function appendTrackingEvent(
+  tx: DbTx,
+  s: Scope,
+  row: BookingRecord,
+  i: Pick<z.infer<typeof trackingInput>, "state" | "externalKey">,
+  occurredAt: Date,
+) {
   if (occurredAt.getTime() > Date.now() + 300000)
     conflict("TRACKING_TIME_INVALID");
+  const { id } = row;
   const old = await tx.financeTrackingEvent.findFirst({
     where: {
       projectId: s.projectId,
@@ -513,9 +613,11 @@ export async function recordTracking(
 export async function syncTracking(s: Scope, id: string) {
   const row = await scoped(s.workspaceId, s.projectId, async (tx) => {
     await requireFinance(tx, s);
-    return shipment(tx, s, id);
+    const current = await shipment(tx, s, id);
+    assertCarrierShipment(current);
+    await requireConfiguredCarrierMode(tx, s, current);
+    return current;
   });
-  assertCarrierShipment(row);
   const carrier = shippingCarrier(row.carrier);
   if (!carrier) throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
   if (!row.bookingId) conflict("SHIPMENT_NOT_BOOKED");
@@ -641,12 +743,25 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
       },
     ),
   ]);
+  const bindings = shipments.length
+    ? await tx.logisticsShipmentMethod.findMany({
+        where: {
+          workspaceId: s.workspaceId,
+          ...where,
+          shipmentId: { in: shipments.map(({ id }) => id) },
+        },
+        select: { shipmentId: true },
+      })
+    : [];
+  const configured = new Set(bindings.map(({ shipmentId }) => shipmentId));
   return {
     carriers: availableCarriers(),
     shipments: shipments.map((row) => ({
       ...row,
+      hasMethod: configured.has(row.id),
       carrierReady:
         row.bookingState !== SUPPLIER_DISPATCHED &&
+        !manualShipment(row.bookingState) &&
         !!shippingCarrier(row.carrier),
     })),
     returns,
@@ -713,6 +828,7 @@ export async function reconcileShipment(s: Scope, id: string) {
           throw new DomainError("RECONCILIATION_NOT_APPLICABLE", 409);
         if (row.leaseUntil && row.leaseUntil > new Date())
           throw new DomainError("RECONCILIATION_IN_PROGRESS", 409);
+        await requireConfiguredCarrierMode(tx, s, row);
         if (!shippingCarrier(row.carrier))
           throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
         requireFiles();

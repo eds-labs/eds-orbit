@@ -1,3 +1,4 @@
+import { managedShipmentRoutes } from "./managed-shipment-routes.ts";
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import {
@@ -108,7 +109,9 @@ function returnOptions(
   };
 }
 
-export const routes: RoutesContribution = ({ app, auth }) => {
+export const routes: RoutesContribution = (context) => {
+  const { app, auth } = context;
+  managedShipmentRoutes(context);
   const b = "/api/projects/:projectId/finance";
   const id = (params: { id?: string }) => z.uuid().parse(params.id);
   const projectId = (req: FastifyRequest) =>

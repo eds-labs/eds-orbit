@@ -31,6 +31,8 @@ import {
   viewPackaging,
 } from "./packaging-catalog.ts";
 import { SETTINGS, WRITE } from "./permissions.ts";
+import { managedPending, pickupPending } from "./shipment-modes.ts";
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import {
   assertShipmentHandoff,
   shipment,
@@ -54,7 +56,9 @@ type Recommendation = ShipmentPackagingDetails["recommendation"];
 function adjustable(row: Shipment) {
   return (
     !row.originShipmentId &&
-    ["pending", "booked"].includes(row.bookingState) &&
+    ["pending", "booked", managedPending, pickupPending].includes(
+      row.bookingState,
+    ) &&
     (row.status === "pending" || row.status === "label_created")
   );
 }
@@ -214,7 +218,7 @@ async function recommend(
   const item = await contents(tx, scope, row);
   if (!item) return manual("PACKAGING_CONTENTS_UNKNOWN");
   const tenant = packagingTenant(scope);
-  const [records, preference] = await Promise.all([
+  const [records, preference, method] = await Promise.all([
     tx.logisticsPackaging.findMany({
       where: { ...tenant, active: true },
       orderBy: { code: "asc" },
@@ -222,6 +226,10 @@ async function recommend(
     tx.logisticsPackagingPreference.findFirst({
       where: { ...tenant, articleId: item.articleId, unitCode: item.unitCode },
       select: { packagingId: true },
+    }),
+    tx.logisticsShipmentMethod.findFirst({
+      where: { ...tenant, shipmentId: row.id },
+      select: { snapshot: true },
     }),
   ]);
 
@@ -250,7 +258,11 @@ async function recommend(
           .get(materialArticleId)
           ?.some(({ available }) => available >= 1)),
   );
+  const defaultPackagingId = method
+    ? shippingMethodSnapshot.parse(method.snapshot).defaultPackagingId
+    : null;
   const chosen =
+    eligible.find(({ id }) => id === defaultPackagingId) ??
     eligible.find(({ id }) => id === preference?.packagingId) ??
     eligible.sort(
       (left, right) =>
