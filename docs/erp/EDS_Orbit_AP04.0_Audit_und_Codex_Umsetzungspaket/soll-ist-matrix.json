@@ -3573,6 +3573,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Future waves group native order-level tasks while retaining reservation ownership, progress revisions, partial completion and auditable cancellation.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {
@@ -3634,6 +3648,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Future packing attestation binds the assigned station and operator to exact expected and accepted quantities before authorized delivery and parcel preparation.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {
@@ -3695,6 +3723,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "partial",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Future task-scoped observations resolve native article and package identifiers and retain accepted, duplicate and rejected outcomes.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {
@@ -3756,6 +3798,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "missing",
+        "backend": "missing",
+        "frontend": "missing",
+        "tests": "missing"
+      },
+      "finding": "Future packing checks the exact allocated Inventory trace and serial, preserving the distinction between native pick evidence and a station attestation.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {
@@ -3817,6 +3873,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/customer-shipping.integration.test.ts#L132"
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "finding": "Future packaging completion may invoke the approved Logistics intent, with separate carrier reconciliation and authenticated local printing of the exact artifact.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {
@@ -3878,6 +3948,20 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "state": "DEFERRED",
+      "layers": {
+        "database": "partial",
+        "backend": "missing",
+        "frontend": "partial",
+        "tests": "partial"
+      },
+      "finding": "Future mobile and scanner work uses the same scoped task interface, bounded provisional observations and explicit reconnect and revision validation.",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md"
     }
   },
   {

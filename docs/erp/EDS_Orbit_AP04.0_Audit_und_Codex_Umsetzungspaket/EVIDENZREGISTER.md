@@ -152,3 +152,11 @@ The [AP04.12 acceptance record](AP04.12_IMPLEMENTATION.md) links the local
 Commerce read snapshots, OAuth and MCP authorization, owner-reviewed
 stock block and migration rehearsal. BST-017, VSA-014 and VSR-010 retain
 their AP06 integration blockers.
+
+## AP04.F architecture evidence
+
+[ADR 0032](../../adr/0032-warehouse-execution-boundary.md) and the
+[AP04.F source recheck](AP04.F_IMPLEMENTATION.md) record the owner
+interfaces and the future acceptance tests for LAG-022 through LAG-027.
+The review establishes the architecture boundary. Runtime acceptance
+for the six requirements remains deferred.

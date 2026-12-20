@@ -330,8 +330,12 @@
         "LAG-026",
         "LAG-027"
       ],
-      "status": "DEFERRED_ARCHITECTURE_ONLY",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.F_IMPLEMENTATION.md",
+        "../../adr/0032-warehouse-execution-boundary.md"
+      ],
+      "runtimeState": "DEFERRED_ARCHITECTURE_ONLY"
     }
   ],
   "requirements": [
@@ -1521,7 +1525,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future waves group native order-level tasks while retaining reservation ownership, progress revisions, partial completion and auditable cancellation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LAG-023",
@@ -1533,7 +1551,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future packing attestation binds the assigned station and operator to exact expected and accepted quantities before authorized delivery and parcel preparation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LAG-024",
@@ -1545,7 +1577,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future task-scoped observations resolve native article and package identifiers and retain accepted, duplicate and rejected outcomes.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LAG-025",
@@ -1557,7 +1603,21 @@
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future packing checks the exact allocated Inventory trace and serial, preserving the distinction between native pick evidence and a station attestation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LAG-026",
@@ -1569,7 +1629,21 @@
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Future packaging completion may invoke the approved Logistics intent, with separate carrier reconciliation and authenticated local printing of the exact artifact.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LAG-027",
@@ -1581,7 +1655,21 @@
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "ZURÜCKGESTELLT – nur Architektur"
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "missing",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Future mobile and scanner work uses the same scoped task interface, bounded provisional observations and explicit reconnect and revision validation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
     },
     {
       "id": "LOG-001",
@@ -3664,6 +3752,31 @@
         "authenticatedAccessMatrixReplay": "PASS_7",
         "lintTypecheckProductionBuild": "PASS",
         "frameworkAndCatalog": "PASS"
+      }
+    },
+    "AP04.F": {
+      "branch": "codex/orbit-ap04-f",
+      "base": "359d2bf88089f583c870c4cfe3b15883ebd34078",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md",
+      "deferredRequirements": [
+        "LAG-022",
+        "LAG-023",
+        "LAG-024",
+        "LAG-025",
+        "LAG-026",
+        "LAG-027"
+      ],
+      "verification": {
+        "adr": "PROPOSED_SOURCE_REVIEWED",
+        "ownerContracts": "STATIC_SOURCE_REVIEW",
+        "runtimeBrowserDatabaseHardware": "NOT_RUN_ARCHITECTURE_ONLY",
+        "frameworkAndCatalog": "PASS",
+        "localMainMergeTree": "CLEAN"
       }
     }
   }

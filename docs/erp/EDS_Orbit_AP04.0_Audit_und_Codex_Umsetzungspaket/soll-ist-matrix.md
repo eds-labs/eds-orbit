@@ -348,3 +348,10 @@ and Studio surfaces across Inventory, Purchasing, Sales and Logistics.
 | VSR-010 | BLOCKED · AP06 | The native shipment decision remains available with a separate unsupported channel result. Channel policy and the internal-order fallback need the AP06 rule contract. |
 
 [AP04.12 tests and handoff draft](AP04.12_IMPLEMENTATION.md)
+
+## AP04.F architecture decision
+
+The six warehouse execution and device requirements retain `DEFERRED`.
+[AP04.F](AP04.F_IMPLEMENTATION.md) records the native owner foundations and
+the future acceptance for each ID. [ADR 0032](../../adr/0032-warehouse-execution-boundary.md)
+defines the proposed WMS, station, mobile and print interfaces.

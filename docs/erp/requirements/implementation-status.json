@@ -10932,16 +10932,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-022"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future waves group native order-level tasks while retaining reservation ownership, progress revisions, partial completion and auditable cancellation. Runtime acceptance remains deferred.",
         "Observed — Existing Sales and Logistics flows use a sale order or selected fulfillment, with no grouped pick wave or aggregation/split allocation.",
         "Gap or follow-up — Add wave grouping and owner-scoped consolidation with traceable order-level allocation and cancellation.",
         "Audit dependencies — LAG-021, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "LAG-023",
@@ -10952,16 +10954,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-023"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future packing attestation binds the assigned station and operator to exact expected and accepted quantities before authorized delivery and parcel preparation. Runtime acceptance remains deferred.",
         "Observed — Shipping form sends all positions of chosen delivery; it validates capacity, without per-item pack check or scan attestation.",
         "Gap or follow-up — Define pack session against picked and reserved lines with rejected mismatch handling and operator trace.",
         "Audit dependencies — LAG-021, LAG-024, module:wms, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "LAG-024",
@@ -10972,16 +10976,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-024"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future task-scoped observations resolve native article and package identifiers and retain accepted, duplicate and rejected outcomes. Runtime acceptance remains deferred.",
         "Observed — InventoryArticle.ean and persisted shipment lines are lookup inputs only; no pack barcode verification command or UI exists.",
         "Gap or follow-up — Resolve article/pack identifiers under scope, match against expected lines, and record scans/rejected duplicates.",
         "Audit dependencies — LOG-010, LAG-023, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "LAG-025",
@@ -10992,16 +10998,18 @@
         "tests": "missing"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-025"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future packing checks the exact allocated Inventory trace and serial, preserving the distinction between native pick evidence and a station attestation. Runtime acceptance remains deferred.",
         "Observed — Current positions and shipment lines reference article/position and quantity only. No serial-unit pack allocation.",
         "Gap or follow-up — Add serial-unit identity and attest correct read/pack/ship transitions for each expected item.",
         "Audit dependencies — BST-018, LAG-023, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "LAG-026",
@@ -11012,16 +11020,18 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-026"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future packaging completion may invoke the approved Logistics intent, with separate carrier reconciliation and authenticated local printing of the exact artifact. Runtime acceptance remains deferred.",
         "Observed — Logistics can generate and retrieve a fixture-backed PDF after explicit booking. There is no pack-station workflow or automatic pack-to-label integration.",
         "Gap or follow-up — Invoke Logistics booking from an authorized completed pack transition, preserve idempotency/recovery and verify approved provider.",
         "Audit dependencies — VSA-012, VSA-013, LAG-023, module:wms, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "LAG-027",
@@ -11032,16 +11042,18 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-027"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.F design evidence only — Future mobile and scanner work uses the same scoped task interface, bounded provisional observations and explicit reconnect and revision validation. Runtime acceptance remains deferred.",
         "Observed — Inventory has scoped article EAN and responsive Stock & logistics UI. No scanner input pipeline, dedicated device/permission contract or mobile WMS sequence.",
         "Gap or follow-up — Reuse focused mobile layout, define scanner/barcode resolution, degraded-network queue and accessible verification before rollout.",
         "Audit dependencies — LAG-008, LAG-024, LOG-010, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T21:29:20Z"
     },
     {
       "requirementId": "PRO-001",

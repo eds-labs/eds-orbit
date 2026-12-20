@@ -182,6 +182,13 @@ planning and shipment facts. A project owner approves an exact stock-block
 proposal through the existing decisions inbox.
 [AP04.12 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
 
+## ERP AP04.F warehouse execution and device architecture
+
+ADR 0032 defines the proposed WMS, pack station, mobile and print boundaries
+over the native Inventory, Sales and Logistics owner contracts. The six
+runtime requirements remain deferred.
+[AP04.F source recheck and architecture status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

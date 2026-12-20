@@ -418,6 +418,14 @@ with explicit unsupported channel states. The MCP acceptance covers
 restricted data projections and an owner-approved native stock block.
 [AP04.12 verification and AP06 handoff draft](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
 
+## ERP AP04.F warehouse execution and device architecture
+
+LAG-022 through LAG-027 remain deferred. The ADR defines wave orchestration,
+pack and serial attestation, station identity, mobile observation replay and
+the local print job boundary. The owner source recheck identifies future
+acceptance without claiming runtime delivery.
+[AP04.F design evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |
