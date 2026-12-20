@@ -220,7 +220,10 @@ services:
 
   api:
     <<: *runtime
-    environment: *api-environment
+    environment:
+      <<: *api-environment
+      ORBIT_SALES_CROSS_BORDER_PROJECT_ID: ${ORBIT_SALES_CROSS_BORDER_PROJECT_ID:-}
+      ORBIT_SALES_VIES_PROJECT_ID: ${ORBIT_SALES_VIES_PROJECT_ID:-}
     expose:
       - "4311"
     networks:
