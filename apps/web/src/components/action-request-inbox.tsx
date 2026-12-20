@@ -156,6 +156,10 @@ export function decisionErrorText(cause: unknown, de: boolean) {
     return de
       ? "Die Vorschau ist veraltet. Lass zuerst einen neuen Verkaufsvorschlag erstellen."
       : "The preview is out of date. Request a new Sales proposal before approving.";
+  if (code === "STOCK_HOLD_PREVIEW_CHANGED")
+    return de
+      ? "Die Bestandsvorschau ist veraltet. Lass zuerst einen neuen Sperrvorschlag erstellen."
+      : "The stock preview is out of date. Request a new stock block before approving.";
   if (code === "ACTION_DECISION_REASON_REQUIRED")
     return de
       ? "Gib einen Entscheidungsgrund ein."

@@ -30,6 +30,7 @@ const commercial = text("Kaufmännisch", "Commercial");
 const bundles = text("Handelssets", "Bundles");
 const content = text("Inhalt", "Content");
 const media = text("Medien", "Media");
+const logistics = text("Artikel-Logistik", "Article logistics");
 const audit = text("Verlauf", "History");
 
 const tableFeatures = {
@@ -265,6 +266,10 @@ const articleColumns = [
     222,
     { defaultWidth: 115, defaultVisible: true },
   ),
+    nativeColumn("physicalOnHand", text("Physischer Bestand", "Physical stock"), stock, "integer", 250, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("inspectionOnHand", text("Prüfbestand", "Inspection stock"), stock, "integer", 10, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("blocked", text("Gesperrt", "Blocked"), stock, "integer", 4, { sortable: false, defaultWidth: 120 }),
+    nativeColumn("publishable", text("Veröffentlichbar (lokal)", "Publishable (local)"), stock, "integer", 218, { sortable: false, defaultWidth: 170 }),
   nativeColumn(
     "ean",
     text("EAN / GTIN", "EAN / GTIN"),
@@ -542,6 +547,12 @@ const articleColumns = [
     3,
     { sortable: false },
   ),
+  nativeColumn("netWeightGrams", text("Nettogewicht (g)", "Net weight (g)"), logistics, "integer", 120, { sortable: false }),
+  nativeColumn("shippingWeightGrams", text("Versandgewicht (g)", "Shipping weight (g)"), logistics, "integer", 180, { sortable: false }),
+  nativeColumn("lengthMm", text("Länge (mm)", "Length (mm)"), logistics, "integer", 460, { sortable: false }),
+  nativeColumn("widthMm", text("Breite (mm)", "Width (mm)"), logistics, "integer", 322, { sortable: false }),
+  nativeColumn("heightMm", text("Höhe (mm)", "Height (mm)"), logistics, "integer", 245, { sortable: false }),
+  nativeColumn("volumeMm3", text("Volumen (mm³)", "Volume (mm³)"), logistics, "integer", 36289400, { sortable: false }),
   nativeColumn(
     "documentCount",
     text("Anzahl Dokumente", "Document count"),
@@ -1003,6 +1014,48 @@ export const partnerListTable = registeredView(
   "name",
 );
 
+const warehouseTable = (key: string, label: StudioText, columns: ReturnType<typeof nativeColumn>[]) =>
+  registeredView(
+    {
+      id: `inventory.warehouses.${key}`,
+      viewKey: `inventory.warehouses.${key}`,
+      module: "inventory",
+      entity: key,
+      label,
+      adapterId: `inventory.warehouses.${key}`,
+      permission: "inventory.read",
+      writePermission: "inventory.write",
+      rowSelection: "none",
+      actions: [],
+      pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+      features: tableFeatures,
+      filters: [],
+    },
+    columns.map((entry) => ({ ...entry, defaultVisible: true, sortable: false })),
+  );
+
+const warehouseCode = () =>
+  nativeColumn("code", text("Nummer", "Code"), identity, "text", "WH-01", { protected: true });
+const warehouseName = () =>
+  nativeColumn("name", text("Name", "Name"), identity, "text", "Central");
+const warehouseStatus = () =>
+  nativeColumn("active", text("Aktiv", "Active"), stock, "boolean", true);
+
+export const warehousesTable = warehouseTable("warehouse", text("Lager", "Warehouses"), [
+  warehouseCode(),
+  warehouseName(),
+  nativeColumn("type", text("Typ", "Type"), classification, "text", "Standard"),
+  warehouseStatus(),
+]);
+export const warehouseLocationsTable = warehouseTable("location", text("Lagerplätze", "Locations"), [
+  warehouseCode(),
+  warehouseName(),
+  nativeColumn("zone", text("Zone", "Zone"), classification, "text", "Receiving"),
+  nativeColumn("barcode", text("Barcode", "Barcode"), identity, "text", "WH-0001"),
+  nativeColumn("occupiedPositions", text("Belegte Positionen", "Occupied positions"), stock, "integer", 3),
+  warehouseStatus(),
+]);
+
 export const articleStockTable = registeredView(
   {
     id: "inventory.article.stock",
@@ -1054,6 +1107,11 @@ export const articleStockTable = registeredView(
       222,
       { defaultVisible: true, sortable: false, defaultWidth: 140 },
     ),
+    nativeColumn("physicalOnHand", text("Physischer Bestand", "Physical stock"), stock, "quantity", 250, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("inspectionOnHand", text("Prüfbestand", "Inspection stock"), stock, "quantity", 10, { sortable: false, defaultWidth: 140 }),
+    nativeColumn("blocked", text("Gesperrt", "Blocked"), stock, "quantity", 4, { sortable: false, defaultWidth: 120 }),
+    nativeColumn("publishable", text("Veröffentlichbar (lokal)", "Publishable (local)"), stock, "quantity", 218, { sortable: false, defaultWidth: 170 }),
+    nativeColumn("expiredOnHand", text("Abgelaufen", "Expired stock"), stock, "quantity", 2, { sortable: false, defaultWidth: 135 }),
   ],
 );
 
@@ -1395,6 +1453,8 @@ export const studioTableDefinitions = [
   logisticsReturnListTable,
   ...supplierStudioTables,
   articleStockTable,
+  warehousesTable,
+  warehouseLocationsTable,
   seoKeywordTable,
   analyticsReportTable,
   analyticsConversionsTable,

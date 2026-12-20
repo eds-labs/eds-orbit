@@ -1,0 +1,149 @@
+import { z } from "zod";
+import { shippingAddress } from "./customer-shipping.ts";
+
+const id = z.uuid().toLowerCase();
+const nullableId = id.nullable();
+const code = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/u);
+const name = z.string().trim().min(1).max(120);
+const nullableText = z.string().trim().min(1).max(250).nullable();
+const fields = { code, name };
+const version = z.int().positive().max(2_147_483_646);
+const record = { id, version, active: z.boolean() };
+
+export const shippingEnvironment = z.enum(["manual", "test", "live"]);
+export const shippingMethodType = z.enum([
+  "standard",
+  "express",
+  "freight",
+  "pickup",
+]);
+export const shippingCapabilities = z.strictObject({
+  tracking: z.boolean(),
+  pdfLabel: z.boolean(),
+  insurance: z.boolean(),
+});
+const product = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._:/ -]{0,119}$/u);
+const template = z.string().trim().min(1).max(1000).nullable();
+const amount = z
+  .string()
+  .regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/u)
+  .nullable();
+const currency = z
+  .string()
+  .regex(/^[A-Z]{3}$/u)
+  .nullable();
+const labelFormat = z.literal("pdf").nullable();
+
+const carrierFields = { logoFileId: nullableId, trackingUrlTemplate: template };
+const accountFields = {
+  carrierId: id,
+  customerNumber: nullableText,
+  contractReference: nullableText,
+  connectionId: nullableId,
+  environment: shippingEnvironment,
+  productCodes: z
+    .array(product)
+    .min(1)
+    .max(100)
+    .refine((codes) => new Set(codes).size === codes.length),
+  capabilities: shippingCapabilities,
+};
+const senderFields = { address: shippingAddress };
+const methodFields = {
+  type: shippingMethodType,
+  accountId: nullableId,
+  senderProfileId: id,
+  productCode: product.nullable(),
+  baseAmount: amount,
+  baseCurrency: currency,
+  taxClassId: nullableId,
+  transitDays: z.int().nonnegative().max(365).nullable(),
+  insuranceText: nullableText,
+  trackingRequired: z.boolean(),
+  mailEnabled: z.boolean(),
+  labelFormat,
+  defaultPackagingId: nullableId,
+};
+
+export const createShippingCarrier = z.strictObject({
+  ...fields,
+  ...carrierFields,
+});
+export const patchShippingCarrier = z.strictObject({
+  name,
+  ...carrierFields,
+  version,
+  active: z.boolean(),
+});
+export const shippingCarrierView = createShippingCarrier.extend(record);
+export const createShippingAccount = z.strictObject({
+  ...fields,
+  ...accountFields,
+});
+export const patchShippingAccount = z.strictObject({
+  name,
+  ...accountFields,
+  version,
+  active: z.boolean(),
+});
+export const shippingAccountView = createShippingAccount.extend(record);
+export const createShippingSender = z.strictObject({
+  ...fields,
+  ...senderFields,
+});
+export const patchShippingSender = z.strictObject({
+  name,
+  ...senderFields,
+  version,
+  active: z.boolean(),
+});
+export const shippingSenderView = createShippingSender.extend(record);
+export const createShippingMethod = z.strictObject({
+  ...fields,
+  ...methodFields,
+});
+export const patchShippingMethod = z.strictObject({
+  name,
+  ...methodFields,
+  version,
+  active: z.boolean(),
+});
+export const shippingMethodView = createShippingMethod.extend(record);
+
+export const shippingMethodSnapshot = z.strictObject({
+  methodId: id,
+  methodVersion: version,
+  methodCode: code,
+  methodName: name,
+  type: shippingMethodType,
+  carrierId: nullableId,
+  carrierCode: code.nullable(),
+  carrierName: name.nullable(),
+  accountId: nullableId,
+  accountVersion: version.nullable(),
+  environment: shippingEnvironment.nullable(),
+  productCode: product.nullable(),
+  senderProfileId: id,
+  senderProfileVersion: version,
+  sender: shippingAddress,
+  baseAmount: amount,
+  baseCurrency: currency,
+  taxClassId: nullableId,
+  transitDays: methodFields.transitDays,
+  insuranceText: nullableText,
+  trackingRequired: z.boolean(),
+  trackingUrlTemplate: template,
+  mailEnabled: z.boolean(),
+  labelFormat,
+  defaultPackagingId: nullableId,
+  capabilities: shippingCapabilities,
+});
+
+export type ShippingMethodSnapshot = z.infer<typeof shippingMethodSnapshot>;

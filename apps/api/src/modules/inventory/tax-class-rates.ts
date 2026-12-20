@@ -247,6 +247,14 @@ export async function addTaxClassRate(
   };
 }
 
+/** Validate an existing class reference without resolving or exposing rates. */
+export async function shippingTaxClassExists(tx: DbTx, scope: ProjectScope, id: string) {
+  return Boolean(await tx.erpTaxClass.findFirst({
+    where: { ...projectOf(scope), id, active: true },
+    select: { id: true },
+  }));
+}
+
 export async function resolveTaxClassRate(
   tx: DbTx,
   scope: ProjectScope,

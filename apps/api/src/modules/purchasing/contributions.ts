@@ -1,8 +1,13 @@
-import { readPurchaseArticleTablePrices } from "./cost-basis.ts";
+import { hasOpenStockPurchaseCommitment } from "./tracking-compatibility.ts";
+import {
+  inspectInventoryValuationReceipts,
+  readPurchaseArticleTablePrices,
+} from "./cost-basis.ts";
 import { purchasingSupplierChanges } from "./partner-master-changes.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { purchaseReplacementReceiptOrigin } from "./order-replacements.ts";
 import { purchaseReceiptOrigin } from "./order-receipts.ts";
+import { readInventoryPlanningInbound, isInventoryPlanningDraftPending } from "./inventory-planning-inbound.ts";
 import { PRICE_READ } from "./permissions.ts";
 import { purchasingPricingReadTools } from "./mcp-pricing-tools.ts";
 import { supplierReturnOrigin } from "./supplier-returns.ts";
@@ -16,6 +21,7 @@ import { purchasingPartnerExtension } from "./suppliers.ts";
 
 export const purchasingContributions: ModuleContributions = {
   articleTablePurchasePrices: readPurchaseArticleTablePrices,
+  inventoryValuationReceiptEvidence: inspectInventoryValuationReceipts,
   assistant: { features: () => ["purchasing"], instructions: () => [] },
   tools: purchasingPricingReadTools,
   unavailableCode: "PURCHASING_DISABLED",
@@ -29,6 +35,11 @@ export const purchasingContributions: ModuleContributions = {
   files: { readPermission: PRICE_READ },
   jobs: [supplierFeedJob],
   scheduler: supplierFeedScheduler,
+  hasOpenStockPurchaseCommitment,
+  inventoryPlanningPurchasing: {
+    inbound: readInventoryPlanningInbound,
+    draftPending: isInventoryPlanningDraftPending,
+  },
   purchaseReceiptOrigin,
   purchaseReplacementReceiptOrigin,
   supplierReturnOrigin,

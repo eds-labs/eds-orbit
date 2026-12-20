@@ -95,6 +95,36 @@ const PROJECT_TABLES = [
   "BusinessPartnerAddress",
   "BusinessPartnerContact",
   "InventoryArticle",
+  "InventoryWarehouse",
+  "InventoryStockLocation",
+  "InventoryStockHold",
+  "InventoryStockPolicy",
+  "InventoryReplenishmentProposal",
+  "InventoryCountEvent",
+  "InventoryCountLine",
+  "InventoryCountSession",
+  "InventoryArticleLogistics",
+  "LogisticsShippingClass",
+  "LogisticsCarrier",
+  "LogisticsCarrierAccount",
+  "LogisticsSenderProfile",
+  "LogisticsShippingMethod",
+  "LogisticsShipmentMethod",
+  "LogisticsShippingZone",
+  "LogisticsShippingRule",
+  "LogisticsShippingRuleRevision",
+  "LogisticsShipmentTariff",
+  "LogisticsPackaging",
+  "LogisticsPackagingPreference",
+  "LogisticsShipmentPackaging",
+  "InventoryStockTransfer",
+  "InventoryStockTransferEvent",
+  "InventoryStockLot",
+  "InventoryStockTrace",
+  "InventoryStockTraceMovement",
+  "InventoryStockTraceReservation",
+  "SalesPickConfirmation",
+  "InventoryArticleStockLocation",
   "InventorySetDefinition",
   "InventorySetVersion",
   "InventorySetComponent",
@@ -403,6 +433,35 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     BusinessPartnerAddress: [true, true, false, true],
     BusinessPartnerContact: [true, true, false, true],
     InventoryArticle: [true, true, true, false],
+    InventoryWarehouse: [true, true, true, false],
+    InventoryStockLocation: [true, true, true, false],
+    InventoryStockHold: [true, true, false, false],
+    InventoryStockPolicy: [true, true, false, false],
+    InventoryReplenishmentProposal: [true, true, false, false],
+    InventoryCountEvent: [true, true, false, false],
+    InventoryCountLine: [true, true, false, false],
+    InventoryCountSession: [true, true, false, false],
+    InventoryArticleLogistics: [true, true, false, false],
+    LogisticsShippingClass: [true, true, false, false],
+    LogisticsCarrier: [true, true, false, false],
+    LogisticsCarrierAccount: [true, true, false, false],
+    LogisticsSenderProfile: [true, true, false, false],
+    LogisticsShippingMethod: [true, true, false, false],
+    LogisticsShipmentMethod: [true, true, false, false],
+    LogisticsShippingZone: [true, true, false, false],
+    LogisticsShippingRule: [true, true, false, false],
+    LogisticsShippingRuleRevision: [true, true, false, false],
+    LogisticsShipmentTariff: [true, true, false, false],
+    LogisticsPackaging: [true, true, false, false],
+    LogisticsPackagingPreference: [true, true, false, false],
+    LogisticsShipmentPackaging: [true, true, false, false],
+    InventoryStockTransfer: [true, true, false, false],
+    InventoryStockTransferEvent: [true, true, false, false],
+    InventoryStockLot: [true, true, false, false],
+    InventoryStockTrace: [true, true, false, false],
+    InventoryStockTraceMovement: [true, true, false, false],
+    InventoryStockTraceReservation: [true, true, false, true],
+    SalesPickConfirmation: [true, true, false, false],
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
@@ -1091,6 +1150,297 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           baseUnitCode: variantUnit.code,
           itemGroupId: itemGroup.id,
           taxClassId: taxClass.id,
+        },
+      });
+      const shippingClass = await tx.logisticsShippingClass.create({
+        data: { id: randomUUID(), ...projectScope, code: "STANDARD", name: "Standard", kind: "standard" },
+      });
+      await tx.inventoryArticleLogistics.create({
+        data: { id: randomUUID(), ...projectScope, articleId: article.id, shippingClassId: shippingClass.id,
+          updatedBy: s.userId, lengthMm: 200, widthMm: 100, heightMm: 50 },
+      });
+      const warehouse = await tx.inventoryWarehouse.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          code: "RLS",
+          name: "Synthetic warehouse",
+        },
+      });
+      const binId = randomUUID();
+      const bin = await tx.inventoryStockLocation.create({
+        data: {
+          ...projectScope,
+          id: binId,
+          warehouseId: warehouse.id,
+          code: "RLS-BIN",
+          name: "Synthetic bin",
+          legacyKey: `bin:${binId}`,
+        },
+      });
+      await tx.inventoryArticleStockLocation.create({
+        data: {
+          ...projectScope,
+          articleId: article.id,
+          locationId: bin.id,
+          isDefault: true,
+          pickRank: 1,
+        },
+      });
+      const stockItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          articleId: article.id,
+          sku: article.sku,
+          variant: article.name,
+          unit: article.unit,
+          location: bin.legacyKey,
+          stockLocationId: bin.id,
+          onHand: 1,
+          blocked: 1,
+        },
+      });
+      const destinationBinId = randomUUID();
+      const destinationBin = await tx.inventoryStockLocation.create({
+        data: {
+          ...projectScope, id: destinationBinId, warehouseId: warehouse.id,
+          code: "RLS-TRANSFER", name: "Synthetic transfer bin", legacyKey: `bin:${destinationBinId}`,
+        },
+      });
+      const destinationItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, sku: article.sku,
+          variant: article.name, unit: article.unit, location: destinationBin.legacyKey,
+          stockLocationId: destinationBin.id,
+        },
+      });
+      const policy = await tx.inventoryStockPolicy.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, warehouseId: warehouse.id,
+          unitCode: article.unit, minimum: 2, reorderPoint: 4, maximum: 8, safetyStock: 1,
+          minimumOrder: 2, multiple: 2, salesWindowDays: 30, updatedBy: s.userId,
+        },
+      });
+      await tx.inventoryReplenishmentProposal.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, warehouseId: warehouse.id,
+          policyId: policy.id, policyVersion: policy.version, unitCode: policy.unitCode, quantity: 6,
+          requestId: randomUUID(), requestHash: "a".repeat(64), snapshot: {}, createdBy: s.userId,
+        },
+      });
+      const count = await tx.inventoryCountSession.create({
+        data: {
+          ...projectScope, id: randomUUID(), warehouseId: warehouse.id,
+          kind: "scheduled", scheduledOn: new Date("2026-12-20"),
+          assigneeId: s.userId, createdBy: s.userId, reason: "Synthetic cycle count",
+          itemIds: [stockItem.id],
+        },
+      });
+      await tx.inventoryCountSession.update({
+        where: { id: count.id },
+        data: { status: "counting", round: 1, version: 2, countedAsOf: new Date() },
+      });
+      await tx.inventoryCountLine.create({
+        data: {
+          ...projectScope, id: randomUUID(), sessionId: count.id, itemId: stockItem.id,
+          articleId: article.id, location: stockItem.location, round: 1,
+          positionVersion: stockItem.version,
+          expectedOnHand: stockItem.onHand, expectedInspectionOnHand: stockItem.inspectionOnHand,
+        },
+      });
+      await tx.inventoryCountEvent.create({
+        data: {
+          ...projectScope, id: randomUUID(), sessionId: count.id, requestId: randomUUID(),
+          requestHash: "fixture-count", action: "start", actorId: s.userId, payload: {},
+        },
+      });
+      const transfer = await tx.inventoryStockTransfer.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, sourceItemId: stockItem.id,
+          destinationItemId: destinationItem.id, mode: "transit", quantity: 1,
+          reason: "Synthetic draft transfer", createdBy: s.userId,
+        },
+      });
+      await tx.inventoryStockTransferEvent.create({
+        data: {
+          ...projectScope, id: randomUUID(), transferId: transfer.id, requestId: randomUUID(),
+          requestHash: "fixture-transfer", kind: "create", payload: {}, createdBy: s.userId,
+        },
+      });
+      const hold = await tx.inventoryStockHold.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          itemId: stockItem.id,
+          kind: "block",
+          quantity: 1,
+          reference: "Synthetic restriction",
+          createdBy: s.userId,
+        },
+      });
+      await tx.financeStockMovement.create({
+        data: {
+          ...projectScope,
+          id: randomUUID(),
+          itemId: stockItem.id,
+          externalKey: "fixture:rls-stock-hold",
+          kind: "stock_hold",
+          delta: 0,
+          reservedDelta: 0,
+          blockedDelta: 1,
+          stockHoldId: hold.id,
+          reason: "Synthetic restriction",
+          requestHash: "fixture:rls-stock-hold",
+        },
+      });
+      const tracedArticle = await tx.inventoryArticle.create({
+        data: {
+          ...projectScope, id: randomUUID(), sku: "RLS-TRACE", name: "Synthetic traced valve",
+          unit: variantUnit.code, baseUnitCode: variantUnit.code, trackingMode: "lot",
+        },
+      });
+      const tracedItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: tracedArticle.id, sku: tracedArticle.sku,
+          variant: tracedArticle.name, unit: tracedArticle.unit, location: bin.legacyKey,
+          stockLocationId: bin.id, onHand: 1, reserved: 1,
+        },
+      });
+      const lot = await tx.inventoryStockLot.create({
+        data: { ...projectScope, id: randomUUID(), articleId: tracedArticle.id, code: "RLS-LOT" },
+      });
+      const receipt = await tx.financeStockMovement.create({
+        data: {
+          ...projectScope, id: randomUUID(), itemId: tracedItem.id, externalKey: "fixture:trace-receipt",
+          kind: "receipt", delta: 1, reservedDelta: 0, reason: "Synthetic traced receipt", requestHash: "fixture",
+        },
+      });
+      const reservation = await tx.financeStockMovement.create({
+        data: {
+          ...projectScope, id: randomUUID(), itemId: tracedItem.id, externalKey: "fixture:trace-reservation",
+          kind: "reservation", delta: 0, reservedDelta: 1, reason: "Synthetic traced Sales allocation", requestHash: "fixture",
+        },
+      });
+      const trace = await tx.inventoryStockTrace.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: tracedArticle.id, itemId: tracedItem.id,
+          lotId: lot.id, receiptMovementId: receipt.id, receivedAt: receipt.createdAt, onHand: 1, reserved: 1,
+        },
+      });
+      await tx.inventoryStockTraceMovement.createMany({
+        data: [
+          { ...projectScope, itemId: tracedItem.id, traceId: trace.id, movementId: receipt.id, delta: 1 },
+          { ...projectScope, itemId: tracedItem.id, traceId: trace.id, movementId: reservation.id, reservedDelta: 1 },
+        ],
+      });
+      const tracePartner = await tx.financeCounterparty.create({
+        data: {
+          ...projectScope, id: randomUUID(), name: "Synthetic traced customer",
+          normalizedName: "synthetic traced customer",
+        },
+      });
+      const traceCompany = await tx.crmCompany.create({
+        data: {
+          ...projectScope, id: randomUUID(), externalKey: "fixture:trace-company",
+          name: tracePartner.name, counterpartyId: tracePartner.id,
+        },
+      });
+      const traceOffer = await tx.financeSaleOffer.create({
+        data: {
+          ...projectScope, id: randomUUID(), companyId: traceCompany.id, externalKey: "fixture:trace-offer",
+          revision: 1, snapshot: {},
+        },
+      });
+      const traceOrder = await tx.financeSaleOrder.create({
+        data: { ...projectScope, id: randomUUID(), externalKey: "fixture:trace-order", offerId: traceOffer.id },
+      });
+      const packaging = await tx.logisticsPackaging.create({
+        data: {
+          ...projectScope, id: randomUUID(), code: "RLS-BOX", name: "Synthetic carton", type: "carton",
+          innerLengthMm: 200, innerWidthMm: 100, innerHeightMm: 50,
+          outerLengthMm: 210, outerWidthMm: 110, outerHeightMm: 60,
+          tareGrams: 50, maxPayloadGrams: 1000,
+        },
+      });
+      await tx.logisticsPackagingPreference.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id,
+          unitCode: variantUnit.code, packagingId: packaging.id,
+        },
+      });
+      const shipmentDelivery = await tx.financeDelivery.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, externalKey: "fixture:package-delivery",
+          requestHash: "fixture-delivery", deliveredOn: new Date("2026-01-01"), lines: [],
+        },
+      });
+      const shipment = await tx.financeShipment.create({
+        data: {
+          ...projectScope, id: randomUUID(), companyId: traceCompany.id, deliveryId: shipmentDelivery.id,
+          externalKey: "fixture:package-shipment", requestHash: "fixture-shipment", carrier: "test",
+          service: "test", providerReference: "fixture:package-shipment", parcel: {}, lines: [],
+        },
+      });
+      const carrier = await tx.logisticsCarrier.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic carrier" },
+      });
+      const account = await tx.logisticsCarrierAccount.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic carrier account",
+          carrierId: carrier.id, environment: "manual", productCodes: ["PARCEL"] },
+      });
+      const sender = await tx.logisticsSenderProfile.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic sender", address: {} },
+      });
+      const shippingMethod = await tx.logisticsShippingMethod.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic shipping method",
+          type: "standard", accountId: account.id, senderProfileId: sender.id, productCode: "PARCEL" },
+      });
+      await tx.logisticsShipmentMethod.create({
+        data: { ...projectScope, id: randomUUID(), shipmentId: shipment.id, methodId: shippingMethod.id,
+          snapshot: {}, creationKey: "fixture:method" },
+      });
+      const shippingZone = await tx.logisticsShippingZone.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic zone", countries: ["DE"] },
+      });
+      const shippingRule = await tx.logisticsShippingRule.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS" },
+      });
+      const shippingRevision = await tx.logisticsShippingRuleRevision.create({
+        data: {
+          ...projectScope, id: randomUUID(), ruleId: shippingRule.id, code: shippingRule.code,
+          version: 1, name: "Synthetic rate", methodId: shippingMethod.id, zoneId: shippingZone.id,
+          priority: 1, validFrom: new Date("2026-01-01"), conditions: {}, effect: { amount: "5.00" },
+          createdBy: s.userId,
+        },
+      });
+      await tx.logisticsShipmentTariff.create({
+        data: {
+          ...projectScope, id: randomUUID(), shipmentId: shipment.id, methodId: shippingMethod.id,
+          snapshot: { revisionId: shippingRevision.id }, recordedBy: s.userId,
+        },
+      });
+      await tx.logisticsShipmentPackaging.create({
+        data: {
+          ...projectScope, id: randomUUID(), shipmentId: shipment.id, packagingId: packaging.id,
+          snapshot: { code: packaging.code }, selectionKey: "fixture:selection",
+        },
+      });
+      await tx.salesPickConfirmation.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, requestId: randomUUID(),
+          requestHash: "fixture-request", previewToken: "fixture-preview", progressToken: "fixture-progress", payload: {}, confirmedBy: s.userId,
+        },
+      });
+      const traceLine = await tx.financeSaleLine.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, itemId: tracedItem.id,
+          position: 1, quantity: 1, reserved: 1, unitNet: "0", taxBasisPoints: 0, description: "Synthetic traced item",
+        },
+      });
+      await tx.inventoryStockTraceReservation.create({
+        data: {
+          ...projectScope, itemId: tracedItem.id, traceId: trace.id, ownerLineId: traceLine.id, quantity: 1,
         },
       });
       const set = await tx.inventoryArticle.create({
@@ -2869,6 +3219,110 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     }
   });
 
+  it("keeps the auth role outside warehouse, stock and pick data", async () => {
+    const grants = await authDb.$queryRaw<{ tableName: string; access: boolean }[]>`
+      SELECT relname AS "tableName",
+        has_table_privilege(current_user, oid, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace
+        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
+          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation',
+          'InventoryStockTransfer', 'InventoryStockTransferEvent', 'InventoryStockPolicy',
+          'InventoryReplenishmentProposal', 'InventoryCountSession', 'InventoryCountLine',
+          'InventoryCountEvent', 'SalesPickConfirmation')
+      ORDER BY relname
+    `;
+    expect(grants).toEqual([
+      { tableName: "InventoryArticleStockLocation", access: false },
+      { tableName: "InventoryCountEvent", access: false },
+      { tableName: "InventoryCountLine", access: false },
+      { tableName: "InventoryCountSession", access: false },
+      { tableName: "InventoryReplenishmentProposal", access: false },
+      { tableName: "InventoryStockHold", access: false },
+      { tableName: "InventoryStockLocation", access: false },
+      { tableName: "InventoryStockLot", access: false },
+      { tableName: "InventoryStockPolicy", access: false },
+      { tableName: "InventoryStockTrace", access: false },
+      { tableName: "InventoryStockTraceMovement", access: false },
+      { tableName: "InventoryStockTraceReservation", access: false },
+      { tableName: "InventoryStockTransfer", access: false },
+      { tableName: "InventoryStockTransferEvent", access: false },
+      { tableName: "InventoryWarehouse", access: false },
+      { tableName: "SalesPickConfirmation", access: false },
+    ]);
+  });
+
+  it("grants the application updates only for stock hold closure fields", async () => {
+    const updates = await db.$queryRaw<{ columnName: string }[]>`
+      SELECT attname AS "columnName"
+      FROM pg_attribute
+      WHERE attrelid = '"InventoryStockHold"'::regclass
+        AND attnum > 0 AND NOT attisdropped
+        AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      ORDER BY attname
+    `;
+    expect(updates).toEqual([{ columnName: "closedAt" }, { columnName: "status" }]);
+  });
+
+  it("grants transfer progress updates and keeps transfer events append-only", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryStockTransfer', 'InventoryStockTransferEvent')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, table_def.oid, column_def.attnum, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual(["dispatched", "received", "returned", "status", "version"].map((columnName) => ({
+      tableName: "InventoryStockTransfer", columnName,
+    })));
+  });
+
+  it("permits only count progress and actual quantity updates while preserving provenance", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryCountSession', 'InventoryCountLine', 'InventoryCountEvent')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, table_def.oid, column_def.attname, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual([
+      ...["movementId", "observedInspectionOnHand", "observedOnHand"].map((columnName) => ({
+        tableName: "InventoryCountLine", columnName,
+      })),
+      ...["assigneeId", "countedAsOf", "round", "status", "version"].map((columnName) => ({
+        tableName: "InventoryCountSession", columnName,
+      })),
+    ]);
+  });
+
+  it("grants planning revision and proposal closure without permitting provenance rewrites", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryStockPolicy', 'InventoryReplenishmentProposal')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual([
+      ...["closedAt", "closedBy", "purchasingDraftId", "status"].map((columnName) => ({
+        tableName: "InventoryReplenishmentProposal", columnName,
+      })),
+      ...["maximum", "minimum", "minimumOrder", "multiple", "orderLot", "reorderPoint", "safetyStock",
+        "salesWindowDays", "unitCode", "updatedAt", "updatedBy", "version"].map((columnName) => ({
+        tableName: "InventoryStockPolicy", columnName,
+      })),
+    ]);
+  });
+
   it("allows updating only the primary flag on Inventory category assignments", async () => {
     const updates = await db.$queryRaw<{ columnName: string }[]>`
       SELECT attname AS "columnName"
@@ -3361,6 +3815,76 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "AdProviderThrottle",
         `INSERT INTO "AdProviderThrottle" ("workspaceId", "projectId", scope, bucket, "windowStart") VALUES ($1::uuid, $2::uuid, 'rls', 'rls_bucket', now())`,
         [b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingClass",
+        `INSERT INTO "LogisticsShippingClass" (id, "workspaceId", "projectId", code, name, kind) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'standard')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsCarrier",
+        `INSERT INTO "LogisticsCarrier" (id, "workspaceId", "projectId", code, name) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsCarrierAccount",
+        `INSERT INTO "LogisticsCarrierAccount" (id, "workspaceId", "projectId", code, name, "carrierId", environment) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', $4::uuid, 'manual')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsSenderProfile",
+        `INSERT INTO "LogisticsSenderProfile" (id, "workspaceId", "projectId", code, name, address) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', '{}')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingMethod",
+        `INSERT INTO "LogisticsShippingMethod" (id, "workspaceId", "projectId", code, name, type, "senderProfileId") VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'pickup', $4::uuid)`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsShipmentMethod",
+        `INSERT INTO "LogisticsShipmentMethod" (id, "workspaceId", "projectId", "shipmentId", "methodId", snapshot, "creationKey") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'foreign')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "LogisticsShippingZone",
+        `INSERT INTO "LogisticsShippingZone" (id, "workspaceId", "projectId", code, name, countries) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', ARRAY['DE'])`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingRule",
+        `INSERT INTO "LogisticsShippingRule" (id, "workspaceId", "projectId", code) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingRuleRevision",
+        `INSERT INTO "LogisticsShippingRuleRevision" (id, "workspaceId", "projectId", "ruleId", code, version, name, "methodId", priority, "validFrom", conditions, effect, "createdBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'FOREIGN', 1, 'Synthetic', $5::uuid, 1, now(), '{}', '{}', 'rls')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "LogisticsShipmentTariff",
+        `INSERT INTO "LogisticsShipmentTariff" (id, "workspaceId", "projectId", "shipmentId", "methodId", snapshot, "recordedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'rls')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "LogisticsPackaging",
+        `INSERT INTO "LogisticsPackaging" (id, "workspaceId", "projectId", code, name, type, "innerLengthMm", "innerWidthMm", "innerHeightMm", "outerLengthMm", "outerWidthMm", "outerHeightMm", "tareGrams", "maxPayloadGrams") VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'carton', 10, 10, 10, 11, 11, 11, 0, 100)`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsPackagingPreference",
+        `INSERT INTO "LogisticsPackagingPreference" (id, "workspaceId", "projectId", "articleId", "unitCode") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'piece')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsShipmentPackaging",
+        `INSERT INTO "LogisticsShipmentPackaging" (id, "workspaceId", "projectId", "shipmentId", "packagingId", snapshot, "selectionKey") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'foreign')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "InventoryArticleLogistics",
+        `INSERT INTO "InventoryArticleLogistics" (id, "workspaceId", "projectId", "articleId", "updatedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'synthetic')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
       ],
     ];
     for (const [table, sql, params] of statements) {

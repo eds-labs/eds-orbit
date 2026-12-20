@@ -1,3 +1,7 @@
+import { shipmentViewForOperator } from "./shipping-cost-access.ts";
+import { shipmentParcelLines } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
+import { parcelLinesForDelivery } from "./parcel-lines.ts";
+import { managedShipmentRoutes } from "./managed-shipment-routes.ts";
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import {
@@ -31,6 +35,7 @@ import {
   customerReplacementPreview,
   customerReplacementProposal,
 } from "../../../../../packages/schemas/src/customer-return-replacement.ts";
+import { shipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import {
   scopeFor,
@@ -107,7 +112,9 @@ function returnOptions(
   };
 }
 
-export const routes: RoutesContribution = ({ app, auth }) => {
+export const routes: RoutesContribution = (context) => {
+  const { app, auth } = context;
+  managedShipmentRoutes(context);
   const b = "/api/projects/:projectId/finance";
   const id = (params: { id?: string }) => z.uuid().parse(params.id);
   const projectId = (req: FastifyRequest) =>
@@ -115,6 +122,10 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   app.get(b + "/shipping", (req) =>
     inFinance(auth, req, FINANCE_READ, ship.shippingOverview),
   );
+  app.get(b + "/shipping/deliveries/:id/parcel-lines", historyOptions(z.object({}), shipmentParcelLines), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, scope, params) => parcelLinesForDelivery(tx, scope, id(params)));
+  });
   const partnerHistory = b + "/shipping/partners/:id/history";
   app.get(
     partnerHistory,
@@ -141,28 +152,38 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
   app.post(b + "/shipping", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
-      ship.createShipment(tx, s, req.body),
+    inFinance(auth, req, FINANCE_WRITE, async (tx, s) =>
+      shipmentViewForOperator(s, await ship.createShipment(tx, s, req.body)),
     ),
   );
   app.post(b + "/shipping/:id/book", async (req) => {
     const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
     return jsonSafe(
-      await ship.bookShipment(s, id(req.params as { id: string })),
+      shipmentViewForOperator(
+        s,
+        await ship.bookShipment(s, id(req.params as { id: string })),
+      ),
     );
   });
   app.post(b + "/shipping/:id/tracking", async (req) => {
     const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
     return jsonSafe(
-      await ship.syncTracking(s, id(req.params as { id: string })),
+      shipmentViewForOperator(
+        s,
+        await ship.syncTracking(s, id(req.params as { id: string })),
+      ),
     );
   });
-  app.get(b + "/shipping/:id/operation", (req, reply) => {
-    reply.header("Cache-Control", "private, no-store");
-    return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
-      ship.previewShipmentOperation(tx, s, id(p)),
-    );
-  });
+  app.get(
+    b + "/shipping/:id/operation",
+    historyOptions(z.object({}), shipmentOperationAssessment),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, (tx, s, p) =>
+        ship.previewShipmentOperation(tx, s, id(p)),
+      );
+    },
+  );
   app.get(b + "/shipping/:id/label", async (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
     const s = await scopeFor(auth, req, projectId(req), FINANCE_READ);
@@ -300,7 +321,10 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     async (req) => {
       const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
       return jsonSafe(
-        await ship.reconcileShipment(s, id(req.params as { id: string })),
+        shipmentViewForOperator(
+          s,
+          await ship.reconcileShipment(s, id(req.params as { id: string })),
+        ),
       );
     },
   );

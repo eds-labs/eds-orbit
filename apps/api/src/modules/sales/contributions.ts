@@ -12,6 +12,7 @@ import type { ModuleContributions } from "../../platform/modules/contributions.t
 import { routes } from "./routes.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
+import { readInventoryPlanningSales } from "./inventory-planning.ts";
 import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { priceQuoteRoutes } from "./price-quote-routes.ts";
@@ -45,6 +46,7 @@ import {
 } from "./discount-approvals.ts";
 export const salesContributions: ModuleContributions = {
   articleTableSalesPrices,
+  inventoryPlanningSales: readInventoryPlanningSales,
   salesAdvanceRequest,
   salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
   scheduler: salesPricingScheduler,

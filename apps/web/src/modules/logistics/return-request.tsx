@@ -100,11 +100,13 @@ export function ReturnRequestAction({
   shipmentId,
   reference,
   carriers,
+  manualOnly = false,
   onCreated,
 }: {
   shipmentId: string;
   reference: string;
   carriers: Carrier[];
+  manualOnly?: boolean;
   onCreated: (record: LogisticsReturnDetail) => void;
 }) {
   const { project, locale } = useWorkspace();
@@ -113,6 +115,7 @@ export function ReturnRequestAction({
   const base = financePath(project.id);
   const [open, setOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [manual, setManual] = useState(manualOnly);
   const [lastContext, setLastContext] = useState<LogisticsReturnContext | null>(
     null,
   );
@@ -181,11 +184,12 @@ export function ReturnRequestAction({
         externalKey: crypto.randomUUID(),
         reason: formText(form, "reason"),
         customerMessage: formText(form, "customerMessage"),
+        ...(manual ? { labelMode: "manual" as const } : {}),
         ...(transport || parcelTouched
           ? {
               returnTransport: {
                 ...transport,
-                carrier: formText(form, "returnCarrier"),
+                carrier: formText(form, "returnCarrier").trim().toLowerCase(),
                 service: formText(form, "returnService"),
                 weightGrams: formNumber(form, "returnWeight"),
                 lengthMm: formNumber(form, "returnLength"),
@@ -347,7 +351,36 @@ export function ReturnRequestAction({
                     </div>
                   </div>
                 ))}
-                <ReturnTransport carriers={carriers} L={L} />
+                {!manualOnly && (
+                  <label>
+                    {L("Etikettenquelle", "Label source")}
+                    <select
+                      className="input"
+                      value={manual ? "manual" : "fixture"}
+                      onChange={(event) =>
+                        setManual(event.currentTarget.value === "manual")
+                      }
+                    >
+                      <option value="manual">
+                        {L("Externes PDF-Etikett", "External PDF label")}
+                      </option>
+                      <option value="fixture">
+                        {carriers.length
+                          ? L("Test-Etikett", "Test label")
+                          : L(
+                              "Ursprünglicher Versanddienst",
+                              "Original shipping service",
+                            )}
+                      </option>
+                    </select>
+                  </label>
+                )}
+                <ReturnTransport
+                  key={String(manual)}
+                  carriers={carriers}
+                  manual={manual}
+                  L={L}
+                />
               </fieldset>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button
@@ -384,20 +417,26 @@ export function ReturnRequestAction({
 
 function ReturnTransport({
   carriers,
+  manual,
   L,
 }: {
   carriers: Carrier[];
+  manual: boolean;
   L: Localize;
 }) {
   const fields: ActionField[] = [
     ...transportFields(L),
     {
       name: "returnCarrier",
-      label: L("Dienstleister", "Carrier"),
-      options: [
-        { value: "", label: L("Noch offen", "Not yet specified") },
-        ...carriers.map(({ id, name }) => ({ value: id, label: name })),
-      ],
+      label: manual
+        ? L("Dienstleistercode", "Carrier code")
+        : L("Dienstleister", "Carrier"),
+      options: manual
+        ? undefined
+        : [
+            { value: "", label: L("Noch offen", "Not yet specified") },
+            ...carriers.map(({ id, name }) => ({ value: id, label: name })),
+          ],
     },
     { name: "returnService", label: L("Service", "Service") },
     {
@@ -430,7 +469,7 @@ function ReturnTransport({
     },
   ];
   return (
-    <details className="min-w-0">
+    <details className="min-w-0" open={manual || undefined}>
       <summary className="min-h-11 cursor-pointer py-2">
         {L("Rücktransport", "Return transport")}
       </summary>

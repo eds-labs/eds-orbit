@@ -81,6 +81,10 @@ import {
 } from "../../../../packages/studio/src/sales-order-record.ts";
 import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
+import {
+  warehouseDetailStudioView,
+  warehouseLocationStudioView,
+} from "../../../../packages/studio/src/inventory-warehouses.ts";
 import { fullArticleStudioView } from "../../../../packages/studio/src/inventory-full.ts";
 import {
   partnerDetailStudioView,
@@ -196,6 +200,13 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_QUICK_EDIT,
   } = context.config;
   const forms: StudioViewRegistration[] = [
+    ...(ORBIT_STUDIO_TABLES === "true"
+      ? [warehouseDetailStudioView, warehouseLocationStudioView].map((view) => ({
+          view,
+          runtimeRead: inventoryRead,
+          runtimeWrite: inventoryWrite,
+        }))
+      : []),
     ...(ORBIT_STUDIO_ARTICLE === "true"
       ? [{
           view: ORBIT_STUDIO_ADVANCED === "true" ? advancedArticleStudioView : articleStudioView,
@@ -255,6 +266,8 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       : []),
   ];
   const formKeys = new Set([
+    warehouseDetailStudioView.key,
+    warehouseLocationStudioView.key,
     articleStudioView.key,
     advancedArticleStudioView.key,
     fullArticleStudioView.key,

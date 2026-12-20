@@ -1,9 +1,17 @@
+import { readStockLocations, withStockAvailability, readTrackingAvailability } from "./stock-balances.ts";
+import {
+  articleLocationSettings,
+  resolvePositionLocation,
+  validateLegacyLocation,
+} from "./stock-location-preferences.ts";
 import { z } from "zod";
 import { articleEffectiveCategories, effectiveVariantMaster } from "./variant-effective.ts";
 import { type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { inventoryLookupKey } from "../../../../../packages/module-contracts/src/inventory-identities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { assertLogisticsPackagesMatchUnits } from "./article-logistics.ts";
 import {
   activateNewArticle,
   articleMasterColumnsSelect,
@@ -12,6 +20,7 @@ import {
 } from "./article-master.ts";
 import { articleOperations } from "./article-policy.ts";
 import { withPhysicalStockBalance } from "./service.ts";
+import { stockTransitQuantity } from "./stock-transit-quantity.ts";
 import {
   planLocalizedContent,
   readArticleContent,
@@ -75,6 +84,7 @@ const identity = {
   ean: true,
   version: true,
   baseUnitCode: true,
+  trackingMode: true,
   manufacturerId: true,
   brandId: true,
   manufacturerPartNumber: true,
@@ -90,6 +100,10 @@ async function articleFor(tx: DbTx, scope: Scope, id: string) {
   return article;
 }
 
+export async function ensureArticle(tx: DbTx, scope: Scope, id: string) {
+  await articleFor(tx, scope, id);
+}
+
 export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
   const article = await articleFor(tx, scope, id);
   const where = { ...scopeFilter(scope), articleId: id };
@@ -98,12 +112,22 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     select: {
       id: true,
       location: true,
+      stockLocationId: true,
       onHand: true,
       reserved: true,
+      blocked: true,
       inspectionOnHand: true,
     },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
+  // Transfers and positions are projected under the same Inventory project lock.
+  const inTransit = await stockTransitQuantity(tx, scope, id);
+  const projectPhysicalOnHand = positions.reduce(
+    (total, { onHand, inspectionOnHand }) => total + onHand + inspectionOnHand,
+    inTransit,
+  );
+  const stockLocations = await readStockLocations(tx, scope, positions);
+  const tracked = await readTrackingAvailability(tx, scope, article.trackingMode === "none" ? [] : positions);
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
     select: { categoryId: true, isPrimary: true },
@@ -162,10 +186,15 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     units: await articleUnits(tx, scope, id),
     categoryIds,
     primaryCategoryId,
-    positions: positions.map((position) => ({
-      ...withPhysicalStockBalance(position),
-      available: position.onHand - position.reserved,
-    })),
+    ...(await articleLocationSettings(tx, scope, id)),
+    trackingMode: article.trackingMode as "none" | "lot" | "serial",
+    inTransit,
+    projectPhysicalOnHand,
+    positions: positions.map((row) => {
+      const traced = tracked.get(row.id);
+      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations, traced);
+      return { ...withPhysicalStockBalance(position), locationId: stockLocationId, expiredOnHand: traced?.expiredOnHand ?? 0 };
+    }),
   };
 }
 
@@ -173,19 +202,34 @@ async function addPosition(
   tx: DbTx,
   scope: Scope,
   article: Awaited<ReturnType<typeof articleFor>>,
-  location: string,
+  input: z.infer<typeof createPositionInput>,
 ) {
   const reason = articleOperations(article).stock;
   if (reason) throw new DomainError(reason, 409);
   const { id: articleId, sku, unit, name: variant } = article;
+  const { location, stockLocationId } = await resolvePositionLocation(
+    tx,
+    scope,
+    articleId,
+    input,
+  );
   const previous = await tx.financeStockItem.findFirst({
     where: { ...scopeFilter(scope), sku, location },
     select: { articleId: true },
   });
   if (previous?.articleId === articleId) return;
   if (previous) throw new DomainError("STOCK_POSITION_CONFLICT", 409);
+  if (!stockLocationId) await validateLegacyLocation(tx, scope, location);
   const position = await tx.financeStockItem.create({
-    data: { ...ids(scope), articleId, sku, unit, variant, location },
+    data: {
+      ...ids(scope),
+      articleId,
+      sku,
+      unit,
+      variant,
+      location,
+      stockLocationId,
+    },
     select: { id: true },
   });
   await audit(tx, scope, "inventory.position.created", position.id, {
@@ -262,7 +306,7 @@ export async function insertArticle(
   const saved = activate
     ? await activateNewArticle(tx, scope, article.id)
     : article;
-  if (location !== undefined) await addPosition(tx, scope, saved, location);
+  if (location !== undefined) await addPosition(tx, scope, saved, { location });
   await audit(tx, scope, "inventory.article.created", article.id, {
     lifecycle: saved.lifecycle,
   });
@@ -285,7 +329,7 @@ export async function createPosition(
   input: z.infer<typeof createPositionInput>,
 ) {
   const article = await articleFor(tx, scope, id);
-  await addPosition(tx, scope, article, input.location);
+  await addPosition(tx, scope, article, input);
   return articleDetails(tx, scope, id);
 }
 
@@ -367,7 +411,10 @@ export async function patchArticle(
   }
   if (attributes) await applyArticleAttributeChanges(tx, scope, id, attributes);
   if (tagChanges) await applyArticleTags(tx, scope, id, tagChanges);
-  if (units !== undefined) await replaceArticleUnits(tx, scope, article, units);
+  if (units !== undefined) {
+    await replaceArticleUnits(tx, scope, article, units);
+    await assertLogisticsPackagesMatchUnits(tx, scope, id);
+  }
   if (
     identifiers !== undefined ||
     units !== undefined ||
@@ -418,7 +465,26 @@ export async function patchArticle(
 }
 
 export async function findArticleByCode(tx: DbTx, scope: Scope, code: string) {
-  return articleDetails(tx, scope, await lookupArticleId(tx, scope, code));
+  const articleId = await lookupArticleId(tx, scope, code);
+  const article = await articleDetails(tx, scope, articleId);
+  const key = inventoryLookupKey(code);
+  const matchingUnits = new Set(
+    article.identifiers
+      .filter(({ value }) => inventoryLookupKey(value) === key)
+      .map(({ unitCode }) => unitCode ?? article.baseUnitCode),
+  );
+  if (
+    inventoryLookupKey(article.sku) === key ||
+    (article.ean !== null && inventoryLookupKey(article.ean) === key)
+  ) {
+    matchingUnits.add(article.baseUnitCode);
+  }
+  if (matchingUnits.size > 1)
+    throw new DomainError("INVENTORY_LOOKUP_AMBIGUOUS", 409);
+  return {
+    ...article,
+    matchedUnitCode: [...matchingUnits][0] ?? article.baseUnitCode,
+  };
 }
 
 export async function convertUnits(

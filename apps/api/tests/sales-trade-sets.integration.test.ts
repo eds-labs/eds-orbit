@@ -19,6 +19,7 @@ import {
   activateNewArticle,
   addTaxClass,
   articleImpact,
+  projectDay,
 } from "../src/modules/inventory/article-master.ts";
 import {
   createArticle,
@@ -31,6 +32,9 @@ import {
   saveBomDraft,
 } from "../src/modules/inventory/bundles.ts";
 import { moveStock } from "../src/modules/inventory/contract.ts";
+import { createStockHold, releaseStockHold } from "../src/modules/inventory/stock-holds.ts";
+import { changeTrackingPolicy, readTrackingPolicy } from "../src/modules/inventory/tracking-policy.ts";
+import { postTrackedMovement } from "../src/modules/inventory/tracked-movements.ts";
 import { assessProductSafety } from "../src/modules/inventory/product-safety-check.ts";
 import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
 import {
@@ -61,6 +65,10 @@ import {
 } from "../src/modules/sales/order-drafts.ts";
 import { salesOrderDraftSnapshot } from "../../../packages/schemas/src/sales-order-draft.ts";
 import * as sales from "../src/modules/sales/contract.ts";
+import {
+  confirmSalesPickList,
+  previewSalesPickList,
+} from "../src/modules/sales/pick-list.ts";
 import { productRecallTrace } from "../src/modules/sales/regulatory-recall-trace.ts";
 import * as shipping from "../src/modules/logistics/contract.ts";
 import { recordReturnDisposition } from "../src/modules/logistics/return-inspection.ts";
@@ -538,6 +546,181 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
       });
     }
+
+    it("reflects blocked component stock without losing the frozen set position", async () => {
+      const state = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 1);
+        const articleId = await bundle(tx, scope, [part]);
+        const purchase = await order(tx, scope, { articleId, setLocation: warehouse });
+        const { hold } = await createStockHold(tx, scope, part.itemId, {
+          externalKey: randomUUID(),
+          kind: "block",
+          quantity: 1,
+          reference: "Synthetic blocked component",
+        });
+        const before = await readBom(tx, scope, articleId, warehouse);
+        expect(before.availability).toMatchObject({
+          quantity: 0,
+          components: [expect.objectContaining({ itemId: part.itemId, available: 0 })],
+        });
+        return { purchase, part, articleId, holdId: hold.id };
+      });
+      await expect(book(state.purchase)).rejects.toMatchObject({ code: "STOCK_UNAVAILABLE" });
+      await fixture.run(async (tx, scope) => {
+        await releaseStockHold(tx, scope, state.part.itemId, state.holdId, { externalKey: randomUUID() });
+        expect((await readBom(tx, scope, state.articleId, warehouse)).availability?.quantity).toBe(1);
+      });
+      await expect(book(state.purchase)).resolves.toMatchObject({ id: state.purchase.id });
+    });
+
+    it("reserves and ships a set component by FEFO and returns it against the exact tracked delivery", async () => {
+      const state = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 0);
+        const policy = await readTrackingPolicy(tx, scope, part.articleId);
+        await changeTrackingPolicy(tx, scope, part.articleId, {
+          ...policy, mode: "lot", rotation: "fefo", expiryRequired: true,
+        });
+        async function put(lotCode: string, expiresOn: string, quantity: number) {
+          const result = await postTrackedMovement(tx, scope, part.itemId, {
+            externalKey: randomUUID(), reason: "Synthetic dated intake",
+            kind: "receipt", lotCode, expiresOn, quantity,
+          });
+          return result.traceIds[0]!;
+        }
+        const expired = await put("EXPIRED", "1970-01-01", 2);
+        const later = await put("LATER", "2099-12-01", 1);
+        const sooner = await put("SOONER", "2099-01-01", 1);
+        const articleId = await bundle(tx, scope, [part]);
+        const preview = await readBom(tx, scope, articleId, warehouse);
+        expect(preview.availability).toMatchObject({
+          quantity: 2,
+          components: [expect.objectContaining({ itemId: part.itemId, onHand: 4, available: 2 })],
+        });
+        const purchase = await order(tx, scope, { articleId, setLocation: warehouse }, 2);
+        return { purchase, part, expired, later, sooner };
+      });
+      const { purchase, part, expired, later, sooner } = state;
+      const lineId = purchase.lines[0]!.id;
+      await book(purchase, 1);
+      await fixture.run(async (tx) => {
+        const held = await tx.inventoryStockTraceReservation.findMany({ where: { ownerLineId: lineId } });
+        expect(held).toEqual([expect.objectContaining({ traceId: sooner, quantity: 1 })]);
+      });
+      await book(purchase, 1);
+      const pick = await fixture.run((tx, scope) =>
+        previewSalesPickList(tx, scope, purchase.id, {
+          lines: [{ lineId, quantity: 1 }],
+        }),
+      );
+      expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+        expect.objectContaining({
+          lineId,
+          itemId: part.itemId,
+          articleId: part.articleId,
+          traceId: sooner,
+          lotNumber: "SOONER",
+          expiryDate: "2099-01-01",
+          quantity: "1",
+          unitCode: "piece",
+        }),
+      ]);
+      const dispatched = await fixture.run((tx, scope) =>
+        sales.deliver(tx, scope, purchase.id, {
+          externalKey: randomUUID(), deliveredOn: "2026-11-30",
+          lines: [{ lineId, quantity: 1 }],
+        }),
+      );
+      expect(dispatched).toMatchObject({ orderId: purchase.id });
+      await target(purchase, 0, 1);
+      await fixture.run(async (tx, scope) => {
+        const source = await tx.inventoryStockTraceMovement.findFirstOrThrow({
+          where: { traceId: sooner, delta: -1, reservedDelta: -1 },
+        });
+        expect(await tx.inventoryStockTraceReservation.findMany({ where: { ownerLineId: lineId } })).toEqual([]);
+        expect(await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: expired } })).toMatchObject({ onHand: 2, reserved: 0 });
+        expect(await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: later } })).toMatchObject({ onHand: 1, reserved: 0 });
+        const returned = {
+          externalKey: randomUUID(), kind: "return" as const, reason: "Synthetic inspected return",
+          quantity: 1, traceId: sooner, originMovementId: source.movementId,
+        };
+        const receipt = await postTrackedMovement(tx, scope, part.itemId, returned);
+        expect(await postTrackedMovement(tx, scope, part.itemId, returned)).toEqual(receipt);
+        await expect(postTrackedMovement(tx, scope, part.itemId, {
+          ...returned, externalKey: randomUUID(),
+        })).rejects.toMatchObject({ code: "TRACKING_RETURN_QUANTITY_INVALID" });
+        expect(await tx.financeStockItem.findUniqueOrThrow({ where: { id: part.itemId } }))
+          .toMatchObject({ onHand: 3, inspectionOnHand: 1, reserved: 0 });
+        await postTrackedMovement(tx, scope, part.itemId, {
+          ...returned, originMovementId: receipt.movementId, externalKey: randomUUID(),
+          kind: "inspection_restock",
+        });
+        expect(await tx.financeStockItem.findUniqueOrThrow({ where: { id: part.itemId } }))
+          .toMatchObject({ onHand: 4, inspectionOnHand: 0, reserved: 0 });
+      });
+    });
+
+    it("keeps FIFO ordered by receipt and uses the project day for the expiry boundary", async () => {
+      const part = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 0);
+        const policy = await readTrackingPolicy(tx, scope, part.articleId);
+        await changeTrackingPolicy(tx, scope, part.articleId, { ...policy, mode: "lot" });
+        return part;
+      });
+      async function receive(lotCode: string, expiresOn: "later" | "today") {
+        return fixture.run(async (tx, scope) => {
+          const result = await postTrackedMovement(tx, scope, part.itemId, {
+            externalKey: randomUUID(), reason: "Synthetic FIFO intake",
+            kind: "receipt", lotCode, quantity: 1,
+            expiresOn: expiresOn === "today" ? await projectDay(tx, scope) : "2099-12-01",
+          });
+          return result.traceIds[0]!;
+        });
+      }
+      const earlier = await receive("FIRST-RECEIPT", "later");
+      const today = await receive("SECOND-RECEIPT", "today");
+      await fixture.run(async (tx, scope) => {
+        const fifo = await postTrackedMovement(tx, scope, part.itemId, {
+          externalKey: randomUUID(), reason: "Synthetic FIFO picking", kind: "withdrawal", quantity: 1,
+        });
+        expect(fifo.traceIds).toEqual([earlier]);
+        const sameLocalDay = await postTrackedMovement(tx, scope, part.itemId, {
+          externalKey: randomUUID(), reason: "Synthetic same-day expiry", kind: "withdrawal", quantity: 1,
+        });
+        expect(sameLocalDay.traceIds).toEqual([today]);
+      });
+    });
+
+    it("allows only one concurrent Sales order to reserve the last tracked serial", async () => {
+      const serial = randomUUID();
+      const { purchases, traceId } = await fixture.run(async (tx, scope) => {
+        const part = await component(tx, scope, 1, 0);
+        const policy = await readTrackingPolicy(tx, scope, part.articleId);
+        await changeTrackingPolicy(tx, scope, part.articleId, { ...policy, mode: "serial" });
+        const { traceIds } = await postTrackedMovement(tx, scope, part.itemId, {
+          externalKey: randomUUID(), reason: "Synthetic one-off unit",
+          kind: "receipt", serial, quantity: 1,
+        });
+        const source = { itemId: part.itemId };
+        return {
+          traceId: traceIds[0]!,
+          purchases: [await order(tx, scope, source), await order(tx, scope, source)],
+        };
+      });
+      const outcomes = await Promise.allSettled(purchases.map((purchase) => book(purchase)));
+      expect(outcomes.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+      expect(outcomes.find(({ status }) => status === "rejected")).toMatchObject({
+        reason: { code: "STOCK_UNAVAILABLE" },
+      });
+      const winner = purchases[outcomes.findIndex(({ status }) => status === "fulfilled")]!;
+      await fixture.run(async (tx, scope) => {
+        expect(await tx.inventoryStockTraceReservation.findMany({ where: { traceId } }))
+          .toEqual([expect.objectContaining({ quantity: 1 })]);
+        const pick = await previewSalesPickList(tx, scope, winner.id, {});
+        expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+          expect.objectContaining({ traceId, serialNumber: serial, lotNumber: null, quantity: "1" }),
+        ]);
+      });
+    });
 
     it("observes the contender waiting on the same project advisory lock", async () => {
       const purchases = await fixture.run(async (tx, scope) => {
@@ -1398,6 +1581,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           return { oldPart, newPart, purchase, recall };
         },
       );
+      const pick = await fixture.run((tx, scope) =>
+        previewSalesPickList(tx, scope, purchase.id, {}),
+      );
+      expect(pick.groups.flatMap(({ positions }) => positions)).toEqual([
+        expect.objectContaining({ itemId: oldPart.itemId, quantity: "2" }),
+      ]);
       let onHeld!: () => void;
       const held = new Promise<void>((resolve) => {
         onHeld = resolve;
@@ -1432,6 +1621,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           { status: "rejected", reason: { code: "PRODUCT_OPERATION_BLOCKED" } },
         ],
       );
+      await expect(
+        fixture.run((tx, scope) =>
+          confirmSalesPickList(tx, scope, purchase.id, {
+            requestId: randomUUID(),
+            previewToken: pick.previewToken,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "PICK_LIST_STALE" });
+
       await expect(
         fixture.run((tx, scope) =>
           sales.deliver(tx, scope, purchase.id, {
@@ -1824,6 +2022,144 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ).rejects.toThrow("PRODUCT_OPERATION_INCOMPLETE");
       expect(carrier.data().attempts).toBe(attemptsBefore);
       expect(await balances([part.itemId])).toEqual([[5, 1]]);
+    });
+
+    it("uses frozen set components for shipment estimates and blocks special classes before carrier booking", async () => {
+      const arranged = await fixture.run(async (tx, scope) => {
+        const frozen = await component(tx, scope, 2, 10);
+        const replacement = await component(tx, scope, 1, 10);
+        const bundleId = await bundle(tx, scope, [frozen]);
+        const purchase = await order(
+          tx,
+          scope,
+          { articleId: bundleId, setLocation: warehouse },
+          1,
+        );
+        const lineId = purchase.lines[0]!.id;
+        await sales.reserve(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId, quantity: 1 }],
+        });
+        await publishBom(tx, scope, bundleId, [replacement]);
+        const delivery = await sales.deliver(tx, scope, purchase.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId, quantity: 1 }],
+        });
+        const tenant = {
+          workspaceId: scope.workspaceId,
+          projectId: scope.projectId,
+        };
+        const special = await tx.logisticsShippingClass.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            code: "SYNTHETIC-SPECIAL",
+            name: "Synthetic special",
+            kind: "bulky",
+          },
+        });
+        await tx.inventoryArticleLogistics.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            articleId: frozen.articleId,
+            updatedBy: scope.userId,
+            netWeightGrams: 110,
+            shippingWeightGrams: 140,
+            lengthMm: 200,
+            widthMm: 100,
+            heightMm: 50,
+            shippingClassId: special.id,
+            separatelyShipped: true,
+          },
+        });
+        await tx.inventoryArticleLogistics.create({
+          data: {
+            id: randomUUID(),
+            ...tenant,
+            articleId: bundleId,
+            updatedBy: scope.userId,
+            netWeightGrams: 999,
+          },
+        });
+        const shipment = await shipping.createShipment(tx, scope, {
+          externalKey: randomUUID(),
+          deliveryId: delivery.id,
+          carrier: carrier.id,
+          service: "test-parcel",
+          parcel: fixture.parcel,
+          lines: [{ lineId, quantity: 1 }],
+        });
+        return { frozen, special, shipment };
+      });
+
+      const { frozen, shipment, special } = arranged;
+      const preview = (tx: DbTx, scope: Scope) =>
+        shipping.previewShipmentOperation(tx, scope, shipment.id);
+      expect(await fixture.run(preview)).toMatchObject({
+        decision: "blocked",
+        articleLogistics: {
+          measurementBasis: "article_base_unit",
+          netWeightGrams: 220,
+          shippingWeightGrams: 280,
+          articles: expect.arrayContaining([
+            {
+              articleId: frozen.articleId,
+              shippingClassId: special.id,
+              classKind: "bulky",
+              separatelyShipped: true,
+              lengthMm: 200,
+              widthMm: 100,
+              heightMm: 50,
+              volumeMm3: 1_000_000,
+            },
+          ]),
+        },
+      });
+      const calls = carrier.data().attempts;
+      for (const [changes, code] of [
+        [{}, "SHIPMENT_CLASS_CAPABILITY_REQUIRED"],
+        [{ kind: "dangerous" }, "SHIPMENT_CLASS_CAPABILITY_REQUIRED"],
+        [{ active: false }, "SHIPMENT_CLASS_UNAVAILABLE"],
+      ] as const) {
+        if (Object.keys(changes).length) {
+          await fixture.run((tx) =>
+            tx.logisticsShippingClass.update({
+              where: { id: special.id },
+              data: changes,
+            }),
+          );
+        }
+        await expect(
+          shipping.bookShipment(fixture.scope(), shipment.id),
+        ).rejects.toMatchObject({
+          code: "PRODUCT_OPERATION_BLOCKED",
+          detail: {
+            assessment: {
+              issues: [
+                { code, articleId: frozen.articleId, sourceId: special.id },
+              ],
+            },
+          },
+        });
+        expect(carrier.data().attempts).toBe(calls);
+      }
+
+      await fixture.run((tx) =>
+        tx.logisticsShippingClass.update({
+          where: { id: special.id },
+          data: { active: true, kind: "standard" },
+        }),
+      );
+      expect(await fixture.run(preview)).toMatchObject({ decision: "allowed" });
+      expect(
+        await shipping.bookShipment(fixture.scope(), shipment.id),
+      ).toMatchObject({
+        bookingState: "booked",
+        parcel: fixture.parcel,
+      });
+      expect(carrier.data().attempts).toBe(calls + 1);
     });
 
     it("pins a commercial set without a location and requires scoped component positions when creating the order", async () => {

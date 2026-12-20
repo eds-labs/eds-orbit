@@ -25,6 +25,7 @@ export {
   releaseDirectOrder,
 } from "./direct-fulfillment.ts";
 export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";
+export { readInventoryPlanningSales } from "./inventory-planning.ts";
 export {
   assertCustomerReplacementSalesWrite,
   canApproveCustomerReplacement,
@@ -49,6 +50,14 @@ import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { READ } from "./permissions.ts";
+import { moduleActive } from "../../platform/modules/enforcement.ts";
+import { companyReference } from "../crm/contract.ts";
+import {
+  salesCurrencies,
+  salesLineMoneyInput,
+  salesLineTotalsView,
+} from "../../../../../packages/schemas/src/sales-line.ts";
+import { salesLineTotals } from "./line-amounts.ts";
 import {
   fulfilmentPositions,
   shipmentLineQuantity,
@@ -65,7 +74,7 @@ import { wholeSalesQuantity } from "../../../../../packages/module-contracts/src
 import {
   orderSource,
   readOrderSource,
-  regulatoryItems,
+  regulatoryItemsByPosition,
 } from "./operations-context.ts";
 export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
 
@@ -267,6 +276,7 @@ async function committedShipmentLines(
     select: {
       id: true,
       orderId: true,
+      description: true,
       articleId: true,
       itemId: true,
       setSnapshot: true,
@@ -320,12 +330,14 @@ export async function shipmentRegulatoryItems(
   deliveryId: string,
   positions: ReadonlyArray<{ lineId: string; quantity: number }>,
 ) {
-  const { delivery, sources, selected } = await committedShipmentLines(
-    tx,
-    s,
-    deliveryId,
-    positions,
-  );
+  return shipmentRegulatoryEvidence(tx, s, await committedShipmentLines(tx, s, deliveryId, positions));
+}
+
+async function shipmentRegulatoryEvidence(
+  tx: DbTx,
+  s: Scope,
+  { delivery, sources, selected }: Awaited<ReturnType<typeof committedShipmentLines>>,
+) {
   const source = sources?.length
     ? await readOrderSource(
         tx,
@@ -334,10 +346,119 @@ export async function shipmentRegulatoryItems(
         delivery.orderRevision ?? null,
       )
     : null;
+  const byPosition = await regulatoryItemsByPosition(tx, s, selected, "base");
+  const items = byPosition.flat();
+  const lineArticles = byPosition.map((articles, index) => {
+    const { line } = selected[index]!;
+    const set = storedSetSnapshot(line);
+    return {
+      lineId: line.id,
+      description: line.description,
+      unitCode: articles[0]?.unit ?? null,
+      articleIds: [...new Set(articles.map(({ articleId }) => articleId))],
+      physicalArticleIds: [...new Set((set ? articles.slice(1) : articles).map(({ articleId }) => articleId))],
+    };
+  });
+  const sets = new Map(
+    selected.flatMap(({ line }) => {
+      const set = storedSetSnapshot(line);
+      return set ? [[set.versionId, set.articleId] as const] : [];
+    }),
+  );
   return {
-    items: await regulatoryItems(tx, s, selected, "base"),
+    items,
+    lineArticles,
+    physicalItems: items.filter(
+      ({ articleId, setVersionId }) =>
+        !setVersionId || sets.get(setVersionId) !== articleId,
+    ),
+    hasUnidentifiedItems:
+      selected.filter(({ line }) => !storedSetSnapshot(line)).length !==
+      items.filter(({ setVersionId }) => !setVersionId).length,
     destination: delivery.destination,
     recipient: source ? consolidatedRecipient(source.snapshot) : null,
+  };
+}
+
+const tariffOrder = z.object({
+  currency: salesCurrencies,
+  amounts: z.unknown().optional(),
+  lines: z.array(z.object(salesLineMoneyInput.shape)).min(1).max(100).optional(),
+});
+
+function frozenTariffOrderValue(raw: unknown) {
+  const parsed = tariffOrder.safeParse(raw);
+  if (!parsed.success) return null;
+  const { currency, amounts, lines } = parsed.data;
+  if (amounts !== undefined) {
+    const frozen = salesLineTotalsView.safeParse(amounts);
+    if (!frozen.success || frozen.data.currency !== currency) return null;
+    const { net, gross } = frozen.data.totals;
+    return { net, gross, currency };
+  }
+  if (!lines) return null;
+  try {
+    const { net, gross } = salesLineTotals({ currency, lines }).totals;
+    return { net, gross, currency };
+  } catch (error) {
+    if (error instanceof DomainError) return null;
+    throw error;
+  }
+}
+
+export async function shippingCustomerGroupExists(tx: DbTx, scope: Scope, id: string) {
+  await readReference(tx, scope);
+  return Boolean(await tx.salesCustomerGroup.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id, active: true },
+    select: { id: true },
+  }));
+}
+
+async function requestedTariffCustomerGroups(tx: DbTx, scope: Scope, companyId: string) {
+  if (!(await moduleActive(tx, scope, "crm"))) return null;
+  try {
+    moduleScope(scope, "crm");
+    const { counterpartyId } = await companyReference(tx, scope, companyId);
+    if (!counterpartyId) return null;
+    const where = { workspaceId: scope.workspaceId, projectId: scope.projectId, active: true };
+    const customer = await tx.salesCustomerProfile.findFirst({
+      where: { ...where, partnerId: counterpartyId },
+      select: { groupId: true },
+    });
+    if (!customer) return null;
+    if (!customer.groupId) return [];
+    const group = await tx.salesCustomerGroup.findFirst({ where: { ...where, id: customer.groupId }, select: { id: true } });
+    return group ? [group.id] : null;
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404].includes(error.status)) return null;
+    throw error;
+  }
+}
+
+/** Commercial tariff facts belong to the exact committed order revision. */
+export async function shipmentTariffSource(
+  tx: DbTx,
+  scope: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  await readReference(tx, scope);
+  const committed = await committedShipmentLines(tx, scope, deliveryId, positions);
+  const regulation = await shipmentRegulatoryEvidence(tx, scope, committed);
+  const orderIds = [...new Set(committed.selected.map(({ line }) => line.orderId))];
+  if (orderIds.length !== 1) {
+    return { ...regulation, orderId: null, orderRevision: null, orderValue: null, customerGroupIds: null };
+  }
+  const orderId = orderIds[0]!;
+  const revision = committed.sources?.find((source) => source.orderId === orderId)?.orderRevision ??
+    (committed.delivery.orderId === orderId ? committed.delivery.orderRevision : null);
+  const source = await readOrderSource(tx, scope, orderId, revision ?? null);
+  return {
+    ...regulation,
+    orderId,
+    orderRevision: source.orderRevision,
+    orderValue: frozenTariffOrderValue(source.snapshot),
+    customerGroupIds: await requestedTariffCustomerGroups(tx, scope, source.companyId),
   };
 }
 

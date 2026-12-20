@@ -1,4 +1,5 @@
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
+import { eligibleStockSql } from "./stock-balances.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { RelationTarget } from "../../../../../packages/schemas/src/inventory-relations.ts";
 import { articleOperations } from "./article-policy.ts";
@@ -64,7 +65,7 @@ export async function relationTargets(
         SELECT min(balance."possibleSets") FROM inventory_set_stock(article."workspaceId",article."projectId",recipe.id,${location}) balance
         WHERE recipe."validUntil" IS NULL OR recipe."validUntil" >= (CURRENT_TIMESTAMP AT TIME ZONE project.timezone)::date
       ) WHEN article."stockMode" = 'tracked' THEN (
-        SELECT COALESCE(sum(p."onHand" - p.reserved),0)::double precision FROM "FinanceStockItem" p
+        SELECT COALESCE(sum(${eligibleStockSql("p")}),0)::double precision FROM "FinanceStockItem" p
         WHERE (p."workspaceId",p."projectId",p."articleId",p.location) = (article."workspaceId",article."projectId",article.id,${location})
       ) END AS available
       FROM "Project" project

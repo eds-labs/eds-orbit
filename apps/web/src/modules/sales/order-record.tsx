@@ -1,5 +1,6 @@
 "use client";
 
+import { useModuleAccess } from "@/platform/ui/module-access";
 import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
 import { orderHeaderPlan, orderProgress, orderBlockers } from "./order-header";
@@ -249,6 +250,7 @@ type OrderRecordProps = {
   openFull?: ReactNode;
   renderDraft?: (record: SalesRecord) => ReactNode;
   showRead?: boolean;
+  pickLists?: boolean;
 };
 type OrderDocument = NonNullable<SalesRecord["relatedDocuments"]>[number];
 type DocumentReference = Omit<OrderDocument, "kind"> & {
@@ -306,10 +308,12 @@ function LoadedOrderRecord({
   onUpdated,
   renderDraft,
   showRead = true,
+  pickLists,
   ...actions
 }: OrderRecordProps & { financeRead: boolean }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
+  const inventory = useModuleAccess("inventory");
   const path = `${financePath(project.id)}/sales/records/order/${encodeURIComponent(id)}`;
   const result = useResource<SalesRecord>(path);
   if (result.errorPath === path && result.error) {
@@ -328,6 +332,20 @@ function LoadedOrderRecord({
     return <Loading label={copy[locale].loading} />;
   if (result.data?.kind !== "order" || result.data.id !== id)
     return <Alert>{copy[locale].unavailable}</Alert>;
+
+  if (pickLists) {
+    return inventory.write ? (
+      <div className="work-stack min-w-0">
+        {mode === "detail" && <h2 className="font-semibold">{orderRecordReference(result.data)}</h2>}
+        {actions.openFull}
+        <OrderReservationPanel
+          orderId={id}
+          reference={orderRecordReference(result.data)}
+          showPickStatus
+        />
+      </div>
+    ) : <Alert>{copy[locale].unavailable}</Alert>;
+  }
 
   const draftEditor =
     result.data.state === "draft" ? renderDraft?.(result.data) : null;
@@ -949,7 +967,12 @@ function OrderLayout({
           case salesOrderStudioComponentIds.revisionHistory:
             return <OrderRevisionHistory orderId={record.id} />;
           case salesOrderStudioComponentIds.reservations:
-            return <OrderReservationPanel orderId={record.id} />;
+            return (
+              <OrderReservationPanel
+                orderId={record.id}
+                reference={orderRecordReference(record)}
+              />
+            );
           case salesOrderStudioComponentIds.fulfillmentReferences:
             return fulfillment;
           case salesOrderStudioComponentIds.serviceProofs:
@@ -1560,7 +1583,11 @@ function OrderLayout({
           <OrderRevisionHistory orderId={record.id} fallback />
         )}
       {hasReservations && !hasSalesOrderReservationPlacement(layout) && (
-        <OrderReservationPanel orderId={record.id} fallback />
+        <OrderReservationPanel
+          orderId={record.id}
+          reference={orderRecordReference(record)}
+          fallback
+        />
       )}
       {serviceProofContent && !hasSalesOrderServiceProofPlacement(layout) && (
         <details

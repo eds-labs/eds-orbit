@@ -1,0 +1,6 @@
+PASS: 120 eindeutige Anforderungen, vollständige Matrix/Status/Taskzuordnung, DAG azyklisch, CSV korrekt.
+Tasks: 15 — Scope: Counter({'Standard': 111, 'deferred': 6, 'AP06': 3})
+database {'V': 10, 'P': 23, 'N': 87}
+backend {'V': 7, 'P': 26, 'N': 87}
+frontend {'V': 7, 'P': 23, 'N': 90}
+tests {'V': 5, 'P': 25, 'N': 90}

@@ -10,8 +10,10 @@ import type {
   SalesOrderReservations,
 } from "../../../../../packages/schemas/src/sales-order-reservation";
 import { financePath } from "./api";
+import { OrderPickList } from "./order-pick-list";
 import {
   displaySalesQuantity,
+  hasSalesQuantity,
   type SalesQuantity,
 } from "./sales-position-values";
 
@@ -121,10 +123,14 @@ export function ReservationAvailability({
 
 function ReservationOverview({
   orderId,
+  reference,
   fallback,
+  showPickStatus = false,
 }: {
   orderId: string;
+  reference: string;
   fallback: boolean;
+  showPickStatus?: boolean;
 }) {
   const { project, locale } = useWorkspace();
   const de = locale === "de";
@@ -133,6 +139,8 @@ function ReservationOverview({
   const data =
     resource.path === path && !resource.loading ? resource.data : null;
   const error = resource.errorPath === path ? resource.error : null;
+  const pickLines =
+    data?.lines.filter((line) => hasSalesQuantity(line.bound)) ?? [];
   const cannotRead = error && [401, 403, 404].includes(error.status);
   return (
     <section
@@ -180,16 +188,29 @@ function ReservationOverview({
           }
         />
       ) : (
-        <ul className="work-stack min-w-0">
-          {data.lines.map((line) => (
-            <li className="panel work-stack min-w-0" key={line.lineId}>
-              <h4 className="font-semibold [overflow-wrap:anywhere]">
-                {line.description}
-              </h4>
-              <ReservationAvailability line={line} locale={locale} />
-            </li>
-          ))}
-        </ul>
+        <>
+          {data.canWrite && pickLines.length > 0 ? (
+            <OrderPickList
+              key={orderId}
+              path={`${financePath(project.id)}/sales/orders/${encodeURIComponent(orderId)}/pick-list`}
+              reference={reference}
+              lines={pickLines}
+              locale={locale}
+            />
+          ) : showPickStatus && (
+            <Empty title={de ? "Keine reservierten Positionen zur Kommissionierung verfügbar." : "No reserved lines are available for picking."} />
+          )}
+          <ul className="work-stack min-w-0">
+            {data.lines.map((line) => (
+              <li className="panel work-stack min-w-0" key={line.lineId}>
+                <h4 className="font-semibold [overflow-wrap:anywhere]">
+                  {line.description}
+                </h4>
+                <ReservationAvailability line={line} locale={locale} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );
@@ -197,15 +218,26 @@ function ReservationOverview({
 
 export function OrderReservationPanel({
   orderId,
+  reference,
   fallback = false,
+  showPickStatus,
 }: {
   orderId: string;
+  reference: string;
   fallback?: boolean;
+  showPickStatus?: boolean;
 }) {
   const { locale } = useWorkspace();
   const [opened, setOpened] = useState(false);
   if (!fallback)
-    return <ReservationOverview orderId={orderId} fallback={false} />;
+    return (
+      <ReservationOverview
+        orderId={orderId}
+        reference={reference}
+        fallback={false}
+        showPickStatus={showPickStatus}
+      />
+    );
   return (
     <details
       className="panel min-w-0"
@@ -216,7 +248,11 @@ export function OrderReservationPanel({
       </summary>
       {opened && (
         <div className="pt-3">
-          <ReservationOverview orderId={orderId} fallback />
+          <ReservationOverview
+            orderId={orderId}
+            reference={reference}
+            fallback
+          />
         </div>
       )}
     </details>

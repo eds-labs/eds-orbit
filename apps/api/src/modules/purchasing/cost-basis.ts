@@ -241,6 +241,33 @@ function normalizeReceipt(row: RetainedReceipt, baseUnitCode: string) {
 }
 
 type CostedReceipt = Exclude<ReturnType<typeof normalizeReceipt>, Unavailable>;
+
+/** Reports receipt evidence alone. A valuation policy must still define the cost and FX ledger. */
+export async function inspectInventoryValuationReceipts(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+): Promise<"available" | "missing" | "unavailable"> {
+  const actor = await actorScope(scope.workspaceId, scope.projectId, scope.userId);
+  if (!actor) return "unavailable";
+  const purchasing = moduleScope(actor, "purchasing");
+  try {
+    authorize(purchasing, PRICE_READ);
+    await assertModuleEnabled(tx, purchasing, "purchasing");
+  } catch (error) {
+    if (error instanceof DomainError && [403, 404].includes(error.status)) return "unavailable";
+    throw error;
+  }
+  const [unit] = await purchasingPriceUnits(tx, purchasing, articleId);
+  if (!unit) return "missing";
+  const { before } = basisDates(day(new Date()));
+  const [receipt] = await readRetainedReceipts(
+    tx, purchasing, articleId, null, before, unit.baseUnitCode,
+  );
+  if (!receipt || "status" in normalizeReceipt(receipt, unit.baseUnitCode)) return "missing";
+  return "available";
+}
+
 type IssuedLine = {
   id: string;
   position: number;

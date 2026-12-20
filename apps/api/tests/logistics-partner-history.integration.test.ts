@@ -6,7 +6,9 @@ import {
   logisticsPartnerHistoryDetailView,
   logisticsPartnerHistoryView,
 } from "../../../packages/schemas/src/logistics-partner-history.ts";
+import { shippingClassView } from "../../../packages/schemas/src/logistics-shipping-classes.ts";
 import { makeAuth } from "../src/auth.ts";
+import { registeredValidateShippingClass } from "../src/platform/modules/contributions.ts";
 import { createStockItem } from "../src/modules/inventory/contract.ts";
 import {
   createReturn,
@@ -540,6 +542,100 @@ describe.skipIf(
     });
     setEntitlementsResolver();
     vi.unstubAllEnvs();
+  });
+
+  it("manages stable Logistics classes with project, role, audit and version guards", async () => {
+    function request({
+      method = "GET",
+      actor = "owner",
+      projectId = scope.projectId,
+      id,
+      payload,
+    }: {
+      method?: "GET" | "POST" | "PATCH";
+      actor?: Actor;
+      projectId?: string;
+      id?: string;
+      payload?: Record<string, unknown>;
+    } = {}) {
+      return app.inject({
+        method,
+        url: `/api/projects/${projectId}/finance/shipping/classes${id ? `/${id}` : ""}`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: people.get(actor)!.cookie,
+        },
+        payload,
+      });
+    }
+
+    const input = {
+      code: "  standard  ",
+      name: "Standard parcel",
+      kind: "standard",
+    };
+    const write = { method: "POST" as const, payload: input };
+    expect((await request({ ...write, actor: "editor" })).statusCode).toBe(403);
+    expect((await request({ actor: "viewer" })).statusCode).toBe(403);
+    expect((await request({ projectId: foreign })).statusCode).toBe(404);
+    expect((await request({ projectId: disabled })).statusCode).toBe(404);
+    const create = await request(write);
+    expect(create.statusCode, create.body).toBe(200);
+    const item = shippingClassView.parse(create.json());
+    expect(item).toMatchObject({ code: "STANDARD", active: true, version: 1 });
+    expect((await request(write)).json()).toEqual(item);
+    expect(
+      (await request({ ...write, payload: { ...input, name: "Different" } }))
+        .statusCode,
+    ).toBe(409);
+    const listing = await request({ actor: "editor" });
+    expect(listing.headers["cache-control"]).toBe("private, no-store");
+    expect(listing.json()).toEqual({ items: [item] });
+    expect((await request({ projectId: sibling })).json()).toEqual({
+      items: [],
+    });
+
+    const validate = registeredValidateShippingClass()!;
+    await scoped(scope.workspaceId, scope.projectId, (tx) =>
+      validate(tx, scope, item.id),
+    );
+    await expect(
+      scoped(scope.workspaceId, sibling, (tx) =>
+        validate(tx, { ...scope, projectId: sibling }, item.id),
+      ),
+    ).rejects.toThrow("SHIPPING_CLASS_UNAVAILABLE");
+    const patch = {
+      method: "PATCH" as const,
+      id: item.id,
+      payload: { version: item.version, active: false, kind: "bulky" },
+    };
+    const revisions = await Promise.all([request(patch), request(patch)]);
+    expect(revisions.map((revision) => revision.statusCode).sort()).toEqual([
+      200, 409,
+    ]);
+    expect(
+      revisions.find((revision) => revision.statusCode === 200)!.json(),
+    ).toEqual({
+      ...item,
+      active: false,
+      kind: "bulky",
+      version: 2,
+    });
+    await expect(
+      scoped(scope.workspaceId, scope.projectId, (tx) =>
+        validate(tx, scope, item.id),
+      ),
+    ).rejects.toThrow("SHIPPING_CLASS_UNAVAILABLE");
+    const actions = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+      tx.auditEvent.findMany({
+        where: { resourceId: item.id },
+        select: { action: true, actorId: true },
+      }),
+    );
+    expect(actions.sort((a, b) => a.action.localeCompare(b.action))).toEqual([
+      { action: "logistics.shipping-class.created", actorId: scope.userId },
+      { action: "logistics.shipping-class.updated", actorId: scope.userId },
+    ]);
   });
 
   it("pages only the archived partner's outbound shipments and separately lists native returns", async () => {

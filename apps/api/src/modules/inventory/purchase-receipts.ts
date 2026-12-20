@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredPurchaseReceiptOrigin } from "../../platform/modules/contributions.ts";
@@ -6,12 +7,13 @@ import { DomainError, hash } from "../../shared.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import { assertProductOperation } from "./regulatory-operations.ts";
 import {
-  MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
+  nativeStockMovementOmit,
   purchaseReceiptKeyPrefix,
   requireInventoryAccess,
 } from "./service.ts";
 import { effectiveBaseUnit } from "./units.ts";
+import { readTrackingPolicy } from "./tracking-policy.ts";
 
 const decimalQuantity = /^\d{1,12}(?:\.\d{1,6})?$/;
 const ratioPart = /^[1-9]\d{0,17}$/;
@@ -81,6 +83,17 @@ export async function assertPurchasingStockArticle(
   const article = await purchaseArticle(tx, scope, articleId);
   if (article.baseUnitCode !== baseUnitCode)
     throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+  await assertNativePurchaseTrackingSupport(tx, scope, articleId);
+}
+
+/** Run after the Purchasing owner has authorized the native intake commitment. */
+export async function assertNativePurchaseTrackingSupport(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+) {
+  if ((await readTrackingPolicy(tx, scope, articleId)).mode !== "none")
+    throw new DomainError("TRACKED_PURCHASE_RECEIPT_UNSUPPORTED", 409);
 }
 
 export function assertPurchaseReceiptAuthority(tx: DbTx, scope: Scope) {
@@ -91,11 +104,21 @@ export async function listPurchaseStockPositions(
   tx: DbTx,
   scope: Scope,
   articleId: string,
+  warehouseId?: string,
 ) {
   await assertPurchaseReceiptAuthority(tx, scope);
   const article = await purchaseArticle(tx, scope, articleId);
+  const locations = warehouseId
+    ? await tx.inventoryStockLocation.findMany({
+        where: { ...scopedTo(scope), warehouseId, active: true },
+        select: { id: true },
+      })
+    : null;
   return tx.financeStockItem.findMany({
-    where: { ...scopedTo(scope), articleId: article.id, unit: article.unit },
+    where: {
+      ...scopedTo(scope), articleId: article.id, unit: article.unit,
+      ...(locations ? { stockLocationId: { in: locations.map(({ id }) => id) } } : {}),
+    },
     select: { id: true, location: true, unit: true },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
@@ -174,7 +197,7 @@ export async function appendCommittedPurchaseInbound(
   const where = scopedTo(scope);
   const prior = await tx.financeStockMovement.findFirst({
     where: { ...where, externalKey },
-    omit: { reservationReceipt: true },
+    omit: nativeStockMovementOmit,
   });
   if (prior) {
     if (
@@ -197,6 +220,7 @@ export async function appendCommittedPurchaseInbound(
       unit: true,
       onHand: true,
       reserved: true,
+      blocked: true,
     },
   });
   if (!position) throw new DomainError("NOT_FOUND", 404);

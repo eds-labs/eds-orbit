@@ -330,8 +330,8 @@ const sectionMetadata = {
     label: text("Reservierungen", "Reservations"),
     icon: "details",
     description: text(
-      "Offene, aktuell gebundene und durch Lieferungen verbrauchte Mengen sowie zulässiger Lagerbestand je Ort und Einheit.",
-      "Outstanding, currently held and delivery-consumed quantities, with authorized stock by location and unit.",
+      "Zeigt offene, gebundene und gelieferte Mengen je Position sowie berechtigte Picklisten.",
+      "Shows outstanding, reserved and delivered quantities by line and authorized pick lists.",
     ),
     category: "table",
     permission: "inventory.read",

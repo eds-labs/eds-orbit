@@ -104,7 +104,20 @@ import {
 } from "./article-pricing";
 import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
 import { pricePath, type PricingCapabilities } from "./article-pricing-context";
-import { ArticleStockOverview } from "./article-stock-overview";
+import { ArticleStockTracking } from "./article-stock-tracking";
+import { ArticleStockOperations } from "./article-stock-operations";
+import {
+  isStockOperation,
+  stockOperationTargets,
+  type StockOperation,
+} from "../../../../../packages/module-contracts/src/erp-navigation";
+import { ArticleManualMovement } from "./article-manual-movement";
+import { ArticleStockPlanning } from "./article-stock-planning";
+import { ArticleStockCounts } from "./article-stock-counts";
+import { ArticleStockTransfers } from "./article-stock-transfers";
+import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
+import { ArticleLocationPreferences } from "./article-location-preferences";
+import { locationLabel, stockPositionLocationLabel, warehousesPath, type WarehouseCatalog } from "./warehouse-api";
 import { articleHref, rememberArticleVisit } from "./article-navigation";
 import { ArticleClassificationFields } from "./classification-fields";
 import { ArticleAttributes } from "./article-attributes";
@@ -118,6 +131,7 @@ import { attributeIssueLabel, attributeValueLabel } from "./attribute-value-fiel
 import { labelFor } from "./attribute-api";
 import { ArticleAdditionalMasterFields, ArticleEligibility, masterSectionForField } from "./article-master-fields";
 import { ArticleLifecycleControls } from "./article-lifecycle";
+import { ArticleLogistics } from "./article-logistics";
 import { articleMasterMessage, masterFieldLabel, masterStoredValueLabel, masterValueLabel, type ArticleMasterField } from "./article-master-api";
 
 const componentById = new Map<string, FullArticleStudioComponent>(
@@ -156,7 +170,9 @@ function signedQuantity(value: number, unit: string, locale: Locale) {
 }
 function quantityLabels(L: Localize) {
   return [
-    L("Bestand", "On hand"),
+    L("Physischer Bestand", "Physical stock"),
+    L("Prüfbestand", "Inspection stock"),
+    L("Gesperrt", "Blocked"),
     L("Reserviert", "Reserved"),
     L("Verfügbar", "Available"),
   ];
@@ -487,12 +503,14 @@ function DraftFeedback({
 function Overview({
   article,
   location,
+  stockScope,
   locale,
   L,
   showStock = true,
 }: {
   article: ArticleDetail;
   location: string;
+  stockScope?: StockScope;
   locale: Locale;
   L: Localize;
   showStock?: boolean;
@@ -517,12 +535,12 @@ function Overview({
           <dd>{article.unit}</dd>
         </div>
       </dl>
-      {showStock && <ArticleStockOverview article={article} location={location} locale={locale} />}
+      {showStock && <ArticleStockOverview article={article} location={location} stockScope={stockScope} locale={locale} />}
     </section>
   );
 }
 
-const stockColumnIds = ["location", "onHand", "reserved", "available"] as const;
+const stockColumnIds = ["location", "onHand", "reserved", "available", "physicalOnHand", "inspectionOnHand", "blocked", "publishable", "expiredOnHand"] as const;
 type StockColumnId = (typeof stockColumnIds)[number];
 
 function isStockColumn(id: string): id is StockColumnId {
@@ -531,30 +549,35 @@ function isStockColumn(id: string): id is StockColumnId {
 
 function Positions({
   article,
+  operation,
   locations,
   base,
   projectId,
   studioEnabled,
   returnTo,
   write,
+  purchasingWrite,
   locale,
   onChanged,
   onDraftStateChange,
   L,
 }: {
   article: ArticleDetail;
+  operation: StockOperation | null;
   locations: string[];
   base: string;
   projectId: string;
   studioEnabled: boolean;
   returnTo: string;
   write: boolean;
+  purchasingWrite: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
   onDraftStateChange?: (state: VariantChildDraftState) => void;
   L: Localize;
 }) {
   const id = useId();
+  const show = (section: StockOperation) => operation === null || operation === section;
   const studio = useStudioTable(projectId, articleStockTable.id, studioEnabled);
   const stockLayout = studioEnabled ? studio.layout : undefined;
   const stockColumns = stockLayout ? studio.columns.flatMap((config) => {
@@ -567,7 +590,17 @@ function Positions({
     }] : [];
   }) : [];
   const tableWidth = stockColumns.reduce((width, { config }) => width + config.width, 0);
+  const warehouseOptions = useInventoryQuery<WarehouseCatalog>(warehousesPath(base));
+  const warehouses = warehouseOptions.data;
+  const hasStructure = Boolean(warehouses?.warehouses.length);
+  const positionLocations = warehouses?.locations.filter((entry) =>
+    entry.active &&
+    warehouses.warehouses.some(({ id, active }) => id === entry.warehouseId && active) &&
+    !article.positions.some((position) => position.locationId === entry.id),
+  ) ?? [];
   const [location, setLocation] = useState("");
+  const [historyRevision, refreshHistory] = useState(0);
+  const positionName = (position: ArticleDetail["positions"][number]) => stockPositionLocationLabel(position, warehouses);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<
     "saved" | "conflict" | "failed" | null
@@ -579,14 +612,14 @@ function Positions({
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = location.trim();
-    if (!value || lock.current || !write) return;
+    if (!value || lock.current || !write || !warehouseOptions.fresh) return;
     lock.current = true;
     setPending(true);
     setFeedback(null);
     try {
-      const detail = await addArticlePosition(base, article.id, {
-        location: value,
-      });
+      const detail = await addArticlePosition(base, article.id,
+        hasStructure ? { locationId: value } : { location: value },
+      );
       setLocation("");
       setFeedback("saved");
       onChanged(detail);
@@ -609,6 +642,11 @@ function Positions({
           "Stock positions at all locations",
         )}
       </h3>
+      {warehouseOptions.error && <InventoryRequestError error={warehouseOptions.error} locale={locale} retry={warehouseOptions.refresh} />}
+      {warehouses && hasStructure && (
+        <ArticleLocationPreferences article={article} base={base} catalog={warehouses}
+          write={write && warehouses.canWrite && !warehouseOptions.error} L={L} onChanged={onChanged} />
+      )}
       {stockLayout && <StudioTableTools model={studio} locale={locale} returnTo={returnTo} />}
       {article.positions.length ? (
         <div
@@ -641,7 +679,7 @@ function Positions({
                   <tr key={position.id}>
                     {stockColumns.map(({ id, column, config, style }) => (
                       <td key={id} style={style} data-studio-pin={config.pin} data-studio-format={config.format}>
-                        <StudioTableCell column={column} config={config} value={position[id]}
+                        <StudioTableCell column={column} config={config} value={id === "location" ? positionName(position) : position[id]}
                           locale={locale} unit={id !== "location" && config.format !== "number" ? article.unit : undefined} />
                       </td>
                     ))}
@@ -669,9 +707,15 @@ function Positions({
               {article.positions.map((position) => (
                 <tr key={position.id} role="row">
                   <td role="cell" className={styles.positionLocation}>
-                    {position.location}
+                    {positionName(position)}
                   </td>
-                  {[position.onHand, position.reserved, position.available].map(
+                  {[
+                    position.physicalOnHand ?? position.onHand + (position.inspectionOnHand ?? 0),
+                    position.inspectionOnHand ?? 0,
+                    position.blocked ?? 0,
+                    position.reserved,
+                    position.available,
+                  ].map(
                     (value, index) => (
                       <td key={index} role="cell">
                         <span className={styles.mobileLabel} aria-hidden="true">
@@ -694,7 +738,69 @@ function Positions({
           )}
         </p>
       )}
-      {write && (
+      {show("movements") && write && (
+        <ArticleManualMovement
+          base={base}
+          article={article}
+          locale={locale}
+          warehouses={warehouses}
+          positionName={positionName}
+          onChanged={() => {
+            refreshHistory((revision) => revision + 1);
+            onChanged();
+          }}
+        />
+      )}
+      {show("replenishment") && (
+        <ArticleStockPlanning
+          key={`planning:${article.id}`}
+          initiallyOpen={operation === "replenishment"}
+          article={article} base={base} projectId={projectId} warehouses={warehouses}
+          locale={locale} write={write} purchasingWrite={purchasingWrite}
+        />
+      )}
+      {show("counts") && (
+        <ArticleStockCounts
+          key={`counts:${article.id}`}
+          initiallyOpen={operation === "counts"}
+          article={article} base={base} locale={locale} write={write}
+          warehouses={warehouseOptions.fresh} positionName={positionName}
+          onChanged={() => {
+            refreshHistory((revision) => revision + 1);
+            onChanged();
+          }}
+        />
+      )}
+      {show("transfers") && (
+        <ArticleStockTransfers
+          key={`transfers:${article.id}`}
+          initiallyOpen={operation === "transfers"}
+          base={base}
+          article={article}
+          locale={locale}
+          warehouses={warehouseOptions.fresh}
+          positionName={positionName}
+          canWrite={write}
+          onChanged={() => {
+            refreshHistory((revision) => revision + 1);
+            onChanged();
+          }}
+        />
+      )}
+      {show("movements") && (
+        <ArticleStockTracking
+          key={article.id} base={base} article={article} locale={locale}
+          write={write} positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
+        />
+      )}
+      {show("movements") && article.positions.length > 0 && (
+        <ArticleStockOperations
+          initiallyOpen={operation === "movements"}
+          base={base} article={article} locale={locale} write={write && (!article.trackingMode || article.trackingMode === "none")}
+          positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
+        />
+      )}
+      {operation === null && write && warehouseOptions.fresh && (
         <details className={styles.positionForm}>
           <summary>{L("Lagerposition anlegen", "Add stock position")}</summary>
           <form className={styles.stack} onSubmit={(event) => void add(event)}>
@@ -702,6 +808,18 @@ function Positions({
               <FieldLabel htmlFor={`${id}-location`}>
                 {L("Lagerort", "Location")}
               </FieldLabel>
+              {hasStructure ? (
+                <select className="input" id={`${id}-location`} value={location} required disabled={pending}
+                  onChange={(event) => setLocation(event.currentTarget.value)}>
+                  <option value="">{L("Lagerplatz auswählen", "Choose a location")}</option>
+                  {warehouses && positionLocations.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {locationLabel(entry, warehouses)}{entry.id === article.effectiveDefaultLocationId ? L(" (Standard)", " (default)") : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+              <>
               <Input
                 id={`${id}-location`}
                 list={`${id}-locations`}
@@ -723,6 +841,8 @@ function Positions({
                     <option key={value} value={value} />
                   ))}
               </datalist>
+              </>
+              )}
             </Field>
             <p className="field-hint">
               {L(
@@ -871,18 +991,31 @@ function BookingFeedback({
 
 function BookingForm({
   article,
+  base,
   booking,
   write,
   locale,
+  onChanged,
   L,
 }: {
   article: ArticleDetail;
+  base: string;
   booking: ArticleBooking;
   write: boolean;
   locale: Locale;
+  onChanged: () => void;
   L: Localize;
 }) {
   const id = useId();
+  const warehouseOptions = useInventoryQuery<WarehouseCatalog>(write ? warehousesPath(base) : null);
+  const catalog = warehouseOptions.data;
+  const correction = write && article.positions.length > 0 && (
+    <ArticleStockTransfers
+      base={base} article={article} locale={locale} warehouses={warehouseOptions.fresh}
+      positionName={(position) => stockPositionLocationLabel(position, catalog)}
+      canWrite={write} onChanged={onChanged} correctionOnly
+    />
+  );
   const draft = booking.draftFor(article.id);
   const position = article.positions.find(
     (value) => value.id === draft.positionId,
@@ -890,6 +1023,7 @@ function BookingForm({
   const delta = bookingQuantity(draft);
   const canBook =
     position &&
+    draft.kind !== "adjustment" &&
     delta !== null &&
     draft.reason.trim() &&
     position.onHand + delta >= position.reserved;
@@ -903,6 +1037,11 @@ function BookingForm({
         )}
       </p>
     );
+  if (article.trackingMode && article.trackingMode !== "none")
+    return <>{correction}<p>{L(
+      "Buche diesen Artikel unter Bestände → Charge, Serie und MHD.",
+      "Record movements for this article under Stock → Lots, serial numbers and expiry.",
+    )}</p></>;
   if (!article.positions.length)
     return (
       <p>
@@ -913,12 +1052,14 @@ function BookingForm({
       </p>
     );
   return (
+    <div className={styles.stack}>
+    {correction}
     <form
       className={styles.stack}
       onSubmit={(event) => {
         event.preventDefault();
         if (canBook && position && !booking.locked)
-          void booking.start(article, position);
+          void booking.start(article, position, stockPositionLocationLabel(position, catalog));
       }}
     >
       <fieldset className={styles.bookingFields} disabled={booking.locked}>
@@ -946,7 +1087,7 @@ function BookingForm({
               </option>
               {article.positions.map((value) => (
                 <option key={value.id} value={value.id}>
-                  {value.location}
+                  {stockPositionLocationLabel(value, catalog)}
                 </option>
               ))}
             </select>
@@ -958,14 +1099,15 @@ function BookingForm({
             <select
               className="input"
               id={`${id}-kind`}
-              value={draft.kind}
+              value={draft.kind === "adjustment" ? "" : draft.kind}
               onChange={(event) =>
                 booking.updateDraft(article.id, {
                   kind: event.target.value as BookingKind,
                 })
               }
             >
-              {bookingKinds.map((value) => (
+              {draft.kind === "adjustment" && <option value="" disabled>{L("Buchungsart wählen", "Select movement type")}</option>}
+              {bookingKinds.filter((value) => value !== "adjustment").map((value) => (
                 <option key={value} value={value}>
                   {kinds[value]}
                 </option>
@@ -1028,7 +1170,7 @@ function BookingForm({
             )
           ) : (
             <p>
-              {L("Vorschau", "Preview")} · {article.sku} · {position.location} ·{" "}
+              {L("Vorschau", "Preview")} · {article.sku} · {stockPositionLocationLabel(position, catalog)} ·{" "}
               {kinds[draft.kind]} ·{" "}
               {signedQuantity(delta, article.unit, locale)}
               <br />
@@ -1061,6 +1203,7 @@ function BookingForm({
         )}
       </div>
     </form>
+    </div>
   );
 }
 
@@ -1438,6 +1581,7 @@ export function ArticleDetails({
   projectId,
   locations,
   location,
+  stockScope,
   categories,
   base,
   scopeKey,
@@ -1464,6 +1608,7 @@ export function ArticleDetails({
   projectId: string;
   locations: string[];
   location: string;
+  stockScope?: StockScope;
   categories: ArticleCategory[];
   base: string;
   scopeKey: string;
@@ -1632,6 +1777,8 @@ export function ArticleDetails({
 
   const [handledIssue, setHandledIssue] = useState<ArticleDraft["issue"]>(null);
   const params = useSearchParams();
+  const operationParam = params.get("stockOperation");
+  const operation = (full || stockOverview) && isStockOperation(operationParam) ? operationParam : null;
   const pricingParam = params.get("articleSection");
   const linkedPricing = isPricingSection(pricingParam) && pricingSectionIds.includes(pricingParam) ? pricingParam : null;
   const hasStudioLink = params.has("studioSection");
@@ -1649,16 +1796,18 @@ export function ArticleDetails({
     sequence: number;
   } | null>(null);
   const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
-  const linkedTab = sectionFromLink || safetyOrderLineId ? "safety" : linkedPricing;
+  const linkedTab = sectionFromLink || safetyOrderLineId ? "safety"
+    : linkedPricing ?? (operation ? "positions" : null);
   const linkedComponent = linkedTab === "safety" ? componentIds.safety
-    : linkedTab ? articlePricingComponentIds[linkedTab] : undefined;
+    : linkedTab === "positions" ? componentIds.stockPositions
+      : linkedTab ? articlePricingComponentIds[linkedTab] : undefined;
   const needsLegacyLink = !hasStudioLink && Boolean(linkedComponent);
   const reachableLink = needsLegacyLink && linkedComponent && activeStudioLayout
     ? reachableStudioPath(findStudioComponent(activeStudioLayout.nodes, linkedComponent)) : false;
   const fullLayout = fullStudioEnabled && nativeWorkspace !== articleId && (!needsLegacyLink || reachableLink)
     ? layoutForFields : null;
   const nativeOnlyQuickDraft = quickStudioEnabled && (bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDraftControls?.dirty);
-  const quickLayout = quickStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !nativeOnlyQuickDraft
+  const quickLayout = quickStudioEnabled && nativeWorkspace !== articleId && !sectionFromLink && !safetyOrderLineId && !nativeOnlyQuickDraft && (!operation || reachableLink)
     ? layoutForFields : null;
   const workspaceLayout = fullLayout ?? quickLayout;
   const pilotLayout = extendedStudio ? null : layoutForFields;
@@ -1681,7 +1830,8 @@ export function ArticleDetails({
         ? "relations"
         : bundleDraft.dirty || bundleDraft.error
           ? "bom"
-          : full && linkedPricing ? linkedPricing : full ? "master" : stockOverview ? "positions" : "overview";
+          : operation ? "positions"
+            : full && linkedPricing ? linkedPricing : full ? "master" : stockOverview ? "positions" : "overview";
   useEffect(() => {
     if (!articleId || tab?.articleId === articleId) return;
     if (safetyDraft.dirty || safetyOrderLineId || sectionFromLink) setTab({ articleId, tab: "safety" });
@@ -1747,13 +1897,13 @@ export function ArticleDetails({
       handledStudioLink.current = null;
       return;
     }
-    if (!full || loadingFullLayout || !linkedComponent || !linkedTab || !articleId) return;
-    const linkKey = [articleId, linkedComponent, sectionFromLink, recallFromLink, safetyOrderLineId].join(":");
+    if ((!full && !operation) || loadingFullLayout || !linkedComponent || !linkedTab || !articleId) return;
+    const linkKey = [articleId, linkedComponent, sectionFromLink, recallFromLink, safetyOrderLineId, operation].join(":");
     if (handledStudioLink.current === linkKey) return;
     handledStudioLink.current = linkKey;
-    if (fullLayout) studioNavigation.activateComponent(linkedComponent);
+    if (workspaceLayout) studioNavigation.activateComponent(linkedComponent);
     else setTab({ articleId, tab: linkedTab });
-  }, [needsLegacyLink, full, loadingFullLayout, fullLayout, linkedComponent, linkedTab, articleId, sectionFromLink, recallFromLink, safetyOrderLineId, studioNavigation]);
+  }, [needsLegacyLink, full, loadingFullLayout, workspaceLayout, operation, linkedComponent, linkedTab, articleId, sectionFromLink, recallFromLink, safetyOrderLineId, studioNavigation]);
   const quickNavigation = quickStudioEnabled ? {
     ...studioNavigation,
     tabFromLink: studioNavigation.tabFromLink ?? (preferredTab || null),
@@ -1926,9 +2076,14 @@ export function ArticleDetails({
   }
   const pricingPanel = (section: PricingSection): ReactNode => pricingSectionIds.includes(section)
     ? showPricePanel(() => renderPricing(section, studioId)) : null;
+  const renderLogistics = () => (
+    <ArticleLogistics key={detail.id} articleId={detail.id} baseUnitCode={detail.baseUnitCode} base={base} projectId={projectId}
+      locale={locale} write={full && write && detail.master.lifecycle !== "archived"} onChanged={onChanged} />
+  );
+
   const panels = {
-    overview: () => <Overview article={detail} location={location} locale={locale} L={L} showStock={!fullLayout} />,
-    stockOverview: () => <ArticleStockOverview article={detail} location={location} locale={locale} />,
+    overview: () => <Overview article={detail} location={location} stockScope={stockScope} locale={locale} L={L} showStock={!fullLayout} />,
+    stockOverview: () => <ArticleStockOverview article={detail} location={location} stockScope={stockScope} locale={locale} />,
     classification: (controlId = id) => <ArticleClassificationFields base={base} draft={draft} id={controlId} locale={locale} write={write} />,
     eligibility: () => <ArticleEligibility article={detail} locale={locale} base={base} unsaved={draft.dirty} />,
     categories: (controlId = id) => (
@@ -1962,21 +2117,25 @@ export function ArticleDetails({
         errorField={draft.issue?.kind === "invalid-content" ? draft.issue.contentField : undefined}
         errorLocale={draft.issue?.kind === "invalid-content" ? draft.issue.locale : undefined} />
     ) : <p>{L("Artikeltexte sind nicht verfügbar.", "Article text is unavailable.")}</p>,
+    logistics: renderLogistics,
     stockPositions: (controlId = id) => (
       <>
+        {operation && <h2 className="font-semibold">{stockOperationTargets[operation].label[locale]}</h2>}
         {stockNotice}
         <Positions key={`${detail.id}:${privateDraftControls?.reset ?? 0}`}
-          article={detail} locations={locations} base={base}
+          article={detail} operation={operation} locations={locations} base={base}
           projectId={projectId} studioEnabled={controlId === studioId && features?.studioTables === true}
           returnTo={quickWorkspace?.returnTo ?? (articleHref(projectId, detail.id) + (params.size ? `?${params}` : ""))}
-          write={write && !stockRestriction && !quickReadOnlyComponent(controlId)} locale={locale} onChanged={onChanged}
+          write={write && !stockRestriction && !quickReadOnlyComponent(controlId)}
+          purchasingWrite={purchasingWrite && !quickReadOnlyComponent(controlId)} locale={locale} onChanged={onChanged}
           onDraftStateChange={controlId === studioId ? privateDraftControls?.onStudioStockState : privateDraftControls?.onStockState} L={L} />
+        {!operation && controlId !== studioId && renderLogistics()}
       </>
     ),
     stockBooking: () => (
       <>
         {stockNotice}
-        <BookingForm article={detail} booking={booking} write={write && !stockRestriction} locale={locale} L={L} />
+        <BookingForm article={detail} base={base} booking={booking} write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
       </>
     ),
     bundleAvailability: () => <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />,
@@ -2129,7 +2288,7 @@ export function ArticleDetails({
       {active === "master" && lifecycle}
       {retainNative && !bundle
         ? keepNativePositions && <Activity mode={active === "positions" ? "visible" : "hidden"}>{panels.stockPositions()}</Activity>
-        : active === "positions" && (bundle ? panels.bundleAvailability() : panels.stockPositions())}
+        : active === "positions" && (bundle ? <>{panels.bundleAvailability()}{renderLogistics()}</> : panels.stockPositions())}
       {active === "booking" && !bundle && panels.stockBooking()}
       {active === "bom" && bundle && panels.bundle()}
       {active === "bomUsage" && component && panels.bundleUsage()}

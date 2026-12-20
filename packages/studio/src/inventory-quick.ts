@@ -24,6 +24,7 @@ const componentModes = {
   content: "full-detail-only",
   eligibility: "read-only",
   stockPositions: "read-only",
+  logistics: "read-only",
   stockBooking: "protected-action",
   bundleAvailability: "read-only",
   bundle: "full-detail-only",
@@ -187,6 +188,7 @@ export function quickArticleStandardLayout(locale: "de" | "en"): StudioLayout {
           tab("stock", label("Lager", "Stock"), [
             component("stockOverview"),
             component("stockPositions"),
+            component("logistics"),
           ]),
           tab("variants", label("Varianten", "Variants"), [
             component("variants"),

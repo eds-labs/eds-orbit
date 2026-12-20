@@ -1,3 +1,13 @@
+import { registerTrackingRoutes } from "./tracking-routes.ts";
+import { registerManualMovementRoutes } from "./manual-movement-routes.ts";
+import { registerStockOperationRoutes } from "./stock-operation-routes.ts";
+import { registerInventoryCountRoutes } from "./inventory-count-routes.ts";
+import { registerPlanningRoutes } from "./planning-routes.ts";
+import { registerArticleLogisticsRoutes } from "./article-logistics-routes.ts";
+import { registerValuationReadiness } from "./valuation-readiness.ts";
+
+import { registerStockGovernanceRoutes } from "./stock-governance-routes.ts";
+import { registerWarehouseRoutes } from "./warehouse-routes.ts";
 import { registerRelationRoutes } from "./relation-routes.ts";
 import { registerProductSafetyRoutes } from "./product-safety-routes.ts";
 import { registerTechnicalSafetyRoutes } from "./regulatory-technical-routes.ts";
@@ -61,6 +71,7 @@ import {
 } from "./article-preferences.ts";
 import {
   articleDetail,
+  articleLookup,
   articlePage,
   articlePreferenceView,
   articleQuery,
@@ -122,6 +133,16 @@ export const routes: RoutesContribution = (context) => {
   manufacturerFileRoutes(context);
   const base = "/api/projects/:projectId/inventory";
   registerManufacturerRoutes(context, base, routeContract);
+  registerWarehouseRoutes(context, base, routeContract);
+  registerStockGovernanceRoutes(context, base, routeContract);
+  registerTrackingRoutes(context, base, routeContract);
+  registerManualMovementRoutes(context, base, routeContract);
+  registerStockOperationRoutes(context, base, routeContract);
+  registerInventoryCountRoutes(context, base, routeContract);
+  registerPlanningRoutes(context, base, routeContract);
+  registerValuationReadiness(context, base, routeContract);
+  registerArticleLogisticsRoutes(context, base, routeContract);
+
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);
@@ -295,7 +316,7 @@ export const routes: RoutesContribution = (context) => {
   );
   app.get(
     `${articleBase}/lookup`,
-    routeContract(articleDetail, { querystring: lookupQuery }),
+    routeContract(articleLookup, { querystring: lookupQuery }),
     (req) =>
       inModule(auth, req, READ, (tx, s) =>
         articles.findArticleByCode(tx, s, lookupQuery.parse(req.query).code),

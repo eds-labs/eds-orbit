@@ -1,7 +1,8 @@
-import { InventoryDashboardWidget } from "./dashboard-widget";
+import { InventoryDashboardWidget, InventoryOperationsWidget } from "./dashboard-widget";
 import { studioWidgetContribution } from "@/platform/dashboard/widget-registration";
-import { Factory, GitFork, Layers3, Package, SlidersHorizontal, Tag, Tags } from "lucide-react";
+import { Factory, GitFork, Layers3, Package, SlidersHorizontal, Tag, Tags, Warehouse } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
+import { WarehouseWorkspace } from "./warehouse-workspace";
 import { InventoryView } from "./inventory";
 import { AttributeWorkspace } from "./attribute-workspace";
 import { UnitCatalogWorkspace } from "./unit-catalog-dialog";
@@ -24,7 +25,10 @@ export const inventoryWeb: WebModule = {
   displayName: { en: "Inventory", de: "Warenwirtschaft" },
   description: { en: "Inventory", de: "Warenwirtschaft" },
   groupOrder: 43,
-  homeWidgets: [studioWidgetContribution("inventory.stock-access", InventoryDashboardWidget)],
+  homeWidgets: [
+    studioWidgetContribution("inventory.stock-access", InventoryDashboardWidget),
+    studioWidgetContribution("inventory.stock-operations", InventoryOperationsWidget),
+  ],
   views: [
     {
       key: "inventory",
@@ -35,6 +39,16 @@ export const inventoryWeb: WebModule = {
         label: { en: "Inventory", de: "Warenwirtschaft" },
         icon: Package,
         order: 0,
+      },
+    },
+    {
+      key: "inventory-warehouses",
+      path: "warehouses",
+      component: WarehouseWorkspace,
+      nav: {
+        label: { en: "Warehouses and locations", de: "Lager und Lagerplätze" },
+        icon: Warehouse,
+        order: 7,
       },
     },
     {

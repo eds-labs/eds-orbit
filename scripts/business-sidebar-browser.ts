@@ -64,6 +64,9 @@ if (process.env.E2E_STUDIO && process.env.E2E_STUDIO !== "off") {
   });
 }
 const viewer = await account("Synthetic sidebar viewer");
+const counter = process.env.E2E_AP04_07 === "1"
+  ? await account("Synthetic inventory counter")
+  : null;
 async function workspace(name: string) {
   const row = await authDb.workspace.create({
     data: {
@@ -72,6 +75,7 @@ async function workspace(name: string) {
         create: [
           { userId: owner.userId, role: "owner" },
           { userId: viewer.userId, role: "viewer" },
+          ...(counter ? [{ userId: counter.userId, role: "viewer" }] : []),
         ],
       },
     },
@@ -94,6 +98,9 @@ async function project(
       userId: viewer.userId,
       role: "viewer",
     },
+  });
+  if (counter) await authDb.projectMember.create({
+    data: { workspaceId, projectId: row.id, userId: counter.userId, role: "editor" },
   });
   await scoped(workspaceId, row.id, async (tx) => {
     for (const module of modules)
@@ -178,21 +185,24 @@ writeFileSync(
   JSON.stringify({ ...owner, workspaceId, projectId }),
   { mode: 0o600 },
 );
-if (process.env.E2E_ERP_FAVORITES === "1") {
+const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";
+const planningFixture = process.env.E2E_AP04_03 === "1";
+const warehouseWorkspaceFixture = process.env.E2E_AP04_11 === "1";
+if (favoritesFixture || planningFixture || warehouseWorkspaceFixture) {
   const { defaultEntitlements, setEntitlementsResolver } =
     await import("../apps/api/src/platform/entitlements/entitlements.ts");
   const baseline = defaultEntitlements();
   const licensed = defaultEntitlements(true);
   const { modulesAllowed, license } = licensed;
   if (!modulesAllowed || !license) throw new Error("Missing test entitlements");
-  const primary = {
+  const primary = favoritesFixture ? {
     ...licensed,
     modulesAllowed: new Set([...modulesAllowed, "representatives"]),
     license: {
       ...license,
       modules: { ...license.modules, representatives: "active" as const },
     },
-  };
+  } : licensed;
   setEntitlementsResolver((id) => (id === workspaceId ? primary : baseline));
 }
 await app.listen({ host: "127.0.0.1", port: 4321 });

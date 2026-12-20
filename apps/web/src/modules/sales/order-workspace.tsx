@@ -28,6 +28,8 @@ import { studioVisibleColumns } from "@/platform/studio/table-columns";
 import { AppLink } from "@/platform/ui/app-link";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import { PageHead } from "@/platform/ui/collection";
+import { ErpPageStar } from "@/platform/erp/workspace";
+import { useModuleAccess } from "@/platform/ui/module-access";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import { SALES_DELIVERY_BATCH_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-batch";
 import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sales-order-record";
@@ -352,9 +354,14 @@ function OrderPage({
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
   const router = useRouter();
+  const pickLists = useSearchParams().get("view") === "pick-lists";
+  const title = pickLists
+    ? locale === "de" ? "Picklisten" : "Pick lists"
+    : locale === "de" ? "Aufträge" : "Orders";
   return (
     <div className={styles.workspace}>
-      <PageHead title={locale === "de" ? "Aufträge" : "Orders"} description="">
+      <PageHead title={title} description="">
+        <ErpPageStar />
         {create && (
           <Button asChild size="sm" variant="outline">
             <AppLink
@@ -426,10 +433,13 @@ export function SalesOrdersView() {
   const { identity, project, locale } = useWorkspace();
   const { modules } = useShell();
   const sales = modules.find(({ id }) => id === "sales");
+  const pickLists = useSearchParams().get("view") === "pick-lists";
+  const inventory = useModuleAccess("inventory");
   if (
     !sales ||
     !moduleUsable(sales) ||
-    !accessReaches(sales.access, "editor")
+    !accessReaches(sales.access, "editor") ||
+    (pickLists && !inventory.write)
   ) {
     return (
       <OrderPage>
@@ -452,7 +462,7 @@ export function SalesOrdersView() {
   );
   return (
     <ScopedOrders
-      key={`${scope}:${sales.access}:${financeRead}:${projectionScope}`}
+      key={`${scope}:${sales.access}:${financeRead}:${projectionScope}:${pickLists}`}
       scope={scope}
       financeRead={financeRead}
     />
@@ -518,6 +528,7 @@ function OrderWorklist({
   const router = useRouter();
   const { write } = useFinanceAccess();
   const params = useSearchParams();
+  const pickLists = params.get("view") === "pick-lists";
   const [quickEditId, setQuickEditId] = useState<string | null>(() => {
     const id = salesOrderDraftParams.safeParse({
       id: params.get("quickDraft")?.toLowerCase(),
@@ -533,8 +544,11 @@ function OrderWorklist({
     if (origin?.scope === scope) return origin;
   });
   const restored = visit?.layoutKey === layoutKey ? visit : undefined;
-  const [context, setContext] = useState(
-    () => restored?.context ?? contextFromLayout(layout),
+  const [context, setContext] = useState<ListContext>(
+    () => restored?.context ?? {
+      ...contextFromLayout(layout),
+      ...(pickLists && { status: "open", workGroup: "awaiting_delivery" }),
+    },
   );
   const [draftQuery, setDraftQuery] = useState(context.q);
   // Sort belongs to the central layout when it can be saved there. The native
@@ -572,7 +586,7 @@ function OrderWorklist({
 
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const title = L("Aufträge", "Orders");
-  const orderHref = hrefOf("sales-orders");
+  const orderHref = hrefOf("sales-orders") + (pickLists ? "?view=pick-lists&erpView=pick-lists" : "");
   const pathname = `${financePath(project.id)}/sales/orders`;
   const search = new URLSearchParams({
     sort: sort.id,
@@ -809,6 +823,7 @@ function OrderWorklist({
     return `${hrefOf("sales-record")}?${new URLSearchParams({
       kind: "order",
       id,
+      ...(pickLists && { view: "pick-lists", erpView: "pick-lists" }),
       [salesOrdersResume]: "1",
       ...(visitKey && { [salesOrdersVisit]: visitKey }),
     })}`;
@@ -1238,7 +1253,7 @@ function OrderWorklist({
   );
 
   return (
-    <OrderPage create={write ? () => rememberOpen(active?.id) : undefined}>
+    <OrderPage create={write && !pickLists ? () => rememberOpen(active?.id) : undefined}>
       <SalesWorkTabs
         activeKey={quickEditId ? `order:${quickEditId}` : undefined}
         showNewOrder={false}
@@ -1449,10 +1464,11 @@ function OrderWorklist({
               key={active.id}
               id={active.id}
               mode="quick"
+              pickLists={pickLists}
               returnTo={orderHref}
               onUpdated={resource.refresh}
               onEditQuick={
-                write
+                write && !pickLists
                   ? () => {
                       rememberOpen(active.id);
                       setQuickEditId(active.id);

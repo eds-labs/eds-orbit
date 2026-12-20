@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredSupplierReturnOrigin } from "../../platform/modules/contributions.ts";
@@ -6,8 +7,8 @@ import { DomainError, hash } from "../../shared.ts";
 import { canTrackStock } from "./article-policy.ts";
 import { assertProductOperation } from "./regulatory-operations.ts";
 import {
-  MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
+  nativeStockMovementOmit,
   purchaseReceiptKeyPrefix,
   purchaseReturnKeyPrefix,
   requireInventoryAccess,
@@ -58,7 +59,7 @@ export async function postCommittedSupplierReturn(
   const requestHash = hash({ id, ...origin });
   const prior = await tx.financeStockMovement.findFirst({
     where: { ...where, externalKey },
-    omit: { reservationReceipt: true },
+    omit: nativeStockMovementOmit,
   });
   if (prior) {
     if (
@@ -97,6 +98,7 @@ export async function postCommittedSupplierReturn(
         unit: true,
         onHand: true,
         reserved: true,
+        blocked: true,
       },
     }),
     tx.inventoryArticle.findFirst({

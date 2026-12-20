@@ -1,3 +1,5 @@
+import { shipmentArticleLogistics } from "./article-logistics.ts";
+import { eligibleStockSql } from "./stock-balances.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { INVENTORY_ARTICLE_TAG_DOMAIN } from "../../../../../packages/module-contracts/src/erp-classification.ts";
@@ -133,6 +135,8 @@ export async function listArticles(
   const {
     q,
     location,
+    warehouseId,
+    locationId,
     manufacturerId,
     brandId,
     mpn,
@@ -245,10 +249,19 @@ export async function listArticles(
     attributeFilters,
   );
   const order = Prisma.sql`${sortFields[sort]} ${direction === "desc" ? Prisma.sql`DESC` : Prisma.sql`ASC`} NULLS LAST, "id" ASC`;
-  const stockLocation =
-    location === undefined
-      ? Prisma.empty
-      : Prisma.sql`AND stock."location" = ${location}`;
+  const stockLocation = Prisma.sql`
+    ${location === undefined ? Prisma.empty : Prisma.sql`AND stock."location" = ${location}`}
+    ${locationId === undefined ? Prisma.empty : Prisma.sql`AND stock."stockLocationId" = ${locationId}::uuid`}
+    ${
+      warehouseId === undefined
+        ? Prisma.empty
+        : Prisma.sql`AND EXISTS (
+      SELECT 1 FROM "InventoryStockLocation" bin
+      WHERE bin."workspaceId" = stock."workspaceId" AND bin."projectId" = stock."projectId"
+        AND bin."id" = stock."stockLocationId" AND bin."warehouseId" = ${warehouseId}::uuid
+    )`
+    }
+  `;
   const search =
     q === ""
       ? Prisma.empty
@@ -260,10 +273,12 @@ export async function listArticles(
     ${localizedSearch}
     ${groupSearch}
   )`;
+  const structuredLocation =
+    warehouseId !== undefined || locationId !== undefined;
   const withLocation =
-    location === undefined
+    location === undefined && !structuredLocation
       ? Prisma.empty
-      : Prisma.sql`AND (article."articleType" = 'bundle' OR EXISTS (
+      : Prisma.sql`AND (${structuredLocation ? Prisma.empty : Prisma.sql`article."articleType" = 'bundle' OR`} EXISTS (
     SELECT 1 FROM "FinanceStockItem" AS stock
     WHERE stock."projectId" = article."projectId" AND stock."articleId" = article."id" ${stockLocation}
   ))`;
@@ -501,7 +516,9 @@ export async function listArticles(
     ), filtered AS (
       SELECT article.* FROM matching_articles AS article WHERE ${categoryFilter}
     ), quantities AS (
-      SELECT filtered.*, stock."onHand", stock."reserved", stock."onHand" - stock."reserved" AS "available",
+      SELECT filtered.*, stock.*,
+        stock."onHand" + stock."inspectionOnHand" AS "physicalOnHand",
+        stock."available" AS "publishable",
         primary_category."name" AS "primaryCategoryName",
         item_group."groupNumber" AS "itemGroupNumber", item_group.name AS "itemGroupName",
         CASE WHEN item_group.id IS NOT NULL THEN jsonb_build_object(
@@ -517,7 +534,11 @@ export async function listArticles(
         AND primary_link."articleId" = filtered."id" AND primary_link."isPrimary"
       LEFT JOIN categories AS primary_category ON primary_category."id" = primary_link."categoryId"
       CROSS JOIN LATERAL (
-        SELECT coalesce(sum(stock."onHand"), 0) AS "onHand", coalesce(sum(stock."reserved"), 0) AS "reserved"
+        SELECT coalesce(sum(stock."onHand"), 0) AS "onHand",
+          coalesce(sum(stock.reserved), 0) AS "reserved",
+          coalesce(sum(stock.blocked), 0) AS "blocked",
+          coalesce(sum(stock."inspectionOnHand"), 0) AS "inspectionOnHand",
+          coalesce(sum(${eligibleStockSql("stock")}), 0) AS "available"
         FROM "FinanceStockItem" AS stock
         WHERE stock."projectId" = ${projectId}::uuid AND stock."articleId" = filtered."id" ${stockLocation}
       ) AS stock
@@ -559,7 +580,7 @@ export async function listArticles(
   `);
   const { items, ...summary } = result!;
   const ids = items.map(({ id }) => id);
-  const [master, pageQualities, contentSummaries, mediaSummaries, prices] =
+  const [master, pageQualities, contentSummaries, mediaSummaries, prices, logistics] =
     await Promise.all([
       ids.length ? masterListSummaries(tx, scope, ids) : new Map(),
       query.includeQuality === "true" && !calculateBeforePaging
@@ -585,6 +606,7 @@ export async function listArticles(
         `
         : [],
       readArticlePagePrices(tx, scope, items, query, today),
+      shipmentArticleLogistics(tx, scope, ids),
     ]);
   const mediaByArticle = new Map(
     mediaSummaries.map(({ id, ...media }) => [id, media]),
@@ -601,6 +623,7 @@ export async function listArticles(
       ...item,
       ...(prices && { prices: prices.rows.get(item.id)! }),
       master: master.get(item.id)!,
+      logistics: logistics.get(item.id)!,
       contentSummary: byArticle.get(item.id)!,
       mediaSummary: mediaByArticle.get(item.id)!,
       attributeQuality: pageQualities.get(item.id) ?? null,

@@ -6588,6 +6588,20 @@ svg.agent-graph {
 .home-card-counts strong {
   color: var(--foreground);
 }
+.home-operation-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.home-operation-counts dt {
+  color: var(--muted-foreground);
+}
+.home-operation-counts dd {
+  margin: 0;
+  font-weight: 600;
+}
 .system-status-lines {
   list-style: none;
   margin: 0;

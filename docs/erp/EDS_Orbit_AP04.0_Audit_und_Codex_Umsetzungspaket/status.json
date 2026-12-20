@@ -1,0 +1,3783 @@
+{
+  "baseline": "3f4c5766a345a72d4f4e4920346fcf3c8c270694",
+  "repository": "eds-labs/eds-orbit",
+  "branch": "main",
+  "audit": "static_complete_120_catalog_rows_runtime_unverified",
+  "repo_changes": false,
+  "tests_executed": false,
+  "tasks": [
+    {
+      "id": "AP04.01",
+      "title": "Lagerstruktur und stabile Positionen",
+      "dependsOn": [],
+      "requirements": [
+        "BST-012",
+        "BST-013",
+        "BST-014",
+        "LAG-001",
+        "LAG-002",
+        "LAG-003",
+        "LAG-004",
+        "LAG-005",
+        "LAG-006",
+        "LAG-007",
+        "LAG-008",
+        "LAG-009",
+        "LAG-010",
+        "LAG-011",
+        "LAG-012",
+        "LAG-014"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.01_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.02",
+      "title": "Bestand, Sperren, Reservieren und Bewegungshistorie",
+      "dependsOn": [
+        "AP04.01"
+      ],
+      "requirements": [
+        "BST-001",
+        "BST-002",
+        "BST-003",
+        "BST-004",
+        "BST-016",
+        "BST-022",
+        "BST-025",
+        "BST-026"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.02_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.03",
+      "title": "Disposition und Reichweite",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.04"
+      ],
+      "requirements": [
+        "BST-005",
+        "BST-007",
+        "BST-008",
+        "BST-009",
+        "BST-010",
+        "BST-011",
+        "BST-015",
+        "BST-024"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.03_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.04",
+      "title": "Wareneingang, Auslagerung und einfache Pickliste",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.06"
+      ],
+      "requirements": [
+        "LAG-015",
+        "LAG-016",
+        "LAG-021"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.04_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.05",
+      "title": "Umlagerung und Korrekturen",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.06"
+      ],
+      "requirements": [
+        "BST-006",
+        "LAG-017",
+        "LAG-018"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.05_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.06",
+      "title": "Charge, Serie, MHD, FIFO/FEFO",
+      "dependsOn": [
+        "AP04.02"
+      ],
+      "requirements": [
+        "BST-018",
+        "BST-019",
+        "BST-020",
+        "LAG-013"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.06_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.07",
+      "title": "Inventur und Bestandsbewertung",
+      "dependsOn": [
+        "AP04.04",
+        "AP04.05",
+        "AP04.06"
+      ],
+      "requirements": [
+        "BST-021",
+        "BST-023",
+        "LAG-019",
+        "LAG-020"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.07_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.08a",
+      "title": "Artikel-Logistik und Versandklassen",
+      "dependsOn": [
+        "AP04.01"
+      ],
+      "requirements": [
+        "LOG-001",
+        "LOG-002",
+        "LOG-003",
+        "LOG-004",
+        "LOG-005",
+        "LOG-006",
+        "LOG-007",
+        "LOG-008",
+        "LOG-009",
+        "LOG-010",
+        "LOG-011",
+        "LOG-012",
+        "LOG-013",
+        "LOG-014",
+        "LOG-016",
+        "STD-012"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08a_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.08b",
+      "title": "Verpackungsstamm und Material",
+      "dependsOn": [
+        "AP04.08a",
+        "AP04.02"
+      ],
+      "requirements": [
+        "VER-001",
+        "VER-002",
+        "VER-003",
+        "VER-004",
+        "VER-005",
+        "VER-006",
+        "VER-007",
+        "VER-008",
+        "VER-009",
+        "VER-010",
+        "VER-011",
+        "LOG-015"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08b_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.08c",
+      "title": "Versanddienstleister, Konten und Versandarten",
+      "dependsOn": [
+        "AP04.08a",
+        "AP04.08b"
+      ],
+      "requirements": [
+        "VSD-001",
+        "VSD-002",
+        "VSD-003",
+        "VSD-004",
+        "VSD-005",
+        "VSD-006",
+        "VSD-007",
+        "VSD-008",
+        "VSD-009",
+        "VSD-010",
+        "VSA-001",
+        "VSA-002",
+        "VSA-003",
+        "VSA-004",
+        "VSA-005",
+        "VSA-007",
+        "VSA-008",
+        "VSA-009",
+        "VSA-010",
+        "VSA-011",
+        "VSA-012",
+        "VSA-016"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08c_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.09",
+      "title": "Versandregeln und Tarifentscheidung",
+      "dependsOn": [
+        "AP04.08c"
+      ],
+      "requirements": [
+        "VSR-001",
+        "VSR-002",
+        "VSR-003",
+        "VSR-004",
+        "VSR-005",
+        "VSR-006",
+        "VSR-007",
+        "VSR-008",
+        "VSR-009",
+        "VSR-011",
+        "VSR-012",
+        "VSR-013"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.09_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.10",
+      "title": "Einfacher Versand, Tracking und Retourenlabel",
+      "dependsOn": [
+        "AP04.04",
+        "AP04.08b",
+        "AP04.09"
+      ],
+      "requirements": [
+        "VSA-006",
+        "VSA-013",
+        "VSA-015"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.10_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.11",
+      "title": "Orbit Studio, ERP-Navigation und E2E-Abnahme",
+      "dependsOn": [
+        "AP04.03",
+        "AP04.05",
+        "AP04.07",
+        "AP04.10"
+      ],
+      "requirements": [],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.11_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.12",
+      "title": "Commerce-Grenze, MCP und finaler Vertrag",
+      "dependsOn": [
+        "AP04.02",
+        "AP04.09",
+        "AP04.10",
+        "AP04.11"
+      ],
+      "requirements": [
+        "BST-017",
+        "VSA-014",
+        "VSR-010"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.12_IMPLEMENTATION.md"
+      ]
+    },
+    {
+      "id": "AP04.F",
+      "title": "Zukunftsgrenze WMS / Pack / Mobile / Print",
+      "dependsOn": [
+        "AP04.01",
+        "AP04.06",
+        "AP04.10"
+      ],
+      "requirements": [
+        "LAG-022",
+        "LAG-023",
+        "LAG-024",
+        "LAG-025",
+        "LAG-026",
+        "LAG-027"
+      ],
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.F_IMPLEMENTATION.md",
+        "../../adr/0032-warehouse-execution-boundary.md"
+      ],
+      "runtimeState": "DEFERRED_ARCHITECTURE_ONLY"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "BST-001",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Physical stock is on hand plus inspection. Reservation and block movements leave the physical total intact.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-002",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Available stock excludes reserved and blocked quantities once and is zero at ineligible locations.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-003",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Native Sales commitments and standalone reservations use the same reserve counter. Only standalone rows can enter the automated expiry workflow.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-004",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Inventory books and releases scoped blocks through the existing ledger, protecting the free-quantity invariant.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-005",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Assigned confirmed Purchasing orders and separately approved replacements contribute their exact open base quantities. Receipts and cancellations reduce the original source balance. Unassigned and undated quantities remain visible.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-006",
+      "owner": "AP04.05",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-007",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned standard warehouse rules store a validated minimum in the article's base unit, distinct from reorder and safety quantities.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-008",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An explicit reorder point triggers a suggested replenishment at equality and below using eligible free stock, qualified inbound and unreserved commitments.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-009",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The maximum is a planning target and warning threshold, with explicit visibility when minimum or multiple rounding would exceed it.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-010",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The warehouse safety quantity reports a projected shortfall through Inventory planning. Holds, availability and publication policies retain their existing semantics.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-011",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-012",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-owned warehouse identity and exact legacy placement. Position IDs and ledger references survive migration.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "BST-013",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse-scoped bins, structured stock filters, and validated binding to an active location.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "BST-014",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse defaults and explicit article defaults with fallback to the active standard warehouse bin.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "BST-015",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-016",
+      "owner": "AP04.02",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "blocked",
+          "frontend": "blocked",
+          "tests": "partial"
+        },
+        "finding": "The physical no-oversell invariant is verified. Sales must approve a configurable backorder policy, including when demand can be accepted without reserving stock.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_PHYSICAL_BOUND_POLICY_BLOCKED"
+      }
+    },
+    {
+      "id": "BST-017",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/inventory-commerce.integration.test.ts"
+      }
+    },
+    {
+      "id": "BST-018",
+      "owner": "AP04.06",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "A project-unique serial is bound to one trace and follows exact Sales allocation, delivery, and origin-linked Inventory inspection. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-019",
+      "owner": "AP04.06",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The project article owns lot identity and per-receipt slices. Native signed movements, set reservation and exact Inventory return reconcile with the stock balance. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-020",
+      "owner": "AP04.06",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A dated lot uses the local project day. Required MHD is validated, expired quantity stays physical, and ineligible units cannot contribute to availability or delivery.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-021",
+      "owner": "AP04.07",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – fachliche Kosten-/Finance-Freigabe BLOCKED",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "missing",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Inventory returns an explicit unvalued state and scoped native receipt evidence availability. Finance/AP03 must approve the method, opening costs, timing, currency/FX and return treatment before a value can be posted or calculated.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_VALUATION_APPROVAL"
+      }
+    },
+    {
+      "id": "BST-022",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-023",
+      "owner": "AP04.07",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-024",
+      "owner": "AP04.03",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "BST-025",
+      "owner": "AP04.02",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "BST-026",
+      "owner": "AP04.02",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
+        "evidence": "AP04.02_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_02_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-001",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Warehouse code is unique in the workspace/project scope. Old position identity is independent from the bin code.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-002",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Editable warehouse name and active status. Stock and reservations prevent deactivation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-003",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A warehouse stores its own address. Historical shipping sender records remain independent.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-004",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project owns the warehouse with workspace isolation and optional site label.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-005",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standard, external, FBA, dropshipping and returns types describe the warehouse master. External stock operations require their owning contract.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-006",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Zones can be saved on a location. AP04.02 applies zone and location eligibility to the operational stock projection.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-007",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Parent references stay in a warehouse and cannot form cycles. An occupied bin cannot be archived.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-008",
+      "owner": "AP04.01",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-unique optional bin barcode. WMS/device scanning remains outside the standard warehouse scope.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-009",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Positive optional volume capacity. AP04.08a supplies trustworthy dimensions for a later load calculation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-010",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Positive optional load weight. AP04.08a supplies authoritative weights for a later utilization calculation.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-011",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-012",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-013",
+      "owner": "AP04.06",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "FIFO orders by recorded receipt and stable ID. FEFO adds the eligible expiry date first. The same rotation governs allocation and manual withdrawal, and no tracking override is issued by these routes.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-014",
+      "owner": "AP04.01",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution.",
+        "evidence": "AP04.01_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_01_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-015",
+      "owner": "AP04.04",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-016",
+      "owner": "AP04.04",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-017",
+      "owner": "AP04.05",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-018",
+      "owner": "AP04.05",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "V"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-019",
+      "owner": "AP04.07",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-020",
+      "owner": "AP04.07",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – rollierende manuelle Zählung; WMS-Automatik deferred",
+      "implementation": {
+        "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced.",
+        "evidence": "AP04.07_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_07_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-021",
+      "owner": "AP04.04",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LAG-022",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future waves group native order-level tasks while retaining reservation ownership, progress revisions, partial completion and auditable cancellation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LAG-023",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future packing attestation binds the assigned station and operator to exact expected and accepted quantities before authorized delivery and parcel preparation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LAG-024",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future task-scoped observations resolve native article and package identifiers and retain accepted, duplicate and rejected outcomes.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LAG-025",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Future packing checks the exact allocated Inventory trace and serial, preserving the distinction between native pick evidence and a station attestation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LAG-026",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Future packaging completion may invoke the approved Logistics intent, with separate carrier reconciliation and authenticated local printing of the exact artifact.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LAG-027",
+      "owner": "AP04.F",
+      "state": "DEFERRED",
+      "static": {
+        "database": "P",
+        "backend": "N",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "ZURÜCKGESTELLT – nur Architektur",
+      "implementation": {
+        "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+        "state": "DEFERRED",
+        "layers": {
+          "database": "partial",
+          "backend": "missing",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Future mobile and scanner work uses the same scoped task interface, bounded provisional observations and explicit reconnect and revision validation.",
+        "evidence": "AP04.F_IMPLEMENTATION.md",
+        "testExecution": "NOT_RUN_ARCHITECTURE_ONLY",
+        "architecture": "../../adr/0032-warehouse-execution-boundary.md"
+      }
+    },
+    {
+      "id": "LOG-001",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact article net grams are distinct from shipping estimates and aggregate over frozen physical base quantities.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-002",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Article and pack-unit shipping grams are editable separately from the recorded actual parcel.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-003",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Length uses bounded positive integer millimeters or null and is available in article and Studio views.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-004",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Width uses the same canonical millimeters throughout Inventory and shipment observations.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-005",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Height is modeled and displayed with width and length.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-006",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Carton and pallet dimensions belong to a canonical packaging unit. The live parcel retains its own captured dimensions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-007",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Volume uses exact cubic millimeters when all three dimensions are known and otherwise returns null.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-008",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Logistics owns stable project-scoped classes. Inventory links an active class by ID and Logistics evaluates it when booking.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-009",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Packaging reuses AP01 unit roles and exact stock conversions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-010",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Packaging uses existing per-unit AP01 identifiers, including GTINs with leading zeroes.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-011",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A managed bulky class blocks manual carrier booking without a trusted capability. Service and rule eligibility belong to AP04.08c and AP04.09.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-012",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Dangerous class blocks independently of the AP01.7b declaration and transport checks. Carrier capability data belongs to AP04.08c.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-013",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual booking retains native country, recall and transport checks. The shipment preview reports class decisions for frozen commercial positions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-014",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "DEFERRED_AP04_10"
+      },
+      "resolution": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-015",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Article and approved unit preferences rank compatible candidates. A different eligible package can be selected and preserved with actual parcel measurements.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "LOG-016",
+      "owner": "AP04.08a",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "STD-012",
+      "owner": "AP04.08a",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "DEFERRED_AP04_08C_09"
+      }
+    },
+    {
+      "id": "VER-001",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A stable project-scoped code identifies packaging independently of the carrier and article master.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-002",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned names and active state govern the catalogue. Archived packaging remains readable in shipment evidence.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-003",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Carton, pallet and envelope types are controlled. An exact native AP01 pallet unit requires pallet packaging for automatic fit.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-004",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Positive inner millimeters cap the usable dimensions. Fit permits rotation of a single measured pack unit.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-005",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Outer millimeters cover the inner box and are validated against the independently measured parcel in the immutable snapshot.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-006",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Package tare is nonnegative grams and remains distinct from actual recorded gross parcel weight.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-007",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The catalogue limits payload. Selection checks measured gross minus tare and also checks known article shipping mass.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-008",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An optional exact decimal cost and currency per packaging unit are snapshotted. Logistics settings permission governs cost visibility.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-009",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "One packaging unit is consumed through native Inventory only on explicit dispatch confirmation. Confirmed physical recovery uses an exact native counter-entry.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-010",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Compatibility checks the current shipment service exactly. Stable carrier and shipping method records are covered by AP04.08c.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VER-011",
+      "owner": "AP04.08b",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Recommendation filters active, compatible, fitting and available packaging for one measured physical unit. An incomplete or unmatched parcel requires manual review.",
+        "evidence": "AP04.08b_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08B_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-001",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Project-scoped named methods are versioned and archiveable. Existing shipment service values are retained.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-002",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The selected provider/account/product and populated parcel sender are retained in a scoped shipment snapshot.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-003",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standard, express and freight support manual handoff. Confirmed Sales pickup has no carrier or tracking and records collection.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-004",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Product service codes are validated against the distinct selected account and filtered in the method picker.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-005",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An exact configured base amount and currency are captured separately from the native actual carrier fee. Tariff evaluation belongs to AP04.09.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-006",
+      "owner": "AP04.10",
+      "state": "PR_READY",
+      "static": {
+        "database": "V",
+        "backend": "V",
+        "frontend": "V",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact actual minor units and currency are captured at manual handoff or fixture settlement. Zero-, two- and three-decimal currencies render using their minor-unit metadata. Replay and later tracking preserve actual charges.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_10_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-007",
+      "owner": "AP04.08c",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "An active native tax class reference is validated and snapshotted. Applying a shipping charge and its tax rate requires the Sales pricing/issue contract.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_SALES_PRICING_TAX_APPLICATION"
+      }
+    },
+    {
+      "id": "VSA-008",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Expected transit days are a retained method estimate. Dispatch and delivery keep their separately observed dates.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-009",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Documented insurance is compatible only with an account declaring insurance and is snapshotted. Actual live policy purchase remains blocked with VSD-005.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-010",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual handoff requires tracking when configured. Pickup rejects carrier tracking data.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-011",
+      "owner": "AP04.08c",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Method intent is retained. Automated mail needs an approved native recipient opt-in, a shipment template and a sending policy for the real handoff event.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_MAIL_CONSENT_TEMPLATE"
+      }
+    },
+    {
+      "id": "VSA-012",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Approved manual methods can stage and securely download project-scoped PDF labels. Printing formats remain deferred.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSA-013",
+      "owner": "AP04.10",
+      "state": "BLOCKED",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_ADAPTER_AUTOMATION"
+      }
+    },
+    {
+      "id": "VSA-014",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      }
+    },
+    {
+      "id": "VSA-015",
+      "owner": "AP04.10",
+      "state": "BLOCKED",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – manuell/Fixture; Live-Carrier BLOCKED",
+      "implementation": {
+        "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval.",
+        "evidence": "AP04.10_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_RETURN_ADAPTER"
+      }
+    },
+    {
+      "id": "VSA-016",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A compatible method default ranks first in the existing fit and stock checks. The user can choose another eligible package and retain actual parcel measurements.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-001",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A stable project-scoped carrier code preserves the recorded display identity when the catalogue changes.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-002",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Tenant-owned image files are served through authorized Logistics routes and fall back to the carrier name.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-003",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Customer numbers and contract references belong to distinct versioned account records and are withheld from shipment operators.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-004",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Approved commercial references stay in account settings. The shipment records only the applicable configured method and rate facts.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-005",
+      "owner": "AP04.08c",
+      "state": "BLOCKED",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Adaptervertrag/Manual; Live-Carrier gesondert BLOCKED",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The scoped Connection reference and environment checks are implemented. An approved real carrier and verified provider idempotency are still required.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_LIVE_PROVIDER_APPROVAL"
+      }
+    },
+    {
+      "id": "VSD-006",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umgebungskonzept; Live-Freigabe BLOCKED",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual, test and live account settings are explicit. Synthetic adapter traffic is test-only. Live execution remains blocked through VSD-005.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-007",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An exact configured HTTPS tracking host and a single escaped number placeholder are required. No account data is interpolated.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-008",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "P",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Methods bind to the selected account's allowed product codes and declared capabilities.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-009",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Each selected method snapshots its own approved account ID and version. Two same-carrier accounts resolve independently.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSD-010",
+      "owner": "AP04.08c",
+      "state": "PR_READY",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned sender profiles are selectable by method and captured in the actual native parcel.",
+        "evidence": "AP04.08c_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08C_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-001",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A scoped country or zone can match the retained outbound destination. The winning snapshot records the applicable zone revision.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-002",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact gram bounds use measured parcel weight or the larger integer-rounded dimensional weight with an explicitly configured divisor.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-003",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Rules use net or gross from the one immutable Sales source, with an explicit currency. Unknown or mixed order sources have no fabricated value.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-004",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Free shipping uses one winning rule with an explicit net or gross threshold and currency. No second surcharge or FX conversion is applied.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-005",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact and prefix matching are country-specific and preserve leading zeros. Invalid or missing postal context cannot silently match a rule.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-006",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A requested native customer group needs the scoped commercial identity and enabled CRM access. The accepted decision retains the group.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-007",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standard classes are evaluated over all resolved articles; allow lists cover every assigned class while exclusions match any. The native special-carrier guard remains authoritative.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-008",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Rules compare measured parcel axes or cubic millimeters and can adopt their explicit dimensional divisor. Unknown physical measures are never treated as zero.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-009",
+      "owner": "AP04.09",
+      "state": "BLOCKED",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Native country/recall/transport vetos and unknown controlled declaration state block eligibility. Positive special-carrier coverage requires the approved provider capability from VSD-005.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "BLOCKED_APPROVED_SPECIAL_CARRIER_CAPABILITY"
+      }
+    },
+    {
+      "id": "VSR-010",
+      "owner": "AP04.12",
+      "state": "BLOCKED_AP06",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "implementation": {
+        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+        "state": "BLOCKED_AP06",
+        "layers": {
+          "database": "missing",
+          "backend": "missing",
+          "frontend": "missing",
+          "tests": "missing"
+        },
+        "finding": "Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
+        "evidence": "AP04.12_IMPLEMENTATION.md",
+        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
+        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      }
+    },
+    {
+      "id": "VSR-011",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Quantity thresholds use exact committed physical base units including frozen set components. Mixed units do not receive a synthetic total.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-012",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Eligible priced methods can be recommended only when a unique cheapest quote exists in a comparable currency. Conflicts and missing context are shown independently of price.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    },
+    {
+      "id": "VSR-013",
+      "owner": "AP04.09",
+      "state": "PR_READY",
+      "static": {
+        "database": "N",
+        "backend": "N",
+        "frontend": "N",
+        "tests": "N"
+      },
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Rule revisions use half-open UTC validity and explicit priorities. Equal-priority matches block. Accepted pricing, safety and revision evidence are immutable.",
+        "evidence": "AP04.09_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_09_IMPLEMENTED_SCOPE"
+      }
+    }
+  ],
+  "mainRecheck": {
+    "commit": "88bf18374515e0c4ad9ce48ccc84c6019d9d6826",
+    "catalogCount": 621,
+    "ap04IdsAndTitlesCompared": 120,
+    "catalogDifferences": [],
+    "evidence": "AP04.01_IMPLEMENTATION.md#main-recheck"
+  },
+  "implementation": {
+    "task": "AP04.01",
+    "branch": "codex/orbit-ap04-01",
+    "commit": "900f7f1dfd648fa3a5768ad6a8eda538a83bf0da",
+    "evidence": "AP04.01_IMPLEMENTATION.md",
+    "verification": {
+      "migrationRehearsal": "PASS",
+      "databaseRoleMatrix": "PASS",
+      "focusedInventoryApi": "PASS",
+      "accessAndStudio": "PASS",
+      "warehouseBrowser": "PASS",
+      "focusedOwnerRegressions": "FAIL_PREEXISTING_MAIN",
+      "lint": "PASS",
+      "typecheck": "PASS",
+      "build": "PASS",
+      "framework": "PASS",
+      "erpCatalog": "PASS",
+      "ap04Package": "PASS",
+      "fullVitest": "STOPPED_AFTER_REPRODUCING_KNOWN_MAIN_FAILURES",
+      "warehouseProductionBrowser": "PASS",
+      "fullGitHubActions": "PENDING",
+      "mainGitHubActions": "https://github.com/eds-labs/eds-orbit/actions/runs/50618111514"
+    },
+    "pullRequest": "https://github.com/eds-labs/eds-orbit/pull/211"
+  },
+  "implementations": {
+    "AP04.02": {
+      "branch": "codex/orbit-ap04-02",
+      "base": "8a635b6945b3eae05059d10a4ea88ede86d1fb58",
+      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.02_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-016"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "rls": "PASS_35",
+        "api": "PASS_14",
+        "accessMatrix": "PASS_7",
+        "workerExpiry": "PASS",
+        "salesPurchasingLogistics": "PASS_77_FAIL_3_PREEXISTING",
+        "salesReadProjections": "PASS_15",
+        "studio": "PASS_15",
+        "productionBrowser": "PASS_2",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.06": {
+      "branch": "codex/orbit-ap04-06",
+      "base": "df0696e6",
+      "commit": "7c582917489e8920c50808158022d0d582014f14",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.06_IMPLEMENTATION.md",
+      "verification": {
+        "upgrade": "PASS",
+        "rls": "PASS_35",
+        "accessMatrix": "PASS_7",
+        "ownerSuitesIncludingInventory": "PASS_68",
+        "fifoAndExpiryBoundary": "PASS",
+        "studio": "PASS_15",
+        "productionBrowser": "PASS_3",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS"
+      }
+    },
+    "AP04.04": {
+      "branch": "codex/orbit-ap04-04",
+      "base": "fe6d97a28406782a4db630e125e681d735216293",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.04_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "LAG-015"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_35",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "manualInventory": "PASS_18",
+        "salesPick": "PASS_3",
+        "ownerRegression": "PASS_66",
+        "studio": "PASS_54",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_3",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.05": {
+      "branch": "codex/orbit-ap04-05",
+      "base": "aa5a718eabc47251abdab4b1e40b278726db9c49",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.05_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_36",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "inventoryHttp": "PASS_21",
+        "ownerRegression": "PASS_86_SKIP_1_BENCHMARK",
+        "studio": "PASS_6",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_4",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.03": {
+      "branch": "codex/orbit-ap04-03",
+      "base": "1919946b86cf27caafcc13c6f876ca351c0644ec",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_37",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "planningInventory": "PASS_26",
+        "ownerRegression": "PASS_86",
+        "finalOwnerRerun": "PASS_48",
+        "finalSalesReturnsRerun": "PASS_17",
+        "studio": "PASS_9",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_5",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.07": {
+      "branch": "codex/orbit-ap04-07",
+      "base": "c7fd48a03a889ca23f2e068c9782d9bc8944ef24",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "f482b5f3e9706cd273abac35b7c813d87350576c",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.07_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-021"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_38",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "inventoryHttp": "PASS_24",
+        "ownerAndStudioRegression": "PASS_96",
+        "studio": "PASS_6",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_6",
+        "valuationReadiness": "PASS",
+        "numericValuation": "BLOCKED_VALUATION_APPROVAL",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.08a": {
+      "branch": "codex/orbit-ap04-08a",
+      "base": "3aba4e7e7e261cbab57c0a9c3567eae20a6e4285",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "LOG-014",
+        "STD-012"
+      ],
+      "verification": {
+        "postgresInventory": "PASS_26",
+        "postgresSalesLogisticsSafetyPurchasing": "PASS_58",
+        "postgresLogisticsRls": "PASS_42",
+        "studioPickAndModules": "PASS_38",
+        "studioRegistryUnits": "PASS_20",
+        "authenticatedAccessMatrix": "PASS_7_WITH_7_ADDITIONS",
+        "productionChromium": "PASS_3_FOCUSED_AND_7_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "splitAndCapacity": "DEFERRED_AP04_10",
+        "carrierMethodEligibility": "DEFERRED_AP04_08C_09"
+      }
+    },
+    "AP04.08b": {
+      "branch": "codex/orbit-ap04-08b",
+      "base": "49656c4083c95aeca23457a03871cf88676947b7",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "9af702960bdacfb40863a2417c6687059473ab74",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08b_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "postgresPackaging": "PASS_5",
+        "postgresRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_9_ADDITIONS",
+        "nativeInventorySalesLogisticsPurchasing": "PASS_98_ONE_OPTIONAL_BENCHMARK_SKIPPED",
+        "studioRegistryUnits": "PASS_20",
+        "productionChromium": "PASS_2_FOCUSED_AND_3_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "fullLocalVitest": "STOPPED_AFTER_3_CONFIRMED_BASELINE_SALES_FAILURES"
+      }
+    },
+    "AP04.08c": {
+      "branch": "codex/orbit-ap04-08c",
+      "base": "3d57c0f9da69481ef5253f18b3f1f883eb20c12e",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "316ff362c94f6de83265ce217522ad643f1e2f03",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08c_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "VSD-005",
+        "VSA-007",
+        "VSA-011"
+      ],
+      "verification": {
+        "focusedMasterAndManaged": "PASS_7",
+        "postgresNativeRegressions": "PASS_67",
+        "realRoleRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_19_ADDITIONS",
+        "productionChromium": "PASS_1_FOCUSED_AND_5_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "approvedLiveCarrier": "BLOCKED",
+        "shippingTaxApplication": "BLOCKED",
+        "consentedShipmentMail": "BLOCKED"
+      }
+    },
+    "AP04.09": {
+      "branch": "codex/orbit-ap04-09",
+      "base": "21157a77b09a9276889fda0f070b581a8fa10396",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "ad73a7d911adcf6db8c64f7f3ad283c66ebeadb4",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.09_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "VSR-009"
+      ],
+      "verification": {
+        "evaluatorAndAdmin": "PASS_8",
+        "managedShipmentAndTariffs": "PASS_5",
+        "nativePostgresRegressions": "PASS_67",
+        "realRoleRls": "PASS_38",
+        "studioRegistry": "PASS_29",
+        "authenticatedAccessMatrix": "PASS_7_WITH_8_ADDITIONS",
+        "productionChromium": "PASS_1_FOCUSED_AND_6_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "approvedSpecialCarrierCapability": "BLOCKED_VSD_005"
+      }
+    },
+    "AP04.10": {
+      "branch": "codex/orbit-ap04-10",
+      "base": "550919e93e059ae545ad147eac938b6486cd922c",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "80941bc4e43534573d68b61018fe4d8993fddb18",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.10_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "VSA-013",
+        "VSA-015"
+      ],
+      "resolvedDependencies": [
+        "LOG-014"
+      ],
+      "verification": {
+        "postgresFocusedAndNativeRegression": "PASS_55",
+        "realRoleRls": "PASS_38",
+        "webAndStudio": "PASS_34",
+        "authenticatedAccessMatrix": "PASS_7_WITH_4_ADDITIONS",
+        "productionChromium": "PASS_1_FOCUSED_AND_7_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "outboundLiveAutomaticLabel": "BLOCKED_VSD_005",
+        "liveReturnLabel": "BLOCKED_VSD_005",
+        "separateShippingEnforced": "LOG_014_RESOLVED"
+      }
+    },
+    "AP04.11": {
+      "branch": "codex/orbit-ap04-11",
+      "base": "5846911fc3cf697bb2d6a43f2e997fd936e2d256",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "70caed1b64c35af2eee22d7a619f2c18b7b0089d",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.11_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "nativeWarehouseLifecycle": "PASS",
+        "logisticsWarehouseAndStudioPostgres": "PASS_27",
+        "carrierCostVisibilityRerun": "PASS_14",
+        "profilesTablesAndArticleViews": "PASS_36",
+        "studioWebAndNavigation": "PASS_313",
+        "realRoleRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_2_ADDITIONS",
+        "productionChromium": "PASS_3_FOCUSED_AND_9_PREDECESSORS",
+        "predecessorMigrationAgainstMain": "PASS_NO_NEW_MIGRATION",
+        "prismaLocalAndMain": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "lintTypecheckProductionBuild": "PASS",
+        "frameworkAndCatalog": "PASS"
+      }
+    },
+    "AP04.12": {
+      "branch": "codex/orbit-ap04-12",
+      "base": "1c40c66966cdc70f720663d95e9c7f7713c5799c",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.12_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "BST-017",
+        "VSA-014",
+        "VSR-010"
+      ],
+      "verification": {
+        "nativePostgresMcpAndConformance": "PASS_63",
+        "authorizationMatrixAndRealRoleRls": "PASS_45_WITH_2_ADDITIONS",
+        "connectAndApprovalUnit": "PASS_49",
+        "productionChromium": "PASS_1_FOCUSED_AND_3_AP04_11",
+        "mainMigrationRehearsal": "PASS_NO_NEW_MIGRATION",
+        "compose": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "commerceChannelIntegration": "BLOCKED_AP06",
+        "authenticatedAccessMatrixReplay": "PASS_7",
+        "lintTypecheckProductionBuild": "PASS",
+        "frameworkAndCatalog": "PASS"
+      }
+    },
+    "AP04.F": {
+      "branch": "codex/orbit-ap04-f",
+      "base": "359d2bf88089f583c870c4cfe3b15883ebd34078",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "ce8fdcbe3442116dcb55313db509e433b55fe802",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.F_IMPLEMENTATION.md",
+      "architecture": "../../adr/0032-warehouse-execution-boundary.md",
+      "deferredRequirements": [
+        "LAG-022",
+        "LAG-023",
+        "LAG-024",
+        "LAG-025",
+        "LAG-026",
+        "LAG-027"
+      ],
+      "verification": {
+        "adr": "PROPOSED_SOURCE_REVIEWED",
+        "ownerContracts": "STATIC_SOURCE_REVIEW",
+        "runtimeBrowserDatabaseHardware": "NOT_RUN_ARCHITECTURE_ONLY",
+        "frameworkAndCatalog": "PASS",
+        "localMainMergeTree": "CLEAN"
+      }
+    }
+  }
+}

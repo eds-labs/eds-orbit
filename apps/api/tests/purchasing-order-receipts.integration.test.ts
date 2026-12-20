@@ -1,4 +1,4 @@
-import { readSelectedPurchaseCosts } from "../src/modules/purchasing/contract.ts";
+import { readInventoryPlanningInbound, readSelectedPurchaseCosts } from "../src/modules/purchasing/contract.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   afterAll,
@@ -1374,6 +1374,115 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect((await stock([position.id])).positions).toMatchObject([
         { onHand: 5 },
       ]);
+    });
+
+    it("requires the warehouse Purchasing owner to close untracked intake commitments before activating tracking", async () => {
+      const committedArticle = await createArticle("AP04-TRACE-OPEN-PO");
+      const committedDraft = await makeDraft("Synthetic open PO supplier", [
+        { article: committedArticle, quantity: "1" },
+      ]);
+      const committed = await issue(committedDraft.id);
+      const configureTracking = (article: Article) =>
+        request("PATCH", `${articlePath(article.id)}/tracking`, {
+          mode: "lot", rotation: "fifo", expiryRequired: false, version: article.version,
+        });
+      await failure(configureTracking(committedArticle), 409, "TRACKING_PURCHASE_COMMITMENT_OPEN");
+      expect((await read(committed)).lines[0]?.remainingBaseQuantity).toBe(1);
+
+      const trackedArticle = await createArticle("AP04-TRACE-FUTURE-PO");
+      await success(configureTracking(trackedArticle));
+      const trackedDraft = await makeDraft("Synthetic blocked trace supplier", [
+        { article: trackedArticle, quantity: "1" },
+      ]);
+      await failure(request("POST", `${drafts}/${trackedDraft.id}/issue`, issueBody()),
+        409, "TRACKED_PURCHASE_RECEIPT_UNSUPPORTED");
+    });
+
+    it("credits only assigned native inbound and keeps authorized replacements separate", async () => {
+      const article = await createArticle("AP04-PLANNING-INBOUND");
+      const readiness = `${articlePath(article.id)}/valuation-readiness`;
+      const unvalued = {
+        status: "unvalued", value: null, method: null, currency: null,
+        reason: "valuation_policy_approval_required", fxEvidence: "not_evaluated",
+      };
+      expect(await success(request("GET", readiness))).toEqual({
+        ...unvalued, receiptCostEvidence: "missing",
+      });
+      await failure(request("GET", readiness, undefined, "viewer"), 403, "FORBIDDEN");
+      await failure(request("GET", readiness, undefined, "owner", sibling), 404, "NOT_FOUND");
+      const position = article.positions[0]!.id;
+      const owner = { workspaceId, projectId: project, userId: accounts.get("owner")!.id, role: "owner" as const };
+      const warehouseId = await scoped(workspaceId, project, async (tx) => {
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: position } });
+        const bin = await tx.inventoryStockLocation.findUniqueOrThrow({ where: { id: stock.stockLocationId! } });
+        return bin.warehouseId;
+      });
+      const inbound = () => scoped(workspaceId, project, (tx) =>
+        readInventoryPlanningInbound(tx, owner, { articleId: article.id, warehouseId }),
+      );
+      const unassigned = await makeDraft("Unassigned inbound supplier", [{ article, quantity: "3" }]);
+      await issue(unassigned.id);
+      expect(await inbound()).toEqual({ normal: 0, replacement: 0, undated: 0, unassigned: 3 });
+
+      const draft = await makeDraft("Assigned inbound supplier", [{ article, quantity: "10" }]);
+      const order = await issue(draft.id, { ...issueBody(), planningWarehouseId: warehouseId });
+      expect(order.planningWarehouseId).toBe(warehouseId);
+      expect(await inbound()).toEqual({ normal: 10, replacement: 0, undated: 10, unassigned: 3 });
+
+      const wrongWarehouse = randomUUID();
+      const wrongLocation = randomUUID();
+      await success(request("POST", "/inventory/warehouses", { id: wrongWarehouse, code: "PLAN-ALT", name: "Separate destination" }));
+      await success(request("POST", `/inventory/warehouses/${wrongWarehouse}/locations`, {
+        id: wrongLocation, code: "BIN-ALT", name: "Separate bin", zone: "storage",
+      }));
+      const extra = await success<Article & { positions: Array<{ id: string; locationId: string }> }>(
+        request("POST", `${articlePath(article.id)}/positions`, { locationId: wrongLocation }),
+      );
+      const wrongPosition = extra.positions.find((value) => "locationId" in value && value.locationId === wrongLocation)!.id;
+      const destinations = await success<{ items: { id: string }[] }>(
+        request("GET", `${orderPath(order)}/lines/${order.lines[0]!.id}/positions`),
+      );
+      expect(destinations.items.map(({ id }) => id)).toEqual([position]);
+      await failure(request("POST", receipts(order), {
+        requestId: randomUUID(), lines: [receiptLine(order.lines[0]!, wrongPosition, "4")],
+      }), 409, "PURCHASING_RECEIPT_WAREHOUSE_MISMATCH");
+      const received = await success<Receipt>(request("POST", receipts(order), {
+        requestId: randomUUID(), lines: [receiptLine(order.lines[0]!, position, "4")],
+      }));
+      expect(await inbound()).toEqual({ normal: 6, replacement: 0, undated: 6, unassigned: 3 });
+      expect(await success(request("GET", readiness))).toEqual({
+        ...unvalued, receiptCostEvidence: "available",
+      });
+      const purchasingRole = { projectId: project, userId: accounts.get("editor")!.id, moduleId: "purchasing" };
+      await authDb.projectMemberModuleRole.upsert({
+        where: { projectId_userId_moduleId: purchasingRole },
+        update: { role: "viewer" },
+        create: { ...purchasingRole, workspaceId, role: "viewer" },
+      });
+      try {
+        expect(await success(request("GET", readiness, undefined, "editor"))).toEqual({
+          ...unvalued, receiptCostEvidence: "unavailable",
+        });
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({ where: purchasingRole });
+      }
+      await success(request("POST", cancel(order), { requestId: randomUUID(), reason: "Cancel the remaining six" }));
+      expect(await inbound()).toEqual({ normal: 0, replacement: 0, undated: 0, unassigned: 3 });
+
+      const returned = await success<SupplierReturn>(request("POST", `${orderPath(order)}/returns`, {
+        requestId: randomUUID(), reason: "Return two of the genuinely received items",
+        destinationCountry: "DE",
+        lines: [{ sourceReceiptLineId: received.lines[0]!.id, quantity: "2" }],
+      }));
+      const replacements = `${orderPath(order)}/replacements`;
+      const replacement = await success<PurchaseReplacement>(request("POST", replacements, {
+        requestId: randomUUID(), returnLineId: returned.lines[0]!.id, quantity: "2",
+      }));
+      expect(await inbound()).toEqual({ normal: 0, replacement: 2, undated: 2, unassigned: 3 });
+      await success(request("POST", `${replacements}/${replacement.id}/receipts`, {
+        requestId: randomUUID(), stockPositionId: position, quantity: "1",
+      }));
+      expect(await inbound()).toEqual({ normal: 0, replacement: 1, undated: 1, unassigned: 3 });
     });
 
     it("locks commercial facts and books two exact partial deliveries once", async () => {

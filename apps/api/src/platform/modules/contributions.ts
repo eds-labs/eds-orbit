@@ -176,6 +176,22 @@ export type ModuleContributions = {
     articleId: string | null;
     set: { versionId: string; version: number; componentIds: string[] } | null;
   }>;
+  /** Checks for an open Purchasing commitment before Inventory enables tracking. */
+  hasOpenStockPurchaseCommitment?: (tx: DbTx, scope: Scope, articleId: string) => Promise<boolean>;
+  /** Owner-limited facts for the Inventory planning workspace. */
+  validateShippingClass?: (tx: DbTx, scope: Scope, classId: string) => Promise<void>;
+  inventoryPlanningPurchasing?: {
+    inbound(tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string }):
+      Promise<{ normal: number; replacement: number; undated: number; unassigned: number } | null>;
+    draftPending(tx: DbTx, scope: Scope, draftId: string): Promise<boolean | null>;
+  };
+  inventoryPlanningSales?: (
+    tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string; from: Date; until: Date },
+  ) => Promise<{ unreserved: number; sold: number; returned: number } | null>;
+  /** Availability of a scoped native cost input. Contains no prices or valuation. */
+  inventoryValuationReceiptEvidence?: (
+    tx: DbTx, scope: Scope, articleId: string,
+  ) => Promise<"available" | "missing" | "unavailable">;
   /** Resolves a Purchasing-owned receipt line for the Inventory stock writer. */
   purchaseReceiptOrigin?: (
     tx: DbTx,
@@ -1700,6 +1716,22 @@ export function registeredOrderProductReference(owner: string) {
   return current().byModule.get(owner)?.orderProductReference;
 }
 
+export function registeredOpenStockPurchaseCommitment() {
+  return current().byModule.get("purchasing")?.hasOpenStockPurchaseCommitment;
+}
+
+export function registeredInventoryPlanningPurchasing() {
+  return current().byModule.get("purchasing")?.inventoryPlanningPurchasing;
+}
+
+export function registeredInventoryPlanningSales() {
+  return current().byModule.get("sales")?.inventoryPlanningSales;
+}
+
+export function registeredInventoryValuationReceiptEvidence() {
+  return current().byModule.get("purchasing")?.inventoryValuationReceiptEvidence;
+}
+
 export function registeredPurchaseReceiptOrigin() {
   return current().byModule.get("purchasing")?.purchaseReceiptOrigin;
 }
@@ -1760,4 +1792,8 @@ export function registeredAnalyticsHistorySource(
   if (matches.length > 1)
     throw new Error("Duplicate analytics history source contribution");
   return matches[0];
+}
+
+export function registeredValidateShippingClass() {
+  return current().byModule.get("logistics")?.validateShippingClass;
 }

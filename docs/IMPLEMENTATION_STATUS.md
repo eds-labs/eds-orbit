@@ -70,6 +70,133 @@ tests and three Chromium scenarios. The browser exercised revision history,
 a previously pinned profile, a new organization template snapshot and the
 private form rebase. Lint, typecheck, build and ERP catalog validation passed.
 
+## ERP AP04.01 warehouse structure and stable positions (local)
+
+Inventory now has project-owned warehouses and bins. Stock positions keep
+their existing identities, quantities, original location values and linked
+movements. The ERP warehouse workspace exposes scoped defaults, preferences,
+structured filters, and Studio tables and details. See the [AP04.01
+implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md).
+
+## ERP AP04.02 stock holds and movement history (local)
+
+Inventory uses the existing position balance and ledger for generic blocks,
+standalone reservations and gated availability. The Inventory worker expires
+due standalone holds without releasing Sales commitments. ERP articles show
+physical, inspection, reserved, blocked and local publishable stock, with
+paged history and authorized hold actions. See the [AP04.02 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md).
+
+## ERP AP04.06 lot, serial, expiry and rotation tracking (local)
+
+Inventory supports article-level trace policy, reconciled trace balances
+and exact origin-linked inspection returns. Sales reserves and fulfils
+specific units for stock articles and frozen set components. The stock
+workspace and Studio show expiry and trace history. The [AP04.06 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md)
+records the local tests, legacy-stock activation gate and AP02/AP08 limits.
+
+## ERP AP04.04 manual stock movements and pick lists (local)
+
+Inventory confirms standalone receipts and withdrawals with expected and
+actual quantities, discrepancies and position and tracking evidence.
+Sales previews, prints and confirms picks for full and partial deliveries.
+Orbit Studio exposes the workflow in the native article and order views.
+Purchasing receipts and Sales delivery retain authoritative posting.
+[AP04.04 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
+
+## ERP AP04.05 transfers and corrections (local)
+
+Inventory moves stock directly between positions or through explicit project
+transit and partial receipt. Positions retain their native journal, and
+article project totals include the outstanding transit. Orbit Studio offers
+the workflow and preview-based corrections. Existing holds, reservations
+and lot/serial integrity are enforced throughout.
+[AP04.05 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
+
+## ERP AP04.03 replenishment and coverage (local)
+
+Inventory applies versioned article and warehouse policy to eligible free
+stock, qualified Purchasing inbound and unreserved Sales demand. Orbit Studio
+offers the policy, proposal and coverage view. Purchasing explicitly adopts a
+current proposal into its native draft.
+[AP04.03 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
+
+## ERP AP04.07 stock counts and valuation readiness (local)
+
+Inventory and Orbit Studio support scheduled and manual cycle counts with
+scoped positions, blind entry, reassignment, recount and immutable close.
+Approved stock differences link to native Inventory correction movements.
+Stock value remains unvalued pending the Finance/AP03 method and currency
+contract.
+[AP04.07 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
+
+## ERP AP04.08a article logistics and shipping classes (local)
+
+Inventory models product and packaging measurements, shipping estimates
+and variant overrides based on existing AP01 units and identifiers.
+Logistics manages scoped shipping classes and checks frozen order
+positions before carrier booking. Carrier capabilities, method rules
+and operational parcel splitting remain in AP04.08c, AP04.09 and AP04.10.
+[AP04.08a acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
+
+## ERP AP04.08b packaging master and material (local)
+
+Logistics owns reusable package definitions, article/unit preferences and
+an immutable package snapshot on each selected shipment. The operator
+confirms any material consumption through the native Inventory ledger
+and confirms physical recovery before a counter-entry. Existing
+shipment service codes are checked for compatibility.
+[AP04.08b acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
+
+## ERP AP04.08c shipping providers, accounts and methods (local)
+
+Logistics governs carrier, account, sender and method records. Native
+shipments retain the selected method and can confirm manual dispatch
+or collection within the existing parcel and tracking model. Tracking
+hosts are explicitly configured. Real carrier enablement, Sales tax
+application and opted-in shipping mail have separate prerequisites.
+[AP04.08c acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
+
+## ERP AP04.09 shipping rules and tariff decision (local)
+
+Logistics owns scoped zones and append-only rule revisions. A preview
+uses the actual parcel and exact committed Sales source. It evaluates
+native safety before pricing and retains the accepted decision on the
+managed shipment. Sales order pricing stays with its native owner.
+[AP04.09 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
+
+## ERP AP04.10 shipments, tracking and return labels (local)
+
+Native parcel lines show actual delivered, assigned and remaining
+quantities. Separately shipped items require dedicated parcels.
+Manual handoff captures exact actual shipping fees and authorized
+tracking updates. Origin-bound partial returns support protected
+manual PDF labels. Inventory receipts and inspection remain separate.
+[AP04.10 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
+
+## ERP AP04.11 warehouse and shipping workspaces (local)
+
+ERP has direct links to native stock, purchasing receipt, pick, transfer,
+count and shipping configuration workspaces. Orbit Studio provides scoped
+operating counts with native drilldown. The integrated acceptance reconciles
+the standard warehouse lifecycle across Purchasing, Inventory, Sales and
+Logistics. Actual shipping fees follow the existing Logistics settings role.
+[AP04.11 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
+
+## ERP AP04.12 local Commerce boundary and MCP contracts
+
+Inventory and Logistics expose scoped, versioned availability and
+eligibility snapshots. Explicitly consented MCP tools read stock, ledger,
+planning and shipment facts. A project owner approves an exact stock-block
+proposal through the existing decisions inbox.
+[AP04.12 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
+
+## ERP AP04.F warehouse execution and device architecture
+
+ADR 0032 defines the proposed WMS, pack station, mobile and print boundaries
+over the native Inventory, Sales and Logistics owner contracts. The six
+runtime requirements remain deferred.
+[AP04.F source recheck and architecture status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

@@ -48,12 +48,14 @@ export {
 } from "./purchasing-references.ts";
 export { purchasingImportArticles } from "./purchasing-import-references.ts";
 export {
+  assertNativePurchaseTrackingSupport,
   assertPurchaseReceiptAuthority,
   assertPurchasingStockArticle,
   listPurchaseStockPositions,
   postCommittedPurchaseReceipt,
   purchaseStockQuantity,
 } from "./purchase-receipts.ts";
+export { assertPurchasingPlanningWarehouse, assertPurchasingPlanningReceiptPosition } from "./purchasing-planning-warehouse.ts";
 export {
   assertSupplierReturnAuthority,
   postCommittedSupplierReturn,
@@ -66,7 +68,27 @@ export {
   postCustomerReturnInspectionReceipt,
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
+export { shipmentArticleLogistics, shipmentPackagingContents } from "./article-logistics.ts";
+export { shipmentTariffHazard } from "./regulatory-technical.ts";
+export { shippingTaxClassExists } from "./tax-class-rates.ts";
+export {
+  availablePackagingPositions,
+  consumePackagingMaterial,
+  returnPackagingMaterial,
+  validatePackagingMaterial,
+  validatePackagingPreferenceUnit,
+} from "./packaging-material.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
+export {
+  adoptReplenishmentToDraft,
+  readAcceptedReplenishmentDraft,
+  readOpenReplenishmentForPurchasing,
+} from "./planning.ts";
+export {
+  assertSalesPickStockAccess,
+  readSalesPickStock,
+  salesPickStockProgress,
+} from "./sales-pick-stock.ts";
 
 export {
   saleArticleReferences,

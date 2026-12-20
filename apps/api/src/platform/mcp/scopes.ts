@@ -22,6 +22,12 @@ export const SALES_PRICING_READ_SCOPE = "orbit:sales.pricing.read";
 export const SALES_PRICING_PROPOSE_SCOPE = "orbit:sales.pricing.propose";
 /** Authorized supplier price comparisons. */
 export const PURCHASING_PRICES_READ_SCOPE = "orbit:purchasing.prices.read";
+/** Inventory stock availability, movements and replenishment summaries. */
+export const INVENTORY_READ_SCOPE = "orbit:inventory.read";
+/** Proposing an exact stock block for an Orbit owner to approve. */
+export const INVENTORY_PROPOSE_SCOPE = "orbit:inventory.propose";
+/** Local Logistics shipment and eligibility facts. */
+export const LOGISTICS_READ_SCOPE = "orbit:logistics.read";
 /** Project management: initiatives, milestones and tasks (ADR 0016). */
 export const WORK_SCOPE = "orbit:work";
 /** Asking the AI project manager for paid plans and reports (ADR 0017). */
@@ -54,6 +60,8 @@ export const MODULE_CONTENT_SCOPES: Readonly<Record<string, string>> = {
   support: SUPPORT_SCOPE,
   finance: FINANCE_READ_SCOPE,
   sales: SALES_READ_SCOPE,
+  inventory: INVENTORY_READ_SCOPE,
+  logistics: LOGISTICS_READ_SCOPE,
   work: WORK_SCOPE,
   issues: ISSUES_SCOPE,
   social: SOCIAL_SCOPE,

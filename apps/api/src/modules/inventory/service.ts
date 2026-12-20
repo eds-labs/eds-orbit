@@ -1,3 +1,12 @@
+import { readTrackingPolicy, trackingMovementPrefix } from "./tracking-policy.ts";
+import { applyTrackedSalesMovement } from "./tracking-sales.ts";
+import { stockHoldKeyPrefix } from "./stock-holds.ts";
+import {
+  MAX_STOCK_QUANTITY,
+  readStockLocations,
+  readTrackingAvailability,
+  withStockAvailability,
+} from "./stock-balances.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -9,6 +18,10 @@ import {
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { requireModule } from "./gate.ts";
+import {
+  requireLocation,
+  validateLegacyLocation,
+} from "./stock-location-preferences.ts";
 import { requireFreeSku } from "./identifiers.ts";
 import { inventoryCode } from "./identity-schemas.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
@@ -23,9 +36,9 @@ import {
 const fail = (code: string): never => {
   throw new DomainError(code, 409);
 };
-const legacyStock = { articleId: true } as const;
+const legacyStock = { articleId: true, stockLocationId: true, blocked: true } as const;
 const reservationReceiptKeyPrefix = "reserve-target:";
-const omitReceipt = { reservationReceipt: true } as const;
+export const nativeStockMovementOmit = { reservationReceipt: true, blockedDelta: true, stockHoldId: true } as const;
 const scopeWhere = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
   projectId,
@@ -41,7 +54,7 @@ const found = <T>(v: T | null): T => {
   if (!v) throw new DomainError("NOT_FOUND", 404);
   return v;
 };
-async function inventoryActor(tx: DbTx, s: Scope) {
+export async function inventoryActor(tx: DbTx, s: Scope) {
   await requireModule(tx, s);
   const actor = await actorScope(s.workspaceId, s.projectId, s.userId);
   if (!actor) throw new DomainError("NOT_FOUND", 404);
@@ -76,19 +89,24 @@ export async function reservationStockPositions(
           sku: true,
           location: true,
           unit: true,
+          stockLocationId: true,
           onHand: true,
           reserved: true,
+          blocked: true,
           version: true,
         },
       })
     : [];
   if (positions.length !== ids.length) fail("RESERVATION_POSITION_UNAVAILABLE");
+  const [locations, traced] = await Promise.all([
+    readStockLocations(tx, s, positions),
+    readTrackingAvailability(tx, s, positions),
+  ]);
   return {
     canWrite: can(actor, WRITE),
-    positions: positions.map((position) => ({
-      ...position,
-      available: position.onHand - position.reserved,
-    })),
+    positions: positions.map((position) =>
+      withStockAvailability(position, locations, traced.get(position.id)),
+    ),
   };
 }
 export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
@@ -109,6 +127,7 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
   // An exact legacy position replay is still supported. New stock positions
   // for an existing article require the explicit, UUID-based position route.
   await requireFreeSku(tx, s, i.sku);
+  await validateLegacyLocation(tx, s, i.location);
   const article = await tx.inventoryArticle.create({
     data: {
       ...ids(s),
@@ -127,7 +146,6 @@ export async function createStockItem(tx: DbTx, s: Scope, raw: unknown) {
     omit: legacyStock,
   });
 }
-export const MAX_STOCK_QUANTITY = 2_147_483_647;
 export const purchaseReceiptKeyPrefix = "purchase-receipt:";
 export const purchaseReplacementKeyPrefix = "purchase-replacement:";
 export const purchaseReturnKeyPrefix = "purchase-return:";
@@ -160,7 +178,7 @@ export async function moveStock(
       externalKey: i.externalKey,
       ...(reservationKey && { kind: { in: stockMovement.shape.kind.options } }),
     },
-    omit: omitReceipt,
+    omit: nativeStockMovementOmit,
   });
   if (old) {
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
@@ -172,7 +190,9 @@ export async function moveStock(
     i.externalKey.startsWith(purchaseReceiptKeyPrefix) ||
     i.externalKey.startsWith(purchaseReturnKeyPrefix) ||
     i.externalKey.startsWith(purchaseReplacementKeyPrefix) ||
-    i.externalKey.startsWith(customerReturnInspectionKeyPrefix)
+    i.externalKey.startsWith(customerReturnInspectionKeyPrefix) ||
+    i.externalKey.startsWith(stockHoldKeyPrefix) ||
+    i.externalKey.startsWith(trackingMovementPrefix)
   )
     fail("STOCK_MOVEMENT_KEY_RESERVED");
   const item = found(
@@ -189,6 +209,7 @@ export async function moveStock(
     (i.kind === "withdrawal" && i.delta > 0)
   )
     fail("MOVEMENT_INVALID");
+  if (item.stockLocationId) await requireLocation(tx, s, item.stockLocationId);
   return appendPhysicalStockMovement(tx, s, item, { ...i, requestHash });
 }
 
@@ -201,6 +222,7 @@ export async function appendPhysicalStockMovement(
     articleId: string;
     onHand: number;
     reserved: number;
+    blocked: number;
     inspectionOnHand?: number;
   },
   movement: Omit<z.output<typeof stockMovement>, "kind"> & {
@@ -208,13 +230,17 @@ export async function appendPhysicalStockMovement(
     requestHash: string;
     kind:
       | z.output<typeof stockMovement>["kind"]
+      | "transfer_out" | "transfer_in" | "transfer_return" | "correction"
       | (typeof customerReturnInspectionKinds)[keyof typeof customerReturnInspectionKinds];
     inspectionDelta?: number;
   },
   auditAction = "sales.stock.moved",
+  tracked?: true,
 ) {
+  if (!tracked && (await readTrackingPolicy(tx, scope, item.articleId)).mode !== "none")
+    fail("STOCK_TRACKING_DETAILS_REQUIRED");
   const onHand = item.onHand + movement.delta;
-  if (onHand < item.reserved || onHand > MAX_STOCK_QUANTITY)
+  if (onHand < item.reserved + item.blocked || onHand > MAX_STOCK_QUANTITY)
     fail("STOCK_UNAVAILABLE");
   const { inspectionDelta } = movement;
   if (inspectionDelta !== undefined) {
@@ -243,7 +269,7 @@ export async function appendPhysicalStockMovement(
       itemId: item.id,
       reservedDelta: 0,
     },
-    omit: omitReceipt,
+    omit: nativeStockMovementOmit,
   });
   await audit(tx, scope, auditAction, row.id, {
     itemId: item.id,
@@ -551,12 +577,13 @@ export async function applyStockDelta(
     reservedDelta: number;
     reason: string;
     reservationReceipt?: Prisma.InputJsonValue;
+    ownerLineId?: string;
   },
 ) {
   await requireInventoryAccess(tx, s, true);
   const old = await tx.financeStockMovement.findFirst({
     where: { ...scopeWhere(s), externalKey: input.externalKey },
-    omit: omitReceipt,
+    omit: nativeStockMovementOmit,
   });
   if (old) {
     if (old.requestHash !== input.requestHash) fail("RETRY_CONFLICT");
@@ -571,13 +598,21 @@ export async function applyStockDelta(
   );
   if (!canTrackStock(await policyArticle(tx, s, item.articleId)))
     fail("ARTICLE_STOCK_DISABLED");
+  if (input.reservedDelta > 0 || (input.delta < 0 && input.reservedDelta === 0)) {
+    const locations = await readStockLocations(tx, s, [item]);
+    const eligibility = withStockAvailability(item, locations);
+    if (input.reservedDelta > 0 && !eligibility.reservationEligible)
+      fail("STOCK_LOCATION_NOT_RESERVABLE");
+    if (input.delta < 0 && input.reservedDelta === 0 && !eligibility.salesEligible)
+      fail("STOCK_LOCATION_NOT_SELLABLE");
+  }
   const onHand = item.onHand + input.delta,
     reserved = item.reserved + input.reservedDelta;
   if (
     onHand < 0 ||
     onHand > MAX_STOCK_QUANTITY ||
     reserved < 0 ||
-    reserved > onHand
+    reserved + item.blocked > onHand
   )
     fail("STOCK_UNAVAILABLE");
   if (input.delta || input.reservedDelta) {
@@ -586,11 +621,18 @@ export async function applyStockDelta(
       data: { onHand, reserved, version: { increment: 1 } },
     });
   }
+  const { ownerLineId, ...movement } = input;
   const row = await tx.financeStockMovement.create({
-    data: { ...ids(s), ...input },
-    omit: omitReceipt,
+    data: { ...ids(s), ...movement },
+    omit: nativeStockMovementOmit,
   });
   if (input.delta || input.reservedDelta) {
+    const policy = await readTrackingPolicy(tx, s, item.articleId);
+    await applyTrackedSalesMovement(tx, s, policy, {
+      ...movement,
+      ownerLineId,
+      movementId: row.id,
+    });
     await publishSetComponentStockChange(tx, s, {
       articleId: item.articleId,
       stockItemId: item.id,

@@ -8665,6 +8665,676 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/warehouses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/warehouses */
+        get: operations["GET__api_projects__projectId_inventory_warehouses"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses */
+        post: operations["POST__api_projects__projectId_inventory_warehouses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/initialize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses/initialize */
+        post: operations["POST__api_projects__projectId_inventory_warehouses_initialize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_warehouses__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id/locations */
+        post: operations["POST__api_projects__projectId_inventory_warehouses__id_locations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/locations/:id */
+        patch: operations["PATCH__api_projects__projectId_inventory_locations__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/warehouses/{id}/default-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/warehouses/:id/default-location */
+        put: operations["PUT__api_projects__projectId_inventory_warehouses__id_default_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/default-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/default-location */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_default_location"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/stock-location-preference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/stock-location-preference */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_stock_location_preference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/stock-items/:id/history */
+        get: operations["GET__api_projects__projectId_inventory_stock_items__id_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/history */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/stock-items/:id/holds */
+        get: operations["GET__api_projects__projectId_inventory_stock_items__id_holds"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/holds */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_holds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/holds/{holdId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/holds/:holdId/release */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_holds__holdId_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/tracking */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_tracking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/tracking */
+        patch: operations["PATCH__api_projects__projectId_inventory_articles__id_tracking"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/tracked-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/tracked-movements */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_tracked_movements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/manual-movements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/manual-movements/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_manual_movements_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/manual-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/manual-movements */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_manual_movements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/stock-transfers */
+        get: operations["GET__api_projects__projectId_inventory_stock_transfers"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/dispatch */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/cancel */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/receive */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/return */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/corrections/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_corrections_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/corrections */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_corrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/members */
+        get: operations["GET__api_projects__projectId_inventory_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/counts */
+        get: operations["GET__api_projects__projectId_inventory_counts"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts */
+        post: operations["POST__api_projects__projectId_inventory_counts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/counts/:id */
+        get: operations["GET__api_projects__projectId_inventory_counts__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/start */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/observe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/observe */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_observe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/recount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/recount */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_recount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/reassign */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_reassign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/counts/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/counts/:id/approve */
+        post: operations["POST__api_projects__projectId_inventory_counts__id_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/warehouses/{warehouseId}/planning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/warehouses/:warehouseId/planning */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/warehouses/{warehouseId}/planning/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/warehouses/:warehouseId/planning/policy */
+        put: operations["PUT__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_policy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/warehouses/{warehouseId}/planning/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/warehouses/:warehouseId/planning/proposals */
+        post: operations["POST__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_proposals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/warehouses/{warehouseId}/planning/proposals/{proposalId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/warehouses/:warehouseId/planning/proposals/:proposalId/dismiss */
+        post: operations["POST__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_proposals__proposalId_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/valuation-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/valuation-readiness */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_valuation_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/articles/{id}/logistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/articles/:id/logistics */
+        get: operations["GET__api_projects__projectId_inventory_articles__id_logistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/articles/:id/logistics */
+        patch: operations["PATCH__api_projects__projectId_inventory_articles__id_logistics"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/variant-groups/{id}/logistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/variant-groups/:id/logistics */
+        get: operations["GET__api_projects__projectId_inventory_variant_groups__id_logistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/inventory/variant-groups/:id/logistics */
+        patch: operations["PATCH__api_projects__projectId_inventory_variant_groups__id_logistics"];
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/item-groups": {
         parameters: {
             query?: never;
@@ -10404,6 +11074,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/operation-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/operation-summary */
+        get: operations["GET__api_projects__projectId_inventory_operation_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/commerce/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/commerce/availability */
+        get: operations["GET__api_projects__projectId_inventory_commerce_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/{ownerKind}/{id}/media/upload": {
         parameters: {
             query?: never;
@@ -11173,6 +11877,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/methods/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/methods/options */
+        get: operations["GET__api_projects__projectId_finance_shipping_methods_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/managed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/managed */
+        post: operations["POST__api_projects__projectId_finance_shipping_managed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/method */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_method"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/dispatch */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/tracking/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/tracking/events */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_tracking_events"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/preview */
+        post: operations["POST__api_projects__projectId_finance_shipping_tariffs_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/tariff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/tariff */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_tariff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/shipping": {
         parameters: {
             query?: never;
@@ -11185,6 +12008,23 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/shipping */
         post: operations["POST__api_projects__projectId_finance_shipping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/deliveries/{id}/parcel-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/deliveries/:id/parcel-lines */
+        get: operations["GET__api_projects__projectId_finance_shipping_deliveries__id_parcel_lines"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11443,6 +12283,459 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/shipping/:id/reconcile */
         post: operations["POST__api_projects__projectId_finance_shipping__id_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/operation-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/operation-summary */
+        get: operations["GET__api_projects__projectId_finance_shipping_operation_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/commerce-eligibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/commerce-eligibility */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_commerce_eligibility"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/classes */
+        get: operations["GET__api_projects__projectId_finance_shipping_classes"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/classes */
+        post: operations["POST__api_projects__projectId_finance_shipping_classes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/classes/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_classes__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/packaging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/packaging */
+        get: operations["GET__api_projects__projectId_finance_shipping_packaging"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging */
+        post: operations["POST__api_projects__projectId_finance_shipping_packaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/packaging/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_packaging__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/packaging/preferences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/packaging/preferences/:id */
+        get: operations["GET__api_projects__projectId_finance_shipping_packaging_preferences__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging/preferences/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_packaging_preferences__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/packaging */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_packaging"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging/confirm */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging/undo */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/carriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/master/carriers */
+        get: operations["GET__api_projects__projectId_finance_shipping_master_carriers"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/master/carriers */
+        post: operations["POST__api_projects__projectId_finance_shipping_master_carriers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/carriers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/master/carriers/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_master_carriers__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/master/accounts */
+        get: operations["GET__api_projects__projectId_finance_shipping_master_accounts"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/master/accounts */
+        post: operations["POST__api_projects__projectId_finance_shipping_master_accounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/master/accounts/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_master_accounts__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/senders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/master/senders */
+        get: operations["GET__api_projects__projectId_finance_shipping_master_senders"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/master/senders */
+        post: operations["POST__api_projects__projectId_finance_shipping_master_senders"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/senders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/master/senders/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_master_senders__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/master/methods */
+        get: operations["GET__api_projects__projectId_finance_shipping_master_methods"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/master/methods */
+        post: operations["POST__api_projects__projectId_finance_shipping_master_methods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/methods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/master/methods/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_master_methods__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/master/carriers/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/master/carriers/:id/logo */
+        get: operations["GET__api_projects__projectId_finance_shipping_master_carriers__id_logo"];
+        /** /api/projects/:projectId/finance/shipping/master/carriers/:id/logo */
+        put: operations["PUT__api_projects__projectId_finance_shipping_master_carriers__id_logo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/zones */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_zones"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/zones */
+        post: operations["POST__api_projects__projectId_finance_shipping_tariffs_zones"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/zones/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/zones/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_tariffs_zones__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/rules */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_rules"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/rules */
+        post: operations["POST__api_projects__projectId_finance_shipping_tariffs_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/rules/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_tariffs_rules__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/returns/{id}/external-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/returns/:id/external-dispatch */
+        post: operations["POST__api_projects__projectId_finance_returns__id_external_dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/label-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/label-file */
+        put: operations["PUT__api_projects__projectId_finance_shipping__id_label_file"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/returns/{id}/label-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/finance/returns/:id/label-file */
+        put: operations["PUT__api_projects__projectId_finance_returns__id_label_file"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12327,6 +13620,40 @@ export interface paths {
         get: operations["GET__api_projects__projectId_purchasing_order_drafts__id"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/replenishment/{id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/purchasing/replenishment/:id/options */
+        get: operations["GET__api_projects__projectId_purchasing_replenishment__id_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/purchasing/replenishment/{id}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/purchasing/replenishment/:id/adopt */
+        post: operations["POST__api_projects__projectId_purchasing_replenishment__id_adopt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14112,6 +15439,40 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/sales/backlog/allocation/book */
         post: operations["POST__api_projects__projectId_finance_sales_backlog_allocation_book"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/pick-list/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/pick-list/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_pick_list_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/orders/{id}/pick-list/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/orders/:id/pick-list/confirm */
+        post: operations["POST__api_projects__projectId_finance_sales_orders__id_pick_list_confirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -109508,6 +110869,8612 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_inventory_warehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** @default null */
+                    address?: string | null;
+                    /** @default null */
+                    siteLabel?: string | null;
+                    /**
+                     * @default standard
+                     * @enum {string}
+                     */
+                    type?: "standard" | "external" | "fba" | "dropship" | "returns";
+                    /** @default true */
+                    active?: boolean;
+                    /** Format: uuid */
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses_initialize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_warehouses__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    name?: string;
+                    address?: string | null;
+                    siteLabel?: string | null;
+                    /** @enum {string} */
+                    type?: "standard" | "external" | "fba" | "dropship" | "returns";
+                    active?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_warehouses__id_locations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    parentId?: string | null;
+                    /** @default null */
+                    zone?: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                    /** @default null */
+                    barcode?: string | null;
+                    /** @default null */
+                    volumeLitres?: number | null;
+                    /** @default null */
+                    maxWeightKg?: number | null;
+                    /** @default true */
+                    active?: boolean;
+                    /** @default true */
+                    saleEnabled?: boolean;
+                    /** @default true */
+                    reservationEnabled?: boolean;
+                    /** Format: uuid */
+                    id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_locations__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code?: string;
+                    name?: string;
+                    parentId?: string | null;
+                    zone?: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                    barcode?: string | null;
+                    volumeLitres?: number | null;
+                    maxWeightKg?: number | null;
+                    active?: boolean;
+                    saleEnabled?: boolean;
+                    reservationEnabled?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_warehouses__id_default_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locationId: string | null;
+                    version?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        warehouses: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            address: string | null;
+                            siteLabel: string | null;
+                            /** @enum {string} */
+                            type: "standard" | "external" | "fba" | "dropship" | "returns";
+                            active: boolean;
+                            defaultLocationId: string | null;
+                            version: number;
+                        }[];
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            code: string;
+                            name: string;
+                            parentId: string | null;
+                            zone: ("receiving" | "shipping" | "picking" | "quarantine" | "storage") | null;
+                            barcode: string | null;
+                            volumeLitres: number | null;
+                            maxWeightKg: number | null;
+                            active: boolean;
+                            saleEnabled: boolean;
+                            reservationEnabled: boolean;
+                            version: number;
+                            legacyKey: string;
+                            occupiedPositions: number;
+                            physicallyOccupied: boolean;
+                        }[];
+                        defaultWarehouseId: string | null;
+                        aliasWarnings: {
+                            /** @enum {string} */
+                            kind: "blank" | "collision";
+                            locationIds: string[];
+                        }[];
+                        canWrite: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_default_location: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locationId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_stock_location_preference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    locationId: string;
+                    pickRank: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_stock_items__id_history: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            kind: string;
+                            delta: number;
+                            inspectionDelta: number;
+                            reservedDelta: number;
+                            blockedDelta: number;
+                            reference: string;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            stockHoldId: string | null;
+                            reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
+                            /** Format: uuid */
+                            transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            kind: string;
+                            delta: number;
+                            inspectionDelta: number;
+                            reservedDelta: number;
+                            blockedDelta: number;
+                            reference: string;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            stockHoldId: string | null;
+                            reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
+                            /** Format: uuid */
+                            transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_history: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            kind: string;
+                            delta: number;
+                            inspectionDelta: number;
+                            reservedDelta: number;
+                            blockedDelta: number;
+                            reference: string;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            stockHoldId: string | null;
+                            reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
+                            /** Format: uuid */
+                            transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            kind: string;
+                            delta: number;
+                            inspectionDelta: number;
+                            reservedDelta: number;
+                            blockedDelta: number;
+                            reference: string;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            stockHoldId: string | null;
+                            reversesMovementId: string | null;
+                            manualMovement?: {
+                                expectedQuantity: number;
+                                actualQuantity: number;
+                                discrepancy: number;
+                                traceIds: string[];
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                /** Format: uuid */
+                                locationId: string;
+                                locationCode: string;
+                                zone: null | string;
+                            };
+                            /** Format: uuid */
+                            transferId?: string;
+                            /** Format: uuid */
+                            countSessionId?: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_stock_items__id_holds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_holds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {string} */
+                    kind: "block" | "reservation";
+                    quantity: number;
+                    reference: string;
+                    /** Format: date-time */
+                    expiresAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hold: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        };
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hold: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        };
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_holds__holdId_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hold: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        };
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hold: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** @enum {string} */
+                            kind: "block" | "reservation";
+                            quantity: number;
+                            reference: string;
+                            /** @enum {string} */
+                            status: "active" | "released" | "expired";
+                            /** Format: date-time */
+                            createdAt: string;
+                            expiresAt: string | null;
+                            closedAt: string | null;
+                        };
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_tracking: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                traceCursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            mode: "none" | "lot" | "serial";
+                            /** @enum {string} */
+                            rotation: "fifo" | "fefo";
+                            expiryRequired: boolean;
+                            version: number;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            lotId: string | null;
+                            lotCode: null | string;
+                            expiresOn: string | null;
+                            serial: null | string;
+                            onHand: number;
+                            reserved: number;
+                            inspectionOnHand: number;
+                            /** Format: date-time */
+                            receivedAt: string;
+                            expired: boolean;
+                        }[];
+                        movements: {
+                            /** Format: uuid */
+                            traceId: string;
+                            /** Format: uuid */
+                            movementId: string;
+                            delta: number;
+                            reservedDelta: number;
+                            inspectionDelta: number;
+                            reversesMovementId: string | null;
+                            kind: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                        nextTraceCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            mode: "none" | "lot" | "serial";
+                            /** @enum {string} */
+                            rotation: "fifo" | "fefo";
+                            expiryRequired: boolean;
+                            version: number;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            lotId: string | null;
+                            lotCode: null | string;
+                            expiresOn: string | null;
+                            serial: null | string;
+                            onHand: number;
+                            reserved: number;
+                            inspectionOnHand: number;
+                            /** Format: date-time */
+                            receivedAt: string;
+                            expired: boolean;
+                        }[];
+                        movements: {
+                            /** Format: uuid */
+                            traceId: string;
+                            /** Format: uuid */
+                            movementId: string;
+                            delta: number;
+                            reservedDelta: number;
+                            inspectionDelta: number;
+                            reversesMovementId: string | null;
+                            kind: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                        nextTraceCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_articles__id_tracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "none" | "lot" | "serial";
+                    /** @enum {string} */
+                    rotation: "fifo" | "fefo";
+                    expiryRequired: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            mode: "none" | "lot" | "serial";
+                            /** @enum {string} */
+                            rotation: "fifo" | "fefo";
+                            expiryRequired: boolean;
+                            version: number;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            lotId: string | null;
+                            lotCode: null | string;
+                            expiresOn: string | null;
+                            serial: null | string;
+                            onHand: number;
+                            reserved: number;
+                            inspectionOnHand: number;
+                            /** Format: date-time */
+                            receivedAt: string;
+                            expired: boolean;
+                        }[];
+                        movements: {
+                            /** Format: uuid */
+                            traceId: string;
+                            /** Format: uuid */
+                            movementId: string;
+                            delta: number;
+                            reservedDelta: number;
+                            inspectionDelta: number;
+                            reversesMovementId: string | null;
+                            kind: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                        nextTraceCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        policy: {
+                            /** @enum {string} */
+                            mode: "none" | "lot" | "serial";
+                            /** @enum {string} */
+                            rotation: "fifo" | "fefo";
+                            expiryRequired: boolean;
+                            version: number;
+                        };
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            lotId: string | null;
+                            lotCode: null | string;
+                            expiresOn: string | null;
+                            serial: null | string;
+                            onHand: number;
+                            reserved: number;
+                            inspectionOnHand: number;
+                            /** Format: date-time */
+                            receivedAt: string;
+                            expired: boolean;
+                        }[];
+                        movements: {
+                            /** Format: uuid */
+                            traceId: string;
+                            /** Format: uuid */
+                            movementId: string;
+                            delta: number;
+                            reservedDelta: number;
+                            inspectionDelta: number;
+                            reversesMovementId: string | null;
+                            kind: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                        nextTraceCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_tracked_movements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    reason: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    kind: "receipt";
+                    lotCode?: string;
+                    /** Format: date */
+                    expiresOn?: string;
+                    serial?: string;
+                } | {
+                    externalKey: string;
+                    reason: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    kind: "withdrawal";
+                    /** Format: uuid */
+                    traceId?: string;
+                } | {
+                    externalKey: string;
+                    reason: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    kind: "return";
+                    /** Format: uuid */
+                    traceId: string;
+                    /** Format: uuid */
+                    originMovementId: string;
+                } | {
+                    externalKey: string;
+                    reason: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    kind: "inspection_restock";
+                    /** Format: uuid */
+                    traceId: string;
+                    /** Format: uuid */
+                    originMovementId: string;
+                } | {
+                    externalKey: string;
+                    reason: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    kind: "inspection_dispose";
+                    /** Format: uuid */
+                    traceId: string;
+                    /** Format: uuid */
+                    originMovementId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_manual_movements_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "receipt";
+                    lotCode?: string;
+                    /** Format: date */
+                    expiresOn?: string;
+                    serial?: string;
+                } | {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "withdrawal";
+                    /** Format: uuid */
+                    traceId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseCode: string;
+                        /** Format: uuid */
+                        locationId: string;
+                        locationCode: string;
+                        zone: null | string;
+                        /** Format: uuid */
+                        itemId: string;
+                        available: number;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        warehouseId: string;
+                        warehouseCode: string;
+                        /** Format: uuid */
+                        locationId: string;
+                        locationCode: string;
+                        zone: null | string;
+                        /** Format: uuid */
+                        itemId: string;
+                        available: number;
+                        previewToken: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_manual_movements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "receipt";
+                    lotCode?: string;
+                    /** Format: date */
+                    expiresOn?: string;
+                    serial?: string;
+                    externalKey: string;
+                    previewToken: string;
+                } | {
+                    expectedQuantity: number;
+                    actualQuantity: number;
+                    reason: string;
+                    /** @enum {string} */
+                    kind: "withdrawal";
+                    /** Format: uuid */
+                    traceId?: string;
+                    externalKey: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        expectedQuantity: number;
+                        actualQuantity: number;
+                        discrepancy: number;
+                        traceIds: string[];
+                        /** Format: uuid */
+                        movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_stock_transfers: {
+        parameters: {
+            query?: {
+                articleId?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        }[];
+                        nextCursor: string | null;
+                        transitQuantity: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        }[];
+                        nextCursor: string | null;
+                        transitQuantity: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "direct" | "transit";
+                    /** Format: uuid */
+                    sourceItemId: string;
+                    /** Format: uuid */
+                    destinationItemId: string;
+                    /** Format: uuid */
+                    sourceTraceId?: string;
+                    quantity: number;
+                    reason: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "direct" | "transit";
+                    /** Format: uuid */
+                    sourceItemId: string;
+                    /** Format: uuid */
+                    destinationItemId: string;
+                    /** Format: uuid */
+                    sourceTraceId?: string;
+                    quantity: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        sourceAvailable: number;
+                        sourceVersion: number;
+                        destinationVersion: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        sourceAvailable: number;
+                        sourceVersion: number;
+                        destinationVersion: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_corrections_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    delta: number;
+                    reason: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                    /** Format: uuid */
+                    reversesMovementId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        currentQuantity: number;
+                        resultQuantity: number;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        currentQuantity: number;
+                        resultQuantity: number;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    delta: number;
+                    reason: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                    /** Format: uuid */
+                    reversesMovementId?: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                        resultQuantity: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                        resultQuantity: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            userId: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            userId: string;
+                            name: string;
+                            /** @enum {string} */
+                            role: "owner" | "editor";
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_counts: {
+        parameters: {
+            query?: {
+                warehouseId?: string;
+                articleId?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            /** @enum {string} */
+                            kind: "scheduled" | "cycle";
+                            /** @enum {string} */
+                            status: "planned" | "counting" | "review" | "closed";
+                            /** Format: date */
+                            scheduledOn: string;
+                            frequencyDays: number | null;
+                            countedAsOf: string | null;
+                            blind: boolean;
+                            assigneeId: string;
+                            version: number;
+                            round: number;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            warehouseId: string;
+                            /** @enum {string} */
+                            kind: "scheduled" | "cycle";
+                            /** @enum {string} */
+                            status: "planned" | "counting" | "review" | "closed";
+                            /** Format: date */
+                            scheduledOn: string;
+                            frequencyDays: number | null;
+                            countedAsOf: string | null;
+                            blind: boolean;
+                            assigneeId: string;
+                            version: number;
+                            round: number;
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** Format: uuid */
+                    warehouseId: string;
+                    /** @enum {string} */
+                    kind: "scheduled" | "cycle";
+                    /** Format: date */
+                    scheduledOn: string;
+                    frequencyDays?: number;
+                    blind: boolean;
+                    assigneeId?: string;
+                    itemIds: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_counts__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_observe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    lines: {
+                        /** Format: uuid */
+                        id: string;
+                        onHand: number;
+                        inspectionOnHand: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_recount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_reassign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    assigneeId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_counts__id_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {string} */
+                        kind: "scheduled" | "cycle";
+                        /** @enum {string} */
+                        status: "planned" | "counting" | "review" | "closed";
+                        /** Format: date */
+                        scheduledOn: string;
+                        frequencyDays: number | null;
+                        countedAsOf: string | null;
+                        blind: boolean;
+                        assigneeId: string;
+                        version: number;
+                        round: number;
+                        reason: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        lines: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            itemId: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            location: string;
+                            traceId: string | null;
+                            lotCode: null | string;
+                            serial: null | string;
+                            expectedOnHand: number | null;
+                            expectedInspectionOnHand: number | null;
+                            observedOnHand: number | null;
+                            observedInspectionOnHand: number | null;
+                            movementId: string | null;
+                        }[];
+                        history: {
+                            /** @enum {string} */
+                            action: "create" | "start" | "observe" | "recount" | "reassign" | "approve";
+                            actorId: string;
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                            round: number;
+                            lines?: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                location: string;
+                                traceId: string | null;
+                                lotCode: null | string;
+                                serial: null | string;
+                                expectedOnHand: number | null;
+                                expectedInspectionOnHand: number | null;
+                                observedOnHand: number | null;
+                                observedInspectionOnHand: number | null;
+                                movementId: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        unitCode: string;
+                        policy: {
+                            minimum: number;
+                            reorderPoint: number;
+                            maximum: number;
+                            safetyStock: number;
+                            minimumOrder: number;
+                            multiple: number;
+                            orderLot: number | null;
+                            salesWindowDays: number;
+                            unitCode: string;
+                            version: number;
+                        } | null;
+                        free: number;
+                        inbound: {
+                            normal: number;
+                            replacement: number;
+                            undated: number;
+                            unassigned: number;
+                        } | null;
+                        sales: {
+                            unreserved: number;
+                            sold: number;
+                            returned: number;
+                        } | null;
+                        coverageDays: number | null;
+                        /** @enum {string} */
+                        coverageState: "unconfigured" | "unavailable" | "no_sales" | "known";
+                        projected: null | number;
+                        /** @enum {string} */
+                        threshold: "below_minimum" | "at_or_below_reorder" | "above_reorder" | "unconfigured" | "unknown";
+                        belowSafety: null | boolean;
+                        suggested: number | null;
+                        exceedsMaximum: boolean;
+                        proposal: {
+                            /** Format: uuid */
+                            id: string;
+                            quantity: number;
+                            unitCode: string;
+                            /** @enum {string} */
+                            status: "open" | "dismissed" | "accepted";
+                            /** Format: date-time */
+                            createdAt: string;
+                            purchasingDraftId: string | null;
+                        } | null;
+                        purchaseCost: null;
+                        previewToken: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        unitCode: string;
+                        policy: {
+                            minimum: number;
+                            reorderPoint: number;
+                            maximum: number;
+                            safetyStock: number;
+                            minimumOrder: number;
+                            multiple: number;
+                            orderLot: number | null;
+                            salesWindowDays: number;
+                            unitCode: string;
+                            version: number;
+                        } | null;
+                        free: number;
+                        inbound: {
+                            normal: number;
+                            replacement: number;
+                            undated: number;
+                            unassigned: number;
+                        } | null;
+                        sales: {
+                            unreserved: number;
+                            sold: number;
+                            returned: number;
+                        } | null;
+                        coverageDays: number | null;
+                        /** @enum {string} */
+                        coverageState: "unconfigured" | "unavailable" | "no_sales" | "known";
+                        projected: null | number;
+                        /** @enum {string} */
+                        threshold: "below_minimum" | "at_or_below_reorder" | "above_reorder" | "unconfigured" | "unknown";
+                        belowSafety: null | boolean;
+                        suggested: number | null;
+                        exceedsMaximum: boolean;
+                        proposal: {
+                            /** Format: uuid */
+                            id: string;
+                            quantity: number;
+                            unitCode: string;
+                            /** @enum {string} */
+                            status: "open" | "dismissed" | "accepted";
+                            /** Format: date-time */
+                            createdAt: string;
+                            purchasingDraftId: string | null;
+                        } | null;
+                        purchaseCost: null;
+                        previewToken: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_policy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    minimum: number;
+                    reorderPoint: number;
+                    maximum: number;
+                    safetyStock: number;
+                    minimumOrder: number;
+                    multiple: number;
+                    orderLot?: number | null;
+                    salesWindowDays: number;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        unitCode: string;
+                        policy: {
+                            minimum: number;
+                            reorderPoint: number;
+                            maximum: number;
+                            safetyStock: number;
+                            minimumOrder: number;
+                            multiple: number;
+                            orderLot: number | null;
+                            salesWindowDays: number;
+                            unitCode: string;
+                            version: number;
+                        } | null;
+                        free: number;
+                        inbound: {
+                            normal: number;
+                            replacement: number;
+                            undated: number;
+                            unassigned: number;
+                        } | null;
+                        sales: {
+                            unreserved: number;
+                            sold: number;
+                            returned: number;
+                        } | null;
+                        coverageDays: number | null;
+                        /** @enum {string} */
+                        coverageState: "unconfigured" | "unavailable" | "no_sales" | "known";
+                        projected: null | number;
+                        /** @enum {string} */
+                        threshold: "below_minimum" | "at_or_below_reorder" | "above_reorder" | "unconfigured" | "unknown";
+                        belowSafety: null | boolean;
+                        suggested: number | null;
+                        exceedsMaximum: boolean;
+                        proposal: {
+                            /** Format: uuid */
+                            id: string;
+                            quantity: number;
+                            unitCode: string;
+                            /** @enum {string} */
+                            status: "open" | "dismissed" | "accepted";
+                            /** Format: date-time */
+                            createdAt: string;
+                            purchasingDraftId: string | null;
+                        } | null;
+                        purchaseCost: null;
+                        previewToken: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        unitCode: string;
+                        policy: {
+                            minimum: number;
+                            reorderPoint: number;
+                            maximum: number;
+                            safetyStock: number;
+                            minimumOrder: number;
+                            multiple: number;
+                            orderLot: number | null;
+                            salesWindowDays: number;
+                            unitCode: string;
+                            version: number;
+                        } | null;
+                        free: number;
+                        inbound: {
+                            normal: number;
+                            replacement: number;
+                            undated: number;
+                            unassigned: number;
+                        } | null;
+                        sales: {
+                            unreserved: number;
+                            sold: number;
+                            returned: number;
+                        } | null;
+                        coverageDays: number | null;
+                        /** @enum {string} */
+                        coverageState: "unconfigured" | "unavailable" | "no_sales" | "known";
+                        projected: null | number;
+                        /** @enum {string} */
+                        threshold: "below_minimum" | "at_or_below_reorder" | "above_reorder" | "unconfigured" | "unknown";
+                        belowSafety: null | boolean;
+                        suggested: number | null;
+                        exceedsMaximum: boolean;
+                        proposal: {
+                            /** Format: uuid */
+                            id: string;
+                            quantity: number;
+                            unitCode: string;
+                            /** @enum {string} */
+                            status: "open" | "dismissed" | "accepted";
+                            /** Format: date-time */
+                            createdAt: string;
+                            purchasingDraftId: string | null;
+                        } | null;
+                        purchaseCost: null;
+                        previewToken: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_proposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                warehouseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        unitCode: string;
+                        /** @enum {string} */
+                        status: "open" | "dismissed" | "accepted";
+                        /** Format: date-time */
+                        createdAt: string;
+                        purchasingDraftId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        unitCode: string;
+                        /** @enum {string} */
+                        status: "open" | "dismissed" | "accepted";
+                        /** Format: date-time */
+                        createdAt: string;
+                        purchasingDraftId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_articles__id_warehouses__warehouseId_planning_proposals__proposalId_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+                warehouseId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        unitCode: string;
+                        /** @enum {string} */
+                        status: "open" | "dismissed" | "accepted";
+                        /** Format: date-time */
+                        createdAt: string;
+                        purchasingDraftId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        unitCode: string;
+                        /** @enum {string} */
+                        status: "open" | "dismissed" | "accepted";
+                        /** Format: date-time */
+                        createdAt: string;
+                        purchasingDraftId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_valuation_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "unvalued";
+                        method: null;
+                        value: null;
+                        currency: null;
+                        /** @enum {string} */
+                        reason: "valuation_policy_approval_required";
+                        /** @enum {string} */
+                        receiptCostEvidence: "available" | "missing" | "unavailable";
+                        /** @enum {string} */
+                        fxEvidence: "not_evaluated";
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "unvalued";
+                        method: null;
+                        value: null;
+                        currency: null;
+                        /** @enum {string} */
+                        reason: "valuation_policy_approval_required";
+                        /** @enum {string} */
+                        receiptCostEvidence: "available" | "missing" | "unavailable";
+                        /** @enum {string} */
+                        fxEvidence: "not_evaluated";
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_articles__id_logistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        articleId: string;
+                        version: number;
+                        groupId: string | null;
+                        inheritedFromGroupId: string | null;
+                        packages: {
+                            unitCode: string;
+                            /** @enum {string} */
+                            level: "carton" | "pallet";
+                            containsUnitCode: string | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            shippingWeightGrams: number | null;
+                            volumeMm3: number | null;
+                            baseQuantity: number;
+                        }[];
+                        unitOptions: {
+                            unitCode: string;
+                            baseQuantity: number;
+                            gtins: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        articleId: string;
+                        version: number;
+                        groupId: string | null;
+                        inheritedFromGroupId: string | null;
+                        packages: {
+                            unitCode: string;
+                            /** @enum {string} */
+                            level: "carton" | "pallet";
+                            containsUnitCode: string | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            shippingWeightGrams: number | null;
+                            volumeMm3: number | null;
+                            baseQuantity: number;
+                        }[];
+                        unitOptions: {
+                            unitCode: string;
+                            baseQuantity: number;
+                            gtins: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_articles__id_logistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lengthMm: number | null;
+                    widthMm: number | null;
+                    heightMm: number | null;
+                    netWeightGrams: number | null;
+                    shippingWeightGrams: number | null;
+                    shippingClassId: string | null;
+                    separatelyShipped: boolean;
+                    version: number;
+                    packages: {
+                        unitCode: string;
+                        /** @enum {string} */
+                        level: "carton" | "pallet";
+                        containsUnitCode: string | null;
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        shippingWeightGrams: number | null;
+                    }[];
+                } | {
+                    version: number;
+                    /** @enum {boolean} */
+                    inherit: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        articleId: string;
+                        version: number;
+                        groupId: string | null;
+                        inheritedFromGroupId: string | null;
+                        packages: {
+                            unitCode: string;
+                            /** @enum {string} */
+                            level: "carton" | "pallet";
+                            containsUnitCode: string | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            shippingWeightGrams: number | null;
+                            volumeMm3: number | null;
+                            baseQuantity: number;
+                        }[];
+                        unitOptions: {
+                            unitCode: string;
+                            baseQuantity: number;
+                            gtins: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        articleId: string;
+                        version: number;
+                        groupId: string | null;
+                        inheritedFromGroupId: string | null;
+                        packages: {
+                            unitCode: string;
+                            /** @enum {string} */
+                            level: "carton" | "pallet";
+                            containsUnitCode: string | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            shippingWeightGrams: number | null;
+                            volumeMm3: number | null;
+                            baseQuantity: number;
+                        }[];
+                        unitOptions: {
+                            unitCode: string;
+                            baseQuantity: number;
+                            gtins: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_variant_groups__id_logistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        groupId: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        groupId: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_inventory_variant_groups__id_logistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lengthMm: number | null;
+                    widthMm: number | null;
+                    heightMm: number | null;
+                    netWeightGrams: number | null;
+                    shippingWeightGrams: number | null;
+                    shippingClassId: string | null;
+                    separatelyShipped: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        groupId: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lengthMm: number | null;
+                        widthMm: number | null;
+                        heightMm: number | null;
+                        netWeightGrams: number | null;
+                        shippingWeightGrams: number | null;
+                        shippingClassId: string | null;
+                        separatelyShipped: boolean;
+                        volumeMm3: number | null;
+                        /** Format: uuid */
+                        groupId: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_inventory_item_groups: {
         parameters: {
             query?: {
@@ -137732,15 +147699,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -137904,15 +147889,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -138746,6 +148749,8 @@ export interface operations {
             query?: {
                 q?: string;
                 location?: string;
+                warehouseId?: string;
+                locationId?: string;
                 manufacturerId?: string;
                 brandId?: string;
                 mpn?: string;
@@ -138818,6 +148823,16 @@ export interface operations {
                             listStatus?: "not_selected" | "missing" | "archived" | "unavailable" | "available";
                         };
                         items: {
+                            logistics?: {
+                                lengthMm: number | null;
+                                widthMm: number | null;
+                                heightMm: number | null;
+                                netWeightGrams: number | null;
+                                shippingWeightGrams: number | null;
+                                shippingClassId: string | null;
+                                separatelyShipped: boolean;
+                                volumeMm3: number | null;
+                            };
                             prices?: {
                                 saleNet?: string | null;
                                 saleGross?: string | null;
@@ -138931,6 +148946,10 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                             primaryCategoryName: null | string;
                             manufacturerName: null | string;
                             brandName: null | string;
@@ -138976,6 +148995,16 @@ export interface operations {
                             listStatus?: "not_selected" | "missing" | "archived" | "unavailable" | "available";
                         };
                         items: {
+                            logistics?: {
+                                lengthMm: number | null;
+                                widthMm: number | null;
+                                heightMm: number | null;
+                                netWeightGrams: number | null;
+                                shippingWeightGrams: number | null;
+                                shippingClassId: string | null;
+                                separatelyShipped: boolean;
+                                volumeMm3: number | null;
+                            };
                             prices?: {
                                 saleNet?: string | null;
                                 saleGross?: string | null;
@@ -139089,6 +149118,10 @@ export interface operations {
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
+                            inspectionOnHand: number;
+                            physicalOnHand: number;
                             primaryCategoryName: null | string;
                             manufacturerName: null | string;
                             brandName: null | string;
@@ -139464,15 +149497,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -139636,15 +149687,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -139907,16 +149976,35 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
+                        matchedUnitCode: string | null;
                     };
                 };
             };
@@ -140079,16 +150167,35 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
+                        matchedUnitCode: string | null;
                     };
                 };
             };
@@ -141050,15 +151157,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -141222,15 +151347,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -141594,15 +151737,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -141766,15 +151927,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -141879,6 +152058,12 @@ export interface operations {
             content: {
                 "application/json": {
                     location: string;
+                } | {
+                    /** Format: uuid */
+                    locationId: string;
+                } | {
+                    /** @enum {boolean} */
+                    useDefault: true;
                 };
             };
         };
@@ -142042,15 +152227,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -142214,15 +152417,33 @@ export interface operations {
                             numerator: string;
                             denominator: string;
                         }[];
+                        defaultLocationId: string | null;
+                        effectiveDefaultLocationId: string | null;
+                        stockLocationPreferences: {
+                            /** Format: uuid */
+                            locationId: string;
+                            pickRank: number;
+                        }[];
+                        /** @enum {string} */
+                        trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
                             location: string;
+                            locationId: string | null;
+                            warehouseId: string | null;
                             onHand: number;
                             reserved: number;
                             available: number;
+                            blocked: number;
+                            publishable: number;
                             inspectionOnHand: number;
                             physicalOnHand: number;
+                            expiredOnHand: number;
+                            salesEligible: boolean;
+                            reservationEligible: boolean;
                         }[];
                     };
                 };
@@ -143807,7 +154028,7 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost" | "blocked" | "publishable" | "inspectionOnHand" | "physicalOnHand";
                                 visible: boolean;
                                 width: number;
                             }[];
@@ -143831,7 +154052,7 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost" | "blocked" | "publishable" | "inspectionOnHand" | "physicalOnHand";
                                 visible: boolean;
                                 width: number;
                             }[];
@@ -143946,7 +154167,7 @@ export interface operations {
                     preference: {
                         columns: {
                             /** @enum {string} */
-                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost";
+                            id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost" | "blocked" | "publishable" | "inspectionOnHand" | "physicalOnHand";
                             visible: boolean;
                             width: number;
                         }[];
@@ -143971,7 +154192,7 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost" | "blocked" | "publishable" | "inspectionOnHand" | "physicalOnHand";
                                 visible: boolean;
                                 width: number;
                             }[];
@@ -143995,7 +154216,7 @@ export interface operations {
                         preference: {
                             columns: {
                                 /** @enum {string} */
-                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost";
+                                id: "sku" | "name" | "onHand" | "reserved" | "available" | "ean" | "unit" | "primaryCategoryName" | "manufacturerName" | "brandName" | "manufacturerPartNumber" | "itemGroupNumber" | "itemGroupName" | "tags" | "articleType" | "lifecycle" | "condition" | "salesEnabled" | "purchasingEnabled" | "stockMode" | "taxClassId" | "originCountry" | "customsCode" | "releaseDate" | "discontinueDate" | "attributeQuality" | "hasShortDescription" | "hasLongDescription" | "missingTranslations" | "missingSeo" | "mainImage" | "bundleStatus" | "bundleComponentCount" | "bundleAvailable" | "bundleMissingComponents" | "bundleCost" | "blocked" | "publishable" | "inspectionOnHand" | "physicalOnHand";
                                 visible: boolean;
                                 width: number;
                             }[];
@@ -144006,6 +154227,310 @@ export interface operations {
                                 direction: "asc" | "desc";
                             };
                         } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_operation_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activeWarehouses: number;
+                        stockedPositions: number;
+                        reservedPositions: number;
+                        blockedPositions: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activeWarehouses: number;
+                        stockedPositions: number;
+                        reservedPositions: number;
+                        blockedPositions: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_commerce_availability: {
+        parameters: {
+            query: {
+                articleId: string;
+                warehouseId: string;
+                channelId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        projectId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        baseUnitCode: null | string;
+                        availableQuantity: number;
+                        reasons: ("ARTICLE_NOT_OPERATIONAL" | "ARTICLE_SALE_DISABLED" | "ARTICLE_STOCK_DISABLED" | "WAREHOUSE_UNSUPPORTED" | "WAREHOUSE_INACTIVE" | "BASE_UNIT_REQUIRED" | "NO_STOCK_POSITIONS" | "NO_ELIGIBLE_QUANTITY")[];
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reason: "CHANNEL_REQUIRED" | "CHANNEL_POLICY_UNAVAILABLE";
+                        };
+                        positions: {
+                            /** Format: uuid */
+                            positionId: string;
+                            /** Format: uuid */
+                            stockLocationId: string;
+                            availableQuantity: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        articleId: string;
+                        /** Format: uuid */
+                        warehouseId: string;
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        projectId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        baseUnitCode: null | string;
+                        availableQuantity: number;
+                        reasons: ("ARTICLE_NOT_OPERATIONAL" | "ARTICLE_SALE_DISABLED" | "ARTICLE_STOCK_DISABLED" | "WAREHOUSE_UNSUPPORTED" | "WAREHOUSE_INACTIVE" | "BASE_UNIT_REQUIRED" | "NO_STOCK_POSITIONS" | "NO_ELIGIBLE_QUANTITY")[];
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reason: "CHANNEL_REQUIRED" | "CHANNEL_POLICY_UNAVAILABLE";
+                        };
+                        positions: {
+                            /** Format: uuid */
+                            positionId: string;
+                            /** Format: uuid */
+                            stockLocationId: string;
+                            availableQuantity: number;
+                        }[];
+                        nextCursor: string | null;
                     };
                 };
             };
@@ -150036,6 +160561,1614 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_finance_shipping_methods_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_managed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    deliveryId: string;
+                    parcel: {
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                        recipient: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        transport?: {
+                            /** @enum {string} */
+                            mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                            packaging: string;
+                            /** @enum {string} */
+                            condition: "normal" | "damaged" | "defective";
+                        };
+                    };
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number;
+                    }[];
+                    externalKey: string;
+                    /** Format: uuid */
+                    methodId: string;
+                    methodVersion: number;
+                    tariffDecisionKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_method: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    trackingNumber?: string;
+                    /** Format: uuid */
+                    labelFileId?: string;
+                    actualCost?: {
+                        minorAmount: number;
+                        currency: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        status: string;
+                        bookingState: string;
+                        trackingNumber: null | string;
+                        trackingUrl: string | null;
+                        labelFileId: string | null;
+                        dispatchedAt: string | null;
+                        actualCost: {
+                            minorAmount: number;
+                            currency: string;
+                            minorUnitExponent: number;
+                        } | null;
+                        method: {
+                            /** Format: uuid */
+                            methodId: string;
+                            methodVersion: number;
+                            methodCode: string;
+                            methodName: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            carrierId: string | null;
+                            carrierCode: string | null;
+                            carrierName: string | null;
+                            accountId: string | null;
+                            accountVersion: number | null;
+                            environment: ("manual" | "test" | "live") | null;
+                            productCode: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            senderProfileVersion: number;
+                            sender: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            trackingUrlTemplate: string | null;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_tracking_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {string} */
+                    state: "in_transit" | "out_for_delivery" | "delivered";
+                    /** Format: date-time */
+                    occurredAt: string;
+                    trackingNumber: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        externalKey: string;
+                        /** @enum {string} */
+                        state: "in_transit" | "out_for_delivery" | "delivered";
+                        /** Format: date-time */
+                        occurredAt: string;
+                        notified: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        externalKey: string;
+                        /** @enum {string} */
+                        state: "in_transit" | "out_for_delivery" | "delivered";
+                        /** Format: date-time */
+                        occurredAt: string;
+                        notified: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_tariffs_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    deliveryId: string;
+                    parcel: {
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                        recipient: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        transport?: {
+                            /** @enum {string} */
+                            mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                            packaging: string;
+                            /** @enum {string} */
+                            condition: "normal" | "damaged" | "defective";
+                        };
+                    };
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        options: {
+                            method: {
+                                /** Format: uuid */
+                                methodId: string;
+                                methodVersion: number;
+                                methodCode: string;
+                                methodName: string;
+                                /** @enum {string} */
+                                type: "standard" | "express" | "freight" | "pickup";
+                                carrierId: string | null;
+                                carrierCode: string | null;
+                                carrierName: string | null;
+                                accountId: string | null;
+                                accountVersion: number | null;
+                                environment: ("manual" | "test" | "live") | null;
+                                productCode: string | null;
+                                /** Format: uuid */
+                                senderProfileId: string;
+                                senderProfileVersion: number;
+                                sender: {
+                                    name: string;
+                                    street: string;
+                                    postalCode: string;
+                                    city: string;
+                                    country: string;
+                                };
+                                baseAmount: string | null;
+                                baseCurrency: string | null;
+                                taxClassId: string | null;
+                                transitDays: number | null;
+                                insuranceText: string | null;
+                                trackingRequired: boolean;
+                                trackingUrlTemplate: string | null;
+                                mailEnabled: boolean;
+                                labelFormat: "pdf" | null;
+                                defaultPackagingId: string | null;
+                                capabilities: {
+                                    tracking: boolean;
+                                    pdfLabel: boolean;
+                                    insurance: boolean;
+                                };
+                            };
+                            decision: {
+                                /** Format: uuid */
+                                methodId: string;
+                                /** @enum {string} */
+                                eligibility: "eligible" | "excluded" | "conflict" | "incomplete";
+                                price: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                ruleId: string | null;
+                                ruleVersion: number | null;
+                                ruleRevisionId: string | null;
+                                zoneId: string | null;
+                                zoneVersion: number | null;
+                                /** @enum {string} */
+                                reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
+                                matchedRuleIds: string[];
+                                chargeableWeightGrams: number | null;
+                            };
+                            decisionKey: string | null;
+                            safetyIssues: {
+                                code: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                /** Format: uuid */
+                                sourceId?: string;
+                            }[];
+                        }[];
+                        recommendedMethodId: string | null;
+                        recommendationReason: ("NO_ELIGIBLE_RATE" | "RATE_CURRENCY_CONFLICT" | "RATE_TIE") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        options: {
+                            method: {
+                                /** Format: uuid */
+                                methodId: string;
+                                methodVersion: number;
+                                methodCode: string;
+                                methodName: string;
+                                /** @enum {string} */
+                                type: "standard" | "express" | "freight" | "pickup";
+                                carrierId: string | null;
+                                carrierCode: string | null;
+                                carrierName: string | null;
+                                accountId: string | null;
+                                accountVersion: number | null;
+                                environment: ("manual" | "test" | "live") | null;
+                                productCode: string | null;
+                                /** Format: uuid */
+                                senderProfileId: string;
+                                senderProfileVersion: number;
+                                sender: {
+                                    name: string;
+                                    street: string;
+                                    postalCode: string;
+                                    city: string;
+                                    country: string;
+                                };
+                                baseAmount: string | null;
+                                baseCurrency: string | null;
+                                taxClassId: string | null;
+                                transitDays: number | null;
+                                insuranceText: string | null;
+                                trackingRequired: boolean;
+                                trackingUrlTemplate: string | null;
+                                mailEnabled: boolean;
+                                labelFormat: "pdf" | null;
+                                defaultPackagingId: string | null;
+                                capabilities: {
+                                    tracking: boolean;
+                                    pdfLabel: boolean;
+                                    insurance: boolean;
+                                };
+                            };
+                            decision: {
+                                /** Format: uuid */
+                                methodId: string;
+                                /** @enum {string} */
+                                eligibility: "eligible" | "excluded" | "conflict" | "incomplete";
+                                price: {
+                                    amount: string;
+                                    currency: string;
+                                } | null;
+                                ruleId: string | null;
+                                ruleVersion: number | null;
+                                ruleRevisionId: string | null;
+                                zoneId: string | null;
+                                zoneVersion: number | null;
+                                /** @enum {string} */
+                                reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
+                                matchedRuleIds: string[];
+                                chargeableWeightGrams: number | null;
+                            };
+                            decisionKey: string | null;
+                            safetyIssues: {
+                                code: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                /** Format: uuid */
+                                sourceId?: string;
+                            }[];
+                        }[];
+                        recommendedMethodId: string | null;
+                        recommendationReason: ("NO_ELIGIBLE_RATE" | "RATE_CURRENCY_CONFLICT" | "RATE_TIE") | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_tariff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        methodVersion: number;
+                        decision: {
+                            /** Format: uuid */
+                            methodId: string;
+                            /** @enum {string} */
+                            eligibility: "eligible" | "excluded" | "conflict" | "incomplete";
+                            price: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            ruleId: string | null;
+                            ruleVersion: number | null;
+                            ruleRevisionId: string | null;
+                            zoneId: string | null;
+                            zoneVersion: number | null;
+                            /** @enum {string} */
+                            reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
+                            matchedRuleIds: string[];
+                            chargeableWeightGrams: number | null;
+                        };
+                        context: {
+                            country: string | null;
+                            postalCode: string | null;
+                            weightGrams: number | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            orderValue: {
+                                net: string | null;
+                                gross: string | null;
+                                currency: string;
+                            } | null;
+                            customerGroupIds: string[] | null;
+                            shippingClassIds: string[] | null;
+                            hazardous: null | boolean;
+                            quantity: {
+                                amount: number;
+                                unitCode: string;
+                            } | null;
+                        };
+                        evidence: {
+                            orderId: string | null;
+                            orderRevision: number | null;
+                            country: null | string;
+                            /** @enum {string} */
+                            parcelBasis: "actual_parcel";
+                            safetyRevisions: {
+                                /** @enum {string} */
+                                domain: "country" | "recall" | "transport";
+                                /** Format: uuid */
+                                id: string;
+                                revision: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        methodVersion: number;
+                        decision: {
+                            /** Format: uuid */
+                            methodId: string;
+                            /** @enum {string} */
+                            eligibility: "eligible" | "excluded" | "conflict" | "incomplete";
+                            price: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            ruleId: string | null;
+                            ruleVersion: number | null;
+                            ruleRevisionId: string | null;
+                            zoneId: string | null;
+                            zoneVersion: number | null;
+                            /** @enum {string} */
+                            reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
+                            matchedRuleIds: string[];
+                            chargeableWeightGrams: number | null;
+                        };
+                        context: {
+                            country: string | null;
+                            postalCode: string | null;
+                            weightGrams: number | null;
+                            lengthMm: number | null;
+                            widthMm: number | null;
+                            heightMm: number | null;
+                            orderValue: {
+                                net: string | null;
+                                gross: string | null;
+                                currency: string;
+                            } | null;
+                            customerGroupIds: string[] | null;
+                            shippingClassIds: string[] | null;
+                            hazardous: null | boolean;
+                            quantity: {
+                                amount: number;
+                                unitCode: string;
+                            } | null;
+                        };
+                        evidence: {
+                            orderId: string | null;
+                            orderRevision: number | null;
+                            country: null | string;
+                            /** @enum {string} */
+                            parcelBasis: "actual_parcel";
+                            safetyRevisions: {
+                                /** @enum {string} */
+                                domain: "country" | "recall" | "transport";
+                                /** Format: uuid */
+                                id: string;
+                                revision: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_finance_shipping: {
         parameters: {
             query?: never;
@@ -150185,6 +162318,146 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_deliveries__id_parcel_lines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            deliveredQuantity: number;
+                            assignedQuantity: number;
+                            remainingQuantity: number;
+                            separatelyShipped: boolean;
+                            separateSetConflict: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            lineId: string;
+                            description: string;
+                            unitCode: null | string;
+                            deliveredQuantity: number;
+                            assignedQuantity: number;
+                            remainingQuantity: number;
+                            separatelyShipped: boolean;
+                            separateSetConflict: boolean;
+                        }[];
                     };
                 };
             };
@@ -150935,7 +163208,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** @enum {string} */
+                        action: "accept" | "order" | "reserve" | "pick" | "dispatch" | "label" | "return_transport";
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            quantity?: string;
+                            unit?: string;
+                            /** Format: uuid */
+                            setVersionId?: string;
+                        }[];
+                        destinationCountry: string | null;
+                        shipment?: {
+                            mode: string;
+                            carrier: string;
+                            service: string;
+                            packaging: string;
+                            /** @enum {string} */
+                            condition: "normal" | "damaged" | "defective";
+                            weightGrams?: number;
+                            lengthMm?: number;
+                            widthMm?: number;
+                            heightMm?: number;
+                        } | null;
+                        reference: {
+                            kind: string;
+                            /** Format: uuid */
+                            id: string;
+                        };
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        configured: boolean;
+                        /** @enum {string} */
+                        decision: "allowed" | "blocked" | "incomplete";
+                        issues: {
+                            code: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceId?: string;
+                        }[];
+                        revisions: {
+                            /** @enum {string} */
+                            domain: "country" | "recall" | "transport";
+                            /** Format: uuid */
+                            id: string;
+                            revision: string;
+                        }[];
+                        articleLogistics: {
+                            /** @enum {string} */
+                            measurementBasis: "article_base_unit";
+                            netWeightGrams: number | null;
+                            shippingWeightGrams: number | null;
+                            articles: {
+                                lengthMm: number | null;
+                                widthMm: number | null;
+                                heightMm: number | null;
+                                shippingClassId: string | null;
+                                separatelyShipped: boolean;
+                                volumeMm3: number | null;
+                                /** Format: uuid */
+                                articleId: string;
+                                classKind: ("standard" | "bulky" | "dangerous") | null;
+                            }[];
+                        };
                     };
                 };
             };
@@ -150946,7 +163282,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        /** @enum {string} */
+                        action: "accept" | "order" | "reserve" | "pick" | "dispatch" | "label" | "return_transport";
+                        items: {
+                            /** Format: uuid */
+                            articleId: string;
+                            quantity?: string;
+                            unit?: string;
+                            /** Format: uuid */
+                            setVersionId?: string;
+                        }[];
+                        destinationCountry: string | null;
+                        shipment?: {
+                            mode: string;
+                            carrier: string;
+                            service: string;
+                            packaging: string;
+                            /** @enum {string} */
+                            condition: "normal" | "damaged" | "defective";
+                            weightGrams?: number;
+                            lengthMm?: number;
+                            widthMm?: number;
+                            heightMm?: number;
+                        } | null;
+                        reference: {
+                            kind: string;
+                            /** Format: uuid */
+                            id: string;
+                        };
+                        /** Format: date-time */
+                        evaluatedAt: string;
+                        configured: boolean;
+                        /** @enum {string} */
+                        decision: "allowed" | "blocked" | "incomplete";
+                        issues: {
+                            code: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceId?: string;
+                        }[];
+                        revisions: {
+                            /** @enum {string} */
+                            domain: "country" | "recall" | "transport";
+                            /** Format: uuid */
+                            id: string;
+                            revision: string;
+                        }[];
+                        articleLogistics: {
+                            /** @enum {string} */
+                            measurementBasis: "article_base_unit";
+                            netWeightGrams: number | null;
+                            shippingWeightGrams: number | null;
+                            articles: {
+                                lengthMm: number | null;
+                                widthMm: number | null;
+                                heightMm: number | null;
+                                shippingClassId: string | null;
+                                separatelyShipped: boolean;
+                                volumeMm3: number | null;
+                                /** Format: uuid */
+                                articleId: string;
+                                classKind: ("standard" | "bulky" | "dangerous") | null;
+                            }[];
+                        };
                     };
                 };
             };
@@ -151612,6 +164011,8 @@ export interface operations {
                     };
                     /** Format: uuid */
                     originShipmentId: string;
+                    /** @enum {string} */
+                    labelMode?: "manual" | "fixture";
                     lines: {
                         /** Format: uuid */
                         lineId: string;
@@ -153459,6 +165860,6428 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_operation_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        awaitingDispatch: number;
+                        inTransit: number;
+                        openReturns: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        awaitingDispatch: number;
+                        inTransit: number;
+                        openReturns: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_commerce_eligibility: {
+        parameters: {
+            query?: {
+                channelId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        local: {
+                            /** @enum {string} */
+                            decision: "allowed" | "blocked" | "incomplete";
+                            reasonCodes: string[];
+                        };
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
+                            /** @enum {string} */
+                            mapping: "unsupported";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {number} */
+                        version: 1;
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** Format: date-time */
+                        asOf: string;
+                        revision: string;
+                        local: {
+                            /** @enum {string} */
+                            decision: "allowed" | "blocked" | "incomplete";
+                            reasonCodes: string[];
+                        };
+                        channel: {
+                            /** @enum {string} */
+                            status: "unsupported";
+                            /** @enum {string} */
+                            reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
+                            /** @enum {string} */
+                            mapping: "unsupported";
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_classes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "standard" | "bulky" | "dangerous";
+                            active: boolean;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "standard" | "bulky" | "dangerous";
+                            active: boolean;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_classes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    kind: "standard" | "bulky" | "dangerous";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "standard" | "bulky" | "dangerous";
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "standard" | "bulky" | "dangerous";
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_classes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @enum {string} */
+                    kind?: "standard" | "bulky" | "dangerous";
+                    active?: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "standard" | "bulky" | "dangerous";
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        kind: "standard" | "bulky" | "dangerous";
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "carton" | "pallet" | "envelope";
+                            innerLengthMm: number;
+                            innerWidthMm: number;
+                            innerHeightMm: number;
+                            outerLengthMm: number;
+                            outerWidthMm: number;
+                            outerHeightMm: number;
+                            tareGrams: number;
+                            maxPayloadGrams: number;
+                            costAmount: string | null;
+                            costCurrency: string | null;
+                            materialArticleId: string | null;
+                            trackMaterial: boolean;
+                            compatibleServices: string[];
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            active: boolean;
+                            version: number;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "carton" | "pallet" | "envelope";
+                            innerLengthMm: number;
+                            innerWidthMm: number;
+                            innerHeightMm: number;
+                            outerLengthMm: number;
+                            outerWidthMm: number;
+                            outerHeightMm: number;
+                            tareGrams: number;
+                            maxPayloadGrams: number;
+                            costAmount: string | null;
+                            costCurrency: string | null;
+                            materialArticleId: string | null;
+                            trackMaterial: boolean;
+                            compatibleServices: string[];
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            active: boolean;
+                            version: number;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    type: "carton" | "pallet" | "envelope";
+                    innerLengthMm: number;
+                    innerWidthMm: number;
+                    innerHeightMm: number;
+                    outerLengthMm: number;
+                    outerWidthMm: number;
+                    outerHeightMm: number;
+                    tareGrams: number;
+                    maxPayloadGrams: number;
+                    costAmount: string | null;
+                    costCurrency: string | null;
+                    materialArticleId: string | null;
+                    trackMaterial: boolean;
+                    compatibleServices: string[];
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_packaging__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    type: "carton" | "pallet" | "envelope";
+                    innerLengthMm: number;
+                    innerWidthMm: number;
+                    innerHeightMm: number;
+                    outerLengthMm: number;
+                    outerWidthMm: number;
+                    outerHeightMm: number;
+                    tareGrams: number;
+                    maxPayloadGrams: number;
+                    costAmount: string | null;
+                    costCurrency: string | null;
+                    materialArticleId: string | null;
+                    trackMaterial: boolean;
+                    compatibleServices: string[];
+                    active: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_packaging_preferences__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_packaging_preferences__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    unitCode: string;
+                    packagingId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** Format: uuid */
+                    packagingId: string;
+                    version: number;
+                    manualReviewConfirmed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** Format: uuid */
+                    materialItemId?: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** @enum {boolean} */
+                    physicallyReturned: true;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_master_carriers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            logoFileId: string | null;
+                            trackingUrlTemplate: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            logoFileId: string | null;
+                            trackingUrlTemplate: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_master_carriers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    logoFileId: string | null;
+                    trackingUrlTemplate: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        logoFileId: string | null;
+                        trackingUrlTemplate: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        logoFileId: string | null;
+                        trackingUrlTemplate: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_master_carriers__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    logoFileId: string | null;
+                    trackingUrlTemplate: string | null;
+                    version: number;
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        logoFileId: string | null;
+                        trackingUrlTemplate: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        logoFileId: string | null;
+                        trackingUrlTemplate: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_master_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            /** Format: uuid */
+                            carrierId: string;
+                            customerNumber: string | null;
+                            contractReference: string | null;
+                            connectionId: string | null;
+                            /** @enum {string} */
+                            environment: "manual" | "test" | "live";
+                            productCodes: string[];
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            /** Format: uuid */
+                            carrierId: string;
+                            customerNumber: string | null;
+                            contractReference: string | null;
+                            connectionId: string | null;
+                            /** @enum {string} */
+                            environment: "manual" | "test" | "live";
+                            productCodes: string[];
+                            capabilities: {
+                                tracking: boolean;
+                                pdfLabel: boolean;
+                                insurance: boolean;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_master_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** Format: uuid */
+                    carrierId: string;
+                    customerNumber: string | null;
+                    contractReference: string | null;
+                    connectionId: string | null;
+                    /** @enum {string} */
+                    environment: "manual" | "test" | "live";
+                    productCodes: string[];
+                    capabilities: {
+                        tracking: boolean;
+                        pdfLabel: boolean;
+                        insurance: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** Format: uuid */
+                        carrierId: string;
+                        customerNumber: string | null;
+                        contractReference: string | null;
+                        connectionId: string | null;
+                        /** @enum {string} */
+                        environment: "manual" | "test" | "live";
+                        productCodes: string[];
+                        capabilities: {
+                            tracking: boolean;
+                            pdfLabel: boolean;
+                            insurance: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** Format: uuid */
+                        carrierId: string;
+                        customerNumber: string | null;
+                        contractReference: string | null;
+                        connectionId: string | null;
+                        /** @enum {string} */
+                        environment: "manual" | "test" | "live";
+                        productCodes: string[];
+                        capabilities: {
+                            tracking: boolean;
+                            pdfLabel: boolean;
+                            insurance: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_master_accounts__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    carrierId: string;
+                    customerNumber: string | null;
+                    contractReference: string | null;
+                    connectionId: string | null;
+                    /** @enum {string} */
+                    environment: "manual" | "test" | "live";
+                    productCodes: string[];
+                    capabilities: {
+                        tracking: boolean;
+                        pdfLabel: boolean;
+                        insurance: boolean;
+                    };
+                    version: number;
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** Format: uuid */
+                        carrierId: string;
+                        customerNumber: string | null;
+                        contractReference: string | null;
+                        connectionId: string | null;
+                        /** @enum {string} */
+                        environment: "manual" | "test" | "live";
+                        productCodes: string[];
+                        capabilities: {
+                            tracking: boolean;
+                            pdfLabel: boolean;
+                            insurance: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** Format: uuid */
+                        carrierId: string;
+                        customerNumber: string | null;
+                        contractReference: string | null;
+                        connectionId: string | null;
+                        /** @enum {string} */
+                        environment: "manual" | "test" | "live";
+                        productCodes: string[];
+                        capabilities: {
+                            tracking: boolean;
+                            pdfLabel: boolean;
+                            insurance: boolean;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_master_senders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            address: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            address: {
+                                name: string;
+                                street: string;
+                                postalCode: string;
+                                city: string;
+                                country: string;
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_master_senders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    address: {
+                        name: string;
+                        street: string;
+                        postalCode: string;
+                        city: string;
+                        country: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        address: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        address: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_master_senders__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    address: {
+                        name: string;
+                        street: string;
+                        postalCode: string;
+                        city: string;
+                        country: string;
+                    };
+                    version: number;
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        address: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        address: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_master_methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            accountId: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            productCode: string | null;
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        canManage: boolean;
+                        items: {
+                            code: string;
+                            name: string;
+                            /** @enum {string} */
+                            type: "standard" | "express" | "freight" | "pickup";
+                            accountId: string | null;
+                            /** Format: uuid */
+                            senderProfileId: string;
+                            productCode: string | null;
+                            baseAmount: string | null;
+                            baseCurrency: string | null;
+                            taxClassId: string | null;
+                            transitDays: number | null;
+                            insuranceText: string | null;
+                            trackingRequired: boolean;
+                            mailEnabled: boolean;
+                            labelFormat: "pdf" | null;
+                            defaultPackagingId: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                            active: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_master_methods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** @enum {string} */
+                    type: "standard" | "express" | "freight" | "pickup";
+                    accountId: string | null;
+                    /** Format: uuid */
+                    senderProfileId: string;
+                    productCode: string | null;
+                    baseAmount: string | null;
+                    baseCurrency: string | null;
+                    taxClassId: string | null;
+                    transitDays: number | null;
+                    insuranceText: string | null;
+                    trackingRequired: boolean;
+                    mailEnabled: boolean;
+                    labelFormat: "pdf" | null;
+                    defaultPackagingId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "standard" | "express" | "freight" | "pickup";
+                        accountId: string | null;
+                        /** Format: uuid */
+                        senderProfileId: string;
+                        productCode: string | null;
+                        baseAmount: string | null;
+                        baseCurrency: string | null;
+                        taxClassId: string | null;
+                        transitDays: number | null;
+                        insuranceText: string | null;
+                        trackingRequired: boolean;
+                        mailEnabled: boolean;
+                        labelFormat: "pdf" | null;
+                        defaultPackagingId: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "standard" | "express" | "freight" | "pickup";
+                        accountId: string | null;
+                        /** Format: uuid */
+                        senderProfileId: string;
+                        productCode: string | null;
+                        baseAmount: string | null;
+                        baseCurrency: string | null;
+                        taxClassId: string | null;
+                        transitDays: number | null;
+                        insuranceText: string | null;
+                        trackingRequired: boolean;
+                        mailEnabled: boolean;
+                        labelFormat: "pdf" | null;
+                        defaultPackagingId: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_master_methods__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    type: "standard" | "express" | "freight" | "pickup";
+                    accountId: string | null;
+                    /** Format: uuid */
+                    senderProfileId: string;
+                    productCode: string | null;
+                    baseAmount: string | null;
+                    baseCurrency: string | null;
+                    taxClassId: string | null;
+                    transitDays: number | null;
+                    insuranceText: string | null;
+                    trackingRequired: boolean;
+                    mailEnabled: boolean;
+                    labelFormat: "pdf" | null;
+                    defaultPackagingId: string | null;
+                    version: number;
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "standard" | "express" | "freight" | "pickup";
+                        accountId: string | null;
+                        /** Format: uuid */
+                        senderProfileId: string;
+                        productCode: string | null;
+                        baseAmount: string | null;
+                        baseCurrency: string | null;
+                        taxClassId: string | null;
+                        transitDays: number | null;
+                        insuranceText: string | null;
+                        trackingRequired: boolean;
+                        mailEnabled: boolean;
+                        labelFormat: "pdf" | null;
+                        defaultPackagingId: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        /** @enum {string} */
+                        type: "standard" | "express" | "freight" | "pickup";
+                        accountId: string | null;
+                        /** Format: uuid */
+                        senderProfileId: string;
+                        productCode: string | null;
+                        baseAmount: string | null;
+                        baseCurrency: string | null;
+                        taxClassId: string | null;
+                        transitDays: number | null;
+                        insuranceText: string | null;
+                        trackingRequired: boolean;
+                        mailEnabled: boolean;
+                        labelFormat: "pdf" | null;
+                        defaultPackagingId: string | null;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                        active: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_master_carriers__id_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_shipping_master_carriers__id_logo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_tariffs_zones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            name: string;
+                            countries: string[];
+                            active: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            name: string;
+                            countries: string[];
+                            active: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_tariffs_zones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    countries: string[];
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        countries: string[];
+                        active: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        countries: string[];
+                        active: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_tariffs_zones__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    name: string;
+                    countries: string[];
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        countries: string[];
+                        active: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        name: string;
+                        countries: string[];
+                        active: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_tariffs_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            revisionId: string;
+                            version: number;
+                            name: string;
+                            /** Format: uuid */
+                            methodId: string;
+                            zoneId: string | null;
+                            priority: number;
+                            /** Format: date-time */
+                            validFrom: string;
+                            validUntil: string | null;
+                            enabled: boolean;
+                            conditions: {
+                                countries?: string[];
+                                postal?: {
+                                    country: string;
+                                    /** @enum {string} */
+                                    mode: "exact" | "prefix";
+                                    value: string;
+                                };
+                                weightGrams?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                lengthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                widthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                heightMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                volumeMm3?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                dimensionalDivisor?: number;
+                                orderValue?: {
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                    currency: string;
+                                    min?: string;
+                                    max?: string;
+                                };
+                                customerGroupIds?: string[];
+                                shippingClassIds?: string[];
+                                hazardous?: boolean;
+                                quantity?: {
+                                    unitCode: string;
+                                    min?: number;
+                                    max?: number;
+                                };
+                            };
+                            effect: {
+                                /** @enum {string} */
+                                eligibility: "allow" | "exclude";
+                                price: {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "fixed";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                };
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            revisionId: string;
+                            version: number;
+                            name: string;
+                            /** Format: uuid */
+                            methodId: string;
+                            zoneId: string | null;
+                            priority: number;
+                            /** Format: date-time */
+                            validFrom: string;
+                            validUntil: string | null;
+                            enabled: boolean;
+                            conditions: {
+                                countries?: string[];
+                                postal?: {
+                                    country: string;
+                                    /** @enum {string} */
+                                    mode: "exact" | "prefix";
+                                    value: string;
+                                };
+                                weightGrams?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                lengthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                widthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                heightMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                volumeMm3?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                dimensionalDivisor?: number;
+                                orderValue?: {
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                    currency: string;
+                                    min?: string;
+                                    max?: string;
+                                };
+                                customerGroupIds?: string[];
+                                shippingClassIds?: string[];
+                                hazardous?: boolean;
+                                quantity?: {
+                                    unitCode: string;
+                                    min?: number;
+                                    max?: number;
+                                };
+                            };
+                            effect: {
+                                /** @enum {string} */
+                                eligibility: "allow" | "exclude";
+                                price: {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "fixed";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                };
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_tariffs_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    name: string;
+                    /** Format: uuid */
+                    methodId: string;
+                    zoneId: string | null;
+                    priority: number;
+                    /** Format: date-time */
+                    validFrom: string;
+                    validUntil: string | null;
+                    enabled: boolean;
+                    conditions: {
+                        countries?: string[];
+                        postal?: {
+                            country: string;
+                            /** @enum {string} */
+                            mode: "exact" | "prefix";
+                            value: string;
+                        };
+                        weightGrams?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        lengthMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        widthMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        heightMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        volumeMm3?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        dimensionalDivisor?: number;
+                        orderValue?: {
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            currency: string;
+                            min?: string;
+                            max?: string;
+                        };
+                        customerGroupIds?: string[];
+                        shippingClassIds?: string[];
+                        hazardous?: boolean;
+                        quantity?: {
+                            unitCode: string;
+                            min?: number;
+                            max?: number;
+                        };
+                    };
+                    effect: {
+                        /** @enum {string} */
+                        eligibility: "allow" | "exclude";
+                        price: {
+                            /** @enum {string} */
+                            kind: "base";
+                        } | {
+                            /** @enum {string} */
+                            kind: "fixed";
+                            amount: string;
+                            currency: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "free";
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        revisionId: string;
+                        version: number;
+                        name: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        zoneId: string | null;
+                        priority: number;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        enabled: boolean;
+                        conditions: {
+                            countries?: string[];
+                            postal?: {
+                                country: string;
+                                /** @enum {string} */
+                                mode: "exact" | "prefix";
+                                value: string;
+                            };
+                            weightGrams?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            lengthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            widthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            heightMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            volumeMm3?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            dimensionalDivisor?: number;
+                            orderValue?: {
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                currency: string;
+                                min?: string;
+                                max?: string;
+                            };
+                            customerGroupIds?: string[];
+                            shippingClassIds?: string[];
+                            hazardous?: boolean;
+                            quantity?: {
+                                unitCode: string;
+                                min?: number;
+                                max?: number;
+                            };
+                        };
+                        effect: {
+                            /** @enum {string} */
+                            eligibility: "allow" | "exclude";
+                            price: {
+                                /** @enum {string} */
+                                kind: "base";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        revisionId: string;
+                        version: number;
+                        name: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        zoneId: string | null;
+                        priority: number;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        enabled: boolean;
+                        conditions: {
+                            countries?: string[];
+                            postal?: {
+                                country: string;
+                                /** @enum {string} */
+                                mode: "exact" | "prefix";
+                                value: string;
+                            };
+                            weightGrams?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            lengthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            widthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            heightMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            volumeMm3?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            dimensionalDivisor?: number;
+                            orderValue?: {
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                currency: string;
+                                min?: string;
+                                max?: string;
+                            };
+                            customerGroupIds?: string[];
+                            shippingClassIds?: string[];
+                            hazardous?: boolean;
+                            quantity?: {
+                                unitCode: string;
+                                min?: number;
+                                max?: number;
+                            };
+                        };
+                        effect: {
+                            /** @enum {string} */
+                            eligibility: "allow" | "exclude";
+                            price: {
+                                /** @enum {string} */
+                                kind: "base";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_tariffs_rules__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    name: string;
+                    /** Format: uuid */
+                    methodId: string;
+                    zoneId: string | null;
+                    priority: number;
+                    /** Format: date-time */
+                    validFrom: string;
+                    validUntil: string | null;
+                    enabled: boolean;
+                    conditions: {
+                        countries?: string[];
+                        postal?: {
+                            country: string;
+                            /** @enum {string} */
+                            mode: "exact" | "prefix";
+                            value: string;
+                        };
+                        weightGrams?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        lengthMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        widthMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        heightMm?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        volumeMm3?: {
+                            min?: number;
+                            max?: number;
+                        };
+                        dimensionalDivisor?: number;
+                        orderValue?: {
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            currency: string;
+                            min?: string;
+                            max?: string;
+                        };
+                        customerGroupIds?: string[];
+                        shippingClassIds?: string[];
+                        hazardous?: boolean;
+                        quantity?: {
+                            unitCode: string;
+                            min?: number;
+                            max?: number;
+                        };
+                    };
+                    effect: {
+                        /** @enum {string} */
+                        eligibility: "allow" | "exclude";
+                        price: {
+                            /** @enum {string} */
+                            kind: "base";
+                        } | {
+                            /** @enum {string} */
+                            kind: "fixed";
+                            amount: string;
+                            currency: string;
+                        } | {
+                            /** @enum {string} */
+                            kind: "free";
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        revisionId: string;
+                        version: number;
+                        name: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        zoneId: string | null;
+                        priority: number;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        enabled: boolean;
+                        conditions: {
+                            countries?: string[];
+                            postal?: {
+                                country: string;
+                                /** @enum {string} */
+                                mode: "exact" | "prefix";
+                                value: string;
+                            };
+                            weightGrams?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            lengthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            widthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            heightMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            volumeMm3?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            dimensionalDivisor?: number;
+                            orderValue?: {
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                currency: string;
+                                min?: string;
+                                max?: string;
+                            };
+                            customerGroupIds?: string[];
+                            shippingClassIds?: string[];
+                            hazardous?: boolean;
+                            quantity?: {
+                                unitCode: string;
+                                min?: number;
+                                max?: number;
+                            };
+                        };
+                        effect: {
+                            /** @enum {string} */
+                            eligibility: "allow" | "exclude";
+                            price: {
+                                /** @enum {string} */
+                                kind: "base";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        revisionId: string;
+                        version: number;
+                        name: string;
+                        /** Format: uuid */
+                        methodId: string;
+                        zoneId: string | null;
+                        priority: number;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        enabled: boolean;
+                        conditions: {
+                            countries?: string[];
+                            postal?: {
+                                country: string;
+                                /** @enum {string} */
+                                mode: "exact" | "prefix";
+                                value: string;
+                            };
+                            weightGrams?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            lengthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            widthMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            heightMm?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            volumeMm3?: {
+                                min?: number;
+                                max?: number;
+                            };
+                            dimensionalDivisor?: number;
+                            orderValue?: {
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                currency: string;
+                                min?: string;
+                                max?: string;
+                            };
+                            customerGroupIds?: string[];
+                            shippingClassIds?: string[];
+                            hazardous?: boolean;
+                            quantity?: {
+                                unitCode: string;
+                                min?: number;
+                                max?: number;
+                            };
+                        };
+                        effect: {
+                            /** @enum {string} */
+                            eligibility: "allow" | "exclude";
+                            price: {
+                                /** @enum {string} */
+                                kind: "base";
+                            } | {
+                                /** @enum {string} */
+                                kind: "fixed";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_returns__id_external_dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    externalKey: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    trackingNumber?: string;
+                    actualCost?: {
+                        minorAmount: number;
+                        currency: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** @enum {string} */
+                        bookingState: "managed_dispatched";
+                        status: string;
+                        trackingNumber: null | string;
+                        labelFileId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        shipmentId: string;
+                        /** @enum {string} */
+                        bookingState: "managed_dispatched";
+                        status: string;
+                        trackingNumber: null | string;
+                        labelFileId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_shipping__id_label_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_returns__id_label_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
                     };
                 };
             };
@@ -165557,6 +184380,8 @@ export interface operations {
                     requestId: string;
                     /** Format: uuid */
                     supplierId: string;
+                    /** Format: uuid */
+                    planningWarehouseId?: string;
                     currency?: string;
                     expectedDefaultCurrency?: string;
                     /** Format: date */
@@ -165613,6 +184438,8 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             supplierVersion?: number;
@@ -165748,6 +184575,8 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             supplierVersion?: number;
@@ -165981,6 +184810,8 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             supplierVersion?: number;
@@ -166116,6 +184947,8 @@ export interface operations {
                         requestedDeliveryOn: string | null;
                         /** Format: date-time */
                         createdAt: string;
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         defaultCurrencySupplierVersion?: number;
                         paymentTerm: {
                             supplierVersion?: number;
@@ -166229,6 +185062,292 @@ export interface operations {
                                 createdAt: string;
                             };
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_purchasing_replenishment__id_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        priceOn: string;
+                        options: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            priceId: string;
+                            sourceVersion: number;
+                            /** Format: uuid */
+                            supplierId: string;
+                            supplierName: string;
+                            unitCode: string;
+                            quantity: string;
+                            currency: string;
+                            unitNet: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        priceOn: string;
+                        options: {
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            priceId: string;
+                            sourceVersion: number;
+                            /** Format: uuid */
+                            supplierId: string;
+                            supplierName: string;
+                            unitCode: string;
+                            quantity: string;
+                            currency: string;
+                            unitNet: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_purchasing_replenishment__id_adopt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    /** Format: date */
+                    priceOn: string;
+                    /** Format: uuid */
+                    sourceId: string;
+                    /** Format: uuid */
+                    priceId: string;
+                    sourceVersion: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        draftId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        draftId: string;
                     };
                 };
             };
@@ -166537,6 +185656,8 @@ export interface operations {
                         city: string;
                         country: string;
                     };
+                    /** Format: uuid */
+                    planningWarehouseId?: string;
                     /** Format: date */
                     promisedDeliveryOn?: string;
                     /** @enum {boolean} */
@@ -166573,6 +185694,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -166776,6 +185899,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -167085,6 +186210,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -167288,6 +186415,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -167758,6 +186887,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -167961,6 +187092,8 @@ export interface operations {
                             city: string;
                             country: string;
                         };
+                        /** Format: uuid */
+                        planningWarehouseId?: string;
                         commercialAmounts?: {
                             goodsNet: string;
                             minimumOrder?: {
@@ -190802,6 +209935,413 @@ export interface operations {
                         }[];
                         /** Format: uuid */
                         externalKey: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_pick_list_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines?: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderId: string;
+                        previewToken: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: string;
+                        }[];
+                        groups: {
+                            /** Format: uuid */
+                            warehouseId: string;
+                            warehouseCode: string;
+                            warehouseName: string;
+                            /** Format: uuid */
+                            binId: string;
+                            binCode: string;
+                            positions: {
+                                /** Format: uuid */
+                                lineId: string;
+                                lineNo: number;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                itemTitle: string;
+                                quantity: string;
+                                unitCode: string;
+                                traceId: string | null;
+                                lotNumber: null | string;
+                                serialNumber: null | string;
+                                expiryDate: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderId: string;
+                        previewToken: string;
+                        lines: {
+                            /** Format: uuid */
+                            lineId: string;
+                            quantity: string;
+                        }[];
+                        groups: {
+                            /** Format: uuid */
+                            warehouseId: string;
+                            warehouseCode: string;
+                            warehouseName: string;
+                            /** Format: uuid */
+                            binId: string;
+                            binCode: string;
+                            positions: {
+                                /** Format: uuid */
+                                lineId: string;
+                                lineNo: number;
+                                /** Format: uuid */
+                                itemId: string;
+                                /** Format: uuid */
+                                articleId: string;
+                                sku: string;
+                                itemTitle: string;
+                                quantity: string;
+                                unitCode: string;
+                                traceId: string | null;
+                                lotNumber: null | string;
+                                serialNumber: null | string;
+                                expiryDate: string | null;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_sales_orders__id_pick_list_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines?: {
+                        /** Format: uuid */
+                        lineId: string;
+                        quantity: number | string;
+                    }[];
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        plan: {
+                            /** Format: uuid */
+                            orderId: string;
+                            previewToken: string;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: string;
+                            }[];
+                            groups: {
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                warehouseName: string;
+                                /** Format: uuid */
+                                binId: string;
+                                binCode: string;
+                                positions: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    lineNo: number;
+                                    /** Format: uuid */
+                                    itemId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    itemTitle: string;
+                                    quantity: string;
+                                    unitCode: string;
+                                    traceId: string | null;
+                                    lotNumber: null | string;
+                                    serialNumber: null | string;
+                                    expiryDate: string | null;
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        plan: {
+                            /** Format: uuid */
+                            orderId: string;
+                            previewToken: string;
+                            lines: {
+                                /** Format: uuid */
+                                lineId: string;
+                                quantity: string;
+                            }[];
+                            groups: {
+                                /** Format: uuid */
+                                warehouseId: string;
+                                warehouseCode: string;
+                                warehouseName: string;
+                                /** Format: uuid */
+                                binId: string;
+                                binCode: string;
+                                positions: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    lineNo: number;
+                                    /** Format: uuid */
+                                    itemId: string;
+                                    /** Format: uuid */
+                                    articleId: string;
+                                    sku: string;
+                                    itemTitle: string;
+                                    quantity: string;
+                                    unitCode: string;
+                                    traceId: string | null;
+                                    lotNumber: null | string;
+                                    serialNumber: null | string;
+                                    expiryDate: string | null;
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };

@@ -1,3 +1,4 @@
+export { readShippingClassesForShipment } from "./shipping-classes.ts";
 export * from "./service.ts";
 export * from "./carrier.ts";
 export {

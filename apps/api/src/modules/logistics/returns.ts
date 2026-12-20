@@ -1,3 +1,5 @@
+import { requireParcelIsolation } from "./parcel-lines.ts";
+import { managedDispatched, returnOriginEligible } from "./shipment-modes.ts";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
@@ -60,7 +62,7 @@ function byLine<T extends { lineId: string }>(lines: T[]) {
 
 async function originForReturn(tx: DbTx, s: Scope, id: string) {
   const origin = await shipment(tx, s, id);
-  if (origin.originShipmentId || origin.bookingState !== "booked")
+  if (!returnOriginEligible(origin))
     throw invalidOrigin();
   const lines = shipmentPositions.safeParse(origin.lines);
   if (
@@ -330,7 +332,7 @@ export async function readReturnDetail(tx: DbTx, s: Scope, id: string) {
 /** Request a physical return without purchasing a label or moving inventory. */
 export async function createPositionReturn(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
-  const { originShipmentId, lines, returnTransport, ...request } =
+  const { originShipmentId, lines, returnTransport, labelMode, ...request } =
     logisticsReturnCreateInput.parse(raw);
   const requestHash = hash({
     operation: "logistics.return.position",
@@ -339,6 +341,7 @@ export async function createPositionReturn(tx: DbTx, s: Scope, raw: unknown) {
     originShipmentId,
     ...request,
     returnTransport,
+    ...(labelMode && { labelMode }),
     lines: byLine(lines),
   });
   const previous = await tx.financeReturnCase.findFirst({
@@ -360,6 +363,13 @@ export async function createPositionReturn(tx: DbTx, s: Scope, raw: unknown) {
     s,
     originShipmentId,
   );
+  const manual = labelMode === "manual" || origin.bookingState === managedDispatched;
+  if (origin.bookingState === managedDispatched && labelMode === "fixture") {
+    throw new DomainError("RETURN_EXTERNAL_ORIGIN_REQUIRES_MANUAL_LABEL", 409);
+  }
+  if (manual && !returnTransport) {
+    throw new DomainError("RETURN_MANUAL_TRANSPORT_REQUIRED", 422);
+  }
   const source = new Map(
     original.map(({ lineId, quantity }) => [lineId, quantity]),
   );
@@ -372,6 +382,7 @@ export async function createPositionReturn(tx: DbTx, s: Scope, raw: unknown) {
       throw new DomainError("RETURN_QUANTITY_EXCEEDED", 409);
   }
 
+  await requireParcelIsolation(tx, s, origin.deliveryId, lines);
   const selection = new Map(
     lines.map(({ lineId, quantity }) => [lineId, quantity]),
   );
@@ -386,6 +397,7 @@ export async function createPositionReturn(tx: DbTx, s: Scope, raw: unknown) {
       const quantity = selection.get(lineId);
       return quantity === undefined ? [] : [{ lineId, quantity }];
     }),
+    manual,
   );
   const row = await tx.financeReturnCase.create({
     data: {

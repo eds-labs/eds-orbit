@@ -9,6 +9,7 @@ import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead } from "@/platform/ui/collection";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import {
   BackToCustomerSales,
   CustomerSalesDocumentNavigation,
@@ -82,6 +83,7 @@ export function SalesRecordView() {
     kind: search.get("kind"),
   });
   const mode = search.get("mode");
+  const pickLists = selected.success && selected.data.kind === "order" && search.get("view") === "pick-lists";
   const directSale = search.get("directSale") === "1";
   const deliveryListHref =
     search.get(resumeDeliveries) === "1"
@@ -263,7 +265,9 @@ export function SalesRecordView() {
         <Button asChild size="sm" variant="outline">
           <AppLink
             href={
-              returnToBacklog
+              pickLists
+                ? `${orderListResumeHref(hrefOf("sales-orders"), search.get(salesOrdersVisit))}&view=pick-lists&erpView=pick-lists`
+                : returnToBacklog
                 ? `${hrefOf("sales-backlog")}?${salesBacklogResume}=1`
                 : returnToOrders
                   ? orderListResumeHref(
@@ -273,7 +277,9 @@ export function SalesRecordView() {
                   : hrefOf("sales")
             }
           >
-            {returnToBacklog
+            {pickLists
+              ? locale === "de" ? "Zurück zu Picklisten" : "Back to pick lists"
+              : returnToBacklog
               ? locale === "de"
                 ? "Zurück zu Rückständen"
                 : "Back to backlog"
@@ -291,7 +297,9 @@ export function SalesRecordView() {
     <div className={`support-page ${styles.salesDocumentPage}`}>
       <PageHead
         title={
-          createOrder
+          pickLists
+            ? locale === "de" ? "Picklisten" : "Pick lists"
+            : createOrder
             ? newOrderDraftTitle(locale, directSale)
             : selected.success
               ? copy.kind[selected.data.kind]
@@ -299,6 +307,7 @@ export function SalesRecordView() {
         }
         description=""
       >
+        {pickLists && <ErpPageStar />}
         {backActions}
       </PageHead>
       {allowed && (
@@ -330,6 +339,7 @@ export function SalesRecordView() {
           <OrderRecordContent
             id={orderId}
             mode="detail"
+            pickLists={pickLists}
             showRead={visible}
             renderDraft={
               autoEdit

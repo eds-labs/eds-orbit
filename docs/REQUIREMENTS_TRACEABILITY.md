@@ -283,6 +283,159 @@ See the [article coverage audit](erp/requirements/orbit-studio-03-article-catalo
 
 See the [Studio verification and manual acceptance guide](ORBIT_STUDIO.md#focused-local-verification).
 
+## ERP AP04.01 warehouse structure and stable positions
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-012–014, LAG-001–008 | Inventory warehouses and hierarchical locations, project-scoped identities and access, article/warehouse defaults, compatible position binding and backfill. |
+| LAG-009–012, LAG-014 | Capacity metadata, occupied-position counts, sales and reservation settings, and article-specific location ranks. Load utilization depends on AP04.08a. Sales and reservation enforcement belongs to AP04.02, and native picking uses AP04.04. |
+
+The [implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.01_IMPLEMENTATION.md)
+links the per-requirement matrix and PostgreSQL, API and browser evidence.
+
+## ERP AP04.02 stock, holds, reservations and movement history
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-001–004, BST-026 | Signed inventory balances, eligible free stock, atomic standalone reservation and block movements, and expiry isolated from Sales commitments. |
+| BST-022 | Scoped ledger browsing and compensating references for holds and return inspections. |
+| BST-016, BST-025 | Verified physical no-oversell bound and local publishable stock. Sales backorder configuration and channel publication retain their owning contracts. |
+
+The [AP04.02 implementation and test evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md) records local
+upgrade, permission, scheduling, AP01/AP02/AP08 and browser checks.
+
+## ERP AP04.06 lots, serials, expiry and rotation
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-018–019 | Scoped lot and serial identity, signed trace balances against the existing journal, and exact Sales allocation and Inventory return origin. Continuation for legacy-positive stock and trace-free native receipt contracts is gated. |
+| BST-020, LAG-013 | Project-local expiry date, physically retained expired quantity and deterministic FIFO/FEFO selection for trace-aware movements. |
+
+The [AP04.06 implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md) includes the
+migration, RLS, owner integrations, and local Studio/browser evidence.
+
+## ERP AP04.04 stock movements and pick lists
+
+- LAG-015 covers a manual standard warehouse receipt to an explicit
+  position. The optional Purchasing reference awaits an owner contract.
+- LAG-016 covers standalone withdrawals and exact location and trace
+  history with native Sales delivery handling definitive stock issue.
+- LAG-021 covers reservation-bound and printable picks for complete and
+  partial deliveries, including frozen set components, with replayable
+  pick confirmation and protected order progress.
+
+[AP04.04 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
+
+## ERP AP04.05 transfers and corrections
+
+- BST-006 covers physical project transit and the distinct position balances.
+- LAG-017 covers direct and staged transfers, scoped journal pairs, partial
+  receipts and tracked lineage.
+- LAG-018 covers reasoned, previewed corrections and additive journal
+  evidence. Scheduled count approval follows in AP04.07.
+
+[AP04.05 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
+
+## ERP AP04.03 replenishment and coverage
+
+- BST-005 covers assigned normal and replacement inbound with separate undated
+  and unassigned quantities.
+- BST-007–011 cover minimum, reorder, maximum, safety and order lot settings.
+- BST-015 covers unique open replenishment references and native draft adoption.
+- BST-024 covers free-stock coverage based on gross posted Sales and separate
+  physical returns, with explicit no-sales and unavailable states.
+
+[AP04.03 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
+
+## ERP AP04.07 stock counts and valuation readiness
+
+- BST-021 remains blocked on Finance/AP03 approval of the valuation method,
+  cost evidence, time/currency rules and return treatment.
+- BST-023 covers immutable count rounds, approvals and native correction links.
+- LAG-019 covers scheduled counts and a frozen position and trace snapshot.
+- LAG-020 covers manually planned cycle counts, reassignment and recount.
+
+[AP04.07 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
+
+## ERP AP04.08a article logistics and shipping classes
+
+- LOG-001–013 and LOG-016 cover article and package data, variant overrides,
+  canonical units and GTINs, and fail-closed manual shipment assessment.
+- LOG-014 captures the separate-shipping flag. Operational splitting and
+  validation are tracked in AP04.10.
+- STD-012 establishes the shared Logistics class vocabulary. Positive
+  carrier and method eligibility is tracked in AP04.08c and AP04.09.
+
+[AP04.08a implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
+
+## ERP AP04.08b packaging master and material
+
+- VER-001–008 cover scoped packaging identity, archive, dimensions,
+  tare, payload and cost evidence.
+- VER-009 covers optional native Inventory consumption and authorized
+  recovery. VER-010 and VER-011 cover service compatibility and
+  conservative recommendations for a known single package.
+- LOG-015 covers scoped article/unit preferences and explicit selection.
+
+[AP04.08b implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08b_IMPLEMENTATION.md)
+
+## ERP AP04.08c shipping providers, accounts and methods
+
+- VSD-001–004 and VSD-006–010 cover the native carrier and account
+  registry, isolated environments, safe links and sender profiles.
+- VSA-001–005, VSA-008–010, VSA-012 and VSA-016 cover configured
+  methods, manual/pickup handoff, PDF labels and preferred packaging.
+- VSD-005, VSA-007 and VSA-011 track approval for a real carrier,
+  applying a Sales shipping tax amount, and opted-in shipment mail.
+
+[AP04.08c implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08c_IMPLEMENTATION.md)
+
+## ERP AP04.09 shipping rules and tariff decision
+
+- VSR-001–008 and VSR-011 use native destination, measured parcel,
+  authorized customer group and frozen physical and financial context.
+- VSR-012–013 cover eligibility, clear rate ranking, priority conflicts
+  and immutable evidence.
+- VSR-009 applies the native safety veto. Positive special carrier
+  eligibility still requires the approved VSD-005 capability.
+
+[AP04.09 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.09_IMPLEMENTATION.md)
+
+## ERP AP04.10 shipments, tracking and return labels
+
+- VSA-006 covers immutable exact minor-unit fees on native shipments,
+  with the currency carried through the operational views.
+- VSA-013 and VSA-015 cover the explicit fixture PDF workflow and
+  origin-bound manual return labels. Live generation remains blocked
+  on the approved carrier contract and execution policy.
+- LOG-014 closes the AP04.08a operational validation boundary for
+  full and partial parcel lines and frozen set components.
+
+[AP04.10 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
+
+## ERP AP04.11 warehouse and shipping workspaces
+
+AP04.11 assigns no new catalog IDs. Acceptance links the existing native
+commands from purchase receipt through shipments, return inspection, stock
+transfer and count. It also covers permission-aware ERP and Studio routes.
+[AP04.11 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
+
+## ERP AP04.12 local Commerce boundary and MCP contracts
+
+BST-017, VSA-014 and VSR-010 retain their AP06 blockers. The local boundary
+provides versioned Inventory availability and native shipment eligibility
+with explicit unsupported channel states. The MCP acceptance covers
+restricted data projections and an owner-approved native stock block.
+[AP04.12 verification and AP06 handoff draft](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md)
+
+## ERP AP04.F warehouse execution and device architecture
+
+LAG-022 through LAG-027 remain deferred. The ADR defines wave orchestration,
+pack and serial attestation, station identity, mobile observation replay and
+the local print job boundary. The owner source recheck identifies future
+acceptance without claiming runtime delivery.
+[AP04.F design evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.F_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

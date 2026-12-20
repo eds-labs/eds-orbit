@@ -44,6 +44,13 @@ import { updateTask } from "../src/modules/work/tasks.ts";
 import { userActor } from "../src/modules/work/common.ts";
 import { readWorkSettings } from "../src/modules/work/settings.ts";
 import { DomainError } from "../src/shared.ts";
+import {
+  createStockHold,
+  expireStockHolds,
+} from "../src/modules/inventory/stock-holds.ts";
+import { reservationStockPositions } from "../src/modules/inventory/contract.ts";
+import { searchSaleArticles } from "../src/modules/inventory/sales-article-search.ts";
+import { updateLocation } from "../src/modules/inventory/warehouses.ts";
 
 const enabled = !!process.env.TEST_DATABASE_URL;
 describe.skipIf(!enabled)(
@@ -851,13 +858,14 @@ describe.skipIf(!enabled)(
       businessType: "B2B" | "B2C" = "B2B",
       quantity = 5,
       stock = 5,
+      location = "Shelf A",
     ) {
       return run(async (tx, s) => {
         const item = await sales.createStockItem(tx, s, {
           sku: randomUUID(),
           variant: "Pilot unit",
           unit: "piece",
-          location: "Shelf A",
+          location,
         });
         await sales.moveStock(tx, s, item.id, {
           externalKey: randomUUID(),
@@ -1435,6 +1443,117 @@ describe.skipIf(!enabled)(
         expect(row.onHand - row.reserved).toBe(1);
       });
     });
+    it("competes with a standalone reservation for the last unit and expires only the standalone obligation", async () => {
+      const o = await order("EUR", "B2B", 1, 1);
+      const line = o.lines[0]!;
+      const itemId = line.itemId!;
+      const before = new Date();
+      const expiresAt = new Date(+before + 60_000);
+      const nativeRequest = {
+        externalKey: randomUUID(),
+        lines: [{ lineId: line.id, quantity: 1 }],
+      };
+      const standaloneRequest = {
+        externalKey: randomUUID(),
+        kind: "reservation" as const,
+        quantity: 1,
+        reference: "Synthetic dispatch hold",
+        expiresAt: expiresAt.toISOString(),
+      };
+      const [native, standalone] = await Promise.allSettled([
+        run((tx, s) => sales.reserve(tx, s, o.id, nativeRequest)),
+        run((tx, s) => createStockHold(tx, s, itemId, standaloneRequest, before)),
+      ]);
+      expect([native, standalone].filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect([native, standalone].find((r) => r.status === "rejected")).toMatchObject({
+        reason: { code: "STOCK_UNAVAILABLE" },
+      });
+
+      await run(async (tx, s) => {
+        await expireStockHolds(tx, s, expiresAt);
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } });
+        const salesOrder = await sales.orderView(tx, s, o.id);
+        const committed = native.status === "fulfilled" ? 1 : 0;
+        expect(stock).toMatchObject({ onHand: 1, reserved: committed, blocked: 0 });
+        expect(salesOrder.lines[0]?.reserved).toBe(committed);
+        const movements = await tx.financeStockMovement.findMany({ where: { itemId } });
+        expect(movements.reduce((total, row) => total + row.reservedDelta, 0)).toBe(committed);
+      });
+    });
+
+    it("serializes standalone expiry against Sales delivery without releasing Sales commitments", async () => {
+      const o = await order("EUR", "B2B", 5, 5);
+      const line = o.lines[0]!;
+      const itemId = line.itemId!;
+      const before = new Date();
+      const expiresAt = new Date(+before + 60_000);
+      await run(async (tx, s) => {
+        await sales.reserve(tx, s, o.id, {
+          externalKey: randomUUID(),
+          lines: [{ lineId: line.id, quantity: 2 }],
+        });
+        await createStockHold(tx, s, itemId, {
+          externalKey: randomUUID(), kind: "block", quantity: 1, reference: "Synthetic quarantine",
+        }, before);
+        await createStockHold(tx, s, itemId, {
+          externalKey: randomUUID(), kind: "reservation", quantity: 2, reference: "Synthetic short hold",
+          expiresAt: expiresAt.toISOString(),
+        }, before);
+        const stock = await reservationStockPositions(tx, s, [itemId]);
+        expect(stock.positions[0]).toMatchObject({ available: 0, reserved: 4, blocked: 1 });
+        const search = await searchSaleArticles(tx, s, {
+          q: stock.positions[0]!.sku, page: 1, pageSize: 10,
+        });
+        expect(search.items).toEqual([expect.objectContaining({ available: 0 })]);
+      });
+      const [, delivery] = await Promise.all([
+        run((tx, s) => expireStockHolds(tx, s, expiresAt)),
+        run((tx, s) => sales.deliver(tx, s, o.id, {
+          externalKey: randomUUID(), deliveredOn: "2026-11-30",
+          lines: [{ lineId: line.id, quantity: 2 }],
+        })),
+      ]);
+      expect(delivery).toMatchObject({ orderId: o.id, lines: [{ lineId: line.id, quantity: 2 }] });
+
+      await run(async (tx, s) => {
+        const { positions } = await reservationStockPositions(tx, s, [itemId]);
+        expect(positions[0]).toMatchObject({ onHand: 3, available: 2, reserved: 0, blocked: 1 });
+        const salesOrder = await sales.orderView(tx, s, o.id);
+        expect(salesOrder.lines[0]).toMatchObject({ delivered: 2, reserved: 0 });
+        const movements = await tx.financeStockMovement.findMany({ where: { itemId } });
+        expect(movements.filter(({ kind }) => kind === "hold_expired")).toHaveLength(1);
+      });
+    });
+
+    it("shows physical stock but prevents a new Sales booking in a non-reservable bin", async () => {
+      const o = await order("EUR", "B2B", 2, 2, `AP04 flags ${randomUUID()}`);
+      const line = o.lines[0]!;
+      const itemId = line.itemId!;
+      const location = await run(async (tx, s) => {
+        const row = await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } });
+        const bin = await tx.inventoryStockLocation.findUniqueOrThrow({
+          where: { id: row.stockLocationId! },
+        });
+        await updateLocation(tx, s, bin.id, { version: bin.version, reservationEnabled: false });
+        const { positions } = await reservationStockPositions(tx, s, [itemId]);
+        expect(positions[0]).toMatchObject({ onHand: 2, available: 0, reservationEligible: false });
+        return bin.id;
+      });
+      const request = {
+        externalKey: randomUUID(),
+        lines: [{ lineId: line.id, quantity: 1 }],
+      };
+      await expect(run((tx, s) => sales.reserve(tx, s, o.id, request))).rejects.toMatchObject({ status: 409 });
+
+      await run(async (tx, s) => {
+        const bin = await tx.inventoryStockLocation.findUniqueOrThrow({ where: { id: location } });
+        await updateLocation(tx, s, location, { version: bin.version, reservationEnabled: true });
+        await sales.reserve(tx, s, o.id, request);
+        const { positions } = await reservationStockPositions(tx, s, [itemId]);
+        expect(positions[0]).toMatchObject({ onHand: 2, available: 1, reserved: 1 });
+      });
+    });
+
     it("protects company data, finance, disabled modules and cross-project IDs", async () => {
       expect((await call("viewer", "GET", "/finance/sales")).statusCode).toBe(
         403,

@@ -17,6 +17,7 @@ export const fullArticleStudioComponentIds = {
   content: "inventory.article.content",
   eligibility: "inventory.article.eligibility",
   stockPositions: "inventory.article.stock-positions",
+  logistics: "inventory.article.logistics",
   stockBooking: "inventory.article.stock-booking",
   bundleAvailability: "inventory.article.bundle-availability",
   bundle: "inventory.article.bundle",
@@ -188,12 +189,22 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
   articleComponent("stockPositions", {
     label: text("Lagerpositionen", "Stock positions"),
     description: text(
-      "Nutzt die vorhandene Lageransicht mit Standort und berechtigten Positionsaktionen.",
-      "Uses the existing stock view with locations and authorized position actions.",
+      "Zeigt den Bestand je Lagerplatz und öffnet Disposition, Reichweite, Inventur und berechtigte Lagerbuchungen.",
+      "Shows stock by location and opens replenishment, stock coverage, stock counts and authorized stock operations.",
     ),
     category: "table",
     state: "own",
     dataNeeds: ["article.positions", "inventory.locations"],
+  }),
+  articleComponent("logistics", {
+    label: text("Artikel-Logistik", "Article logistics"),
+    description: text(
+      "Zeigt Maße, Gewichte, die Versandklasse und bevorzugte Verpackungen je Artikeleinheit.",
+      "Shows dimensions, weights, shipping class and preferred packaging by article unit.",
+    ),
+    category: "information",
+    state: "own",
+    dataNeeds: ["article"],
   }),
   articleComponent("stockBooking", {
     label: text("Bestandsbuchung", "Stock booking"),

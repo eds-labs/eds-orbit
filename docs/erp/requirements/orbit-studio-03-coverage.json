@@ -824,6 +824,45 @@
       "catalogEvidence": "Native Quelle geprüft. Studio-Registrierung gemäß AP03-Feld- und Komponentenvertrag."
     },
     {
+      "id": "inventory.article.logistics",
+      "kind": "component",
+      "label": "Article logistics",
+      "area": "Stock and logistics",
+      "ui": [
+        "apps/web/src/modules/inventory/article-logistics.tsx",
+        "apps/web/src/modules/inventory/packaging-preference.tsx"
+      ],
+      "dataSource": [
+        "InventoryArticleLogistics",
+        "InventoryVariantGroupLogistics",
+        "LogisticsPackagingPreference"
+      ],
+      "api": [
+        "GET /api/projects/:projectId/inventory/articles/:articleId/logistics",
+        "PATCH /api/projects/:projectId/inventory/articles/:articleId/logistics",
+        "GET /api/projects/:projectId/finance/shipping/packaging/preferences/:articleId",
+        "PATCH /api/projects/:projectId/finance/shipping/packaging/preferences/:articleId"
+      ],
+      "permissions": [
+        "inventory.read",
+        "inventory.write",
+        "logistics.read",
+        "logistics.write"
+      ],
+      "licenses": [
+        "module:inventory",
+        "module:logistics (packaging preferences)"
+      ],
+      "modes": [
+        "view",
+        "edit"
+      ],
+      "saveBoundary": "The component owns the optimistic profile write, explicit inheritance reset and owner-managed packaging preference.",
+      "studioStatus": "registered",
+      "integration": "Native AP04.08a logistics profile with calculated volume and AP04.08b preferred packaging.",
+      "registryId": "inventory.article.logistics"
+    },
+    {
       "id": "inventory.article.stock-booking",
       "kind": "component",
       "label": "Bestandsbuchung",
@@ -3046,6 +3085,60 @@
       "integration": "Bestehende Aktion der Fachkomponente",
       "componentId": "inventory.article.documents",
       "inherits": "inventory.article.documents"
+    },
+    {
+      "id": "logistics.audit.protected.shipping-tariffs",
+      "kind": "protected",
+      "label": "Versandzonen, Tarifregeln und Tarifentscheidung",
+      "area": "Geschützte Bereiche",
+      "ui": ["apps/web/src/modules/logistics/tariff-settings.tsx", "apps/web/src/modules/logistics/managed-shipping.tsx"],
+      "dataSource": ["LogisticsShippingZone", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff"],
+      "api": ["GET /api/projects/:projectId/finance/shipping/tariffs/zones", "GET /api/projects/:projectId/finance/shipping/tariffs/rules", "POST /api/projects/:projectId/finance/shipping/tariffs/preview", "GET /api/projects/:projectId/finance/shipping/:id/tariff"],
+      "dataType": "Geschützter Arbeitsbereich",
+      "permissions": ["logistics.read", "logistics.write", "logistics.settings"],
+      "licenses": ["module:logistics"],
+      "modes": ["view", "edit"],
+      "required": "Regelrevisionen setzen Logistics-Einstellungen voraus. Tarifentscheidungen beziehen sich auf die konkrete Lieferung.",
+      "visibility": "Nativer Versandarbeitsbereich außerhalb der frei platzierbaren Fläche.",
+      "saveBoundary": "Native Regelversion und bestätigter Sendungsnachweis.",
+      "studioStatus": "protected",
+      "integration": "Geschützter Bereich"
+    },
+    {
+      "id": "logistics.audit.protected.shipping-master",
+      "kind": "protected",
+      "label": "Versanddienstleister, Versandkonten, Absenderprofile und Versandarten",
+      "area": "Geschützte Bereiche",
+      "ui": ["apps/web/src/modules/logistics/shipping-master.tsx"],
+      "dataSource": ["LogisticsCarrier", "LogisticsCarrierAccount", "LogisticsSenderProfile", "LogisticsShippingMethod"],
+      "api": ["GET /api/projects/:projectId/finance/shipping/master/:directory", "POST /api/projects/:projectId/finance/shipping/master/:directory", "PATCH /api/projects/:projectId/finance/shipping/master/:directory/:id"],
+      "dataType": "Geschützter Arbeitsbereich",
+      "permissions": ["logistics.read", "logistics.settings"],
+      "licenses": ["module:logistics"],
+      "modes": ["view", "edit"],
+      "required": "Stammdatenänderungen setzen die Berechtigung für Logistics-Einstellungen voraus.",
+      "visibility": "Nativer Versandarbeitsbereich außerhalb der frei platzierbaren Fläche.",
+      "saveBoundary": "Native, projektbezogene Stammdatenbefehle mit Versionsprüfung.",
+      "studioStatus": "protected",
+      "integration": "Geschützter Bereich"
+    },
+    {
+      "id": "logistics.audit.protected.managed-shipment",
+      "kind": "protected",
+      "label": "Teilpakete, Versandübergabe und Abholung",
+      "area": "Geschützte Bereiche",
+      "ui": ["apps/web/src/modules/logistics/managed-shipping.tsx", "apps/web/src/modules/logistics/parcel-lines.tsx", "apps/web/src/modules/logistics/shipment-operational-facts.tsx", "apps/web/src/modules/logistics/manual-return-label.tsx"],
+      "dataSource": ["FinanceShipment", "FinanceDelivery", "FinanceTrackingEvent", "FinanceReturnCase", "LogisticsShipmentMethod"],
+      "api": ["GET /api/projects/:projectId/finance/shipping/methods/options", "POST /api/projects/:projectId/finance/shipping/managed", "POST /api/projects/:projectId/finance/shipping/:id/dispatch", "GET /api/projects/:projectId/finance/shipping/deliveries/:id/parcel-lines", "POST /api/projects/:projectId/finance/shipping/:id/tracking/events", "PUT /api/projects/:projectId/finance/returns/:id/label-file", "POST /api/projects/:projectId/finance/returns/:id/external-dispatch"],
+      "dataType": "Geschützter Arbeitsbereich",
+      "permissions": ["logistics.read", "logistics.write"],
+      "licenses": ["module:logistics"],
+      "modes": ["view", "edit"],
+      "required": "Vorbereitung und Übergabe bleiben eigene fachliche Aktionen.",
+      "visibility": "Nativer Versandarbeitsbereich außerhalb der frei platzierbaren Fläche.",
+      "saveBoundary": "Explizite Aktion für Versand oder Abholung. Die erfasste Versandart bleibt im Verlauf erhalten.",
+      "studioStatus": "protected",
+      "integration": "Geschützter Bereich"
     },
     {
       "id": "article.audit.protected.record",

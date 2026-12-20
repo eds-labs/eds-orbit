@@ -28,8 +28,36 @@ for (const port of [4320, 4321]) {
 }
 const children: ChildProcess[] = [];
 const pricingAcceptance = process.env.E2E_PR07_8 === "1";
-const studioMode =
-  process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : undefined);
+const pickAcceptance = process.env.E2E_AP04_04 === "1";
+const transferAcceptance = process.env.E2E_AP04_05 === "1";
+const planningAcceptance = process.env.E2E_AP04_03 === "1";
+const countAcceptance = process.env.E2E_AP04_07 === "1";
+const articleLogisticsAcceptance = process.env.E2E_AP04_08A === "1";
+const packagingAcceptance = process.env.E2E_AP04_08B === "1";
+const warehouseWorkspaceAcceptance = process.env.E2E_AP04_11 === "1";
+const shipmentOperationsAcceptance = process.env.E2E_AP04_10 === "1";
+const tariffAcceptance = process.env.E2E_AP04_09 === "1";
+const shippingMasterAcceptance = process.env.E2E_AP04_08C === "1";
+const warehouseAcceptance =
+  warehouseWorkspaceAcceptance ||
+  shipmentOperationsAcceptance ||
+  tariffAcceptance ||
+  shippingMasterAcceptance ||
+  packagingAcceptance ||
+  articleLogisticsAcceptance ||
+  process.env.E2E_AP04_STUDIO === "1" ||
+  pickAcceptance ||
+  transferAcceptance ||
+  planningAcceptance ||
+  countAcceptance;
+const defaultStudioMode = pricingAcceptance
+  ? "full"
+  : warehouseWorkspaceAcceptance
+    ? "profiles"
+    : warehouseAcceptance
+      ? "tables"
+      : undefined;
+const studioMode = process.env.E2E_STUDIO ?? defaultStudioMode;
 const pricingStudio = pricingAcceptance && studioMode === "full";
 const partnerStudio = studioMode === "partners";
 const fullNativePartners =
@@ -71,6 +99,7 @@ const profiles =
   studioMode === "profiles" ||
   (studio07Enabled && process.env.E2E_STUDIO_PARTNER_PROFILES !== "0");
 const quick =
+  articleLogisticsAcceptance ||
   pricingStudio ||
   studioMode === "profiles" ||
   partnerLegacy ||
@@ -100,6 +129,9 @@ const env = {
       }
     : {}),
   ...(pricingAcceptance ? { E2E_ERP_FAVORITES: "1", E2E_STUDIO: studioMode } : {}),
+  ...(warehouseAcceptance ? { E2E_STUDIO: studioMode } : {}),
+  ...(warehouseWorkspaceAcceptance ? { ORBIT_STUDIO_DASHBOARDS: "true" } : {}),
+  ...(pickAcceptance ? { ORBIT_STUDIO_SALES_WORKSPACES: "true" } : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
   E2E_CMS: "1",
@@ -269,6 +301,34 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (process.env.E2E_AP04_12 === "1") {
+    await run([spec("erp-stock-block-approval")]);
+  } else if (warehouseWorkspaceAcceptance) {
+    await run([spec("erp-warehouse-acceptance"), spec("orbit-studio-profiles-admin")]);
+  } else if (shipmentOperationsAcceptance) {
+    await run([spec("logistics-shipment-operations")]);
+  } else if (tariffAcceptance) {
+    await run([spec("logistics-tariffs")]);
+  } else if (shippingMasterAcceptance) {
+    await run([spec("logistics-shipping-master")]);
+  } else if (packagingAcceptance) {
+    await run([spec("logistics-packaging")]);
+  } else if (articleLogisticsAcceptance) {
+    await run([spec("inventory-article-logistics")]);
+  } else if (countAcceptance) {
+    await run([spec("inventory-stock-counts")]);
+  } else if (planningAcceptance) {
+    await run([spec("inventory-stock-planning")]);
+  } else if (transferAcceptance) {
+    await run([spec("inventory-stock-transfers")]);
+  } else if (pickAcceptance) {
+    await run([spec("inventory-pick-list")]);
+  } else if (warehouseAcceptance) {
+    await run([
+      spec("inventory-warehouses"),
+      spec("inventory-stock-operations"),
+      spec("inventory-stock-tracking"),
+    ]);
   } else if (partnerStudio) {
     await run(
       nativePartners

@@ -1,3 +1,4 @@
+import { stockTransitQuantity } from "./stock-transit-quantity.ts";
 import type { z } from "zod";
 import { articleEffectiveCategories, effectiveCategoriesForArticles } from "./variant-effective.ts";
 import { groupAttributeQuality } from "./variant-attributes.ts";
@@ -377,6 +378,8 @@ export async function masterWrite(
     current &&
     (articleType !== current.articleType || stockMode !== current.stockMode)
   ) {
+    if (await stockTransitQuantity(tx, scope, current.id))
+      throw new DomainError("STOCK_TRANSFER_IN_TRANSIT", 409);
     const impact = await articleImpact(tx, scope, current.id);
     if (canTrackStock(current)) {
       const links = await bundleUsage(tx, scope, current.id);
@@ -518,6 +521,8 @@ export async function articleLifecycleImpact(
   )
     blockers.push("ARTICLE_LIFECYCLE_IMPACT");
   if (["inactive", "archived"].includes(target) && canTrackStock(article)) {
+    if (await stockTransitQuantity(tx, scope, id))
+      blockers.push("STOCK_TRANSFER_IN_TRANSIT");
     const links = await bundleUsage(tx, scope, id);
     if (links.items.some((set) => set.lifecycle !== "archived"))
       blockers.push("INVENTORY_BOM_COMPONENT_IN_USE");

@@ -324,6 +324,11 @@ try {
   // EOP #36: append-only snapshots/events; no deletion of pilot history.
   await migrator.query('GRANT SELECT,INSERT ON "FinanceIssuerRelease","FinanceStockMovement","FinanceDelivery","FinanceIssuedInvoice","FinanceSubscriptionPeriod","WorkEquipmentEvent","WorkInstructionRevision" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesOrderConfirmation","SalesOrderRevision","SalesDeliverySource" TO orbit_app');
+  await migrator.query(`DO $$ BEGIN
+    IF to_regclass('public."SalesPickConfirmation"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "SalesPickConfirmation" TO orbit_app;
+    END IF;
+  END $$`);
   await migrator.query('GRANT SELECT,INSERT ON "SalesAdvanceRequest","FinanceAdvanceReceipt","FinanceAdvanceAction", "FinanceAdvanceApplication" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesProcessProfileRevision","SalesOrderProcessAssignment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesDiscountApprovalRule" TO orbit_app');
@@ -360,6 +365,81 @@ try {
   await migrator.query('GRANT UPDATE ("completedAt","completedBy","effectivenessAt","effectivenessBy","effectivenessEvidence") ON "WorkQualityMeasure" TO orbit_app');
   // Inventory owns article masters and taxonomy, with no deletion workflow for either.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "InventoryArticle","InventoryCategory" TO orbit_app');
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryWarehouse"') IS NOT NULL THEN
+      GRANT SELECT,INSERT,UPDATE ON "InventoryWarehouse","InventoryStockLocation" TO orbit_app;
+      GRANT SELECT,INSERT,UPDATE,DELETE ON "InventoryArticleStockLocation" TO orbit_app;
+    END IF;
+  END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryStockHold"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryStockHold" TO orbit_app;
+      GRANT UPDATE (status,"closedAt") ON "InventoryStockHold" TO orbit_app;
+    END IF;
+  END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryStockTrace"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryStockLot","InventoryStockTrace","InventoryStockTraceMovement" TO orbit_app;
+      GRANT UPDATE ("onHand",reserved,"inspectionOnHand") ON "InventoryStockTrace" TO orbit_app;
+      GRANT SELECT,INSERT,DELETE ON "InventoryStockTraceReservation" TO orbit_app;
+      GRANT UPDATE (quantity) ON "InventoryStockTraceReservation" TO orbit_app;
+    END IF;
+  END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryStockTransfer"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryStockTransfer","InventoryStockTransferEvent" TO orbit_app;
+      GRANT UPDATE (status,dispatched,received,returned,version) ON "InventoryStockTransfer" TO orbit_app;
+    END IF;
+  END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryStockPolicy"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryStockPolicy","InventoryReplenishmentProposal" TO orbit_app;
+      GRANT UPDATE ("unitCode",minimum,"reorderPoint",maximum,"safetyStock","minimumOrder",multiple,"orderLot",
+        "salesWindowDays",version,"updatedBy","updatedAt") ON "InventoryStockPolicy" TO orbit_app;
+      GRANT UPDATE (status,"closedBy","closedAt","purchasingDraftId") ON "InventoryReplenishmentProposal" TO orbit_app;
+    END IF;
+  END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."LogisticsShippingClass"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "LogisticsShippingClass","InventoryArticleLogistics" TO orbit_app;
+      GRANT UPDATE (name,kind,active,version) ON "LogisticsShippingClass" TO orbit_app;
+      GRANT UPDATE (inherit,"netWeightGrams","shippingWeightGrams","lengthMm","widthMm","heightMm",
+        "shippingClassId","separatelyShipped",packages,version,"updatedAt","updatedBy") ON "InventoryArticleLogistics" TO orbit_app;
+    END IF;
+    IF to_regclass('public."LogisticsPackaging"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "LogisticsPackaging","LogisticsPackagingPreference","LogisticsShipmentPackaging" TO orbit_app;
+      GRANT UPDATE (name,type,"innerLengthMm","innerWidthMm","innerHeightMm","outerLengthMm","outerWidthMm","outerHeightMm",
+        "tareGrams","maxPayloadGrams","costAmount","costCurrency","compatibleServices","materialArticleId","trackMaterial",version,active)
+        ON "LogisticsPackaging" TO orbit_app;
+      GRANT UPDATE ("packagingId",version) ON "LogisticsPackagingPreference" TO orbit_app;
+      GRANT UPDATE ("materialItemId","consumptionMovementId","returnMovementId","confirmedAt","returnedAt","confirmationKey","returnKey")
+        ON "LogisticsShipmentPackaging" TO orbit_app;
+    END IF;
+
+    IF to_regclass('public."LogisticsShipmentMethod"') IS NOT NULL THEN
+      GRANT SELECT, INSERT ON "LogisticsCarrier", "LogisticsSenderProfile", "LogisticsCarrierAccount", "LogisticsShippingMethod", "LogisticsShipmentMethod" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "logoFileId", "trackingUrlTemplate") ON "LogisticsCarrier" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "address") ON "LogisticsSenderProfile" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "carrierId", "customerNumber", "contractReference", "connectionId", "environment", "productCodes", "capabilities") ON "LogisticsCarrierAccount" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "type", "accountId", "senderProfileId", "productCode", "baseAmount", "baseCurrency", "taxClassId", "transitDays", "insuranceText", "trackingRequired", "mailEnabled", "labelFormat", "defaultPackagingId") ON "LogisticsShippingMethod" TO orbit_app;
+      GRANT UPDATE ("dispatchKey", "dispatchedAt") ON "LogisticsShipmentMethod" TO orbit_app;
+    END IF;
+    IF to_regclass('public."LogisticsShipmentTariff"') IS NOT NULL THEN
+      GRANT SELECT, INSERT ON "LogisticsShippingZone", "LogisticsShippingRule", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff" TO orbit_app;
+      GRANT UPDATE (name, countries, active, version) ON "LogisticsShippingZone" TO orbit_app;
+    END IF;
+    IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryCountSession","InventoryCountLine","InventoryCountEvent" TO orbit_app;
+      GRANT UPDATE (status,version,round,"countedAsOf","assigneeId") ON "InventoryCountSession" TO orbit_app;
+      GRANT UPDATE ("observedOnHand","observedInspectionOnHand","movementId") ON "InventoryCountLine" TO orbit_app;
+    END IF;
+  END $$`);
   // Variant image mappings and exclusions are immutable references; replacing
   // a mapping removes its old links and inserts its new links.
   await migrator.query(

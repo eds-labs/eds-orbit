@@ -16,6 +16,12 @@ import {
 import { articleIdentitySearch, exactArticleCode } from "./article-search.ts";
 import { availableSetLocations } from "./bundles.ts";
 import { requireInventoryAccess } from "./service.ts";
+import {
+  eligibleStockSql,
+  readStockLocations,
+  readTrackingAvailability,
+  withStockAvailability,
+} from "./stock-balances.ts";
 import { salesUnitOptions, salesUnitsByArticle } from "./units.ts";
 
 const scopeFields = ({ workspaceId, projectId }: Scope) => ({
@@ -75,8 +81,9 @@ export async function searchSaleArticles(
       balance.available
     FROM matches
     LEFT JOIN LATERAL (
-      SELECT CASE WHEN count(*) = 1 THEN max("onHand" - reserved) END AS available
-      FROM "FinanceStockItem" WHERE ${inventoryScope} AND "articleId" = matches.id
+      SELECT CASE WHEN count(*) = 1 THEN max(${eligibleStockSql("stock")})::int END AS available
+      FROM "FinanceStockItem" stock
+      WHERE stock."workspaceId" = ${workspaceId}::uuid AND stock."projectId" = ${projectId}::uuid AND stock."articleId" = matches.id
     ) balance ON matches.kind = 'stock'
     ORDER BY matches.rank, matches.sku, matches.id`;
   const matches = rows.slice(0, pageSize);
@@ -126,8 +133,10 @@ export async function saleArticleReferences(
     location: true,
     variant: true,
     unit: true,
+    stockLocationId: true,
     onHand: true,
     reserved: true,
+    blocked: true,
   } as const;
   const exactPosition = itemId
     ? await tx.financeStockItem.findFirst({
@@ -201,16 +210,24 @@ export async function saleArticleReferences(
         skip: offset,
         take: pageSize + 1,
       });
+  const pagePositions = stock.slice(0, pageSize);
+  const [locations, traced] = await Promise.all([
+    readStockLocations(tx, scope, pagePositions),
+    readTrackingAvailability(tx, scope, pagePositions),
+  ]);
   return {
     ...empty,
     stockArticles: [master],
     hasMore: stock.length > pageSize,
-    items: stock
-      .slice(0, pageSize)
-      .map(({ onHand, reserved, ...position }) => ({
-        ...position,
-        available: onHand - reserved,
-        ...salesUnitOptions(article, units, position.unit),
-      })),
+    items: pagePositions.map((row) => ({
+      id: row.id,
+      sku: row.sku,
+      articleId: row.articleId,
+      location: row.location,
+      variant: row.variant,
+      unit: row.unit,
+      available: withStockAvailability(row, locations, traced.get(row.id)).available,
+      ...salesUnitOptions(article, units, row.unit),
+    })),
   };
 }

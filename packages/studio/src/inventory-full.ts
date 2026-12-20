@@ -242,6 +242,7 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
                 [
                   component("stockOverview"),
                   component("stockPositions"),
+                  component("logistics"),
                   component("bundleAvailability"),
                 ],
               ),

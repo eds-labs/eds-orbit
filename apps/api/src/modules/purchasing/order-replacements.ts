@@ -9,6 +9,7 @@ import type {
 } from "../../../../../packages/schemas/src/purchasing-replacements.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
+  assertNativePurchaseTrackingSupport,
   assertPurchaseReceiptAuthority,
   postCommittedReplacementReceipt,
   purchaseStockQuantity,
@@ -256,7 +257,7 @@ export async function authorizePurchaseReplacement(
     orderId,
     returnLineId,
   );
-  const { price } = await supplierReturnSource(
+  const { orderLine, price } = await supplierReturnSource(
     tx,
     actor,
     orderId,
@@ -269,6 +270,7 @@ export async function authorizePurchaseReplacement(
   )
     throw new DomainError("PURCHASE_REPLACEMENT_LIMIT", 409);
 
+  await assertNativePurchaseTrackingSupport(tx, actor, orderLine.articleId);
   const id = randomUUID();
   await tx.purchasingReplacement.create({
     data: {

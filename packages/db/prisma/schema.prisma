@@ -2007,6 +2007,7 @@ model Connection {
 
   @@index([workspaceId])
   @@index([projectId])
+  @@unique([workspaceId, projectId, id], map: "logistics_connection_scope_key")
 }
 
 /// A versioned, encrypted secret of a connection; one active at a time.
@@ -3730,6 +3731,9 @@ model InventoryArticle {
   salesEnabled           Boolean   @default(true)
   purchasingEnabled      Boolean   @default(true)
   stockMode              String    @default("tracked")
+  trackingMode           String    @default("none")
+  trackingRotation       String    @default("fifo")
+  trackingExpiryRequired Boolean   @default(false)
   releasedAt             DateTime? @db.Timestamptz(3)
   internalNote           String?
   releaseDate            DateTime? @db.Date
@@ -4629,6 +4633,29 @@ model InventoryUnit {
 }
 
 /// A positive exact ratio expressing how many article base units fit in one selected unit.
+model InventoryArticleLogistics {
+  id                  String   @id @db.Uuid
+  workspaceId         String   @db.Uuid
+  projectId           String   @db.Uuid
+  articleId           String?  @db.Uuid
+  groupId             String?  @db.Uuid
+  inherit             Boolean  @default(false)
+  netWeightGrams      Int?
+  shippingWeightGrams Int?
+  lengthMm            Int?
+  widthMm             Int?
+  heightMm            Int?
+  shippingClassId     String?  @db.Uuid
+  separatelyShipped   Boolean  @default(false)
+  packages            Json     @default("[]")
+  version             Int      @default(1)
+  updatedAt           DateTime @default(now()) @db.Timestamptz(3)
+  updatedBy           String
+
+  @@unique([workspaceId, projectId, articleId], map: "inventory_article_logistics_article_key")
+  @@unique([workspaceId, projectId, groupId], map: "inventory_article_logistics_group_key")
+}
+
 model InventoryArticleUnit {
   workspaceId String   @db.Uuid
   projectId   String   @db.Uuid
@@ -4717,6 +4744,68 @@ model ProjectListPreference {
   @@index([userId])
 }
 
+/// Project-owned warehouse metadata. Stock balances remain on FinanceStockItem.
+model InventoryWarehouse {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  address     Json?
+  siteLabel   String?
+  type        String   @default("standard")
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+  isLegacy    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_warehouse_scope_key")
+  @@unique([workspaceId, projectId, code], map: "inventory_warehouse_code_key")
+}
+
+/// Warehouse-scoped bin identity with an immutable compatibility key for prior app versions.
+model InventoryStockLocation {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  warehouseId        String   @db.Uuid
+  parentId           String?  @db.Uuid
+  code               String
+  name               String
+  zone               String?
+  barcode            String?
+  capacityVolumeCm3  Decimal? @db.Decimal(18, 3)
+  capacityWeightG    Decimal? @db.Decimal(18, 3)
+  active             Boolean  @default(true)
+  salesEnabled       Boolean  @default(true)
+  reservationEnabled Boolean  @default(true)
+  isDefault          Boolean  @default(false)
+  legacyKey          String
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_stock_location_scope_key")
+  @@unique([workspaceId, projectId, warehouseId, id], map: "inventory_stock_location_parent_scope_key")
+  @@unique([workspaceId, projectId, warehouseId, code], map: "inventory_stock_location_code_key")
+  @@unique([workspaceId, projectId, barcode], map: "inventory_stock_location_barcode_key")
+  @@unique([workspaceId, projectId, legacyKey], map: "inventory_stock_location_legacy_key")
+  @@unique([workspaceId, projectId, id, legacyKey], map: "inventory_stock_location_binding_key")
+  @@index([workspaceId, projectId, warehouseId, parentId], map: "inventory_stock_location_parent_idx")
+}
+
+/// Article-specific default or pick preference; stock can exist without a preference.
+model InventoryArticleStockLocation {
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  locationId  String  @db.Uuid
+  isDefault   Boolean @default(false)
+  pickRank    Int?
+
+  @@id([workspaceId, projectId, articleId, locationId])
+  @@index([workspaceId, projectId, locationId], map: "inventory_article_stock_location_location_idx")
+}
+
 model FinanceStockItem {
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -4727,14 +4816,255 @@ sku String
 variant String
 unit String
 location String
+/// The SQL insert trigger fills omitted legacy bindings. Persisted rows always have a binding.
+stockLocationId String? @db.Uuid
 onHand Int @default(0)
 inspectionOnHand Int @default(0)
 reserved Int @default(0)
+blocked Int @default(0)
 version Int @default(1)
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id], map: "inventory_stock_item_hold_scope_key")
 @@unique([projectId, sku, location])
 @@index([projectId, articleId, location])
 @@index([projectId, location, articleId])
+@@index([workspaceId, projectId, stockLocationId, articleId], map: "inventory_stock_position_location_idx")
+@@unique([workspaceId, projectId, articleId, id], map: "inventory_stock_item_trace_scope_key")
+}
+
+/// An article-scoped batch identity. Separate receptions of the same batch share its expiry.
+model InventoryStockLot {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  articleId   String    @db.Uuid
+  code        String
+  expiresOn   DateTime? @db.Date
+
+  @@unique([workspaceId, projectId, articleId, id], map: "inventory_stock_lot_scope_key")
+  @@unique([workspaceId, projectId, articleId, code], map: "inventory_stock_lot_code_key")
+}
+
+/// Receipt-sourced breakdown of an existing stock item. No independent physical stock balance.
+model InventoryStockTrace {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  articleId         String   @db.Uuid
+  itemId            String   @db.Uuid
+  lotId             String?  @db.Uuid
+  serial            String?
+  sourceTraceId     String?  @db.Uuid
+  receiptMovementId String   @db.Uuid
+  receivedAt        DateTime @db.Timestamptz(3)
+  onHand            Int      @default(0)
+  reserved          Int      @default(0)
+  inspectionOnHand  Int      @default(0)
+
+  @@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_trace_scope_key")
+  @@unique([workspaceId, projectId, articleId, serial, id], map: "inventory_stock_trace_serial_lineage_key")
+  @@index([workspaceId, projectId, itemId, receivedAt, id], map: "inventory_stock_trace_item_idx")
+  @@index([workspaceId, projectId, articleId, lotId], map: "inventory_stock_trace_lot_idx")
+}
+
+/// Signed trace details share the inventory ledger's transaction and stable movement ID.
+model InventoryStockTraceMovement {
+  workspaceId        String  @db.Uuid
+  projectId          String  @db.Uuid
+  itemId             String  @db.Uuid
+  traceId            String  @db.Uuid
+  movementId         String  @db.Uuid
+  delta              Int     @default(0)
+  reservedDelta      Int     @default(0)
+  inspectionDelta    Int     @default(0)
+  reversesMovementId String? @db.Uuid
+
+  @@id([movementId, traceId])
+  @@index([workspaceId, projectId, traceId], map: "inventory_stock_trace_movement_trace_idx")
+  @@index([workspaceId, projectId, traceId, reversesMovementId], map: "inventory_stock_trace_movement_reversal_idx")
+}
+
+/// Native Sales line's outstanding allocation, owned by a tracked item rather than a second counter.
+model InventoryStockTraceReservation {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  itemId      String @db.Uuid
+  traceId     String @db.Uuid
+  ownerLineId String @db.Uuid
+  quantity    Int
+
+  @@id([traceId, ownerLineId])
+  @@index([workspaceId, projectId, itemId, ownerLineId], map: "inventory_stock_trace_reservation_owner_idx")
+}
+
+/// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
+model InventoryCountSession {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  warehouseId String    @db.Uuid
+  kind        String
+  status      String    @default("planned")
+  version     Int       @default(1)
+  round       Int       @default(0)
+  scheduledOn DateTime  @db.Date
+  countedAsOf DateTime? @db.Timestamptz(3)
+  frequencyDays Int?
+  blind       Boolean   @default(false)
+  assigneeId  String
+  itemIds     String[] @db.Uuid
+  reason      String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id], map: "inventory_count_session_scope_key")
+  @@index([workspaceId, projectId, warehouseId, scheduledOn, id], map: "inventory_count_session_warehouse_idx")
+  @@index([workspaceId, projectId, createdAt, id], map: "inventory_count_session_project_idx")
+}
+
+model InventoryCountLine {
+  id                       String  @id @db.Uuid
+  workspaceId              String  @db.Uuid
+  projectId                String  @db.Uuid
+  sessionId                String  @db.Uuid
+  round                    Int
+  itemId                   String  @db.Uuid
+  articleId                String  @db.Uuid
+  location                 String
+  lotCode                  String?
+  serial                   String?
+  traceId                  String? @db.Uuid
+  positionVersion          Int
+  expectedOnHand           Int
+  expectedInspectionOnHand Int
+  observedOnHand           Int?
+  observedInspectionOnHand Int?
+  movementId               String? @unique(map: "inventory_count_line_movement_key") @db.Uuid
+
+  @@unique([workspaceId, projectId, sessionId, round, itemId, traceId], map: "inventory_count_line_round_idx")
+}
+
+model InventoryCountEvent {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  sessionId   String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  action      String
+  actorId     String
+  payload     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_count_event_request_key")
+  @@index([workspaceId, projectId, sessionId, createdAt, id], map: "inventory_count_event_session_idx")
+}
+
+model InventoryStockPolicy {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  articleId       String   @db.Uuid
+  warehouseId     String   @db.Uuid
+  unitCode        String
+  minimum         Int
+  reorderPoint    Int
+  maximum         Int
+  safetyStock     Int
+  minimumOrder    Int
+  multiple        Int
+  orderLot        Int?
+  salesWindowDays Int
+  version         Int      @default(1)
+  updatedBy       String
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, articleId, warehouseId], map: "inventory_stock_policy_scope_key")
+  @@unique([workspaceId, projectId, articleId, warehouseId, id], map: "inventory_stock_policy_reference_key")
+}
+
+model InventoryReplenishmentProposal {
+  id            String    @id @db.Uuid
+  workspaceId   String    @db.Uuid
+  projectId     String    @db.Uuid
+  articleId     String    @db.Uuid
+  warehouseId   String    @db.Uuid
+  policyId      String    @db.Uuid
+  policyVersion Int
+  unitCode      String
+  quantity      Int
+  requestId     String    @db.Uuid
+  requestHash   String
+  snapshot      Json
+  createdBy     String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  status        String    @default("open")
+  purchasingDraftId String? @unique @db.Uuid
+  closedBy      String?
+  closedAt      DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_replenishment_request_key")
+  @@index([workspaceId, projectId, articleId, warehouseId, createdAt, id], map: "inventory_replenishment_history_idx")
+}
+
+model InventoryStockTransfer {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  articleId         String   @db.Uuid
+  sourceItemId      String   @db.Uuid
+  destinationItemId String   @db.Uuid
+  sourceTraceId     String?  @db.Uuid
+  mode              String
+  status            String   @default("draft")
+  quantity          Int
+  dispatched        Int      @default(0)
+  received          Int      @default(0)
+  returned          Int      @default(0)
+  version           Int      @default(1)
+  reason            String
+  createdBy         String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_stock_transfer_scope_key")
+  @@index([workspaceId, projectId, createdAt, id], map: "inventory_stock_transfer_scope_created_idx")
+}
+
+model InventoryStockTransferEvent {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  transferId         String? @db.Uuid
+  outMovementId      String? @unique @db.Uuid
+  inMovementId       String? @unique @db.Uuid
+  reversesMovementId String? @unique @db.Uuid
+  requestId          String   @db.Uuid
+  requestHash        String
+  kind               String
+  payload            Json
+  createdBy          String
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_stock_transfer_event_request_key")
+  @@index([workspaceId, projectId, transferId, createdAt, id], map: "inventory_stock_transfer_event_transfer_idx")
+}
+
+model InventoryStockHold {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  itemId      String    @db.Uuid
+  kind        String
+  quantity    Int
+  reference   String
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime? @db.Timestamptz(3)
+  status      String    @default("active")
+  closedAt    DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_hold_item_scope_key")
+  @@index([workspaceId, projectId, itemId, status], map: "inventory_stock_hold_item_status_idx")
 }
 
 model FinanceSaleOrder {
@@ -4807,6 +5137,7 @@ setSnapshot Json?
 @@unique([projectId, orderId, position])
 @@unique([workspaceId, projectId, orderId, id], map: "finance_sale_line_order_source_key")
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")
+@@unique([workspaceId, projectId, id], map: "inventory_sale_line_trace_scope_key")
 }
 
 model FinanceStockMovement {
@@ -4820,11 +5151,15 @@ kind String
 delta Int
 inspectionDelta Int @default(0)
 reservedDelta Int
+blockedDelta Int @default(0)
+stockHoldId String? @db.Uuid
 reason String
 requestHash String
 reservationReceipt Json?
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
+@@index([workspaceId, projectId, itemId, createdAt, id], map: "inventory_stock_movement_history_idx")
+@@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_movement_trace_scope_key")
 }
 
 model FinanceDelivery {
@@ -5019,6 +5354,24 @@ model SalesInvoiceSourceFinding {
   reason      String
 
   @@id([projectId, invoiceId])
+}
+
+/// Immutable operational evidence for a Sales pick list.
+model SalesPickConfirmation {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  orderId        String   @db.Uuid
+  requestId      String   @db.Uuid
+  requestHash    String
+  previewToken   String
+  progressToken  String
+  payload        Json
+  confirmedBy    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "sales_pick_confirmation_request_key")
+  @@unique([workspaceId, projectId, orderId, progressToken], map: "sales_pick_confirmation_progress_key")
 }
 
 /// Retained output for the exact released Sales order revision.
@@ -5324,6 +5677,231 @@ model FinancePaymentNotice {
  @@unique([projectId,sourceKey])
 }
 
+
+model LogisticsShippingClass {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  code        String
+  name        String
+  kind        String
+  active      Boolean @default(true)
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_class_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_class_code_key")
+}
+
+model LogisticsPackaging {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  code               String
+  name               String
+  type               String
+  innerLengthMm      Int
+  innerWidthMm       Int
+  innerHeightMm      Int
+  outerLengthMm      Int
+  outerWidthMm       Int
+  outerHeightMm      Int
+  tareGrams          Int
+  maxPayloadGrams    Int
+  costAmount         Decimal? @db.Decimal(18, 6)
+  costCurrency       String?
+  compatibleServices Json     @default("[]")
+  materialArticleId  String?  @db.Uuid
+  trackMaterial      Boolean  @default(false)
+  version            Int      @default(1)
+  active             Boolean  @default(true)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_packaging_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_packaging_code_key")
+}
+
+model LogisticsPackagingPreference {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  unitCode    String
+  packagingId String? @db.Uuid
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, articleId, unitCode], map: "logistics_packaging_preference_unit_key")
+}
+
+model LogisticsShipmentPackaging {
+  id                    String    @id @db.Uuid
+  workspaceId           String    @db.Uuid
+  projectId             String    @db.Uuid
+  shipmentId            String    @db.Uuid
+  packagingId           String    @db.Uuid
+  snapshot              Json
+  selectionKey          String
+  materialItemId        String?   @db.Uuid
+  consumptionMovementId String?   @db.Uuid
+  returnMovementId      String?   @db.Uuid
+  confirmedAt           DateTime? @db.Timestamptz(3)
+  returnedAt            DateTime? @db.Timestamptz(3)
+  confirmationKey       String?
+  returnKey             String?
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_packaging_shipment_key")
+  @@unique([consumptionMovementId], map: "logistics_shipment_packaging_consumption_key")
+  @@unique([returnMovementId], map: "logistics_shipment_packaging_return_key")
+}
+
+model LogisticsCarrier {
+  id                   String @id @db.Uuid
+  workspaceId          String @db.Uuid
+  projectId            String @db.Uuid
+  code                 String
+  name                 String
+  active               Boolean @default(true)
+  version              Int @default(1)
+  logoFileId           String? @db.Uuid
+  logoModuleId         String @default("logistics")
+  trackingUrlTemplate  String?
+
+  @@unique([workspaceId, projectId, id], map: "logistics_carrier_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_carrier_code_key")
+}
+
+model LogisticsSenderProfile {
+  id           String @id @db.Uuid
+  workspaceId  String @db.Uuid
+  projectId    String @db.Uuid
+  code         String
+  name         String
+  active       Boolean @default(true)
+  version      Int @default(1)
+  address      Json
+
+  @@unique([workspaceId, projectId, id], map: "logistics_sender_profile_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_sender_profile_code_key")
+}
+
+model LogisticsCarrierAccount {
+  id                 String @id @db.Uuid
+  workspaceId        String @db.Uuid
+  projectId          String @db.Uuid
+  code               String
+  name               String
+  active             Boolean @default(true)
+  version            Int @default(1)
+  carrierId          String @db.Uuid
+  customerNumber     String?
+  contractReference  String?
+  connectionId       String? @db.Uuid
+  environment        String
+  productCodes       Json @default("[]")
+  capabilities       Json @default("{}")
+
+  @@unique([workspaceId, projectId, id], map: "logistics_carrier_account_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_carrier_account_code_key")
+}
+
+model LogisticsShippingMethod {
+  id                  String @id @db.Uuid
+  workspaceId         String @db.Uuid
+  projectId           String @db.Uuid
+  code                String
+  name                String
+  active              Boolean @default(true)
+  version             Int @default(1)
+  type                String
+  accountId           String? @db.Uuid
+  senderProfileId     String @db.Uuid
+  productCode         String?
+  baseAmount          Decimal? @db.Decimal(18, 6)
+  baseCurrency        String?
+  taxClassId          String? @db.Uuid
+  transitDays         Int?
+  insuranceText       String?
+  trackingRequired    Boolean @default(false)
+  mailEnabled         Boolean @default(false)
+  labelFormat         String?
+  defaultPackagingId  String? @db.Uuid
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_method_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_method_code_key")
+}
+
+model LogisticsShippingZone {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  countries   String[]
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_zone_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_zone_code_key")
+}
+
+model LogisticsShippingRule {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  code        String
+
+  @@unique([workspaceId, projectId, id, code], map: "logistics_shipping_rule_scope_code_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_rule_code_key")
+}
+
+model LogisticsShippingRuleRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  ruleId      String   @db.Uuid
+  code        String
+  version     Int
+  name        String
+  methodId    String   @db.Uuid
+  zoneId      String?  @db.Uuid
+  priority    Int
+  validFrom   DateTime @db.Timestamptz(3)
+  validUntil  DateTime? @db.Timestamptz(3)
+  enabled     Boolean  @default(true)
+  conditions  Json
+  effect      Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, ruleId, version], map: "logistics_shipping_rule_revision_version_key")
+  @@index([workspaceId, projectId, methodId], map: "logistics_shipping_rule_revision_method_idx")
+}
+
+model LogisticsShipmentTariff {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  shipmentId  String   @db.Uuid
+  methodId    String   @db.Uuid
+  snapshot    Json
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy  String
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_tariff_shipment_key")
+}
+
+model LogisticsShipmentMethod {
+  id            String @id @db.Uuid
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  shipmentId    String @db.Uuid
+  methodId      String @db.Uuid
+  snapshot      Json
+  creationKey   String
+  dispatchKey   String?
+  dispatchedAt  DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_method_shipment_key")
+  @@unique([workspaceId, projectId, shipmentId, methodId], map: "logistics_shipment_method_exact_key")
+}
 
 model FinanceShipment {
 id String @id @db.Uuid
@@ -6056,6 +6634,7 @@ model PurchasingManualCostRevision {
 }
 
 model PurchasingOrderDraft {
+  planningWarehouseId String? @db.Uuid
   id                  String   @id @db.Uuid
   workspaceId         String   @db.Uuid
   projectId           String   @db.Uuid
@@ -6112,6 +6691,7 @@ model PurchasingOrderNumber {
 }
 
 model PurchasingOrder {
+  planningWarehouseId String? @db.Uuid
   id                 String   @id @db.Uuid
   workspaceId        String   @db.Uuid
   projectId          String   @db.Uuid

@@ -1,6 +1,7 @@
 "use client";
 
 import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
+import { isStockOperation, stockOperationTargets } from "../../../../../packages/module-contracts/src/erp-navigation";
 import {
   useCallback,
   useEffect,
@@ -92,6 +93,7 @@ import { InventoryMediaFilter, MainArticleImage } from "./media-list";
 import { BundleListFilters, bundleListColumns } from "./bundle-list";
 import { useBundleDraft } from "./bundle-draft";
 import { relationPath, useRelationDraft } from "./relation-draft";
+import { locationLabel, stockPositionLocationLabel, warehousesPath, type WarehouseCatalog } from "./warehouse-api";
 import { ArticleDetails } from "./article-details";
 import { useArticleBookingTransition } from "./article-booking";
 import type { VariantChildDraftState } from "./variant-master-form";
@@ -139,6 +141,12 @@ const additionalArticleColumns = [
   "hasExpiredDocuments",
   "missingAlt",
   "hasUnreleasedDocuments",
+  "netWeightGrams",
+  "shippingWeightGrams",
+  "lengthMm",
+  "widthMm",
+  "heightMm",
+  "volumeMm3",
 ] as const;
 type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number] | ArticlePriceColumn;
 
@@ -200,6 +208,8 @@ function ArticleWorkspace({
   const params = useSearchParams();
   const safetyOrderLineId = params.get("safetyOrderLineId");
   const stockOverview = params.get("view") === "stock";
+  const operationParam = params.get("stockOperation");
+  const stockOperation = stockOverview && isStockOperation(operationParam) ? operationParam : null;
   const categoryOverview = params.get("view") === "categories";
   const canonical = params.has("erpView");
   const explicitOpen = useErpExplicitOpen();
@@ -243,7 +253,11 @@ function ArticleWorkspace({
           .map((id) => id.toLowerCase()),
       ),
     ].slice(0, 100);
+    const warehouseId = params.get("warehouseId");
+    const locationId = params.get("locationId");
     const requested = {
+      warehouseId: warehouseId && uuid.test(warehouseId) ? warehouseId : undefined,
+      locationId: locationId && uuid.test(locationId) ? locationId : undefined,
       itemGroupId:
         itemGroupId && uuid.test(itemGroupId)
           ? itemGroupId.toLowerCase()
@@ -258,7 +272,9 @@ function ArticleWorkspace({
     return requested.manufacturerId ||
       requested.brandId ||
       requested.itemGroupId ||
-      requested.tagIds
+      requested.tagIds ||
+      requested.warehouseId ||
+      requested.locationId
       ? {
           ...remembered,
           ...requested,
@@ -311,7 +327,7 @@ function ArticleWorkspace({
   const firstTableDefaults = useRef(true);
   const [appliedTableDefaults, setAppliedTableDefaults] = useState("");
   const firstTableContext = useRef(
-    fromEditor || ["manufacturerId", "brandId", "itemGroupId", "tagIds"].some((key) => params.has(key)),
+    fromEditor || ["manufacturerId", "brandId", "itemGroupId", "tagIds", "warehouseId", "locationId"].some((key) => params.has(key)),
   );
   const tableDefaults = useMemo(
     () => studioLayout ? articleTableDefaults(studioTableFilterValues(studioLayout)) : null,
@@ -336,7 +352,14 @@ function ArticleWorkspace({
       selectedAtCreation.current = null;
       setSearch(q);
       setMpnInput(tableDefaults.mpn ?? "");
-      setContext((previous) => ({ ...tableDefaults, q, selectedId: previous.selectedId }));
+      setContext((previous) => ({
+        ...tableDefaults,
+        location: previous.warehouseId || previous.locationId ? "" : tableDefaults.location,
+        warehouseId: previous.warehouseId,
+        locationId: previous.locationId,
+        q,
+        selectedId: previous.selectedId,
+      }));
     }
     firstTableDefaults.current = false;
     setAppliedTableDefaults(articleTableQueryKey);
@@ -389,6 +412,8 @@ function ArticleWorkspace({
           category: context.category,
           descendants: context.descendants,
           location: context.location,
+          warehouseId: context.warehouseId,
+          locationId: context.locationId,
           manufacturerId: context.manufacturerId,
           brandId: context.brandId,
           mpn: context.mpn,
@@ -425,6 +450,13 @@ function ArticleWorkspace({
       : null);
   const categories = list.last?.categories ?? noCategories;
   const locations = list.last?.locations ?? noLocations;
+  const warehouseCatalog = useInventoryQuery<WarehouseCatalog>(
+    stockOverview || context.warehouseId || context.locationId ||
+      locations.some((location) => location.startsWith("bin:"))
+      ? warehousesPath(base) : null,
+  ).data;
+  const legacyLocationLabel = (location: string) =>
+    stockPositionLocationLabel({ location, locationId: location.startsWith("bin:") ? location.slice(4) : null }, warehouseCatalog);
   const lastResult = useRef<ArticleList | null>(null);
 
   function onChanged(confirmed?: ArticleDetail) {
@@ -500,8 +532,12 @@ function ArticleWorkspace({
   const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty;
   const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving;
   const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
-  const selectedArticleHref = selectedArticlePath && safetyOrderLineId
-    ? `${selectedArticlePath}?${new URLSearchParams({ safetyOrderLineId })}`
+  const articleSearch = new URLSearchParams({
+    ...(safetyOrderLineId && { safetyOrderLineId }),
+    ...(stockOperation && { stockOperation }),
+  });
+  const selectedArticleHref = selectedArticlePath && articleSearch.size
+    ? `${selectedArticlePath}?${articleSearch}`
     : selectedArticlePath;
   const transition = useRecordTransition({
     dirty,
@@ -619,6 +655,8 @@ function ArticleWorkspace({
         | "category"
         | "descendants"
         | "location"
+        | "warehouseId"
+        | "locationId"
         | "page"
         | "manufacturerId"
         | "brandId"
@@ -811,6 +849,8 @@ function ArticleWorkspace({
       q: created.sku,
       page: 1,
       location: "",
+      warehouseId: undefined,
+      locationId: undefined,
       manufacturerId: undefined,
       brandId: undefined,
       mpn: undefined,
@@ -861,6 +901,19 @@ function ArticleWorkspace({
       render: (row) => row.master.articleType === "bundle" ? "—" : format.format(row.available),
       align: "end",
     },
+    ...([
+      ["physicalOnHand", L("Physischer Bestand", "Physical stock")],
+      ["inspectionOnHand", L("Prüfbestand", "Inspection stock")],
+      ["blocked", L("Gesperrt", "Blocked")],
+      ["publishable", L("Veröffentlichbar (lokal)", "Publishable (local)")],
+    ] as const).map(([id, label]) => ({
+      id,
+      label,
+      render: (row: ArticleRow) => row.master.articleType === "bundle" || row[id] === undefined
+        ? "—"
+        : format.format(row[id]),
+      align: "end" as const,
+    })),
     { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
     { id: "unit", label: L("Einheit", "Unit"), render: (row) => row.unit },
     {
@@ -923,6 +976,12 @@ function ArticleWorkspace({
     hasExpiredDocuments: (row: ArticleRow) => row.mediaSummary?.hasExpiredDocuments,
     missingAlt: (row: ArticleRow) => row.mediaSummary?.missingAlt,
     hasUnreleasedDocuments: (row: ArticleRow) => row.mediaSummary?.hasUnreleasedDocuments,
+    netWeightGrams: (row: ArticleRow) => row.logistics?.netWeightGrams,
+    shippingWeightGrams: (row: ArticleRow) => row.logistics?.shippingWeightGrams,
+    lengthMm: (row: ArticleRow) => row.logistics?.lengthMm,
+    widthMm: (row: ArticleRow) => row.logistics?.widthMm,
+    heightMm: (row: ArticleRow) => row.logistics?.heightMm,
+    volumeMm3: (row: ArticleRow) => row.logistics?.volumeMm3,
   } satisfies Record<(typeof additionalArticleColumns)[number], (row: ArticleRow) => unknown>;
   const listedColumns = studioLayout ? nativeColumns.map((column) => {
     const id = column.id;
@@ -1170,7 +1229,9 @@ function ArticleWorkspace({
       <div className={styles.main}>
         <PageHead
           title={
-            stockOverview
+            stockOperation
+              ? stockOperationTargets[stockOperation].label[locale]
+              : stockOverview
               ? L("Bestandsübersicht", "Stock overview")
               : categoryOverview
                 ? L("Kategorien", "Categories")
@@ -1178,14 +1239,13 @@ function ArticleWorkspace({
                   ? L("Artikel", "Articles")
                   : L("Warenwirtschaft", "Inventory")
           }
-          description={L(
-            "Artikel, Lagerbestände und Bestandsbuchungen",
-            "Articles, stock and stock bookings",
-          )}
+          description={stockOperation
+            ? L("Wähle einen Artikel, um die Lagerpositionen zu bearbeiten.", "Select an article to work with its stock positions.")
+            : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
         >
           <ErpPageStar />
           {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
-          {write && !unavailable && (
+          {write && !unavailable && !stockOperation && (
             <div className={styles.pageActions}>
               <Button
                 type="button"
@@ -1294,6 +1354,35 @@ function ArticleWorkspace({
                 </Button>
               </div>
             </form>
+            {warehouseCatalog && warehouseCatalog.warehouses.length > 0 && (
+              <div className={styles.locationField}>
+                <label className="field-label">
+                  {L("Lager", "Warehouse")}
+                  <select className="input" value={context.warehouseId ?? ""} onChange={(event) =>
+                    changeFilters({ warehouseId: event.currentTarget.value || undefined, locationId: undefined, location: "" })}>
+                    <option value="">{L("Alle Lager", "All warehouses")}</option>
+                    {context.warehouseId && !warehouseCatalog.warehouses.some(({ id }) => id === context.warehouseId) && (
+                      <option value={context.warehouseId}>{L("Lager nicht verfügbar", "Warehouse unavailable")}</option>
+                    )}
+                    {warehouseCatalog.warehouses.map(({ id, code, name }) => <option key={id} value={id}>{code} · {name}</option>)}
+                  </select>
+                </label>
+                <label className="field-label">
+                  {L("Lagerplatz", "Warehouse location")}
+                  <select className="input" value={context.locationId ?? ""} onChange={(event) =>
+                    changeFilters({ locationId: event.currentTarget.value || undefined, location: "" })}>
+                    <option value="">{L("Alle Lagerplätze", "All warehouse locations")}</option>
+                    {context.locationId && !warehouseCatalog.locations.some(({ id }) => id === context.locationId) && (
+                      <option value={context.locationId}>{L("Lagerplatz nicht verfügbar", "Location unavailable")}</option>
+                    )}
+                    {warehouseCatalog.locations
+                      .filter(({ warehouseId }) => !context.warehouseId || context.warehouseId === warehouseId)
+                      .map((entry) => <option key={entry.id} value={entry.id}>{locationLabel(entry, warehouseCatalog)}</option>)}
+                  </select>
+                </label>
+              </div>
+            )}
+            {(!stockOverview || !warehouseCatalog?.warehouses.length || context.location) && (
             <div key="location" className={styles.locationField}>
               <label className="field-label" htmlFor={locationId}>
                 {L("Lagerort", "Stock location")}
@@ -1303,20 +1392,21 @@ function ArticleWorkspace({
                 className="input"
                 value={context.location}
                 onChange={(event) =>
-                  changeFilters({ location: event.currentTarget.value })
+                  changeFilters({ location: event.currentTarget.value, warehouseId: undefined, locationId: undefined })
                 }
               >
                 <option value="">{L("Alle Lagerorte", "All locations")}</option>
                 {context.location && !locations.includes(context.location) && (
-                  <option value={context.location}>{context.location}</option>
+                  <option value={context.location}>{legacyLocationLabel(context.location)}</option>
                 )}
                 {locations.map((location) => (
                   <option key={location} value={location}>
-                    {location}
+                    {legacyLocationLabel(location)}
                   </option>
                 ))}
               </select>
             </div>
+            )}
             </StudioNativeFilters>
           </div>
           {!unavailable && primaryFilters.map(filterRegion)}
@@ -1619,6 +1709,7 @@ function ArticleWorkspace({
             locations={locations}
             unitCatalog={unitCatalog}
             location={context.location}
+            stockScope={context}
             base={base}
             write={
               write && !unavailable && !restrictedInventoryError(detail.error)

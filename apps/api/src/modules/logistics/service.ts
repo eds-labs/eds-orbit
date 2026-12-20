@@ -1,3 +1,5 @@
+import { actualShippingCostInput } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
+import { shipmentViewForOperator, visibleActualShippingCost } from "./shipping-cost-access.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { WRITE } from "./permissions.ts";
 import { requireModule } from "./gate.ts";
@@ -37,6 +39,18 @@ import {
   type CarrierBooking,
 } from "./carrier.ts";
 
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
+import { assessShipmentArticleLogistics } from "./shipment-article-logistics.ts";
+import { assignedParcelQuantities, requireParcelIsolation } from "./parcel-lines.ts";
+import { storedParcelPositions } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
+import {
+  managedDispatched,
+  managedPending,
+  manualShipment,
+  pickupShipment,
+  returnOriginEligible,
+} from "./shipment-modes.ts";
+
 export const SUPPLIER_DISPATCHED = "supplier_dispatched";
 
 const missing = (): never => {
@@ -57,12 +71,7 @@ export async function shipment(tx: DbTx, s: Scope, id: string) {
   return shipmentRecord(tx, s, id);
 }
 
-export const shipmentPositions = z.array(
-  z.object({
-    lineId: z.uuid().transform((id) => id.toLowerCase()),
-    quantity: z.number().int().positive(),
-  }),
-);
+export const shipmentPositions = storedParcelPositions;
 type OutboundRecipient = ShipmentInput["parcel"]["recipient"];
 type ConsolidatedRecipient = Awaited<
   ReturnType<typeof fulfilmentReference>
@@ -96,17 +105,22 @@ function matchesRecordedRecipient(
   ].includes(address);
 }
 
-function assertShipmentDestination(
+export function assertShipmentDestination(
   recorded: unknown,
   actual: OutboundRecipient,
   recipient: ConsolidatedRecipient,
+  pickupCountry?: string,
 ) {
   const destination = saleDestination.nullish().parse(recorded);
-  if (
+  if (pickupCountry) {
+    if (destination?.kind !== "pickup" || destination.country !== pickupCountry)
+      conflict("SHIPMENT_PICKUP_LOCATION_MISMATCH");
+  } else if (
     destination &&
     (destination.kind !== "delivery" || destination.country !== actual.country)
-  )
+  ) {
     conflict("SHIPMENT_DESTINATION_MISMATCH");
+  }
   if (recipient && !matchesRecordedRecipient(recipient, actual))
     conflict("SHIPMENT_DESTINATION_MISMATCH");
 }
@@ -116,13 +130,52 @@ export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
   const i = shipmentInput.parse(raw);
   return insertShipment(tx, s, i, null);
 }
+export async function validateOutboundShipment(
+  tx: DbTx,
+  s: Scope,
+  i: Pick<ShipmentInput, "deliveryId" | "lines" | "parcel">,
+  pickupCountry?: string,
+) {
+  const reference = await fulfilmentReference(tx, s, i.deliveryId);
+  const { delivery, shippable, recipient } = reference;
+  assertShipmentDestination(
+    delivery.destination,
+    i.parcel.recipient,
+    recipient,
+    pickupCountry,
+  );
+  const positions = shipmentPositions.parse(i.lines);
+  if (new Set(positions.map(({ lineId }) => lineId)).size !== positions.length)
+    throw new DomainError("SHIPMENT_DUPLICATE_POSITIONS", 422);
+  const assigned = await assignedParcelQuantities(tx, s, delivery.id);
+  for (const { lineId, quantity } of positions) {
+    const capacity = shippable.find((position) => position.lineId === lineId)?.quantity;
+    if (capacity === undefined) throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    if (quantity + (assigned.get(lineId) ?? 0) > capacity) conflict("SHIPMENT_QUANTITY_EXCEEDED");
+  }
+  await requireParcelIsolation(tx, s, delivery.id, positions);
+  return reference.companyId;
+}
+
+export function createConfiguredShipment(
+  tx: DbTx,
+  scope: Scope,
+  input: ShipmentInput,
+  configuration: { bookingState: string; creationKey: string },
+) {
+  return insertShipment(tx, scope, input, null, configuration);
+}
+
 async function insertShipment(
   tx: DbTx,
   s: Scope,
   i: ShipmentInput,
   originShipmentId: string | null,
+  configuration?: { bookingState: string; creationKey: string },
 ) {
-  const requestHash = hash({ ...i, originShipmentId });
+  const requestHash = configuration
+    ? hash({ managedShipment: configuration.creationKey })
+    : hash({ ...i, originShipmentId });
   const old = await tx.financeShipment.findFirst({
     where: { projectId: s.projectId, externalKey: i.externalKey },
   });
@@ -132,34 +185,14 @@ async function insertShipment(
   }
   let companyId: string;
   if (!originShipmentId) {
-    const reference = await fulfilmentReference(tx, s, i.deliveryId);
-    const { delivery, shippable, recipient } = reference;
-    companyId = reference.companyId;
-    assertShipmentDestination(
-      delivery.destination,
-      i.parcel.recipient,
-      recipient,
+    companyId = await validateOutboundShipment(
+      tx,
+      s,
+      i,
+      configuration && pickupShipment(configuration.bookingState)
+        ? i.parcel.sender.country
+        : undefined,
     );
-    const packages = await tx.financeShipment.findMany({
-      where: {
-        projectId: s.projectId,
-        deliveryId: delivery.id,
-        originShipmentId: null,
-      },
-    });
-    for (const line of i.lines) {
-      const capacity = shippable.find(
-        (p) => p.lineId === line.lineId,
-      )?.quantity;
-      if (capacity === undefined)
-        throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
-      const used = packages
-        .flatMap((p) => shipmentPositions.parse(p.lines))
-        .filter((p) => p.lineId === line.lineId)
-        .reduce((n, p) => n + p.quantity, 0);
-      if (line.quantity + used > capacity)
-        conflict("SHIPMENT_QUANTITY_EXCEEDED");
-    }
   } else {
     const origin = await shipmentRecord(tx, s, originShipmentId);
     const originPositions = new Map(
@@ -168,8 +201,7 @@ async function insertShipment(
         .map(({ lineId, quantity }) => [lineId, quantity]),
     );
     if (
-      origin.originShipmentId ||
-      origin.bookingState !== "booked" ||
+      !returnOriginEligible(origin) ||
       origin.deliveryId !== i.deliveryId ||
       !i.lines.length ||
       new Set(i.lines.map(({ lineId }) => lineId)).size !== i.lines.length ||
@@ -191,6 +223,7 @@ async function insertShipment(
       companyId,
       requestHash,
       originShipmentId,
+      ...(configuration && { bookingState: configuration.bookingState }),
       providerReference: `orbit:${s.projectId}:${id}`,
     },
   });
@@ -202,44 +235,105 @@ async function insertShipment(
 }
 type BookingRecord = Awaited<ReturnType<typeof shipmentRecord>>;
 
-async function shipmentOperation(tx: DbTx, s: Scope, row: BookingRecord) {
-  assertCarrierShipment(row);
+async function shipmentOperation(
+  tx: DbTx,
+  s: Scope,
+  row: BookingRecord,
+  dispatch = false,
+) {
+  if (row.bookingState === SUPPLIER_DISPATCHED)
+    conflict("SUPPLIER_DISPATCH_EXTERNAL");
+  const pickup = pickupShipment(row.bookingState);
   const parcel = shipmentInput.shape.parcel.parse(row.parcel);
-  const { items, destination, recipient } = await shipmentRegulatoryItems(
+  const shipmentItems = await shipmentRegulatoryItems(
     tx,
     s,
     row.deliveryId,
     shipmentPositions.parse(row.lines),
   );
+  const { items, destination, recipient } = shipmentItems;
   if (!row.originShipmentId)
-    assertShipmentDestination(destination, parcel.recipient, recipient);
-  return {
+    assertShipmentDestination(
+      destination,
+      parcel.recipient,
+      recipient,
+      pickup ? parcel.sender.country : undefined,
+    );
+  const operation = {
     action: row.originShipmentId
       ? ("return_transport" as const)
-      : ("label" as const),
+      : dispatch || manualShipment(row.bookingState)
+        ? ("dispatch" as const)
+        : ("label" as const),
     items,
-    destinationCountry: parcel.recipient.country,
-    shipment: parcel.transport
-      ? {
-          ...parcel.transport,
-          carrier: row.carrier,
-          service: row.service,
-          weightGrams: parcel.weightGrams,
-          lengthMm: parcel.lengthMm,
-          widthMm: parcel.widthMm,
-          heightMm: parcel.heightMm,
-        }
-      : null,
+    destinationCountry: pickup
+      ? parcel.sender.country
+      : parcel.recipient.country,
+    shipment:
+      !pickup && parcel.transport
+        ? {
+            ...parcel.transport,
+            carrier: row.carrier,
+            service: row.service,
+            weightGrams: parcel.weightGrams,
+            lengthMm: parcel.lengthMm,
+            widthMm: parcel.widthMm,
+            heightMm: parcel.heightMm,
+          }
+        : null,
     reference: { kind: "shipment", id: row.id },
   };
+  return { operation, shipmentItems };
+}
+
+export async function assessShipment(tx: DbTx, scope: Scope, row: BookingRecord) {
+  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
+  const assessment = await assessProductOperation(tx, scope, operation);
+  return assessShipmentArticleLogistics(tx, scope, assessment, shipmentItems);
 }
 
 export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
-  return assessProductOperation(
+  return assessShipment(tx, s, await shipment(tx, s, id));
+}
+
+export async function assertShipmentHandoff(
+  tx: DbTx,
+  scope: Scope,
+  row: BookingRecord,
+  dispatch = false,
+) {
+  const { operation, shipmentItems } = await shipmentOperation(
     tx,
-    s,
-    await shipmentOperation(tx, s, await shipment(tx, s, id)),
+    scope,
+    row,
+    dispatch,
   );
+  const regulatory = await assertProductOperation(tx, scope, operation);
+  const assessment = await assessShipmentArticleLogistics(
+    tx,
+    scope,
+    regulatory,
+    shipmentItems,
+  );
+  requireProductOperationAllowed(assessment);
+  return assessment;
+}
+
+async function requirePackagingNotReturned(
+  tx: DbTx,
+  scope: Scope,
+  shipmentId: string,
+) {
+  const returned = await tx.logisticsShipmentPackaging.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      shipmentId,
+      returnedAt: { not: null },
+    },
+    select: { id: true },
+  });
+  if (returned) conflict("PACKAGING_MATERIAL_ALREADY_RETURNED");
 }
 
 export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
@@ -248,16 +342,46 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   if (!row.labelFileId) return row;
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
-  if (row.status === "label_created")
-    requireProductOperationAllowed(
-      await assessProductOperation(tx, s, await shipmentOperation(tx, s, row)),
-    );
+  if (row.status === "label_created" || row.bookingState === managedPending) {
+    await requirePackagingNotReturned(tx, s, id);
+    requireProductOperationAllowed(await assessShipment(tx, s, row));
+  }
   return row;
 }
 
 function assertCarrierShipment(row: BookingRecord) {
   if (row.bookingState === SUPPLIER_DISPATCHED)
     conflict("SUPPLIER_DISPATCH_EXTERNAL");
+  if (manualShipment(row.bookingState))
+    conflict("SHIPMENT_EXTERNAL_HANDOFF_ONLY");
+}
+
+async function requireConfiguredCarrierMode(
+  tx: DbTx,
+  scope: Scope,
+  row: BookingRecord,
+  forLabelBooking = false,
+) {
+  const binding = await tx.logisticsShipmentMethod.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      shipmentId: row.id,
+    },
+    select: { snapshot: true },
+  });
+  if (!binding) return;
+  const snapshot = shippingMethodSnapshot.parse(binding.snapshot);
+  if (
+    snapshot.environment !== "test" ||
+    loadConfig().EXECUTION_MODE !== "test" ||
+    snapshot.carrierCode?.toLowerCase() !== row.carrier
+  ) {
+    conflict("SHIPPING_TEST_ACCOUNT_DISABLED");
+  }
+  if (forLabelBooking && (snapshot.labelFormat !== "pdf" || !snapshot.capabilities.pdfLabel)) {
+    conflict("SHIPPING_LABEL_FORMAT_UNSUPPORTED");
+  }
 }
 
 function validBooking(b: CarrierBooking, reference: string) {
@@ -267,10 +391,10 @@ function validBooking(b: CarrierBooking, reference: string) {
     b.bookingId.length > 250 ||
     !b.trackingNumber ||
     b.trackingNumber.length > 250 ||
-    !Number.isSafeInteger(b.costMinor) ||
-    b.costMinor < 0 ||
-    b.costMinor > 2147483647 ||
-    !/^[A-Z]{3}$/.test(b.currency) ||
+    !actualShippingCostInput.safeParse({
+      minorAmount: b.costMinor,
+      currency: b.currency,
+    }).success ||
     !(b.labelPdf instanceof Uint8Array)
   )
     conflict("CARRIER_RESPONSE_INVALID");
@@ -289,6 +413,9 @@ export async function bookShipment(s: Scope, id: string) {
       (row.leaseUntil && row.leaseUntil > new Date())
     )
       return { row, token: null };
+    if (row.bookingState === "pending")
+      await requirePackagingNotReturned(tx, s, id);
+    await requireConfiguredCarrierMode(tx, s, row, row.bookingState === "pending");
     const carrier = shippingCarrier(row.carrier);
     if (!carrier || !carrier.idempotentBooking)
       throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
@@ -366,11 +493,23 @@ async function beginBooking(
       return null;
     try {
       await requireFinance(tx, scope);
-      await assertProductOperation(
-        tx,
-        scope,
-        await shipmentOperation(tx, scope, current),
-      );
+      await requirePackagingNotReturned(tx, scope, current.id);
+      await requireConfiguredCarrierMode(tx, scope, current, true);
+      const assessment = await assertShipmentHandoff(tx, scope, current);
+      if (
+        assessment.articleLogistics.articles.some(
+          ({ shippingClassId, separatelyShipped }) =>
+            shippingClassId || separatelyShipped,
+        )
+      ) {
+        await audit(
+          tx,
+          scope,
+          "logistics.shipment.article-logistics-checked",
+          current.id,
+          assessment.articleLogistics,
+        );
+      }
     } catch (error) {
       throw new BookingRefused(error);
     }
@@ -414,12 +553,33 @@ export async function recordTracking(
   const i = trackingInput.parse(raw),
     row = await shipment(tx, s, id),
     occurredAt = new Date(i.occurredAt);
-  if (row.bookingState !== "booked" && row.bookingState !== SUPPLIER_DISPATCHED)
+  if (
+    row.bookingState !== "booked" &&
+    row.bookingState !== SUPPLIER_DISPATCHED &&
+    row.bookingState !== managedDispatched
+  )
     conflict("SHIPMENT_NOT_BOOKED");
   if (row.bookingState === SUPPLIER_DISPATCHED && i.state === "label_created")
     conflict("SUPPLIER_TRACKING_STATE_INVALID");
+  if (
+    row.bookingState === managedDispatched &&
+    (i.state === "label_created" || !row.trackingNumber)
+  )
+    conflict("SHIPMENT_MANUAL_TRACKING_INVALID");
+  return appendTrackingEvent(tx, s, row, i, occurredAt);
+}
+
+/** Record the real handoff in the same native timeline as existing carrier facts. */
+export async function appendTrackingEvent(
+  tx: DbTx,
+  s: Scope,
+  row: BookingRecord,
+  i: Pick<z.infer<typeof trackingInput>, "state" | "externalKey">,
+  occurredAt: Date,
+) {
   if (occurredAt.getTime() > Date.now() + 300000)
     conflict("TRACKING_TIME_INVALID");
+  const { id } = row;
   const old = await tx.financeTrackingEvent.findFirst({
     where: {
       projectId: s.projectId,
@@ -460,9 +620,11 @@ export async function recordTracking(
 export async function syncTracking(s: Scope, id: string) {
   const row = await scoped(s.workspaceId, s.projectId, async (tx) => {
     await requireFinance(tx, s);
-    return shipment(tx, s, id);
+    const current = await shipment(tx, s, id);
+    assertCarrierShipment(current);
+    await requireConfiguredCarrierMode(tx, s, current);
+    return current;
   });
-  assertCarrierShipment(row);
   const carrier = shippingCarrier(row.carrier);
   if (!carrier) throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
   if (!row.bookingId) conflict("SHIPMENT_NOT_BOOKED");
@@ -532,38 +694,46 @@ export async function insertReturnShipment(
   externalKey: string,
   returnTransport: z.output<typeof returnInput>["returnTransport"],
   lines: ShipmentInput["lines"],
+  manual = false,
 ) {
   const { transport: _outboundContext, ...parcel } =
     shipmentInput.shape.parcel.parse(origin.parcel);
+  const input = {
+    externalKey: "return:" + externalKey,
+    deliveryId: origin.deliveryId,
+    carrier: returnTransport?.carrier ?? origin.carrier,
+    service: returnTransport?.service ?? origin.service,
+    lines,
+    parcel: {
+      ...parcel,
+      sender: parcel.recipient,
+      recipient: parcel.sender,
+      ...(returnTransport
+        ? {
+            weightGrams: returnTransport.weightGrams,
+            lengthMm: returnTransport.lengthMm,
+            widthMm: returnTransport.widthMm,
+            heightMm: returnTransport.heightMm,
+            transport: {
+              mode: returnTransport.mode,
+              packaging: returnTransport.packaging,
+              condition: returnTransport.condition,
+            },
+          }
+        : {}),
+    },
+  };
   return insertShipment(
     tx,
     s,
-    {
-      externalKey: "return:" + externalKey,
-      deliveryId: origin.deliveryId,
-      carrier: returnTransport?.carrier ?? origin.carrier,
-      service: returnTransport?.service ?? origin.service,
-      lines,
-      parcel: {
-        ...parcel,
-        sender: parcel.recipient,
-        recipient: parcel.sender,
-        ...(returnTransport
-          ? {
-              weightGrams: returnTransport.weightGrams,
-              lengthMm: returnTransport.lengthMm,
-              widthMm: returnTransport.widthMm,
-              heightMm: returnTransport.heightMm,
-              transport: {
-                mode: returnTransport.mode,
-                packaging: returnTransport.packaging,
-                condition: returnTransport.condition,
-              },
-            }
-          : {}),
-      },
-    },
+    input,
     origin.id,
+    manual
+      ? {
+          bookingState: managedPending,
+          creationKey: hash({ input, originShipmentId: origin.id, manual }),
+        }
+      : undefined,
   );
 }
 export async function shippingOverview(tx: DbTx, s: Scope) {
@@ -588,14 +758,41 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
       },
     ),
   ]);
+  const bindings = shipments.length
+    ? await tx.logisticsShipmentMethod.findMany({
+        where: {
+          workspaceId: s.workspaceId,
+          ...where,
+          shipmentId: { in: shipments.map(({ id }) => id) },
+        },
+        select: { shipmentId: true, snapshot: true },
+      })
+    : [];
+  const configured = new Map(
+    bindings.map(({ shipmentId, snapshot }) => [shipmentId, snapshot]),
+  );
   return {
     carriers: availableCarriers(),
-    shipments: shipments.map((row) => ({
-      ...row,
-      carrierReady:
-        row.bookingState !== SUPPLIER_DISPATCHED &&
-        !!shippingCarrier(row.carrier),
-    })),
+    shipments: shipments.map((row) => {
+      const hasMethod = configured.has(row.id);
+      const method = shippingMethodSnapshot.safeParse(configured.get(row.id));
+      const permitsFixtureLabel =
+        !hasMethod || (method.success &&
+          method.data.environment === "test" &&
+          method.data.labelFormat === "pdf" &&
+          method.data.capabilities.pdfLabel &&
+          method.data.carrierCode?.toLowerCase() === row.carrier);
+      return {
+        ...shipmentViewForOperator(s, row),
+        hasMethod,
+        actualCost: visibleActualShippingCost(s, row),
+        carrierReady:
+          row.bookingState !== SUPPLIER_DISPATCHED &&
+          !manualShipment(row.bookingState) &&
+          permitsFixtureLabel &&
+          !!shippingCarrier(row.carrier),
+      };
+    }),
     returns,
     deliveries: sales[0],
     pendingBundlePicks: sales[1],
@@ -660,6 +857,7 @@ export async function reconcileShipment(s: Scope, id: string) {
           throw new DomainError("RECONCILIATION_NOT_APPLICABLE", 409);
         if (row.leaseUntil && row.leaseUntil > new Date())
           throw new DomainError("RECONCILIATION_IN_PROGRESS", 409);
+        await requireConfiguredCarrierMode(tx, s, row);
         if (!shippingCarrier(row.carrier))
           throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
         requireFiles();

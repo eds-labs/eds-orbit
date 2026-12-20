@@ -67,6 +67,42 @@
           "protected": false
         },
         {
+          "id": "physicalOnHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "inspectionOnHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "blocked",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "publishable",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
           "id": "ean",
           "status": "active",
           "source": "native-column",
@@ -384,6 +420,60 @@
           "id": "imageCount",
           "status": "active",
           "source": "authorized-existing-projection",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "netWeightGrams",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "shippingWeightGrams",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "lengthMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "widthMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "heightMm",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "integer",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "volumeMm3",
+          "status": "active",
+          "source": "native-column",
           "renderer": "integer",
           "sortable": false,
           "filterable": false,
@@ -1223,6 +1313,51 @@
         },
         {
           "id": "available",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "physicalOnHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "inspectionOnHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "blocked",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "publishable",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
+          "id": "expiredOnHand",
           "status": "active",
           "source": "native-column",
           "renderer": "quantity",

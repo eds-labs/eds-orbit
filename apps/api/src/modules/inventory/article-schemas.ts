@@ -1,9 +1,11 @@
+import { articleLocationSettingsView } from "./warehouse-schemas.ts";
 import { articlePagePricing, articlePriceCells, articlePriceQuery } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import {
   bundleStatus,
   bundleSummary,
 } from "../../../../../packages/schemas/src/inventory-bundles.ts";
 import { z } from "zod";
+import { articleLogisticsSummary } from "../../../../../packages/schemas/src/inventory-article-logistics.ts";
 import { mediaDocumentRole } from "./media-schemas.ts";
 import {
   articleContentEdits,
@@ -165,6 +167,8 @@ export const articleQuery = z
       .refine(hasNoNul)
       .default(""),
     location: key.optional(),
+    warehouseId: inputUuid.optional(),
+    locationId: inputUuid.optional(),
     manufacturerId: inputUuid.optional(),
     brandId: inputUuid.optional(),
     mpn: manufacturerPartNumber.optional(),
@@ -231,7 +235,11 @@ export const createArticleInput = z
     (value) => value.unit !== undefined || value.baseUnitCode !== undefined,
     "An article base unit is required",
   );
-export const createPositionInput = z.strictObject({ location: key });
+export const createPositionInput = z.union([
+  z.strictObject({ location: key }),
+  z.strictObject({ locationId: inputUuid }),
+  z.strictObject({ useDefault: z.literal(true) }),
+]);
 export const patchArticleInput = z
   .strictObject({
     version,
@@ -308,6 +316,10 @@ const quantities = {
   onHand: z.int().nonnegative(),
   reserved: z.int().nonnegative(),
   available: z.int().nonnegative(),
+  blocked: z.int().nonnegative(),
+  publishable: z.int().nonnegative(),
+  inspectionOnHand: z.int().nonnegative(),
+  physicalOnHand: z.int().nonnegative(),
 };
 const identity = {
   id: uuid,
@@ -336,13 +348,20 @@ export const articleDetail = z.strictObject({
   baseUnitCode: unitCode.nullable(),
   identifiers: z.array(identifierView),
   units: z.array(articleUnitView),
+  ...articleLocationSettingsView.shape,
+  trackingMode: z.enum(["none", "lot", "serial"]),
+  inTransit: z.int().nonnegative(),
+  projectPhysicalOnHand: z.int().nonnegative(),
   positions: z.array(
     z.strictObject({
       id: uuid,
       location: z.string(),
+      locationId: uuid.nullable(),
+      warehouseId: uuid.nullable(),
       ...quantities,
-      inspectionOnHand: z.int().nonnegative(),
-      physicalOnHand: z.int().nonnegative(),
+      expiredOnHand: z.int().nonnegative(),
+      salesEligible: z.boolean(),
+      reservationEligible: z.boolean(),
     }),
   ),
 });
@@ -394,7 +413,12 @@ export const articleMediaSummary = z.strictObject({
   missingAlt: z.boolean(),
   hasUnreleasedDocuments: z.boolean(),
 });
+export const articleLookup = articleDetail.extend({
+  matchedUnitCode: unitCode.nullable(),
+});
+
 const listRow = z.strictObject({
+  logistics: articleLogisticsSummary.optional(),
   prices: articlePriceCells.optional(),
   bundleSummary: bundleSummary.nullable(),
   mediaSummary: articleMediaSummary,
@@ -431,8 +455,11 @@ export const articlePage = z.strictObject({
   counts,
 });
 
+const articleColumns = z.enum([...articleSort.options,
+  "blocked", "publishable", "inspectionOnHand", "physicalOnHand",
+]);
 export const articleColumnPreference = z.strictObject({
-  id: articleSort,
+  id: articleColumns,
   visible: z.boolean(),
   width: z.int().min(80).max(600),
 });
@@ -443,7 +470,7 @@ export const articleSortPreference = z.strictObject({
 export const articleListPreference = z.strictObject({
   columns: z
     .array(articleColumnPreference)
-    .max(articleSort.options.length)
+    .max(articleColumns.options.length)
     .refine(
       (columns) =>
         columns.some(({ visible }) => visible) &&

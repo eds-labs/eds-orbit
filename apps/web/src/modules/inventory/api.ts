@@ -1,3 +1,4 @@
+import type { ArticleLogisticsSummary } from "../../../../../packages/schemas/src/inventory-article-logistics.ts";
 import type { ArticlePagePricing, ArticlePriceCells, ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import type { ArticleMediaFilters, ArticleMediaSummary } from "./media-api";
 import type { ArticleContent, CategoryContent, ContentLanguageConfig, VariantGroupContentFields } from "../../../../../packages/schemas/src/inventory-content.ts";
@@ -27,6 +28,10 @@ export const articleColumns = [
   "onHand",
   "reserved",
   "available",
+  "physicalOnHand",
+  "inspectionOnHand",
+  "blocked",
+  "publishable",
   "ean",
   "unit",
   "primaryCategoryName",
@@ -66,7 +71,15 @@ type ArticleClassification = {
   tags: ArticleTag[];
 };
 
-type Quantity = { onHand: number; reserved: number; available: number };
+type Quantity = {
+  onHand: number;
+  reserved: number;
+  available: number;
+  physicalOnHand?: number;
+  inspectionOnHand?: number;
+  blocked?: number;
+  publishable?: number;
+};
 export type ArticleRow = ArticleIdentity &
   Quantity &
   ArticleClassification & {
@@ -75,16 +88,26 @@ export type ArticleRow = ArticleIdentity &
     bundleSummary?: BundleSummary | null;
     contentSummary?: ArticleContentSummary;
     mediaSummary?: ArticleMediaSummary;
+    logistics?: ArticleLogisticsSummary;
     master: Omit<ArticleMaster, "internalNote">;
     attributeQuality: ArticleQuality | null;
     manufacturerName: string | null;
     brandName: string | null;
     manufacturerPartNumber: string | null;
   };
-export type StockPosition = Quantity & { id: string; location: string };
+export type StockPosition = Quantity & {
+  id: string;
+  location: string;
+  expiredOnHand?: number;
+  salesEligible?: boolean;
+  reservationEligible?: boolean;
+  warehouseId?: string | null;
+  locationId?: string | null;
+};
 export type ArticleDetail = ArticleIdentity &
   ArticleClassification & {
     master: ArticleMaster;
+    trackingMode?: "none" | "lot" | "serial";
     content?: ArticleContent[];
     contentLanguages?: ContentLanguageConfig;
     variantGroupContent?: { groupId: string; revision: string; items: { locale: string; fields: VariantGroupContentFields }[] };
@@ -98,6 +121,11 @@ export type ArticleDetail = ArticleIdentity &
     categoryIds: string[];
     primaryCategoryId: string | null;
     positions: StockPosition[];
+    inTransit?: number;
+    projectPhysicalOnHand?: number;
+    defaultLocationId?: string | null;
+    effectiveDefaultLocationId?: string | null;
+    stockLocationPreferences?: { locationId: string; pickRank: number }[];
     baseUnitCode: string | null;
     identifiers: ArticleIdentifier[];
     units: ArticleUnit[];
@@ -177,6 +205,8 @@ export type ArticleListQuery = {
   category: string;
   descendants: boolean;
   location: string;
+  warehouseId?: string;
+  locationId?: string;
   manufacturerId?: string;
   brandId?: string;
   mpn?: string;
@@ -238,6 +268,8 @@ export const articlePath = (base: string, id: string) =>
 export function articleListPath(base: string, query: ArticleListQuery) {
   const {
     location,
+    warehouseId,
+    locationId,
     q,
     manufacturerId,
     brandId,
@@ -264,6 +296,8 @@ export function articleListPath(base: string, query: ArticleListQuery) {
     Object.entries(parameters).map(([key, value]) => [key, String(value)]),
   );
   if (location) params.set("location", location);
+  if (warehouseId) params.set("warehouseId", warehouseId);
+  if (locationId) params.set("locationId", locationId);
   if (q) params.set("q", q);
   if (manufacturerId) params.set("manufacturerId", manufacturerId);
   if (brandId) params.set("brandId", brandId);
@@ -307,7 +341,7 @@ export const patchArticle = (base: string, id: string, input: ArticlePatch) =>
 export const addArticlePosition = (
   base: string,
   id: string,
-  input: { location: string },
+  input: { location: string } | { locationId: string } | { useDefault: true },
 ) => post<ArticleDetail>(`${articlePath(base, id)}/positions`, input);
 
 const categoryPath = (base: string, id: string) =>

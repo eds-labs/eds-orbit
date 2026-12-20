@@ -7,6 +7,7 @@ export {
   type DirectPurchaseQuote,
 } from "./direct-fulfillment.ts";
 export { ORDER_CANCEL, ORDER_ISSUE, PRICE_READ, READ } from "./permissions.ts";
+export { readInventoryPlanningInbound, isInventoryPlanningDraftPending } from "./inventory-planning-inbound.ts";
 export {
   createSalesProcurementDraft,
   getSalesProcurementAccess,

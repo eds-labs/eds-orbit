@@ -1,3 +1,4 @@
+import { logisticsOperationSummary } from "../../../packages/schemas/src/erp-operation-summary.ts";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +32,7 @@ import {
   readInvoiceDraftGroups,
 } from "../src/modules/sales/invoice-drafts.ts";
 import { readSalesRecord } from "../src/modules/sales/record.ts";
+import { readInventoryPlanningSales } from "../src/modules/sales/contract.ts";
 import * as portal from "../src/modules/finance/shipping/portal.ts";
 import {
   createClientDocument,
@@ -189,7 +191,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           `${base()}/shipping/${row.id}/reconcile`,
         );
         expect(recovered.statusCode, recovered.body).toBe(200);
-        expect(recovered.json().bookingState).toBe("booked");
+        expect(recovered.json()).toMatchObject({
+          bookingState: "booked",
+          costMinor: 499,
+          currency: "EUR",
+        });
         expect(carrier.data().attempts).toBe(1);
       } finally {
         if (oldLogistics === undefined) delete process.env.ORBIT_LOGISTICS;
@@ -205,6 +211,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         const r = await ship.shipment(tx, s, row.id);
         expect(r.bookingState).toBe("booked");
         expect(r.trackingNumber).toBe("TEST-1");
+        expect(r).toMatchObject({
+          costMinor: 499,
+          currency: "EUR",
+          bookingId: Object.values(carrier.data().records)[0]!.bookingId,
+        });
         expect(await tx.file.count()).toBe(1);
         expect(await tx.fileBlob.count()).toBe(1);
         expect(await tx.financeSaleOrder.count()).toBe(1);
@@ -214,6 +225,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ).toBe(1);
       });
+      for (const [path, data] of [
+        [`${base()}/shipping`, input],
+        [`${base()}/shipping/${row.id}/book`, undefined],
+        [`${base()}/shipping/${row.id}/reconcile`, undefined],
+      ] as const) {
+        const response = await call("editor", "POST", path, data);
+        expect(response.statusCode, response.body).toBe(200);
+        expect(response.json()).toMatchObject({
+          id: row.id,
+          bookingState: "booked",
+          costMinor: null,
+          currency: null,
+        });
+      }
       expect(carrier.data().attempts).toBe(1);
       expect(
         (await call("owner", "GET", `${base()}/shipping/${row.id}/label`))
@@ -222,7 +247,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect((await f.replayShopMessage()).id).toBe(order.id);
     });
     it("tracks delivery once, rejects stale regression, creates a second parcel and an origin-linked return", async () => {
-      await ship.syncTracking(f.scope(), packageId);
+      const tracked = await call("editor", "POST", `${base()}/shipping/${packageId}/tracking`);
+      expect(tracked.statusCode, tracked.body).toBe(200);
+      expect(tracked.json()).toMatchObject({
+        id: packageId,
+        costMinor: null,
+        currency: null,
+      });
       await ship.syncTracking(f.scope(), packageId);
       await f.run(async (tx, s) => {
         expect((await ship.shipment(tx, s, packageId)).status).toBe(
@@ -1333,6 +1364,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("AP08.27 receives capped partial positions, inspects them and books only the explicit disposition", async () => {
+      async function shippingOperations() {
+        const response = await call(
+          "owner",
+          "GET",
+          base() + "/shipping/operation-summary",
+        );
+        expect(response.statusCode, response.body).toBe(200);
+        return logisticsOperationSummary.parse(response.json());
+      }
+      const initialOperations = await shippingOperations();
+      const awaitingDispatch = initialOperations.awaitingDispatch + 1;
       const fixtureReference = "ap08-partial-" + randomUUID();
       const outbound = await f.run(async (tx, s) => {
         await sales.moveStock(tx, s, f.itemId, {
@@ -1373,6 +1415,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         return { row, lineId, deliveryId: delivery.id };
       });
       const { row, lineId, deliveryId } = outbound;
+      expect(await shippingOperations()).toEqual({
+        ...initialOperations,
+        awaitingDispatch,
+      });
       expect((await ship.bookShipment(f.scope(), row.id)).bookingState).toBe(
         "booked",
       );
@@ -1429,6 +1475,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         call("owner", "POST", returnsPath, claim("-second", 1)),
       );
       expect(second.id).not.toBe(first.id);
+      const openReturns = initialOperations.openReturns + 2;
+      expect(await shippingOperations()).toEqual({
+        ...initialOperations,
+        openReturns,
+        awaitingDispatch,
+      });
       expect(await okay(call("owner", "GET", contextPath))).toMatchObject({
         lines: [
           {
@@ -1553,9 +1605,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(mistakenWhole.statusCode, mistakenWhole.body).toBe(400);
       expect(await effects()).toEqual(baseline);
 
+      const planningHistory = () => f.run(async (tx, scope) => {
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: f.itemId } });
+        const bin = await tx.inventoryStockLocation.findUniqueOrThrow({ where: { id: stock.stockLocationId! } });
+        return readInventoryPlanningSales(tx, scope, {
+          articleId: stock.articleId, warehouseId: bin.warehouseId,
+          from: new Date("2020-01-01"), until: new Date("2035-01-01"),
+        });
+      });
+      const beforeReturn = await planningHistory();
       const receipt = await okay(
         call("owner", "POST", receiptPath, firstArrival),
       );
+      const afterReturn = await planningHistory();
+      expect(afterReturn).toMatchObject({
+        sold: beforeReturn!.sold,
+        returned: beforeReturn!.returned + 1,
+      });
       expect(receipt).toMatchObject({
         returnCaseId: first.id,
         lines: [{ lineId, quantity: 1 }],
@@ -1564,6 +1630,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         state: "partially_received",
         lines: [{ lineId, requestedQuantity: 2, receivedQuantity: 1 }],
       });
+      expect((await shippingOperations()).openReturns).toBe(openReturns + 1);
       expect(
         await okay(
           call(
@@ -1594,6 +1661,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await okay(call("owner", "POST", returnsPath, firstInput)),
       ).toEqual(first);
       const received = await okay(call("owner", "GET", detail));
+      expect((await shippingOperations()).openReturns).toBe(openReturns);
       expect(received).toMatchObject({
         state: "received",
         lines: [{ lineId, requestedQuantity: 2, receivedQuantity: 2 }],
