@@ -332,3 +332,9 @@ Implementation `80941bc4e43534573d68b61018fe4d8993fddb18`. PASS applies to the l
 | VSA-013 | BLOCKED | verified / partial / verified / partial | An explicit native booking command may generate a PDF in the test runtime with the configured method capability. Lookup-only recovery retains one label and charge. Live automatic execution still requires the approved provider and execution policy. |
 | VSA-015 | BLOCKED | verified / partial / verified / partial | Origin-bound partial return shipments support a protected manual PDF and confirmed handoff without stock or finance posting. The native fixture can produce the original-linked label. Live provider generation remains blocked pending approval. |
 | LOG-014 | PR_READY | verified / verified / verified / verified | The AP04.08a flag now prevents mixed parcels in preparation and handoff. A separately shipped physical component cannot be mixed inside a frozen set. |
+
+## AP04.11 cross-cutting implementation
+
+The package assigns no catalog IDs. The [AP04.11 acceptance record](AP04.11_IMPLEMENTATION.md)
+covers the standard warehouse lifecycle, permission-aware ERP navigation
+and Studio surfaces across Inventory, Purchasing, Sales and Logistics.

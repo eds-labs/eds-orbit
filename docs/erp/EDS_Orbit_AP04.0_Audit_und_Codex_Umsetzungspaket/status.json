@@ -290,8 +290,10 @@
         "AP04.10"
       ],
       "requirements": [],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.11_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.12",
@@ -3564,6 +3566,32 @@
         "outboundLiveAutomaticLabel": "BLOCKED_VSD_005",
         "liveReturnLabel": "BLOCKED_VSD_005",
         "separateShippingEnforced": "LOG_014_RESOLVED"
+      }
+    },
+    "AP04.11": {
+      "branch": "codex/orbit-ap04-11",
+      "base": "5846911fc3cf697bb2d6a43f2e997fd936e2d256",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "70caed1b64c35af2eee22d7a619f2c18b7b0089d",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.11_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "nativeWarehouseLifecycle": "PASS",
+        "logisticsWarehouseAndStudioPostgres": "PASS_27",
+        "carrierCostVisibilityRerun": "PASS_14",
+        "profilesTablesAndArticleViews": "PASS_36",
+        "studioWebAndNavigation": "PASS_313",
+        "realRoleRls": "PASS_38",
+        "authenticatedAccessMatrix": "PASS_7_WITH_2_ADDITIONS",
+        "productionChromium": "PASS_3_FOCUSED_AND_9_PREDECESSORS",
+        "predecessorMigrationAgainstMain": "PASS_NO_NEW_MIGRATION",
+        "prismaLocalAndMain": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "lintTypecheckProductionBuild": "PASS",
+        "frameworkAndCatalog": "PASS"
       }
     }
   }

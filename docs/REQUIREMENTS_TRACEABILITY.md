@@ -403,6 +403,13 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.10 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
 
+## ERP AP04.11 warehouse and shipping workspaces
+
+AP04.11 assigns no new catalog IDs. Acceptance links the existing native
+commands from purchase receipt through shipments, return inspection, stock
+transfer and count. It also covers permission-aware ERP and Studio routes.
+[AP04.11 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

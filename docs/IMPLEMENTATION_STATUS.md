@@ -165,6 +165,15 @@ tracking updates. Origin-bound partial returns support protected
 manual PDF labels. Inventory receipts and inspection remain separate.
 [AP04.10 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.10_IMPLEMENTATION.md)
 
+## ERP AP04.11 warehouse and shipping workspaces (local)
+
+ERP has direct links to native stock, purchasing receipt, pick, transfer,
+count and shipping configuration workspaces. Orbit Studio provides scoped
+operating counts with native drilldown. The integrated acceptance reconciles
+the standard warehouse lifecycle across Purchasing, Inventory, Sales and
+Logistics. Actual shipping fees follow the existing Logistics settings role.
+[AP04.11 acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.11_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

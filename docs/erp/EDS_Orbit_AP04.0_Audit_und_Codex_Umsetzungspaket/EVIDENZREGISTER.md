@@ -139,3 +139,9 @@ The baseline is the local AP04.08c stack. The tests used synthetic data.
 The [AP04.10 acceptance record](AP04.10_IMPLEMENTATION.md) links the tested owner commands,
 migration and Standardlager workflows for the three assigned requirements and LOG-014 from AP04.08a.
 The baseline is the local AP04.09 stack. The tests used synthetic data.
+
+## AP04.11 local evidence
+
+The [AP04.11 acceptance record](AP04.11_IMPLEMENTATION.md) links the native
+warehouse and shipping lifecycle, Studio and authorization checks, and
+the mainline migration replay. AP04.11 carries no catalog IDs.
