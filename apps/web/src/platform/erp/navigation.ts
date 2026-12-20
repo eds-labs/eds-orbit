@@ -13,10 +13,20 @@ import type { Route, RouteTable } from "../shell/routes";
 
 export const erpAreaId = "erp-inventory";
 
+export const erpDataTransfer = {
+  routeKey: "erp-data-transfer",
+  path: "erp-data-transfer",
+  label: { en: "CSV import and export", de: "CSV-Import und -Export" },
+} as const;
+
+export const erpDataTransferPath = (projectId: string) =>
+  `/projects/${projectId}/erp/data-transfer`;
+
 export function isErpRoute(route: Route | null): boolean {
   return (
     !!route &&
     (route.key === erpDashboard.routeKey ||
+      route.key === erpDataTransfer.routeKey ||
       erpTargets.some(
         (target) => !target.settingsPath && target.routeKey === route.key,
       ) ||

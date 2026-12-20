@@ -456,3 +456,16 @@ export async function listReservedBundlePicks(tx: DbTx, s: Scope) {
   });
 }
 export { handoffIssuedInvoice } from "./service.ts";
+
+export {
+  createCustomer,
+  createCustomerGroup,
+  customerCreate,
+  updateCustomer,
+  updateCustomerGroup,
+} from "./customer-master.ts";
+
+export { PRICING_READ, PRICING_WRITE } from "./permissions.ts";
+export { salesPriceChangeAdapter } from "./price-change-adapter.ts";
+export { priceChangeId } from "./price-change-csv.ts";
+export { currentRule } from "./pricing-store.ts";

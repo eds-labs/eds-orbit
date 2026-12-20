@@ -222,6 +222,7 @@ services:
     <<: *runtime
     environment:
       <<: *api-environment
+      ORBIT_ERP_DATA_TRANSFER_PROJECTS: ${ORBIT_ERP_DATA_TRANSFER_PROJECTS:-}
       ORBIT_SALES_CROSS_BORDER_PROJECT_ID: ${ORBIT_SALES_CROSS_BORDER_PROJECT_ID:-}
       ORBIT_SALES_VIES_PROJECT_ID: ${ORBIT_SALES_VIES_PROJECT_ID:-}
     expose:

@@ -43,6 +43,7 @@ import { AgentsView } from "@/platform/agents/agents-view";
 import { DrivePage } from "@/platform/drive/drive-page";
 import { erpDashboard } from "../../../../packages/module-contracts/src/erp-navigation";
 import { ErpDashboard } from "@/platform/erp/workspace";
+import { erpDataTransfer } from "@/platform/erp/navigation";
 import { ErpFavoritesWidget } from "@/platform/erp/favorites";
 import { ProjectHome } from "@/platform/shell/home";
 import { SystemStatusCard } from "@/platform/shell/system-status";
@@ -214,6 +215,19 @@ export const webRegistry: WebRegistry = {
       component: ErpDashboard,
       navGroup: "project",
       nav: { label: erpDashboard.label, icon: LayoutDashboard, order: 0 },
+    },
+    {
+      key: erpDataTransfer.routeKey,
+      path: erpDataTransfer.path,
+      title: erpDataTransfer.label,
+      navKey: erpDashboard.routeKey,
+      component: dynamic(
+        () =>
+          import("./erp-data-transfer/view").then(
+            ({ ErpDataTransferView }) => ErpDataTransferView,
+          ),
+        { loading: () => createElement(Loading) },
+      ),
     },
     {
       key: "home",
