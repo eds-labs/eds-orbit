@@ -44,8 +44,10 @@ function errorMessage(error: unknown, l: L) {
 }
 
 export function ArticleStockTransfers({
+  initiallyOpen = false,
   base, article, locale, warehouses, positionName, canWrite, onChanged, correctionOnly = false,
 }: {
+  initiallyOpen?: boolean;
   base: string;
   article: ArticleDetail;
   locale: Locale;
@@ -62,7 +64,7 @@ export function ArticleStockTransfers({
   const unit = article.baseUnitCode ?? article.unit;
   const amount = (quantity: number) => `${new Intl.NumberFormat(locale).format(quantity)} ${unit}`;
   const signed = (quantity: number) => `${new Intl.NumberFormat(locale, { signDisplay: "exceptZero" }).format(quantity)} ${unit}`;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [kind, setKind] = useState<"transfers" | "correction">(correctionOnly ? "correction" : "transfers");
   const [sourceId, setSourceId] = useState("");
   const [cursor, setCursor] = useState("");

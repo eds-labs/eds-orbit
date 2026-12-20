@@ -4,6 +4,8 @@ import {
   erpDashboard,
   erpGroups,
   erpTargets,
+  isStockOperation,
+  stockOperationTargets,
   type ErpTarget,
 } from "../../../../../packages/module-contracts/src/erp-navigation";
 import { moduleDefinition } from "../../../../../packages/module-contracts/src/catalog";
@@ -94,6 +96,9 @@ export function activeErpTarget(
     return erpTargets.find((target) => target.id === id);
   }
   if (route.key === "sales-record") {
+    if (params.get("kind") === "order" && params.get("view") === "pick-lists") {
+      return erpTargets.find(({ id }) => id === "pick-lists");
+    }
     const list = new Map([
       ["offer", "sales-offers"],
       ["order", "sales-orders"],
@@ -104,7 +109,9 @@ export function activeErpTarget(
     return erpTargets.find((target) => target.id === list);
   }
   if (route.key === "inventory-article") {
-    return erpTargets.find(({ id }) => id === "articles");
+    const operation = params.get("stockOperation");
+    const targetId = isStockOperation(operation) ? stockOperationTargets[operation].id : "articles";
+    return erpTargets.find(({ id }) => id === targetId);
   }
   if (route.key === "logistics-record") {
     const id =

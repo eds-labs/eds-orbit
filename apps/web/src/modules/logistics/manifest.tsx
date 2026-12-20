@@ -1,3 +1,5 @@
+import { studioWidgetContribution } from "@/platform/dashboard/widget-registration";
+import { LogisticsOperationsWidget } from "./dashboard-widget";
 import { Truck } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { ShippingView } from "./shipping";
@@ -10,6 +12,9 @@ export const logisticsWeb: WebModule = {
   displayName: { en: "Logistics", de: "Logistik" },
   description: { en: "Logistics", de: "Logistik" },
   groupOrder: 44,
+  homeWidgets: [
+    studioWidgetContribution("logistics.shipment-operations", LogisticsOperationsWidget),
+  ],
   views: [
     {
       key: "logistics",

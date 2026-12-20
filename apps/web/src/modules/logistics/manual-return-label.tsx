@@ -1,5 +1,7 @@
 "use client";
 
+import { useFinanceAccess } from "./access";
+
 import { useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { api, post } from "@/lib/api";
@@ -24,6 +26,7 @@ export function ManualReturnLabel({
   L: Localize;
   onChanged: () => void;
 }) {
+  const { owner } = useFinanceAccess();
   const [uploaded, setUploaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,7 +85,7 @@ export function ManualReturnLabel({
             label: L("Retouren-Sendungsnummer", "Return tracking number"),
             required: false,
           },
-          ...actualCostFields(L),
+          ...(owner ? actualCostFields(L) : []),
           {
             name: "confirmed",
             label: L(
@@ -97,7 +100,7 @@ export function ManualReturnLabel({
             externalKey: key,
             confirmed: form.has("confirmed"),
             trackingNumber: formText(form, "trackingNumber") || undefined,
-            actualCost: actualCostFromForm(form, L),
+            actualCost: owner ? actualCostFromForm(form, L) : undefined,
           });
           onChanged();
         }}

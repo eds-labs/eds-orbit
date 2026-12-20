@@ -58,7 +58,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       f = await shippingFixture();
       app = await buildServer();
-      for (const who of ["owner", "viewer"]) {
+      for (const who of ["owner", "editor", "viewer"]) {
         const { email, password } = f.people[who]!;
         const response = await call("POST", "/api/auth/sign-in/email", {
           email,
@@ -188,6 +188,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         trackingNumber: "RETURN-123",
         actualCost: { minorAmount: 1250, currency: "JPY" },
       };
+      expect(
+        (await call("POST", path + "/external-dispatch", command, "editor"))
+          .statusCode,
+      ).toBe(403);
       const [dispatched, replay] = await Promise.all([
         result(call("POST", path + "/external-dispatch", command)),
         result(call("POST", path + "/external-dispatch", command)),

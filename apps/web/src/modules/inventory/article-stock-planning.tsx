@@ -31,6 +31,7 @@ const fields = [
 ] as const;
 
 export function ArticleStockPlanning({
+  initiallyOpen = false,
   article,
   base,
   projectId,
@@ -39,6 +40,7 @@ export function ArticleStockPlanning({
   write,
   purchasingWrite,
 }: {
+  initiallyOpen?: boolean;
   article: ArticleDetail;
   base: string;
   projectId: string;
@@ -48,7 +50,7 @@ export function ArticleStockPlanning({
   purchasingWrite: boolean;
 }) {
   const titleId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [selection, setSelection] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

@@ -1,3 +1,4 @@
+import { shipmentViewForOperator } from "./shipping-cost-access.ts";
 import { shipmentParcelLines } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
 import { parcelLinesForDelivery } from "./parcel-lines.ts";
 import { managedShipmentRoutes } from "./managed-shipment-routes.ts";
@@ -151,20 +152,26 @@ export const routes: RoutesContribution = (context) => {
     },
   );
   app.post(b + "/shipping", (req) =>
-    inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
-      ship.createShipment(tx, s, req.body),
+    inFinance(auth, req, FINANCE_WRITE, async (tx, s) =>
+      shipmentViewForOperator(s, await ship.createShipment(tx, s, req.body)),
     ),
   );
   app.post(b + "/shipping/:id/book", async (req) => {
     const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
     return jsonSafe(
-      await ship.bookShipment(s, id(req.params as { id: string })),
+      shipmentViewForOperator(
+        s,
+        await ship.bookShipment(s, id(req.params as { id: string })),
+      ),
     );
   });
   app.post(b + "/shipping/:id/tracking", async (req) => {
     const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
     return jsonSafe(
-      await ship.syncTracking(s, id(req.params as { id: string })),
+      shipmentViewForOperator(
+        s,
+        await ship.syncTracking(s, id(req.params as { id: string })),
+      ),
     );
   });
   app.get(
@@ -314,7 +321,10 @@ export const routes: RoutesContribution = (context) => {
     async (req) => {
       const s = await scopeFor(auth, req, projectId(req), FINANCE_WRITE);
       return jsonSafe(
-        await ship.reconcileShipment(s, id(req.params as { id: string })),
+        shipmentViewForOperator(
+          s,
+          await ship.reconcileShipment(s, id(req.params as { id: string })),
+        ),
       );
     },
   );

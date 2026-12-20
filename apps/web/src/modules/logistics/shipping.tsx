@@ -47,6 +47,11 @@ import { ReturnRequestAction } from "./return-request";
 import { ManualReturnLabel } from "./manual-return-label";
 import { returnHref } from "./return-links";
 import type { LogisticsReturnDetail } from "../../../../../packages/schemas/src/logistics-return";
+import {
+  isShippingSettingsView,
+  shippingSettingsTargets,
+  type ShippingSettingsView,
+} from "../../../../../packages/module-contracts/src/erp-navigation";
 type Shipment = {
   id: string;
   externalKey: string;
@@ -96,13 +101,46 @@ export function ShippingView() {
   const { modules } = useShell();
   const access = modules.find(({ id }) => id === "logistics")?.access;
   const search = useSearchParams();
-  if (search?.get("view") === "returns") return <LogisticsReturnsWorkspace />;
+  const view = search.get("view");
+  const scope = `${identity.user.id}:${project.workspaceId}:${project.id}:${access ?? ""}`;
+  if (view === "returns") return <LogisticsReturnsWorkspace />;
+  if (isShippingSettingsView(view)) {
+    return <ShippingSettingsWorkspace key={`${scope}:${view}`} view={view} />;
+  }
   return (
     <ShipmentsWorkspace
-      key={`${identity.user.id}:${project.workspaceId}:${project.id}:${access ?? ""}`}
-      view={search?.get("view") ?? null}
+      key={scope}
+      view={view}
       shipmentId={search?.get("shipment") ?? null}
     />
+  );
+}
+
+function ShippingSettingsWorkspace({ view }: { view: ShippingSettingsView }) {
+  const { project, locale } = useWorkspace();
+  const { owner } = useFinanceAccess();
+  const L = (de: string, en: string) => locale === "de" ? de : en;
+  const base = financePath(project.id) + "/shipping";
+  return (
+    <div className={`support-page work-stack ${styles.root}`}>
+      <PageHead title={shippingSettingsTargets[view].label[locale]} description="">
+        <ErpPageStar />
+      </PageHead>
+      {view === "rules" ? (
+        owner ? (
+          <TariffSettings base={base} owner={owner} L={L} initiallyOpen initialTab="rules" />
+        ) : (
+          <Alert>{L("Versandregeln sind für deine Rolle nicht verfügbar.", "Shipping rules are unavailable to your role.")}</Alert>
+        )
+      ) : view === "packaging" ? (
+        <PackagingCatalog path={base + "/packaging"} projectId={project.id} owner={owner} L={L} initiallyOpen />
+      ) : (
+        <>
+          <ShippingMaster base={base} owner={owner} L={L} initiallyOpen initialKind={view} />
+          {view === "methods" && <ShippingClasses path={base + "/classes"} owner={owner} L={L} />}
+        </>
+      )}
+    </div>
   );
 }
 

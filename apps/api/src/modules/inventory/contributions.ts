@@ -1,11 +1,15 @@
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import { expireStockHolds, nextStockHoldExpiry } from "./stock-holds.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
+import { inventoryOperationSummaryRoutes } from "./operation-summary.ts";
 import { routes } from "./routes.ts";
 import { INVENTORY_MEDIA_DELIVERY_SCOPE } from "./media-file-routes.ts";
 export const inventoryContributions: ModuleContributions = {
   unavailableCode: "INVENTORY_DISABLED",
-  routes,
+  routes(context) {
+    routes(context);
+    inventoryOperationSummaryRoutes(context);
+  },
   periodic: [{
     name: "inventory-stock-hold-expiry",
     nextDueAt: nextStockHoldExpiry,

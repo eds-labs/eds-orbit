@@ -16,8 +16,10 @@ type Action = "start" | "observe" | "recount" | "approve" | "reassign";
 type Command = { path: string; input: object; action?: Action };
 
 export function ArticleStockCounts({
+  initiallyOpen = false,
   article, base, locale, write, warehouses, positionName, onChanged,
 }: {
+  initiallyOpen?: boolean;
   article: ArticleDetail;
   base: string;
   locale: Locale;
@@ -30,7 +32,7 @@ export function ArticleStockCounts({
   const title = L("Inventur", "Stock counts");
   const owner = useModuleAccess("inventory").owner;
   const { identity } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [warehouseId, setWarehouse] = useState("");
   const [kind, setKind] = useState<"scheduled" | "cycle">("scheduled");
   const [cursor, setCursor] = useState("");

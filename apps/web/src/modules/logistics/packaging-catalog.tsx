@@ -31,13 +31,15 @@ export function PackagingCatalog({
   projectId,
   owner,
   L,
+  initiallyOpen = false,
 }: {
   path: string;
   projectId: string;
   owner: boolean;
+  initiallyOpen?: boolean;
   L: LocalizePackaging;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const items = useResource<PackagingCatalogView>(open ? path : null);
   const [editing, setEditing] = useState<string | null>(null);
   const manage = owner && items.data?.canManage === true;
@@ -49,6 +51,7 @@ export function PackagingCatalog({
   return (
     <details
       className="panel work-stack"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{L("Verpackungsstamm", "Packaging catalog")}</summary>

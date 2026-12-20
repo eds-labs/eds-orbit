@@ -81,13 +81,17 @@ export function ShippingMaster({
   base,
   owner,
   L,
+  initiallyOpen = false,
+  initialKind = "carriers",
 }: {
   base: string;
   owner: boolean;
+  initiallyOpen?: boolean;
+  initialKind?: Kind;
   L: Localize;
 }) {
-  const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<Kind>("carriers");
+  const [open, setOpen] = useState(initiallyOpen);
+  const [kind, setKind] = useState<Kind>(initialKind);
   const [editing, setEditing] = useState<MasterRecord | "new" | null>(null);
   const [methodAccount, setMethodAccount] = useState("");
   const [logoError, setLogoError] = useState("");
@@ -354,6 +358,7 @@ export function ShippingMaster({
   return (
     <details
       className="panel work-stack"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{L("Versandstammdaten", "Shipping settings")}</summary>

@@ -1,6 +1,7 @@
 "use client";
 
 import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
+import { isStockOperation, stockOperationTargets } from "../../../../../packages/module-contracts/src/erp-navigation";
 import {
   useCallback,
   useEffect,
@@ -207,6 +208,8 @@ function ArticleWorkspace({
   const params = useSearchParams();
   const safetyOrderLineId = params.get("safetyOrderLineId");
   const stockOverview = params.get("view") === "stock";
+  const operationParam = params.get("stockOperation");
+  const stockOperation = stockOverview && isStockOperation(operationParam) ? operationParam : null;
   const categoryOverview = params.get("view") === "categories";
   const canonical = params.has("erpView");
   const explicitOpen = useErpExplicitOpen();
@@ -529,8 +532,12 @@ function ArticleWorkspace({
   const dirty = draft.dirty || bundleDraft.dirty || relationDraft.dirty || safetyDraft.dirty || privateDirty;
   const saving = draft.saving || bundleDraft.saving || relationDraft.saving || safetyDraft.saving || privateSaving;
   const selectedArticlePath = article ? articleHref(projectId, article.id) : undefined;
-  const selectedArticleHref = selectedArticlePath && safetyOrderLineId
-    ? `${selectedArticlePath}?${new URLSearchParams({ safetyOrderLineId })}`
+  const articleSearch = new URLSearchParams({
+    ...(safetyOrderLineId && { safetyOrderLineId }),
+    ...(stockOperation && { stockOperation }),
+  });
+  const selectedArticleHref = selectedArticlePath && articleSearch.size
+    ? `${selectedArticlePath}?${articleSearch}`
     : selectedArticlePath;
   const transition = useRecordTransition({
     dirty,
@@ -1222,7 +1229,9 @@ function ArticleWorkspace({
       <div className={styles.main}>
         <PageHead
           title={
-            stockOverview
+            stockOperation
+              ? stockOperationTargets[stockOperation].label[locale]
+              : stockOverview
               ? L("Bestandsübersicht", "Stock overview")
               : categoryOverview
                 ? L("Kategorien", "Categories")
@@ -1230,14 +1239,13 @@ function ArticleWorkspace({
                   ? L("Artikel", "Articles")
                   : L("Warenwirtschaft", "Inventory")
           }
-          description={L(
-            "Artikel, Lagerbestände und Bestandsbuchungen",
-            "Articles, stock and stock bookings",
-          )}
+          description={stockOperation
+            ? L("Wähle einen Artikel, um die Lagerpositionen zu bearbeiten.", "Select an article to work with its stock positions.")
+            : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
         >
           <ErpPageStar />
           {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
-          {write && !unavailable && (
+          {write && !unavailable && !stockOperation && (
             <div className={styles.pageActions}>
               <Button
                 type="button"

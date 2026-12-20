@@ -1,3 +1,4 @@
+import { authorizeActualShippingCost } from "./shipping-cost-access.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -126,6 +127,7 @@ export async function dispatchExternalReturn(
   caseId: string,
   input: ExternalReturnDispatchInput,
 ) {
+  authorizeActualShippingCost(scope, input);
   const binding = await boundReturn(tx, scope, caseId);
   const { inbound } = binding;
   const externalKey = "return-handoff:" + hash(input);

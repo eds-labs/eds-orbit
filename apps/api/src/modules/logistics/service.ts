@@ -1,7 +1,5 @@
-import {
-  actualShippingCostInput,
-  projectActualShippingCost,
-} from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
+import { actualShippingCostInput } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
+import { shipmentViewForOperator, visibleActualShippingCost } from "./shipping-cost-access.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
 import { WRITE } from "./permissions.ts";
 import { requireModule } from "./gate.ts";
@@ -785,9 +783,9 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
           method.data.capabilities.pdfLabel &&
           method.data.carrierCode?.toLowerCase() === row.carrier);
       return {
-        ...row,
+        ...shipmentViewForOperator(s, row),
         hasMethod,
-        actualCost: projectActualShippingCost(row.costMinor, row.currency),
+        actualCost: visibleActualShippingCost(s, row),
         carrierReady:
           row.bookingState !== SUPPLIER_DISPATCHED &&
           !manualShipment(row.bookingState) &&

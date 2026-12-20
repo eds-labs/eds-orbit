@@ -272,6 +272,8 @@ export function PurchaseOrderWorkspace() {
   const purchasing = useModuleAccess("purchasing");
   const params = useSearchParams();
   const draftId = scopedId(params?.get("draft") ?? null);
+  const receipts = params.get("view") === "receipts";
+  const inventory = useModuleAccess("inventory");
 
   if (purchasing.write && draftId)
     return (
@@ -281,15 +283,16 @@ export function PurchaseOrderWorkspace() {
       />
     );
 
-  return purchasing.write ? (
+  return purchasing.write && (!receipts || inventory.write) ? (
     <Workspace
-      key={`${identity.user.id}:${project.id}`}
+      key={`${identity.user.id}:${project.id}:${receipts}`}
       owner={purchasing.owner}
+      receipts={receipts}
     />
   ) : (
     <div className={styles.stack}>
       <PageHead
-        title={label(locale)("Bestellungen", "Purchase orders")}
+        title={receipts ? label(locale)("Wareneingang", "Goods receipts") : label(locale)("Bestellungen", "Purchase orders")}
         description=""
       >
         <Button asChild variant="outline">
@@ -381,11 +384,11 @@ function LinkedPurchaseOrderDraft({ draftId }: { draftId: string }) {
   );
 }
 
-function Workspace({ owner }: { owner: boolean }) {
+function Workspace({ owner, receipts }: { owner: boolean; receipts: boolean }) {
   const { project, identity, locale } = useWorkspace();
   const inventory = useModuleAccess("inventory");
   const L = label(locale);
-  const title = L("Bestellungen", "Purchase orders");
+  const title = receipts ? L("Wareneingang", "Goods receipts") : L("Bestellungen", "Purchase orders");
   const params = useSearchParams();
   const supplierId = scopedId(params?.get("supplierId") ?? null);
   const articleId = scopedId(params?.get("articleId") ?? null);
@@ -396,12 +399,12 @@ function Workspace({ owner }: { owner: boolean }) {
     statuses.find((value) => value === params?.get("status")) ?? "";
   const [filterInputs, setFilterInputs] = useState(initialFilters);
   const filters: Filters = { ...filterInputs, status };
-  const [outstanding, setOutstanding] = useState<Outstanding>("");
+  const [outstanding, setOutstanding] = useState<Outstanding>(receipts ? "yes" : "");
   const [page, setPage] = useState(1);
-  const [section, setSection] = useState<Section>("overview");
+  const [section, setSection] = useState<Section>(receipts && fullOrder ? "operations" : "overview");
   const activeSection =
     !fullOrder && section === "operations" ? "overview" : section;
-  const [operationsOpened, setOperationsOpened] = useState(false);
+  const [operationsOpened, setOperationsOpened] = useState(Boolean(receipts && fullOrder));
   const [busy, setBusy] = useState(false);
   const [updated, setUpdated] = useState<PurchaseOrder | null>(null);
   const [viewOverride, setViewOverride] = useState<TableView<Column> | null>(
@@ -499,14 +502,16 @@ function Workspace({ owner }: { owner: boolean }) {
 
   function changeMode(id: string | null) {
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set("order", id);
-    else {
+    if (id) {
+      url.searchParams.set("order", id);
+      if (receipts) setSection("operations");
+    } else {
       url.searchParams.delete("order");
       setSelected(activeId);
       restoreFocus.current = true;
       if (section === "operations") setSection("overview");
     }
-    setOperationsOpened(false);
+    setOperationsOpened(Boolean(receipts && id));
     window.history.pushState(null, "", url);
   }
 
@@ -598,7 +603,7 @@ function Workspace({ owner }: { owner: boolean }) {
                 disabled={busy}
                 onClick={() => changeMode(null)}
               >
-                {L("Zur Bestellliste", "Back to purchase orders")}
+                {receipts ? L("Zurück zum Wareneingang", "Back to goods receipts") : L("Zur Bestellliste", "Back to purchase orders")}
               </Button>
               <ContextChoices
                 title={L("Bestellabschnitt", "Order section")}
@@ -794,7 +799,7 @@ function Workspace({ owner }: { owner: boolean }) {
                       variant="outline"
                       onClick={() => changeMode(selected)}
                     >
-                      {L("Vollansicht öffnen", "Open full view")}
+                      {receipts ? L("Wareneingang öffnen", "Open goods receipt") : L("Vollansicht öffnen", "Open full view")}
                     </Button>
                   </div>
                 )}

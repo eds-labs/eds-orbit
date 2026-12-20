@@ -2,6 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ErpPageStar } from "@/platform/erp/workspace";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { useMutation } from "@/lib/api";
@@ -44,11 +46,13 @@ import { useInventoryQuery } from "./use-inventory-query";
 
 export function WarehouseWorkspace() {
   const { project, locale } = useWorkspace();
+  const overview = useSearchParams().get("view") === "overview";
   return (
     <WarehouseDirectory
       key={project.id}
       projectId={project.id}
       locale={locale}
+      overview={overview}
     />
   );
 }
@@ -138,12 +142,16 @@ function StudioWarehouseDetail({
 function WarehouseDirectory({
   projectId,
   locale,
+  overview,
 }: {
   projectId: string;
   locale: Locale;
+  overview: boolean;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
-  const title = L("Lager und Lagerplätze", "Warehouses and locations");
+  const title = overview
+    ? L("Lagerübersicht", "Warehouse overview")
+    : L("Lager und Lagerplätze", "Warehouses and locations");
   const base = inventoryPath(projectId);
   const returnTo = `/p/${encodeURIComponent(projectId)}/inventory/warehouses`;
   const stockHref = `/p/${encodeURIComponent(projectId)}/inventory`;
@@ -171,7 +179,9 @@ function WarehouseDirectory({
   if (!data)
     return (
       <>
-        <PageHead title={title} description="" />
+        <PageHead title={title} description="">
+          <ErpPageStar />
+        </PageHead>
         {query.error ? (
           <Alert kind="error">
             {L(
@@ -187,6 +197,48 @@ function WarehouseDirectory({
         )}
       </>
     );
+
+  if (overview) {
+    return (
+      <div className="work-stack min-w-0">
+        <PageHead title={title} description="">
+          <ErpPageStar />
+        </PageHead>
+        {query.error && (
+          <Alert kind="error">
+            {L("Die Lagerdaten konnten nicht aktualisiert werden.", "Warehouse data could not be refreshed.")}
+            <Button type="button" onClick={() => query.refresh()}>
+              {L("Erneut laden", "Retry")}
+            </Button>
+          </Alert>
+        )}
+        <Link className="text-link" href={returnTo}>
+          {L("Lager und Lagerplätze öffnen", "Open warehouses and locations")}
+        </Link>
+        {data.warehouses.length ? (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {data.warehouses.map((entry) => {
+              const locations = data.locations.filter(({ warehouseId, active }) => warehouseId === entry.id && active);
+              const occupied = locations.filter(({ physicallyOccupied }) => physicallyOccupied).length;
+              return (
+                <li className="panel work-stack min-w-0" key={entry.id}>
+                  <h2 className="font-semibold [overflow-wrap:anywhere]">{entry.code} · {entry.name}</h2>
+                  <p>{warehouseTypeName(entry.type, L)} · {entry.active ? L("Aktiv", "Active") : L("Inaktiv", "Inactive")}</p>
+                  <dl className="record-detail">
+                    <div><dt>{L("Aktive Lagerplätze", "Active locations")}</dt><dd>{locations.length}</dd></div>
+                    <div><dt>{L("Belegte aktive Lagerplätze", "Occupied active locations")}</dt><dd>{occupied}</dd></div>
+                  </dl>
+                  <Link className="text-link" href={`${stockHref}?view=stock&warehouseId=${encodeURIComponent(entry.id)}`}>
+                    {L("Bestände anzeigen", "View stock")}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <Empty title={L("Keine Lager vorhanden.", "No warehouses yet.")} />}
+      </div>
+    );
+  }
 
   const warehouse =
     data.warehouses.find(({ id }) => id === selectedWarehouse) ??
@@ -283,7 +335,9 @@ function WarehouseDirectory({
 
   return (
     <>
-      <PageHead title={title} description="" />
+      <PageHead title={title} description="">
+        <ErpPageStar />
+      </PageHead>
       <div className="grid min-w-0 gap-5">
         {(query.error || mutation.error) && (
           <Alert kind="error">

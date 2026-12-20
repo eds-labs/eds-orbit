@@ -80,6 +80,43 @@ function target(entry: Omit<ErpTarget, "kind" | "pinnable">): ErpTarget {
   };
 }
 
+export const stockOperationTargets = {
+  movements: { id: "stock-movements", label: { en: "Stock movements", de: "Bestandsbewegungen" } },
+  replenishment: { id: "replenishment", label: { en: "Replenishment", de: "Disposition" } },
+  transfers: { id: "stock-transfers", label: { en: "Stock transfers", de: "Umlagerungen" } },
+  counts: { id: "stock-counts", label: { en: "Stock counts", de: "Inventur" } },
+} as const;
+
+export const shippingSettingsTargets = {
+  methods: { id: "shipping-methods", label: { en: "Shipping methods", de: "Versandmethoden" } },
+  rules: { id: "shipping-rules", label: { en: "Shipping rules", de: "Versandregeln" } },
+  carriers: { id: "shipping-carriers", label: { en: "Carriers", de: "Versanddienstleister" } },
+  accounts: { id: "shipping-accounts", label: { en: "Carrier accounts", de: "Versandkonten" } },
+  packaging: { id: "shipping-packaging", label: { en: "Packaging", de: "Verpackung" } },
+} as const;
+
+export type StockOperation = keyof typeof stockOperationTargets;
+export type ShippingSettingsView = keyof typeof shippingSettingsTargets;
+
+export function isStockOperation(value: string | null): value is StockOperation {
+  return value !== null && Object.hasOwn(stockOperationTargets, value);
+}
+
+export function isShippingSettingsView(value: string | null): value is ShippingSettingsView {
+  return value !== null && Object.hasOwn(shippingSettingsTargets, value);
+}
+
+function stockOperation(operation: StockOperation) {
+  return target({
+    ...stockOperationTargets[operation],
+    area: "inventory",
+    routeKey: "inventory",
+    icon: "stock",
+    requirements: read("inventory"),
+    query: { view: "stock", stockOperation: operation },
+  });
+}
+
 export const erpTargets: readonly ErpTarget[] = [
   target({
     id: "articles",
@@ -186,13 +223,13 @@ export const erpTargets: readonly ErpTarget[] = [
     query: { direction: "payable" },
   }),
   target({
-    id: "stock-overview",
+    id: "warehouse-overview",
     area: "inventory",
-    routeKey: "inventory",
+    routeKey: "inventory-warehouses",
     icon: "stock",
-    label: { en: "Stock overview", de: "Bestandsübersicht" },
+    label: { en: "Warehouse overview", de: "Lagerübersicht" },
     requirements: read("inventory"),
-    query: { view: "stock" },
+    query: { view: "overview" },
   }),
   target({
     id: "warehouses",
@@ -202,6 +239,41 @@ export const erpTargets: readonly ErpTarget[] = [
     label: { en: "Warehouses and locations", de: "Lager und Lagerplätze" },
     requirements: read("inventory"),
   }),
+  target({
+    id: "stock-overview",
+    area: "inventory",
+    routeKey: "inventory",
+    icon: "stock",
+    label: { en: "Stock overview", de: "Bestandsübersicht" },
+    requirements: read("inventory"),
+    query: { view: "stock" },
+  }),
+  stockOperation("movements"),
+  stockOperation("replenishment"),
+  target({
+    id: "goods-receipts",
+    area: "inventory",
+    routeKey: "purchasing-orders",
+    icon: "purchase",
+    label: { en: "Goods receipts", de: "Wareneingang" },
+    requirements: [
+      ...orders,
+      ...read("purchasing", "purchasing.orders.receive"),
+      ...read("inventory", "inventory.write"),
+    ],
+    query: { view: "receipts" },
+  }),
+  target({
+    id: "pick-lists",
+    area: "inventory",
+    routeKey: "sales-orders",
+    icon: "delivery",
+    label: { en: "Pick lists", de: "Picklisten" },
+    requirements: [...read("sales"), ...read("inventory", "inventory.write")],
+    query: { view: "pick-lists" },
+  }),
+  stockOperation("transfers"),
+  stockOperation("counts"),
   target({
     id: "customers",
     area: "customer-directory",
@@ -352,6 +424,16 @@ export const erpTargets: readonly ErpTarget[] = [
     label: { en: "Supplier dispatch", de: "Lieferantenversand" },
     requirements: read("logistics"),
   }),
+  ...Object.entries(shippingSettingsTargets).map(([view, destination]) =>
+    target({
+      ...destination,
+      area: "shipping",
+      routeKey: "logistics",
+      icon: "shipping",
+      requirements: read("logistics", view === "rules" ? "logistics.settings" : "logistics.read"),
+      query: { view },
+    }),
+  ),
   target({
     id: "customer-returns",
     area: "returns",

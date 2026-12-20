@@ -1,4 +1,4 @@
-import { projectActualShippingCost } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
+import { authorizeActualShippingCost, visibleActualShippingCost } from "./shipping-cost-access.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   ids,
@@ -78,7 +78,7 @@ export async function managedShipmentView(
       : null,
     labelFileId: row.labelFileId,
     dispatchedAt: binding.dispatchedAt?.toISOString() ?? null,
-    actualCost: projectActualShippingCost(row.costMinor, row.currency),
+    actualCost: visibleActualShippingCost(scope, row),
     method: scopedSnapshot(scope, snapshot),
   };
 }
@@ -223,6 +223,7 @@ export async function dispatchManagedShipment(
   id: string,
   input: DispatchManagedShipmentInput,
 ) {
+  authorizeActualShippingCost(scope, input);
   const row = await shipment(tx, scope, id);
   const binding = await readBinding(tx, scope, id);
   if (!binding) throw new DomainError("SHIPPING_METHOD_NOT_ASSIGNED", 404);

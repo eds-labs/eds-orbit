@@ -541,6 +541,7 @@ function StockActivity({
 }
 
 export function ArticleStockOperations({
+  initiallyOpen = false,
   base,
   article,
   locale,
@@ -549,6 +550,7 @@ export function ArticleStockOperations({
   historyRevision,
   onChanged,
 }: {
+  initiallyOpen?: boolean;
   base: string;
   article: ArticleDetail;
   locale: Locale;
@@ -558,12 +560,13 @@ export function ArticleStockOperations({
   onChanged: () => void;
 }) {
   const selector = useId();
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(initiallyOpen);
   const [selected, setSelected] = useState("");
   const position = article.positions.find((row) => row.id === selected);
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   return (
     <details
+      open={opened}
       className={styles.positionForm}
       onToggle={(event) => setOpened(event.currentTarget.open)}
     >

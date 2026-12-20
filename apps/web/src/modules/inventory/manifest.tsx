@@ -1,4 +1,4 @@
-import { InventoryDashboardWidget } from "./dashboard-widget";
+import { InventoryDashboardWidget, InventoryOperationsWidget } from "./dashboard-widget";
 import { studioWidgetContribution } from "@/platform/dashboard/widget-registration";
 import { Factory, GitFork, Layers3, Package, SlidersHorizontal, Tag, Tags, Warehouse } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
@@ -25,7 +25,10 @@ export const inventoryWeb: WebModule = {
   displayName: { en: "Inventory", de: "Warenwirtschaft" },
   description: { en: "Inventory", de: "Warenwirtschaft" },
   groupOrder: 43,
-  homeWidgets: [studioWidgetContribution("inventory.stock-access", InventoryDashboardWidget)],
+  homeWidgets: [
+    studioWidgetContribution("inventory.stock-access", InventoryDashboardWidget),
+    studioWidgetContribution("inventory.stock-operations", InventoryOperationsWidget),
+  ],
   views: [
     {
       key: "inventory",

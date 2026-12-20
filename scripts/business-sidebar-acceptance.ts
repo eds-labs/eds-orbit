@@ -34,12 +34,30 @@ const planningAcceptance = process.env.E2E_AP04_03 === "1";
 const countAcceptance = process.env.E2E_AP04_07 === "1";
 const articleLogisticsAcceptance = process.env.E2E_AP04_08A === "1";
 const packagingAcceptance = process.env.E2E_AP04_08B === "1";
+const warehouseWorkspaceAcceptance = process.env.E2E_AP04_11 === "1";
 const shipmentOperationsAcceptance = process.env.E2E_AP04_10 === "1";
 const tariffAcceptance = process.env.E2E_AP04_09 === "1";
 const shippingMasterAcceptance = process.env.E2E_AP04_08C === "1";
-const warehouseAcceptance = shipmentOperationsAcceptance || tariffAcceptance || shippingMasterAcceptance || packagingAcceptance || articleLogisticsAcceptance || process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance || planningAcceptance || countAcceptance;
-const studioMode =
-  process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : warehouseAcceptance ? "tables" : undefined);
+const warehouseAcceptance =
+  warehouseWorkspaceAcceptance ||
+  shipmentOperationsAcceptance ||
+  tariffAcceptance ||
+  shippingMasterAcceptance ||
+  packagingAcceptance ||
+  articleLogisticsAcceptance ||
+  process.env.E2E_AP04_STUDIO === "1" ||
+  pickAcceptance ||
+  transferAcceptance ||
+  planningAcceptance ||
+  countAcceptance;
+const defaultStudioMode = pricingAcceptance
+  ? "full"
+  : warehouseWorkspaceAcceptance
+    ? "profiles"
+    : warehouseAcceptance
+      ? "tables"
+      : undefined;
+const studioMode = process.env.E2E_STUDIO ?? defaultStudioMode;
 const pricingStudio = pricingAcceptance && studioMode === "full";
 const partnerStudio = studioMode === "partners";
 const fullNativePartners =
@@ -112,6 +130,7 @@ const env = {
     : {}),
   ...(pricingAcceptance ? { E2E_ERP_FAVORITES: "1", E2E_STUDIO: studioMode } : {}),
   ...(warehouseAcceptance ? { E2E_STUDIO: studioMode } : {}),
+  ...(warehouseWorkspaceAcceptance ? { ORBIT_STUDIO_DASHBOARDS: "true" } : {}),
   ...(pickAcceptance ? { ORBIT_STUDIO_SALES_WORKSPACES: "true" } : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
@@ -282,6 +301,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (warehouseWorkspaceAcceptance) {
+    await run([spec("erp-warehouse-acceptance"), spec("orbit-studio-profiles-admin")]);
   } else if (shipmentOperationsAcceptance) {
     await run([spec("logistics-shipment-operations")]);
   } else if (tariffAcceptance) {

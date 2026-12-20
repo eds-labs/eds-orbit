@@ -285,13 +285,17 @@ export function TariffSettings({
   base,
   owner,
   L,
+  initiallyOpen = false,
+  initialTab = "zones",
 }: {
   base: string;
   owner: boolean;
+  initiallyOpen?: boolean;
+  initialTab?: "zones" | "rules";
   L: Localize;
 }) {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"zones" | "rules">("zones");
+  const [open, setOpen] = useState(initiallyOpen);
+  const [tab, setTab] = useState<"zones" | "rules">(initialTab);
   const [editing, setEditing] = useState<
     ShippingZone | ShippingRule | "new" | null
   >(null);
@@ -425,6 +429,7 @@ export function TariffSettings({
   return (
     <details
       className="panel work-stack"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>

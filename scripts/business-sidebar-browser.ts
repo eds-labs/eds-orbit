@@ -187,7 +187,8 @@ writeFileSync(
 );
 const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";
 const planningFixture = process.env.E2E_AP04_03 === "1";
-if (favoritesFixture || planningFixture) {
+const warehouseWorkspaceFixture = process.env.E2E_AP04_11 === "1";
+if (favoritesFixture || planningFixture || warehouseWorkspaceFixture) {
   const { defaultEntitlements, setEntitlementsResolver } =
     await import("../apps/api/src/platform/entitlements/entitlements.ts");
   const baseline = defaultEntitlements();

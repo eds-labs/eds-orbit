@@ -123,6 +123,8 @@ describe.skipIf(!enabled)("Orbit Studio dashboard persistence", () => {
       ORBIT_STUDIO_PROFILES: "true",
       ORBIT_MARKETING: "true",
       ORBIT_FINANCE: "true",
+      ORBIT_INVENTORY: "true",
+      ORBIT_LOGISTICS: "true",
       ORBIT_MODULES: "true",
       ORBIT_MODULE_ROLES: "true",
       ORBIT_ENTITLEMENT_MODE: "internal",
@@ -559,6 +561,115 @@ describe.skipIf(!enabled)("Orbit Studio dashboard persistence", () => {
     const resumed = await response(request(id, home + "/active"));
     expect(placements(resumed.layout)).toContainEqual(finance);
     expect(resumed.layout.sections[0].title).toBe("Synthetic projected edit");
+  });
+
+  it("projects operational widgets and counts only for authorized Inventory and Logistics scopes", async () => {
+    const id = await project();
+    const other = await project();
+    const inventory = {
+      module: "inventory",
+      dashboard: "erp.inventory",
+      widget: "inventory.stock-operations",
+      endpoint: "/inventory/operation-summary",
+      drilldowns: ["/inventory/articles", "/inventory/warehouses"],
+      empty: {
+        activeWarehouses: 0,
+        stockedPositions: 0,
+        reservedPositions: 0,
+        blockedPositions: 0,
+      },
+    };
+    const logistics = {
+      module: "logistics",
+      dashboard: "erp.logistics",
+      widget: "logistics.shipment-operations",
+      endpoint: "/finance/shipping/operation-summary",
+      drilldowns: ["/finance/shipping", "/finance/returns"],
+      empty: { awaitingDispatch: 0, inTransit: 0, openReturns: 0 },
+    };
+    await scoped(workspaceId, id, (tx) =>
+      tx.inventoryWarehouse.create({
+        data: {
+          id: randomUUID(),
+          workspaceId,
+          projectId: id,
+          code: "STUDIO",
+          name: "Synthetic warehouse",
+        },
+      }),
+    );
+
+    for (const scope of [inventory, logistics]) {
+      await enableModule(id, scope.module, true);
+      await enableModule(other, scope.module, true);
+      const activePath = `${prefix}/${scope.dashboard}/active`;
+      const editorLayout = await response(request(id, activePath, "editor"));
+      expect(
+        placements(editorLayout.layout).map(({ widgetId }) => widgetId),
+      ).toContain(scope.widget);
+      const viewerHome = await response(
+        request(id, home + "/active", "viewer"),
+      );
+      expect(viewerHome.availableWidgetIds).not.toContain(scope.widget);
+      await response(request(id, activePath, "viewer"), 404);
+
+      const editor = await request(id, scope.endpoint, "editor");
+      expect(editor.statusCode, editor.body).toBe(200);
+      expect(editor.headers["cache-control"]).toBe("private, no-store");
+      expect(editor.json()).toEqual(
+        scope === inventory
+          ? { ...inventory.empty, activeWarehouses: 1 }
+          : logistics.empty,
+      );
+      expect(await response(request(other, scope.endpoint))).toEqual(
+        scope.empty,
+      );
+      await response(request(id, scope.endpoint, "viewer"), 403);
+      for (const destination of scope.drilldowns) {
+        await response(request(id, destination, "editor"));
+        await response(request(id, destination, "viewer"), 403);
+      }
+      const outsider = await request(id, scope.endpoint, "outsider");
+      expect([403, 404]).toContain(outsider.statusCode);
+
+      const editorModuleRole = {
+        projectId: id,
+        userId: actors.get("editor")!.id,
+        moduleId: scope.module,
+      };
+      await authDb.projectMemberModuleRole.create({
+        data: { ...editorModuleRole, workspaceId, role: "viewer" },
+      });
+      try {
+        await response(request(id, scope.endpoint, "editor"), 403);
+        await response(request(id, activePath, "editor"), 404);
+        for (const destination of scope.drilldowns)
+          await response(request(id, destination, "editor"), 403);
+      } finally {
+        await authDb.projectMemberModuleRole.delete({
+          where: { projectId_userId_moduleId: editorModuleRole },
+        });
+      }
+
+      setEntitlementsResolver(() => ({
+        ...defaultEntitlements(),
+        modulesAllowed: new Set<string>(),
+      }));
+      try {
+        await response(
+          request(id, scope.endpoint),
+          403,
+          "MODULE_ENTITLEMENT_REQUIRED",
+        );
+        await response(request(id, activePath), 404);
+      } finally {
+        setEntitlementsResolver();
+      }
+
+      await enableModule(id, scope.module, false);
+      await response(request(id, scope.endpoint), 404, "MODULE_DISABLED");
+      await response(request(id, activePath), 404);
+    }
   });
 
   it("keeps published layouts available after the designer entitlement is withdrawn while applying domain entitlements", async () => {

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFinanceAccess } from "./access";
+
 import { useState } from "react";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { api, ApiError, post, useResource } from "@/lib/api";
@@ -419,6 +421,7 @@ export function ManagedShipmentDetails({
   onChanged: () => void;
   L: Localize;
 }) {
+  const { owner } = useFinanceAccess();
   const [open, setOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -441,7 +444,7 @@ export function ManagedShipmentDetails({
             label: L("Sendungsnummer", "Tracking number"),
             required: data?.method.trackingRequired,
           },
-          ...actualCostFields(L),
+          ...(owner ? actualCostFields(L) : []),
         ]
       : []),
     {
@@ -581,7 +584,7 @@ export function ManagedShipmentDetails({
                     externalKey: key,
                     confirmed: form.has("confirmed"),
                     trackingNumber: t(form, "trackingNumber") || undefined,
-                    actualCost: pickup
+                    actualCost: pickup || !owner
                       ? undefined
                       : actualCostFromForm(form, L),
                   });

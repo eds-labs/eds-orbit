@@ -10,6 +10,7 @@ import {
   activeErpTarget,
   erpNavigationTargets,
   erpOrigin,
+  erpTargetHref,
   isErpRoute,
   isSalesWorkspace,
   projectErpNavigation,
@@ -163,6 +164,33 @@ describe("ERP targets on the project route table", () => {
       href: "/p/p-1/inventory/tax-rates?erpView=tax-rates",
     });
     expect(targetsFor("finance").some(({ id }) => id === "tax-rates")).toBe(false);
+  });
+
+  it("keeps stock and shipping workspaces favoritable and resolves bookmarks to the same target", () => {
+    const ids = [
+      "warehouse-overview", "stock-movements", "replenishment",
+      "goods-receipts", "pick-lists", "stock-transfers", "stock-counts",
+      "shipping-methods", "shipping-rules", "shipping-carriers",
+      "shipping-accounts", "shipping-packaging",
+    ];
+    for (const id of ids) {
+      const target = erpTargets.find((entry) => entry.id === id);
+      expect(target?.pinnable, id).toBe(true);
+      if (!target) throw new Error(`Missing ERP target ${id}`);
+      const href = erpTargetHref(target, (key) => projectHref("p-1", routeFor(key)));
+      expect(active(target.routeKey, href.split("?")[1])?.id).toBe(id);
+    }
+
+    expect(active("inventory", "view=stock&stockOperation=movements&erpView=stock-counts")?.id).toBe("stock-movements");
+    expect(active("inventory", "view=stock&warehouseId=legacy")?.id).toBe("stock-overview");
+    expect(active("inventory-article", "stockOperation=transfers")?.id).toBe("stock-transfers");
+    expect(active("inventory-article", "stockOperation=invalid")?.id).toBe("articles");
+    expect(active("inventory-warehouses")?.id).toBe("warehouses");
+    expect(active("purchasing-orders", "order=legacy")?.id).toBe("purchase-orders");
+    expect(active("sales-record", "kind=order&view=pick-lists")?.id).toBe("pick-lists");
+    expect(active("sales-record", "kind=order")?.id).toBe("sales-orders");
+    expect(active("logistics", "shipment=legacy")?.id).toBe("shipments");
+    expect(active("logistics", "view=returns")?.id).toBe("customer-returns");
   });
 
   it("uses the ordered domain tree and preserves real targets and destinations", () => {

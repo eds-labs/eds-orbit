@@ -9,6 +9,8 @@ import { useWorkspace } from "@/components/workspace-context";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useShell } from "@/platform/shell/shell-context";
+import { ErpPageStar } from "@/platform/erp/workspace";
+import { isStockOperation, stockOperationTargets } from "../../../../../packages/module-contracts/src/erp-navigation";
 import { useArticleBookingTransition } from "./article-booking";
 import { useInventoryAccess } from "./access";
 import {
@@ -43,13 +45,19 @@ export function InventoryArticleView() {
   const { project, identity, locale } = useWorkspace();
   const pathname = usePathname();
   const router = useRouter();
+  const operation = useSearchParams().get("stockOperation");
   const inventory = inventoryHref(project.id);
   const entrance = pathname.replace(/\/$/, "") === `${inventory}/articles`;
   const articleId = articleIdFromPath(project.id, pathname);
   const scopeKey = `${project.workspaceId}:${project.id}:${identity.user.id}`;
   const visit = articleVisit(scopeKey);
-  const listHref = inventory +
-    (visit?.articleId === articleId ? visit?.listSearch ?? "" : "");
+  const operationSearch = isStockOperation(operation)
+    ? `?${new URLSearchParams({ view: "stock", stockOperation: operation, erpView: stockOperationTargets[operation].id })}`
+    : "";
+  const previousList = visit?.articleId === articleId ? visit?.listSearch : undefined;
+  const listHref = inventory + (operationSearch && new URLSearchParams(previousList).get("stockOperation") !== operation
+    ? operationSearch
+    : previousList ?? operationSearch);
   useEffect(() => {
     // The global project switcher opens the equivalent view without the old project's article ID.
     if (entrance) router.replace(listHref);
@@ -79,7 +87,9 @@ function ArticlePage({
   const { settings, write } = useInventoryAccess();
   const quickEnabled = useShell().features?.studioQuickEdit === true;
   const canReadOrders = useModuleAccess("purchasing").write;
-  const safetyOrderLineId = useSearchParams().get("safetyOrderLineId");
+  const params = useSearchParams();
+  const safetyOrderLineId = params.get("safetyOrderLineId");
+  const stockOperation = isStockOperation(params.get("stockOperation"));
   const router = useRouter();
   const base = inventoryPath(projectId);
   const detail = useInventoryQuery<ArticleDetail>(
@@ -264,16 +274,19 @@ function ArticlePage({
             }
             navigation={{
               kind: "full",
-              action: canReadOrders ? (
+              action: (
                 <div className="work-actions">
                   {back}
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/p/${encodeURIComponent(projectId)}/purchasing/orders?${new URLSearchParams({ articleId })}`}>
-                      {de ? "Bestellungen zu diesem Artikel" : "Article purchase orders"}
-                    </Link>
-                  </Button>
+                  {stockOperation && <ErpPageStar />}
+                  {canReadOrders && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/p/${encodeURIComponent(projectId)}/purchasing/orders?${new URLSearchParams({ articleId })}`}>
+                        {de ? "Bestellungen zu diesem Artikel" : "Article purchase orders"}
+                      </Link>
+                    </Button>
+                  )}
                 </div>
-              ) : back,
+              ),
             }}
           />
         </>

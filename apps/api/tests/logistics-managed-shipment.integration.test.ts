@@ -359,6 +359,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           })
         ).statusCode,
       ).toBe(400);
+      expect(
+        (await call("editor", "POST", path + "/dispatch", withTracking)).statusCode,
+      ).toBe(403);
       const [dispatched, replay] = await Promise.all([
         result<ManagedShipmentView>(
           call("owner", "POST", path + "/dispatch", withTracking),
@@ -368,6 +371,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       ]);
       expect(dispatched).toEqual(replay);
+      expect(await result(call("editor", "GET", path + "/method"))).toMatchObject({
+        shipmentId: view.shipmentId,
+        status: "in_transit",
+        actualCost: null,
+      });
+      const overview = await result<{ shipments: Array<{ id: string }> }>(
+        call("editor", "GET", `/api/projects/${f.projectId}/finance/shipping`),
+      );
+      expect(overview.shipments.find(({ id }) => id === view.shipmentId)).toMatchObject({
+        costMinor: null,
+        currency: null,
+        actualCost: null,
+      });
+
       expect(dispatched).toMatchObject({
         status: "in_transit",
         bookingState: "managed_dispatched",
@@ -555,7 +572,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           })
         ).statusCode,
       ).toBe(409);
-      expect(await result(call("owner", "POST", path, command))).toMatchObject({
+      expect(await result(call("editor", "POST", path, command))).toMatchObject({
         status: "delivered",
         bookingState: "pickup_completed",
         trackingNumber: null,
