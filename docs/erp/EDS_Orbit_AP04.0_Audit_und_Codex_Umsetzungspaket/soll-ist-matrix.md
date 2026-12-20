@@ -176,3 +176,14 @@ Implementation `7c582917489e8920c50808158022d0d582014f14`. PASS applies to the i
 | BST-019 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | The project article owns lot identity and per-receipt slices. Native signed movements, set reservation and exact Inventory return reconcile with the stock balance. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated. |
 | BST-020 | PR_READY | verified / verified / verified / verified | A dated lot uses the local project day. Required MHD is validated, expired quantity stays physical, and ineligible units cannot contribute to availability or delivery. |
 | LAG-013 | PR_READY | verified / verified / verified / verified | FIFO orders by recorded receipt and stable ID. FEFO adds the eligible expiry date first. The same rotation governs allocation and manual withdrawal, and no tracking override is issued by these routes. |
+
+## AP04.04 implementation
+
+Implementation `3fae9bb22bf96acdcfa29ee5a820ee32a940f787`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.04_IMPLEMENTATION.md)
+
+| ID | AP04.04 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| LAG-015 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS. |
+| LAG-016 | PR_READY | verified / verified / verified / verified | Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred. |
+| LAG-021 | PR_READY | verified / verified / verified / verified | Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities. |

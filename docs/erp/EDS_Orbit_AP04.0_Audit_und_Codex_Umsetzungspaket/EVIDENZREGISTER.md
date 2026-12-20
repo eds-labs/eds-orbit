@@ -81,3 +81,10 @@ test anchors for all 120 catalog IDs to Main
 fields. A pass of an existing slice by itself does not complete the catalog
 requirement. [AP04.01 implementation and acceptance](AP04.01_IMPLEMENTATION.md)
 records the upgraded fixture, executed checks and AP04.01 residual scope.
+
+## AP04.04 local evidence
+
+The [AP04.04 acceptance record](AP04.04_IMPLEMENTATION.md) links the tested owner commands,
+migration and standard warehouse flows for LAG-015, LAG-016 and LAG-021.
+The baseline is the local AP04.06 stack and the Main recheck is recorded
+separately. The tests used synthetic data.

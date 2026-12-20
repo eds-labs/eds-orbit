@@ -86,8 +86,10 @@
         "LAG-016",
         "LAG-021"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.04_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.05",
@@ -1160,26 +1162,52 @@
     {
       "id": "LAG-015",
       "owner": "AP04.04",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-016",
       "owner": "AP04.04",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "V"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-017",
@@ -1232,14 +1260,27 @@
     {
       "id": "LAG-021",
       "owner": "AP04.04",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities.",
+        "evidence": "AP04.04_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-022",
@@ -2197,6 +2238,36 @@
         "typecheck": "PASS",
         "build": "PASS",
         "framework": "PASS"
+      }
+    },
+    "AP04.04": {
+      "branch": "codex/orbit-ap04-04",
+      "base": "fe6d97a28406782a4db630e125e681d735216293",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.04_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "LAG-015"
+      ],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_35",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "manualInventory": "PASS_18",
+        "salesPick": "PASS_3",
+        "ownerRegression": "PASS_66",
+        "studio": "PASS_54",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_3",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
       }
     }
   }

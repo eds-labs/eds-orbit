@@ -86,6 +86,15 @@ specific units for stock articles and frozen set components. The stock
 workspace and Studio show expiry and trace history. The [AP04.06 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md)
 records the local tests, legacy-stock activation gate and AP02/AP08 limits.
 
+## ERP AP04.04 manual stock movements and pick lists (local)
+
+Inventory confirms standalone receipts and withdrawals with expected and
+actual quantities, discrepancies and position and tracking evidence.
+Sales previews, prints and confirms picks for full and partial deliveries.
+Orbit Studio exposes the workflow in the native article and order views.
+Purchasing receipts and Sales delivery retain authoritative posting.
+[AP04.04 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

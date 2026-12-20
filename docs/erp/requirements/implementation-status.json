@@ -10613,42 +10613,46 @@
     {
       "requirementId": "LAG-015",
       "status": {
-        "database": "partial",
+        "database": "verified",
         "backend": "partial",
-        "frontend": "partial",
+        "frontend": "verified",
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.04 local acceptance — Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS.",
         "Observed — Inventory receipt adds units to a selected position and writes an idempotent movement. UI offers receipt and executed inventory test confirms persisted result. No directed putaway or inbound order association.",
         "Gap or follow-up — Define optional purchasing reference, explicit receipt-to-zone-to-bin state and directed putaway validation.",
         "Audit dependencies — BST-005, LAG-006, module:inventory, module:purchasing, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:42:26Z"
     },
     {
       "requirementId": "LAG-016",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.04 local acceptance — Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred.",
         "Observed — Inventory supports withdrawal against one location with reserve guard, and Sales delivery consumes reserved stock in same transaction. UI offers both basic paths; executed Sales cases cover delivery quantity.",
         "Gap or follow-up — Define advanced pick/dispatch sequence and location/lot audit if WMS is enabled. Add explicit standalone withdrawal edge cases.",
         "Audit dependencies — BST-026, LAG-021, module:inventory, module:sales, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:42:26Z"
     },
     {
       "requirementId": "LAG-017",
@@ -10734,22 +10738,24 @@
     {
       "requirementId": "LAG-021",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-021"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.04 local acceptance — Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities.",
         "Observed — Sales order and delivery lines show quantities, without location/lot-directed pick tasks, ownership or picked confirmation.",
         "Gap or follow-up — Add pick plan from eligible reservations and controlled per-line pick completion while keeping Sales delivery authoritative.",
         "Audit dependencies — LAG-013, LAG-014, BST-026, module:wms, module:sales"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:42:26Z"
     },
     {
       "requirementId": "LAG-022",

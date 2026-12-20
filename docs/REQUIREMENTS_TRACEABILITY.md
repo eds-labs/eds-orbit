@@ -304,6 +304,18 @@ upgrade, permission, scheduling, AP01/AP02/AP08 and browser checks.
 The [AP04.06 implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md) includes the
 migration, RLS, owner integrations, and local Studio/browser evidence.
 
+## ERP AP04.04 stock movements and pick lists
+
+- LAG-015 covers a manual standard warehouse receipt to an explicit
+  position. The optional Purchasing reference awaits an owner contract.
+- LAG-016 covers standalone withdrawals and exact location and trace
+  history with native Sales delivery handling definitive stock issue.
+- LAG-021 covers reservation-bound and printable picks for complete and
+  partial deliveries, including frozen set components, with replayable
+  pick confirmation and protected order progress.
+
+[AP04.04 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

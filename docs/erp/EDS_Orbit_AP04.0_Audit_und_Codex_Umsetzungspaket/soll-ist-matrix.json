@@ -2891,6 +2891,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/purchasing-order-receipts.integration.test.ts"
+    },
+    "implementation": {
+      "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+      "state": "PARTIAL_FOLLOW_UP",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS.",
+      "evidence": "AP04.04_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -2953,6 +2966,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred.",
+      "evidence": "AP04.04_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3263,6 +3289,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "3fae9bb22bf96acdcfa29ee5a820ee32a940f787",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities.",
+      "evidence": "AP04.04_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_04_IMPLEMENTED_SCOPE"
     }
   },
   {
