@@ -2311,7 +2311,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-012"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Project-owned warehouse identity and exact legacy placement. Position IDs and ledger references survive migration.",
         "Observed — Explicit multi-position article creation and exact text location filtering are implemented and covered by executed tests. Labels do not identify separate warehouse records.",
@@ -2333,7 +2335,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-013"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Warehouse-scoped bins, structured stock filters, and validated binding to an active location.",
         "Observed — One article can have multiple text location positions and item rows can be listed per label. No warehouse/bin distinction or topology is enforced.",
@@ -2355,7 +2359,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-014"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Warehouse defaults and explicit article defaults with fallback to the active standard warehouse bin.",
         "Observed — Positions list all locations and booking chooses one. Neither InventoryArticle nor position declarations reference a designated default location.",
@@ -10261,7 +10267,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-001"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Warehouse code is unique in the workspace/project scope. Old position identity is independent from the bin code.",
         "Observed — FinanceStockItem.location text keys identify positions for one SKU and project. A separately managed warehouse number does not exist.",
@@ -10283,7 +10291,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-002"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Editable warehouse name and active status. Stock and reservations prevent deactivation.",
         "Observed — Inventory lists location strings, with no warehouse display name or stable warehouse object used by other modules.",
@@ -10305,7 +10315,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-003"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — A warehouse stores its own address. Historical shipping sender records remain independent.",
         "Observed — Shipping parcel keeps manually entered sender snapshots, but locations and article positions have no warehouse address association.",
@@ -10327,7 +10339,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-004"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Project owns the warehouse with workspace isolation and optional site label.",
         "Observed — Inventory positions already carry workspace/project and enforced cross-scope FKs. They do not link a real warehouse to an organization/site footprint.",
@@ -10349,7 +10363,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-005"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Standard, external, FBA, dropshipping and returns types describe the warehouse master. External stock operations require their owning contract.",
         "Observed — Stock location is one free-text selector. No standard/external/FBA/dropship/returns warehouse type feeds routing or reservation.",
@@ -10371,7 +10387,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-006"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Zones can be saved on a location. AP04.02 applies zone and location eligibility to the operational stock projection.",
         "Observed — No independent warehouse or zone classification. A position manually named quarantine still enters available calculation.",
@@ -10393,7 +10411,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-007"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Parent references stay in a warehouse and cannot form cycles. An occupied bin cannot be archived.",
         "Observed — Current article positions can reference multiple text locations and Inventory can filter them. There is no parent/child bin hierarchy or scoped unique path.",
@@ -10415,7 +10435,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-008"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Project-unique optional bin barcode. WMS/device scanning remains outside the standard warehouse scope.",
         "Observed — Article EAN relates to article master. Location keys support exact text filtering, with no barcode field or scan resolver for bins.",
@@ -10437,7 +10459,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-009"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Positive optional volume capacity. AP04.08a supplies trustworthy dimensions for a later load calculation.",
         "Observed — Current location cannot store static capacity/dimensions. Parcel measurements are a logistics snapshot elsewhere.",
@@ -10459,7 +10483,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-010"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Positive optional load weight. AP04.08a supplies authoritative weights for a later utilization calculation.",
         "Observed — No maximum weight tied to location. Movement quantity constraints guard units and reservation, not load.",
@@ -10481,7 +10507,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-011"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Unique occupied-position counts based on sellable, inspection and reserved balances. Dimensional utilization is unknown until AP04.08a.",
         "Observed — Current stock exists per position/location and tested read projections show units. No location-wide utilization/occupied/free capacity across articles.",
@@ -10503,7 +10531,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-012"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Bin-level sale and reservation settings with outstanding reservation guards. AP04.02 owns operational enforcement.",
         "Observed — Sales requests a position ID. Inventory bounds onHand/reserved but evaluates no location sellable or reservable flag.",
@@ -10545,7 +10575,9 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-014"
       ],
       "relatedIssues": [],
-      "relatedPullRequests": [],
+      "relatedPullRequests": [
+        "https://github.com/eds-labs/eds-orbit/pull/211"
+      ],
       "notes": [
         "AP04.01 local acceptance — Audited article-specific preference ranks on active bins. AP04.04 owns using this ranking in pick execution.",
         "Observed — Booking chooses manual location and reserve uses line itemId. No preference ranking for pick location.",

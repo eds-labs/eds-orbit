@@ -1983,8 +1983,11 @@
       "framework": "PASS",
       "erpCatalog": "PASS",
       "ap04Package": "PASS",
-      "fullVitest": "RUNNING_WITH_KNOWN_MAIN_FAILURES",
-      "warehouseProductionBrowser": "PASS"
-    }
+      "fullVitest": "STOPPED_AFTER_REPRODUCING_KNOWN_MAIN_FAILURES",
+      "warehouseProductionBrowser": "PASS",
+      "fullGitHubActions": "PENDING",
+      "mainGitHubActions": "https://github.com/eds-labs/eds-orbit/actions/runs/50618111514"
+    },
+    "pullRequest": "https://github.com/eds-labs/eds-orbit/pull/211"
   }
 }

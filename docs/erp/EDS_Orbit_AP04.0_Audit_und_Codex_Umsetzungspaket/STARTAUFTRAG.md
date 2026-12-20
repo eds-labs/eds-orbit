@@ -6,11 +6,11 @@ Du arbeitest im echten GitHub-Repository eds-labs/eds-orbit. Dieses Paket ist ei
 2. Soll-Ist-Matrix hat exakt die 120 Katalog-ID aus diesem Commit. Neuen Katalog gegen JSON vergleichen, Abweichungen separat melden; keine IDs still ändern. Jede Zeile anhand tatsächlicher DB-Migration/RLS, Owner-Backend/Schema, UI/Studio, Testquelle und ausgeführtem Teststatus verifizieren. Profilbelege sind Ausgangspunkt, nicht vollständig bewiesene Abwesenheit. Unverifizierte Quelle/Fehler explizit kennzeichnen. Recheck AP01 Unit/GTIN/BOM/Lifecycle/Compliance, AP02 Receipt/Cancel/Return/Replacement, AP08 Reserve/Delivery/Return, Lizenz-/Studio-/MCP-Katalog. Füge neue Evidenzpfade/Commit in Matrix ein.
 3. AP03 nicht unterbrechen und keine Preisengine kopieren. Relevante gemeinsame Dateien (Prisma schema, migrations naming, Sales/Purchasing Contracts, Studio registry, Nav) vor jedem PR auf Konflikte prüfen. Keine AP06/Connect Änderungen. Unbekannte Vertragsentscheidungen (insbesondere Bewertungsmethode/Finance, Live-Carrier, Channels, neue Sales Backorder-Policy) als BLOCKED isolieren, übrige sichere Aufgaben fortsetzen. Keine Produktivdaten/Credentials nutzen.
 4. Vor erster Mutation Fixture-Test/Upgrade-Kopie baseline: Scope, Counts, movement sums, Position IDs, existing AP01/AP02/AP08 acceptance. Verwendbare repo-eigene Tests/Commands aus package.json, CI, AGENTS.md ableiten; keine geratenen Shellkommandos als Nachweis verwenden.
- 
+
 ## Ausführungsmodus
 Ein PR pro AP04-Arbeitspaket, vollständig autonom abarbeiten: Analyse, Migration, Backend, API/Schema, Frontend inkl Studio, Integration, Regressions-/Browser-Tests, Docs, Evidence und Status. Abhängigkeiten ausschließlich nach merge bzw. vom Nutzer freigegebenem gemeinsamen Stand. Empfohlene sequentielle Reihenfolge:
 01 → 02 → 06 → 04 → 05 → 03 → 07 → 08a → 08b → 08c → 09 → 10 → 11 → 12 → F (F nur ADR / Dokumentation). AP04.01 ist erstes Baupaket. Abhängigkeits-DAG in status.json erlaubt Umplanung, aber keine gleichzeitigen PRs an gemeinsamen Dateien ohne explizite Koordination. Kein automatischer Merge oder Deploy. Bei fehlender Freigabe für nächsten PR warten.
- 
+
 Für jeden AP übergebe in Codex:
 > Lies STARTAUFTRAG.md, ZIELARCHITEKTUR.md, ABNAHME.md, status.json, Soll-Ist-Matrix und arbeitspakete/AP04.<ID>.md. Führe diesen einen AP komplett auf eigenem Branch aus. Reuse bestehende Owner-Logik. Aktualisiere Evidenz und Status. Erstelle einen reviewbaren PR, ohne Main-Merge/Deploy, und melde Tests, offene Blocker, verbleibende Risiken sowie nächste zulässige Aufgabe.
 

@@ -58,7 +58,7 @@ API-Kurzpfade relativ zu apps/api/src/modules, UI relativ zu apps/web/src/module
 - API: inventory/service.ts:196; logistics/service.ts:114; packages/schemas/src/customer-shipping.ts
 - UI: inventory/article-details.tsx:1251; logistics/shipping.tsx:72
 - Testquellen: customer-shipping.integration.test.ts:132,977; inventory-articles.integration.test.ts:937
- 
+
 ## Querbezüge (Dokumente am Main-Commit)
 - docs/erp/requirements/ap01-1-identity-units.md (Einheiten und Identifier, Projekt-Namespace)
 - docs/erp/requirements/ap01-4b-article-master-lifecycle.md (Bestandsführung, Verpackungsartikel, Service)
@@ -69,7 +69,7 @@ API-Kurzpfade relativ zu apps/api/src/modules, UI relativ zu apps/web/src/module
 - docs/erp/requirements/orbit-erp-ap08/evidence/AP08.11.md, AP08.12.md, AP08.16.md, AP08.27.md, AP08.45.md (historische lokale Reviews, letztere enthält Szenarien A2–A14 und Studio-Schutz)
 - packages/db/src/index.ts:87,135 (scoped transaction/scopedRead); packages/module-contracts/src/catalog.ts und erp-navigation.ts (Owner/Navigation).
 - AP06 Library: EDS_Orbit_AP06_Planung_und_API_Vertrag_v0.1.md, 18.12.2026, Kapitel 1–7 (Leseausschnitt); API-Vertrag v0.1 OpenAPI Leseausschnitt. Entwurf, nicht aktuelle Implementierung.
- 
+
 ## Explizite Grenzen
 Kein vollständiger Git-Checkout (direkter Abruf schlug fehl); GitHub-Connector lieferte fest gepinnte Einzeldateien. Kein lokaler Orbit Build/Tests, keine DB-Migration, kein deployment, kein Live-Carrier. Purchasing service.ts existierte nicht an vermutetem Pfad (404); Purchasing Routes, order-receipts.ts und inventory/purchase-receipts.ts sowie AP02 Testquellen/Evidence gelesen. AP08-UX Einzeldatei unter vermutetem Pfad nicht abrufbar; tatsächliche Studio-Panel-Einbindung in article-details.tsx und AP08.45 belegt. Keine vollständige Studio-/MCP-Registry- oder Migration-Inventur; diese sind zwingender Recheck im Startauftrag. Kein Beweis der Nicht-Existenz außerhalb der gelesenen Dateien. Strengere Bestätigung pro PR erfordert Checkout und Tests. Keine Produktiv-Aussagen aus Fixture ableiten.
 
