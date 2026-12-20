@@ -105,7 +105,7 @@ function matchesRecordedRecipient(
   ].includes(address);
 }
 
-function assertShipmentDestination(
+export function assertShipmentDestination(
   recorded: unknown,
   actual: OutboundRecipient,
   recipient: ConsolidatedRecipient,
@@ -130,6 +130,40 @@ export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
   const i = shipmentInput.parse(raw);
   return insertShipment(tx, s, i, null);
 }
+export async function validateOutboundShipment(
+  tx: DbTx,
+  s: Scope,
+  i: Pick<ShipmentInput, "deliveryId" | "lines" | "parcel">,
+  pickupCountry?: string,
+) {
+  const reference = await fulfilmentReference(tx, s, i.deliveryId);
+  const { delivery, shippable, recipient } = reference;
+  assertShipmentDestination(
+    delivery.destination,
+    i.parcel.recipient,
+    recipient,
+    pickupCountry,
+  );
+  const packages = await tx.financeShipment.findMany({
+    where: {
+      projectId: s.projectId,
+      deliveryId: delivery.id,
+      originShipmentId: null,
+    },
+  });
+  for (const line of i.lines) {
+    const capacity = shippable.find((p) => p.lineId === line.lineId)?.quantity;
+    if (capacity === undefined)
+      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    const used = packages
+      .flatMap((p) => shipmentPositions.parse(p.lines))
+      .filter((p) => p.lineId === line.lineId)
+      .reduce((n, p) => n + p.quantity, 0);
+    if (line.quantity + used > capacity) conflict("SHIPMENT_QUANTITY_EXCEEDED");
+  }
+  return reference.companyId;
+}
+
 export function createConfiguredShipment(
   tx: DbTx,
   scope: Scope,
@@ -158,37 +192,14 @@ async function insertShipment(
   }
   let companyId: string;
   if (!originShipmentId) {
-    const reference = await fulfilmentReference(tx, s, i.deliveryId);
-    const { delivery, shippable, recipient } = reference;
-    companyId = reference.companyId;
-    assertShipmentDestination(
-      delivery.destination,
-      i.parcel.recipient,
-      recipient,
+    companyId = await validateOutboundShipment(
+      tx,
+      s,
+      i,
       configuration && pickupShipment(configuration.bookingState)
         ? i.parcel.sender.country
         : undefined,
     );
-    const packages = await tx.financeShipment.findMany({
-      where: {
-        projectId: s.projectId,
-        deliveryId: delivery.id,
-        originShipmentId: null,
-      },
-    });
-    for (const line of i.lines) {
-      const capacity = shippable.find(
-        (p) => p.lineId === line.lineId,
-      )?.quantity;
-      if (capacity === undefined)
-        throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
-      const used = packages
-        .flatMap((p) => shipmentPositions.parse(p.lines))
-        .filter((p) => p.lineId === line.lineId)
-        .reduce((n, p) => n + p.quantity, 0);
-      if (line.quantity + used > capacity)
-        conflict("SHIPMENT_QUANTITY_EXCEEDED");
-    }
   } else {
     const origin = await shipmentRecord(tx, s, originShipmentId);
     const originPositions = new Map(

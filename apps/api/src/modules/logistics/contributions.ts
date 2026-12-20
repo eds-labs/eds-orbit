@@ -1,3 +1,4 @@
+import { tariffAdminRoutes } from "./tariff-routes.ts";
 import { shippingMasterRoutes } from "./shipping-master-routes.ts";
 import { packagingRoutes } from "./packaging-routes.ts";
 import { requireActiveShippingClass, shippingClassRoutes } from "./shipping-classes.ts";
@@ -12,6 +13,7 @@ export const logisticsContributions: ModuleContributions = {
     shippingClassRoutes(context);
     packagingRoutes(context);
     shippingMasterRoutes(context);
+    tariffAdminRoutes(context);
   },
   validateShippingClass: requireActiveShippingClass,
   productRecallTrace,

@@ -5825,6 +5825,66 @@ model LogisticsShippingMethod {
   @@unique([workspaceId, projectId, code], map: "logistics_shipping_method_code_key")
 }
 
+model LogisticsShippingZone {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  code        String
+  name        String
+  countries   String[]
+  active      Boolean  @default(true)
+  version     Int      @default(1)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_shipping_zone_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_zone_code_key")
+}
+
+model LogisticsShippingRule {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  code        String
+
+  @@unique([workspaceId, projectId, id, code], map: "logistics_shipping_rule_scope_code_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_shipping_rule_code_key")
+}
+
+model LogisticsShippingRuleRevision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  ruleId      String   @db.Uuid
+  code        String
+  version     Int
+  name        String
+  methodId    String   @db.Uuid
+  zoneId      String?  @db.Uuid
+  priority    Int
+  validFrom   DateTime @db.Timestamptz(3)
+  validUntil  DateTime? @db.Timestamptz(3)
+  enabled     Boolean  @default(true)
+  conditions  Json
+  effect      Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, ruleId, version], map: "logistics_shipping_rule_revision_version_key")
+  @@index([workspaceId, projectId, methodId], map: "logistics_shipping_rule_revision_method_idx")
+}
+
+model LogisticsShipmentTariff {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  shipmentId  String   @db.Uuid
+  methodId    String   @db.Uuid
+  snapshot    Json
+  recordedAt  DateTime @default(now()) @db.Timestamptz(3)
+  recordedBy  String
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_tariff_shipment_key")
+}
+
 model LogisticsShipmentMethod {
   id            String @id @db.Uuid
   workspaceId   String @db.Uuid
@@ -5837,6 +5897,7 @@ model LogisticsShipmentMethod {
   dispatchedAt  DateTime? @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_method_shipment_key")
+  @@unique([workspaceId, projectId, shipmentId, methodId], map: "logistics_shipment_method_exact_key")
 }
 
 model FinanceShipment {

@@ -9,18 +9,18 @@ import type {
   DispatchManagedShipmentInput,
   ManagedShipmentView,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
-import {
-  shippingMethodSnapshot,
-  type ShippingMethodSnapshot,
-} from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import {
   fileRow,
   requireFiles,
   storeFileWithReference,
 } from "../../platform/files/files.ts";
-import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
-import { SETTINGS } from "./permissions.ts";
+import {
+  executableShippingMethods,
+  scopedSnapshot,
+} from "./shipping-method-options.ts";
+import { acceptShipmentTariff } from "./shipment-tariff.ts";
 import {
   appendTrackingEvent,
   assertShipmentHandoff,
@@ -49,42 +49,9 @@ function readBinding(tx: DbTx, scope: Scope, shipmentId: string) {
   });
 }
 
-function scopedSnapshot(scope: Scope, snapshot: ShippingMethodSnapshot) {
-  return can(scope, SETTINGS)
-    ? snapshot
-    : { ...snapshot, baseAmount: null, baseCurrency: null };
-}
-
 export async function managedShippingOptions(tx: DbTx, scope: Scope) {
-  const versions = await tx.logisticsShippingMethod.findMany({
-    where: { ...tenant(scope), active: true },
-    orderBy: { code: "asc" },
-    select: { id: true, version: true },
-  });
-  const items = [];
-  for (const { id, version } of versions) {
-    try {
-      const snapshot = await resolveShippingMethodForShipment(
-        tx,
-        scope,
-        id,
-        version,
-      );
-      items.push(scopedSnapshot(scope, snapshot));
-    } catch (error) {
-      if (
-        !(error instanceof DomainError) ||
-        ![
-          "SHIPPING_METHOD_UNAVAILABLE",
-          "SHIPPING_METHOD_CONFIGURATION_INVALID",
-          "SHIPPING_PROVIDER_APPROVAL_REQUIRED",
-          "SHIPPING_TEST_ACCOUNT_DISABLED",
-        ].includes(error.code)
-      )
-        throw error;
-    }
-  }
-  return { items };
+  const options = await executableShippingMethods(tx, scope);
+  return { items: options.map((method) => scopedSnapshot(scope, method)) };
 }
 
 export async function managedShipmentView(
@@ -146,6 +113,7 @@ export async function prepareManagedShipment(
   const pickup = method.type === "pickup";
   if (pickup && input.parcel.transport)
     throw new DomainError("SHIPMENT_PICKUP_TRANSPORT_INVALID", 409);
+  const acceptedTariff = await acceptShipmentTariff(tx, scope, input, method);
   const row = await createConfiguredShipment(
     tx,
     scope,
@@ -173,6 +141,16 @@ export async function prepareManagedShipment(
       methodId: method.methodId,
       creationKey,
       snapshot: json(method),
+    },
+  });
+  await tx.logisticsShipmentTariff.create({
+    data: {
+      ...ids(scope),
+      shipmentId: row.id,
+      methodId: method.methodId,
+      snapshot: json(acceptedTariff),
+      recordedAt: new Date(acceptedTariff.evaluatedAt),
+      recordedBy: scope.userId,
     },
   });
   await audit(tx, scope, "logistics.shipment.method_selected", row.id, {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Loading } from "@/components/ui/primitives";
+import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { api, ApiError, post, useResource } from "@/lib/api";
 import {
   ActionForm,
@@ -12,6 +12,89 @@ import {
 import { transportFields, transportFromForm } from "./shipping-transport";
 import type { ManagedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment";
 import type { ShippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master";
+
+import type {
+  ShippingTariffPreview,
+  ShippingTariffSnapshot,
+} from "../../../../../packages/schemas/src/logistics-tariff-shipment";
+import type { TariffDecision } from "../../../../../packages/schemas/src/logistics-tariffs";
+
+function decisionReason(decision: TariffDecision, L: Localize) {
+  switch (decision.reason) {
+    case "SAFETY_BLOCKED":
+      return L(
+        "Sicherheitsprüfung sperrt den Versand.",
+        "Safety assessment blocks shipment.",
+      );
+    case "SAFETY_INCOMPLETE":
+      return L("Sicherheitsdaten fehlen.", "Safety information is incomplete.");
+    case "CONTEXT_INCOMPLETE":
+      return L(
+        "Regeldaten fehlen für diese Lieferung.",
+        "Rule information is incomplete for this delivery.",
+      );
+    case "PRIORITY_CONFLICT":
+      return L(
+        "Mehrere Regeln mit gleicher Priorität passen.",
+        "Several rules match at the same priority.",
+      );
+    case "RULE_EXCLUDED":
+      return L(
+        "Die passende Regel schließt die Versandart aus.",
+        "The matching rule excludes this shipping method.",
+      );
+    case "RULE_APPLIED":
+      return L("Tarifregel angewendet.", "Tariff rule applied.");
+    case "BASE_RATE":
+      return L("Grundtarif der Versandart.", "Shipping method base rate.");
+    case "RATE_UNAVAILABLE":
+      return L("Kein Tarif verfügbar.", "No rate available.");
+    case "CURRENCY_MISMATCH":
+      return L(
+        "Die Tarif- und Bestellwährungen stimmen nicht überein.",
+        "The tariff and order currencies differ.",
+      );
+  }
+}
+
+function TariffDecisionDetails({
+  decision,
+  L,
+}: {
+  decision: TariffDecision;
+  L: Localize;
+}) {
+  const states = {
+    eligible: L("Zulässig", "Eligible"),
+    excluded: L("Ausgeschlossen", "Excluded"),
+    conflict: L("Regelkonflikt", "Rule conflict"),
+    incomplete: L("Angaben fehlen", "Incomplete information"),
+  };
+  return (
+    <>
+      <p>
+        {states[decision.eligibility]} · {decisionReason(decision, L)}
+      </p>
+      <p>
+        {L("Tarif", "Rate")} ·{" "}
+        {decision.price
+          ? `${decision.price.amount} ${decision.price.currency}`
+          : L("Kein Betrag", "No amount")}
+      </p>
+      {decision.ruleVersion !== null && (
+        <p>
+          {L("Regelversion", "Rule version")} · {decision.ruleVersion}
+        </p>
+      )}
+      {decision.chargeableWeightGrams !== null && (
+        <p>
+          {L("Abrechnungsgewicht", "Chargeable weight")} ·{" "}
+          {decision.chargeableWeightGrams} g
+        </p>
+      )}
+    </>
+  );
+}
 
 type Localize = (de: string, en: string) => string;
 type Delivery = {
@@ -68,6 +151,10 @@ export function PrepareManagedShipment({
 }) {
   const [open, setOpen] = useState(false);
   const [methodId, setMethodId] = useState("");
+  const [preview, setPreview] = useState<{
+    fingerprint: string;
+    result: ShippingTariffPreview;
+  } | null>(null);
   const methods = useResource<{ items: ShippingMethodSnapshot[] }>(
     open ? base + "/methods/options" : null,
   );
@@ -171,52 +258,134 @@ export function PrepareManagedShipment({
           </select>
         </label>
       )}
-      {open && method && (
+      {open && items.length > 0 && (
         <ActionForm
           title={L("Sendung vorbereiten", "Prepare shipment")}
           submit={L("Sendung speichern", "Save shipment")}
           fields={fields}
-          onSubmit={async (data, key) => {
+          onSubmit={async (data, key, _requestedAt, submitter) => {
             const delivery = deliveries.find(
               ({ id }) => id === t(data, "deliveryId"),
             );
-            if (!delivery || !method)
+            if (!delivery)
+              throw new Error(L("Lieferung auswählen.", "Select a delivery."));
+            const draft = {
+              deliveryId: delivery.id,
+              lines: delivery.lines,
+              parcel: {
+                recipient: Object.fromEntries(
+                  address.map(([name]) => [
+                    name,
+                    name === "country"
+                      ? t(data, name).trim().toUpperCase()
+                      : t(data, name!),
+                  ]),
+                ),
+                transport: pickup ? undefined : transportFromForm(data),
+                weightGrams: n(data, "weightGrams"),
+                lengthMm: n(data, "lengthMm"),
+                widthMm: n(data, "widthMm"),
+                heightMm: n(data, "heightMm"),
+              },
+            };
+            const fingerprint = JSON.stringify(draft);
+            if (submitter?.dataset.action === "preview-tariff") {
+              setPreview(null);
+              const result = await post<ShippingTariffPreview>(
+                base + "/tariffs/preview",
+                draft,
+              );
+              setPreview({ fingerprint, result });
+              return;
+            }
+            if (!method)
+              throw new Error(
+                L("Versandart auswählen.", "Select a shipping method."),
+              );
+            const option = preview?.result.options.find(
+              ({ method: candidate }) => candidate.methodId === methodId,
+            );
+            if (
+              preview &&
+              (preview.fingerprint !== fingerprint || !option?.decisionKey)
+            ) {
               throw new Error(
                 L(
-                  "Lieferung und Versandart auswählen.",
-                  "Select a delivery and a shipping method.",
+                  "Prüfe den Tarif erneut oder wähle eine zulässige Versandart.",
+                  "Preview the tariff again or choose an eligible shipping method.",
                 ),
               );
+            }
             try {
               await post(base + "/managed", {
+                ...draft,
                 externalKey: key,
-                deliveryId: delivery.id,
                 methodId: method.methodId,
                 methodVersion: method.methodVersion,
-                lines: delivery.lines,
-                parcel: {
-                  recipient: Object.fromEntries(
-                    address.map(([name]) => [
-                      name,
-                      name === "country"
-                        ? t(data, name).trim().toUpperCase()
-                        : t(data, name!),
-                    ]),
-                  ),
-                  transport: pickup ? undefined : transportFromForm(data),
-                  weightGrams: n(data, "weightGrams"),
-                  lengthMm: n(data, "lengthMm"),
-                  widthMm: n(data, "widthMm"),
-                  heightMm: n(data, "heightMm"),
-                },
+                tariffDecisionKey: option?.decisionKey ?? undefined,
               });
+              setPreview(null);
               setOpen(false);
               onChanged();
             } catch (error) {
+              if (error instanceof ApiError && error.code.includes("TARIFF")) {
+                throw new Error(
+                  L(
+                    "Für diese Versandart ist eine aktuelle zulässige Tarifentscheidung nötig.",
+                    "Preview an eligible tariff for this shipping method before saving.",
+                  ),
+                );
+              }
               dispatchError(error, L);
             }
           }}
         >
+          <Button type="submit" data-action="preview-tariff">
+            {L("Tarif prüfen", "Preview tariff")}
+          </Button>
+          {preview && (
+            <section
+              aria-label={L("Tarifvorschau", "Tariff preview")}
+              className="work-stack"
+              aria-live="polite"
+            >
+              {!preview.result.recommendedMethodId && (
+                <p>
+                  {L(
+                    "Keine Versandart empfohlen.",
+                    "No shipping method recommended.",
+                  )}
+                </p>
+              )}
+              {preview.result.options.map((option) => (
+                <div key={option.method.methodId} className="work-stack">
+                  <strong>
+                    {option.method.methodName}
+                    {preview.result.recommendedMethodId ===
+                    option.method.methodId
+                      ? ` · ${L("Empfohlen", "Recommended")}`
+                      : ""}
+                  </strong>
+                  <TariffDecisionDetails decision={option.decision} L={L} />
+                  {option.safetyIssues.length > 0 && (
+                    <ul>
+                      {option.safetyIssues.map((issue, index) => (
+                        <li key={index}>{issue.code}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {option.decisionKey && (
+                    <Button
+                      type="button"
+                      onClick={() => setMethodId(option.method.methodId)}
+                    >
+                      {L("Versandart wählen", "Use shipping method")}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
           <p>
             {L(
               "Der Absender stammt aus dem Profil der Versandart. Alle Positionen der gewählten Lieferung werden übernommen.",
@@ -245,6 +414,9 @@ export function ManagedShipmentDetails({
   const [uploading, setUploading] = useState(false);
   const record = useResource<ManagedShipmentView>(
     open ? path + "/method" : null,
+  );
+  const tariff = useResource<ShippingTariffSnapshot>(
+    open ? path + "/tariff" : null,
   );
   const data = record.data;
   const pickup = data?.method.type === "pickup";
@@ -306,6 +478,25 @@ export function ManagedShipmentDetails({
             · {data.method.sender.name}, {data.method.sender.street},{" "}
             {data.method.sender.postalCode} {data.method.sender.city}
           </p>
+          {tariff.data && (
+            <section
+              aria-label={L(
+                "Gespeicherte Tarifentscheidung",
+                "Saved tariff decision",
+              )}
+            >
+              <strong>
+                {L("Gespeicherte Tarifentscheidung", "Saved tariff decision")}
+              </strong>
+              <TariffDecisionDetails decision={tariff.data.decision} L={L} />
+              <p>
+                {L("Bewertet am", "Evaluated on")}{" "}
+                {new Date(tariff.data.evaluatedAt).toLocaleString(
+                  L("de-DE", "en-GB"),
+                )}
+              </p>
+            </section>
+          )}
           {data.trackingUrl?.startsWith("https://") && (
             <a
               className="text-link"

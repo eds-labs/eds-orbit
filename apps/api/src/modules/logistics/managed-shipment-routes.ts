@@ -5,8 +5,17 @@ import {
   createManagedShipmentInput,
   dispatchManagedShipmentInput,
   managedShipmentView,
+  managedShipmentDraftInput,
   shippingMethodOptions,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
+import {
+  shippingTariffPreview,
+  shippingTariffSnapshot,
+} from "../../../../../packages/schemas/src/logistics-tariff-shipment.ts";
+import {
+  previewShipmentTariffs,
+  readShipmentTariff,
+} from "./shipment-tariff.ts";
 import { maxFileBytes } from "../../platform/files/files.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
@@ -83,6 +92,30 @@ export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
           dispatchManagedShipmentInput.parse(req.body),
         ),
       ),
+  );
+  app.post(
+    base + "/tariffs/preview",
+    options(shippingTariffPreview, managedShipmentDraftInput),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, (tx, scope) =>
+        previewShipmentTariffs(
+          tx,
+          scope,
+          managedShipmentDraftInput.parse(req.body),
+        ),
+      );
+    },
+  );
+  app.get(
+    base + "/:id/tariff",
+    options(shippingTariffSnapshot),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, READ, (tx, scope, params) =>
+        readShipmentTariff(tx, scope, uuid.parse(params.id)),
+      );
+    },
   );
   app.register(async (child) => {
     const bodyLimit = maxFileBytes();

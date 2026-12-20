@@ -279,6 +279,35 @@ function needsTransportReview(transport: TechnicalData["transport"]) {
   );
 }
 
+/** Expose the controlled transport declaration state needed by Logistics rules. */
+export async function shipmentTariffHazard(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+) {
+  if (!articleIds.length) return null;
+  const rows = await latestTransportRevisions(tx, scope, articleIds);
+  const states = rows.map(({ data }) => technicalData.parse(data).transport);
+  if (states.some(needsTransportReview)) return true;
+  return rows.length === articleIds.length &&
+    states.every(({ state }) => state === "not_applicable")
+    ? false
+    : null;
+}
+
+function latestTransportRevisions(
+  tx: DbTx,
+  scope: Scope,
+  articleIds: readonly string[],
+) {
+  return tx.inventoryRegulatoryArticleRevision.findMany({
+    where: { ...tenant(scope), articleId: { in: [...articleIds] } },
+    orderBy: [{ articleId: "asc" }, { articleVersion: "desc" }],
+    distinct: ["articleId"],
+    select: { articleId: true, id: true, data: true },
+  });
+}
+
 /** Article declarations establish data requirements. A real, mode-specific shipment
  * release needs an authorized transport workflow, including the condition of these goods. */
 export async function assessDispatchTransport(
@@ -287,14 +316,7 @@ export async function assessDispatchTransport(
   context: DispatchContext,
 ) {
   const ids = [...new Set(context.items.map((row) => row.articleId))];
-  const rows = ids.length
-    ? await tx.inventoryRegulatoryArticleRevision.findMany({
-        where: { ...tenant(scope), articleId: { in: ids } },
-        orderBy: [{ articleId: "asc" }, { articleVersion: "desc" }],
-        distinct: ["articleId"],
-        select: { articleId: true, id: true, data: true },
-      })
-    : [];
+  const rows = ids.length ? await latestTransportRevisions(tx, scope, ids) : [];
   const declarations = rows
     .map(({ articleId, id, data }) => {
       const { transport, battery } = technicalData.parse(data);

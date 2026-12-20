@@ -3,24 +3,30 @@ import { parcelInput, shipmentInput } from "./customer-shipping.ts";
 import { shippingMethodSnapshot } from "./logistics-shipping-master.ts";
 
 const uuid = z.uuid().toLowerCase();
-export const createManagedShipmentInput = z
-  .strictObject({
+const managedShipmentDraft = z.strictObject({
+  deliveryId: uuid,
+  parcel: parcelInput.omit({ sender: true }),
+  lines: shipmentInput.shape.lines,
+});
+const uniquePositions = ({ lines }: z.infer<typeof managedShipmentDraft>) =>
+  new Set(lines.map(({ lineId }) => lineId.toLowerCase())).size ===
+  lines.length;
+const positionIssue = { message: "Duplicate positions", path: ["lines"] };
+export const managedShipmentDraftInput = managedShipmentDraft.refine(
+  uniquePositions,
+  positionIssue,
+);
+export const createManagedShipmentInput = managedShipmentDraft
+  .extend({
     externalKey: shipmentInput.shape.externalKey,
-    deliveryId: uuid,
     methodId: uuid,
     methodVersion: z.int().positive(),
-    parcel: parcelInput.omit({ sender: true }),
-    lines: shipmentInput.shape.lines,
+    tariffDecisionKey: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/u)
+      .optional(),
   })
-  .refine(
-    ({ lines }) =>
-      new Set(lines.map(({ lineId }) => lineId.toLowerCase())).size ===
-      lines.length,
-    {
-      message: "Duplicate positions",
-      path: ["lines"],
-    },
-  );
+  .refine(uniquePositions, positionIssue);
 
 export const dispatchManagedShipmentInput = z.strictObject({
   externalKey: shipmentInput.shape.externalKey,
@@ -56,3 +62,7 @@ export type DispatchManagedShipmentInput = z.infer<
   typeof dispatchManagedShipmentInput
 >;
 export type ManagedShipmentView = z.infer<typeof managedShipmentView>;
+
+export type ManagedShipmentDraftInput = z.infer<
+  typeof managedShipmentDraftInput
+>;

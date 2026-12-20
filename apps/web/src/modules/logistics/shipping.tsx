@@ -22,6 +22,7 @@ import { useFinanceAccess } from "./access";
 import { PackagingCatalog } from "./packaging-catalog";
 import { ShipmentPackaging } from "./shipment-packaging";
 import { ShippingClasses } from "./shipping-classes";
+import { TariffSettings } from "./tariff-settings";
 import { ShippingMaster } from "./shipping-master";
 import {
   hasManagedMethod,
@@ -220,6 +221,7 @@ function ShipmentsWorkspace({
       <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
       <PackagingCatalog path={base + "/shipping/packaging"} projectId={project.id} owner={owner} L={L} />
       <ShippingMaster base={base + "/shipping"} owner={owner} L={L} />
+      <TariffSettings base={base + "/shipping"} owner={owner} L={L} />
       {write && d.deliveries.length > 0 && (
         <PrepareManagedShipment
           base={base + "/shipping"}

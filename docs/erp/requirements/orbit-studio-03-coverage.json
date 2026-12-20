@@ -3087,6 +3087,24 @@
       "inherits": "inventory.article.documents"
     },
     {
+      "id": "logistics.audit.protected.shipping-tariffs",
+      "kind": "protected",
+      "label": "Versandzonen, Tarifregeln und Tarifentscheidung",
+      "area": "Geschützte Bereiche",
+      "ui": ["apps/web/src/modules/logistics/tariff-settings.tsx", "apps/web/src/modules/logistics/managed-shipping.tsx"],
+      "dataSource": ["LogisticsShippingZone", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff"],
+      "api": ["GET /api/projects/:projectId/finance/shipping/tariffs/zones", "GET /api/projects/:projectId/finance/shipping/tariffs/rules", "POST /api/projects/:projectId/finance/shipping/tariffs/preview", "GET /api/projects/:projectId/finance/shipping/:id/tariff"],
+      "dataType": "Geschützter Arbeitsbereich",
+      "permissions": ["logistics.read", "logistics.write", "logistics.settings"],
+      "licenses": ["module:logistics"],
+      "modes": ["view", "edit"],
+      "required": "Regelrevisionen setzen Logistics-Einstellungen voraus. Tarifentscheidungen beziehen sich auf die konkrete Lieferung.",
+      "visibility": "Nativer Versandarbeitsbereich außerhalb der frei platzierbaren Fläche.",
+      "saveBoundary": "Native Regelversion und bestätigter Sendungsnachweis.",
+      "studioStatus": "protected",
+      "integration": "Geschützter Bereich"
+    },
+    {
       "id": "logistics.audit.protected.shipping-master",
       "kind": "protected",
       "label": "Versanddienstleister, Versandkonten, Absenderprofile und Versandarten",

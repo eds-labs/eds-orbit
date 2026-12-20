@@ -427,6 +427,10 @@ try {
       GRANT UPDATE ("name", "active", "version", "type", "accountId", "senderProfileId", "productCode", "baseAmount", "baseCurrency", "taxClassId", "transitDays", "insuranceText", "trackingRequired", "mailEnabled", "labelFormat", "defaultPackagingId") ON "LogisticsShippingMethod" TO orbit_app;
       GRANT UPDATE ("dispatchKey", "dispatchedAt") ON "LogisticsShipmentMethod" TO orbit_app;
     END IF;
+    IF to_regclass('public."LogisticsShipmentTariff"') IS NOT NULL THEN
+      GRANT SELECT, INSERT ON "LogisticsShippingZone", "LogisticsShippingRule", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff" TO orbit_app;
+      GRANT UPDATE (name, countries, active, version) ON "LogisticsShippingZone" TO orbit_app;
+    END IF;
     IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN
       GRANT SELECT,INSERT ON "InventoryCountSession","InventoryCountLine","InventoryCountEvent" TO orbit_app;
       GRANT UPDATE (status,version,round,"countedAsOf","assigneeId") ON "InventoryCountSession" TO orbit_app;

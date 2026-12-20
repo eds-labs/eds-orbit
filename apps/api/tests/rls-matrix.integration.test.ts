@@ -110,6 +110,10 @@ const PROJECT_TABLES = [
   "LogisticsSenderProfile",
   "LogisticsShippingMethod",
   "LogisticsShipmentMethod",
+  "LogisticsShippingZone",
+  "LogisticsShippingRule",
+  "LogisticsShippingRuleRevision",
+  "LogisticsShipmentTariff",
   "LogisticsPackaging",
   "LogisticsPackagingPreference",
   "LogisticsShipmentPackaging",
@@ -444,6 +448,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     LogisticsSenderProfile: [true, true, false, false],
     LogisticsShippingMethod: [true, true, false, false],
     LogisticsShipmentMethod: [true, true, false, false],
+    LogisticsShippingZone: [true, true, false, false],
+    LogisticsShippingRule: [true, true, false, false],
+    LogisticsShippingRuleRevision: [true, true, false, false],
+    LogisticsShipmentTariff: [true, true, false, false],
     LogisticsPackaging: [true, true, false, false],
     LogisticsPackagingPreference: [true, true, false, false],
     LogisticsShipmentPackaging: [true, true, false, false],
@@ -1391,6 +1399,26 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       await tx.logisticsShipmentMethod.create({
         data: { ...projectScope, id: randomUUID(), shipmentId: shipment.id, methodId: shippingMethod.id,
           snapshot: {}, creationKey: "fixture:method" },
+      });
+      const shippingZone = await tx.logisticsShippingZone.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS", name: "Synthetic zone", countries: ["DE"] },
+      });
+      const shippingRule = await tx.logisticsShippingRule.create({
+        data: { ...projectScope, id: randomUUID(), code: "RLS" },
+      });
+      const shippingRevision = await tx.logisticsShippingRuleRevision.create({
+        data: {
+          ...projectScope, id: randomUUID(), ruleId: shippingRule.id, code: shippingRule.code,
+          version: 1, name: "Synthetic rate", methodId: shippingMethod.id, zoneId: shippingZone.id,
+          priority: 1, validFrom: new Date("2026-01-01"), conditions: {}, effect: { amount: "5.00" },
+          createdBy: s.userId,
+        },
+      });
+      await tx.logisticsShipmentTariff.create({
+        data: {
+          ...projectScope, id: randomUUID(), shipmentId: shipment.id, methodId: shippingMethod.id,
+          snapshot: { revisionId: shippingRevision.id }, recordedBy: s.userId,
+        },
       });
       await tx.logisticsShipmentPackaging.create({
         data: {
@@ -3816,6 +3844,26 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       [
         "LogisticsShipmentMethod",
         `INSERT INTO "LogisticsShipmentMethod" (id, "workspaceId", "projectId", "shipmentId", "methodId", snapshot, "creationKey") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'foreign')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "LogisticsShippingZone",
+        `INSERT INTO "LogisticsShippingZone" (id, "workspaceId", "projectId", code, name, countries) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', ARRAY['DE'])`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingRule",
+        `INSERT INTO "LogisticsShippingRule" (id, "workspaceId", "projectId", code) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN')`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsShippingRuleRevision",
+        `INSERT INTO "LogisticsShippingRuleRevision" (id, "workspaceId", "projectId", "ruleId", code, version, name, "methodId", priority, "validFrom", conditions, effect, "createdBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'FOREIGN', 1, 'Synthetic', $5::uuid, 1, now(), '{}', '{}', 'rls')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
+      ],
+      [
+        "LogisticsShipmentTariff",
+        `INSERT INTO "LogisticsShipmentTariff" (id, "workspaceId", "projectId", "shipmentId", "methodId", snapshot, "recordedBy") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'rls')`,
         [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
       ],
       [
