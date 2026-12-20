@@ -103,8 +103,10 @@
         "LAG-017",
         "LAG-018"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.05_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.06",
@@ -430,14 +432,27 @@
     {
       "id": "BST-006",
       "owner": "AP04.05",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-007",
@@ -1212,26 +1227,52 @@
     {
       "id": "LAG-017",
       "owner": "AP04.05",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-018",
       "owner": "AP04.05",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "V",
         "frontend": "V",
         "tests": "V"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07.",
+        "evidence": "AP04.05_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-019",
@@ -2263,6 +2304,33 @@
         "studio": "PASS_54",
         "productionBrowser": "PASS_1",
         "productionBrowserRegression": "PASS_3",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.05": {
+      "branch": "codex/orbit-ap04-05",
+      "base": "aa5a718eabc47251abdab4b1e40b278726db9c49",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.05_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_36",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "inventoryHttp": "PASS_21",
+        "ownerRegression": "PASS_86_SKIP_1_BENCHMARK",
+        "studio": "PASS_6",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_4",
         "lint": "PASS",
         "typecheck": "PASS",
         "build": "PASS",

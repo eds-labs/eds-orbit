@@ -95,6 +95,15 @@ Orbit Studio exposes the workflow in the native article and order views.
 Purchasing receipts and Sales delivery retain authoritative posting.
 [AP04.04 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
 
+## ERP AP04.05 transfers and corrections (local)
+
+Inventory moves stock directly between positions or through explicit project
+transit and partial receipt. Positions retain their native journal, and
+article project totals include the outstanding transit. Orbit Studio offers
+the workflow and preview-based corrections. Existing holds, reservations
+and lot/serial integrity are enforced throughout.
+[AP04.05 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

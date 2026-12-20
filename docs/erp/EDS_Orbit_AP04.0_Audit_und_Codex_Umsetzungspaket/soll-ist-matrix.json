@@ -422,6 +422,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit.",
+      "evidence": "AP04.05_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3041,6 +3054,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts.",
+      "evidence": "AP04.05_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3104,6 +3130,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
+    },
+    "implementation": {
+      "commit": "1aceec679cde0832a01a6e2e80e2a6274fa6a10a",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07.",
+      "evidence": "AP04.05_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_05_IMPLEMENTED_SCOPE"
     }
   },
   {

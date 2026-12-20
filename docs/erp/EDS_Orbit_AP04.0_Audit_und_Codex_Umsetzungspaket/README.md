@@ -28,3 +28,4 @@
 - [AP04.02 · Stock, holds, reservations and movement history](AP04.02_IMPLEMENTATION.md)
 - [AP04.06 · Lots, serial numbers, expiry and FIFO/FEFO](AP04.06_IMPLEMENTATION.md)
 - [AP04.04 · Manual stock movements and pick lists](AP04.04_IMPLEMENTATION.md)
+- [AP04.05 · Stock transfers and corrections](AP04.05_IMPLEMENTATION.md)

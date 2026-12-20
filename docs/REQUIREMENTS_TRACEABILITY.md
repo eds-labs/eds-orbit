@@ -316,6 +316,16 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.04 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.04_IMPLEMENTATION.md)
 
+## ERP AP04.05 transfers and corrections
+
+- BST-006 covers physical project transit and the distinct position balances.
+- LAG-017 covers direct and staged transfers, scoped journal pairs, partial
+  receipts and tracked lineage.
+- LAG-018 covers reasoned, previewed corrections and additive journal
+  evidence. Scheduled count approval follows in AP04.07.
+
+[AP04.05 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

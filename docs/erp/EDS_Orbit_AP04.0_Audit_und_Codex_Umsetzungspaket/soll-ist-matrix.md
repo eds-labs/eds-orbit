@@ -187,3 +187,14 @@ Implementation `3fae9bb22bf96acdcfa29ee5a820ee32a940f787`. PASS applies to the l
 | LAG-015 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | Standalone receipt confirms expected and actual base quantities with an explicit standard warehouse, zone, bin and tracking evidence. Optional purchase association awaits a Purchasing-owned unbooked reference and deduplication rule. Directed putaway is deferred to WMS. |
 | LAG-016 | PR_READY | verified / verified / verified / verified | Standalone withdrawal confirms expected and actual base quantities, respects reservations and holds, and retains exact position and trace evidence. Native Sales delivery owns stock issue. Advanced WMS dispatch is deferred. |
 | LAG-021 | PR_READY | verified / verified / verified / verified | Printable order or partial-delivery picks use exact reserved positions and frozen components, including tracked slices. Scoped, replayable evidence confirms one selection per order progress. Native delivery owns stock issue and advances the remaining quantities. |
+
+## AP04.05 implementation
+
+Implementation `1aceec679cde0832a01a6e2e80e2a6274fa6a10a`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.05_IMPLEMENTATION.md)
+
+| ID | AP04.05 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-006 | PR_READY | verified / verified / verified / verified | Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit. |
+| LAG-017 | PR_READY | verified / verified / verified / verified | Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts. |
+| LAG-018 | PR_READY | verified / verified / verified / verified | Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07. |

@@ -2189,22 +2189,24 @@
     {
       "requirementId": "BST-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.05 local acceptance — Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit.",
         "Observed — Signed movements operate on one stock position. Current stock data has no pending transfer or transit bucket.",
         "Gap or follow-up — Define paired origin/destination transfer state and in-transit ownership; prevent double count on dispatch/receipt.",
         "Audit dependencies — LAG-017, BST-001, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T15:54:06Z"
     },
     {
       "requirementId": "BST-007",
@@ -10657,43 +10659,47 @@
     {
       "requirementId": "LAG-017",
       "status": {
-        "database": "partial",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-017"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.05 local acceptance — Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts.",
         "Observed — Multiple positions and independent signed movements exist. No paired stock-transfer entity or atomic operation links a withdrawal with receipt.",
         "Gap or follow-up — Introduce transfer lifecycle, lock and monotonic received state; preserve in-transit math, lot IDs and idempotent replay.",
         "Audit dependencies — BST-006, BST-013, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T15:54:06Z"
     },
     {
       "requirementId": "LAG-018",
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "implemented",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-018",
         "AP00 executed verification — docs/erp/requirements/gap-analysis.md#execution"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.05 local acceptance — Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07.",
         "Observed — Inventory adjustment permits signed qty respecting reservation and records movement/reason. Booking presents adjustment in article workspace. Executed Sales last-unit case applies a negative count correction and reconciles movements to aggregate availability.",
         "Gap or follow-up — Generic correction is covered. Add approval/recount integration only as separate inventory-count workflow.",
         "Audit dependencies — BST-022, BST-023, LAG-019, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T15:54:06Z"
     },
     {
       "requirementId": "LAG-019",
