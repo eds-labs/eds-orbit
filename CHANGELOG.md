@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Orbit ERP adds project-scoped CSV import and export with reusable field mappings, checked updates, standard ERP price approvals, and warehouse opening stock and stock corrections. The pilot is off until a project is explicitly enabled.
+
 - Orbit ERP PR07.6 orders the ERP sidebar by workflow and adds direct access to article, supplier and customer workspaces. Existing favorites, partner records and deep links keep their stable targets.
 
 - Orbit ERP PR07 unifies article pricing navigation, updates versioned Studio layout profiles and standard translations, and opens revisioned Sales and supplier prices in full article details and Quick edit.
