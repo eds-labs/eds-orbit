@@ -2443,62 +2443,68 @@
     {
       "requirementId": "BST-018",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-018"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.06 local acceptance — A project-unique serial is bound to one trace and follows exact Sales allocation, delivery, and origin-linked Inventory inspection. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
         "Observed — Article-level EAN and position movements identify articles and quantities, not serial units or lifecycle provenance.",
         "Gap or follow-up — Introduce scoped serial identity with uniqueness policy, state/location trace and checked pick/return validation.",
         "Audit dependencies — LAG-025, module:inventory, module:wms, module:service"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:24:06Z"
     },
     {
       "requirementId": "BST-019",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-019"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.06 local acceptance — The project article owns lot identity and per-receipt slices. Native signed movements, set reservation and exact Inventory return reconcile with the stock balance. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
         "Observed — No batch/lot attribute or per-lot quantity in FinanceStockItem or movement payload. Operations are by position only.",
         "Gap or follow-up — Introduce lot trace and lot-aware quantities, retention and receipt/withdrawal rules preserving position history.",
         "Audit dependencies — BST-020, LAG-013, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:24:06Z"
     },
     {
       "requirementId": "BST-020",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-020"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.06 local acceptance — A dated lot uses the local project day. Required MHD is validated, expired quantity stays physical, and ineligible units cannot contribute to availability or delivery.",
         "Observed — Timestamps in movements are event times. There is no batch expiry field or expiry check in stock mutation.",
         "Gap or follow-up — Attach expiry to scoped lot rather than global article stock; define empty dates, time zone and consumption restriction.",
         "Audit dependencies — BST-019, LAG-013, module:inventory, module:wms"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:24:06Z"
     },
     {
       "requirementId": "BST-021",
@@ -10561,22 +10567,24 @@
     {
       "requirementId": "LAG-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#lag-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.06 local acceptance — FIFO orders by recorded receipt and stable ID. FEFO adds the eligible expiry date first. The same rotation governs allocation and manual withdrawal, and no tracking override is issued by these routes.",
         "Observed — Stock deductions target a chosen position not lot/serial allocation. No dates enable FEFO, and no lot allocator shows FIFO.",
         "Gap or follow-up — Choose FIFO/FEFO and treatment of expired/undated lots with deterministic tie-break and override recording.",
         "Audit dependencies — BST-019, BST-020, LAG-014, module:wms, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T13:24:06Z"
     },
     {
       "requirementId": "LAG-014",

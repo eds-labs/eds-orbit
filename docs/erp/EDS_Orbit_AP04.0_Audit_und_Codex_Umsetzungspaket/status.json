@@ -116,8 +116,10 @@
         "BST-020",
         "LAG-013"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.06_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.07",
@@ -622,38 +624,77 @@
     {
       "id": "BST-018",
       "owner": "AP04.06",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "A project-unique serial is bound to one trace and follows exact Sales allocation, delivery, and origin-linked Inventory inspection. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-019",
       "owner": "AP04.06",
-      "state": "PLANNED_RECHECK",
+      "state": "PARTIAL_FOLLOW_UP",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The project article owns lot identity and per-receipt slices. Native signed movements, set reservation and exact Inventory return reconcile with the stock balance. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-020",
       "owner": "AP04.06",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A dated lot uses the local project day. Required MHD is validated, expired quantity stays physical, and ineligible units cannot contribute to availability or delivery.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-021",
@@ -1069,14 +1110,27 @@
     {
       "id": "LAG-013",
       "owner": "AP04.06",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "7c582917489e8920c50808158022d0d582014f14",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "FIFO orders by recorded receipt and stable ID. FEFO adds the eligible expiry date first. The same rotation governs allocation and manual withdrawal, and no tracking override is issued by these routes.",
+        "evidence": "AP04.06_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_06_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LAG-014",
@@ -2122,6 +2176,27 @@
         "build": "PASS",
         "framework": "PASS",
         "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.06": {
+      "branch": "codex/orbit-ap04-06",
+      "base": "df0696e6",
+      "commit": "7c582917489e8920c50808158022d0d582014f14",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.06_IMPLEMENTATION.md",
+      "verification": {
+        "upgrade": "PASS",
+        "rls": "PASS_35",
+        "accessMatrix": "PASS_7",
+        "ownerSuitesIncludingInventory": "PASS_68",
+        "fifoAndExpiryBoundary": "PASS",
+        "studio": "PASS_15",
+        "productionBrowser": "PASS_3",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS"
       }
     }
   }

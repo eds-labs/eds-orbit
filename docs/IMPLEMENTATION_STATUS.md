@@ -78,6 +78,14 @@ due standalone holds without releasing Sales commitments. ERP articles show
 physical, inspection, reserved, blocked and local publishable stock, with
 paged history and authorized hold actions. See the [AP04.02 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md).
 
+## ERP AP04.06 lot, serial, expiry and rotation tracking (local)
+
+Inventory supports article-level trace policy, reconciled trace balances
+and exact origin-linked inspection returns. Sales reserves and fulfils
+specific units for stock articles and frozen set components. The stock
+workspace and Studio show expiry and trace history. The [AP04.06 evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md)
+records the local tests, legacy-stock activation gate and AP02/AP08 limits.
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

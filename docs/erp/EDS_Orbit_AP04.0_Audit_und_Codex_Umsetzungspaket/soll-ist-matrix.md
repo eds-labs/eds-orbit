@@ -164,3 +164,15 @@ Implementation `a0a48c79160724dae97327a6d0a153bcf0d9d6a1`. PASS applies to the i
 | BST-022 | PR_READY | verified / verified / verified / verified | The article and position ledger returns scoped, paginated signed movements and links hold and native return-inspection reversals when the origin exists. General correction workflow remains AP04.05. |
 | BST-025 | PARTIAL_FOLLOW_UP | verified / partial / partial / partial | Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06. |
 | BST-026 | PR_READY | verified / verified / verified / verified | Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06. |
+
+## AP04.06 implementation
+
+Implementation `7c582917489e8920c50808158022d0d582014f14`. PASS applies to the implemented AP04.06 slice.
+[Execution evidence and follow-up scope](AP04.06_IMPLEMENTATION.md)
+
+| ID | AP04.06 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-018 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | A project-unique serial is bound to one trace and follows exact Sales allocation, delivery, and origin-linked Inventory inspection. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated. |
+| BST-019 | PARTIAL_FOLLOW_UP | verified / partial / verified / partial | The project article owns lot identity and per-receipt slices. Native signed movements, set reservation and exact Inventory return reconcile with the stock balance. AP02 and AP08 intake without identities, historic-stock reconciliation and later transfer remain gated. |
+| BST-020 | PR_READY | verified / verified / verified / verified | A dated lot uses the local project day. Required MHD is validated, expired quantity stays physical, and ineligible units cannot contribute to availability or delivery. |
+| LAG-013 | PR_READY | verified / verified / verified / verified | FIFO orders by recorded receipt and stable ID. FEFO adds the eligible expiry date first. The same rotation governs allocation and manual withdrawal, and no tracking override is issued by these routes. |

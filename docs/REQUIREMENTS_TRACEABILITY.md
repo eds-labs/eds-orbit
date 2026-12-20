@@ -294,6 +294,16 @@ links the per-requirement matrix and PostgreSQL, API and browser evidence.
 The [AP04.02 implementation and test evidence](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md) records local
 upgrade, permission, scheduling, AP01/AP02/AP08 and browser checks.
 
+## ERP AP04.06 lots, serials, expiry and rotation
+
+| Requirement IDs | Contract and evidence |
+| --- | --- |
+| BST-018–019 | Scoped lot and serial identity, signed trace balances against the existing journal, and exact Sales allocation and Inventory return origin. Continuation for legacy-positive stock and trace-free native receipt contracts is gated. |
+| BST-020, LAG-013 | Project-local expiry date, physically retained expired quantity and deterministic FIFO/FEFO selection for trace-aware movements. |
+
+The [AP04.06 implementation and acceptance record](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.06_IMPLEMENTATION.md) includes the
+migration, RLS, owner integrations, and local Studio/browser evidence.
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |
