@@ -361,6 +361,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/purchasing-order-receipts.integration.test.ts"
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Assigned confirmed Purchasing orders and separately approved replacements contribute their exact open base quantities. Receipts and cancellations reduce the original source balance. Unassigned and undated quantities remain visible.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -496,6 +509,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Versioned standard warehouse rules store a validated minimum in the article's base unit, distinct from reorder and safety quantities.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -557,6 +583,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "An explicit reorder point triggers a suggested replenishment at equality and below using eligible free stock, qualified inbound and unreserved commitments.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -618,6 +657,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The maximum is a planning target and warning threshold, with explicit visibility when minimum or multiple rounding would exceed it.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -679,6 +731,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The warehouse safety quantity reports a projected shortfall through Inventory planning. Holds, availability and publication policies retain their existing semantics.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -740,6 +805,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -1023,6 +1101,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -1639,6 +1730,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L585, apps/api/tests/inventory-articles.integration.test.ts#L237",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage.",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
     }
   },
   {

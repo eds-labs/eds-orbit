@@ -2169,22 +2169,24 @@
     {
       "requirementId": "BST-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — Assigned confirmed Purchasing orders and separately approved replacements contribute their exact open base quantities. Receipts and cancellations reduce the original source balance. Unassigned and undated quantities remain visible.",
         "Observed — Receipt records stock already booked. No outstanding inbound quantity is derived from a procurement order or linked delivery schedule.",
         "Gap or follow-up — Relate confirmed purchase lines/schedules to destination locations and compute outstanding inbound with partial receipts/cancel.",
         "Audit dependencies — LAG-015, module:purchasing, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-006",
@@ -2211,102 +2213,112 @@
     {
       "requirementId": "BST-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — Versioned standard warehouse rules store a validated minimum in the article's base unit, distinct from reorder and safety quantities.",
         "Observed — No minimum level on article or stock position; blocking below reserved implements a different invariant.",
         "Gap or follow-up — Decide SKU/location scope and unit for minimum, then add editable policy and threshold boundary tests.",
         "Audit dependencies — BST-012, BST-015, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — An explicit reorder point triggers a suggested replenishment at equality and below using eligible free stock, qualified inbound and unreserved commitments.",
         "Observed — No reorder point in Inventory settings, model or stock booking. Current availability offers one possible policy input.",
         "Gap or follow-up — Define reorder-point formula versus explicit threshold, lead time and inbound credit; expose its state distinctly from minimum.",
         "Audit dependencies — BST-005, BST-007, BST-015, module:purchasing, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — The maximum is a planning target and warning threshold, with explicit visibility when minimum or multiple rounding would exceed it.",
         "Observed — Current API bounds an individual movement request; it does not model a maximum stock target per location or article.",
         "Gap or follow-up — Define allowed capacity versus procurement target and persistence/validation scope.",
         "Audit dependencies — BST-012, LAG-009, LAG-010, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — The warehouse safety quantity reports a projected shortfall through Inventory planning. Holds, availability and publication policies retain their existing semantics.",
         "Observed — Project stock uses physical minus reserved with no safety-stock term or allocation rule.",
         "Gap or follow-up — Decide operational safety buffer versus sales channel publication policy; define location-aware thresholds and shortage behavior.",
         "Audit dependencies — BST-002, BST-017, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity.",
         "Observed — Inventory/Sales stock paths contain quantities and movements but no inputs for order lot optimization, supplier multiples or lead time.",
         "Gap or follow-up — Choose minimum/order multiple and economic order quantity policy; use procurement source conditions, demand and inbound projections.",
         "Audit dependencies — BST-005, BST-008, module:purchasing"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-012",
@@ -2383,22 +2395,24 @@
     {
       "requirementId": "BST-015",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-015"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock.",
         "Observed — Stock booking changes quantity inside Inventory but has no low-stock event or supplier order creation path.",
         "Gap or follow-up — Use threshold/input definitions to produce an idempotent replenishment suggestion and authorized purchasing action.",
         "Audit dependencies — BST-007, BST-008, BST-011, module:purchasing, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-016",
@@ -2575,22 +2589,24 @@
     {
       "requirementId": "BST-024",
       "status": {
-        "database": "partial",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-024"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.03 local acceptance — Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage.",
         "Observed — Current positions and dated delivery/ledger are possible inputs, with no demand-window/stock-cover read model or product dashboard.",
         "Gap or follow-up — Define demand rate, no-sales case, treatment of reserves and inbound, then compute scoped days-of-cover.",
         "Audit dependencies — BST-001, AST-001, module:inventory, module:business-intelligence"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T16:16:00Z"
     },
     {
       "requirementId": "BST-025",

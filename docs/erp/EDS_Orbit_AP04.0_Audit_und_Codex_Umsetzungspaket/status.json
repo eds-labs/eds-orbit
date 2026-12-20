@@ -71,8 +71,10 @@
         "BST-015",
         "BST-024"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.03_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.04",
@@ -420,14 +422,27 @@
     {
       "id": "BST-005",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Assigned confirmed Purchasing orders and separately approved replacements contribute their exact open base quantities. Receipts and cancellations reduce the original source balance. Unassigned and undated quantities remain visible.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-006",
@@ -457,62 +472,127 @@
     {
       "id": "BST-007",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Versioned standard warehouse rules store a validated minimum in the article's base unit, distinct from reorder and safety quantities.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-008",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "An explicit reorder point triggers a suggested replenishment at equality and below using eligible free stock, qualified inbound and unreserved commitments.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-009",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The maximum is a planning target and warning threshold, with explicit visibility when minimum or multiple rounding would exceed it.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-010",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The warehouse safety quantity reports a projected shortfall through Inventory planning. Holds, availability and publication policies retain their existing semantics.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-011",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-012",
@@ -592,14 +672,27 @@
     {
       "id": "BST-015",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-016",
@@ -765,14 +858,27 @@
     {
       "id": "BST-024",
       "owner": "AP04.03",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage.",
+        "evidence": "AP04.03_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_03_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "BST-025",
@@ -2331,6 +2437,35 @@
         "studio": "PASS_6",
         "productionBrowser": "PASS_1",
         "productionBrowserRegression": "PASS_4",
+        "lint": "PASS",
+        "typecheck": "PASS",
+        "build": "PASS",
+        "framework": "PASS",
+        "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.03": {
+      "branch": "codex/orbit-ap04-03",
+      "base": "1919946b86cf27caafcc13c6f876ca351c0644ec",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "b65496c1ce56e17b866def93ea03110a72b5c87b",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.03_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "upgrade": "PASS",
+        "mainMergeTreeUpgrade": "PASS",
+        "rls": "PASS_37",
+        "moduleRegistry": "PASS_9",
+        "accessMatrix": "PASS_7",
+        "planningInventory": "PASS_26",
+        "ownerRegression": "PASS_86",
+        "finalOwnerRerun": "PASS_48",
+        "finalSalesReturnsRerun": "PASS_17",
+        "studio": "PASS_9",
+        "productionBrowser": "PASS_1",
+        "productionBrowserRegression": "PASS_5",
         "lint": "PASS",
         "typecheck": "PASS",
         "build": "PASS",

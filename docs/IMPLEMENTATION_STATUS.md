@@ -104,6 +104,14 @@ the workflow and preview-based corrections. Existing holds, reservations
 and lot/serial integrity are enforced throughout.
 [AP04.05 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
 
+## ERP AP04.03 replenishment and coverage (local)
+
+Inventory applies versioned article and warehouse policy to eligible free
+stock, qualified Purchasing inbound and unreserved Sales demand. Orbit Studio
+offers the policy, proposal and coverage view. Purchasing explicitly adopts a
+current proposal into its native draft.
+[AP04.03 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

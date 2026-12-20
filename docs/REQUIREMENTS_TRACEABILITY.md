@@ -326,6 +326,17 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.05 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.05_IMPLEMENTATION.md)
 
+## ERP AP04.03 replenishment and coverage
+
+- BST-005 covers assigned normal and replacement inbound with separate undated
+  and unassigned quantities.
+- BST-007–011 cover minimum, reorder, maximum, safety and order lot settings.
+- BST-015 covers unique open replenishment references and native draft adoption.
+- BST-024 covers free-stock coverage based on gross posted Sales and separate
+  physical returns, with explicit no-sales and unavailable states.
+
+[AP04.03 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.03_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

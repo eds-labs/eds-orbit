@@ -198,3 +198,19 @@ Implementation `1aceec679cde0832a01a6e2e80e2a6274fa6a10a`. PASS applies to the l
 | BST-006 | PR_READY | verified / verified / verified / verified | Dispatch moves physical stock from the selected position to project transit. Partial receipt and return reduce only open transit. Article project physical stock includes transit, while position availability excludes transit. |
 | LAG-017 | PR_READY | verified / verified / verified / verified | Atomic direct and staged transit transfers preserve the native signed journal, lot/serial identity, original receipt age, scoped position attribution and exactly-once request receipts. |
 | LAG-018 | PR_READY | verified / verified / verified / verified | Previewed and reasoned Inventory corrections append signed ledger evidence and support an explicit original movement. Scheduled inventory count approvals and recounts belong to AP04.07. |
+
+## AP04.03 implementation
+
+Implementation `b65496c1ce56e17b866def93ea03110a72b5c87b`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.03_IMPLEMENTATION.md)
+
+| ID | AP04.03 state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| BST-005 | PR_READY | verified / verified / verified / verified | Assigned confirmed Purchasing orders and separately approved replacements contribute their exact open base quantities. Receipts and cancellations reduce the original source balance. Unassigned and undated quantities remain visible. |
+| BST-007 | PR_READY | verified / verified / verified / verified | Versioned standard warehouse rules store a validated minimum in the article's base unit, distinct from reorder and safety quantities. |
+| BST-008 | PR_READY | verified / verified / verified / verified | An explicit reorder point triggers a suggested replenishment at equality and below using eligible free stock, qualified inbound and unreserved commitments. |
+| BST-009 | PR_READY | verified / verified / verified / verified | The maximum is a planning target and warning threshold, with explicit visibility when minimum or multiple rounding would exceed it. |
+| BST-010 | PR_READY | verified / verified / verified / verified | The warehouse safety quantity reports a projected shortfall through Inventory planning. Holds, availability and publication policies retain their existing semantics. |
+| BST-011 | PR_READY | verified / verified / verified / verified | The planner uses optional fixed lot, minimum order and rounding multiple. Native Purchasing validates current supplier terms, unit conversion and price when selecting an exact order quantity. |
+| BST-015 | PR_READY | verified / verified / verified / verified | A current preview retains one open replenishment reference per article and warehouse. An authorized Purchasing actor can explicitly create one native draft under the same lock. |
+| BST-024 | PR_READY | verified / verified / verified / verified | Coverage divides eligible free quantity by gross native Sales units over the configured completed local days. Posted returns stay separate; zero sales and unavailable data have explicit states without numeric coverage. |

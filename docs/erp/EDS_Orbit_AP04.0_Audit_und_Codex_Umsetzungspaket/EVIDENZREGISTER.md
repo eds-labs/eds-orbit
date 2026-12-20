@@ -95,3 +95,10 @@ The [AP04.05 acceptance record](AP04.05_IMPLEMENTATION.md) links the tested owne
 migration and standard warehouse flows for BST-006, LAG-017 and LAG-018.
 The baseline is the local AP04.04 stack and the Main recheck is recorded
 separately. The tests used synthetic data.
+
+## AP04.03 local evidence
+
+The [AP04.03 acceptance record](AP04.03_IMPLEMENTATION.md) links the tested owner commands,
+migration and standard warehouse flows for BST-005, BST-007–011, BST-015 and BST-024.
+The baseline is the local AP04.05 stack and the Main recheck is recorded
+separately. The tests used synthetic data.
