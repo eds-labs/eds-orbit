@@ -3931,282 +3931,310 @@
     {
       "requirementId": "LOG-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-001"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Exact article net grams are distinct from shipping estimates and aggregate over frozen physical base quantities.",
         "Observed — Item/stock model has no product net mass; carrier parcel weight is measured at shipment time.",
         "Gap or follow-up — Choose authoritative article or variant net weight and canonical unit; validate edit and reuse in outbound calculation.",
         "Audit dependencies — LOG-002, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-002"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Article and pack-unit shipping grams are editable separately from the recorded actual parcel.",
         "Observed — Existing weightGrams belongs to manually entered FinanceShipment.parcel, without article or packaging-weight source.",
         "Gap or follow-up — Add article/pack-unit shipping weight or an explicit net+tare calculation, keeping actual booked weight separate.",
         "Audit dependencies — LOG-001, LOG-009, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-003"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Length uses bounded positive integer millimeters or null and is available in article and Studio views.",
         "Observed — Parcel lengthMm is captured in Logistics only; article create/read/patch schema has no length.",
         "Gap or follow-up — Model product length in base unit with dimensional validation and refresh full/quick display.",
         "Audit dependencies — LOG-006, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-004"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Width uses the same canonical millimeters throughout Inventory and shipment observations.",
         "Observed — Parcel widthMm is captured in Logistics only; article create/read/patch schema has no width.",
         "Gap or follow-up — Model product width in base unit with dimensional validation and controlled conversion in Logistics.",
         "Audit dependencies — LOG-006, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-005"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Height is modeled and displayed with width and length.",
         "Observed — Parcel heightMm is captured in Logistics only; article create/read/patch schema has no height.",
         "Gap or follow-up — Model product height in base unit and expose alongside width/length.",
         "Audit dependencies — LOG-006, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-006"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Carton and pallet dimensions belong to a canonical packaging unit. The live parcel retains its own captured dimensions.",
         "Observed — Actual shipment parcel has three dimensions but reusable product packaging definitions have no dimensions or association.",
         "Gap or follow-up — Model outer/inner dimensions on package type or item pack unit, preserving independent shipment snapshots.",
         "Audit dependencies — LOG-009, VER-004, VER-005, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-007"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Volume uses exact cubic millimeters when all three dimensions are known and otherwise returns null.",
         "Observed — Parcel numbers are validated; no product dimensions or volume calculation exists on article read, write or UI.",
         "Gap or follow-up — Define volume source, precision and null/zero handling, computing from validated dimensions if appropriate.",
         "Audit dependencies — LOG-003, LOG-004, LOG-005, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-008"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Logistics owns stable project-scoped classes. Inventory links an active class by ID and Logistics evaluates it when booking.",
         "Observed — Shipment service is a carrier string, without article classification or eligibility rules.",
         "Gap or follow-up — Create scoped shipping-class definition and Inventory reference consumed through Logistics policy.",
         "Audit dependencies — VSR-007, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-009"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Packaging reuses AP01 unit roles and exact stock conversions.",
         "Observed — Article unit is a single immutable key. No unit hierarchy, conversion factor, pack quantity or per-package link is available.",
         "Gap or follow-up — Define packaging units distinct from stock base unit and preserve Sales/base quantity semantics.",
         "Audit dependencies — LOG-010, LOG-016, VER-001, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-010"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Packaging uses existing per-unit AP01 identifiers, including GTINs with leading zeroes.",
         "Observed — InventoryArticle.ean is a single article value. No barcode assigned by pack level, packaging unit or conversion; parcel schema has no barcode.",
         "Gap or follow-up — Put package GTIN on scoped packaging relation with validation and scanning semantics.",
         "Audit dependencies — LOG-009, LAG-024, module:inventory"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-011"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — A managed bulky class blocks manual carrier booking without a trusted capability. Service and rule eligibility belong to AP04.08c and AP04.09.",
         "Observed — Parcel dimension/weight validation caps sizes but stores no article bulky goods classification or service exclusion.",
         "Gap or follow-up — Define bulky-service rule or managed attribute, thresholds and override audit separately from physical size capture.",
         "Audit dependencies — LOG-003, LOG-004, LOG-005, VSR-008, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Dangerous class blocks independently of the AP01.7b declaration and transport checks. Carrier capability data belongs to AP04.08c.",
         "Observed — Article and parcel schemas expose no hazardous-goods classification. Weight and address constraints do not classify hazards.",
         "Gap or follow-up — Define controlled dangerous-goods codes and authorities, then add eligibility checks on Logistics contracts.",
         "Audit dependencies — VSR-009, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-013",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-013"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Manual booking retains native country, recall and transport checks. The shipment preview reports class decisions for frozen commercial positions.",
         "Observed — Logistics accepts chosen carrier/service and parcel schema. No article country, carrier, license or destination exclusion is enforced.",
         "Gap or follow-up — Define permitted shipping restrictions and decision evidence, including cross-border and safety conditions.",
         "Audit dependencies — LOG-008, LOG-012, VSR-012, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-014"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
         "Observed — Shipment supports multiple parcels against delivered capacity in service, while UI sends all delivery lines and no item-level separate shipment rule.",
         "Gap or follow-up — Add separately-shipped rule and operational split/validation preserving delivery capacities.",
         "Audit dependencies — LOG-013, LAG-023, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "LOG-015",
@@ -4231,22 +4259,24 @@
     {
       "requirementId": "LOG-016",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#log-016"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity.",
         "Observed — Single article unit and parcel measurements contain no pallet unit conversion, layering or quantity.",
         "Gap or follow-up — Model pallet level as scoped unit conversion plus packaging definition and enforce consistent lower-level multiplication.",
         "Audit dependencies — LOG-009, VER-003, module:inventory, module:logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "CMP-001",
@@ -11585,22 +11615,24 @@
     {
       "requirementId": "STD-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
       },
       "evidence": [
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#std-012"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
+        "AP04.08a local acceptance — Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09.",
         "Observed — Logistics records carrier/service and parcel information. No reusable shipping class is exposed on Inventory article or the Sales/Logistics contract.",
         "Gap or follow-up — Choose shipping class vocabulary and owner then bind it to supported shipping policies and channel methods.",
         "Audit dependencies — EC-016, inventory, logistics"
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-20T17:32:58Z"
     },
     {
       "requirementId": "STD-013",

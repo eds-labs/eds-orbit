@@ -121,6 +121,15 @@ Stock value remains unvalued pending the Finance/AP03 method and currency
 contract.
 [AP04.07 acceptance, owner boundaries and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
 
+## ERP AP04.08a article logistics and shipping classes (local)
+
+Inventory models product and packaging measurements, shipping estimates
+and variant overrides based on existing AP01 units and identifiers.
+Logistics manages scoped shipping classes and checks frozen order
+positions before carrier booking. Carrier capabilities, method rules
+and operational parcel splitting remain in AP04.08c, AP04.09 and AP04.10.
+[AP04.08a acceptance and release status](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
+
 ## Unified Studio article navigation (local)
 
 The full article uses one Studio rail for Inventory, Purchasing and Sales.

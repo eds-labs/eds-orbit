@@ -170,8 +170,10 @@
         "LOG-016",
         "STD-012"
       ],
-      "status": "PLANNED",
-      "evidence": []
+      "status": "PR_READY",
+      "evidence": [
+        "AP04.08a_IMPLEMENTATION.md"
+      ]
     },
     {
       "id": "AP04.08b",
@@ -1558,170 +1560,352 @@
     {
       "id": "LOG-001",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Exact article net grams are distinct from shipping estimates and aggregate over frozen physical base quantities.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-002",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Article and pack-unit shipping grams are editable separately from the recorded actual parcel.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-003",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Length uses bounded positive integer millimeters or null and is available in article and Studio views.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-004",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Width uses the same canonical millimeters throughout Inventory and shipment observations.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-005",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Height is modeled and displayed with width and length.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-006",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Carton and pallet dimensions belong to a canonical packaging unit. The live parcel retains its own captured dimensions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-007",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Volume uses exact cubic millimeters when all three dimensions are known and otherwise returns null.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-008",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Logistics owns stable project-scoped classes. Inventory links an active class by ID and Logistics evaluates it when booking.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-009",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Packaging reuses AP01 unit roles and exact stock conversions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-010",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Packaging uses existing per-unit AP01 identifiers, including GTINs with leading zeroes.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-011",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "A managed bulky class blocks manual carrier booking without a trusted capability. Service and rule eligibility belong to AP04.08c and AP04.09.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-012",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Dangerous class blocks independently of the AP01.7b declaration and transport checks. Carrier capability data belongs to AP04.08c.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-013",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "V",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Manual booking retains native country, recall and transport checks. The shipment preview reports class decisions for frozen commercial positions.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "LOG-014",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "DEFERRED_AP04_10"
+      }
     },
     {
       "id": "LOG-015",
@@ -1738,26 +1922,52 @@
     {
       "id": "LOG-016",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "PR_READY",
+        "layers": {
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
+        },
+        "finding": "Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
+      }
     },
     {
       "id": "STD-012",
       "owner": "AP04.08a",
-      "state": "PLANNED_RECHECK",
+      "state": "BLOCKED",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – Umsetzung/Regression"
+      "scope": "STANDARD – Umsetzung/Regression",
+      "implementation": {
+        "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+        "state": "BLOCKED",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "verified",
+          "tests": "partial"
+        },
+        "finding": "Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09.",
+        "evidence": "AP04.08a_IMPLEMENTATION.md",
+        "testExecution": "DEFERRED_AP04_08C_09"
+      }
     },
     {
       "id": "VER-001",
@@ -2556,6 +2766,35 @@
         "build": "PASS",
         "framework": "PASS",
         "openApiRegeneration": "PASS"
+      }
+    },
+    "AP04.08a": {
+      "branch": "codex/orbit-ap04-08a",
+      "base": "3aba4e7e7e261cbab57c0a9c3567eae20a6e4285",
+      "mainRechecked": "7fd59db313671d8bebe42e4a2abe029b5836284b",
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "pullRequest": null,
+      "fullGitHubActions": "DEFERRED_BY_OWNER",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "blockedRequirements": [
+        "LOG-014",
+        "STD-012"
+      ],
+      "verification": {
+        "postgresInventory": "PASS_26",
+        "postgresSalesLogisticsSafetyPurchasing": "PASS_58",
+        "postgresLogisticsRls": "PASS_42",
+        "studioPickAndModules": "PASS_38",
+        "studioRegistryUnits": "PASS_20",
+        "authenticatedAccessMatrix": "PASS_7_WITH_7_ADDITIONS",
+        "productionChromium": "PASS_3_FOCUSED_AND_7_PREDECESSORS",
+        "migrationHistoricalAndMain": "PASS",
+        "prismaLocalAndMain": "PASS",
+        "lintTypecheckProductionBuild": "PASS",
+        "openapiAndClient": "REGENERATED",
+        "localMainMergeTree": "CLEAN",
+        "splitAndCapacity": "DEFERRED_AP04_10",
+        "carrierMethodEligibility": "DEFERRED_AP04_08C_09"
       }
     }
   }

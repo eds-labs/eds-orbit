@@ -3926,6 +3926,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Exact article net grams are distinct from shipping estimates and aggregate over frozen physical base quantities.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -3988,6 +4001,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Article and pack-unit shipping grams are editable separately from the recorded actual parcel.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4050,6 +4076,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Length uses bounded positive integer millimeters or null and is available in article and Studio views.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4112,6 +4151,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Width uses the same canonical millimeters throughout Inventory and shipment observations.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4174,6 +4226,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Height is modeled and displayed with width and length.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4236,6 +4301,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Carton and pallet dimensions belong to a canonical packaging unit. The live parcel retains its own captured dimensions.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4298,6 +4376,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Volume uses exact cubic millimeters when all three dimensions are known and otherwise returns null.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4360,6 +4451,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Logistics owns stable project-scoped classes. Inventory links an active class by ID and Logistics evaluates it when booking.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4422,6 +4526,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L937"
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Packaging reuses AP01 unit roles and exact stock conversions.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4484,6 +4601,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L937"
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Packaging uses existing per-unit AP01 identifiers, including GTINs with leading zeroes.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4546,6 +4676,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "A managed bulky class blocks manual carrier booking without a trusted capability. Service and rule eligibility belong to AP04.08c and AP04.09.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4608,6 +4751,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-operational-safety.integration.test.ts"
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Dangerous class blocks independently of the AP01.7b declaration and transport checks. Carrier capability data belongs to AP04.08c.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4670,6 +4826,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "PASS_EXISTING_SLICE",
       "testDetail": "apps/api/tests/inventory-operational-safety.integration.test.ts"
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Manual booking retains native country, recall and transport checks. The shipment preview reports class decisions for frozen commercial positions.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4732,6 +4901,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "DEFERRED_AP04_10"
     }
   },
   {
@@ -4856,6 +5038,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "PR_READY",
+      "layers": {
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
+      },
+      "finding": "Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "PASS_AP04_08A_IMPLEMENTED_SCOPE"
     }
   },
   {
@@ -4915,6 +5110,19 @@
       "testSource": "apps/api/tests/inventory-articles.integration.test.ts#L937, apps/api/tests/customer-shipping.integration.test.ts#L224",
       "testExecution": "NOT_RUN_PER_REQUIREMENT",
       "testDetail": "No requirement-specific current Main acceptance."
+    },
+    "implementation": {
+      "commit": "70e6681d6d1739c97e83c2483b7ed7ab0220b29d",
+      "state": "BLOCKED",
+      "layers": {
+        "database": "verified",
+        "backend": "partial",
+        "frontend": "verified",
+        "tests": "partial"
+      },
+      "finding": "Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09.",
+      "evidence": "AP04.08a_IMPLEMENTATION.md",
+      "testExecution": "DEFERRED_AP04_08C_09"
     }
   },
   {

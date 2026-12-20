@@ -31,3 +31,4 @@
 - [AP04.05 · Stock transfers and corrections](AP04.05_IMPLEMENTATION.md)
 - [AP04.03 · Replenishment and stock coverage](AP04.03_IMPLEMENTATION.md)
 - [AP04.07 · Stock counts and valuation readiness](AP04.07_IMPLEMENTATION.md)
+- [AP04.08a · Article logistics and shipping classes](AP04.08a_IMPLEMENTATION.md)

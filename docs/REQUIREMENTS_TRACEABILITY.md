@@ -347,6 +347,17 @@ migration, RLS, owner integrations, and local Studio/browser evidence.
 
 [AP04.07 implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.07_IMPLEMENTATION.md)
 
+## ERP AP04.08a article logistics and shipping classes
+
+- LOG-001–013 and LOG-016 cover article and package data, variant overrides,
+  canonical units and GTINs, and fail-closed manual shipment assessment.
+- LOG-014 captures the separate-shipping flag. Operational splitting and
+  validation are tracked in AP04.10.
+- STD-012 establishes the shared Logistics class vocabulary. Positive
+  carrier and method eligibility is tracked in AP04.08c and AP04.09.
+
+[AP04.08a implementation and verification](erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.08a_IMPLEMENTATION.md)
+
 ## Inventory article workspace (local, 2026-12-01)
 
 | Requirement | Implementation / verification |

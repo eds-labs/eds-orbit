@@ -226,3 +226,27 @@ Implementation `f482b5f3e9706cd273abac35b7c813d87350576c`. PASS applies to the l
 | BST-023 | PR_READY | verified / verified / verified / verified | Count rounds retain exact observations, snapshots, actors and reasons. Closed counts link each changed line to its native signed correction. Exact replay returns immutable evidence. |
 | LAG-019 | PR_READY | verified / verified / verified / verified | A scheduled count captures stable positions and trace quantities at start, supports blind counting and recount after a movement conflict, and requires authorized approval before correction. |
 | LAG-020 | PR_READY | verified / verified / verified / verified | Operators manually plan cycle counts with a warehouse, selected positions, assignee, date and optional frequency. Reassignment and recount retain evidence. No automatic WMS scheduling is introduced. |
+
+## AP04.08a implementation
+
+Implementation `70e6681d6d1739c97e83c2483b7ed7ab0220b29d`. PASS applies to the local standard warehouse slice.
+[Acceptance evidence and owner boundaries](AP04.08a_IMPLEMENTATION.md)
+
+| ID | AP04.08a state | DB / API / UI / tests | Result |
+| --- | --- | --- | --- |
+| LOG-001 | PR_READY | verified / verified / verified / verified | Exact article net grams are distinct from shipping estimates and aggregate over frozen physical base quantities. |
+| LOG-002 | PR_READY | verified / verified / verified / verified | Article and pack-unit shipping grams are editable separately from the recorded actual parcel. |
+| LOG-003 | PR_READY | verified / verified / verified / verified | Length uses bounded positive integer millimeters or null and is available in article and Studio views. |
+| LOG-004 | PR_READY | verified / verified / verified / verified | Width uses the same canonical millimeters throughout Inventory and shipment observations. |
+| LOG-005 | PR_READY | verified / verified / verified / verified | Height is modeled and displayed with width and length. |
+| LOG-006 | PR_READY | verified / verified / verified / verified | Carton and pallet dimensions belong to a canonical packaging unit. The live parcel retains its own captured dimensions. |
+| LOG-007 | PR_READY | verified / verified / verified / verified | Volume uses exact cubic millimeters when all three dimensions are known and otherwise returns null. |
+| LOG-008 | PR_READY | verified / verified / verified / verified | Logistics owns stable project-scoped classes. Inventory links an active class by ID and Logistics evaluates it when booking. |
+| LOG-009 | PR_READY | verified / verified / verified / verified | Packaging reuses AP01 unit roles and exact stock conversions. |
+| LOG-010 | PR_READY | verified / verified / verified / verified | Packaging uses existing per-unit AP01 identifiers, including GTINs with leading zeroes. |
+| LOG-011 | PR_READY | verified / verified / verified / verified | A managed bulky class blocks manual carrier booking without a trusted capability. Service and rule eligibility belong to AP04.08c and AP04.09. |
+| LOG-012 | PR_READY | verified / verified / verified / verified | Dangerous class blocks independently of the AP01.7b declaration and transport checks. Carrier capability data belongs to AP04.08c. |
+| LOG-013 | PR_READY | verified / verified / verified / verified | Manual booking retains native country, recall and transport checks. The shipment preview reports class decisions for frozen commercial positions. |
+| LOG-014 | BLOCKED | verified / partial / verified / partial | The explicit separate-shipping flag is captured and exposed. Operational splitting and capacity validation belong to AP04.10. |
+| LOG-016 | PR_READY | verified / verified / verified / verified | Pallet configuration requires a valid carton relation and an exact multiple of the carton base quantity. |
+| STD-012 | BLOCKED | verified / partial / verified / partial | Logistics class vocabulary, links and fail-closed booking are verified. Positive transport-method eligibility needs AP04.08c and AP04.09. |
