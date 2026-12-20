@@ -119,6 +119,8 @@ export type ArticleDetail = ArticleIdentity &
     categoryIds: string[];
     primaryCategoryId: string | null;
     positions: StockPosition[];
+    inTransit?: number;
+    projectPhysicalOnHand?: number;
     defaultLocationId?: string | null;
     effectiveDefaultLocationId?: string | null;
     stockLocationPreferences?: { locationId: string; pickRank: number }[];

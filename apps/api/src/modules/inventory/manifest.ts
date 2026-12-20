@@ -12,6 +12,8 @@ export const inventoryModule: ServerModule = {
     "FinanceStockItem",
     "FinanceStockMovement",
     "InventoryStockHold",
+    "InventoryStockTransfer",
+    "InventoryStockTransferEvent",
     "InventoryStockLot",
     "InventoryStockTrace",
     "InventoryStockTraceMovement",

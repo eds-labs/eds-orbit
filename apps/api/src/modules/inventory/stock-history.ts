@@ -33,6 +33,7 @@ export const historyView = z.object({
       stockHoldId: z.uuid().nullable(),
       reversesMovementId: z.uuid().nullable(),
       manualMovement: manualMovementDetails.optional(),
+      transferId: z.uuid().optional(),
     }),
   ),
   nextCursor: z.uuid().nullable(),
@@ -118,6 +119,26 @@ export async function readStockHistory(
     const details = manualMovementDetails.safeParse(event.metadata);
     if (details.success) manualById.set(event.resourceId, details.data);
   }
+  const stockOperationIds = page.flatMap(({ id, kind }) =>
+    ["transfer_out", "transfer_in", "transfer_return", "correction"].includes(kind) ? [id] : [],
+  );
+  const stockEvents = stockOperationIds.length
+    ? await tx.inventoryStockTransferEvent.findMany({
+        where: {
+          ...tenant,
+          OR: [
+            { outMovementId: { in: stockOperationIds } },
+            { inMovementId: { in: stockOperationIds } },
+          ],
+        },
+        select: { outMovementId: true, inMovementId: true, transferId: true, reversesMovementId: true },
+      })
+    : [];
+  const stockOperationById = new Map(
+    stockEvents.flatMap((event) =>
+      [event.outMovementId, event.inMovementId].flatMap((id) => id ? [[id, event] as const] : []),
+    ),
+  );
   const holdIds = page.flatMap((row) =>
     row.stockHoldId && row.kind !== "hold_created" ? [row.stockHoldId] : [],
   );
@@ -157,11 +178,12 @@ export async function readStockHistory(
       reference: row.stockHoldId ? row.reason : externalKey,
       createdAt: createdAt.toISOString(),
       manualMovement: manualById.get(row.id),
+      transferId: stockOperationById.get(row.id)?.transferId ?? undefined,
       reversesMovementId: returnReversal(row.kind)
         ? (originalReturns.get(row.reason) ?? null)
         : row.stockHoldId && row.kind !== "hold_created"
           ? (originalHolds.get(row.stockHoldId) ?? null)
-          : null,
+          : (stockOperationById.get(row.id)?.reversesMovementId ?? null),
     })),
     nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
   };

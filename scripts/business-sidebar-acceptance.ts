@@ -29,7 +29,8 @@ for (const port of [4320, 4321]) {
 const children: ChildProcess[] = [];
 const pricingAcceptance = process.env.E2E_PR07_8 === "1";
 const pickAcceptance = process.env.E2E_AP04_04 === "1";
-const warehouseAcceptance = process.env.E2E_AP04_STUDIO === "1" || pickAcceptance;
+const transferAcceptance = process.env.E2E_AP04_05 === "1";
+const warehouseAcceptance = process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance;
 const studioMode =
   process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : warehouseAcceptance ? "tables" : undefined);
 const pricingStudio = pricingAcceptance && studioMode === "full";
@@ -273,6 +274,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (transferAcceptance) {
+    await run([spec("inventory-stock-transfers")]);
   } else if (pickAcceptance) {
     await run([spec("inventory-pick-list")]);
   } else if (warehouseAcceptance) {

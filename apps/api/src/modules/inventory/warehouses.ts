@@ -1,3 +1,4 @@
+import { assertNoOpenStockTransit } from "./stock-transit-guard.ts";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -181,12 +182,19 @@ export async function updateWarehouse(
     if (existing.isLegacy) conflict("WAREHOUSE_CODE_CONFLICT");
     await ensureWarehouseCode(tx, scope, data.code, id);
   }
-  if (data.active === false && existing.active) {
+  if ((data.active === false && existing.active) || (data.type && data.type !== existing.type)) {
     const locations = await tx.inventoryStockLocation.findMany({
       where: { ...scoped(scope), warehouseId: id },
       select: { id: true },
     });
+    const positions = await tx.financeStockItem.findMany({
+      where: { ...scoped(scope), stockLocationId: { in: locations.map(({ id }) => id) } },
+      select: { id: true },
+    });
+    if (positions.length)
+      await assertNoOpenStockTransit(tx, scope, { positionIds: positions.map(({ id }) => id) });
     if (
+      data.active === false && existing.active &&
       await tx.financeStockItem.findFirst({
         where: {
           ...scoped(scope),
@@ -323,6 +331,13 @@ export async function updateLocation(
   if (existing.version !== version) conflict("VERSION_CONFLICT");
   await validateLocation(tx, scope, existing.warehouseId, fields, id);
   const disabling = fields.active === false && existing.active;
+  if (disabling || (fields.zone === "quarantine" && existing.zone !== "quarantine")) {
+    const positions = await tx.financeStockItem.findMany({
+      where: { ...scoped(scope), stockLocationId: id }, select: { id: true },
+    });
+    if (positions.length)
+      await assertNoOpenStockTransit(tx, scope, { positionIds: positions.map(({ id }) => id) });
+  }
   const disablingReservation =
     (fields.zone === "quarantine" && existing.zone !== "quarantine") ||
     (fields.reservationEnabled === false && existing.reservationEnabled) ||

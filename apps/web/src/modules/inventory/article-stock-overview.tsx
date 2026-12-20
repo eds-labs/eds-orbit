@@ -26,6 +26,7 @@ export function ArticleStockOverview({
     L("Veröffentlichbar (lokal)", "Publishable (local)"),
   ];
   const structured = stockScope?.warehouseId || stockScope?.locationId;
+  const projectScope = !location && !structured;
   const relevant = article.positions.filter(
     (position) =>
       (!location || position.location === location) &&
@@ -50,6 +51,11 @@ export function ArticleStockOverview({
     ],
     [0, 0, 0, 0, 0, 0],
   );
+  if (projectScope && typeof article.inTransit === "number") {
+    values[0] = article.projectPhysicalOnHand ?? values[0] + article.inTransit;
+    labels.push(L("In Umlagerung", "In transit"));
+    values.push(article.inTransit);
+  }
   const formatter = new Intl.NumberFormat(locale);
   return (
     <>

@@ -98,6 +98,8 @@ const PROJECT_TABLES = [
   "InventoryWarehouse",
   "InventoryStockLocation",
   "InventoryStockHold",
+  "InventoryStockTransfer",
+  "InventoryStockTransferEvent",
   "InventoryStockLot",
   "InventoryStockTrace",
   "InventoryStockTraceMovement",
@@ -415,6 +417,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
     InventoryStockHold: [true, true, false, false],
+    InventoryStockTransfer: [true, true, false, false],
+    InventoryStockTransferEvent: [true, true, false, false],
     InventoryStockLot: [true, true, false, false],
     InventoryStockTrace: [true, true, false, false],
     InventoryStockTraceMovement: [true, true, false, false],
@@ -1150,6 +1154,33 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           stockLocationId: bin.id,
           onHand: 1,
           blocked: 1,
+        },
+      });
+      const destinationBinId = randomUUID();
+      const destinationBin = await tx.inventoryStockLocation.create({
+        data: {
+          ...projectScope, id: destinationBinId, warehouseId: warehouse.id,
+          code: "RLS-TRANSFER", name: "Synthetic transfer bin", legacyKey: `bin:${destinationBinId}`,
+        },
+      });
+      const destinationItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, sku: article.sku,
+          variant: article.name, unit: article.unit, location: destinationBin.legacyKey,
+          stockLocationId: destinationBin.id,
+        },
+      });
+      const transfer = await tx.inventoryStockTransfer.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, sourceItemId: stockItem.id,
+          destinationItemId: destinationItem.id, mode: "transit", quantity: 1,
+          reason: "Synthetic draft transfer", createdBy: s.userId,
+        },
+      });
+      await tx.inventoryStockTransferEvent.create({
+        data: {
+          ...projectScope, id: randomUUID(), transferId: transfer.id, requestId: randomUUID(),
+          requestHash: "fixture-transfer", kind: "create", payload: {}, createdBy: s.userId,
         },
       });
       const hold = await tx.inventoryStockHold.create({
@@ -3039,7 +3070,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       FROM pg_class
       WHERE relnamespace = 'public'::regnamespace
         AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
-          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation', 'SalesPickConfirmation')
+          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation',
+          'InventoryStockTransfer', 'InventoryStockTransferEvent', 'SalesPickConfirmation')
       ORDER BY relname
     `;
     expect(grants).toEqual([
@@ -3050,6 +3082,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       { tableName: "InventoryStockTrace", access: false },
       { tableName: "InventoryStockTraceMovement", access: false },
       { tableName: "InventoryStockTraceReservation", access: false },
+      { tableName: "InventoryStockTransfer", access: false },
+      { tableName: "InventoryStockTransferEvent", access: false },
       { tableName: "InventoryWarehouse", access: false },
       { tableName: "SalesPickConfirmation", access: false },
     ]);
@@ -3065,6 +3099,22 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ORDER BY attname
     `;
     expect(updates).toEqual([{ columnName: "closedAt" }, { columnName: "status" }]);
+  });
+
+  it("grants transfer progress updates and keeps transfer events append-only", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryStockTransfer', 'InventoryStockTransferEvent')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, table_def.oid, column_def.attnum, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual(["dispatched", "received", "returned", "status", "version"].map((columnName) => ({
+      tableName: "InventoryStockTransfer", columnName,
+    })));
   });
 
   it("allows updating only the primary flag on Inventory category assignments", async () => {

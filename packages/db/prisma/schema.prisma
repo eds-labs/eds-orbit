@@ -4827,6 +4827,7 @@ model InventoryStockTrace {
   itemId            String   @db.Uuid
   lotId             String?  @db.Uuid
   serial            String?
+  sourceTraceId     String?  @db.Uuid
   receiptMovementId String   @db.Uuid
   receivedAt        DateTime @db.Timestamptz(3)
   onHand            Int      @default(0)
@@ -4834,7 +4835,7 @@ model InventoryStockTrace {
   inspectionOnHand  Int      @default(0)
 
   @@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_trace_scope_key")
-  @@unique([workspaceId, projectId, serial], map: "inventory_stock_trace_serial_key")
+  @@unique([workspaceId, projectId, articleId, serial, id], map: "inventory_stock_trace_serial_lineage_key")
   @@index([workspaceId, projectId, itemId, receivedAt, id], map: "inventory_stock_trace_item_idx")
   @@index([workspaceId, projectId, articleId, lotId], map: "inventory_stock_trace_lot_idx")
 }
@@ -4870,6 +4871,48 @@ model InventoryStockTraceReservation {
 }
 
 /// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
+model InventoryStockTransfer {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  articleId         String   @db.Uuid
+  sourceItemId      String   @db.Uuid
+  destinationItemId String   @db.Uuid
+  sourceTraceId     String?  @db.Uuid
+  mode              String
+  status            String   @default("draft")
+  quantity          Int
+  dispatched        Int      @default(0)
+  received          Int      @default(0)
+  returned          Int      @default(0)
+  version           Int      @default(1)
+  reason            String
+  createdBy         String
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_stock_transfer_scope_key")
+  @@index([workspaceId, projectId, createdAt, id], map: "inventory_stock_transfer_scope_created_idx")
+}
+
+model InventoryStockTransferEvent {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  transferId         String? @db.Uuid
+  outMovementId      String? @unique @db.Uuid
+  inMovementId       String? @unique @db.Uuid
+  reversesMovementId String? @unique @db.Uuid
+  requestId          String   @db.Uuid
+  requestHash        String
+  kind               String
+  payload            Json
+  createdBy          String
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_stock_transfer_event_request_key")
+  @@index([workspaceId, projectId, transferId, createdAt, id], map: "inventory_stock_transfer_event_transfer_idx")
+}
+
 model InventoryStockHold {
   id          String    @id @db.Uuid
   workspaceId String    @db.Uuid

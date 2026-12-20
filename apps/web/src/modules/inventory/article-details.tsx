@@ -107,6 +107,7 @@ import { pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockTracking } from "./article-stock-tracking";
 import { ArticleStockOperations } from "./article-stock-operations";
 import { ArticleManualMovement } from "./article-manual-movement";
+import { ArticleStockTransfers } from "./article-stock-transfers";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
 import { locationLabel, stockPositionLocationLabel, warehousesPath, type WarehouseCatalog } from "./warehouse-api";
@@ -737,6 +738,19 @@ function Positions({
           }}
         />
       )}
+      <ArticleStockTransfers
+        key={`transfers:${article.id}`}
+        base={base}
+        article={article}
+        locale={locale}
+        warehouses={warehouseOptions.fresh}
+        positionName={positionName}
+        canWrite={write}
+        onChanged={() => {
+          refreshHistory((revision) => revision + 1);
+          onChanged();
+        }}
+      />
       <ArticleStockTracking
         key={article.id} base={base} article={article} locale={locale}
         write={write} positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
@@ -942,6 +956,7 @@ function BookingForm({
   booking,
   write,
   locale,
+  onChanged,
   L,
 }: {
   article: ArticleDetail;
@@ -949,13 +964,19 @@ function BookingForm({
   booking: ArticleBooking;
   write: boolean;
   locale: Locale;
+  onChanged: () => void;
   L: Localize;
 }) {
   const id = useId();
-  const catalog = useInventoryQuery<WarehouseCatalog>(
-    article.positions.some(({ location, locationId }) => locationId && location === `bin:${locationId}`)
-      ? warehousesPath(base) : null,
-  ).data;
+  const warehouseOptions = useInventoryQuery<WarehouseCatalog>(write ? warehousesPath(base) : null);
+  const catalog = warehouseOptions.data;
+  const correction = write && article.positions.length > 0 && (
+    <ArticleStockTransfers
+      base={base} article={article} locale={locale} warehouses={warehouseOptions.fresh}
+      positionName={(position) => stockPositionLocationLabel(position, catalog)}
+      canWrite={write} onChanged={onChanged} correctionOnly
+    />
+  );
   const draft = booking.draftFor(article.id);
   const position = article.positions.find(
     (value) => value.id === draft.positionId,
@@ -963,6 +984,7 @@ function BookingForm({
   const delta = bookingQuantity(draft);
   const canBook =
     position &&
+    draft.kind !== "adjustment" &&
     delta !== null &&
     draft.reason.trim() &&
     position.onHand + delta >= position.reserved;
@@ -977,10 +999,10 @@ function BookingForm({
       </p>
     );
   if (article.trackingMode && article.trackingMode !== "none")
-    return <p>{L(
+    return <>{correction}<p>{L(
       "Buche diesen Artikel unter Bestände → Charge, Serie und MHD.",
       "Record movements for this article under Stock → Lots, serial numbers and expiry.",
-    )}</p>;
+    )}</p></>;
   if (!article.positions.length)
     return (
       <p>
@@ -991,6 +1013,8 @@ function BookingForm({
       </p>
     );
   return (
+    <div className={styles.stack}>
+    {correction}
     <form
       className={styles.stack}
       onSubmit={(event) => {
@@ -1036,14 +1060,15 @@ function BookingForm({
             <select
               className="input"
               id={`${id}-kind`}
-              value={draft.kind}
+              value={draft.kind === "adjustment" ? "" : draft.kind}
               onChange={(event) =>
                 booking.updateDraft(article.id, {
                   kind: event.target.value as BookingKind,
                 })
               }
             >
-              {bookingKinds.map((value) => (
+              {draft.kind === "adjustment" && <option value="" disabled>{L("Buchungsart wählen", "Select movement type")}</option>}
+              {bookingKinds.filter((value) => value !== "adjustment").map((value) => (
                 <option key={value} value={value}>
                   {kinds[value]}
                 </option>
@@ -1139,6 +1164,7 @@ function BookingForm({
         )}
       </div>
     </form>
+    </div>
   );
 }
 
@@ -2056,7 +2082,7 @@ export function ArticleDetails({
     stockBooking: () => (
       <>
         {stockNotice}
-        <BookingForm article={detail} base={base} booking={booking} write={write && !stockRestriction} locale={locale} L={L} />
+        <BookingForm article={detail} base={base} booking={booking} write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
       </>
     ),
     bundleAvailability: () => <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />,

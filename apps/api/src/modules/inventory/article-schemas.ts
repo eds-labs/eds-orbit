@@ -349,6 +349,8 @@ export const articleDetail = z.strictObject({
   units: z.array(articleUnitView),
   ...articleLocationSettingsView.shape,
   trackingMode: z.enum(["none", "lot", "serial"]),
+  inTransit: z.int().nonnegative(),
+  projectPhysicalOnHand: z.int().nonnegative(),
   positions: z.array(
     z.strictObject({
       id: uuid,

@@ -492,6 +492,10 @@ function TraceTables({
     timeStyle: "short",
   });
   const kinds: Record<string, string> = {
+    correction: L("Bestandskorrektur", "Stock correction"),
+    transfer_out: L("Umlagerungsabgang", "Transfer issue"),
+    transfer_in: L("Umlagerungseingang", "Transfer receipt"),
+    transfer_return: L("Umlagerungsrückführung", "Transfer return"),
     receipt: L("Wareneingang", "Receipt"),
     withdrawal: L("Auslagerung", "Withdrawal"),
     reservation: L("Reservierung", "Reservation"),

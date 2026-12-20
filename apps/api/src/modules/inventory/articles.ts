@@ -18,6 +18,7 @@ import {
 } from "./article-master.ts";
 import { articleOperations } from "./article-policy.ts";
 import { withPhysicalStockBalance } from "./service.ts";
+import { stockTransitQuantity } from "./stock-transit-quantity.ts";
 import {
   planLocalizedContent,
   readArticleContent,
@@ -117,6 +118,12 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
+  // Transfers and positions are projected under the same Inventory project lock.
+  const inTransit = await stockTransitQuantity(tx, scope, id);
+  const projectPhysicalOnHand = positions.reduce(
+    (total, { onHand, inspectionOnHand }) => total + onHand + inspectionOnHand,
+    inTransit,
+  );
   const stockLocations = await readStockLocations(tx, scope, positions);
   const tracked = await readTrackingAvailability(tx, scope, article.trackingMode === "none" ? [] : positions);
   const assignments = await tx.inventoryArticleCategory.findMany({
@@ -179,6 +186,8 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     primaryCategoryId,
     ...(await articleLocationSettings(tx, scope, id)),
     trackingMode: article.trackingMode as "none" | "lot" | "serial",
+    inTransit,
+    projectPhysicalOnHand,
     positions: positions.map((row) => {
       const traced = tracked.get(row.id);
       const { stockLocationId, ...position } = withStockAvailability(row, stockLocations, traced);

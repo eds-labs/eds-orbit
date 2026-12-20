@@ -230,6 +230,7 @@ export async function appendPhysicalStockMovement(
     requestHash: string;
     kind:
       | z.output<typeof stockMovement>["kind"]
+      | "transfer_out" | "transfer_in" | "transfer_return" | "correction"
       | (typeof customerReturnInspectionKinds)[keyof typeof customerReturnInspectionKinds];
     inspectionDelta?: number;
   },

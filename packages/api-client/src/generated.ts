@@ -8940,6 +8940,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/inventory/stock-transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/inventory/stock-transfers */
+        get: operations["GET__api_projects__projectId_inventory_stock_transfers"];
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/dispatch */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/cancel */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/receive */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-transfers/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-transfers/:id/return */
+        post: operations["POST__api_projects__projectId_inventory_stock_transfers__id_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/corrections/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/corrections/preview */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_corrections_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/inventory/stock-items/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/inventory/stock-items/:id/corrections */
+        post: operations["POST__api_projects__projectId_inventory_stock_items__id_corrections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/inventory/item-groups": {
         parameters: {
             query?: never;
@@ -111613,6 +111750,8 @@ export interface operations {
                                 locationCode: string;
                                 zone: null | string;
                             };
+                            /** Format: uuid */
+                            transferId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -111654,6 +111793,8 @@ export interface operations {
                                 locationCode: string;
                                 zone: null | string;
                             };
+                            /** Format: uuid */
+                            transferId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -111796,6 +111937,8 @@ export interface operations {
                                 locationCode: string;
                                 zone: null | string;
                             };
+                            /** Format: uuid */
+                            transferId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -111837,6 +111980,8 @@ export interface operations {
                                 locationCode: string;
                                 zone: null | string;
                             };
+                            /** Format: uuid */
+                            transferId?: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -113224,6 +113369,1488 @@ export interface operations {
                         traceIds: string[];
                         /** Format: uuid */
                         movementId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_inventory_stock_transfers: {
+        parameters: {
+            query?: {
+                articleId?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        }[];
+                        nextCursor: string | null;
+                        transitQuantity: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        }[];
+                        nextCursor: string | null;
+                        transitQuantity: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "direct" | "transit";
+                    /** Format: uuid */
+                    sourceItemId: string;
+                    /** Format: uuid */
+                    destinationItemId: string;
+                    /** Format: uuid */
+                    sourceTraceId?: string;
+                    quantity: number;
+                    reason: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "direct" | "transit";
+                    /** Format: uuid */
+                    sourceItemId: string;
+                    /** Format: uuid */
+                    destinationItemId: string;
+                    /** Format: uuid */
+                    sourceTraceId?: string;
+                    quantity: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        sourceAvailable: number;
+                        sourceVersion: number;
+                        destinationVersion: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        sourceAvailable: number;
+                        sourceVersion: number;
+                        destinationVersion: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_dispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_receive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_transfers__id_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    version: number;
+                    reason: string;
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        transfer: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            articleId: string;
+                            /** Format: uuid */
+                            sourceItemId: string;
+                            /** Format: uuid */
+                            destinationItemId: string;
+                            sourceTraceId: string | null;
+                            quantity: number;
+                            dispatched: number;
+                            received: number;
+                            returned: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "draft" | "dispatched" | "partially_received" | "received" | "canceled" | "returned";
+                            reason: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** @enum {string} */
+                            mode: "direct" | "transit";
+                        };
+                        movementIds: string[];
+                        traceIds: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_corrections_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    delta: number;
+                    reason: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                    /** Format: uuid */
+                    reversesMovementId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        currentQuantity: number;
+                        resultQuantity: number;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        previewToken: string;
+                        currentQuantity: number;
+                        resultQuantity: number;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_inventory_stock_items__id_corrections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    delta: number;
+                    reason: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                    /** Format: uuid */
+                    reversesMovementId?: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    previewToken: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                        resultQuantity: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        movementId: string;
+                        traceIds: string[];
+                        resultQuantity: number;
                     };
                 };
             };
@@ -141546,6 +143173,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -141734,6 +143363,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -143320,6 +144951,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -143508,6 +145141,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -143795,6 +145430,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -143983,6 +145620,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -144970,6 +146609,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -145158,6 +146799,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -145546,6 +147189,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -145734,6 +147379,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -146032,6 +147679,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;
@@ -146220,6 +147869,8 @@ export interface operations {
                         }[];
                         /** @enum {string} */
                         trackingMode: "none" | "lot" | "serial";
+                        inTransit: number;
+                        projectPhysicalOnHand: number;
                         positions: {
                             /** Format: uuid */
                             id: string;

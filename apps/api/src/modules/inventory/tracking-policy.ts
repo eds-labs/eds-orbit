@@ -1,3 +1,4 @@
+import { assertNoOpenStockTransit } from "./stock-transit-guard.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -77,6 +78,7 @@ export async function changeTrackingPolicy(
   if (draft.mode !== "none" && !canTrackStock(article))
     throw new DomainError("ARTICLE_STOCK_DISABLED", 409);
 
+  await assertNoOpenStockTransit(tx, scope, { articleId: id });
   const occupied = await tx.financeStockItem.findFirst({
     where: {
       ...tenant(scope),

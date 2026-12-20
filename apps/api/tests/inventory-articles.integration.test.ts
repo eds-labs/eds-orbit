@@ -8,6 +8,10 @@ import type {
   ManualMovementPreview,
   ManualMovementResult,
 } from "../../../packages/schemas/src/inventory-manual-movements.ts";
+import type {
+  StockCorrectionInput, StockCorrectionPreview, StockCorrectionResult,
+  StockTransferInput, StockTransferList, StockTransferPreview, StockTransferResult,
+} from "../../../packages/schemas/src/inventory-stock-operations.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import {
@@ -49,6 +53,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       projectId: string,
       disabled: string,
       sibling: string,
+      transferSibling: string,
       foreign: string;
     const users = new Map<Person, { id: string; cookie: string }>();
     let remoteAddress: string | undefined;
@@ -172,6 +177,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       };
       projectId = await project("Inventory pilot", true);
       sibling = await project("Separate Inventory", true);
+      transferSibling = await project("Separate stock transfer Inventory", true);
       disabled = await project("Disabled Inventory", false);
       const outsider = await authDb.workspace.create({
         data: { name: "Separate synthetic tenant" },
@@ -185,6 +191,229 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     afterAll(async () => {
       await app?.close();
+    });
+
+    async function transferPositions(sku: string) {
+      const warehouseId = randomUUID();
+      const article = await create(sku, { activate: true });
+      const shelf = async (code: string) => {
+        const locationId = randomUUID();
+        await result(call("POST", `/warehouses/${warehouseId}/locations`, { id: locationId, code, name: code }));
+        const positioned = await result<Article>(call("POST", `/articles/${article.id}/positions`, { locationId }));
+        return { locationId, positioned };
+      };
+      await result(call("POST", "/warehouses", { id: warehouseId, code: sku, name: "Synthetic transfer warehouse" }));
+      const source = await shelf("SOURCE");
+      const destination = await shelf("TARGET");
+      const sourceItemId = source.positioned.positions[0]!.id;
+      const destinationItemId = destination.positioned.positions.find(({ id }) => id !== sourceItemId)!.id;
+      return { article: destination.positioned, sourceItemId, destinationItemId, sourceLocationId: source.locationId, warehouseId };
+    }
+
+    async function startTransfer(input: StockTransferInput) {
+      const { previewToken } = await result<StockTransferPreview>(
+        call("POST", "/stock-transfers/preview", input),
+      );
+      return result<StockTransferResult>(call("POST", "/stock-transfers", {
+        ...input, previewToken, requestId: randomUUID(),
+      }));
+    }
+
+    it("keeps transit physical, receives partially with exact replay, and rejects invalid actions", async () => {
+      remoteAddress = "198.18.35.121";
+      const { article, sourceItemId, destinationItemId, warehouseId } = await transferPositions("TRANSIT-LIFECYCLE");
+      const detail = `/articles/${article.id}`;
+      const state = () => result(call("GET", detail));
+      await result(call("POST", `/items/${sourceItemId}/movements`, {
+        kind: "receipt", externalKey: randomUUID(), reason: "Synthetic transit balance", delta: 8,
+      }));
+      const input: StockTransferInput = {
+        sourceItemId, destinationItemId, mode: "transit", quantity: 3, reason: "Warehouse stock replenishment",
+      };
+      expect((await call("POST", "/stock-transfers/preview", input, "viewer")).statusCode).toBe(403);
+      expect((await call("POST", "/stock-transfers/preview", input, "owner", disabled)).statusCode).toBe(404);
+      const destinationElsewhere = await result<Article>(call("POST", "/articles", {
+        sku: "FOREIGN-TRANSFER", name: "Synthetic other project article", unit: "piece", location: "Foreign bin", activate: true,
+      }, "owner", transferSibling));
+      expect((await call("POST", "/stock-transfers/preview", {
+        ...input, mode: "direct", quantity: 2, destinationItemId: destinationElsewhere.positions[0]!.id,
+      })).statusCode).toBe(404);
+      const hold = await result<{ hold: { id: string } }>(
+        call("POST", `/stock-items/${sourceItemId}/holds`, {
+          kind: "reservation", externalKey: randomUUID(), quantity: 6, reference: "Fixture hold during transfer",
+        }),
+      );
+      const held = await call("POST", "/stock-transfers/preview", input);
+      expect(held.statusCode).toBe(409);
+      expect(held.json()).toMatchObject({ error: { code: "STOCK_UNAVAILABLE" } });
+      await result(call("POST", `/stock-items/${sourceItemId}/holds/${hold.hold.id}/release`, {
+        externalKey: randomUUID(),
+      }));
+      const draft = await startTransfer(input);
+      const cancel = { requestId: randomUUID(), version: draft.transfer.version, reason: "Transport canceled before departure" };
+      const canceledUrl = `/stock-transfers/${draft.transfer.id}/cancel`;
+      const canceled = await result<StockTransferResult>(call("POST", canceledUrl, cancel));
+      expect(canceled).toMatchObject({ transfer: { status: "canceled" }, movementIds: [] });
+      expect(await result(call("POST", canceledUrl, cancel))).toEqual(canceled);
+      expect(await state()).toMatchObject({ inTransit: 0, projectPhysicalOnHand: 8 });
+      const { transfer, movementIds } = await startTransfer(input);
+      expect(transfer.status).toBe("draft");
+      expect(movementIds).toEqual([]);
+      const path = `/stock-transfers/${transfer.id}`;
+      const dispatched = await result<StockTransferResult>(call("POST", `${path}/dispatch`, {
+        requestId: randomUUID(), version: transfer.version, reason: "Dispatched three",
+      }));
+      expect(dispatched.transfer).toMatchObject({ status: "dispatched", dispatched: 3, received: 0 });
+      expect(dispatched.movementIds).toHaveLength(1);
+      expect(await state()).toMatchObject({
+        inTransit: 3, projectPhysicalOnHand: 8,
+        positions: expect.arrayContaining([
+          expect.objectContaining({ id: sourceItemId, onHand: 5, available: 5 }),
+          expect.objectContaining({ id: destinationItemId, onHand: 0, available: 0 }),
+        ]),
+      });
+      const warehouse = await result<{ warehouses: { id: string; version: number }[] }>(call("GET", "/warehouses"));
+      const version = warehouse.warehouses.find(({ id }) => id === warehouseId)!.version;
+      const denied = await call("PATCH", `/warehouses/${warehouseId}`, { version, active: false });
+      expect(denied.json()).toMatchObject({ error: { code: "STOCK_TRANSFER_IN_TRANSIT" } });
+      const impact = await result(call("GET", `${detail}/lifecycle-impact?target=inactive`));
+      expect(impact).toMatchObject({ blockers: expect.arrayContaining(["STOCK_TRANSFER_IN_TRANSIT"]) });
+      expect(await result<StockTransferList>(call("GET", "/stock-transfers")))
+        .toMatchObject({ transitQuantity: null });
+      const listed = await result<StockTransferList>(call("GET", `/stock-transfers?articleId=${article.id}`));
+      expect(listed).toMatchObject({ transitQuantity: 3, items: expect.arrayContaining([expect.objectContaining({ id: transfer.id })]) });
+      const receiveRequests = Array.from({ length: 2 }, () => ({
+        requestId: randomUUID(),
+        version: dispatched.transfer.version,
+        quantity: 2,
+        reason: "Two arrived",
+      }));
+      const receipts = await Promise.all(receiveRequests.map((request) =>
+        call("POST", `${path}/receive`, request),
+      ));
+      expect(receipts.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+      const winner = receipts.findIndex(({ statusCode }) => statusCode === 200);
+      const partial = receipts[winner]!.json<StockTransferResult>();
+      expect(await result(call("POST", `${path}/receive`, receiveRequests[winner]))).toEqual(partial);
+      expect(partial.transfer).toMatchObject({ status: "partially_received", received: 2 });
+      expect(await state()).toMatchObject({
+        inTransit: 1, projectPhysicalOnHand: 8,
+        positions: expect.arrayContaining([expect.objectContaining({ id: destinationItemId, onHand: 2, available: 2 })]),
+      });
+      for (const [action, payload] of [
+        ["receive", { quantity: 2 }],
+        ["cancel", {}],
+      ] as const) {
+        expect((await call("POST", `${path}/${action}`, {
+          ...payload, requestId: randomUUID(), version: partial.transfer.version, reason: "Invalid transition",
+        })).statusCode).toBe(409);
+      }
+      expect(await state()).toMatchObject({ inTransit: 1, projectPhysicalOnHand: 8 });
+      const returned = await result<StockTransferResult>(call("POST", `${path}/return`, {
+        requestId: randomUUID(), version: partial.transfer.version, quantity: 1, reason: "One unit returned to origin",
+      }));
+      expect(returned.transfer).toMatchObject({ status: "returned", dispatched: 3, received: 2, returned: 1 });
+      expect(await state()).toMatchObject({
+        inTransit: 0, projectPhysicalOnHand: 8,
+        positions: expect.arrayContaining([
+          expect.objectContaining({ id: sourceItemId, onHand: 6 }),
+          expect.objectContaining({ id: destinationItemId, onHand: 2 }),
+        ]),
+      });
+      const history = await result(call("GET", `/stock-items/${sourceItemId}/history`));
+      expect(history).toMatchObject({ items: expect.arrayContaining([
+        expect.objectContaining({ transferId: transfer.id, delta: -3, kind: "transfer_out" }),
+        expect.objectContaining({ transferId: transfer.id, delta: 1, kind: "transfer_return" }),
+      ]) });
+      remoteAddress = undefined;
+    });
+
+    it("preserves serial identity in atomic transfers and links exact correction reversals", async () => {
+      remoteAddress = "198.18.35.122";
+      const { article, sourceItemId, destinationItemId } = await transferPositions("TRANSIT-SERIAL");
+      await result(call("PATCH", `/articles/${article.id}/tracking`, {
+        version: article.version, mode: "serial", rotation: "fifo", expiryRequired: false,
+      }));
+      const serial = "TRANSFER-SERIAL-1";
+      const receipt = await result<ManualMovementResult>(call("POST", `/stock-items/${sourceItemId}/tracked-movements`, {
+        kind: "receipt", serial, externalKey: randomUUID(), quantity: 1, reason: "Receipt of serialized stock",
+      }));
+      const input: StockTransferInput = {
+        sourceItemId, destinationItemId, sourceTraceId: receipt.traceIds[0], mode: "direct",
+        quantity: 1, reason: "Relocate serial without resetting FIFO age",
+      };
+      const move = await startTransfer(input);
+      expect(move.transfer).toMatchObject({ status: "received", received: 1, dispatched: 1 });
+      expect(new Set(move.movementIds).size).toBe(2);
+      expect(move.traceIds).toHaveLength(2);
+      await scoped(workspaceId, projectId, async (tx) => {
+        const source = await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: receipt.traceIds[0] } });
+        const destination = await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: move.traceIds[1] } });
+        expect(source).toMatchObject({ serial, onHand: 0 });
+        expect(destination).toMatchObject({ serial, onHand: 1, sourceTraceId: source.id, receivedAt: source.receivedAt });
+      });
+      expect((await call("POST", `/stock-items/${sourceItemId}/tracked-movements`, {
+        kind: "receipt", serial, externalKey: randomUUID(), quantity: 1, reason: "Attempt duplicate original serial",
+      })).statusCode).toBe(409);
+      const corrections = `/stock-items/${destinationItemId}/corrections`;
+      const correct = async (plan: StockCorrectionInput) => {
+        const { previewToken } = await result<StockCorrectionPreview>(call("POST", `${corrections}/preview`, plan));
+        const request = { ...plan, requestId: randomUUID(), previewToken };
+        const written = await result<StockCorrectionResult>(call("POST", corrections, request));
+        expect(await result(call("POST", corrections, request))).toEqual(written);
+        return written;
+      };
+      const traceId = move.traceIds[1];
+      const negative = await correct({ delta: -1, traceId, reason: "Reported missing at new bin" });
+      expect(negative.resultQuantity).toBe(0);
+      expect((await call("POST", `${corrections}/preview`, { delta: 1, traceId, reason: "Missing origin" })).statusCode).toBe(422);
+      const reversal = { delta: 1, traceId, reversesMovementId: negative.movementId, reason: "Recovered exact serial" };
+      const restored = await correct(reversal);
+      expect(restored.resultQuantity).toBe(1);
+      expect((await call("POST", `${corrections}/preview`, reversal)).statusCode).toBe(409);
+      expect(await result(call("GET", `/stock-items/${destinationItemId}/history`))).toMatchObject({
+        items: expect.arrayContaining([
+          expect.objectContaining({ id: restored.movementId, reversesMovementId: negative.movementId }),
+        ]),
+      });
+      remoteAddress = undefined;
+    });
+
+    it("retains expired lot identity and availability across transit receipt", async () => {
+      remoteAddress = "198.18.35.123";
+      const { article, sourceItemId, destinationItemId } = await transferPositions("TRANSIT-EXPIRED-LOT");
+      const tracking = `/articles/${article.id}/tracking`;
+      await result(call("PATCH", tracking, {
+        version: article.version, mode: "lot", rotation: "fefo", expiryRequired: true,
+      }));
+      const receipt = await result<ManualMovementResult>(call("POST", `/stock-items/${sourceItemId}/tracked-movements`, {
+        kind: "receipt", lotCode: "EXPIRED-TRANSFER", expiresOn: "2000-01-01",
+        externalKey: randomUUID(), quantity: 2, reason: "Historical dated fixture stock",
+      }));
+      const move = await startTransfer({
+        mode: "transit", sourceItemId, destinationItemId,
+        sourceTraceId: receipt.traceIds[0], quantity: 2, reason: "Expired physical units await decision in other bin",
+      });
+      const path = `/stock-transfers/${move.transfer.id}`;
+      const dispatch = await result<StockTransferResult>(call("POST", `${path}/dispatch`, {
+        requestId: randomUUID(), version: move.transfer.version, reason: "Departed",
+      }));
+      const arrived = await result<StockTransferResult>(call("POST", `${path}/receive`, {
+        requestId: randomUUID(), version: dispatch.transfer.version, quantity: 2, reason: "Arrived",
+      }));
+      expect(arrived.transfer).toMatchObject({ status: "received", received: 2 });
+      expect(await result(call("GET", `/articles/${article.id}`))).toMatchObject({
+        inTransit: 0, projectPhysicalOnHand: 2,
+        positions: expect.arrayContaining([
+          expect.objectContaining({ id: destinationItemId, onHand: 2, available: 0, expiredOnHand: 2 }),
+        ]),
+      });
+      await scoped(workspaceId, projectId, async (tx) => {
+        const original = await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: receipt.traceIds[0] } });
+        const destination = await tx.inventoryStockTrace.findUniqueOrThrow({ where: { id: arrived.traceIds[0] } });
+        expect(destination).toMatchObject({ lotId: original.lotId, receivedAt: original.receivedAt });
+      });
+      remoteAddress = undefined;
     });
 
     it("confirms partial manual receipts and withdrawals once and keeps scoped discrepancy history", async () => {

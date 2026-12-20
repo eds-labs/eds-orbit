@@ -1,3 +1,4 @@
+import { assertSerialStockVacant } from "./stock-transit-guard.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -223,6 +224,12 @@ export async function postTrackedMovement(
       input.quantity + Math.abs(offsets._sum.inspectionDelta ?? 0)
     )
       fail("TRACKING_RETURN_QUANTITY_INVALID");
+    if (isReturn && policy.mode === "serial") {
+      const trace = await tx.inventoryStockTrace.findFirstOrThrow({
+        where: { ...identity, itemId, id: input.traceId }, select: { serial: true },
+      });
+      if (trace.serial) await assertSerialStockVacant(tx, scope, trace.serial);
+    }
     portions = [{ id: input.traceId, quantity: input.quantity }];
   }
 
