@@ -1104,6 +1104,7 @@ export const articleStockTable = registeredView(
     nativeColumn("inspectionOnHand", text("Prüfbestand", "Inspection stock"), stock, "quantity", 10, { sortable: false, defaultWidth: 140 }),
     nativeColumn("blocked", text("Gesperrt", "Blocked"), stock, "quantity", 4, { sortable: false, defaultWidth: 120 }),
     nativeColumn("publishable", text("Veröffentlichbar (lokal)", "Publishable (local)"), stock, "quantity", 218, { sortable: false, defaultWidth: 170 }),
+    nativeColumn("expiredOnHand", text("Abgelaufen", "Expired stock"), stock, "quantity", 2, { sortable: false, defaultWidth: 135 }),
   ],
 );
 

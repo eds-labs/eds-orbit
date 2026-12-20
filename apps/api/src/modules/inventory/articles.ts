@@ -1,4 +1,4 @@
-import { readStockLocations, withStockAvailability } from "./stock-balances.ts";
+import { readStockLocations, withStockAvailability, readTrackingAvailability } from "./stock-balances.ts";
 import {
   articleLocationSettings,
   resolvePositionLocation,
@@ -81,6 +81,7 @@ const identity = {
   ean: true,
   version: true,
   baseUnitCode: true,
+  trackingMode: true,
   manufacturerId: true,
   brandId: true,
   manufacturerPartNumber: true,
@@ -117,6 +118,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
   const stockLocations = await readStockLocations(tx, scope, positions);
+  const tracked = await readTrackingAvailability(tx, scope, article.trackingMode === "none" ? [] : positions);
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
     select: { categoryId: true, isPrimary: true },
@@ -176,9 +178,11 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     categoryIds,
     primaryCategoryId,
     ...(await articleLocationSettings(tx, scope, id)),
+    trackingMode: article.trackingMode as "none" | "lot" | "serial",
     positions: positions.map((row) => {
-      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations);
-      return { ...withPhysicalStockBalance(position), locationId: stockLocationId };
+      const traced = tracked.get(row.id);
+      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations, traced);
+      return { ...withPhysicalStockBalance(position), locationId: stockLocationId, expiredOnHand: traced?.expiredOnHand ?? 0 };
     }),
   };
 }

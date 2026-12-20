@@ -1,3 +1,5 @@
+import { registerTrackingRoutes } from "./tracking-routes.ts";
+
 import { registerStockGovernanceRoutes } from "./stock-governance-routes.ts";
 import { registerWarehouseRoutes } from "./warehouse-routes.ts";
 import { registerRelationRoutes } from "./relation-routes.ts";
@@ -126,6 +128,8 @@ export const routes: RoutesContribution = (context) => {
   registerManufacturerRoutes(context, base, routeContract);
   registerWarehouseRoutes(context, base, routeContract);
   registerStockGovernanceRoutes(context, base, routeContract);
+  registerTrackingRoutes(context, base, routeContract);
+
   registerClassificationRoutes(context, base, routeContract);
   registerAttributeAdminRoutes(context, base, routeContract);
   registerVariantRoutes(context, base, routeContract);

@@ -1376,6 +1376,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       ]);
     });
 
+    it("requires the warehouse Purchasing owner to close untracked intake commitments before activating tracking", async () => {
+      const committedArticle = await createArticle("AP04-TRACE-OPEN-PO");
+      const committedDraft = await makeDraft("Synthetic open PO supplier", [
+        { article: committedArticle, quantity: "1" },
+      ]);
+      const committed = await issue(committedDraft.id);
+      const configureTracking = (article: Article) =>
+        request("PATCH", `${articlePath(article.id)}/tracking`, {
+          mode: "lot", rotation: "fifo", expiryRequired: false, version: article.version,
+        });
+      await failure(configureTracking(committedArticle), 409, "TRACKING_PURCHASE_COMMITMENT_OPEN");
+      expect((await read(committed)).lines[0]?.remainingBaseQuantity).toBe(1);
+
+      const trackedArticle = await createArticle("AP04-TRACE-FUTURE-PO");
+      await success(configureTracking(trackedArticle));
+      const trackedDraft = await makeDraft("Synthetic blocked trace supplier", [
+        { article: trackedArticle, quantity: "1" },
+      ]);
+      await failure(request("POST", `${drafts}/${trackedDraft.id}/issue`, issueBody()),
+        409, "TRACKED_PURCHASE_RECEIPT_UNSUPPORTED");
+    });
+
     it("locks commercial facts and books two exact partial deliveries once", async () => {
       const article = await createArticle("AP02-RECEIPT-EXACT");
       await success(

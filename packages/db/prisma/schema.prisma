@@ -3727,6 +3727,9 @@ model InventoryArticle {
   salesEnabled           Boolean   @default(true)
   purchasingEnabled      Boolean   @default(true)
   stockMode              String    @default("tracked")
+  trackingMode           String    @default("none")
+  trackingRotation       String    @default("fifo")
+  trackingExpiryRequired Boolean   @default(false)
   releasedAt             DateTime? @db.Timestamptz(3)
   internalNote           String?
   releaseDate            DateTime? @db.Date
@@ -4799,6 +4802,71 @@ version Int @default(1)
 @@index([projectId, articleId, location])
 @@index([projectId, location, articleId])
 @@index([workspaceId, projectId, stockLocationId, articleId], map: "inventory_stock_position_location_idx")
+@@unique([workspaceId, projectId, articleId, id], map: "inventory_stock_item_trace_scope_key")
+}
+
+/// An article-scoped batch identity. Separate receptions of the same batch share its expiry.
+model InventoryStockLot {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  articleId   String    @db.Uuid
+  code        String
+  expiresOn   DateTime? @db.Date
+
+  @@unique([workspaceId, projectId, articleId, id], map: "inventory_stock_lot_scope_key")
+  @@unique([workspaceId, projectId, articleId, code], map: "inventory_stock_lot_code_key")
+}
+
+/// Receipt-sourced breakdown of an existing stock item. No independent physical stock balance.
+model InventoryStockTrace {
+  id                String   @id @db.Uuid
+  workspaceId       String   @db.Uuid
+  projectId         String   @db.Uuid
+  articleId         String   @db.Uuid
+  itemId            String   @db.Uuid
+  lotId             String?  @db.Uuid
+  serial            String?
+  receiptMovementId String   @db.Uuid
+  receivedAt        DateTime @db.Timestamptz(3)
+  onHand            Int      @default(0)
+  reserved          Int      @default(0)
+  inspectionOnHand  Int      @default(0)
+
+  @@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_trace_scope_key")
+  @@unique([workspaceId, projectId, serial], map: "inventory_stock_trace_serial_key")
+  @@index([workspaceId, projectId, itemId, receivedAt, id], map: "inventory_stock_trace_item_idx")
+  @@index([workspaceId, projectId, articleId, lotId], map: "inventory_stock_trace_lot_idx")
+}
+
+/// Signed trace details share the inventory ledger's transaction and stable movement ID.
+model InventoryStockTraceMovement {
+  workspaceId        String  @db.Uuid
+  projectId          String  @db.Uuid
+  itemId             String  @db.Uuid
+  traceId            String  @db.Uuid
+  movementId         String  @db.Uuid
+  delta              Int     @default(0)
+  reservedDelta      Int     @default(0)
+  inspectionDelta    Int     @default(0)
+  reversesMovementId String? @db.Uuid
+
+  @@id([movementId, traceId])
+  @@index([workspaceId, projectId, traceId], map: "inventory_stock_trace_movement_trace_idx")
+  @@index([workspaceId, projectId, traceId, reversesMovementId], map: "inventory_stock_trace_movement_reversal_idx")
+}
+
+/// Native Sales line's outstanding allocation, owned by a tracked item rather than a second counter.
+model InventoryStockTraceReservation {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  itemId      String @db.Uuid
+  traceId     String @db.Uuid
+  ownerLineId String @db.Uuid
+  quantity    Int
+
+  @@id([traceId, ownerLineId])
+  @@index([workspaceId, projectId, itemId, ownerLineId], map: "inventory_stock_trace_reservation_owner_idx")
 }
 
 /// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
@@ -4890,6 +4958,7 @@ setSnapshot Json?
 @@unique([projectId, orderId, position])
 @@unique([workspaceId, projectId, orderId, id], map: "finance_sale_line_order_source_key")
 @@index([projectId, articleId], map: "finance_sale_line_project_article_idx")
+@@unique([workspaceId, projectId, id], map: "inventory_sale_line_trace_scope_key")
 }
 
 model FinanceStockMovement {
@@ -4911,6 +4980,7 @@ reservationReceipt Json?
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
 @@index([workspaceId, projectId, itemId, createdAt, id], map: "inventory_stock_movement_history_idx")
+@@unique([workspaceId, projectId, itemId, id], map: "inventory_stock_movement_trace_scope_key")
 }
 
 model FinanceDelivery {

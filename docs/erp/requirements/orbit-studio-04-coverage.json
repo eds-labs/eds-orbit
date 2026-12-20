@@ -1301,6 +1301,15 @@
           "sortable": false,
           "filterable": false,
           "protected": false
+        },
+        {
+          "id": "expiredOnHand",
+          "status": "active",
+          "source": "native-column",
+          "renderer": "quantity",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
         }
       ],
       "filters": [],

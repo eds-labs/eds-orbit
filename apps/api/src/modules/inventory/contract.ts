@@ -48,6 +48,7 @@ export {
 } from "./purchasing-references.ts";
 export { purchasingImportArticles } from "./purchasing-import-references.ts";
 export {
+  assertNativePurchaseTrackingSupport,
   assertPurchaseReceiptAuthority,
   assertPurchasingStockArticle,
   listPurchaseStockPositions,

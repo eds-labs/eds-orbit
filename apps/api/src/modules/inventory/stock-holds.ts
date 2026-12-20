@@ -196,11 +196,13 @@ export async function createStockHold(
       articleType: true,
       lifecycle: true,
       stockMode: true,
+      trackingMode: true,
       salesEnabled: true,
       purchasingEnabled: true,
     },
   });
   if (!article || !canTrackStock(article)) fail("ARTICLE_STOCK_DISABLED");
+  if (article.trackingMode !== "none") fail("TRACKED_STOCK_HOLD_UNSUPPORTED");
   if (fields.kind === "reservation") {
     const saleBlocked = articleOperations(article).sale;
     if (saleBlocked) fail(saleBlocked);

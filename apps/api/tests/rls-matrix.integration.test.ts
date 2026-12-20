@@ -98,6 +98,10 @@ const PROJECT_TABLES = [
   "InventoryWarehouse",
   "InventoryStockLocation",
   "InventoryStockHold",
+  "InventoryStockLot",
+  "InventoryStockTrace",
+  "InventoryStockTraceMovement",
+  "InventoryStockTraceReservation",
   "InventoryArticleStockLocation",
   "InventorySetDefinition",
   "InventorySetVersion",
@@ -410,6 +414,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
     InventoryStockHold: [true, true, false, false],
+    InventoryStockLot: [true, true, false, false],
+    InventoryStockTrace: [true, true, false, false],
+    InventoryStockTraceMovement: [true, true, false, false],
+    InventoryStockTraceReservation: [true, true, false, true],
     InventorySetDefinition: [true, true, false, false],
     InventorySetVersion: [true, true, false, false],
     InventorySetComponent: [true, true, false, true],
@@ -1166,6 +1174,78 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           stockHoldId: hold.id,
           reason: "Synthetic restriction",
           requestHash: "fixture:rls-stock-hold",
+        },
+      });
+      const tracedArticle = await tx.inventoryArticle.create({
+        data: {
+          ...projectScope, id: randomUUID(), sku: "RLS-TRACE", name: "Synthetic traced valve",
+          unit: variantUnit.code, baseUnitCode: variantUnit.code, trackingMode: "lot",
+        },
+      });
+      const tracedItem = await tx.financeStockItem.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: tracedArticle.id, sku: tracedArticle.sku,
+          variant: tracedArticle.name, unit: tracedArticle.unit, location: bin.legacyKey,
+          stockLocationId: bin.id, onHand: 1, reserved: 1,
+        },
+      });
+      const lot = await tx.inventoryStockLot.create({
+        data: { ...projectScope, id: randomUUID(), articleId: tracedArticle.id, code: "RLS-LOT" },
+      });
+      const receipt = await tx.financeStockMovement.create({
+        data: {
+          ...projectScope, id: randomUUID(), itemId: tracedItem.id, externalKey: "fixture:trace-receipt",
+          kind: "receipt", delta: 1, reservedDelta: 0, reason: "Synthetic traced receipt", requestHash: "fixture",
+        },
+      });
+      const reservation = await tx.financeStockMovement.create({
+        data: {
+          ...projectScope, id: randomUUID(), itemId: tracedItem.id, externalKey: "fixture:trace-reservation",
+          kind: "reservation", delta: 0, reservedDelta: 1, reason: "Synthetic traced Sales allocation", requestHash: "fixture",
+        },
+      });
+      const trace = await tx.inventoryStockTrace.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: tracedArticle.id, itemId: tracedItem.id,
+          lotId: lot.id, receiptMovementId: receipt.id, receivedAt: receipt.createdAt, onHand: 1, reserved: 1,
+        },
+      });
+      await tx.inventoryStockTraceMovement.createMany({
+        data: [
+          { ...projectScope, itemId: tracedItem.id, traceId: trace.id, movementId: receipt.id, delta: 1 },
+          { ...projectScope, itemId: tracedItem.id, traceId: trace.id, movementId: reservation.id, reservedDelta: 1 },
+        ],
+      });
+      const tracePartner = await tx.financeCounterparty.create({
+        data: {
+          ...projectScope, id: randomUUID(), name: "Synthetic traced customer",
+          normalizedName: "synthetic traced customer",
+        },
+      });
+      const traceCompany = await tx.crmCompany.create({
+        data: {
+          ...projectScope, id: randomUUID(), externalKey: "fixture:trace-company",
+          name: tracePartner.name, counterpartyId: tracePartner.id,
+        },
+      });
+      const traceOffer = await tx.financeSaleOffer.create({
+        data: {
+          ...projectScope, id: randomUUID(), companyId: traceCompany.id, externalKey: "fixture:trace-offer",
+          revision: 1, snapshot: {},
+        },
+      });
+      const traceOrder = await tx.financeSaleOrder.create({
+        data: { ...projectScope, id: randomUUID(), externalKey: "fixture:trace-order", offerId: traceOffer.id },
+      });
+      const traceLine = await tx.financeSaleLine.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, itemId: tracedItem.id,
+          position: 1, quantity: 1, reserved: 1, unitNet: "0", taxBasisPoints: 0, description: "Synthetic traced item",
+        },
+      });
+      await tx.inventoryStockTraceReservation.create({
+        data: {
+          ...projectScope, itemId: tracedItem.id, traceId: trace.id, ownerLineId: traceLine.id, quantity: 1,
         },
       });
       const set = await tx.inventoryArticle.create({
@@ -2950,13 +3030,18 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         has_table_privilege(current_user, oid, 'SELECT,INSERT,UPDATE,DELETE') AS access
       FROM pg_class
       WHERE relnamespace = 'public'::regnamespace
-        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold')
+        AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
+          'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation')
       ORDER BY relname
     `;
     expect(grants).toEqual([
       { tableName: "InventoryArticleStockLocation", access: false },
       { tableName: "InventoryStockHold", access: false },
       { tableName: "InventoryStockLocation", access: false },
+      { tableName: "InventoryStockLot", access: false },
+      { tableName: "InventoryStockTrace", access: false },
+      { tableName: "InventoryStockTraceMovement", access: false },
+      { tableName: "InventoryStockTraceReservation", access: false },
       { tableName: "InventoryWarehouse", access: false },
     ]);
   });

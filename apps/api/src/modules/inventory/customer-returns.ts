@@ -1,10 +1,10 @@
 import { z } from "zod";
+import { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError, hash } from "../../shared.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import {
-  MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
   nativeStockMovementOmit,
   customerReturnInspectionKeyPrefix,

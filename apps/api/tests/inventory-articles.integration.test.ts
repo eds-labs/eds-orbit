@@ -182,6 +182,87 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await app?.close();
     });
 
+    it("keeps expired lots physical while booking FEFO and signed lot movements", async () => {
+      remoteAddress = "198.18.35.106";
+      const article = await create("TRACE-FEFO", { location: "Trace shelf", activate: true });
+      const tracking = `/articles/${article.id}/tracking`;
+      const itemId = article.positions[0]!.id;
+      const commands = `/stock-items/${itemId}/tracked-movements`;
+      const policy = { mode: "lot", rotation: "fefo", expiryRequired: true, version: article.version };
+
+      expect((await call("PATCH", tracking, policy, "viewer")).statusCode).toBe(403);
+      await result(call("PATCH", tracking, policy));
+      const receipt = (lotCode: string, expiresOn: string) => ({
+        kind: "receipt", externalKey: randomUUID(), reason: "Synthetic receipt", lotCode, expiresOn, quantity: 2,
+      });
+      const stale = receipt("EXPIRED", "2000-01-01");
+      const later = receipt("LATER", "2099-12-01");
+      const earlier = receipt("EARLIER", "2099-01-01");
+      const old = await result<{ traceIds: string[] }>(call("POST", commands, stale));
+      await result(call("POST", commands, later));
+      const chosen = await result<{ movementId: string; traceIds: string[] }>(call("POST", commands, earlier));
+      expect(await result(call("POST", commands, earlier))).toEqual(chosen);
+      expect((await call("POST", commands, { ...earlier, quantity: 1 })).statusCode).toBe(409);
+      expect((await call("POST", commands, {
+        kind: "receipt", externalKey: randomUUID(), reason: "Missing expiry", lotCode: "NO-DATE", quantity: 1,
+      })).statusCode).toBe(422);
+      expect(await result<{ positions: object[] }>(call("GET", `/articles/${article.id}`))).toMatchObject({
+        positions: [{ onHand: 6, available: 4, expiredOnHand: 2 }],
+      });
+      expect((await call("GET", tracking, undefined, "owner", sibling)).statusCode).toBe(404);
+
+      const withdrawal = {
+        kind: "withdrawal", externalKey: randomUUID(), reason: "Synthetic issue", quantity: 1,
+      };
+      expect((await call("POST", commands, { ...withdrawal, traceId: old.traceIds[0] })).statusCode).toBe(409);
+      const posted = await result<{ movementId: string; traceIds: string[] }>(call("POST", commands, withdrawal));
+      expect(posted.traceIds).toEqual(chosen.traceIds);
+      const returnRequest = {
+        externalKey: randomUUID(), kind: "return", reason: "Inspect returned stock",
+        quantity: 1, traceId: posted.traceIds[0], originMovementId: posted.movementId,
+      };
+      const returned = await result<{ movementId: string }>(call("POST", commands, returnRequest));
+      expect((await call("POST", commands, { ...returnRequest, externalKey: randomUUID() })).statusCode).toBe(409);
+      await result(call("POST", commands, { ...returnRequest, externalKey: randomUUID(), kind: "inspection_restock", originMovementId: returned.movementId }));
+      const snapshot = await result<{ movements: unknown[] }>(call("GET", tracking));
+      expect(snapshot.movements).toEqual(expect.arrayContaining([
+        expect.objectContaining({ movementId: returned.movementId, reversesMovementId: posted.movementId, inspectionDelta: 1 }),
+      ]));
+      expect(await result<{ positions: object[] }>(call("GET", `/articles/${article.id}`))).toMatchObject({
+        positions: [{ onHand: 6, inspectionOnHand: 0, available: 4, expiredOnHand: 2 }],
+      });
+      remoteAddress = undefined;
+    });
+
+    it("requires explicit serial identity and blocks silent tracking on existing balances", async () => {
+      remoteAddress = "198.18.35.107";
+      const article = await create("TRACE-SERIAL", { location: "Serial shelf", activate: true });
+      const legacy = await create("TRACE-LEGACY", { location: "Legacy shelf", activate: true });
+      const legacyPosition = legacy.positions[0]!.id;
+      await result(call("POST", `/items/${legacyPosition}/movements`, {
+        kind: "receipt", externalKey: randomUUID(), reason: "Synthetic legacy item", delta: 1,
+      }));
+      const serialPolicy = { mode: "serial", rotation: "fifo", expiryRequired: false };
+      expect((await call("PATCH", `/articles/${legacy.id}/tracking`, {
+        ...serialPolicy, version: legacy.version,
+      })).statusCode).toBe(409);
+      await result(call("PATCH", `/articles/${article.id}/tracking`, { ...serialPolicy, version: article.version }));
+      const itemId = article.positions[0]!.id;
+      const commands = `/stock-items/${itemId}/tracked-movements`;
+      const receipt = { kind: "receipt", externalKey: randomUUID(), reason: "Serial unit", serial: "TRACE-SERIAL-1", quantity: 1 };
+      await result(call("POST", commands, receipt));
+      expect((await call("POST", commands, { ...receipt, externalKey: randomUUID() })).statusCode).toBe(409);
+      expect((await call("POST", commands, { ...receipt, externalKey: randomUUID(), serial: "TRACE-SERIAL-2", quantity: 2 })).statusCode).toBe(422);
+      expect((await call("POST", `/items/${itemId}/movements`, {
+        kind: "receipt", externalKey: randomUUID(), reason: "Untracked unit", delta: 1,
+      })).statusCode).toBe(409);
+      const requests = [randomUUID(), randomUUID()].map((externalKey) =>
+        call("POST", commands, { kind: "withdrawal", externalKey, reason: "Concurrent serial issue", quantity: 1 }),
+      );
+      expect((await Promise.all(requests)).map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+      remoteAddress = undefined;
+    });
+
     it("persists identity and a leading-zero GTIN and applies a versioned partial patch", async () => {
       const article = await create("IDENTITY-100", { ean: "0123456789012" });
       expect(article.positions).toEqual([]);

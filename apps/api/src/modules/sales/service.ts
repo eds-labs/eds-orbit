@@ -1720,6 +1720,7 @@ export async function bookOrderReservations(
     for (const component of delta ? components : components.slice(0, 1)) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
+        ownerLineId: line.id,
         externalKey: receipt?.key ?? operation.prefix + component.key,
         requestHash: operation.requestHash,
         kind:
@@ -1855,6 +1856,7 @@ export async function applyDeliveredPositions(
     for (const component of components) {
       await applyStockDelta(tx, s, {
         itemId: component.itemId,
+        ownerLineId: line.id,
         externalKey: `delivery:${externalKey}:${component.key}`,
         requestHash,
         kind: "delivery",
@@ -2042,6 +2044,7 @@ export async function applyOpenOrderLineAdjustment(
   for (const component of stockWrites) {
     await applyStockDelta(tx, s, {
       itemId: component.itemId,
+      ownerLineId: line.id,
       externalKey: prefix + component.key,
       requestHash,
       kind: "cancellation",

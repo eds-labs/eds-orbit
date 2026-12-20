@@ -19,6 +19,7 @@ import { requireInventoryAccess } from "./service.ts";
 import {
   eligibleStockSql,
   readStockLocations,
+  readTrackingAvailability,
   withStockAvailability,
 } from "./stock-balances.ts";
 import { salesUnitOptions, salesUnitsByArticle } from "./units.ts";
@@ -210,7 +211,10 @@ export async function saleArticleReferences(
         take: pageSize + 1,
       });
   const pagePositions = stock.slice(0, pageSize);
-  const locations = await readStockLocations(tx, scope, pagePositions);
+  const [locations, traced] = await Promise.all([
+    readStockLocations(tx, scope, pagePositions),
+    readTrackingAvailability(tx, scope, pagePositions),
+  ]);
   return {
     ...empty,
     stockArticles: [master],
@@ -222,7 +226,7 @@ export async function saleArticleReferences(
       location: row.location,
       variant: row.variant,
       unit: row.unit,
-      available: withStockAvailability(row, locations).available,
+      available: withStockAvailability(row, locations, traced.get(row.id)).available,
       ...salesUnitOptions(article, units, row.unit),
     })),
   };

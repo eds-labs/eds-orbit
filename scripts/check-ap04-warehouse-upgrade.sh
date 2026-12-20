@@ -8,7 +8,8 @@ fixture=scripts/fixtures/ap04-warehouse-upgrade.sql
 case "${1:-ap04.01}" in
   ap04.01) ;;
   ap04.02) migration=packages/db/prisma/migrations/202612200004_inventory_stock_holds/migration.sql ;;
-  *) printf 'Expected ap04.01 or ap04.02\n' >&2; exit 2 ;;
+  ap04.06) migration=packages/db/prisma/migrations/202612200005_inventory_stock_trace/migration.sql ;;
+  *) printf 'Expected ap04.01, ap04.02 or ap04.06\n' >&2; exit 2 ;;
 esac
 test "$#" -le 1
 image=pgvector/pgvector:0.8.6-pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
@@ -43,9 +44,14 @@ SQL
   if [[ "${1:-}" == "ap04.02" ]]; then
     fixture=scripts/fixtures/ap04-stock-holds-upgrade.sql
     cat "$fixture"
+  elif [[ "${1:-}" == "ap04.06" ]]; then
+    fixture=scripts/fixtures/ap04-stock-trace-upgrade.sql
   fi
   printf '%s\n' 'RESET ROLE; ALTER ROLE orbit_migrator NOBYPASSRLS; SET ROLE orbit_migrator;'
   cat "$migration"
+  if [[ "${1:-}" == "ap04.06" ]]; then
+    cat packages/db/prisma/migrations/202612200006_inventory_trace_project_cascade/migration.sql
+  fi
   printf '%s\n' '\set seed false'
   cat "$fixture"
 } | docker exec -i "$container" psql -q -X -U postgres -d orbit_ap04_fixture -v ON_ERROR_STOP=1

@@ -104,6 +104,7 @@ import {
 } from "./article-pricing";
 import { ArticlePriceQuick, ArticlePurchaseQuick } from "./article-pricing-quick";
 import { pricePath, type PricingCapabilities } from "./article-pricing-context";
+import { ArticleStockTracking } from "./article-stock-tracking";
 import { ArticleStockOperations } from "./article-stock-operations";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
@@ -529,7 +530,7 @@ function Overview({
   );
 }
 
-const stockColumnIds = ["location", "onHand", "reserved", "available", "physicalOnHand", "inspectionOnHand", "blocked", "publishable"] as const;
+const stockColumnIds = ["location", "onHand", "reserved", "available", "physicalOnHand", "inspectionOnHand", "blocked", "publishable", "expiredOnHand"] as const;
 type StockColumnId = (typeof stockColumnIds)[number];
 
 function isStockColumn(id: string): id is StockColumnId {
@@ -721,9 +722,13 @@ function Positions({
           )}
         </p>
       )}
+      <ArticleStockTracking
+        key={article.id} base={base} article={article} locale={locale}
+        write={write} positionName={positionName} onChanged={() => onChanged()}
+      />
       {article.positions.length > 0 && (
         <ArticleStockOperations
-          base={base} article={article} locale={locale} write={write}
+          base={base} article={article} locale={locale} write={write && (!article.trackingMode || article.trackingMode === "none")}
           positionName={positionName} onChanged={() => onChanged()}
         />
       )}
@@ -956,6 +961,11 @@ function BookingForm({
         )}
       </p>
     );
+  if (article.trackingMode && article.trackingMode !== "none")
+    return <p>{L(
+      "Buche diesen Artikel unter Bestände → Charge, Serie und MHD.",
+      "Record movements for this article under Stock → Lots, serial numbers and expiry.",
+    )}</p>;
   if (!article.positions.length)
     return (
       <p>

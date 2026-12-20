@@ -348,6 +348,7 @@ export const articleDetail = z.strictObject({
   identifiers: z.array(identifierView),
   units: z.array(articleUnitView),
   ...articleLocationSettingsView.shape,
+  trackingMode: z.enum(["none", "lot", "serial"]),
   positions: z.array(
     z.strictObject({
       id: uuid,
@@ -355,6 +356,7 @@ export const articleDetail = z.strictObject({
       locationId: uuid.nullable(),
       warehouseId: uuid.nullable(),
       ...quantities,
+      expiredOnHand: z.int().nonnegative(),
       salesEligible: z.boolean(),
       reservationEligible: z.boolean(),
     }),

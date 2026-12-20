@@ -1,3 +1,4 @@
+import { hasOpenStockPurchaseCommitment } from "./tracking-compatibility.ts";
 import { readPurchaseArticleTablePrices } from "./cost-basis.ts";
 import { purchasingSupplierChanges } from "./partner-master-changes.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
@@ -29,6 +30,7 @@ export const purchasingContributions: ModuleContributions = {
   files: { readPermission: PRICE_READ },
   jobs: [supplierFeedJob],
   scheduler: supplierFeedScheduler,
+  hasOpenStockPurchaseCommitment,
   purchaseReceiptOrigin,
   purchaseReplacementReceiptOrigin,
   supplierReturnOrigin,

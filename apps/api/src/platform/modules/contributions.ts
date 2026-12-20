@@ -176,6 +176,8 @@ export type ModuleContributions = {
     articleId: string | null;
     set: { versionId: string; version: number; componentIds: string[] } | null;
   }>;
+  /** Checks for an open Purchasing commitment before Inventory enables tracking. */
+  hasOpenStockPurchaseCommitment?: (tx: DbTx, scope: Scope, articleId: string) => Promise<boolean>;
   /** Resolves a Purchasing-owned receipt line for the Inventory stock writer. */
   purchaseReceiptOrigin?: (
     tx: DbTx,
@@ -1698,6 +1700,10 @@ export function registeredRepresentativePaymentSource() {
 
 export function registeredOrderProductReference(owner: string) {
   return current().byModule.get(owner)?.orderProductReference;
+}
+
+export function registeredOpenStockPurchaseCommitment() {
+  return current().byModule.get("purchasing")?.hasOpenStockPurchaseCommitment;
 }
 
 export function registeredPurchaseReceiptOrigin() {

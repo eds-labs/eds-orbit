@@ -371,6 +371,15 @@ try {
       GRANT UPDATE (status,"closedAt") ON "InventoryStockHold" TO orbit_app;
     END IF;
   END $$`);
+  await migrator.query(`DO $$
+  BEGIN
+    IF to_regclass('public."InventoryStockTrace"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "InventoryStockLot","InventoryStockTrace","InventoryStockTraceMovement" TO orbit_app;
+      GRANT UPDATE ("onHand",reserved,"inspectionOnHand") ON "InventoryStockTrace" TO orbit_app;
+      GRANT SELECT,INSERT,DELETE ON "InventoryStockTraceReservation" TO orbit_app;
+      GRANT UPDATE (quantity) ON "InventoryStockTraceReservation" TO orbit_app;
+    END IF;
+  END $$`);
   // Variant image mappings and exclusions are immutable references; replacing
   // a mapping removes its old links and inserts its new links.
   await migrator.query(

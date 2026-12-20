@@ -96,6 +96,7 @@ export type ArticleRow = ArticleIdentity &
 export type StockPosition = Quantity & {
   id: string;
   location: string;
+  expiredOnHand?: number;
   salesEligible?: boolean;
   reservationEligible?: boolean;
   warehouseId?: string | null;
@@ -104,6 +105,7 @@ export type StockPosition = Quantity & {
 export type ArticleDetail = ArticleIdentity &
   ArticleClassification & {
     master: ArticleMaster;
+    trackingMode?: "none" | "lot" | "serial";
     content?: ArticleContent[];
     contentLanguages?: ContentLanguageConfig;
     variantGroupContent?: { groupId: string; revision: string; items: { locale: string; fields: VariantGroupContentFields }[] };

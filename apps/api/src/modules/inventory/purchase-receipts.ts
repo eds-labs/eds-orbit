@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredPurchaseReceiptOrigin } from "../../platform/modules/contributions.ts";
@@ -6,13 +7,13 @@ import { DomainError, hash } from "../../shared.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import { assertProductOperation } from "./regulatory-operations.ts";
 import {
-  MAX_STOCK_QUANTITY,
   appendPhysicalStockMovement,
   nativeStockMovementOmit,
   purchaseReceiptKeyPrefix,
   requireInventoryAccess,
 } from "./service.ts";
 import { effectiveBaseUnit } from "./units.ts";
+import { readTrackingPolicy } from "./tracking-policy.ts";
 
 const decimalQuantity = /^\d{1,12}(?:\.\d{1,6})?$/;
 const ratioPart = /^[1-9]\d{0,17}$/;
@@ -82,6 +83,17 @@ export async function assertPurchasingStockArticle(
   const article = await purchaseArticle(tx, scope, articleId);
   if (article.baseUnitCode !== baseUnitCode)
     throw new DomainError("INVENTORY_UNIT_INCOMPATIBLE", 409);
+  await assertNativePurchaseTrackingSupport(tx, scope, articleId);
+}
+
+/** Run after the Purchasing owner has authorized the native intake commitment. */
+export async function assertNativePurchaseTrackingSupport(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+) {
+  if ((await readTrackingPolicy(tx, scope, articleId)).mode !== "none")
+    throw new DomainError("TRACKED_PURCHASE_RECEIPT_UNSUPPORTED", 409);
 }
 
 export function assertPurchaseReceiptAuthority(tx: DbTx, scope: Scope) {
