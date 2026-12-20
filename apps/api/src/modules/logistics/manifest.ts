@@ -11,6 +11,9 @@ export const logisticsModule: ServerModule = {
   tables: [
     "FinanceShipment",
     "LogisticsShippingClass",
+    "LogisticsPackaging",
+    "LogisticsPackagingPreference",
+    "LogisticsShipmentPackaging",
     "FinanceTrackingEvent",
     "FinanceReturnCase",
     "LogisticsReturnLine",

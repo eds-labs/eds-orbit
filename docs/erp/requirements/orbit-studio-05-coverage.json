@@ -80,7 +80,7 @@
     {
       "id": "inventory.article.logistics",
       "mode": "read-only",
-      "integration": "Zeigt das effektive Logistikprofil aus AP04.08a. Pflege und Vererbung bleiben in der Vollansicht."
+      "integration": "Zeigt das effektive Logistikprofil und bevorzugte Verpackungen je Artikeleinheit. Pflege und Vererbung bleiben in der Vollansicht."
     },
     {
       "id": "inventory.article.stock-booking",

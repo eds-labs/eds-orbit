@@ -2,6 +2,7 @@ import { assertSerialStockVacant } from "./stock-transit-guard.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { ProductOperationInput } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import {
   ids,
   key,
@@ -19,6 +20,7 @@ import { requireLocation } from "./stock-location-preferences.ts";
 import {
   allocateTrackedStock,
   readTrackingPolicy,
+  packagingMaterialMovementPrefix,
   trackingMovementPrefix,
   type TrackingPolicy,
 } from "./tracking-policy.ts";
@@ -108,7 +110,11 @@ export async function postTrackedMovement(
   scope: Scope,
   itemId: string,
   input: Input,
-  ledgerIdentity?: { externalKey: string; requestHash: string },
+  ledgerIdentity?: {
+    externalKey: string;
+    requestHash: string;
+    dispatch?: Pick<ProductOperationInput, "destinationCountry" | "shipment" | "reference">;
+  },
 ) {
   const identity = tenant(scope);
   const externalKey =
@@ -199,8 +205,13 @@ export async function postTrackedMovement(
     if (!source) fail("NOT_FOUND", 404);
     const originMovement = await tx.financeStockMovement.findFirst({
       where: { ...identity, id: input.originMovementId, itemId },
-      select: { kind: true },
+      select: { kind: true, externalKey: true },
     });
+    if (
+      originMovement?.externalKey.startsWith(packagingMaterialMovementPrefix) &&
+      !ledgerIdentity?.externalKey.startsWith(packagingMaterialMovementPrefix)
+    )
+      fail("PACKAGING_MATERIAL_ORIGIN_INVALID");
     const isReturn = input.kind === "return";
     if (
       !originMovement ||
@@ -263,6 +274,7 @@ export async function postTrackedMovement(
       ],
       destinationCountry: null,
       reference: { kind: "tracked_withdrawal", id: movementId },
+      ...ledgerIdentity?.dispatch,
     });
   const movement = await appendPhysicalStockMovement(
     tx,

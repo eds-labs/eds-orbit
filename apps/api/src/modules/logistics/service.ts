@@ -248,14 +248,50 @@ export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
   return assessShipment(tx, s, await shipment(tx, s, id));
 }
 
+export async function assertShipmentHandoff(
+  tx: DbTx,
+  scope: Scope,
+  row: BookingRecord,
+) {
+  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
+  const regulatory = await assertProductOperation(tx, scope, operation);
+  const assessment = await assessShipmentArticleLogistics(
+    tx,
+    scope,
+    regulatory,
+    shipmentItems,
+  );
+  requireProductOperationAllowed(assessment);
+  return assessment;
+}
+
+async function requirePackagingNotReturned(
+  tx: DbTx,
+  scope: Scope,
+  shipmentId: string,
+) {
+  const returned = await tx.logisticsShipmentPackaging.findFirst({
+    where: {
+      workspaceId: scope.workspaceId,
+      projectId: scope.projectId,
+      shipmentId,
+      returnedAt: { not: null },
+    },
+    select: { id: true },
+  });
+  if (returned) conflict("PACKAGING_MATERIAL_ALREADY_RETURNED");
+}
+
 export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   const row = await shipment(tx, s, id);
   if (row.bookingState === SUPPLIER_DISPATCHED) return missing();
   if (!row.labelFileId) return row;
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
-  if (row.status === "label_created")
+  if (row.status === "label_created") {
+    await requirePackagingNotReturned(tx, s, id);
     requireProductOperationAllowed(await assessShipment(tx, s, row));
+  }
   return row;
 }
 
@@ -293,6 +329,8 @@ export async function bookShipment(s: Scope, id: string) {
       (row.leaseUntil && row.leaseUntil > new Date())
     )
       return { row, token: null };
+    if (row.bookingState === "pending")
+      await requirePackagingNotReturned(tx, s, id);
     const carrier = shippingCarrier(row.carrier);
     if (!carrier || !carrier.idempotentBooking)
       throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
@@ -370,19 +408,8 @@ async function beginBooking(
       return null;
     try {
       await requireFinance(tx, scope);
-      const { operation, shipmentItems } = await shipmentOperation(
-        tx,
-        scope,
-        current,
-      );
-      const regulatory = await assertProductOperation(tx, scope, operation);
-      const assessment = await assessShipmentArticleLogistics(
-        tx,
-        scope,
-        regulatory,
-        shipmentItems,
-      );
-      requireProductOperationAllowed(assessment);
+      await requirePackagingNotReturned(tx, scope, current.id);
+      const assessment = await assertShipmentHandoff(tx, scope, current);
       if (
         assessment.articleLogistics.articles.some(
           ({ shippingClassId, separatelyShipped }) =>

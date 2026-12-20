@@ -2051,7 +2051,7 @@ export function ArticleDetails({
   const pricingPanel = (section: PricingSection): ReactNode => pricingSectionIds.includes(section)
     ? showPricePanel(() => renderPricing(section, studioId)) : null;
   const renderLogistics = () => (
-    <ArticleLogistics key={detail.id} articleId={detail.id} base={base} projectId={projectId}
+    <ArticleLogistics key={detail.id} articleId={detail.id} baseUnitCode={detail.baseUnitCode} base={base} projectId={projectId}
       locale={locale} write={full && write && detail.master.lifecycle !== "archived"} onChanged={onChanged} />
   );
 

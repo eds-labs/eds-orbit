@@ -215,6 +215,31 @@ function changes(scope: Scope, fields: Fields) {
   return { ...fields, updatedAt: new Date(), updatedBy: scope.userId };
 }
 
+/** Exact committed shipment article already resolved by the Logistics owner. */
+export async function shipmentPackagingContents(
+  tx: DbTx,
+  scope: Scope,
+  articleId: string,
+) {
+  const [own, quantities] = await Promise.all([
+    tx.inventoryArticleLogistics.findFirst({
+      where: { ...project(scope), articleId },
+      select: { packages: true },
+    }),
+    unitQuantities(tx, scope, articleId),
+  ]);
+  return {
+    packages: validatePackages(
+      packageRows.parse(own?.packages ?? []),
+      quantities,
+    ),
+    unitOptions: Array.from(quantities, ([unitCode, baseQuantity]) => ({
+      unitCode,
+      baseQuantity,
+    })),
+  };
+}
+
 export async function readArticleLogistics(
   tx: DbTx,
   scope: Scope,

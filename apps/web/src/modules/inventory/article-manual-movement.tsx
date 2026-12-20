@@ -11,7 +11,7 @@ import type {
   ManualMovementResult,
 } from "../../../../../packages/schemas/src/inventory-manual-movements";
 import type { ArticleDetail, StockPosition } from "./api";
-import type { TrackingPage } from "./article-stock-tracking";
+import type { TrackingPage } from "@/lib/inventory-tracking";
 import styles from "./article-details.module.css";
 import { useInventoryQuery } from "./use-inventory-query";
 import { locationZones, type WarehouseCatalog } from "./warehouse-api";

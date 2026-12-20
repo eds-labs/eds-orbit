@@ -5688,6 +5688,66 @@ model LogisticsShippingClass {
   @@unique([workspaceId, projectId, code], map: "logistics_shipping_class_code_key")
 }
 
+model LogisticsPackaging {
+  id                 String   @id @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  code               String
+  name               String
+  type               String
+  innerLengthMm      Int
+  innerWidthMm       Int
+  innerHeightMm      Int
+  outerLengthMm      Int
+  outerWidthMm       Int
+  outerHeightMm      Int
+  tareGrams          Int
+  maxPayloadGrams    Int
+  costAmount         Decimal? @db.Decimal(18, 6)
+  costCurrency       String?
+  compatibleServices Json     @default("[]")
+  materialArticleId  String?  @db.Uuid
+  trackMaterial      Boolean  @default(false)
+  version            Int      @default(1)
+  active             Boolean  @default(true)
+
+  @@unique([workspaceId, projectId, id], map: "logistics_packaging_scope_key")
+  @@unique([workspaceId, projectId, code], map: "logistics_packaging_code_key")
+}
+
+model LogisticsPackagingPreference {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  articleId   String  @db.Uuid
+  unitCode    String
+  packagingId String? @db.Uuid
+  version     Int     @default(1)
+
+  @@unique([workspaceId, projectId, articleId, unitCode], map: "logistics_packaging_preference_unit_key")
+}
+
+model LogisticsShipmentPackaging {
+  id                    String    @id @db.Uuid
+  workspaceId           String    @db.Uuid
+  projectId             String    @db.Uuid
+  shipmentId            String    @db.Uuid
+  packagingId           String    @db.Uuid
+  snapshot              Json
+  selectionKey          String
+  materialItemId        String?   @db.Uuid
+  consumptionMovementId String?   @db.Uuid
+  returnMovementId      String?   @db.Uuid
+  confirmedAt           DateTime? @db.Timestamptz(3)
+  returnedAt            DateTime? @db.Timestamptz(3)
+  confirmationKey       String?
+  returnKey             String?
+
+  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_packaging_shipment_key")
+  @@unique([consumptionMovementId], map: "logistics_shipment_packaging_consumption_key")
+  @@unique([returnMovementId], map: "logistics_shipment_packaging_return_key")
+}
+
 model FinanceShipment {
 id String @id @db.Uuid
 workspaceId String @db.Uuid

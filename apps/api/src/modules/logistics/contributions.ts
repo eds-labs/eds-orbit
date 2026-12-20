@@ -1,3 +1,4 @@
+import { packagingRoutes } from "./packaging-routes.ts";
 import { requireActiveShippingClass, shippingClassRoutes } from "./shipping-classes.ts";
 import { shipmentProvider, returnProvider } from "./customer-objects.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
@@ -8,6 +9,7 @@ export const logisticsContributions: ModuleContributions = {
   routes(context) {
     routes(context);
     shippingClassRoutes(context);
+    packagingRoutes(context);
   },
   validateShippingClass: requireActiveShippingClass,
   productRecallTrace,

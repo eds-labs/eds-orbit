@@ -8,6 +8,7 @@ import { projectDay } from "./article-master.ts";
 import { canTrackStock } from "./article-policy.ts";
 
 export const trackingMovementPrefix = "inventory-tracking:";
+export const packagingMaterialMovementPrefix = trackingMovementPrefix + "packaging:";
 export const trackingMode = z.enum(["none", "lot", "serial"]);
 export const trackingRotation = z.enum(["fifo", "fefo"]);
 export const trackingPolicyView = z.object({

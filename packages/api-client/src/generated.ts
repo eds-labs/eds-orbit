@@ -12154,6 +12154,111 @@ export interface paths {
         patch: operations["PATCH__api_projects__projectId_finance_shipping_classes__id"];
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/packaging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/packaging */
+        get: operations["GET__api_projects__projectId_finance_shipping_packaging"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging */
+        post: operations["POST__api_projects__projectId_finance_shipping_packaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/packaging/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_packaging__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/packaging/preferences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/packaging/preferences/:id */
+        get: operations["GET__api_projects__projectId_finance_shipping_packaging_preferences__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/packaging/preferences/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_packaging_preferences__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/:id/packaging */
+        get: operations["GET__api_projects__projectId_finance_shipping__id_packaging"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging/confirm */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/{id}/packaging/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/:id/packaging/undo */
+        post: operations["POST__api_projects__projectId_finance_shipping__id_packaging_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/purchasing/delivery-terms": {
         parameters: {
             query?: never;
@@ -163641,6 +163746,1781 @@ export interface operations {
                         kind: "standard" | "bulky" | "dangerous";
                         active: boolean;
                         version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "carton" | "pallet" | "envelope";
+                            innerLengthMm: number;
+                            innerWidthMm: number;
+                            innerHeightMm: number;
+                            outerLengthMm: number;
+                            outerWidthMm: number;
+                            outerHeightMm: number;
+                            tareGrams: number;
+                            maxPayloadGrams: number;
+                            costAmount: string | null;
+                            costCurrency: string | null;
+                            materialArticleId: string | null;
+                            trackMaterial: boolean;
+                            compatibleServices: string[];
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            active: boolean;
+                            version: number;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "carton" | "pallet" | "envelope";
+                            innerLengthMm: number;
+                            innerWidthMm: number;
+                            innerHeightMm: number;
+                            outerLengthMm: number;
+                            outerWidthMm: number;
+                            outerHeightMm: number;
+                            tareGrams: number;
+                            maxPayloadGrams: number;
+                            costAmount: string | null;
+                            costCurrency: string | null;
+                            materialArticleId: string | null;
+                            trackMaterial: boolean;
+                            compatibleServices: string[];
+                            /** Format: uuid */
+                            id: string;
+                            code: string;
+                            active: boolean;
+                            version: number;
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    type: "carton" | "pallet" | "envelope";
+                    innerLengthMm: number;
+                    innerWidthMm: number;
+                    innerHeightMm: number;
+                    outerLengthMm: number;
+                    outerWidthMm: number;
+                    outerHeightMm: number;
+                    tareGrams: number;
+                    maxPayloadGrams: number;
+                    costAmount: string | null;
+                    costCurrency: string | null;
+                    materialArticleId: string | null;
+                    trackMaterial: boolean;
+                    compatibleServices: string[];
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_packaging__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    type: "carton" | "pallet" | "envelope";
+                    innerLengthMm: number;
+                    innerWidthMm: number;
+                    innerHeightMm: number;
+                    outerLengthMm: number;
+                    outerWidthMm: number;
+                    outerHeightMm: number;
+                    tareGrams: number;
+                    maxPayloadGrams: number;
+                    costAmount: string | null;
+                    costCurrency: string | null;
+                    materialArticleId: string | null;
+                    trackMaterial: boolean;
+                    compatibleServices: string[];
+                    active: boolean;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "carton" | "pallet" | "envelope";
+                        innerLengthMm: number;
+                        innerWidthMm: number;
+                        innerHeightMm: number;
+                        outerLengthMm: number;
+                        outerWidthMm: number;
+                        outerHeightMm: number;
+                        tareGrams: number;
+                        maxPayloadGrams: number;
+                        costAmount: string | null;
+                        costCurrency: string | null;
+                        materialArticleId: string | null;
+                        trackMaterial: boolean;
+                        compatibleServices: string[];
+                        /** Format: uuid */
+                        id: string;
+                        code: string;
+                        active: boolean;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_packaging_preferences__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_packaging_preferences__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    unitCode: string;
+                    packagingId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            unitCode: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping__id_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** Format: uuid */
+                    packagingId: string;
+                    version: number;
+                    manualReviewConfirmed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** Format: uuid */
+                    materialItemId?: string;
+                    /** Format: uuid */
+                    traceId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping__id_packaging_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    requestKey: string;
+                    /** @enum {boolean} */
+                    physicallyReturned: true;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        selection: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            packagingId: string;
+                            snapshot: {
+                                packaging: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "carton" | "pallet" | "envelope";
+                                    innerLengthMm: number;
+                                    innerWidthMm: number;
+                                    innerHeightMm: number;
+                                    outerLengthMm: number;
+                                    outerWidthMm: number;
+                                    outerHeightMm: number;
+                                    tareGrams: number;
+                                    maxPayloadGrams: number;
+                                    costAmount: string | null;
+                                    costCurrency: string | null;
+                                    materialArticleId: string | null;
+                                    trackMaterial: boolean;
+                                    compatibleServices: string[];
+                                    /** Format: uuid */
+                                    id: string;
+                                    code: string;
+                                    active: boolean;
+                                    version: number;
+                                };
+                                parcel: {
+                                    lengthMm: number;
+                                    widthMm: number;
+                                    heightMm: number;
+                                    weightGrams: number;
+                                };
+                                service: string;
+                                manualReview: boolean;
+                            };
+                            confirmedAt: string | null;
+                            returnedAt: string | null;
+                            materialItemId: string | null;
+                            consumptionMovementId: string | null;
+                            returnMovementId: string | null;
+                        } | null;
+                        recommendation: {
+                            /** @enum {string} */
+                            status: "recommended" | "manual_review";
+                            reason: null | string;
+                            packagingId: string | null;
+                        };
+                        canChange: boolean;
+                        canUndo: boolean;
+                        materialPositions: {
+                            /** Format: uuid */
+                            itemId: string;
+                            available: number;
+                            traceRequired: boolean;
+                            locationCode: null | string;
+                            warehouseCode: null | string;
+                        }[];
                     };
                 };
             };

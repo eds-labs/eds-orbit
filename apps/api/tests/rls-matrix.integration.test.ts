@@ -105,6 +105,9 @@ const PROJECT_TABLES = [
   "InventoryCountSession",
   "InventoryArticleLogistics",
   "LogisticsShippingClass",
+  "LogisticsPackaging",
+  "LogisticsPackagingPreference",
+  "LogisticsShipmentPackaging",
   "InventoryStockTransfer",
   "InventoryStockTransferEvent",
   "InventoryStockLot",
@@ -431,6 +434,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryCountSession: [true, true, false, false],
     InventoryArticleLogistics: [true, true, false, false],
     LogisticsShippingClass: [true, true, false, false],
+    LogisticsPackaging: [true, true, false, false],
+    LogisticsPackagingPreference: [true, true, false, false],
+    LogisticsShipmentPackaging: [true, true, false, false],
     InventoryStockTransfer: [true, true, false, false],
     InventoryStockTransferEvent: [true, true, false, false],
     InventoryStockLot: [true, true, false, false],
@@ -1330,6 +1336,39 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
       const traceOrder = await tx.financeSaleOrder.create({
         data: { ...projectScope, id: randomUUID(), externalKey: "fixture:trace-order", offerId: traceOffer.id },
+      });
+      const packaging = await tx.logisticsPackaging.create({
+        data: {
+          ...projectScope, id: randomUUID(), code: "RLS-BOX", name: "Synthetic carton", type: "carton",
+          innerLengthMm: 200, innerWidthMm: 100, innerHeightMm: 50,
+          outerLengthMm: 210, outerWidthMm: 110, outerHeightMm: 60,
+          tareGrams: 50, maxPayloadGrams: 1000,
+        },
+      });
+      await tx.logisticsPackagingPreference.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id,
+          unitCode: variantUnit.code, packagingId: packaging.id,
+        },
+      });
+      const shipmentDelivery = await tx.financeDelivery.create({
+        data: {
+          ...projectScope, id: randomUUID(), orderId: traceOrder.id, externalKey: "fixture:package-delivery",
+          requestHash: "fixture-delivery", deliveredOn: new Date("2026-01-01"), lines: [],
+        },
+      });
+      const shipment = await tx.financeShipment.create({
+        data: {
+          ...projectScope, id: randomUUID(), companyId: traceCompany.id, deliveryId: shipmentDelivery.id,
+          externalKey: "fixture:package-shipment", requestHash: "fixture-shipment", carrier: "test",
+          service: "test", providerReference: "fixture:package-shipment", parcel: {}, lines: [],
+        },
+      });
+      await tx.logisticsShipmentPackaging.create({
+        data: {
+          ...projectScope, id: randomUUID(), shipmentId: shipment.id, packagingId: packaging.id,
+          snapshot: { code: packaging.code }, selectionKey: "fixture:selection",
+        },
       });
       await tx.salesPickConfirmation.create({
         data: {
@@ -3725,6 +3764,21 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         "LogisticsShippingClass",
         `INSERT INTO "LogisticsShippingClass" (id, "workspaceId", "projectId", code, name, kind) VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'standard')`,
         [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsPackaging",
+        `INSERT INTO "LogisticsPackaging" (id, "workspaceId", "projectId", code, name, type, "innerLengthMm", "innerWidthMm", "innerHeightMm", "outerLengthMm", "outerWidthMm", "outerHeightMm", "tareGrams", "maxPayloadGrams") VALUES ($1::uuid, $2::uuid, $3::uuid, 'FOREIGN', 'Synthetic', 'carton', 10, 10, 10, 11, 11, 11, 0, 100)`,
+        [randomUUID(), b.workspaceId, b.projectId],
+      ],
+      [
+        "LogisticsPackagingPreference",
+        `INSERT INTO "LogisticsPackagingPreference" (id, "workspaceId", "projectId", "articleId", "unitCode") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'piece')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID()],
+      ],
+      [
+        "LogisticsShipmentPackaging",
+        `INSERT INTO "LogisticsShipmentPackaging" (id, "workspaceId", "projectId", "shipmentId", "packagingId", snapshot, "selectionKey") VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{}', 'foreign')`,
+        [randomUUID(), b.workspaceId, b.projectId, randomUUID(), randomUUID()],
       ],
       [
         "InventoryArticleLogistics",

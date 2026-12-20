@@ -19,6 +19,8 @@ import {
 import styles from "@/platform/ui/operations.module.css";
 import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
+import { PackagingCatalog } from "./packaging-catalog";
+import { ShipmentPackaging } from "./shipment-packaging";
 import { ShippingClasses } from "./shipping-classes";
 import { shippingText } from "./shipping-text";
 import { transportFields, transportFromForm } from "./shipping-transport";
@@ -209,6 +211,7 @@ function ShipmentsWorkspace({
         </Link>
       )}
       <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
+      <PackagingCatalog path={base + "/shipping/packaging"} projectId={project.id} owner={owner} L={L} />
       {!d.carriers.length && (
         <Alert>
           {L(
@@ -360,6 +363,10 @@ function ShipmentsWorkspace({
               )}
               L={L}
             />
+          )}
+          {p.bookingState !== "supplier_dispatched" && !p.originShipmentId && (
+            <ShipmentPackaging path={`${base}/shipping/${p.id}/packaging`}
+              catalogPath={base + "/shipping/packaging"} projectId={project.id} write={write} owner={owner} L={L} />
           )}
           {p.labelFileId && (
             <a

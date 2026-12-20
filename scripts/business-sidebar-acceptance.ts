@@ -33,7 +33,8 @@ const transferAcceptance = process.env.E2E_AP04_05 === "1";
 const planningAcceptance = process.env.E2E_AP04_03 === "1";
 const countAcceptance = process.env.E2E_AP04_07 === "1";
 const articleLogisticsAcceptance = process.env.E2E_AP04_08A === "1";
-const warehouseAcceptance = articleLogisticsAcceptance || process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance || planningAcceptance || countAcceptance;
+const packagingAcceptance = process.env.E2E_AP04_08B === "1";
+const warehouseAcceptance = packagingAcceptance || articleLogisticsAcceptance || process.env.E2E_AP04_STUDIO === "1" || pickAcceptance || transferAcceptance || planningAcceptance || countAcceptance;
 const studioMode =
   process.env.E2E_STUDIO ?? (pricingAcceptance ? "full" : warehouseAcceptance ? "tables" : undefined);
 const pricingStudio = pricingAcceptance && studioMode === "full";
@@ -278,6 +279,8 @@ try {
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
   if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
+  } else if (packagingAcceptance) {
+    await run([spec("logistics-packaging")]);
   } else if (articleLogisticsAcceptance) {
     await run([spec("inventory-article-logistics")]);
   } else if (countAcceptance) {

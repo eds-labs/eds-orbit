@@ -3,47 +3,12 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, patch, post } from "@/lib/api";
+import type { StockTrace, TrackingMode, TrackingPage, TrackingPolicy } from "@/lib/inventory-tracking";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail, StockPosition } from "./api";
 import styles from "./article-details.module.css";
 import { useInventoryQuery } from "./use-inventory-query";
 
-type TrackingMode = "none" | "lot" | "serial";
-type TrackingPolicy = {
-  mode: TrackingMode;
-  rotation: "fifo" | "fefo";
-  expiryRequired: boolean;
-  version: number;
-};
-type StockTrace = {
-  id: string;
-  itemId: string;
-  lotCode: string | null;
-  expiresOn: string | null;
-  serial: string | null;
-  receivedAt: string;
-  expired: boolean;
-  onHand: number;
-  reserved: number;
-  inspectionOnHand: number;
-};
-type TraceMovement = {
-  traceId: string;
-  movementId: string;
-  kind: string;
-  createdAt: string;
-  delta: number;
-  reservedDelta: number;
-  inspectionDelta: number;
-  reversesMovementId: string | null;
-};
-export type TrackingPage = {
-  policy: TrackingPolicy;
-  items: StockTrace[];
-  movements: TraceMovement[];
-  nextCursor: string | null;
-  nextTraceCursor: string | null;
-};
 type Labels = (de: string, en: string) => string;
 
 function trackingError(error: unknown, L: Labels) {

@@ -829,30 +829,37 @@
       "label": "Article logistics",
       "area": "Stock and logistics",
       "ui": [
-        "apps/web/src/modules/inventory/article-logistics.tsx"
+        "apps/web/src/modules/inventory/article-logistics.tsx",
+        "apps/web/src/modules/inventory/packaging-preference.tsx"
       ],
       "dataSource": [
         "InventoryArticleLogistics",
-        "InventoryVariantGroupLogistics"
+        "InventoryVariantGroupLogistics",
+        "LogisticsPackagingPreference"
       ],
       "api": [
         "GET /api/projects/:projectId/inventory/articles/:articleId/logistics",
-        "PATCH /api/projects/:projectId/inventory/articles/:articleId/logistics"
+        "PATCH /api/projects/:projectId/inventory/articles/:articleId/logistics",
+        "GET /api/projects/:projectId/finance/shipping/packaging/preferences/:articleId",
+        "PATCH /api/projects/:projectId/finance/shipping/packaging/preferences/:articleId"
       ],
       "permissions": [
         "inventory.read",
-        "inventory.write"
+        "inventory.write",
+        "logistics.read",
+        "logistics.write"
       ],
       "licenses": [
-        "module:inventory"
+        "module:inventory",
+        "module:logistics (packaging preferences)"
       ],
       "modes": [
         "view",
         "edit"
       ],
-      "saveBoundary": "The component owns the optimistic profile write and explicit inheritance reset.",
+      "saveBoundary": "The component owns the optimistic profile write, explicit inheritance reset and owner-managed packaging preference.",
       "studioStatus": "registered",
-      "integration": "Native AP04.08a logistics profile with calculated volume and reference data.",
+      "integration": "Native AP04.08a logistics profile with calculated volume and AP04.08b preferred packaging.",
       "registryId": "inventory.article.logistics"
     },
     {

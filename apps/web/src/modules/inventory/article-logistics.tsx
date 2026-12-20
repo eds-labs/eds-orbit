@@ -7,6 +7,7 @@ import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, patch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
+import { PackagingPreference } from "./packaging-preference";
 import { useInventoryQuery } from "./use-inventory-query";
 
 type Labels = (de: string, en: string) => string;
@@ -176,9 +177,9 @@ function ProfileEditor({
 }
 
 export function ArticleLogistics({
-  articleId, base, projectId, locale, write, onChanged,
+  articleId, baseUnitCode, base, projectId, locale, write, onChanged,
 }: {
-  articleId: string; base: string; projectId: string; locale: Locale;
+  articleId: string; baseUnitCode: string | null; base: string; projectId: string; locale: Locale;
   write: boolean; onChanged: () => void;
 }) {
   const L: Labels = (de, en) => locale === "de" ? de : en;
@@ -230,6 +231,13 @@ export function ArticleLogistics({
           ))}
         </ul>
       )}
+      {classesPath && <PackagingPreference
+        path={classesPath.replace(/classes$/, "packaging")}
+        articleId={articleId}
+        units={[...new Set([...(baseUnitCode ? [baseUnitCode] : []), ...profile.unitOptions.map(({ unitCode }) => unitCode)])]}
+        write={write && ["owner", "editor"].includes(logisticsModule?.access ?? "")}
+        L={L}
+      />}
       {write && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => setEdit(!edit)}>

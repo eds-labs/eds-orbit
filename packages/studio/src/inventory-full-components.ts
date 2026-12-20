@@ -199,8 +199,8 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
   articleComponent("logistics", {
     label: text("Artikel-Logistik", "Article logistics"),
     description: text(
-      "Zeigt Maße, Gewichte, die Versandklasse und Verpackungsebenen je Artikeleinheit.",
-      "Shows dimensions, weights, shipping class and packaging levels per article unit.",
+      "Zeigt Maße, Gewichte, die Versandklasse und bevorzugte Verpackungen je Artikeleinheit.",
+      "Shows dimensions, weights, shipping class and preferred packaging by article unit.",
     ),
     category: "information",
     state: "own",

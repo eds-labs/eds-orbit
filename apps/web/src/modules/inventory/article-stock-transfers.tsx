@@ -15,7 +15,7 @@ import type {
   StockTransferResult,
 } from "../../../../../packages/schemas/src/inventory-stock-operations";
 import type { ArticleDetail, StockPosition } from "./api";
-import type { TrackingPage } from "./article-stock-tracking";
+import type { TrackingPage } from "@/lib/inventory-tracking";
 import type { WarehouseCatalog } from "./warehouse-api";
 import { useInventoryQuery } from "./use-inventory-query";
 
