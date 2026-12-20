@@ -48,11 +48,12 @@ type RowEntry = {
 
 const isoDay = z.iso.date();
 
-async function backlogCandidates(
+export async function backlogCandidates(
   tx: DbTx,
   s: Scope,
   q: string | undefined,
   limit?: number,
+  positionIds?: readonly string[],
 ) {
   // Treat percent, underscore and backslash as literal characters in search.
   const text = q ? "%" + q.replace(/[\\%_]/gu, "\\$&") + "%" : null;
@@ -90,6 +91,18 @@ async function backlogCandidates(
       AND (sale."releaseVersion" IS NOT NULL OR offer."acceptedAt" IS NOT NULL)
       AND (line."itemId" IS NOT NULL OR line."setSnapshot" IS NOT NULL)
       AND line.quantity > line.delivered + line.performed + line.canceled + line.reserved
+      ${
+        positionIds?.length
+          ? Prisma.sql`AND (
+              line."itemId" = ANY(${positionIds}::uuid[])
+              OR EXISTS (
+                SELECT 1
+                FROM jsonb_array_elements(line."setSnapshot"->'components') component
+                WHERE component->>'itemId' = ANY(${positionIds}::text[])
+              )
+            )`
+          : Prisma.empty
+      }
       ${
         text
           ? Prisma.sql`AND (

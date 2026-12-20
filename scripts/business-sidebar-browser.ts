@@ -178,21 +178,23 @@ writeFileSync(
   JSON.stringify({ ...owner, workspaceId, projectId }),
   { mode: 0o600 },
 );
-if (process.env.E2E_ERP_FAVORITES === "1") {
+const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";
+const planningFixture = process.env.E2E_AP04_03 === "1";
+if (favoritesFixture || planningFixture) {
   const { defaultEntitlements, setEntitlementsResolver } =
     await import("../apps/api/src/platform/entitlements/entitlements.ts");
   const baseline = defaultEntitlements();
   const licensed = defaultEntitlements(true);
   const { modulesAllowed, license } = licensed;
   if (!modulesAllowed || !license) throw new Error("Missing test entitlements");
-  const primary = {
+  const primary = favoritesFixture ? {
     ...licensed,
     modulesAllowed: new Set([...modulesAllowed, "representatives"]),
     license: {
       ...license,
       modules: { ...license.modules, representatives: "active" as const },
     },
-  };
+  } : licensed;
   setEntitlementsResolver((id) => (id === workspaceId ? primary : baseline));
 }
 await app.listen({ host: "127.0.0.1", port: 4321 });

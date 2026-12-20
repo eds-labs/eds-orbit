@@ -373,7 +373,7 @@ function LinkedPurchaseOrderDraft({ draftId }: { draftId: string }) {
                 </tbody>
               </table>
             </div>
-            <PurchaseOrderOperations draftId={draftId} onPending={setPending} />
+            <PurchaseOrderOperations draftId={draftId} planningWarehouseId={draft.planningWarehouseId} onPending={setPending} />
           </>
         )}
       </div>

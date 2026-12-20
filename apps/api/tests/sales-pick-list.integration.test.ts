@@ -147,6 +147,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(response.statusCode, response.body).toBe(200);
       const preview = salesPickListPreviewView.parse(response.json());
       expect(preview.lines).toEqual([{ lineId, quantity: "4" }]);
+      const plannedDemand = () => fixture.run(async (tx, scope) => {
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.itemId } });
+        return sales.readInventoryPlanningSales(tx, scope, {
+          articleId: stock.articleId,
+          warehouseId: preview.groups[0]!.warehouseId,
+          from: new Date("2026-12-20"),
+          until: new Date("2026-12-21"),
+        });
+      });
+      expect(await plannedDemand()).toEqual({ unreserved: 0, sold: 0, returned: 0 });
       expect(preview.groups).toEqual([
         expect.objectContaining({
           warehouseId: expect.any(String),
@@ -239,6 +249,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(after.stock.onHand).toBe(beforeDelivery.stock.onHand - 4);
       expect(after.stock.reserved).toBe(beforeDelivery.stock.reserved - 4);
       expect(after.movements).toBe(beforeDelivery.movements + 1);
+      expect(await plannedDemand()).toEqual({ unreserved: 0, sold: 4, returned: 0 });
 
       const rest = await pick(order.id, "preview", {});
       expect(rest.statusCode, rest.body).toBe(200);
@@ -276,6 +287,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(complete.stock.onHand).toBe(beforeDelivery.stock.onHand - 10);
       expect(complete.stock.reserved).toBe(beforeDelivery.stock.reserved - 10);
       expect(complete.movements).toBe(beforeDelivery.movements + 2);
+      expect(await plannedDemand()).toEqual({ unreserved: 0, sold: 10, returned: 0 });
       const empty = await pick(order.id, "preview", {});
       expect(empty.statusCode, empty.body).toBe(409);
       expect(empty.json()).toMatchObject({
@@ -298,7 +310,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const lineId = order.lines[0]!.id;
       const preview = await pick(order.id, "preview", {});
       expect(preview.statusCode, preview.body).toBe(200);
-      const { previewToken } = salesPickListPreviewView.parse(preview.json());
+      const { previewToken, groups } = salesPickListPreviewView.parse(preview.json());
+      const planningDemand = () => fixture.run(async (tx, scope) => {
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.itemId } });
+        return sales.readInventoryPlanningSales(tx, scope, {
+          articleId: stock.articleId, warehouseId: groups[0]!.warehouseId,
+          from: new Date("2026-12-20"), until: new Date("2026-12-21"),
+        });
+      });
+      const startingDemand = (await planningDemand())!.unreserved;
       const confirm = await pick(order.id, "confirm", {
         requestId: randomUUID(),
         previewToken,
@@ -314,12 +334,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         );
       await reserveTarget(0, 2);
+      expect((await planningDemand())!.unreserved).toBe(startingDemand + 2);
       const empty = await pick(order.id, "preview", {});
       expect(empty.statusCode, empty.body).toBe(409);
       expect(empty.json()).toMatchObject({
         error: { code: "PICK_LIST_EMPTY" },
       });
       await reserveTarget(2, 0);
+      expect((await planningDemand())!.unreserved).toBe(startingDemand);
 
       const renewed = await pick(order.id, "preview", {});
       expect(renewed.statusCode, renewed.body).toBe(200);

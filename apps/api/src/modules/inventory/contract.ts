@@ -55,6 +55,7 @@ export {
   postCommittedPurchaseReceipt,
   purchaseStockQuantity,
 } from "./purchase-receipts.ts";
+export { assertPurchasingPlanningWarehouse, assertPurchasingPlanningReceiptPosition } from "./purchasing-planning-warehouse.ts";
 export {
   assertSupplierReturnAuthority,
   postCommittedSupplierReturn,
@@ -68,6 +69,11 @@ export {
   postCustomerReturnStockDisposition,
 } from "./customer-returns.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
+export {
+  adoptReplenishmentToDraft,
+  readAcceptedReplenishmentDraft,
+  readOpenReplenishmentForPurchasing,
+} from "./planning.ts";
 export {
   assertSalesPickStockAccess,
   readSalesPickStock,

@@ -188,8 +188,8 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
   articleComponent("stockPositions", {
     label: text("Lagerpositionen", "Stock positions"),
     description: text(
-      "Zeigt den Bestand je Lagerplatz und öffnet berechtigte Buchungen für Einlagerung, Auslagerung, Umlagerung und Korrektur.",
-      "Shows stock by location and opens authorized receipts, withdrawals, transfers and corrections.",
+      "Zeigt den Bestand je Lagerplatz und öffnet Disposition, Reichweite und berechtigte Lagerbuchungen.",
+      "Shows stock by location and opens replenishment, stock coverage and authorized stock operations.",
     ),
     category: "table",
     state: "own",

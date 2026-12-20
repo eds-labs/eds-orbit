@@ -107,6 +107,7 @@ import { pricePath, type PricingCapabilities } from "./article-pricing-context";
 import { ArticleStockTracking } from "./article-stock-tracking";
 import { ArticleStockOperations } from "./article-stock-operations";
 import { ArticleManualMovement } from "./article-manual-movement";
+import { ArticleStockPlanning } from "./article-stock-planning";
 import { ArticleStockTransfers } from "./article-stock-transfers";
 import { ArticleStockOverview, type StockScope } from "./article-stock-overview";
 import { ArticleLocationPreferences } from "./article-location-preferences";
@@ -547,6 +548,7 @@ function Positions({
   studioEnabled,
   returnTo,
   write,
+  purchasingWrite,
   locale,
   onChanged,
   onDraftStateChange,
@@ -559,6 +561,7 @@ function Positions({
   studioEnabled: boolean;
   returnTo: string;
   write: boolean;
+  purchasingWrite: boolean;
   locale: Locale;
   onChanged: (detail?: ArticleDetail) => void;
   onDraftStateChange?: (state: VariantChildDraftState) => void;
@@ -738,6 +741,10 @@ function Positions({
           }}
         />
       )}
+      <ArticleStockPlanning key={`planning:${article.id}`}
+        article={article} base={base} projectId={projectId} warehouses={warehouses}
+        locale={locale} write={write} purchasingWrite={purchasingWrite}
+      />
       <ArticleStockTransfers
         key={`transfers:${article.id}`}
         base={base}
@@ -2075,7 +2082,8 @@ export function ArticleDetails({
           article={detail} locations={locations} base={base}
           projectId={projectId} studioEnabled={controlId === studioId && features?.studioTables === true}
           returnTo={quickWorkspace?.returnTo ?? (articleHref(projectId, detail.id) + (params.size ? `?${params}` : ""))}
-          write={write && !stockRestriction && !quickReadOnlyComponent(controlId)} locale={locale} onChanged={onChanged}
+          write={write && !stockRestriction && !quickReadOnlyComponent(controlId)}
+          purchasingWrite={purchasingWrite && !quickReadOnlyComponent(controlId)} locale={locale} onChanged={onChanged}
           onDraftStateChange={controlId === studioId ? privateDraftControls?.onStudioStockState : privateDraftControls?.onStockState} L={L} />
       </>
     ),

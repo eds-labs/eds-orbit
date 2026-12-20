@@ -110,6 +110,7 @@ import { purchaseCostBasisRoutes } from "./cost-basis-routes.ts";
 import { supplierFeedProfileRoutes } from "./supplier-feed-profile-routes.ts";
 import { supplierImportBatchRoutes } from "./supplier-import-batch-routes.ts";
 import { purchaseOrderDraftRoutes } from "./order-draft-routes.ts";
+import { purchasingReplenishmentRoutes } from "./replenishment.ts";
 import { purchaseOrderRoutes } from "./order-routes.ts";
 import { purchaseReplacementRoutes } from "./order-replacement-routes.ts";
 import { purchaseSupplierReturnRoutes } from "./supplier-return-routes.ts";
@@ -751,6 +752,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
   supplierFeedProfileRoutes({ app }, inPurchasing);
   supplierImportBatchRoutes({ app }, inPurchasing);
   purchaseOrderDraftRoutes({ app }, inPurchasing);
+  purchasingReplenishmentRoutes({ app }, inPurchasing);
   purchaseOrderRoutes({ app }, inPurchasing);
   purchaseSupplierReturnRoutes({ app }, inPurchasing);
   purchaseReplacementRoutes({ app }, inPurchasing);

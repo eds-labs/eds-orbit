@@ -178,6 +178,15 @@ export type ModuleContributions = {
   }>;
   /** Checks for an open Purchasing commitment before Inventory enables tracking. */
   hasOpenStockPurchaseCommitment?: (tx: DbTx, scope: Scope, articleId: string) => Promise<boolean>;
+  /** Owner-limited facts for the Inventory planning workspace. */
+  inventoryPlanningPurchasing?: {
+    inbound(tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string }):
+      Promise<{ normal: number; replacement: number; undated: number; unassigned: number } | null>;
+    draftPending(tx: DbTx, scope: Scope, draftId: string): Promise<boolean | null>;
+  };
+  inventoryPlanningSales?: (
+    tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string; from: Date; until: Date },
+  ) => Promise<{ unreserved: number; sold: number; returned: number } | null>;
   /** Resolves a Purchasing-owned receipt line for the Inventory stock writer. */
   purchaseReceiptOrigin?: (
     tx: DbTx,
@@ -1704,6 +1713,14 @@ export function registeredOrderProductReference(owner: string) {
 
 export function registeredOpenStockPurchaseCommitment() {
   return current().byModule.get("purchasing")?.hasOpenStockPurchaseCommitment;
+}
+
+export function registeredInventoryPlanningPurchasing() {
+  return current().byModule.get("purchasing")?.inventoryPlanningPurchasing;
+}
+
+export function registeredInventoryPlanningSales() {
+  return current().byModule.get("sales")?.inventoryPlanningSales;
 }
 
 export function registeredPurchaseReceiptOrigin() {

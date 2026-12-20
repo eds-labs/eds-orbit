@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/primitives";
 import { ApiError, api, post } from "@/lib/api";
 import { useModuleAccess } from "@/platform/ui/module-access";
+import type { paths } from "@orbit/api-client";
 import {
   issuePurchaseOrderInput,
   type CancelPurchaseOrder,
@@ -44,6 +45,7 @@ import { label, purchasingError, useScopedResource } from "./requests";
 import orderStyles from "./purchase-order-workspace.module.css";
 import styles from "./supplier-workspace.module.css";
 
+type WarehouseCatalog = paths["/api/projects/{projectId}/inventory/warehouses"]["get"]["responses"][200]["content"]["application/json"];
 type OrderLine = PurchaseOrder["lines"][number];
 type Receipt = z.output<typeof purchaseReceipt>;
 type ReceiptPage = z.output<typeof purchaseReceiptPage>;
@@ -57,9 +59,11 @@ function uncertain(error: unknown) {
 
 export function PurchaseOrderOperations({
   draftId,
+  planningWarehouseId,
   onPending,
 }: {
   draftId: string;
+  planningWarehouseId?: string | null;
   onPending: PendingChange;
 }) {
   const { project, locale } = useWorkspace();
@@ -76,12 +80,19 @@ export function PurchaseOrderOperations({
   const order = useScopedResource<PurchaseOrder>(path);
 
   const visibleOrder = order.data ?? approved;
+  const warehouseCatalog = useScopedResource<WarehouseCatalog>(
+    inventory.write && planningWarehouseId && !visibleOrder
+      ? `/projects/${project.id}/inventory/warehouses`
+      : null,
+  );
+  const warehouseName = warehouseCatalog.data?.warehouses.find(({ id }) => id === planningWarehouseId)?.name;
 
   return (
     <section
       className={styles.stack}
       aria-label={L("Bestellung", "Purchase order")}
     >
+      {planningWarehouseId && !visibleOrder && <p>{L("Ziellager", "Destination warehouse")} · {warehouseName ?? planningWarehouseId}</p>}
       {visibleOrder && path ? (
         <IssuedOrder
           key={visibleOrder.id}
@@ -96,6 +107,7 @@ export function PurchaseOrderOperations({
         <ApproveOrder
           key={draftId}
           path={`${base}/order-drafts/${draftId}`}
+          planningWarehouseId={planningWarehouseId}
           onApproved={setApproved}
           refresh={orders.refresh}
           onPending={onPending}
@@ -126,17 +138,24 @@ export function PurchaseOrderOperations({
 
 function ApproveOrder({
   path,
+  planningWarehouseId,
   onApproved,
   refresh,
   onPending,
 }: {
   path: string;
+  planningWarehouseId?: string | null;
   onApproved: (order: PurchaseOrder) => void;
   refresh: () => void;
   onPending: PendingChange;
 }) {
-  const { locale } = useWorkspace();
+  const { project, locale } = useWorkspace();
   const L = label(locale);
+  const inventory = useModuleAccess("inventory");
+  const warehouseCatalog = useScopedResource<WarehouseCatalog>(
+    inventory.write && !planningWarehouseId ? `/projects/${project.id}/inventory/warehouses` : null,
+  );
+  const destinationChoices = warehouseCatalog.data?.warehouses.filter(({ type, active }) => type === "standard" && active) ?? [];
   const [attempt, setAttempt] = useState<IssuePurchaseOrder | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -250,6 +269,7 @@ function ApproveOrder({
           country: value("country").toUpperCase(),
         },
         promisedDeliveryOn: deliveryDate.data,
+        ...(!planningWarehouseId && value("planningWarehouseId") && { planningWarehouseId: value("planningWarehouseId") }),
         ...(exceptionConfirmed && { confirmOffSchedule: true as const }),
         ...(agreementConfirmed &&
           agreement && {
@@ -326,6 +346,15 @@ function ApproveOrder({
         className={styles.formGrid}
         disabled={pending || Boolean(attempt)}
       >
+        {!planningWarehouseId && destinationChoices.length > 0 && (
+          <label className={styles.field}>
+            {L("Ziellager für Disposition", "Planning destination warehouse")}
+            <select className="input" name="planningWarehouseId" defaultValue="">
+              <option value="">{L("Ohne Lagerzuordnung", "Unassigned warehouse")}</option>
+              {destinationChoices.map(({ id, code, name }) => <option key={id} value={id}>{code} · {name}</option>)}
+            </select>
+          </label>
+        )}
         {fields.map((field) => (
           <label key={field.name} className={styles.field}>
             {field.label}
@@ -503,13 +532,18 @@ export function IssuedOrder({
   onPending: PendingChange;
   onChanged?: () => void;
 }) {
-  const { locale } = useWorkspace();
+  const { project, locale } = useWorkspace();
   const L = label(locale);
   const [current, setCurrent] = useState<PurchaseOrder | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState("");
   const [busy, setBusy] = useState(false);
   const order = current ?? initialOrder;
+  const inventory = useModuleAccess("inventory");
+  const warehouseCatalog = useScopedResource<WarehouseCatalog>(
+    inventory.write && order.planningWarehouseId ? `/projects/${project.id}/inventory/warehouses` : null,
+  );
+  const warehouseName = warehouseCatalog.data?.warehouses.find(({ id }) => id === order.planningWarehouseId)?.name;
   const setPending = (pending: boolean) => {
     setBusy(pending);
     onPending(pending);
@@ -562,6 +596,9 @@ export function IssuedOrder({
           <span>
             {L("Zugesagt", "Promised")} {order.promisedDeliveryOn}
           </span>
+        )}
+        {order.planningWarehouseId && (
+          <span>{L("Ziellager", "Destination warehouse")} · {warehouseName ?? order.planningWarehouseId}</span>
         )}
       </div>
       {(order.commercialAmounts ||

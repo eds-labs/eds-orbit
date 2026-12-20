@@ -31,6 +31,7 @@ export const createOrderDraft = z
   .strictObject({
     requestId: uuid,
     supplierId: uuid,
+    planningWarehouseId: uuid.optional(),
     currency: currency.optional(),
     expectedDefaultCurrency: currency.optional(),
     priceOn: dateString,
@@ -93,6 +94,7 @@ const paymentMethodSnapshot = z.strictObject({
 });
 
 export const orderDraft = orderDraftSummary.extend({
+  planningWarehouseId: uuid.optional(),
   defaultCurrencySupplierVersion: version.optional(),
   paymentTerm: paymentTermSnapshot.nullable(),
   paymentMethod: paymentMethodSnapshot.optional(),

@@ -17,6 +17,7 @@ import {
 } from "../crm/contract.ts";
 import { resolvePaymentCondition } from "../finance/contract.ts";
 import {
+  assertPurchasingPlanningWarehouse,
   purchaseArticleTextDefaults,
   purchasingArticleReferences,
   purchasingPriceUnits,
@@ -127,6 +128,7 @@ export async function orderDraftDetail(
   });
   return orderDraft.parse({
     ...summary(row),
+    ...(row.planningWarehouseId ? { planningWarehouseId: row.planningWarehouseId } : {}),
     ...(row.defaultCurrencySupplierVersion === null
       ? {}
       : { defaultCurrencySupplierVersion: row.defaultCurrencySupplierVersion }),
@@ -237,6 +239,8 @@ export async function saveOrderDraft(
       throw new DomainError("RETRY_CONFLICT", 409);
     return orderDraftDetail(tx, scope, previous.id);
   }
+  if (input.planningWarehouseId)
+    await assertPurchasingPlanningWarehouse(tx, scope, input.planningWarehouseId);
   const supplier = await tx.purchasingSupplier.findFirst({
     where: { ...where, id: input.supplierId },
     select: {
@@ -377,6 +381,7 @@ export async function saveOrderDraft(
       requestId: input.requestId,
       requestHash,
       supplierId: supplier.id,
+      planningWarehouseId: input.planningWarehouseId,
       supplierName,
       currency,
       defaultCurrencySupplierVersion:

@@ -4871,6 +4871,53 @@ model InventoryStockTraceReservation {
 }
 
 /// A standalone Inventory hold. Native Sales reservations remain tied to Sales lines.
+model InventoryStockPolicy {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  articleId       String   @db.Uuid
+  warehouseId     String   @db.Uuid
+  unitCode        String
+  minimum         Int
+  reorderPoint    Int
+  maximum         Int
+  safetyStock     Int
+  minimumOrder    Int
+  multiple        Int
+  orderLot        Int?
+  salesWindowDays Int
+  version         Int      @default(1)
+  updatedBy       String
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, articleId, warehouseId], map: "inventory_stock_policy_scope_key")
+  @@unique([workspaceId, projectId, articleId, warehouseId, id], map: "inventory_stock_policy_reference_key")
+}
+
+model InventoryReplenishmentProposal {
+  id            String    @id @db.Uuid
+  workspaceId   String    @db.Uuid
+  projectId     String    @db.Uuid
+  articleId     String    @db.Uuid
+  warehouseId   String    @db.Uuid
+  policyId      String    @db.Uuid
+  policyVersion Int
+  unitCode      String
+  quantity      Int
+  requestId     String    @db.Uuid
+  requestHash   String
+  snapshot      Json
+  createdBy     String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  status        String    @default("open")
+  purchasingDraftId String? @unique @db.Uuid
+  closedBy      String?
+  closedAt      DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, requestId], map: "inventory_replenishment_request_key")
+  @@index([workspaceId, projectId, articleId, warehouseId, createdAt, id], map: "inventory_replenishment_history_idx")
+}
+
 model InventoryStockTransfer {
   id                String   @id @db.Uuid
   workspaceId       String   @db.Uuid
@@ -6273,6 +6320,7 @@ model PurchasingManualCostRevision {
 }
 
 model PurchasingOrderDraft {
+  planningWarehouseId String? @db.Uuid
   id                  String   @id @db.Uuid
   workspaceId         String   @db.Uuid
   projectId           String   @db.Uuid
@@ -6329,6 +6377,7 @@ model PurchasingOrderNumber {
 }
 
 model PurchasingOrder {
+  planningWarehouseId String? @db.Uuid
   id                 String   @id @db.Uuid
   workspaceId        String   @db.Uuid
   projectId          String   @db.Uuid

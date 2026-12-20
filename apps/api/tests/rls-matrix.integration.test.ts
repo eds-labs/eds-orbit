@@ -98,6 +98,8 @@ const PROJECT_TABLES = [
   "InventoryWarehouse",
   "InventoryStockLocation",
   "InventoryStockHold",
+  "InventoryStockPolicy",
+  "InventoryReplenishmentProposal",
   "InventoryStockTransfer",
   "InventoryStockTransferEvent",
   "InventoryStockLot",
@@ -417,6 +419,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
     InventoryStockHold: [true, true, false, false],
+    InventoryStockPolicy: [true, true, false, false],
+    InventoryReplenishmentProposal: [true, true, false, false],
     InventoryStockTransfer: [true, true, false, false],
     InventoryStockTransferEvent: [true, true, false, false],
     InventoryStockLot: [true, true, false, false],
@@ -1168,6 +1172,20 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           ...projectScope, id: randomUUID(), articleId: article.id, sku: article.sku,
           variant: article.name, unit: article.unit, location: destinationBin.legacyKey,
           stockLocationId: destinationBin.id,
+        },
+      });
+      const policy = await tx.inventoryStockPolicy.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, warehouseId: warehouse.id,
+          unitCode: article.unit, minimum: 2, reorderPoint: 4, maximum: 8, safetyStock: 1,
+          minimumOrder: 2, multiple: 2, salesWindowDays: 30, updatedBy: s.userId,
+        },
+      });
+      await tx.inventoryReplenishmentProposal.create({
+        data: {
+          ...projectScope, id: randomUUID(), articleId: article.id, warehouseId: warehouse.id,
+          policyId: policy.id, policyVersion: policy.version, unitCode: policy.unitCode, quantity: 6,
+          requestId: randomUUID(), requestHash: "a".repeat(64), snapshot: {}, createdBy: s.userId,
         },
       });
       const transfer = await tx.inventoryStockTransfer.create({
@@ -3071,14 +3089,17 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       WHERE relnamespace = 'public'::regnamespace
         AND relname IN ('InventoryWarehouse', 'InventoryStockLocation', 'InventoryArticleStockLocation', 'InventoryStockHold',
           'InventoryStockLot', 'InventoryStockTrace', 'InventoryStockTraceMovement', 'InventoryStockTraceReservation',
-          'InventoryStockTransfer', 'InventoryStockTransferEvent', 'SalesPickConfirmation')
+          'InventoryStockTransfer', 'InventoryStockTransferEvent', 'InventoryStockPolicy',
+          'InventoryReplenishmentProposal', 'SalesPickConfirmation')
       ORDER BY relname
     `;
     expect(grants).toEqual([
       { tableName: "InventoryArticleStockLocation", access: false },
+      { tableName: "InventoryReplenishmentProposal", access: false },
       { tableName: "InventoryStockHold", access: false },
       { tableName: "InventoryStockLocation", access: false },
       { tableName: "InventoryStockLot", access: false },
+      { tableName: "InventoryStockPolicy", access: false },
       { tableName: "InventoryStockTrace", access: false },
       { tableName: "InventoryStockTraceMovement", access: false },
       { tableName: "InventoryStockTraceReservation", access: false },
@@ -3115,6 +3136,28 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(updates).toEqual(["dispatched", "received", "returned", "status", "version"].map((columnName) => ({
       tableName: "InventoryStockTransfer", columnName,
     })));
+  });
+
+  it("grants planning revision and proposal closure without permitting provenance rewrites", async () => {
+    const updates = await db.$queryRaw<{ tableName: string; columnName: string }[]>`
+      SELECT table_def.relname AS "tableName", column_def.attname AS "columnName"
+      FROM pg_attribute column_def
+      JOIN pg_class table_def ON table_def.oid = column_def.attrelid
+      WHERE table_def.relname IN ('InventoryStockPolicy', 'InventoryReplenishmentProposal')
+        AND table_def.relnamespace = 'public'::regnamespace
+        AND column_def.attnum > 0 AND NOT column_def.attisdropped
+        AND has_column_privilege(current_user, attrelid, attnum, 'UPDATE')
+      ORDER BY table_def.relname, column_def.attname
+    `;
+    expect(updates).toEqual([
+      ...["closedAt", "closedBy", "purchasingDraftId", "status"].map((columnName) => ({
+        tableName: "InventoryReplenishmentProposal", columnName,
+      })),
+      ...["maximum", "minimum", "minimumOrder", "multiple", "orderLot", "reorderPoint", "safetyStock",
+        "salesWindowDays", "unitCode", "updatedAt", "updatedBy", "version"].map((columnName) => ({
+        tableName: "InventoryStockPolicy", columnName,
+      })),
+    ]);
   });
 
   it("allows updating only the primary flag on Inventory category assignments", async () => {

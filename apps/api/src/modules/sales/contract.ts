@@ -25,6 +25,7 @@ export {
   releaseDirectOrder,
 } from "./direct-fulfillment.ts";
 export { READ as SALES_READ, WRITE as SALES_WRITE } from "./permissions.ts";
+export { readInventoryPlanningSales } from "./inventory-planning.ts";
 export {
   assertCustomerReplacementSalesWrite,
   canApproveCustomerReplacement,

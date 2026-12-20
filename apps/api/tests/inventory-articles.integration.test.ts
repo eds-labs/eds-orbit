@@ -219,6 +219,42 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }));
     }
 
+    it("versions warehouse planning policies and never suggests from unavailable owner data", async () => {
+      remoteAddress = "198.18.35.118";
+      const { article, sourceItemId, warehouseId } = await transferPositions("WAREHOUSE-PLANNING");
+      const path = `/articles/${article.id}/warehouses/${warehouseId}/planning`;
+      await result(call("POST", `/items/${sourceItemId}/movements`, {
+        kind: "receipt", externalKey: randomUUID(), reason: "Synthetic planning stock", delta: 8,
+      }));
+      await result(call("POST", `/stock-items/${sourceItemId}/holds`, {
+        kind: "reservation", externalKey: randomUUID(), quantity: 3, reference: "Fixture hold before planning",
+      }));
+      expect(await result(call("GET", path))).toMatchObject({
+        free: 5, policy: null, sales: null, suggested: null, purchaseCost: null,
+      });
+      const rule = {
+        version: 0, minimum: 4, reorderPoint: 8, maximum: 21, safetyStock: 2,
+        minimumOrder: 5, multiple: 4, orderLot: null, salesWindowDays: 30,
+      };
+      expect((await call("PUT", `${path}/policy`, rule, "viewer")).statusCode).toBe(403);
+      expect((await call("PUT", `${path}/policy`, { ...rule, safetyStock: 5 })).statusCode).toBe(400);
+      expect(await result(call("PUT", `${path}/policy`, rule))).toMatchObject({
+        free: 5, policy: { version: 1, unitCode: "piece", ...Object.fromEntries(
+          Object.entries(rule).filter(([field]) => field !== "version"),
+        ) },
+        sales: null, coverageState: "unavailable", threshold: "unknown", previewToken: null,
+      });
+      expect((await call("PUT", `${path}/policy`, rule)).statusCode).toBe(409);
+      expect(await result(call("PUT", `${path}/policy`, { ...rule, version: 1, multiple: 6 })))
+        .toMatchObject({ policy: { version: 2, multiple: 6 } });
+      expect((await call("GET", path, undefined, "owner", sibling)).statusCode).toBe(404);
+      expect((await call("GET", path, undefined, "owner", disabled)).statusCode).toBe(404);
+      expect((await call("POST", `${path}/proposals`, {
+        requestId: randomUUID(), previewToken: "a".repeat(64),
+      })).statusCode).toBe(409);
+      remoteAddress = undefined;
+    });
+
     it("keeps transit physical, receives partially with exact replay, and rejects invalid actions", async () => {
       remoteAddress = "198.18.35.121";
       const { article, sourceItemId, destinationItemId, warehouseId } = await transferPositions("TRANSIT-LIFECYCLE");

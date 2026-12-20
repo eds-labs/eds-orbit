@@ -31,6 +31,7 @@ import {
   readInvoiceDraftGroups,
 } from "../src/modules/sales/invoice-drafts.ts";
 import { readSalesRecord } from "../src/modules/sales/record.ts";
+import { readInventoryPlanningSales } from "../src/modules/sales/contract.ts";
 import * as portal from "../src/modules/finance/shipping/portal.ts";
 import {
   createClientDocument,
@@ -1553,9 +1554,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(mistakenWhole.statusCode, mistakenWhole.body).toBe(400);
       expect(await effects()).toEqual(baseline);
 
+      const planningHistory = () => f.run(async (tx, scope) => {
+        const stock = await tx.financeStockItem.findUniqueOrThrow({ where: { id: f.itemId } });
+        const bin = await tx.inventoryStockLocation.findUniqueOrThrow({ where: { id: stock.stockLocationId! } });
+        return readInventoryPlanningSales(tx, scope, {
+          articleId: stock.articleId, warehouseId: bin.warehouseId,
+          from: new Date("2020-01-01"), until: new Date("2035-01-01"),
+        });
+      });
+      const beforeReturn = await planningHistory();
       const receipt = await okay(
         call("owner", "POST", receiptPath, firstArrival),
       );
+      const afterReturn = await planningHistory();
+      expect(afterReturn).toMatchObject({
+        sold: beforeReturn!.sold,
+        returned: beforeReturn!.returned + 1,
+      });
       expect(receipt).toMatchObject({
         returnCaseId: first.id,
         lines: [{ lineId, quantity: 1 }],

@@ -18,6 +18,7 @@ export const issuePurchaseOrderInput = z.strictObject({
   expectedSupplierVersion: z.int().positive().max(2_147_483_647).optional(),
   agreementRevisionId: uuid.optional(),
   shipTo,
+  planningWarehouseId: uuid.optional(),
   promisedDeliveryOn: date.optional(),
   confirmOffSchedule: z.literal(true).optional(),
 });
@@ -97,6 +98,7 @@ const purchaseOrderLine = orderDraft.shape.lines.element.extend({
 });
 export const purchaseOrder = purchaseOrderSummary.extend({
   shipTo,
+  planningWarehouseId: uuid.optional(),
   commercialAmounts: purchaseOrderAmounts.optional(),
   deliverySchedule: purchaseDeliverySchedule.optional(),
   agreement: purchaseOrderAgreement.optional(),

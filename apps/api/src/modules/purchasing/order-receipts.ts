@@ -8,6 +8,7 @@ import type { createPurchaseReceipt } from "../../../../../packages/schemas/src/
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
   assertPurchaseReceiptAuthority,
+  assertPurchasingPlanningReceiptPosition,
   listPurchaseStockPositions,
   postCommittedPurchaseReceipt,
   purchaseStockQuantity,
@@ -144,7 +145,13 @@ export async function purchaseReceiptPositionOptions(
       select: { articleId: true },
     }),
   );
-  return { items: await listPurchaseStockPositions(tx, actor, line.articleId) };
+  const order = found(await tx.purchasingOrder.findFirst({
+    where: { ...scopeWhere(actor), id: orderId },
+    select: { planningWarehouseId: true },
+  }));
+  return {
+    items: await listPurchaseStockPositions(tx, actor, line.articleId, order.planningWarehouseId ?? undefined),
+  };
 }
 
 /** Called only inside the Purchasing project transaction, before Inventory posts the physical movement. */
@@ -244,7 +251,7 @@ export async function recordPurchaseReceipt(
   const order = found(
     await tx.purchasingOrder.findFirst({
       where: { ...where, id: orderId },
-      select: { draftId: true },
+      select: { draftId: true, planningWarehouseId: true },
     }),
   );
   if (
@@ -254,6 +261,10 @@ export async function recordPurchaseReceipt(
     })
   )
     throw new DomainError("PURCHASE_ORDER_CANCELLED", 409);
+  if (order.planningWarehouseId) {
+    for (const { stockPositionId } of lines)
+      await assertPurchasingPlanningReceiptPosition(tx, actor, order.planningWarehouseId, stockPositionId);
+  }
   const orderLineIds = lines.map(({ orderLineId }) => orderLineId);
   const [orderLines, previous] = await Promise.all([
     tx.purchasingOrderLine.findMany({

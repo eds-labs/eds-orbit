@@ -23,6 +23,7 @@ import { requireCommercialPartner } from "../crm/contract.ts";
 import { resolvePaymentCondition } from "../finance/contract.ts";
 import {
   assertProductOperation,
+  assertPurchasingPlanningWarehouse,
   assertPurchasingStockArticle,
   purchaseStockQuantity,
   purchasingPriceUnits,
@@ -290,6 +291,7 @@ export async function purchaseOrderDetail(tx: DbTx, scope: Scope, id: string) {
       promisedDeliveryOn: row.promisedDeliveryOn,
     }),
     shipTo: row.shipTo,
+    ...(row.planningWarehouseId ? { planningWarehouseId: row.planningWarehouseId } : {}),
     priceOn: draft.priceOn,
     requestedDeliveryOn: draft.requestedDeliveryOn,
     contentLanguage: draft.contentLanguage,
@@ -372,6 +374,7 @@ export async function issuePurchaseOrder(
   const {
     requestId,
     shipTo,
+    planningWarehouseId,
     promisedDeliveryOn,
     expectedSupplierVersion,
     confirmOffSchedule,
@@ -380,6 +383,7 @@ export async function issuePurchaseOrder(
   const requestHash = hash({
     draftId,
     shipTo,
+    ...(planningWarehouseId ? { planningWarehouseId } : {}),
     promisedDeliveryOn,
     ...(confirmOffSchedule && { confirmOffSchedule }),
     ...(agreementRevisionId && { agreementRevisionId }),
@@ -398,6 +402,11 @@ export async function issuePurchaseOrder(
   }
 
   const draft = await orderDraftDetail(tx, scope, draftId, true);
+  if (planningWarehouseId && draft.planningWarehouseId && planningWarehouseId !== draft.planningWarehouseId)
+    throw new DomainError("PURCHASING_PLANNING_WAREHOUSE_MISMATCH", 409);
+  const destinationWarehouseId = draft.planningWarehouseId ?? planningWarehouseId;
+  if (destinationWarehouseId)
+    await assertPurchasingPlanningWarehouse(tx, scope, destinationWarehouseId);
   if (!draft.lines.length)
     throw new DomainError("PURCHASE_ORDER_INCOMPLETE", 409);
   if (
@@ -556,6 +565,7 @@ export async function issuePurchaseOrder(
       requestHash,
       issuedBy: scope.userId,
       shipTo,
+      planningWarehouseId: destinationWarehouseId,
       commercialAmounts: review.amounts,
       ...(agreementRevisionId && { agreementSnapshot: review.agreement }),
       ...(deliveryWeekdays && {

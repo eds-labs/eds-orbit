@@ -104,11 +104,21 @@ export async function listPurchaseStockPositions(
   tx: DbTx,
   scope: Scope,
   articleId: string,
+  warehouseId?: string,
 ) {
   await assertPurchaseReceiptAuthority(tx, scope);
   const article = await purchaseArticle(tx, scope, articleId);
+  const locations = warehouseId
+    ? await tx.inventoryStockLocation.findMany({
+        where: { ...scopedTo(scope), warehouseId, active: true },
+        select: { id: true },
+      })
+    : null;
   return tx.financeStockItem.findMany({
-    where: { ...scopedTo(scope), articleId: article.id, unit: article.unit },
+    where: {
+      ...scopedTo(scope), articleId: article.id, unit: article.unit,
+      ...(locations ? { stockLocationId: { in: locations.map(({ id }) => id) } } : {}),
+    },
     select: { id: true, location: true, unit: true },
     orderBy: [{ location: "asc" }, { id: "asc" }],
   });
