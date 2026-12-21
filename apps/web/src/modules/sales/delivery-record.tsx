@@ -44,7 +44,7 @@ import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/s
 import type { SalesDeliveryKind } from "../../../../../packages/schemas/src/sales-delivery-list";
 import type { SalesInvoiceDraftContext } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
-import { financePath, salesOrdersResume } from "./api";
+import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
@@ -52,6 +52,7 @@ import {
 } from "./document-output";
 import { useFinanceAccess } from "./access";
 import { deliveryBillingState } from "./billing-header";
+import { useSourceInvoices } from "./source-invoices";
 import { DocumentHeader } from "./document-header";
 import { OrderNet } from "./order-indicators";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
@@ -194,6 +195,10 @@ function DeliveryLayout({
   const billedInvoices = record.relatedDocuments?.filter(
     ({ kind }) => kind === "invoice",
   );
+  const sourceInvoices = useSourceInvoices(
+    record.noChargeReplacement ? null : { deliveryId: record.id, documentStatus: "draft" },
+  );
+  const invoiceDrafts = sourceInvoices.items ?? [];
   const linkedInvoice =
     billing === "invoiced" && billedInvoices?.length === 1
       ? billedInvoices[0]
@@ -239,14 +244,16 @@ function DeliveryLayout({
     syncUrl: !quick,
   });
   const title = deliveryKindLabel(record.deliveryKind ?? "delivery", locale);
+  const ordersVisit = params.get(salesOrdersVisit);
   const orderHref = (id: string) =>
     `${hrefOf("sales-record")}?${new URLSearchParams({
       kind: "order",
       id,
       studioSection: "documents",
-      ...(params.get(salesOrdersResume) === "1"
-        ? { [salesOrdersResume]: "1" }
-        : {}),
+      ...(params.get(salesOrdersResume) === "1" && {
+        [salesOrdersResume]: "1",
+        ...(ordersVisit && { [salesOrdersVisit]: ordersVisit }),
+      }),
     })}`;
   const consolidatedSources = record.sources;
   const nativeCombinedPositions =
@@ -298,16 +305,108 @@ function DeliveryLayout({
     if (!quick) heading.current?.focus();
   }, [quick, record.id]);
 
-  const openInvoice = linkedInvoice && (
-    <Button asChild size="sm">
-      <CustomerSalesDocumentLink
-        href={invoiceRecordHref(hrefOf("sales-record"), linkedInvoice.id)}
+  const recordHref = hrefOf("sales-record");
+  const invoiceDraftLink = ({ id, reference }: (typeof invoiceDrafts)[number]) => (
+    <Button asChild size="sm" key={id}>
+      <AppLink
+        href={`${recordHref}?${new URLSearchParams({
+          kind: "invoice",
+          mode: "draft",
+          id,
+          fromDelivery: record.id,
+        })}`}
+        onNavigate={beforeOpenFull}
       >
+        {L("Rechnungsentwurf öffnen", "Open invoice draft")} · {reference}
+      </AppLink>
+    </Button>
+  );
+  const invoiceLink = (
+    { id, reference }: NonNullable<typeof billedInvoices>[number],
+    showReference: boolean,
+  ) => (
+    <Button asChild size="sm" key={id}>
+      <CustomerSalesDocumentLink href={`${invoiceRecordHref(recordHref, id)}&fromDelivery=${record.id}`}>
         {L("Rechnung öffnen", "Open invoice")}
+        {showReference && ` · ${reference}`}
       </CustomerSalesDocumentLink>
     </Button>
   );
   const canDraftInvoice = billing === "open" || billing === "partial";
+  const activeDraft =
+    canDraftInvoice && invoiceDrafts.length === 1 ? invoiceDrafts[0] : null;
+  const checkingDrafts = canDraftInvoice && sourceInvoices.loading;
+  const createInvoiceDraft = canDraftInvoice && !checkingDrafts && (
+    <Button asChild size="sm">
+      <AppLink
+        href={`${newInvoiceDraftHref(recordHref, record.id)}&fromDelivery=${record.id}`}
+        onNavigate={beforeOpenFull}
+      >
+        {L("Rechnungsentwurf erstellen", "Create invoice draft")}
+      </AppLink>
+    </Button>
+  );
+  const invoicePrimary = activeDraft
+    ? invoiceDraftLink(activeDraft)
+    : checkingDrafts
+      ? <Button type="button" disabled size="sm">
+          {L("Rechnungsentwürfe werden geprüft …", "Checking invoice drafts…")}
+        </Button>
+      : createInvoiceDraft || (linkedInvoice && invoiceLink(linkedInvoice, false));
+  const otherInvoices =
+    billedInvoices?.filter(({ id }) => id !== linkedInvoice?.id) ?? [];
+  const otherDrafts = invoiceDrafts.filter(({ id }) => id !== activeDraft?.id);
+  const billingUnavailable =
+    billing === "historical"
+      ? L(
+          "Die historischen Rechnungsmengen sind unklar. Prüfe die ursprünglichen Belege vor der Abrechnung.",
+          "Historical invoice quantities are uncertain. Check the original documents before invoicing.",
+        )
+      : billing === "readOnly"
+        ? L(
+            "Nur Lesezugriff. Für die Abrechnung ist eine Schreibberechtigung erforderlich.",
+            "Read-only access. Invoicing requires write access.",
+          )
+        : billing === "noCharge"
+          ? L(
+              "Für kostenlosen Ersatz wird keine Rechnung erstellt.",
+              "A no-charge replacement cannot be invoiced.",
+            )
+          : billingError || !draftContextPath
+            ? L(
+                "Die abrechenbaren Mengen sind nicht verfügbar. Öffne den Lieferschein erneut.",
+                "Billable quantities are unavailable. Reopen the delivery note.",
+              )
+            : billing === "invoiced" && !billedInvoices?.length
+              ? L(
+                  "Keine Restmenge verfügbar. Prüfe die zugeordneten Rechnungen.",
+                  "No quantity remains. Check the linked invoices.",
+                )
+              : null;
+  const followup = (
+    <>
+      {activeDraft && createInvoiceDraft}
+      {sourceInvoices.error && (
+        <Button type="button" variant="outline" size="sm" onClick={sourceInvoices.refresh}>
+          {L("Verknüpfte Entwürfe erneut laden", "Reload linked drafts")}
+        </Button>
+      )}
+      {otherDrafts.map(invoiceDraftLink)}
+      {otherInvoices.map((invoice) => invoiceLink(invoice, true))}
+      {!canDraftInvoice && !linkedInvoice && (
+        <Button type="button" disabled size="sm">
+          {L("Rechnungsentwurf erstellen", "Create invoice draft")}
+        </Button>
+      )}
+    </>
+  );
+  const showFollowup = Boolean(
+    activeDraft ||
+    sourceInvoices.error ||
+    otherDrafts.length ||
+    otherInvoices.length ||
+    (!canDraftInvoice && !linkedInvoice),
+  );
   const recordContent = (
     <div
       className="work-stack min-w-0"
@@ -367,39 +466,9 @@ function DeliveryLayout({
             value: values[salesDeliveryFieldIds.netValue],
           },
         ]}
-        primary={
-          canDraftInvoice ? (
-            <Button asChild size="sm">
-              <AppLink
-                href={newInvoiceDraftHref(hrefOf("sales-record"), record.id)}
-                onNavigate={beforeOpenFull}
-              >
-                {L("Rechnungsentwurf erstellen", "Create invoice draft")}
-              </AppLink>
-            </Button>
-          ) : (
-            openInvoice
-          )
-        }
-        primaryPurpose={canDraftInvoice || openInvoice ? "followup" : undefined}
-        blocker={
-          billing === "historical"
-            ? L(
-                "Die historischen Rechnungsmengen sind unklar. Prüfe die ursprünglichen Belege vor der Abrechnung.",
-                "Historical invoice quantities are uncertain. Check the original documents before invoicing.",
-              )
-            : billing === "readOnly"
-              ? L(
-                  "Nur Lesezugriff. Für die Abrechnung ist eine Schreibberechtigung erforderlich.",
-                  "Read-only access. Invoicing requires write access.",
-                )
-              : billingError
-                ? L(
-                    "Die abrechenbaren Mengen sind nicht verfügbar. Öffne den Lieferschein erneut.",
-                    "Billable quantities are unavailable. Reopen the delivery note.",
-                  )
-                : null
-        }
+        primary={invoicePrimary}
+        primaryPurpose={invoicePrimary ? "followup" : undefined}
+        blocker={billingUnavailable}
         openRecord={
           quick && (
             <Button
@@ -434,7 +503,7 @@ function DeliveryLayout({
           </>
         }
         groups={[
-          { id: "followup", content: canDraftInvoice && openInvoice },
+          ...(showFollowup ? [{ id: "followup" as const, content: followup }] : []),
           {
             id: "output",
             content: (
@@ -773,7 +842,7 @@ function DeliveryContext({
               <li key={id} className="min-w-0 max-w-full">
                 <CustomerSalesDocumentLink
                   className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
-                  href={invoiceRecordHref(recordHref, id)}
+                  href={`${invoiceRecordHref(recordHref, id)}&fromDelivery=${record.id}`}
                 >
                   {reference}
                 </CustomerSalesDocumentLink>

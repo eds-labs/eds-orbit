@@ -210,6 +210,14 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.23 Fulfillment to billing (local)
+
+Order and delivery records expose their eligible invoice sources while previously
+saved or issued invoices stay linked by exact source ID. The native delivery preview
+identifies the order revision and the receipt lists booked and remaining quantities.
+The established Sales, Inventory and Finance writers still own release, stock issue,
+invoicing and settlement. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.23.md).
+
 ## AP08-UX.22 Offer, order and confirmation (local)
 
 Accepted offers expose the stored commercial snapshot before conversion. The

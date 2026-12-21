@@ -423,6 +423,14 @@ test("records and invoices 1.5 hours through the native Sales flow without Inven
       exact: true,
     }),
   ).toHaveCount(0);
+  const openInvoice = proofs.getByRole("link", {
+    name: `Open invoice · ${receipt.number}`,
+    exact: true,
+  });
+  await expect(openInvoice).toBeVisible();
+  expect(
+    new URL((await openInvoice.getAttribute("href"))!, page.url()).searchParams.get("id"),
+  ).toBe(receipt.id);
   const progress = await body<SalesServiceProofs>(
     await page.request.get(path + "/service-proofs"),
   );

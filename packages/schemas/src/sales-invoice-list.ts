@@ -24,6 +24,8 @@ export const salesInvoiceListQuery = z.strictObject({
     .optional(),
   sourceStatus: salesInvoiceSourceState.optional(),
   documentStatus: salesInvoiceDocumentStatus.optional(),
+  orderId: z.uuid().toLowerCase().optional(),
+  deliveryId: z.uuid().toLowerCase().optional(),
   sort: z.enum(salesInvoiceListSorts).default("issuedOn"),
   direction: z.enum(["asc", "desc"]).default("desc"),
   page: z.coerce.number().int().min(1).max(100_000).default(1),

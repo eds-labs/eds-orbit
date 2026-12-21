@@ -198,6 +198,11 @@ describe("AP08-UX.03 order header", () => {
     };
     const one = { ...options, singleDelivery: true };
     expect(orderHeaderPlan(done, one).primary).toBeNull();
+    const group = { ...options, selectBillingSources: true };
+    expect(orderHeaderPlan(done, group).primary).toBe("createInvoice");
+    expect(orderHeaderPlan(open, group).primary).toBe("delivery");
+    expect(orderHeaderPlan(draft, group).primary).toBe("confirmation");
+    expect(orderHeaderPlan(done, { ...group, write: false }).primary).toBeNull();
     expect(
       orderHeaderPlan(done, { ...options, reviewDocuments: true }).primary,
     ).toBe("documents");

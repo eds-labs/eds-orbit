@@ -166,6 +166,16 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.23 Fulfillment to billing (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-003, SAL-005 and SAL-006 | Native delivery review and receipt show exact per-line units, revision, warehouse information and remaining quantities. Stock booking keeps the existing preview, confirmation and replay contract. |
+| SAL-008, SAL-009 and SAL-014 | Order, delivery and service proof entry points link existing invoice drafts and issued invoices through scoped source IDs. Delivery groups reuse the existing compatibility checks and exact source allocations. |
+| UX-015, UX-022 and ARC-005 | The existing role and module guards apply to the Quick and full record actions, the invoice list filters and the separate PDF and Finance operations. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.23.md).
+
 ## AP08-UX.22 Offer, order and confirmation (local)
 
 | Requirement | Implementation evidence |

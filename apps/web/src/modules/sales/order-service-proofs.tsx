@@ -21,8 +21,9 @@ import {
   type SalesServiceProofInput,
   type SalesServiceProofs,
 } from "../../../../../packages/schemas/src/sales-service-proof";
-import { financePath } from "./api";
-import { newServiceInvoiceDraftHref } from "./invoice-record";
+import { financePath, salesOrdersResume } from "./api";
+import { invoiceRecordHref, newServiceInvoiceDraftHref } from "./invoice-record";
+import { useSourceInvoices } from "./source-invoices";
 import {
   displaySalesQuantity,
   hasSalesQuantity,
@@ -61,6 +62,16 @@ export function OrderServiceProofs({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const title = L("Leistungsnachweise", "Service proofs");
   const data = resource.data;
+  const orderId = data?.proofs[0]?.orderId;
+  const { items: invoices } = useSourceInvoices(orderId ? { orderId } : null);
+  const linksByProof = new Map<string, NonNullable<typeof invoices>>();
+  for (const invoice of invoices ?? []) {
+    for (const reference of invoice.serviceProofReferences ?? []) {
+      const existing = linksByProof.get(reference);
+      if (existing) existing.push(invoice);
+      else linksByProof.set(reference, [invoice]);
+    }
+  }
   const lines = new Map(data?.lines.map((line) => [line.lineId, line]));
   const day = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -178,9 +189,7 @@ export function OrderServiceProofs({
                     <th scope="col">
                       {L("Abrechenbar", "Available to invoice")}
                     </th>
-                    {allowDraft && (
-                      <th scope="col">{L("Abrechnung", "Billing")}</th>
-                    )}
+                    <th scope="col">{L("Abrechnung", "Billing")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -213,9 +222,30 @@ export function OrderServiceProofs({
                           locale,
                         )}
                       </td>
-                      {allowDraft && (
-                        <td>
-                          {hasSalesQuantity(proof.availableToInvoice) && (
+                      <td>
+                        <div className="flex flex-wrap gap-2">
+                          {(linksByProof.get(proof.reference) ?? []).map((invoice) => {
+                            const base = hrefOf("sales-record");
+                            const context = new URLSearchParams({
+                              order: proof.orderId,
+                              ...(resumeOrders && { [salesOrdersResume]: "1" }),
+                            });
+                            const draft = invoice.documentStatus === "draft";
+                            const href = draft
+                              ? `${base}?kind=invoice&mode=draft&id=${invoice.id}&${context}`
+                              : `${invoiceRecordHref(base, invoice.id)}&${context}`;
+                            return (
+                              <Button asChild size="sm" variant="outline" key={invoice.id}>
+                                <AppLink href={href}>
+                                  {draft
+                                    ? L("Entwurf öffnen", "Open draft")
+                                    : L("Rechnung öffnen", "Open invoice")}
+                                  {" · "}{invoice.reference}
+                                </AppLink>
+                              </Button>
+                            );
+                          })}
+                          {allowDraft && hasSalesQuantity(proof.availableToInvoice) && (
                             <Button
                               asChild
                               size="sm"
@@ -241,8 +271,13 @@ export function OrderServiceProofs({
                               </AppLink>
                             </Button>
                           )}
-                        </td>
-                      )}
+                          {!hasSalesQuantity(proof.availableToInvoice) && (
+                            <span className="muted text-sm">
+                              {L("Vollständig berechnet", "Fully invoiced")}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

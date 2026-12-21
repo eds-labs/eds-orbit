@@ -551248,6 +551248,12 @@
                               }
                             ]
                           },
+                          "stockLocations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "available": {
                             "anyOf": [
                               {
@@ -551404,6 +551410,12 @@
                                 "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
                               }
                             ]
+                          },
+                          "stockLocations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           },
                           "available": {
                             "anyOf": [
@@ -551917,6 +551929,12 @@
                               }
                             ]
                           },
+                          "stockLocations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "available": {
                             "anyOf": [
                               {
@@ -552014,6 +552032,11 @@
                     "approvalHash": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "orderRevision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -552122,6 +552145,12 @@
                               }
                             ]
                           },
+                          "stockLocations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "available": {
                             "anyOf": [
                               {
@@ -552219,6 +552248,11 @@
                     "approvalHash": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "orderRevision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -553093,6 +553127,12 @@
                                         }
                                       ]
                                     },
+                                    "stockLocations": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
                                     "available": {
                                       "anyOf": [
                                         {
@@ -553318,6 +553358,12 @@
                                           "pattern": "^[0-9]{1,10}(?:\\.[0-9]{1,6})?$"
                                         }
                                       ]
+                                    },
+                                    "stockLocations": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
                                     },
                                     "available": {
                                       "anyOf": [
@@ -553916,6 +553962,12 @@
                                     }
                                   ]
                                 },
+                                "stockLocations": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
                                 "available": {
                                   "anyOf": [
                                     {
@@ -554013,6 +554065,11 @@
                           "approvalHash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "orderRevision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -554176,6 +554233,12 @@
                                     }
                                   ]
                                 },
+                                "stockLocations": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
                                 "available": {
                                   "anyOf": [
                                     {
@@ -554273,6 +554336,11 @@
                           "approvalHash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "orderRevision": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -578089,6 +578157,26 @@
             },
             "in": "query",
             "name": "documentStatus",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "orderId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "deliveryId",
             "required": false
           },
           {

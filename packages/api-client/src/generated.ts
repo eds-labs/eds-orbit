@@ -210841,6 +210841,7 @@ export interface operations {
                             unit?: string;
                             outstanding: number | string;
                             reserved: number | string;
+                            stockLocations?: string[];
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
@@ -210873,6 +210874,7 @@ export interface operations {
                             unit?: string;
                             outstanding: number | string;
                             reserved: number | string;
+                            stockLocations?: string[];
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
@@ -211033,6 +211035,7 @@ export interface operations {
                             unit?: string;
                             outstanding: number | string;
                             reserved: number | string;
+                            stockLocations?: string[];
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
@@ -211042,6 +211045,7 @@ export interface operations {
                             remaining: number | string;
                         }[];
                         approvalHash: string;
+                        orderRevision?: number;
                     };
                 };
             };
@@ -211069,6 +211073,7 @@ export interface operations {
                             unit?: string;
                             outstanding: number | string;
                             reserved: number | string;
+                            stockLocations?: string[];
                             available: (number | string) | null;
                             recommended: number | string;
                             physical: boolean;
@@ -211078,6 +211083,7 @@ export interface operations {
                             remaining: number | string;
                         }[];
                         approvalHash: string;
+                        orderRevision?: number;
                     };
                 };
             };
@@ -211392,6 +211398,7 @@ export interface operations {
                                     unit?: string;
                                     outstanding: number | string;
                                     reserved: number | string;
+                                    stockLocations?: string[];
                                     available: (number | string) | null;
                                     recommended: number | string;
                                     physical: boolean;
@@ -211437,6 +211444,7 @@ export interface operations {
                                     unit?: string;
                                     outstanding: number | string;
                                     reserved: number | string;
+                                    stockLocations?: string[];
                                     available: (number | string) | null;
                                     recommended: number | string;
                                     physical: boolean;
@@ -211612,6 +211620,7 @@ export interface operations {
                                 unit?: string;
                                 outstanding: number | string;
                                 reserved: number | string;
+                                stockLocations?: string[];
                                 available: (number | string) | null;
                                 recommended: number | string;
                                 physical: boolean;
@@ -211621,6 +211630,7 @@ export interface operations {
                                 remaining: number | string;
                             }[];
                             approvalHash: string;
+                            orderRevision?: number;
                         }[];
                     };
                 };
@@ -211658,6 +211668,7 @@ export interface operations {
                                 unit?: string;
                                 outstanding: number | string;
                                 reserved: number | string;
+                                stockLocations?: string[];
                                 available: (number | string) | null;
                                 recommended: number | string;
                                 physical: boolean;
@@ -211667,6 +211678,7 @@ export interface operations {
                                 remaining: number | string;
                             }[];
                             approvalHash: string;
+                            orderRevision?: number;
                         }[];
                     };
                 };
@@ -218914,6 +218926,8 @@ export interface operations {
                 q?: string;
                 sourceStatus?: "verified" | "legacy_unverified" | "unavailable";
                 documentStatus?: "issued" | "draft";
+                orderId?: string;
+                deliveryId?: string;
                 sort?: "reference" | "issuedOn" | "customerName";
                 direction?: "asc" | "desc";
                 page?: number;

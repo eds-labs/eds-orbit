@@ -201,6 +201,7 @@ export function InvoiceRecord({
   quick = false,
   returnTo,
   deliveryListHref,
+  deliveryHref,
   orderHref,
   customerSalesReturn,
   beforeOpenFull,
@@ -210,6 +211,7 @@ export function InvoiceRecord({
   quick?: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  deliveryHref?: string;
   orderHref?: string;
   customerSalesReturn?: string;
   beforeOpenFull?: () => void;
@@ -275,6 +277,7 @@ export function InvoiceRecord({
       quick={quick}
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
+      deliveryHref={deliveryHref}
       orderHref={orderHref}
       customerSalesReturn={customerSalesReturn}
       beforeOpenFull={beforeOpenFull}
@@ -296,6 +299,7 @@ function InvoiceLayout({
   quick,
   returnTo,
   deliveryListHref,
+  deliveryHref,
   orderHref,
   customerSalesReturn,
   beforeOpenFull,
@@ -308,6 +312,7 @@ function InvoiceLayout({
   quick: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  deliveryHref?: string;
   orderHref?: string;
   customerSalesReturn?: string;
   beforeOpenFull?: () => void;
@@ -655,13 +660,15 @@ function InvoiceLayout({
             className="min-h-11 sm:min-h-9"
           >
             <InvoiceBackLink
-              href={orderHref ?? deliveryListHref ?? invoicesHref}
+              href={orderHref ?? deliveryHref ?? deliveryListHref ?? invoicesHref}
             >
               {orderHref
                 ? L("Zurück zum Auftrag", "Back to order")
-                : deliveryListHref
-                  ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
-                  : L("Zurück zu Rechnungen", "Back to invoices")}
+                : deliveryHref
+                  ? L("Zurück zum Lieferschein", "Back to delivery note")
+                  : deliveryListHref
+                    ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                    : L("Zurück zu Rechnungen", "Back to invoices")}
             </InvoiceBackLink>
           </Button>
         </PageHead>

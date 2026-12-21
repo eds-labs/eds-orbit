@@ -146,6 +146,18 @@ test("groups compatible deliveries, explains separation and issues a traceable i
   await expect(
     groups.getByText(other!.externalKey, { exact: true }),
   ).toBeVisible();
+  const compatible = groups.locator("section").filter({
+    has: page.getByRole("heading", {
+      name: `Group ${position + 1}`,
+      exact: true,
+    }),
+  });
+  const openQuantities = compatible.getByRole("list", {
+    name: "Open invoice quantities",
+  });
+  await expect(openQuantities).toHaveCount(2);
+  await expect(openQuantities.filter({ hasText: / · 6 /u })).toHaveCount(1);
+  await expect(openQuantities.filter({ hasText: / · 4 /u })).toHaveCount(1);
   const previewResult = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -215,6 +227,24 @@ test("groups compatible deliveries, explains separation and issues a traceable i
   expect(registered.items[0]?.deliveryReferences).toEqual(
     expect.arrayContaining(deliveries.map(({ externalKey }) => externalKey)),
   );
+
+  const deliveryTab = await page.context().newPage();
+  try {
+    await deliveryTab.goto(`${sales}/record?kind=delivery&id=${second!.id}`);
+    const openDraft = deliveryTab
+      .getByTestId("sales-document-primary")
+      .getByRole("link", { name: /^Open invoice draft/ });
+    await expect(openDraft).toBeVisible();
+    await openDraft.click();
+    await expect(deliveryTab).toHaveURL(new RegExp(`id=${draft.id}`));
+    await expect(editor(deliveryTab)).toBeVisible();
+    await editor(deliveryTab)
+      .getByRole("link", { name: "Back to delivery note", exact: true })
+      .click();
+    await expect(deliveryTab).toHaveURL(new RegExp(`kind=delivery&id=${second!.id}`));
+  } finally {
+    await deliveryTab.close();
+  }
 
   await editor(page)
     .getByRole("button", { name: "Issue invoice", exact: true })

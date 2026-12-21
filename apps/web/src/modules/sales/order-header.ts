@@ -99,6 +99,7 @@ export function orderHeaderPlan(
     canReserve: boolean;
     canRecord: boolean;
     canBillService: boolean;
+    selectBillingSources?: boolean;
     singleInvoice: boolean;
     reviewDocuments: boolean;
     singleDelivery: boolean;
@@ -170,6 +171,7 @@ export function orderHeaderPlan(
   }
   if (!record.noChargeReplacement) {
     if (canRecord) return { primary: "service" };
+    if (options.selectBillingSources) return { primary: "createInvoice" };
     if (canBillService) return { primary: "serviceInvoice" };
     if (singleDelivery) {
       if (billing === "open" || billing === "partial")

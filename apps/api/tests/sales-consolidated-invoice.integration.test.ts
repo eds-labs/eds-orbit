@@ -372,6 +372,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             .sort(),
         },
       ]);
+      const exactDraftRegister = salesInvoiceListView.parse(
+        await okay(call("GET", `/invoices?deliveryId=${deliveries[1]!.id}&documentStatus=draft`)),
+      );
+      expect(exactDraftRegister.items).toEqual(draftRegister.items);
+      const unrelatedDelivery = salesInvoiceListView.parse(
+        await okay(call("GET", `/invoices?deliveryId=${randomUUID()}`)),
+      );
+      expect(unrelatedDelivery.total).toBe(0);
       const otherIssuer = await approvedIssuer("Synthetic alternate issuer", 1);
       const options = await okay(
         call("GET", draftPath(saved.id) + "/issue-options"),
@@ -429,6 +437,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               call("GET", `/invoices?q=${reference}&documentStatus=${status}`),
             ),
           );
+          const byId = salesInvoiceListView.parse(
+            await okay(call("GET", `/invoices?deliveryId=${delivery.id}&documentStatus=${status}`)),
+          );
+          expect(byId.items).toEqual(list.items);
           if (status === "issued")
             expect(list.items).toMatchObject([
               { id: issued.id, sourceStatus: "verified" },

@@ -14,6 +14,7 @@ import type { SalesDeliveryListItem } from "../../../../../packages/schemas/src/
 import type { SalesInvoiceDraftGroups } from "../../../../../packages/schemas/src/sales-invoice-draft";
 import { resumeDeliveries } from "./delivery-record";
 import { newInvoiceDraftHref } from "./invoice-record";
+import { displaySalesQuantity, hasSalesQuantity } from "./sales-position-values";
 
 export type InvoiceGroupDelivery = Pick<
   SalesDeliveryListItem,
@@ -60,6 +61,7 @@ export function DeliveryInvoiceGroups({
   deliveries,
   locale,
   onOpenDraft,
+  draftHref,
   onClose,
 }: {
   base: string;
@@ -67,6 +69,7 @@ export function DeliveryInvoiceGroups({
   deliveries: readonly InvoiceGroupDelivery[];
   locale: Locale;
   onOpenDraft: () => void;
+  draftHref?: (deliveryId: string, deliveryIds: readonly string[]) => string;
   onClose: () => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
@@ -140,13 +143,10 @@ export function DeliveryInvoiceGroups({
               />
             )}
             {groups.map((group, index) => {
-              const href = newInvoiceDraftHref(
-                recordHref,
-                group.deliveryId,
-                group.deliveryIds,
-              );
+              const href = draftHref?.(group.deliveryId, group.deliveryIds)
+                ?? `${newInvoiceDraftHref(recordHref, group.deliveryId, group.deliveryIds)}&${resumeDeliveries}=1`;
               return (
-                <section key={group.id} className="panel work-stack min-w-0">
+                <section key={group.id} className="panel work-stack min-w-0 p-3 sm:p-4">
                   <h3 className="font-semibold">
                     {L(`Gruppe ${index + 1}`, `Group ${index + 1}`)}
                   </h3>
@@ -158,7 +158,16 @@ export function DeliveryInvoiceGroups({
                   <ul className="list-disc space-y-1 pl-5">
                     {group.deliveryIds.map((id) => (
                       <li key={id} className="[overflow-wrap:anywhere]">
-                        {refs.get(id) ?? id}
+                        <span>{refs.get(id) ?? id}</span>
+                        <ul className="list-none pl-3 text-sm" aria-label={L("Offene Rechnungsmengen", "Open invoice quantities")}>
+                          {group.context.lines
+                            .filter((line) => (line.deliveryId ?? group.context.deliveryId) === id && hasSalesQuantity(line.available))
+                            .map((line) => (
+                              <li key={line.lineId}>
+                                {line.description} · {displaySalesQuantity(line.available, locale)} {line.unitCode}
+                              </li>
+                            ))}
+                        </ul>
                       </li>
                     ))}
                   </ul>
@@ -179,7 +188,7 @@ export function DeliveryInvoiceGroups({
                   <div>
                     <Button asChild size="sm" className="min-h-11 sm:min-h-9">
                       <AppLink
-                        href={`${href}&${resumeDeliveries}=1`}
+                        href={href}
                         onNavigate={onOpenDraft}
                       >
                         {L(

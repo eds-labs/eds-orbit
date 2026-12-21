@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.23",
+  "module": "sales",
+  "views": [
+    "sales.order.quick",
+    "sales.order.detail",
+    "sales.delivery.quick",
+    "sales.delivery.detail",
+    "sales.invoice.quick",
+    "sales.invoice.detail"
+  ],
+  "bindings": [
+    {
+      "id": "deliveryReviewAndReceipt",
+      "status": "protected",
+      "reason": "The native assistant keeps the preview, confirmation, booking and retry visible using the authorized Sales and Inventory readers."
+    },
+    {
+      "id": "orderInvoiceSources",
+      "status": "protected",
+      "reason": "The native follow-up group resolves authorized linked documents by source ID and provides the existing draft and grouping actions."
+    },
+    {
+      "id": "deliveryAndServiceSourceBilling",
+      "status": "protected",
+      "reason": "Native delivery follow-up and service actions preserve existing source, draft and issued relationships. Finance handoff and payments remain separate."
+    },
+    {
+      "id": "consolidatedInvoiceGroups",
+      "status": "protected",
+      "reason": "The existing delivery selection and authoritative grouping enforce eligibility across layouts. The review exposes available quantities separately per source line."
+    }
+  ],
+  "compatibility": "Existing registry IDs and publications retain their saved placements. Native action groups keep authoritative actions reachable; there are no new configurable fields or modules.",
+  "evidence": [
+    "apps/web/tests/ap08-order-invoicing.spec.ts",
+    "apps/web/tests/ap08-delivery-followup.spec.ts",
+    "apps/web/tests/ap08-consolidated-invoice.spec.ts",
+    "apps/web/tests/ap08-service-billing.spec.ts"
+  ]
+}
