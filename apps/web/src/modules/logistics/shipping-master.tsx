@@ -300,6 +300,11 @@ export function ShippingMaster({
     ],
   };
 
+  const methodAccountHelp = L(
+    "Für Standard, Express und Spedition sind ein Versandkonto und ein Produktcode aus diesem Konto erforderlich. Für extern abgewickelten Versand kannst du ein Konto vom Typ „Manuell / extern“ verwenden.",
+    "Standard, express and freight require a shipping account and one of its product codes. For shipments handled externally, you can use a Manual / external account.",
+  );
+
   function payload(data: FormData) {
     const read = (key: string) => formText(data, key).trim();
     const optional = (key: string) => read(key) || null;
@@ -502,22 +507,26 @@ export function ShippingMaster({
         </Button>
       )}
       {manage && editing && kind === "methods" && (
-        <label>
-          {L("Versandkonto", "Shipping account")}
-          <select
-            className="input"
-            value={methodAccount}
-            onChange={(event) => setMethodAccount(event.currentTarget.value)}
-          >
-            {references(accounts.data?.items, selected?.accountId).map(
-              (option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
+        <div>
+          <p id="shipping-method-account-help">{methodAccountHelp}</p>
+          <label>
+            {L("Versandkonto", "Shipping account")}
+            <select
+              className="input"
+              aria-describedby="shipping-method-account-help"
+              value={methodAccount}
+              onChange={(event) => setMethodAccount(event.currentTarget.value)}
+            >
+              {references(accounts.data?.items, selected?.accountId).map(
+                (option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        </div>
       )}
       {manage && editing && (
         <ActionForm
@@ -533,6 +542,13 @@ export function ShippingMaster({
               : []),
           ]}
           onSubmit={async (data) => {
+            if (
+              kind === "methods" &&
+              formText(data, "type") !== "pickup" &&
+              (!methodAccount || !formText(data, "productCode"))
+            ) {
+              throw new Error(methodAccountHelp);
+            }
             try {
               if (selected) {
                 await patch(`${path}/${kind}/${selected.id}`, {
@@ -550,7 +566,6 @@ export function ShippingMaster({
               setEditing(null);
             } catch (error) {
               if (error instanceof ApiError && error.status === 409) {
-                rows.refresh();
                 throw new Error(
                   L(
                     "Konflikt mit vorhandenen Daten oder einer Versandregel. Prüfe den Eintrag.",
