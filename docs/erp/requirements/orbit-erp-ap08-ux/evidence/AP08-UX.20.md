@@ -1,0 +1,52 @@
+# AP08-UX.20 Local Sales workflow baseline
+
+| Item | Value |
+| --- | --- |
+| Starting revision | `d9d2e7eff7aca5ed8afd1c5b4c3f8bbed7aec080` from fetched `origin/main` |
+| Branch | `codex/orbit-ap08-ux20` |
+| Work scope | Requirements intake, ownership/code audit, test-only browser coverage and fixture instructions |
+| Risk / environment | Low change risk. Local loopback Next.js/Fastify, isolated migrated PostgreSQL and Redis namespace. |
+| Profile / workflow | Full-stack SaaS for module and tenant boundaries, web frontend and backend API as supporting profiles. Existing stack. Feature intake and documentation workflow. |
+| Contracts | [Supplied package](../AP08-UX.20-26.md) and [ownership, matrix and action descriptor](../AP08-UX.20-contract.md) |
+| Implementation revision | See the implementation commit recorded in [STATUS.json](../STATUS.json). |
+| Next task | AP08-UX.21, after the current checkpoint is accepted. |
+
+Reviewed the project profile, risk and local environment rules, ERP catalog, status/traceability, predecessor evidence, design system, Orbit Studio, module/tenant activation and Email/MCP contracts. Source review tracks the freshest AP04 merge. The checked-in release tag is the only deployment evidence used here. Production data and provider state were outside this run.
+
+## Reproduce the synthetic reference
+
+From a clean checkout, use the Node pin and the local infrastructure in the root README. Prepare only the current worktree's test database. If the original checkout configuration is stale, use the local configuration belonging to the running loopback Docker stack as the environment for the DB preparation command, without displaying it.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm db:generate
+node scripts/test-db-for-worktree.ts
+
+export E2E_AP08_MODE=studio
+export E2E_AP08_ORDER_WORKSPACE=1 E2E_AP08_INVOICE_ISSUANCE=1 E2E_AP08_OUTPUT=1
+export E2E_AP08_DELIVERY_FOLLOWUP=1 E2E_AP08_CORRECTION=1
+export E2E_SEED=.runtime/ap08/browser-user.json
+export PLAYWRIGHT_BASE_URL=http://localhost:4320 PLAYWRIGHT_CHANNEL=chrome
+pnpm exec tsx scripts/ap08-order-list-fixture.ts seed
+```
+
+With those environment settings, start `pnpm exec tsx scripts/ap08-order-list-fixture.ts serve` and, for the durable delivery tests, `pnpm exec tsx scripts/ap08-order-list-fixture.ts worker` in separate terminals. The fixture restricts the database to the worktree and binds API port 4321 to loopback. Keep the fixture's test execution mode and disabled external writes. Use only its synthetic mailbox and reserved-domain addresses. Start the frontend in another terminal.
+
+```sh
+ORBIT_API_ORIGIN=http://127.0.0.1:4321 pnpm --dir apps/web dev --hostname 127.0.0.1 --port 4320
+pnpm test:e2e ap08-document-output -g 'read-only browser baseline' --output=.runtime/ap08-ux20/capture --reporter=list
+```
+
+| Reference state | Existing fixture or native setup |
+| --- | --- |
+| Customer, supplier-independent stock, locations and shortage | Fixture creates the owner, seller/editor, restricted viewer, position project, sibling project and synthetic stock locations. It creates a carton position with stock and native warehouse items without stock. `ap08-invoice-helpers.ts` adds actual synthetic inventory receipts and uses scoped order release/reservation. `ap08-delivery-assistant.spec.ts` and `ap08-order-operations.spec.ts` exercise ready, shortage and partial coverage. |
+| Offer draft, release, revision, accepted and converted | Retained accepted offers in the fixture, plus `ap08-offer-lifecycle.spec.ts` for current and superseded revisions and native conversion. |
+| Order draft, confirmation, delivery, invoice draft and issued invoice | The output baseline creates a synthetic order, delivery, confirmation and issue-approved invoice through the real routes. Run `ap08-order-confirmation.spec.ts`, `ap08-delivery-assistant.spec.ts`, `ap08-invoice-draft.spec.ts` and `ap08-document-flow.spec.ts` for historical issues, remaining stock, the draft before issue and multi-document relationships. |
+| Service and direct sale | On a fresh synthetic fixture run the same seed/serve pair with `E2E_AP08_SERVICE_BILLING=1`; run `ap08-service-billing.spec.ts` and the existing direct-sale/order-workspace tests. The service does not need warehouse stock. The integration suites use isolated transactions and their own synthetic projects. |
+| Project, role, license and fallback | Use the separate fixture projects and synthetic owner/editor/viewer with `E2E_AP08_ORDER_WORKSPACE=1`. Re-run the seed/serve pair with `E2E_AP08_MODE=native` for flag fallback or `unlicensed` for Sales with the Studio Designer grant omitted. Run the Access/RLS/module-activation and Sales output/dispatch suites for project, module and off-license cases. The offer project's unconfigured mailbox gives an independent provider-off case for the browser baseline. |
+
+Re-seeding creates new synthetic identities. Keep browser account files, credentials, trace archives and screenshots under the ignored runtime directory. A baseline capture is retained at `.runtime/ap08-ux20/capture`. The updated test waits for rendered business content and captures four populated lists, four Quick and full cases, the order flow, confirmation and each of the four output dialogs at 1440 × 900. It binds the displayed filename and exact PDF URL to a real response with PDF bytes, inline disposition and matching SHA-256. It observes no Sales write requests during the navigation/output portion after synthetic setup. This task records the before state for the follow-ups because it adds no product UI changes. Confirmation and issued invoice can display a separate native PDF link. Offer output without a verified mailbox shows dispatch unavailable while retaining PDF preview. Browser print dialog, full PDF page/content checks and live SMTP are later or separately authorized checks.
+
+## Verification
+
+The commands below are run from the worktree root on Node 24.18.0. Test environment values remain in ignored files.

@@ -86,7 +86,7 @@ async function issuedDocuments(page: Page) {
       approvalHash: reviewed.approvalHash,
     }),
   );
-  return { confirmation, delivery, invoice };
+  return { confirmation, delivery, invoice, order };
 }
 
 test("reviews the exact PDF and checks a lost send response without a duplicate", async ({
@@ -171,6 +171,147 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
     await expect(
       page.getByRole("link", { name: "Edit layout", exact: true }),
     ).toHaveCount(0);
+  }
+});
+
+test("captures the AP08-UX.20 read-only browser baseline for all Sales workspaces", async ({
+  page,
+}, testInfo) => {
+  test.skip(mode !== "studio", "captures the Studio reference layout");
+  test.setTimeout(180_000);
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { api, sales } = fixture();
+  const { confirmation, delivery, invoice, order } =
+    await issuedDocuments(page);
+  const { projectId, orderRecord } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+    orderRecord: { offerId: string };
+  };
+  const offerSales = `/p/${projectId}/sales`;
+  const offerApi = `/api/projects/${projectId}/finance/sales`;
+  const save = async (label: string) => {
+    await page.screenshot({ path: testInfo.outputPath(`${label}.png`) });
+  };
+  // Setup above uses the real local writers. Navigation and output below are reads.
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/finance/sales/") && request.method() !== "GET")
+      writes.push(path);
+  });
+  const variants = [
+    {
+      list: "offers",
+      kind: "offer",
+      id: orderRecord.offerId,
+      root: offerSales,
+      output: offerApi,
+    },
+    {
+      list: "orders",
+      kind: "order",
+      id: order.id,
+      root: sales,
+      reference: order.externalKey,
+    },
+    {
+      list: "deliveries",
+      kind: "delivery",
+      id: delivery.id,
+      root: sales,
+      reference: delivery.externalKey,
+      output: api,
+    },
+    {
+      list: "invoices",
+      kind: "invoice",
+      id: invoice.id,
+      root: sales,
+      reference: invoice.number,
+      output: api,
+    },
+  ];
+  for (const variant of variants) {
+    const { list, kind, id, root, reference, output } = variant;
+    await page.goto(`${root}/${list}`);
+    const table = page.getByTestId(`sales-${list}-table`);
+    await expect(table.getByRole("row").nth(1)).toBeVisible();
+    await save(`${list}-list`);
+    if (reference) {
+      if (kind === "order") {
+        const search = page.getByRole("searchbox", { name: "Search orders" });
+        await search.fill(reference);
+        await search.press("Enter");
+      }
+      await table
+        .getByRole("button", { name: reference, exact: true })
+        .press("Enter");
+    } else {
+      await page.goto(`${root}/${list}?quickOffer=${id}`);
+    }
+    const header = page.getByTestId("sales-document-header");
+    await expect(header).toBeVisible();
+    if (output) {
+      await page
+        .getByRole("tab", { name: "Overview", exact: true })
+        .press("Enter");
+      await expect(status(page)).toBeVisible();
+    }
+    await header.scrollIntoViewIfNeeded();
+    await save(`${kind}-quick`);
+    if (kind === "order") {
+      await page
+        .getByRole("tab", { name: "Document flow", exact: true })
+        .press("Enter");
+      const graph = page.getByTestId("sales-order-document-flow");
+      await expect(
+        graph.getByTestId("sales-document-flow-node").first(),
+      ).toBeVisible();
+      await graph.scrollIntoViewIfNeeded();
+      await save("order-document-flow");
+    }
+    await page.goto(`${root}/record?kind=${kind}&id=${id}`);
+    await expect(header).toBeVisible();
+    if (output) await expect(status(page)).toBeVisible();
+    await save(`${kind}-full`);
+    if (output) await inspectOutput(output, kind, id);
+  }
+  await page.goto(`${sales}/record?kind=confirmation&id=${confirmation.id}`);
+  await expect(
+    page.getByRole("link", { name: "Confirmation PDF" }),
+  ).toBeVisible();
+  await expect(status(page)).toBeVisible();
+  await save("confirmation-full");
+  await inspectOutput(api, "confirmation", confirmation.id);
+  expect(writes).toEqual([]);
+
+  async function inspectOutput(base: string, kind: string, id: string) {
+    const path = `${base}/output/${kind}/${id}`;
+    const model = await body<SalesOutput>(await page.request.get(path));
+    expect(model.canSend).toBe(kind !== "offer");
+    const pdf = await page.request.get(`${path}/pdf`);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toContain("application/pdf");
+    expect(pdf.headers()["content-disposition"]).toMatch(/^inline;/u);
+    const bytes = await pdf.body();
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      model.document.sha256,
+    );
+    if (kind !== "confirmation") await revealDocumentActions(page);
+    await opener(page).click();
+    const preview = page.getByTestId("sales-document-output-preview");
+    await expect(preview).toContainText(model.document.filename);
+    await expect(
+      preview.getByRole("link", { name: "Open PDF preview" }),
+    ).toHaveAttribute("href", `${path}/pdf`);
+    if (kind === "offer")
+      await expect(
+        page.getByText("Dispatch is unavailable here.", { exact: true }),
+      ).toBeVisible();
+    await save(`${kind}-output`);
+    await page.keyboard.press("Escape");
   }
 });
 

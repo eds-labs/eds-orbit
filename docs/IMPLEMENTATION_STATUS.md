@@ -210,6 +210,12 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.20 Sales workflow and output baseline (local)
+
+AP08-UX.20 records the current Sales, Inventory, Finance and Email boundaries,
+the local reference fixture, and the next-step ownership through .26. See the
+[verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.20.md).
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 Order drafts receive a persistent project and UTC-year reference on the

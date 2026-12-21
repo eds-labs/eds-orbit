@@ -166,6 +166,13 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.20 Sales workflow and output baseline (local)
+
+The [workflow and output matrix](erp/requirements/orbit-erp-ap08-ux/AP08-UX.20-contract.md)
+traces the continuation to existing readers, writers, archive and dispatch paths,
+Studio placement, authority and test evidence. The core AP08 requirement statuses
+retain their existing delivery state.
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 | Requirement | Implementation and verification |

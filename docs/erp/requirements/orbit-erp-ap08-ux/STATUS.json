@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap08-ux",
   "baseline_sha": "b1bf1fe28a84e0dad4959a1dbc17744670ea2475",
-  "current_task": null,
-  "next_task": null,
+  "current_task": "AP08-UX.20",
+  "next_task": "AP08-UX.21",
   "tasks": [
     {
       "id": "AP08-UX.01",
@@ -193,6 +193,76 @@
       "evidence_file": "evidence/AP08-UX.19.md",
       "completed_at": "2026-12-18T13:18:17+01:00",
       "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.20",
+      "status": "IN_PROGRESS",
+      "start_head": "d9d2e7eff7aca5ed8afd1c5b4c3f8bbed7aec080",
+      "implementation_commit": null,
+      "evidence_file": "evidence/AP08-UX.20.md",
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.21",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.22",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.23",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.24",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.25",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.26",
+      "status": "TODO",
+      "start_head": null,
+      "implementation_commit": null,
+      "evidence_file": null,
+      "completed_at": null,
+      "delivery": null,
       "blocker": null
     }
   ]
