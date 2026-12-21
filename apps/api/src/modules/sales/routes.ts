@@ -1,3 +1,4 @@
+import { salesShippingMethodOptionsView } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesShippingMethodOptions } from "./delivery-details.ts";
 import { previewDocumentTax } from "./document-tax.ts";
 import { salesTaxPreviewInput, salesTaxPreviewView } from "../../../../../packages/schemas/src/sales-tax.ts";
@@ -349,10 +350,19 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     return schema;
   };
   const b = "/api/projects/:projectId/finance";
-  app.get(b + "/sales/shipping-method-options", (req, reply) => {
-    reply.header("Cache-Control", "private, no-store");
-    return inFinance(auth, req, FINANCE_READ, salesShippingMethodOptions);
-  });
+  app.get(
+    b + "/sales/shipping-method-options",
+    {
+      config: { openApiResponse: "declared" },
+      schema: { response: { 200: salesContract(salesShippingMethodOptionsView, "output") } },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_READ, async (tx, s) => ({
+        items: await salesShippingMethodOptions(tx, s),
+      }), { readOnly: true });
+    },
+  );
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
   app.get(
     b + "/sales",

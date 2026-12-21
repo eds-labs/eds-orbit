@@ -432,6 +432,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     it("pins confirmation and delivery sources across an approved commercial revision", async () => {
       const { order, issuerReleaseId, lineId, termId, shippingMethodId } = await seed(undefined, true);
+      const options = await okay(call("GET", "/shipping-method-options"));
+      expect(options).toMatchObject({
+        items: expect.arrayContaining([{ id: shippingMethodId, name: "Synthetic pickup" }]),
+      });
       const path = `/orders/${order.id}`;
       const confirmationPath = path + "/confirmations";
       const issued = (expectedRevision: number) =>

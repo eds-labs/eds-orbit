@@ -872,6 +872,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(noOp.json()).toEqual(success);
     });
 
+    it("returns an empty shipping-method collection as a stable object", async () => {
+      const result = await request("GET", "/finance/sales/shipping-method-options");
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.headers["cache-control"]).toBe("private, no-store");
+      expect(result.json()).toEqual({ items: [] });
+    });
+
     it("stores, validates and clears the customer's purchase references", async () => {
       const initial = await create({
         ...draft(),
