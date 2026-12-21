@@ -107,26 +107,68 @@ test("maintains two shipping accounts and records a managed handover with requir
     name: "Berlin site",
     address: { name: "Synthetic Sender", ...address, country: "DE" },
   });
-  const method = await book<{ id: string; name: string; version: number }>(
-    master + "/methods",
-    {
-      code: "METHOD-" + id,
-      name: "Synthetic manual " + id,
-      type: "standard",
-      accountId: account.id,
-      senderProfileId: sender.id,
-      productCode: "SERVICE-1",
-      baseAmount: null,
-      baseCurrency: null,
-      taxClassId: null,
-      transitDays: null,
-      insuranceText: null,
-      trackingRequired: true,
-      mailEnabled: false,
-      labelFormat: null,
-      defaultPackagingId: null,
-    },
+  await page.goto(`/p/${projectId}/logistics?view=methods`);
+  await page
+    .getByRole("button", { name: "Create record", exact: true })
+    .click();
+  const methodCode = "METHOD-" + id;
+  const methodName = "Synthetic manual " + id;
+  await editor.getByLabel("Code", { exact: true }).fill(methodCode);
+  await editor.getByLabel("Name", { exact: true }).fill(methodName);
+  await editor
+    .getByRole("combobox", { name: "Sender profile", exact: true })
+    .selectOption(sender.id);
+  await editor.getByLabel("Base amount", { exact: true }).fill("5");
+  await editor.getByLabel("Currency", { exact: true }).fill("EUR");
+  await editor
+    .getByLabel("Estimated transit (days)", { exact: true })
+    .fill("5");
+  const save = editor.getByRole("button", { name: "Save shipping settings" });
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText(
+    "require a shipping account and one of its product codes",
   );
+  await expect(editor.getByLabel("Code", { exact: true })).toHaveValue(
+    methodCode,
+  );
+
+  await page
+    .getByRole("combobox", { name: "Shipping account", exact: true })
+    .selectOption(account.id);
+  const product = editor.getByRole("combobox", {
+    name: "Account product code",
+    exact: true,
+  });
+  await product.selectOption("SERVICE-1");
+  await editor
+    .getByRole("combobox", { name: "Tracking required", exact: true })
+    .selectOption("true");
+  const labelFormat = editor.getByRole("combobox", {
+    name: "Label format",
+    exact: true,
+  });
+  await labelFormat.selectOption("pdf");
+  await save.click();
+  await expect(editor.getByRole("alert")).toContainText(
+    "conflicts with this change",
+  );
+  await expect(editor.getByLabel("Name", { exact: true })).toHaveValue(
+    methodName,
+  );
+  await expect(editor.getByLabel("Base amount", { exact: true })).toHaveValue(
+    "5",
+  );
+  await expect(product).toHaveValue("SERVICE-1");
+
+  await labelFormat.selectOption("");
+  await save.click();
+  await expect(
+    page.getByText(`${methodCode} · ${methodName} · Standard`, { exact: true }),
+  ).toBeVisible();
+  const { items: methods } = await read<{
+    items: Array<{ id: string; code: string }>;
+  }>(master + "/methods");
+  const method = methods.find(({ code }) => code === methodCode)!;
   const item = await book<{ id: string }>(sales + "/items", {
     sku: "METHOD-" + id,
     variant: "Standard",
@@ -178,7 +220,7 @@ test("maintains two shipping accounts and records a managed handover with requir
     lines,
   });
 
-  await page.reload();
+  await page.goto(`/p/${projectId}/logistics`);
   await page
     .getByText("Prepare shipment with a shipping method", { exact: true })
     .click();
