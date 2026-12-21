@@ -220313,6 +220313,8 @@ export interface operations {
                         document: {
                             reference: string;
                             revision: number | null;
+                            /** Format: date */
+                            documentDate?: string;
                             language: string;
                             recipient: string;
                             filename: string;
@@ -220348,6 +220350,8 @@ export interface operations {
                         document: {
                             reference: string;
                             revision: number | null;
+                            /** Format: date */
+                            documentDate?: string;
                             language: string;
                             recipient: string;
                             filename: string;
@@ -220461,7 +220465,10 @@ export interface operations {
     };
     GET__api_projects__projectId_finance_sales_output__kind__id_pdf: {
         parameters: {
-            query?: never;
+            query?: {
+                sha256?: string;
+                disposition?: "inline" | "attachment";
+            };
             header?: never;
             path: {
                 projectId: string;

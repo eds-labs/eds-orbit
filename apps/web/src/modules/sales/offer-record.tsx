@@ -58,6 +58,7 @@ import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentHeader } from "./document-header";
 import { mayOpenOfferDraft, mayRevise, offerHeaderPlan } from "./offer-header";
@@ -804,6 +805,7 @@ function OfferReadView({
     "offer",
     offer.status === "draft" ? undefined : offer.id,
   );
+  const documentPdf = useSalesDocumentPdf(output);
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
@@ -1101,6 +1103,7 @@ function OfferReadView({
               <SalesDocumentOutputActions
                 key={offer.id}
                 output={output}
+                pdf={documentPdf}
                 write={write}
               />
             ),

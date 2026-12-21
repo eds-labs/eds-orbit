@@ -1,3 +1,4 @@
+import { openPdfPreview } from "./ap08-pdf-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesInvoiceDraft } from "../../../packages/schemas/src/sales-invoice-draft";
@@ -282,11 +283,7 @@ test("shows the same approved F06 totals in draft, issue review, issued invoice 
     });
     await page.setViewportSize({ width: 1280, height: 900 });
   }
-  const pdfPath = await issued
-    .getByRole("link", { name: "Invoice PDF", exact: true })
-    .getAttribute("href");
-  if (!pdfPath) throw new Error("Missing archive PDF link");
-  const pdf = await page.request.get(pdfPath);
+  const pdf = await openPdfPreview(page, issued);
   expect(pdf.status()).toBe(200);
   expect(
     createHash("sha256")

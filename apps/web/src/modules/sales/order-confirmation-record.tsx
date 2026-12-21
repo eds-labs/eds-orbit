@@ -30,7 +30,9 @@ import { useFinanceAccess } from "./access";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
+  SalesDocumentPdfAction,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { DocumentHeader } from "./document-header";
@@ -85,22 +87,19 @@ export function OrderConfirmationRecord({
       </div>
     );
   }
-  return (
-    <ConfirmationLayout document={result.data} pdfHref={`/api${base}/pdf`} />
-  );
+  return <ConfirmationLayout document={result.data} />;
 }
 
 function ConfirmationLayout({
   document,
-  pdfHref,
 }: {
   document: SalesOrderConfirmation;
-  pdfHref: string;
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("confirmation", document.id);
+  const documentPdf = useSalesDocumentPdf(output);
   const pathname = usePathname();
   const search = useSearchParams();
   const params = search.toString();
@@ -201,13 +200,7 @@ function ConfirmationLayout({
             },
           ]}
           primaryPurpose="output"
-          primary={
-            <Button asChild size="sm">
-              <a href={pdfHref}>
-                {L("Bestätigung als PDF", "Confirmation PDF")}
-              </a>
-            </Button>
-          }
+          primary={<SalesDocumentPdfAction pdf={documentPdf} />}
           groups={[
             {
               id: "output",
@@ -215,6 +208,8 @@ function ConfirmationLayout({
                 <SalesDocumentOutputActions
                   key={document.id}
                   output={output}
+                  pdf={documentPdf}
+                  viewInMenu={false}
                   write={write}
                 />
               ),

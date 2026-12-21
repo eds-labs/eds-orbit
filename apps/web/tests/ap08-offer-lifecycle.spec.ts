@@ -382,7 +382,7 @@ test("revises an offer from Quick and full, accepts only the current release and
       new RegExp(`kind=confirmation.*id=${archive.id}`),
     );
     await expect(
-      page.getByRole("link", { name: "Confirmation PDF", exact: true }),
+      page.getByRole("button", { name: "View PDF", exact: true }),
     ).toBeVisible();
     return archive;
   }

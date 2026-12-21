@@ -210,6 +210,14 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.24 PDF output and browser printing (local)
+
+Offers, issued order confirmations, delivery documents and issued invoices use
+the same scoped PDF viewer, download and print entry. The viewer identifies
+the selected document and uses the existing PDF fingerprint to pin that version.
+The authorized download uses the server file name. Printing continues in the
+local browser PDF viewer. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.24.md).
+
 ## AP08-UX.23 Fulfillment to billing (local)
 
 Order and delivery records expose their eligible invoice sources while previously

@@ -1,3 +1,4 @@
+import { openPdfPreview } from "./ap08-pdf-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
@@ -85,9 +86,8 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
   await expect(
     page.getByRole("link", { name: "Sales overview" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Invoice PDF", exact: true }),
-  ).toHaveAttribute("href", pdfHref);
+  const preview = await openPdfPreview(page, page.getByTestId("sales-invoice-detail"));
+  expect(await preview.body()).toEqual(await response.body());
   await page.screenshot({
     path: testInfo.outputPath("crm-sales-invoice-native-1440.png"),
   });
@@ -122,7 +122,7 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Invoice PDF", exact: true }),
+    page.getByRole("button", { name: "View PDF", exact: true }),
   ).toHaveCount(0);
 
   const full = `/p/${projectId}/crm/partners?partner=${partnerId}`;
@@ -174,7 +174,7 @@ test("opens exact authorized Sales documents from both CRM partner entry points"
     ).toBeVisible();
     await expect(invoice).toHaveCount(0);
     await expect(
-      page.getByRole("link", { name: "Invoice PDF", exact: true }),
+      page.getByRole("button", { name: "View PDF", exact: true }),
     ).toHaveCount(0);
   } finally {
     expect(

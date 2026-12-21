@@ -124,7 +124,7 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   await expect(preview).toContainText(first.document.language);
   await expect(
     preview.getByRole("link", { name: "Open PDF preview" }),
-  ).toHaveAttribute("href", base + "/pdf");
+  ).toHaveAttribute("href", base + "/pdf?sha256=" + first.document.sha256);
   for (const width of [320, 390, 761, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(preview).toBeVisible();
@@ -279,7 +279,7 @@ test("captures the AP08-UX.20 read-only browser baseline for all Sales workspace
   }
   await page.goto(`${sales}/record?kind=confirmation&id=${confirmation.id}`);
   await expect(
-    page.getByRole("link", { name: "Confirmation PDF" }),
+    page.getByRole("button", { name: "View PDF" }),
   ).toBeVisible();
   await expect(status(page)).toBeVisible();
   await save("confirmation-full");
@@ -313,7 +313,7 @@ test("captures the AP08-UX.20 read-only browser baseline for all Sales workspace
     await expect(preview).toContainText(model.document.filename);
     await expect(
       preview.getByRole("link", { name: "Open PDF preview" }),
-    ).toHaveAttribute("href", `${path}/pdf`);
+    ).toHaveAttribute("href", `${path}/pdf?sha256=${model.document.sha256}`);
     if (kind === "offer")
       await expect(
         page.getByText("Dispatch is unavailable here.", { exact: true }),

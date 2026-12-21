@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type * as PdfJs from "pdfjs-dist";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
+import { moveStock } from "../src/modules/inventory/contract.ts";
 import {
   bookConsolidatedDelivery,
   previewConsolidatedDelivery,
@@ -51,6 +53,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("keeps all four outputs stable after master-data changes and uses the original archives", async () => {
+      const item = fixture.offerInput.snapshot.lines[0]!;
+      const positionCount = 24;
       const offer = await fixture.run((tx, s) =>
         createOffer(tx, s, {
           ...fixture.offerInput,
@@ -63,10 +67,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               address: "Musterstraße 8\n12345 Berlin",
               country: "DE",
             },
-            lines: fixture.offerInput.snapshot.lines.map((line) => ({
-              ...line,
+            lines: Array.from({ length: positionCount }, (_, index) => ({
+              ...item,
               id: randomUUID(),
-              articleName: "Historisches Gerät",
+              articleName: `Historisches Gerät ${index + 1}`,
               salesDescription: "Freigegebene Beschreibung",
             })),
           },
@@ -112,7 +116,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             issuerReleaseId,
             confirmed: true,
           });
-          const lines = [{ lineId: order.lines[0]!.id, quantity: 1 }];
+          const lines = order.lines.map(({ id: lineId }) => ({
+            lineId,
+            quantity: 1,
+          }));
+          await moveStock(tx, s, item.itemId, {
+            externalKey: "output-stock",
+            kind: "receipt",
+            delta: positionCount,
+            reason: "Synthetic multipage output stock",
+          });
           await reserve(tx, s, order.id, {
             externalKey: "output-reservation",
             lines,
@@ -161,6 +174,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(offerOutput!.bytes.toString("latin1")).not.toContain(
         "Interne Packanweisung",
       );
+      expect(deliveryOutput!.documentDate).toBe("2026-12-10");
+      expect(invoiceOutput!.documentDate).toBe("2026-12-11");
+      expect(confirmationOutput!.documentDate).toBe(
+        confirmation.issuedAt.slice(0, 10),
+      );
       expect(deliveryOutput!.bytes.toString("latin1")).toContain(
         "Lieferschein " + delivery.externalKey,
       );
@@ -178,6 +196,40 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       expect(invoiceOutput!.sha256).toBe(archivedInvoice.sha256);
       expect(invoiceOutput!.bytes).toEqual(Buffer.from(archivedInvoice.pdf));
+
+      const pdfLibrary = "pdfjs-dist/legacy/build/pdf.mjs";
+      const { getDocument } = (await import(pdfLibrary)) as typeof PdfJs;
+      for (const [index, document] of [
+        offerOutput!,
+        confirmationOutput!,
+        deliveryOutput!,
+        invoiceOutput!,
+      ].entries()) {
+        const task = getDocument({
+          data: Uint8Array.from(document.bytes),
+          disableFontFace: true,
+        });
+        try {
+          const loaded = await task.promise;
+          expect(loaded.numPages).toBeGreaterThan(1);
+          const text = async (page: number) => {
+            const content = await (await loaded.getPage(page)).getTextContent();
+            return content.items
+              .flatMap((entry) => ("str" in entry ? [entry.str] : []))
+              .join(" ");
+          };
+          const first = await text(1);
+          const last = await text(loaded.numPages);
+          expect(first).toContain(document.reference);
+          expect(first).toContain("Historischer Käufer");
+          if (index === 1 || index === 3)
+            expect(first).toContain("Historischer Aussteller");
+          expect(last).toContain(`Historisches Gerät ${positionCount}`);
+          if (index === 3) expect(last).toContain("571.20 EUR");
+        } finally {
+          await task.destroy();
+        }
+      }
 
       await authDb.project.update({
         where: { id: fixture.projectId },
@@ -210,6 +262,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           fixture.otherProjectId,
         ),
       ).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+    });
+
+    it("reports an unrenderable retained offer rather than returning an empty PDF", async () => {
+      const offer = await fixture.run((tx, s) =>
+        createOffer(tx, s, {
+          ...fixture.offerInput,
+          externalKey: "legacy-unrenderable-output",
+          snapshot: {
+            ...fixture.offerInput.snapshot,
+            lines: fixture.offerInput.snapshot.lines.map((line) => ({
+              ...line,
+              description: "Synthetic unsupported symbol 🧪",
+            })),
+          },
+        }),
+      );
+      await expect(
+        fixture.run((tx, s) => readSalesDocumentOutput(tx, s, "offer", offer.id)),
+      ).rejects.toMatchObject({
+        status: 422,
+        code: "SALES_DOCUMENT_OUTPUT_CHARACTER_UNSUPPORTED",
+      });
     });
 
     it("renders a consolidated delivery from both frozen order sources", async () => {

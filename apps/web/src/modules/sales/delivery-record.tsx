@@ -49,6 +49,7 @@ import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { useFinanceAccess } from "./access";
 import { deliveryBillingState } from "./billing-header";
@@ -177,6 +178,7 @@ function DeliveryLayout({
   const { features, hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("delivery", record.id);
+  const documentPdf = useSalesDocumentPdf(output);
   const draftContextPath =
     write && record.lines.length && !record.noChargeReplacement
       ? `${financePath(project.id)}/sales/deliveries/${record.id}/invoice-draft-context`
@@ -510,6 +512,7 @@ function DeliveryLayout({
               <SalesDocumentOutputActions
                 key={record.id}
                 output={output}
+                pdf={documentPdf}
                 write={write}
               />
             ),

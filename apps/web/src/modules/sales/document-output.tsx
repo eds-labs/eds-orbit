@@ -20,6 +20,16 @@ import type {
   SalesOutputSend,
 } from "../../../../../packages/schemas/src/sales-document-output";
 import { financePath } from "./api";
+import {
+  SalesDocumentPdfAction,
+  SalesDocumentPdfDownload,
+  SalesDocumentPdfViewer,
+  salesDocumentPdfError,
+  salesDocumentPdfHref,
+  type useSalesDocumentPdf,
+} from "./document-pdf";
+
+export { SalesDocumentPdfAction, useSalesDocumentPdf } from "./document-pdf";
 
 type DocumentOutput = SalesOutput["document"];
 type DispatchStatus = SalesOutputSend["status"];
@@ -261,9 +271,13 @@ type ReviewedSend = {
 export function SalesDocumentOutputActions({
   output,
   write,
+  pdf,
+  viewInMenu = true,
 }: {
   output: OutputResource;
   write: boolean;
+  pdf: ReturnType<typeof useSalesDocumentPdf>;
+  viewInMenu?: boolean;
 }) {
   const { locale } = useWorkspace();
   const labelId = useId();
@@ -279,7 +293,7 @@ export function SalesDocumentOutputActions({
   const { path, response, error, refresh } = output;
   const document = error ? undefined : (review?.document ?? response?.document);
   const canSend = write && response?.canSend === true;
-  const pdfHref = `/api${path}/pdf`;
+  const pdfHref = document ? salesDocumentPdfHref(path, document.sha256) : null;
   const sends = response?.sends ?? [];
   const displaySends =
     outcome && !error && !sends.some(({ id }) => id === outcome.id)
@@ -367,6 +381,15 @@ export function SalesDocumentOutputActions({
 
   return (
     <>
+      {viewInMenu && <SalesDocumentPdfAction pdf={pdf} variant="outline" />}
+      <SalesDocumentPdfDownload file={pdf.file} refresh={refresh} />
+      <SalesDocumentPdfAction pdf={pdf} intent="print" variant="outline" />
+      {error && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {salesDocumentPdfError(error instanceof ApiError ? error.code : undefined, locale === "de")}
+        </p>
+      )}
+      <SalesDocumentPdfViewer pdf={pdf} />
       <Button
         type="button"
         variant="outline"
@@ -380,7 +403,7 @@ export function SalesDocumentOutputActions({
       {open && (
         <Modal title={title} onClose={() => !lock.current && setOpen(false)}>
           <div className="work-stack min-w-0">
-            {document ? (
+            {document && pdfHref ? (
               <DocumentDetails
                 document={document}
                 locale={locale}
@@ -389,10 +412,7 @@ export function SalesDocumentOutputActions({
               />
             ) : error ? (
               <Alert kind="error">
-                {L(
-                  "Dieser Beleg kann derzeit nicht ausgegeben werden.",
-                  "This document cannot currently be rendered.",
-                )}
+                {salesDocumentPdfError(error instanceof ApiError ? error.code : undefined, locale === "de")}
               </Alert>
             ) : (
               <Loading label={L("Beleg wird geladen …", "Loading document…")} />

@@ -62,7 +62,9 @@ import { financePath, salesOrdersResume } from "./api";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
+  SalesDocumentPdfAction,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
@@ -341,6 +343,7 @@ function InvoiceLayout({
     "invoice",
     !correctionRequested && record.pdfAvailable ? record.id : undefined,
   );
+  const documentPdf = useSalesDocumentPdf(output);
   const xrechnung = useSalesXRechnung(
     record.pdfAvailable ? record.id : undefined,
   );
@@ -631,18 +634,10 @@ function InvoiceLayout({
 
   const plan = invoiceHeaderPlan(record, accountingStatus, financeRead);
   const pdf = record.pdfAvailable && (
-    <Button
-      asChild
-      size="sm"
-      variant={plan.primary === "pdf" ? undefined : "outline"}
-      className="min-h-11 sm:min-h-9"
-    >
-      <a
-        href={`/api${financePath(project.id)}/sales/invoices/${record.id}/pdf`}
-      >
-        {L("Rechnung als PDF", "Invoice PDF")}
-      </a>
-    </Button>
+    <SalesDocumentPdfAction
+      pdf={documentPdf}
+      variant={plan.primary === "pdf" ? "default" : "outline"}
+    />
   );
 
   const content = (
@@ -821,6 +816,8 @@ function InvoiceLayout({
                 <SalesDocumentOutputActions
                   key={record.id}
                   output={output}
+                  pdf={documentPdf}
+                  viewInMenu={false}
                   write={write}
                 />
                 {xrechnung.path && xrechnung.view && (

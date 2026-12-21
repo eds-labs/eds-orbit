@@ -143,6 +143,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       originalPdf = pdf.rawPayload;
       digest = createHash("sha256").update(originalPdf).digest("hex");
       expect(initial.document.sha256).toBe(digest);
+      const withoutMailbox = await call(
+        "GET",
+        `${outputPath}/pdf?sha256=${digest}&disposition=attachment`,
+        { actor: "editor" },
+      );
+      expect(withoutMailbox.statusCode, withoutMailbox.body).toBe(200);
+      expect(withoutMailbox.rawPayload).toEqual(originalPdf);
 
       await fixture.run(async (tx, s) => {
         const created = await connectEmail(tx, s, account);
@@ -175,6 +182,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
       }
       vi.unstubAllEnvs();
+    });
+
+    it("downloads exact bytes only when the reviewed PDF digest matches", async () => {
+      const current = await okay(call("GET", outputPath), salesOutputView);
+      const query = new URLSearchParams({ sha256: digest, disposition: "attachment" });
+      const path = `${outputPath}/pdf?${query}`;
+      const downloaded = await call("GET", path, { actor: "editor" });
+      expect(downloaded.statusCode, downloaded.body).toBe(200);
+      expect(downloaded.headers).toMatchObject({
+        "content-type": "application/pdf",
+        "content-disposition": expect.stringContaining(`attachment; filename="${current.document.filename}"`),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+        etag: `"${digest}"`,
+      });
+      expect(downloaded.rawPayload).toEqual(originalPdf);
+      const stale = await call(
+        "GET",
+        `${outputPath}/pdf?sha256=${"0".repeat(64)}`,
+      );
+      expect(stale.statusCode).toBe(409);
+      expect(stale.json()).toMatchObject({
+        error: { code: "SALES_DOCUMENT_OUTPUT_CHANGED" },
+      });
+      expect(stale.headers["content-type"]).not.toContain("application/pdf");
+      expect((await call("GET", outputPath + "/pdf?sha256=invalid")).statusCode).toBe(400);
+      expect((await call("GET", outputPath + "/pdf?disposition=invalid")).statusCode).toBe(400);
+      expect((await call("GET", path, { projectId: fixture.otherProjectId })).statusCode).toBe(404);
+      expect((await call("GET", `/output/offer/${randomUUID()}/pdf?${query}`)).statusCode).toBe(404);
+      expect([403, 404]).toContain((await call("GET", path, { actor: "viewer" })).statusCode);
+      vi.stubEnv("ORBIT_SALES", "false");
+      try {
+        const disabled = await call("GET", path);
+        expect(disabled.statusCode).toBe(404);
+        expect(disabled.headers["content-type"]).not.toContain("application/pdf");
+      } finally {
+        vi.stubEnv("ORBIT_SALES", "true");
+      }
+      expect((await okay(call("GET", outputPath), salesOutputView)).sends).toEqual(current.sends);
     });
 
     it("pins the historic PDF and one native queue reference across parallel and repeated approvals", async () => {

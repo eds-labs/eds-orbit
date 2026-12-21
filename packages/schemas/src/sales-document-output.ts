@@ -15,6 +15,11 @@ export const salesOutputParams = z.object({
   id: uuid,
 });
 
+export const salesOutputPdfQuery = z.object({
+  sha256: digest.optional(),
+  disposition: z.enum(["inline", "attachment"]).optional(),
+});
+
 export const salesOutputReconcileParams = salesOutputParams.extend({
   sendId: uuid,
 });
@@ -41,6 +46,7 @@ export const salesOutputView = z.object({
   document: z.object({
     reference: z.string(),
     revision: z.number().int().nullable(),
+    documentDate: z.iso.date().optional(),
     language: z.string(),
     recipient: z.string(),
     filename: z.string(),

@@ -460,7 +460,7 @@ test("resolves grouped sources in standard, published, profiled and restored dra
         .getByRole("link", { name: issuedFirst!.externalKey, exact: true }),
     ).toBeVisible();
     await expect(
-      issuedDetail.getByRole("link", { name: "Invoice PDF", exact: true }),
+      issuedDetail.getByRole("button", { name: "View PDF", exact: true }),
     ).toBeVisible();
   };
 

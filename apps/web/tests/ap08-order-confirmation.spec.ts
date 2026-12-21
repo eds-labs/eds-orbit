@@ -14,6 +14,7 @@ import {
   salesOrderConfirmationTableId,
 } from "../../../packages/studio/src/sales-order-confirmation";
 import { revealDocumentActions } from "./ap08-header-helpers";
+import { openPdfPreview } from "./ap08-pdf-helpers";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import {
   revealDraftBillingAddress,
@@ -257,13 +258,13 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   const confirmation = confirmationRecord(page);
   await expect(confirmation).toBeVisible();
   const pdfPath = `${base}/order-confirmations/${archived.id}/pdf`;
-  await expect(
-    confirmation.getByRole("link", { name: "Confirmation PDF", exact: true }),
-  ).toHaveAttribute("href", pdfPath);
+  const preview = await openPdfPreview(page, confirmation);
+  expect(new URL(preview.url()).searchParams.get("sha256")).toBe(archived.sha256);
   const firstPdf = await page.request.get(pdfPath);
   expect(firstPdf.status()).toBe(200);
   expect(firstPdf.headers()["content-type"]).toContain("application/pdf");
   const bytes = await firstPdf.body();
+  expect(await preview.body()).toEqual(bytes);
   expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(
     archived.sha256,
@@ -452,8 +453,8 @@ test("publishes and restores confirmation history and document presentation with
     for (const width of [320, 390, 760, 761, 2560]) {
       await page.setViewportSize({ width, height: 960 });
       await expect(
-        confirmationRecord(page).getByRole("link", {
-          name: "Confirmation PDF",
+        confirmationRecord(page).getByRole("button", {
+          name: "View PDF",
           exact: true,
         }),
       ).toBeVisible();
@@ -481,8 +482,8 @@ test("publishes and restores confirmation history and document presentation with
     }),
   ).toHaveCount(0);
   await expect(
-    confirmationRecord(page).getByRole("link", {
-      name: "Confirmation PDF",
+    confirmationRecord(page).getByRole("button", {
+      name: "View PDF",
       exact: true,
     }),
   ).toBeVisible();

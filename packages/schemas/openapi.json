@@ -582038,6 +582038,11 @@
                             }
                           ]
                         },
+                        "documentDate": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                        },
                         "language": {
                           "type": "string"
                         },
@@ -582157,6 +582162,11 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "documentDate": {
+                          "type": "string",
+                          "format": "date",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                         },
                         "language": {
                           "type": "string"
@@ -582441,6 +582451,27 @@
         "operationId": "GET__api_projects__projectId_finance_sales_output__kind__id_pdf",
         "summary": "/api/projects/:projectId/finance/sales/output/:kind/:id/pdf",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "in": "query",
+            "name": "sha256",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inline",
+                "attachment"
+              ]
+            },
+            "in": "query",
+            "name": "disposition",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",

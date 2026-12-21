@@ -166,6 +166,16 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.24 PDF output and browser printing (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-004 and SAL-017 | Orders select a concrete issued confirmation. The shared PDF view, download and browser print entry use its exact archive, as for issued invoices. Offers and deliveries render their stored snapshots. |
+| UX-015, UX-022 and ARC-005 | Quick and full record actions share authorized Sales readers. The printable revision is pinned by fingerprint, while mail remains independently authorized and Studio publications retain the protected header actions. |
+| SAL-014 | Revision, language, date when available, and business reference identify the document fetched from its scoped record. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.24.md).
+
 ## AP08-UX.23 Fulfillment to billing (local)
 
 | Requirement | Implementation evidence |

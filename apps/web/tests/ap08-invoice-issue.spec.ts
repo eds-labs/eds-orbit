@@ -1,3 +1,4 @@
+import { openPdfPreview } from "./ap08-pdf-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
@@ -245,11 +246,7 @@ test("retries an uncertain invoice response and separately hands off the issued 
     available: 2,
   });
 
-  const filename = await recordView
-    .getByRole("link", { name: "Invoice PDF", exact: true })
-    .getAttribute("href");
-  expect(filename).toBeTruthy();
-  const pdf = await page.request.get(new URL(filename!, page.url()).href);
+  const pdf = await openPdfPreview(page, recordView);
   expect(pdf.status()).toBe(200);
   expect(
     createHash("sha256")
@@ -399,7 +396,7 @@ test("shows the accounting status field through issued invoice publication and p
     const detail = page.getByTestId("sales-invoice-detail");
     await expect(detail.getByText(label, { exact: true })).toBeVisible();
     await expect(
-      detail.getByRole("link", { name: "Invoice PDF", exact: true }),
+      detail.getByRole("button", { name: "View PDF", exact: true }),
     ).toBeVisible();
   };
 
