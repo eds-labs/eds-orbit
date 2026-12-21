@@ -3,6 +3,7 @@
 import { ApiError, request } from "@orbit/api-client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/primitives";
+import { taxDocumentMessage } from "./document-tax-fields";
 import type { Locale } from "@/lib/i18n";
 import type {
   SalesLineTotalsInput,
@@ -18,6 +19,8 @@ const labels = {
     invalidDiscount:
       "Senke den Rabatt. Der rabattierte Nettostückpreis muss größer als null bleiben.",
     retry: "Erneut versuchen",
+    shipping: "Versand netto",
+    shippingTax: "Versand-USt.",
     discount: "Rabatt",
     net: "Netto",
     tax: "Steuer",
@@ -31,6 +34,8 @@ const labels = {
     invalidDiscount:
       "Reduce the discount. The discounted net unit price must remain positive.",
     retry: "Try again",
+    shipping: "Shipping net",
+    shippingTax: "Shipping VAT",
     discount: "Discount",
     net: "Net total",
     tax: "Tax",
@@ -146,6 +151,18 @@ export function SalesPositionTotals({
       data-position-summary={compact && !primary ? "" : undefined}
       aria-label={compact && !primary ? copy.title : undefined}
     >
+      {quote?.shipping && (
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-sm text-muted-foreground">{copy.shipping}</dt>
+          <dd className="font-semibold" data-testid="sales-total-shipping">
+            {quote.shipping.net} {quote.currency}
+          </dd>
+          <dt className="text-sm text-muted-foreground">{copy.shippingTax}</dt>
+          <dd className="font-semibold" data-testid="sales-total-shipping-tax">
+            {quote.shipping.tax} {quote.currency}
+          </dd>
+        </div>
+      )}
       {keys.map((total) => (
         <div
           className={compact ? "flex flex-wrap items-baseline gap-x-1" : "min-w-0"}
@@ -166,6 +183,9 @@ export function SalesPositionTotals({
   );
   if (compact && !primary) return totals;
 
+  const shippingError = current?.errorCode?.startsWith("SALES_SHIPPING_")
+    ? taxDocumentMessage(current.errorCode, (de, en) => locale === "de" ? de : en)
+    : undefined;
   const quantityError = salesUnitError(current?.errorCode, locale);
   return (
     <section
@@ -177,7 +197,7 @@ export function SalesPositionTotals({
       aria-busy={hasInput && !current}
     >
       {totals}
-      {!quote && (current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
+      {!quote && (shippingError ? <p role="status">{shippingError}</p> : current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
         <p role="status">{copy.invalidDiscount}</p>
       ) : quantityError ? null : current ? (
         <div className="flex flex-wrap items-center gap-2">

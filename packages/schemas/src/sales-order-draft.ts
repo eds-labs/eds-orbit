@@ -23,6 +23,7 @@ import {
   salesLineTax,
   salesLinePriceSource,
   salesLineTotalsView,
+  salesOrderShippingCharge,
   salesLineUnit,
   salesLineUnitCode,
   salesQuantitySnapshot,
@@ -234,6 +235,7 @@ export const salesOrderDraftPatch = draftFields.partial().extend({
 
 export const salesOrderDraftSnapshot = draftFields.extend({
   schemaVersion: z.literal(1),
+  shippingCharge: salesOrderShippingCharge.optional(),
   terms: salesOrderDraftTerms.optional(),
   lines: draftLines(storedLine),
   customerName: z.string().min(1),

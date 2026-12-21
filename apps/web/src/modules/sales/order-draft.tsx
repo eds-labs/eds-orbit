@@ -642,19 +642,27 @@ function OrderDraftEditor({
     () => workId ?? crypto.randomUUID(),
   );
   const registered = useRef(false);
-  const dirty = !sameValues(values, baseline) || (!saved && processKind !== "");
   const mode = saved ? "edit" : "create";
   const terms = values.lines.map((line) => {
     const amounts = parsePositionTerms(line, currencyDecimals[values.currency]);
     return amounts && { ...amounts, ...positionQuoteReference(line) };
   });
-  const totalsInput =
+  const [taxReady, setTaxReady] = useState(false);
+  const shippingTaxPending = values.shippingMethodId &&
+    (!taxReady || values.lines.some(({ taxEvidence }) => taxEvidence?.status === "missing"));
+  const totalsInput = shippingTaxPending ? null :
     salesLineTotalsInput.safeParse({
       currency: values.currency,
       orderId: saved?.id,
+      ...(values.shippingMethodId && {
+        orderShipping: { methodId: values.shippingMethodId, taxContext: values.taxContext },
+      }),
       lines: terms,
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, totalsInput);
+  const shippingNeedsSave = Boolean(saved && calculation.quote &&
+    !sameValues(calculation.quote.shipping, saved.amounts.shipping));
+  const dirty = !sameValues(values, baseline) || shippingNeedsSave || (!saved && processKind !== "");
   const { owner: canOverridePrice } = useFinanceAccess();
   const pricingHeader = { customerId: values.customerId, currency: values.currency };
   const prices = useOrderDraftPrices({
@@ -785,7 +793,6 @@ function OrderDraftEditor({
     setIssue(undefined);
   }
 
-  const [taxReady, setTaxReady] = useState(false);
   async function save(): Promise<SalesOrderDraftView | null> {
     if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading || prices.pending)
       return null;
@@ -842,7 +849,7 @@ function OrderDraftEditor({
       const update = saved ? changes(input, saved, values) : null;
       const response =
         saved && update
-          ? Object.keys(update).length === 1
+          ? Object.keys(update).length === 1 && !shippingNeedsSave
             ? saved
             : await patch<SalesOrderDraftView>(
                 `${endpoint}/${saved.id}`,

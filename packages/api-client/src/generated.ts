@@ -196973,6 +196973,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                         snapshot: {
                             /** @enum {string} */
@@ -197028,6 +197034,12 @@ export interface operations {
                                     tax: string;
                                     gross: string;
                                     discount: string;
+                                };
+                                shipping?: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                    taxBasisPoints: number;
                                 };
                             };
                             paymentConditions?: {
@@ -197233,6 +197245,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                         snapshot: {
                             /** @enum {string} */
@@ -197288,6 +197306,12 @@ export interface operations {
                                     tax: string;
                                     gross: string;
                                     discount: string;
+                                };
+                                shipping?: {
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                    taxBasisPoints: number;
                                 };
                             };
                             paymentConditions?: {
@@ -201417,6 +201441,20 @@ export interface operations {
                     orderId?: string;
                     /** Format: uuid */
                     offerId?: string;
+                    orderShipping?: {
+                        /** Format: uuid */
+                        methodId: string;
+                        taxContext: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
+                        } | null;
+                    };
                     lines: {
                         quantity: number | string;
                         unitNet: string;
@@ -201463,6 +201501,12 @@ export interface operations {
                             gross: string;
                             discount: string;
                         };
+                        shipping?: {
+                            net: string;
+                            tax: string;
+                            gross: string;
+                            taxBasisPoints: number;
+                        };
                     };
                 };
             };
@@ -201494,6 +201538,12 @@ export interface operations {
                             tax: string;
                             gross: string;
                             discount: string;
+                        };
+                        shipping?: {
+                            net: string;
+                            tax: string;
+                            gross: string;
+                            taxBasisPoints: number;
                         };
                     };
                 };
@@ -202384,6 +202434,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                         customerName: string;
                     };
@@ -202633,6 +202689,12 @@ export interface operations {
                                 tax: string;
                                 gross: string;
                                 discount: string;
+                            };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
                             };
                         };
                         customerName: string;
@@ -202982,6 +203044,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                         customerName: string;
                     };
@@ -203231,6 +203299,12 @@ export interface operations {
                                 tax: string;
                                 gross: string;
                                 discount: string;
+                            };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
                             };
                         };
                         customerName: string;
@@ -203699,6 +203773,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                         customerName: string;
                     };
@@ -203948,6 +204028,12 @@ export interface operations {
                                 tax: string;
                                 gross: string;
                                 discount: string;
+                            };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
                             };
                         };
                         customerName: string;
@@ -204361,6 +204447,12 @@ export interface operations {
                                 gross: string;
                                 discount: string;
                             };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
+                            };
                         };
                     };
                 };
@@ -204551,6 +204643,12 @@ export interface operations {
                                 tax: string;
                                 gross: string;
                                 discount: string;
+                            };
+                            shipping?: {
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                taxBasisPoints: number;
                             };
                         };
                     };

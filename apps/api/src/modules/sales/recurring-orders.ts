@@ -414,7 +414,7 @@ export async function previewRecurringOrderBackfill(
     assertProjectRunning(await projectCanRun(tx, s));
     await checkRecurringOrderDraftSource(tx, s, template.source);
   }
-  const { currency, lines } = template.source.snapshot;
+  const { currency, lines, shippingCharge } = template.source.snapshot;
   return salesRecurringPreview.parse({
     currency,
     lines: lines.map(
@@ -436,7 +436,7 @@ export async function previewRecurringOrderBackfill(
         taxBasisPoints,
       }),
     ),
-    totals: salesLineTotals({ currency, lines }).totals,
+    totals: salesLineTotals({ currency, lines, shippingCharge }).totals,
     templateId: id,
     templateVersion: row.version,
     period,
