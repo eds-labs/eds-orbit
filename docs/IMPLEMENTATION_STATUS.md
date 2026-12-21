@@ -210,6 +210,14 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.22 Offer, order and confirmation (local)
+
+Accepted offers expose the stored commercial snapshot before conversion. The
+existing writer creates a released order, which links back to the exact source
+revision. The Order Output action opens the exact current confirmation after
+issuance and preserves earlier archived documents in the revision history. See
+the [local verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.22.md).
+
 ## AP08-UX.21 Unified Sales workspaces (local)
 
 Sales list filters sit above the table in Offers, Orders, Delivery notes and

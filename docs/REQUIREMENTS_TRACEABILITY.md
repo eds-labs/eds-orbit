@@ -166,6 +166,16 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.22 Offer, order and confirmation (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-003 and SAL-014 | Exact accepted revision and commercial snapshot in the conversion review, existing one-order writer, scoped lost-response reconciliation and two-way source links. |
+| SAL-004 and SAL-017 | Explicit issuance for the current released revision, opening the resulting archive, version-aware history and unchanged prior PDF bytes. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Shared Quick and full record actions, list return context, Studio publications and native fallback, existing role, module and tenant guards. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.22.md).
+
 ## AP08-UX.21 Unified Sales workspaces (local)
 
 | Requirement | Implementation evidence |

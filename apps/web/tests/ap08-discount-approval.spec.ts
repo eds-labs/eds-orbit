@@ -98,7 +98,7 @@ async function seedDraft(page: Page, immediateSale = false) {
 }
 
 async function openOrder(page: Page, id: string) {
-  await page.goto(`${fixture().sales}/record?kind=order&id=${id}`);
+  await page.goto(`${fixture().sales}/record?kind=order&id=${id}&mode=review`);
   const record = page.getByTestId("sales-order-detail");
   await expect(record.getByRole("heading", { level: 2 }).first()).toBeVisible();
   return record;

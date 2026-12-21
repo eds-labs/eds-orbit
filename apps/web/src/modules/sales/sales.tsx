@@ -32,15 +32,6 @@ import { useShell } from "@/platform/shell/shell-context";
 import { useFinanceAccess } from "./access";
 import { SalesDirectFulfillment } from "./direct-fulfillment";
 import type { SetSnapshot } from "../../../../../packages/schemas/src/inventory-bundles";
-import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
-import {
-  salesDiscountApprovalPreviewView,
-  type SalesDiscountApproval,
-} from "../../../../../packages/schemas/src/sales-discount-approval";
-import {
-  DiscountApprovalControls,
-  DiscountApprovalStatus,
-} from "./discount-approval";
 import {
   OfferEditor,
   OfferRevisionPanel,
@@ -69,11 +60,6 @@ import { salesUnitError } from "./sales-position-totals";
 import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 import { offerRecordHref } from "./offer-links";
 import { OfferActions, OfferStatus } from "./offer-record";
-import {
-  OrderProcessSelection,
-  orderProcessChoices,
-  useSalesProcessProfiles,
-} from "./order-process-profile";
 import {
   DestinationFields,
   destinationFromForm,
@@ -324,85 +310,6 @@ export function SalesView() {
   );
 }
 
-function LegacyOfferConversion({
-  base,
-  offer,
-  choices,
-  explicitRequired,
-  onConvert,
-}: {
-  base: string;
-  offer: Pick<Offer, "id" | "revision">;
-  choices: ReturnType<typeof orderProcessChoices>;
-  explicitRequired: boolean;
-  onConvert: (kind?: SalesProcessKind) => Promise<void>;
-}) {
-  const { locale } = useWorkspace();
-  const [kind, setKind] = useState<SalesProcessKind | "">("");
-  const [reviewed, setReviewed] = useState<{
-    kind: typeof kind;
-    approval: SalesDiscountApproval | null;
-  }>();
-  const [converting, setConverting] = useState(false);
-  const approval = reviewed?.kind === kind ? reviewed.approval : null;
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
-  return (
-    <ActionForm
-      title="create-order"
-      fields={[]}
-      submit={L("Auftrag erstellen", "Create order")}
-      onSubmit={async () => {
-        if (explicitRequired && !kind)
-          throw new Error(
-            L(
-              "Wähle ein verfügbares Auftragsprofil für dieses Angebot.",
-              "Choose an available order profile for this offer.",
-            ),
-          );
-        setConverting(true);
-        try {
-          const review = salesDiscountApprovalPreviewView.parse(
-            await post<unknown>(`${base}/discount-approvals/preview`, {
-              kind: "offer_order",
-              id: offer.id,
-              version: offer.revision,
-              ...(kind && { processProfileKind: kind }),
-            }),
-          );
-          setReviewed({ kind, approval: review.approval });
-          if (!review.approval || review.approval.status === "approved")
-            await onConvert(kind || undefined);
-        } finally {
-          setConverting(false);
-        }
-      }}
-    >
-      {choices.length > 0 && (
-        <OrderProcessSelection
-          choices={choices}
-          value={kind}
-          automatic={!explicitRequired}
-          disabled={converting}
-          onChange={(value) => {
-            setKind(value);
-            setReviewed(undefined);
-          }}
-        />
-      )}
-      {approval && (
-        <>
-          <DiscountApprovalStatus approval={approval} locale={locale} />
-          <DiscountApprovalControls
-            approval={approval}
-            disabled={converting}
-            onRequested={(current) => setReviewed({ kind, approval: current })}
-          />
-        </>
-      )}
-    </ActionForm>
-  );
-}
-
 function SalesOperations() {
   const params = useSearchParams();
   const initialCustomerId = z.uuid().safeParse(params.get("customer")).data;
@@ -426,13 +333,6 @@ function SalesOperations() {
     L = (a: string, b: string) => (de ? a : b);
   const { write } = useFinanceAccess();
   const purchasing = shell.modules.find(({ id }) => id === "purchasing");
-  const processProfiles = useSalesProcessProfiles(write);
-  const processChoices = orderProcessChoices(
-    processProfiles.data?.profiles ?? [],
-    false,
-  );
-  const explicitProcessRequired =
-    processProfiles.data?.defaultKind === "direct_sale";
   const logistics = shell.modules.find(({ id }) => id === "logistics");
   // Navigation also hides modules by the current role. Project activation is
   // enough for a Sales handoff, even when the actor cannot open the worklists.
@@ -733,20 +633,21 @@ function SalesOperations() {
                 />
               )}{" "}
               {write &&
-                o.acceptedAt &&
+                current &&
+                status === "accepted" &&
                 !s.orders.some((x) => x.offerId === o.id) && (
-                  <LegacyOfferConversion
-                    key={`${o.id}:${o.revision}`}
+                  <OfferActions
+                    key={o.id}
                     base={base}
-                    offer={o}
-                    choices={processChoices}
-                    explicitRequired={explicitProcessRequired}
-                    onConvert={(processProfileKind) =>
-                      act(
-                        `/offers/${o.id}/order`,
-                        processProfileKind ? { processProfileKind } : undefined,
-                      )
-                    }
+                    offer={{
+                      id: o.id,
+                      revision: o.revision,
+                      status,
+                      orderId: null,
+                    }}
+                    changed={data.refresh}
+                    commands={["order"]}
+                    conversion={{ stayOnList: true }}
                   />
                 )}
             </article>

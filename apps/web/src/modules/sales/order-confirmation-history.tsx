@@ -36,7 +36,7 @@ import {
   studioTableFilterValues,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 
 type Row = SalesOrderConfirmationList["items"][number];
 type ColumnId = (typeof salesOrderConfirmationColumns)[number];
@@ -44,16 +44,30 @@ const isColumn = (id: string): id is ColumnId =>
   salesOrderConfirmationColumns.some((column) => column === id);
 const standard = salesOrderConfirmationTable.standardLayout;
 
-export function orderConfirmationHref(recordPath: string, id: string) {
-  return `${recordPath}?${new URLSearchParams({ kind: "confirmation", id })}`;
+export function orderConfirmationHref(
+  recordPath: string,
+  id: string,
+  ordersContext?: Pick<URLSearchParams, "get">,
+) {
+  const params = new URLSearchParams({ kind: "confirmation", id });
+  if (ordersContext?.get(salesOrdersResume) === "1") {
+    params.set(salesOrdersResume, "1");
+    const visit = ordersContext.get(salesOrdersVisit);
+    if (visit) params.set(salesOrdersVisit, visit);
+  }
+  return `${recordPath}?${params}`;
 }
 
 export function OrderConfirmationHistory({
   orderId,
   returnTo,
+  currentRevision,
+  confirmationHref,
 }: {
   orderId: string;
   returnTo: string;
+  currentRevision?: number;
+  confirmationHref: (id: string) => string;
 }) {
   const { project, locale } = useWorkspace();
   const { features } = useShell();
@@ -77,6 +91,8 @@ export function OrderConfirmationHistory({
       key={`${orderId}:${studio.resetQueryKey}`}
       orderId={orderId}
       returnTo={returnTo}
+      currentRevision={currentRevision}
+      confirmationHref={confirmationHref}
       model={studio.definition ? studio : undefined}
       layout={studio.layout ?? standard}
     />
@@ -86,16 +102,19 @@ export function OrderConfirmationHistory({
 function ConfirmationTable({
   orderId,
   returnTo,
+  currentRevision,
+  confirmationHref,
   model,
   layout,
 }: {
   orderId: string;
   returnTo: string;
+  currentRevision?: number;
+  confirmationHref: (id: string) => string;
   model?: StudioTableModel;
   layout: StudioTableLayout;
 }) {
   const { project, locale } = useWorkspace();
-  const { hrefOf } = useShell();
   const router = useRouter();
   const de = locale === "de";
   const label = de ? "Auftragsbestätigungen" : "Order confirmations";
@@ -154,7 +173,18 @@ function ConfirmationTable({
     ),
   };
   const values = {
-    number: (row: Row) => row.number,
+    number: (row: Row) => (
+      <>
+        {row.number}
+        {currentRevision !== undefined && (
+          <span className="block text-xs text-muted-foreground">
+            {row.orderRevision === currentRevision
+              ? de ? "Aktuelle Revision" : "Current revision"
+              : de ? "Historische Revision" : "Historical revision"}
+          </span>
+        )}
+      </>
+    ),
     orderRevision: (row: Row) => row.orderRevision,
     issuedAt: (row: Row) => {
       const format = options.get("issuedAt")?.format;
@@ -264,9 +294,7 @@ function ConfirmationTable({
           rowId={(row) => row.id}
           rowLabel={(row) => row.number}
           selectedId={null}
-          onSelect={(row) =>
-            router.push(orderConfirmationHref(hrefOf("sales-record"), row.id))
-          }
+          onSelect={(row) => router.push(confirmationHref(row.id))}
           loading={!pageData}
           empty={
             pageData ? (

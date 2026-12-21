@@ -88,7 +88,7 @@ import {
 } from "../../../../../packages/studio/src/sales-order-record";
 import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
 import { useFinanceAccess } from "./access";
-import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import { financePath, orderDraftHref, salesOrdersResume, salesOrdersVisit } from "./api";
 import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
@@ -116,7 +116,8 @@ import {
   OrderDocumentFlowProvider,
 } from "./order-document-flow";
 import { ImmediateSaleAction } from "./immediate-sale-action";
-import { OrderConfirmationHistory } from "./order-confirmation-history";
+import { OrderConfirmationHistory, orderConfirmationHref } from "./order-confirmation-history";
+import { offerRecordHref } from "./offer-links";
 import { OrderRevisionActions } from "./order-revision-actions";
 import {
   orderPaymentMethodLabel,
@@ -247,6 +248,7 @@ type OrderRecordProps = {
   returnTo?: string;
   onUpdated?: () => void;
   onEditQuick?: () => void;
+  beforeOpenConfirmation?: () => string;
   openFull?: ReactNode;
   renderDraft?: (record: SalesRecord) => ReactNode;
   showRead?: boolean;
@@ -397,6 +399,7 @@ function OrderLayout({
   financeRead,
   onUpdated,
   onEditQuick,
+  beforeOpenConfirmation,
   openFull,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
@@ -664,9 +667,21 @@ function OrderLayout({
       : release
         ? L("Freigegeben", "Released")
         : L("Nicht freigegeben", "Not released");
+  const confirmationHref = (id: string, navigation = false) => {
+    const visit = navigation ? beforeOpenConfirmation?.() : undefined;
+    const context = visit
+      ? new URLSearchParams({ [salesOrdersResume]: "1", [salesOrdersVisit]: visit })
+      : params;
+    return orderConfirmationHref(hrefOf("sales-record"), id, context);
+  };
   const history = release && !noChargeReplacement && (
     <div ref={confirmationHistoryRegion} tabIndex={-1} className="min-w-0">
-      <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+      <OrderConfirmationHistory
+        orderId={record.id}
+        returnTo={recordReturnTo}
+        currentRevision={release.revision}
+        confirmationHref={(id) => confirmationHref(id, true)}
+      />
     </div>
   );
   const navigation = useStudioNavigation({
@@ -1109,6 +1124,7 @@ function OrderLayout({
       <OrderConfirmationActions
         key={record.id}
         record={record}
+        confirmationHref={confirmationHref}
         canWrite={write}
         onChange={onUpdated ?? (() => undefined)}
       />
@@ -1499,6 +1515,19 @@ function OrderLayout({
             id: "followup",
             content: (
               <>
+                {record.source?.kind === "offer" && (
+                  <Button asChild size="sm" variant="outline">
+                    <AppLink
+                      href={offerRecordHref(hrefOf("sales-record"), {
+                        id: record.source.id,
+                        mode: "open",
+                        resume: true,
+                      })}
+                    >
+                      {L("Quellangebot öffnen", "Open source offer")} · {record.source.reference}
+                    </AppLink>
+                  </Button>
+                )}
                 {secondary("direct")}
                 {secondary("delivery")}
                 {actions.followup}

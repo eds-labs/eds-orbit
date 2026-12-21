@@ -1,5 +1,7 @@
 import { chooseSalesCustomer } from "./ap08-search-helpers";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales-order-confirmation";
+import { body, mutate } from "./ap08-invoice-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import {
   salesOfferDraftStandardLayout,
@@ -14,6 +16,7 @@ import { expect, test, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
 const mode = process.env.E2E_AP08_MODE;
+const before = process.env.E2E_AP08_UX22_PHASE === "before";
 test.skip(!mode || !existsSync(SEED), "needs the isolated AP08 Sales fixture");
 
 function fixture() {
@@ -24,7 +27,7 @@ function fixture() {
   } = JSON.parse(readFileSync(SEED, "utf8")) as {
     positionProjectId: string;
     projectId: string;
-    positions: { customerId: string };
+    positions: { customerId: string; issuerId: string };
   };
   return {
     offers: `/p/${id}/sales/offers`,
@@ -75,9 +78,9 @@ async function action(
 
 test("revises an offer from Quick and full, accepts only the current release and converts once", async ({
   page,
-}) => {
-  test.setTimeout(120_000);
-  const { offers, detail, api, other, customerId } = fixture();
+}, testInfo) => {
+  test.setTimeout(180_000);
+  const { offers, detail, api, other, customerId, issuerId } = fixture();
   const base = `${api}/finance/sales/offers`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -103,13 +106,16 @@ test("revises an offer from Quick and full, accepts only the current release and
     exact: true,
   });
   if (!(await delivery.isVisible())) {
-    await draft.getByRole("button", { name: "More conditions", exact: true }).click();
+    await draft
+      .getByRole("button", { name: "More conditions", exact: true })
+      .click();
   }
   await delivery.selectOption("custom");
   await draft
     .getByLabel("Delivery terms text", { exact: true })
     .fill("Agreed local handover");
-  await draft.getByRole("region", { name: "More conditions", exact: true })
+  await draft
+    .getByRole("region", { name: "More conditions", exact: true })
     .getByRole("button", { name: "Close", exact: true })
     .click();
   await draft
@@ -259,15 +265,52 @@ test("revises an offer from Quick and full, accepts only the current release and
     "Record acceptance",
     `${base}/${second.id}/accept`,
   );
-  const rawOrder = (await action(
-    page,
-    full(page),
-    "Create order",
-    `${base}/${second.id}/order`,
-  )) as { id: string; offerId: string };
-  await expect(
-    full(page).getByRole("link", { name: "Open order", exact: true }),
-  ).toBeVisible();
+  const sales = `${api}/finance/sales`;
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (
+      path.startsWith(sales) &&
+      request.method() !== "GET" &&
+      !path.endsWith("/preview")
+    )
+      writes.push(path);
+  });
+  const createOrder = full(page).getByRole("button", {
+    name: "Create order",
+    exact: true,
+  });
+  await createOrder.click();
+  const review = page.getByRole("dialog", {
+    name: "Create order",
+    exact: true,
+  });
+  if (!before) {
+    await expect(
+      review.getByTestId("sales-offer-conversion-review"),
+    ).toContainText("Synthetic shared revision");
+    await expect(review).toContainText(saved.externalKey);
+    await expect(review).toContainText("Agreed local handover");
+    await expect(review).toContainText("120.00");
+    await expect(review).toContainText("EUR");
+    await expect(review).toContainText(recipient);
+    expect(writes).toEqual([]);
+  }
+  await review.screenshot({
+    path: testInfo.outputPath("offer-conversion-review.png"),
+  });
+  if (before) return;
+  const orderPath = `${base}/${second.id}/order`;
+  const created = postResponse(page, orderPath);
+  await review.getByRole("button", { name: "Confirm", exact: true }).click();
+  const rawOrder = await body<{
+    id: string;
+    offerId: string;
+    version: number;
+    status: string;
+  }>(await created);
+  expect(rawOrder).toMatchObject({ offerId: second.id, status: "open" });
+  await expect(page).toHaveURL(new RegExp(`kind=order.*id=${rawOrder.id}`));
   const replay = await page.request.post(`${base}/${second.id}/order`, {
     headers: origin(page),
     data: {},
@@ -294,24 +337,254 @@ test("revises an offer from Quick and full, accepts only the current release and
       await page.request.get(`${other}/finance/sales/offers/${second.id}`)
     ).status(),
   ).toBe(404);
-  await full(page)
-    .getByRole("link", { name: "Open order", exact: true })
+  const orderRecord = page.getByTestId("sales-order-detail");
+  await expect(orderRecord).toBeVisible();
+  await expect(
+    orderRecord.getByRole("button", { name: "Release order", exact: true }),
+  ).toHaveCount(0);
+  await orderRecord
+    .getByRole("button", { name: "Follow-up documents", exact: true })
     .click();
-  await expect(page.getByTestId("sales-order-detail")).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Layout sections", exact: true })
-    .getByRole("button", { name: "Document flow", exact: true })
-    .click();
-  const offerSource = page
-    .getByTestId("sales-order-document-flow")
-    .getByRole("link", { name: /^Open document · Offer /u });
-  await expect(offerSource).toHaveAttribute(
-    "href",
-    `${detail}&id=${second.id}`,
-  );
-  await offerSource.press("Enter");
+  const source = orderRecord.getByRole("link", { name: /^Open source offer/ });
+  await expect(source).toBeVisible();
+  await source.press("Enter");
   await expect(full(page)).toBeVisible();
   expect(new URL(page.url()).searchParams.get("id")).toBe(second.id);
+  const linked = full(page).getByRole("link", { name: /^Open order\b/ });
+  await expect(linked).toBeVisible();
+  await expect(
+    full(page).getByRole("button", { name: "Create order", exact: true }),
+  ).toHaveCount(0);
+  await linked.click();
+  await expect(orderRecord).toBeVisible();
+
+  const orderEndpoint = `${sales}/orders/${rawOrder.id}`;
+  async function issue() {
+    await orderRecord
+      .getByRole("button", { name: "Output", exact: true })
+      .click();
+    await orderRecord
+      .getByRole("button", { name: "Issue order confirmation", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Issue order confirmation",
+      exact: true,
+    });
+    await dialog
+      .getByRole("combobox", { name: "Released issuer", exact: true })
+      .selectOption(issuerId);
+    const issued = postResponse(page, `${orderEndpoint}/confirmations`);
+    await dialog
+      .getByRole("button", { name: "Issue confirmation", exact: true })
+      .click();
+    const archive = await body<SalesOrderConfirmation>(await issued);
+    await expect(page).toHaveURL(
+      new RegExp(`kind=confirmation.*id=${archive.id}`),
+    );
+    await expect(
+      page.getByRole("link", { name: "Confirmation PDF", exact: true }),
+    ).toBeVisible();
+    return archive;
+  }
+
+  const firstConfirmation = await issue();
+  expect(firstConfirmation.snapshot).toMatchObject({
+    orderId: rawOrder.id,
+    orderRevision: 1,
+    deliveryTerms: "Agreed local handover",
+    recipient: { name: recipient, country: "DE" },
+    lines: [
+      {
+        description: "Synthetic shared revision",
+        quantity: "1.5",
+        unitCode: "hour",
+        unitNet: "120.00",
+      },
+    ],
+    totals: { net: "180.00", tax: "34.20", gross: "214.20" },
+  });
+  const pdfPath = `${sales}/order-confirmations/${firstConfirmation.id}/pdf`;
+  const firstPdf = await page.request.get(pdfPath);
+  expect(firstPdf.ok()).toBe(true);
+  const bytes = await firstPdf.body();
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+    firstConfirmation.sha256,
+  );
+
+  await page.getByRole("link", { name: "Back to order", exact: true }).click();
+  await orderRecord
+    .getByRole("button", { name: "Output", exact: true })
+    .click();
+  await expect(
+    orderRecord.getByRole("button", {
+      name: "Issue order confirmation",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await orderRecord
+    .getByRole("link", { name: "Open order confirmation", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`id=${firstConfirmation.id}`));
+
+  const { version } = await body<{ version: number }>(
+    await page.request.get(orderEndpoint),
+  );
+  const amendment = {
+    kind: "amendment",
+    expectedVersion: version,
+    reason: "Synthetic revised delivery agreement",
+    lines: [],
+    deliveryTerms: "Revised local handover",
+  };
+  const { approvalHash } = await body<{ approvalHash: string }>(
+    await mutate(page, `${orderEndpoint}/revisions/preview`, amendment),
+  );
+  expect(
+    await body(
+      await mutate(page, `${orderEndpoint}/revisions`, {
+        ...amendment,
+        approvalHash,
+        externalKey: randomUUID(),
+        confirmed: true,
+      }),
+    ),
+  ).toMatchObject({ revision: 2 });
+
+  await page.getByRole("link", { name: "Back to order", exact: true }).click();
+  const updated = await issue();
+  expect(updated.id).not.toBe(firstConfirmation.id);
+  expect(updated.number).not.toBe(firstConfirmation.number);
+  expect(updated.snapshot).toMatchObject({
+    orderRevision: 2,
+    deliveryTerms: "Revised local handover",
+  });
+  expect(await (await page.request.get(pdfPath)).body()).toEqual(bytes);
+  expect(writes).toEqual([
+    orderPath,
+    `${orderEndpoint}/confirmations`,
+    `${orderEndpoint}/confirmations`,
+  ]);
+  await page.screenshot({
+    path: testInfo.outputPath("current-order-confirmation.png"),
+  });
+  await page.getByRole("link", { name: "Back to order", exact: true }).click();
+  await orderRecord
+    .getByRole("button", { name: "Output", exact: true })
+    .click();
+  await orderRecord
+    .getByRole("button", { name: "View confirmation history", exact: true })
+    .click();
+  const history = page.getByTestId("sales-order-confirmations");
+  await expect(
+    history.getByRole("row").filter({ hasText: updated.number }),
+  ).toContainText("Current revision");
+  await expect(
+    history.getByRole("row").filter({ hasText: firstConfirmation.number }),
+  ).toContainText("Historical revision");
+});
+
+test("reconciles an accepted offer when the conversion response is lost", async ({
+  page,
+}, testInfo) => {
+  test.skip(before);
+  const { offers, api, customerId } = fixture();
+  const base = `${api}/finance/sales/offers`;
+  await signIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(offers);
+  const offer = await body<OfferIdentity>(
+    await mutate(page, base, {
+      lifecycle: "draft",
+      customerId,
+      externalKey: `AP08-UX22-LOST-${randomUUID().slice(0, 7)}`,
+      revision: 1,
+      snapshot: {
+        businessType: "B2B",
+        currency: "EUR",
+        contentLanguage: "en",
+        recipient: {
+          name: "Synthetic dispatch review customer",
+          address: "9 Offer Road, Berlin",
+          country: "DE",
+        },
+        lines: [
+          {
+            description: "Synthetic local work",
+            unit: "hour",
+            quantity: 1,
+            unitNet: "20.00",
+            taxBasisPoints: 1900,
+          },
+        ],
+      },
+    }),
+  );
+  for (const transition of ["release", "accept"]) {
+    await body(
+      await mutate(page, `${base}/${offer.id}/${transition}`, {
+        confirmed: true,
+      }),
+    );
+  }
+  await page.goto(`${offers}?quickOffer=${offer.id}`);
+  const orderPath = `${base}/${offer.id}/order`;
+  let committedOrderId: string | undefined;
+  let submissions = 0;
+  await page.route(
+    (url) => url.pathname === orderPath,
+    async (route) => {
+      submissions++;
+      const committed = await route.fetch();
+      expect(committed.status(), await committed.text()).toBe(200);
+      committedOrderId = (await committed.json()).id;
+      await route.abort("failed");
+    },
+  );
+  await quick(page)
+    .getByRole("button", { name: "Create order", exact: true })
+    .click();
+  const review = page.getByRole("dialog", {
+    name: "Create order",
+    exact: true,
+  });
+  await expect(
+    review.getByTestId("sales-offer-conversion-review"),
+  ).toContainText("Synthetic local work");
+  await expect(
+    review.getByText("Document language", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await review.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await review.screenshot({
+    path: testInfo.outputPath("offer-conversion-mobile.png"),
+  });
+  await review.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect.poll(() => committedOrderId).toBeTruthy();
+  await expect(page).toHaveURL(
+    new RegExp(`kind=order.*id=${committedOrderId}`),
+  );
+  expect(submissions).toBe(1);
+  expect(
+    await body(await page.request.get(`${base}/${offer.id}`)),
+  ).toMatchObject({
+    orderId: committedOrderId,
+  });
+  const result = await body(
+    await page.request.get(
+      `${api}/finance/sales/orders?q=${encodeURIComponent(offer.externalKey)}`,
+    ),
+  );
+  expect(result).toMatchObject({ total: 1, items: [{ id: committedOrderId }] });
+
+  const order = page.getByTestId("sales-order-detail");
+  await order
+    .getByRole("button", { name: "Follow-up documents", exact: true })
+    .click();
+  await order.getByRole("link", { name: /^Open source offer/ }).click();
+  await expect(full(page)).toBeVisible();
+  await page.getByRole("link", { name: "Back to offers", exact: true }).click();
+  await expect(page.getByTestId("sales-offers-table")).toBeVisible();
 });
 
 test("applies and restores a Quick publication with native lifecycle controls at each width", async ({

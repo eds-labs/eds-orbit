@@ -1467,6 +1467,7 @@ function OrderWorklist({
               pickLists={pickLists}
               returnTo={orderHref}
               onUpdated={resource.refresh}
+              beforeOpenConfirmation={() => rememberOpen(active.id)}
               onEditQuick={
                 write && !pickLists
                   ? () => {

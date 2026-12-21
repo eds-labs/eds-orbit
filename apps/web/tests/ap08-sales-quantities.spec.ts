@@ -1,3 +1,4 @@
+import { revealDraftBillingAddress, revealDraftPositions } from "./ap08-order-workspace-helpers";
 import {
   chooseSalesCustomer,
   chooseSalesStockPosition,
@@ -62,6 +63,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
     draft.getByRole("combobox", { name: "Customer", exact: true }),
     customerId,
   );
+  await revealDraftBillingAddress(draft);
   for (const [label, value] of [
     ["Street", "Exact Lane"],
     ["Postal code", "10115"],
@@ -70,10 +72,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
   ]) {
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
-  await page
-    .getByRole("navigation", { name: "Layout sections" })
-    .getByRole("button", { name: "Line items", exact: true })
-    .click();
+  await revealDraftPositions(page);
   await chooseSalesStockPosition(positionLine(draft), cartonItemId);
   await draft
     .getByRole("combobox", { name: "Sales unit", exact: true })
@@ -122,6 +121,7 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
     },
   );
   expect(foreign.status()).toBe(404);
+  await page.goto(`${root}/record?kind=order&id=${saved.id}&mode=review&resumeOrders=1`);
   const row = page.getByRole("row").filter({
     has: page.getByRole("cell", { name: "1.5 carton", exact: true }),
   });
@@ -215,6 +215,10 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
   const takingOrder = postTo(page, `${base}/offers/${quoted.id}/order`);
   await offerCard
     .getByRole("button", { name: "Create order", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Create order", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
     .click();
   const order = await body<{ id: string; lines: [{ id: string }] }>(
     await takingOrder,

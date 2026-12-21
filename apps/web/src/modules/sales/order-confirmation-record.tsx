@@ -25,7 +25,7 @@ import {
   salesOrderConfirmationStandardLayout,
   salesOrderConfirmationStudioView,
 } from "../../../../../packages/studio/src/sales-order-confirmation";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 import { useFinanceAccess } from "./access";
 import {
   SalesDocumentDispatchStatus,
@@ -102,7 +102,8 @@ function ConfirmationLayout({
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("confirmation", document.id);
   const pathname = usePathname();
-  const params = useSearchParams().toString();
+  const search = useSearchParams();
+  const params = search.toString();
   const heading = useRef<HTMLHeadingElement>(null);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const view = salesOrderConfirmationStudioView;
@@ -119,11 +120,17 @@ function ConfirmationLayout({
   }, [document.id]);
 
   const { snapshot } = document;
-  const orderHref = `${hrefOf("sales-record")}?${new URLSearchParams({
+  const orderParams = new URLSearchParams({
     kind: "order",
     id: snapshot.orderId,
     studioSection: "documents",
-  })}`;
+  });
+  const visit = search.get(salesOrdersVisit);
+  if (search.get(salesOrdersResume) === "1") {
+    orderParams.set(salesOrdersResume, "1");
+    if (visit) orderParams.set(salesOrdersVisit, visit);
+  }
+  const orderHref = `${hrefOf("sales-record")}?${orderParams}`;
   const values = {
     [salesOrderConfirmationFields.number]: snapshot.number,
     [salesOrderConfirmationFields.orderReference]: (

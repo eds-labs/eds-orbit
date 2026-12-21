@@ -243,10 +243,8 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     totals: { net: "150.00", tax: "28.50", gross: "178.50" },
   });
   await expect(issue).toBeHidden();
-  await page
-    .getByTestId("sales-orders-table")
-    .getByRole("link", { name: released.externalKey, exact: true })
-    .click();
+  await expect(page).toHaveURL(new RegExp(`kind=confirmation.*id=${archived.id}`));
+  await confirmationRecord(page).getByRole("link", { name: "Back to order", exact: true }).click();
   await rootOrder.getByRole("button", { name: "Output", exact: true }).press("Enter");
   await rootOrder.getByRole("button", { name: "View confirmation history", exact: true }).click();
   await expect(
