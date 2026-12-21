@@ -1,3 +1,4 @@
+import { salesShippingMethodOptions } from "./delivery-details.ts";
 import { previewDocumentTax } from "./document-tax.ts";
 import { salesTaxPreviewInput, salesTaxPreviewView } from "../../../../../packages/schemas/src/sales-tax.ts";
 import { offerPricePreviewInput, previewOfferPrices } from "./offer-prices.ts";
@@ -348,6 +349,10 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     return schema;
   };
   const b = "/api/projects/:projectId/finance";
+  app.get(b + "/sales/shipping-method-options", (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, salesShippingMethodOptions);
+  });
   const id = (p: { id?: string }) => z.uuid().parse(p.id);
   app.get(
     b + "/sales",
@@ -666,8 +671,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     validatorCompiler: () => (value) => ({ value }),
   }, (req) =>
     inFinance(auth, req, FINANCE_WRITE, (tx, s, p) => {
-      const { processProfileKind } = salesOfferProcessOrderInput.parse(req.body ?? {});
-      return sales.createOrder(tx, s, id(p), processProfileKind);
+      const { processProfileKind, customerReferences } = salesOfferProcessOrderInput.parse(req.body ?? {});
+      return sales.createOrder(tx, s, id(p), processProfileKind, customerReferences);
     }),
   );
   const { $schema: _lineCatalogView, ...lineCatalogView } = z.toJSONSchema(

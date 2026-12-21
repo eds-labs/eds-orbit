@@ -82,6 +82,10 @@ checks](orbit-erp-ap08-ux/evidence/AP08-UX.01.md) cover this change.
 
 The ERP shell exposes one tree with the dashboard, personal favorites and
 authorized areas. The header's Orbit switcher opens the project navigation.
+Above 900 px, drag the sidebar boundary or focus it and use the arrow keys to
+change its width from 200 to 420 px. Home and End select the minimum and maximum
+width. Orbit remembers the width per signed-in account on the current browser
+across ERP pages and projects.
 At 900 px and below, the ERP menu opens the tree in a focus-managed drawer
 over the list. The order list keeps its position and width when that drawer
 opens. The same disclosure gives keyboard access to the authorized routes,
@@ -118,7 +122,7 @@ available destinations. E-commerce currently provides no installed web views.
 
 | Area | Available entries and retained workflows |
 | --- | --- |
-| Articles & categories | Article management, Categories, Manufacturers & brands with both child views, and Article prices. Article prices opens the existing Sales pricing workspace in its article view. |
+| Articles & categories | Article management, Categories and Article prices. Article prices opens the existing Sales pricing workspace in its article view. |
 | Procurement & suppliers | Suppliers, Purchase orders with all four existing status presets, Purchase price lists, Dropshipping, Incoming invoices. |
 | Inventory | Stock overview. Stock bookings and history stay in the article's stock view. Receipts and supplier returns stay in purchase order details. |
 | Customers | Customer management, Customer groups, Customer conditions, All business partners, Contacts & documents. Customer groups reuse the existing Sales group editor. Customer conditions retain their owner-level Sales permission. The two CRM links also keep the directory and documents reachable in CRM-only projects. |
@@ -126,7 +130,7 @@ available destinations. E-commerce currently provides no installed web views.
 | Payments | Existing Invoices & payments workspace. |
 | Shipping | Shipments and Supplier dispatch. |
 | Returns | Customer returns. |
-| Administration | General settings, Currencies, Units of measure, Item groups, Tags, Attributes, Variant groups, Discount groups and Payment terms. General settings, currencies and payment terms use their existing Settings Center sections. The Inventory unit editor is shared with the article workspace. Discount groups opens the existing Sales pricing drafts view. |
+| Administration | General settings, Currencies, Tax rates, Units of measure, Item groups, Tags, Attributes, Variant groups, Discount groups, Payment terms, Manufacturers & brands, and Shipping settings. Shipping settings contains methods and classes, zones and tariff rules, carriers, carrier accounts, and packaging. General settings, currencies and payment terms use their existing Settings Center sections. The Inventory unit editor is shared with the article workspace. Discount groups opens the existing Sales pricing drafts view. |
 
 The sidebar no longer groups links under Business partners. Role workspaces
 continue to link to the same partner record and its existing contacts, documents

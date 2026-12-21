@@ -450,6 +450,7 @@ function OrderDraftLine({
         value: `article:${article.articleId}`,
         articleId: article.articleId,
         label: `${article.sku} · ${article.name}`,
+        sku: article.sku,
         name: article.name,
         unit: article.unit,
       });
@@ -534,9 +535,7 @@ function OrderDraftLine({
             <SalesArticlePicker
               base={base}
               choice={choice}
-              currentLabel={
-                line.source ? (line.articleName ?? line.description) : undefined
-              }
+              numberOnly
               onSelect={(selected) => {
                 selectArticle(selected);
                 focusSalesPositionQuantity(articleInput.current, line.id);

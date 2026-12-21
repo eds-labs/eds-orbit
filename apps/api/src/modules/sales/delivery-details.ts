@@ -5,6 +5,7 @@ import type {
   SalesDeliveryDetails,
   SalesDeliverySelection,
 } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
+import { salesShippingMethod } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { DomainError } from "../../shared.ts";
 
 const textFields = { deliveryTerms: true, dispatchInstructions: true } as const;
@@ -36,11 +37,40 @@ export function configuredDeliveryDefaults(
   }
 }
 
-export function offerDeliveryDetails(tx: DbTx, scope: Scope, offerId: string) {
-  return tx.salesOfferDeliveryDetails.findFirst({
-    where: { ...scoped(scope), offerId },
-    select: textFields,
+export function salesShippingMethodOptions(tx: DbTx, scope: Scope) {
+  return tx.logisticsShippingMethod.findMany({
+    where: { ...scoped(scope), active: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
   });
+}
+
+export async function resolveSalesShippingMethod(
+  tx: DbTx,
+  scope: Scope,
+  requested: string | null | undefined,
+  inherited?: SalesDeliveryDetails["shippingMethod"],
+) {
+  if (requested === undefined || requested === inherited?.id)
+    return inherited;
+  if (requested === null) return null;
+  const method = await tx.logisticsShippingMethod.findFirst({
+    where: { ...scoped(scope), active: true, id: requested },
+    select: { id: true, name: true },
+  });
+  if (!method) throw new DomainError("SHIPPING_METHOD_UNAVAILABLE", 409);
+  return method;
+}
+
+export async function offerDeliveryDetails(tx: DbTx, scope: Scope, offerId: string) {
+  const row = await tx.salesOfferDeliveryDetails.findFirst({
+    where: { ...scoped(scope), offerId },
+    select: { ...textFields, shippingMethod: true },
+  });
+  if (!row) return null;
+  const { shippingMethod: stored, ...text } = row;
+  const shippingMethod = salesShippingMethod.nullable().parse(stored);
+  return { ...text, ...(shippingMethod && { shippingMethod }) };
 }
 
 export async function pinOfferDeliveryDetails(
@@ -64,15 +94,18 @@ export async function pinOfferDeliveryDetails(
   const inherited = previousOfferId
     ? await offerDeliveryDetails(tx, scope, previousOfferId)
     : defaults;
-  const choose = (key: keyof SalesDeliveryDetails) =>
+  const choose = (key: keyof typeof textFields) =>
     requested?.[key] === undefined
       ? (inherited?.[key] ?? null)
       : requested[key];
   const deliveryTerms = choose("deliveryTerms");
   const dispatchInstructions = choose("dispatchInstructions");
-  if (deliveryTerms !== null || dispatchInstructions !== null) {
+  const shippingMethod = await resolveSalesShippingMethod(
+    tx, scope, requested?.shippingMethodId, inherited?.shippingMethod,
+  );
+  if (deliveryTerms !== null || dispatchInstructions !== null || shippingMethod) {
     await tx.salesOfferDeliveryDetails.create({
-      data: { ...scoped(scope), offerId, deliveryTerms, dispatchInstructions },
+      data: { ...scoped(scope), offerId, deliveryTerms, dispatchInstructions, ...(shippingMethod && { shippingMethod }) },
     });
   }
 }

@@ -38,7 +38,7 @@ test("creates a shipping class and records native article measures and packaging
   await page.setViewportSize({ width: 390, height: 844 });
   const { projectId, projectsApi, base, id, mutate, openProfile } = await fixture(page);
   const classPath = `${projectsApi}/finance/shipping/classes`;
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
+  await page.goto(`/p/${projectId}/logistics?view=methods`);
   await page.getByText("Shipping classes", { exact: true }).click();
   await page.getByRole("button", { name: "Create shipping class" }).click();
   const classCode = "AP04-08A-" + id;
@@ -106,7 +106,7 @@ test("creates a shipping class and records native article measures and packaging
     unitOptions: expect.arrayContaining([{ unitCode: "carton", baseQuantity: 6, gtins: [ean] }]),
   });
 
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
+  await page.goto(`/p/${projectId}/logistics?view=methods`);
   await page.getByText("Shipping classes", { exact: true }).click();
   await page.getByRole("button", { name: `Edit ${className}` }).click();
   await expect(page.getByRole("textbox", { name: "Code", exact: true })).toHaveCount(0);

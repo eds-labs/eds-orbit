@@ -1,3 +1,10 @@
+## ERP Sales workflow follow-ups (local)
+
+The ERP sidebar supports a browser-local width preference per account. Sales
+editors derive VAT from the shipment and customer context, and document flows
+carry shipping methods, customer references and article numbers. See the
+[behavior and migration notes](erp/requirements/2026-12-21-sales-workflow-followups.md).
+
 ## ERP CSV import and export (local)
 
 The ERP dashboard provides scoped CSV data transfer for master data, article

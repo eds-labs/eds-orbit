@@ -721,8 +721,13 @@ function DeliveryPositions({
                     </td>
                   )}
                   <td className="[overflow-wrap:anywhere]">
+                    {line.articleNumber && (
+                      <small className="block">
+                        {L("Art.-Nr.", "Item no.")} {line.articleNumber}
+                      </small>
+                    )}
                     {line.articleName && <strong>{line.articleName} </strong>}
-                    {line.description !== line.articleName && line.description}
+                    {line.description.trim() !== line.articleName?.trim() && line.description}
                     <SalesQuantityBasis
                       snapshot={line.unitSnapshot}
                       locale={locale}

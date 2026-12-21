@@ -1,11 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useResource } from "@/lib/api";
+import { financePath } from "./api";
 import { Textarea } from "@/components/ui/primitives";
 import {
   SALES_DELIVERY_TEXT_LIMIT,
   type SalesDeliveryDetails,
   type SalesDeliverySelection,
+  type SalesShippingMethod,
 } from "../../../../../packages/schemas/src/sales-delivery-details";
 import type { Localize } from "./offer-suggestions";
 
@@ -18,6 +21,46 @@ export const deliveryFields = [
   ],
 ] as const;
 
+export function ShippingMethodChoice({
+  projectId, method, value, defaultId, disabled, onChange, L,
+}: {
+  projectId: string;
+  method?: SalesShippingMethod | null;
+  value?: string;
+  defaultId?: string | null;
+  disabled?: boolean;
+  onChange?: (id: string) => void;
+  L: Localize;
+}) {
+  const options = useResource<SalesShippingMethod[]>(
+    financePath(projectId) + "/sales/shipping-method-options",
+  );
+  return (
+    <label>
+      {L("Versandart", "Shipping method")}
+      <select
+        className="input"
+        name="shippingMethodId"
+        disabled={disabled}
+        value={value}
+        defaultValue={value === undefined ? (defaultId === undefined ? method?.id ?? "" : defaultId ?? "") : undefined}
+        onChange={onChange ? (event) => onChange(event.currentTarget.value) : undefined}
+      >
+        <option value="">{L("Keine Versandart", "No shipping method")}</option>
+        {method && !options.data?.some(({ id }) => id === method.id) && (
+          <option value={method.id}>{method.name}</option>
+        )}
+        {options.data?.map(({ id, name }) => (
+          <option value={id} key={id}>{name}</option>
+        ))}
+      </select>
+      {options.error && (
+        <span role="status">{L("Versandarten konnten nicht geladen werden.", "Shipping methods could not be loaded.")}</span>
+      )}
+    </label>
+  );
+}
+
 export function DeliveryDetailsReadout({
   details,
   L,
@@ -25,9 +68,10 @@ export function DeliveryDetailsReadout({
   details?: SalesDeliveryDetails | null;
   L: Localize;
 }) {
-  if (!details || !deliveryFields.some(([key]) => details[key])) return null;
+  if (!details || (!details.shippingMethod && !deliveryFields.some(([key]) => details[key]))) return null;
   return (
     <dl className="record-detail grid min-w-0 gap-2">
+      {details.shippingMethod && <div><dt>{L("Versandart", "Shipping method")}</dt><dd>{details.shippingMethod.name}</dd></div>}
       {deliveryFields.map(([key, de, en]) =>
         details[key] ? (
           <div className="min-w-0" key={key}>
@@ -56,7 +100,7 @@ export function DeliverySelectionField({
   value,
   onChange,
 }: {
-  name: keyof SalesDeliveryDetails;
+  name: (typeof deliveryFields)[number][0];
   label: string;
   inherited: string | null | undefined;
   previous: boolean;
@@ -125,7 +169,8 @@ export function DeliverySelectionField({
 export function deliverySelectionFromForm(
   form: FormData,
 ): SalesDeliverySelection {
-  const selection: SalesDeliverySelection = {};
+  const method = form.get("shippingMethodId");
+  const selection: SalesDeliverySelection = typeof method === "string" ? { shippingMethodId: method || null } : {};
   for (const [key] of deliveryFields) {
     const mode = form.get(`${key}Mode`);
     if (mode === "none") selection[key] = null;

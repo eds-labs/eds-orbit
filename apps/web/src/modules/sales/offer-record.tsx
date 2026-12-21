@@ -8,6 +8,7 @@ import {
   Alert,
   Badge,
   Button,
+  Input,
   Loading,
   Modal,
 } from "@/components/ui/primitives";
@@ -73,7 +74,10 @@ import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 import draftStyles from "./order-draft.module.css";
 
-type OfferDetail = SalesOfferDetailMeta & { snapshot: Offer["snapshot"] };
+type OfferDetail = SalesOfferDetailMeta & {
+  snapshot: Offer["snapshot"];
+  articleNumbers?: (string | null)[];
+};
 type Presentation = "quick" | "detail";
 
 const states = {
@@ -230,6 +234,8 @@ export function OfferActions({
   const [error, setError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<string>();
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
+  const [yourReference, setYourReference] = useState("");
+  const [purchaseOrderNumber, setPurchaseOrderNumber] = useState("");
   const [processKind, setProcessKind] = useState<SalesProcessKind | "">("");
   const reviewPath =
     action === "order" && conversion && !conversion.source && write
@@ -349,7 +355,15 @@ export function OfferActions({
       if (action === "order") {
         const created = await post<{ id: string }>(
           `${base}/offers/${offer.id}/order`,
-          processKind ? { processProfileKind: processKind } : {},
+          {
+            ...(processKind && { processProfileKind: processKind }),
+            ...((yourReference.trim() || purchaseOrderNumber.trim()) && {
+              customerReferences: {
+                yourReference: yourReference.trim() || undefined,
+                customerPurchaseOrderNumber: purchaseOrderNumber.trim() || undefined,
+              },
+            }),
+          },
         );
         openCreatedOrder(created.id);
         return;
@@ -464,7 +478,19 @@ export function OfferActions({
             ) : reviewPath && (!reviewSource || reviewed.loading) ? (
               <Loading label={L("Angebotsfassung wird geladen …", "Loading offer revision…")} />
             ) : reviewSource && (
-              <OfferConversionReview offer={reviewSource} L={L} locale={locale} />
+              <>
+                <OfferConversionReview offer={reviewSource} L={L} locale={locale} />
+                <fieldset disabled={pending} className="grid gap-3 sm:grid-cols-2">
+                  <label>
+                    {L("Ihr Zeichen", "Your reference")}
+                    <Input maxLength={160} value={yourReference} onChange={(event) => setYourReference(event.currentTarget.value)} />
+                  </label>
+                  <label>
+                    {L("Bestellnummer des Bestellers", "Customer purchase order number")}
+                    <Input maxLength={160} value={purchaseOrderNumber} onChange={(event) => setPurchaseOrderNumber(event.currentTarget.value)} />
+                  </label>
+                </fieldset>
+              </>
             ))}
           {action === "order" && reviewSource && !reviewReady && (
             <Alert>
@@ -663,8 +689,14 @@ function OfferPositions({
                   scope="row"
                   className="whitespace-normal [overflow-wrap:anywhere]"
                 >
+                  {offer.articleNumbers?.[index] && (
+                    <small className="block font-normal">
+                      {L("Art.-Nr.", "Item no.")} {offer.articleNumbers[index]}
+                    </small>
+                  )}
                   {line.articleName ?? line.description}
-                  {line.salesDescription && (
+                  {line.salesDescription &&
+                    line.salesDescription.trim() !== (line.articleName ?? line.description).trim() && (
                     <p className="whitespace-pre-wrap font-normal">
                       {line.salesDescription}
                     </p>

@@ -32,6 +32,8 @@ const destinations = {
   ],
   Shipping: [
     ["shipments", "Shipments", shipping],
+  ],
+  "Shipping settings": [
     ["shipping-methods", "Shipping methods", "/logistics?view=methods"],
     ["shipping-rules", "Shipping rules", "/logistics?view=rules"],
     ["shipping-carriers", "Carriers", "/logistics?view=carriers"],
@@ -65,6 +67,7 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
   await page.goto(erp);
 
   for (const [label, items] of Object.entries(destinations)) {
+    if (label === "Shipping settings") await expand(tree(page), "Administration");
     await expand(tree(page), label);
     for (const [id, caption, route] of items) {
       await expect(tree(page).getByRole("link", { name: caption, exact: true }))
@@ -98,12 +101,13 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
     ["Inventory", "Stock counts"],
     ["Inventory", "Goods receipts"],
     ["Inventory", "Pick lists"],
-    ["Shipping", "Shipping methods"],
-    ["Shipping", "Shipping rules"],
-    ["Shipping", "Carriers"],
-    ["Shipping", "Carrier accounts"],
-    ["Shipping", "Packaging"],
+    ["Shipping settings", "Shipping methods"],
+    ["Shipping settings", "Shipping rules"],
+    ["Shipping settings", "Carriers"],
+    ["Shipping settings", "Carrier accounts"],
+    ["Shipping settings", "Packaging"],
   ] as const) {
+    if (area === "Shipping settings") await expand(tree(page), "Administration");
     await expand(tree(page), area);
     await tree(page).getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByRole("heading", { name: label, exact: true, level: 1 }))
@@ -142,7 +146,8 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
   await expect(dialog).toBeVisible();
   await expand(dialog, "Lager");
   await expect(dialog.getByRole("link", { name: "Wareneingang", exact: true })).toBeVisible();
-  await expand(dialog, "Versand");
+  await expand(dialog, "Verwaltung");
+  await expand(dialog, "Versandeinstellungen");
   await expect(dialog.getByRole("link", { name: "Versandkonten", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(mobile).toBeFocused();

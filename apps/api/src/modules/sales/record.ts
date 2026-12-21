@@ -1,4 +1,7 @@
+import { positionArticleNumbers } from "./position-article-numbers.ts";
+import { salesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { z } from "zod";
+import { salesShippingMethod } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { crossBorderInvoiceTreatment } from "../../../../../packages/schemas/src/sales-cross-border-evidence.ts";
 import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -158,6 +161,7 @@ const directAddress = z.object({ address: salesOrderDraftAddress });
 const orderSourceSelect = {
   offerId: true,
   releaseSnapshot: true,
+  customerReferences: true,
   releaseCompanyId: true,
   releaseVersion: true,
 } as const;
@@ -485,6 +489,7 @@ export async function readSalesRecord(
         const { customerName, address, currency, lines } = draft.data;
         const discountApproval = await projectDraftDiscountDemand(tx, s, order, lines);
         const orderTotals = draftRecordTotals(draft.data);
+        const articleNumber = await positionArticleNumbers(tx, s, lines);
         return {
           kind,
           id,
@@ -506,6 +511,7 @@ export async function readSalesRecord(
           contentLanguage: draft.data.terms?.contentLanguage,
           paymentConditions: draft.data.terms?.paymentConditions,
           deliveryDetails: draft.data.terms?.deliveryDetails,
+          customerReferences: draft.data.customerReferences ?? undefined,
           promisedDeliveryOn: draft.data.promisedDeliveryOn ?? undefined,
           currency,
           lines: lines.map((line, index) => ({
@@ -513,6 +519,7 @@ export async function readSalesRecord(
             position: index + 1,
             description: line.description,
             articleName: line.articleName ?? undefined,
+            articleNumber: articleNumber(line),
             quantity: line.quantity,
             unit: line.unit,
             unitSnapshot: line.unitSnapshot,
@@ -543,6 +550,7 @@ export async function readSalesRecord(
           sourceDraftLineId: true,
           itemId: true,
           setVersionId: true,
+          articleId: true,
           articleName: true,
           description: true,
           quantity: true,
@@ -559,6 +567,7 @@ export async function readSalesRecord(
         take: 101,
       });
       const positions = projectedLines.slice(0, 100);
+      const articleNumber = await positionArticleNumbers(tx, s, positions);
       const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
       const frozenOrder = offerSnapshot.safeParse(source.snapshot).data;
@@ -657,6 +666,8 @@ export async function readSalesRecord(
             ? directAddress.safeParse(source.snapshot).data?.address
             : directAddress.parse(source.snapshot).address,
         deliveryDetails: source.deliveryDetails ?? undefined,
+        customerReferences: frozenOrder?.customerReferences ??
+          salesOrderCustomerReferences.safeParse(order.customerReferences).data,
         relatedDocuments,
         shippingStatus: await readOrderTransport(tx, s, deliveryIds, lineIds),
         lines: positions.map(
@@ -666,7 +677,8 @@ export async function readSalesRecord(
             unitSnapshot,
             sourceOfferLineId,
             sourceDraftLineId,
-            itemId: _itemId,
+            itemId,
+            articleId,
             setVersionId: _setVersionId,
             setSnapshot: _setSnapshot,
             ...line
@@ -685,6 +697,7 @@ export async function readSalesRecord(
               ...line,
               ...(position >= 0 ? { position: position + 1 } : {}),
               articleName: articleName ?? undefined,
+              articleNumber: articleNumber({ articleId, itemId }),
               ...(sourceOfferLineId && { sourceOfferLineId }),
               ...(sourceDraftLineId && { sourceDraftLineId }),
               quantity,
@@ -713,6 +726,7 @@ export async function readSalesRecord(
             deliveredOn: true,
             orderRevision: true,
             destination: true,
+            shippingMethod: true,
             directFulfillment: true,
             lines: true,
           },
@@ -783,11 +797,13 @@ export async function readSalesRecord(
           position: true,
           description: true,
           articleName: true,
+          articleId: true,
           itemId: true,
           setVersionId: true,
           unitSnapshot: true,
         },
       });
+      const articleNumber = await positionArticleNumbers(tx, s, positions);
       const byId = new Map(
         positions.map((position) => [position.id, position]),
       );
@@ -846,7 +862,15 @@ export async function readSalesRecord(
           : order.noChargeReplacement
             ? directAddress.safeParse(source.snapshot).data?.address
             : directAddress.parse(source.snapshot).address,
-        deliveryDetails: source.deliveryDetails ?? undefined,
+        deliveryDetails: delivery.shippingMethod || source.deliveryDetails
+          ? {
+              deliveryTerms: source.deliveryDetails?.deliveryTerms ?? null,
+              dispatchInstructions: source.deliveryDetails?.dispatchInstructions ?? null,
+              ...(delivery.shippingMethod && {
+                shippingMethod: salesShippingMethod.parse(delivery.shippingMethod),
+              }),
+            }
+          : undefined,
         ...(documents.length && { relatedDocuments: documents }),
         source: reference,
         ...(recordedSources?.length && {
@@ -880,6 +904,7 @@ export async function readSalesRecord(
             ...(position.position >= 0 && { position: position.position + 1 }),
             description: position.description,
             articleName: position.articleName ?? undefined,
+            articleNumber: articleNumber(position),
             quantity,
             unit:
               line.unit ??

@@ -39,7 +39,7 @@ export function OrderRecordSummary({
     extra: draftAddress.extra ?? null,
     region: draftAddress.region ?? null,
   };
-  const hasDelivery = deliveryFields.some(
+  const hasDelivery = Boolean(record.deliveryDetails?.shippingMethod) || deliveryFields.some(
     ([key]) => record.deliveryDetails?.[key],
   );
   return (
@@ -87,6 +87,22 @@ export function OrderRecordSummary({
             </div>
           </details>
         </div>
+      )}
+      {record.customerReferences && (
+        <dl className={styles.values}>
+          {record.customerReferences.yourReference && (
+            <div>
+              <dt>{L("Ihr Zeichen", "Your reference")}</dt>
+              <dd>{record.customerReferences.yourReference}</dd>
+            </div>
+          )}
+          {record.customerReferences.customerPurchaseOrderNumber && (
+            <div>
+              <dt>{L("Bestellnummer des Bestellers", "Customer purchase order number")}</dt>
+              <dd>{record.customerReferences.customerPurchaseOrderNumber}</dd>
+            </div>
+          )}
+        </dl>
       )}
       {(paymentMethod || paymentTerm || record.contentLanguage || hasDelivery) && (
         <div className={styles.terms}>

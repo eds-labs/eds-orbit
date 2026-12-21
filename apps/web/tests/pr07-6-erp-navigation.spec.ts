@@ -138,6 +138,30 @@ async function assertActive(
   ).toContainText(breadcrumb);
 }
 
+test("ERP sidebar width follows its keyboard control and survives reload", async ({ page }) => {
+  const { projectId } = fixture();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto(`/p/${projectId}/erp`);
+  const resize = page.getByRole("separator", { name: /ERP navigation width|Breite der ERP-Navigation/ });
+  await resize.press("Home");
+  await resize.press("ArrowRight");
+  await expect(resize).toHaveAttribute("aria-valuenow", "216");
+  await expect(page.locator("#erp-navigation")).toHaveCSS("width", "216px");
+  const handle = (await resize.boundingBox())!;
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + 24;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 32, y);
+  await page.mouse.up();
+  await expect(resize).toHaveAttribute("aria-valuenow", "248");
+  await page.reload();
+  await expect(resize).toHaveAttribute("aria-valuenow", "248");
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(resize).toBeHidden();
+});
+
 test("ERP displays ordered localized areas and opens each authorized destination", async ({
   page,
 }, testInfo) => {
@@ -195,7 +219,7 @@ test("ERP displays ordered localized areas and opens each authorized destination
   const english = seen.get("en")!;
   const german = seen.get("de")!;
   expect(english.map(({ href }) => targetForHref(href, projectId)?.id)).toEqual(
-    erpTargets.map(({ id }) => id),
+    erpAreas.flatMap((area) => erpTargets.filter((target) => target.area === area.id).map(({ id }) => id)),
   );
   expect(german.map(({ href }) => href)).toEqual(
     english.map(({ href }) => href),

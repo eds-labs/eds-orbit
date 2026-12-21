@@ -269,15 +269,6 @@ function ShipmentsWorkspace({
           {L("Lieferantenversand", "Supplier dispatch")}
         </Link>
       )}
-      <ShippingClasses path={base + "/shipping/classes"} owner={owner} L={L} />
-      <PackagingCatalog
-        path={base + "/shipping/packaging"}
-        projectId={project.id}
-        owner={owner}
-        L={L}
-      />
-      <ShippingMaster base={base + "/shipping"} owner={owner} L={L} />
-      <TariffSettings base={base + "/shipping"} owner={owner} L={L} />
       {write && d.deliveries.length > 0 && (
         <PrepareManagedShipment
           base={base + "/shipping"}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { saleTransportContext } from "./customer-shipping.ts";
+import { salesShippingMethod } from "./sales-delivery-details.ts";
 import { salesLineQuantity, salesQuantityValue } from "./sales-line.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -24,6 +25,7 @@ export const salesDeliveryPreviewInput = z.strictObject({
   deliveredOn: date,
   destination: salesDeliveryDestination.optional(),
   transport: saleTransportContext.optional(),
+  shippingMethodId: uuid.nullable().optional(),
   lines: z
     .array(deliveryLine)
     .min(1)
@@ -59,6 +61,7 @@ export const salesDeliveryAssistantView = z.strictObject({
   orderReference: z.string(),
   deliveredOn: date,
   destination: salesDeliveryDestination.nullable(),
+  shippingMethod: salesShippingMethod.nullable().optional(),
   lines: z.array(assistantLine).max(100),
 });
 

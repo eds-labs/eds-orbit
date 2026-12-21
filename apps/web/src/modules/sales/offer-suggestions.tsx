@@ -16,6 +16,7 @@ export type SuggestedSelection = {
   source: string;
   location: string;
   label: string;
+  sku?: string;
   unit: string;
 };
 

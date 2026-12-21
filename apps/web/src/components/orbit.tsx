@@ -2,7 +2,14 @@
 import { DashboardLinks } from "@/platform/dashboard/runtime";
 import { dashboardRuntimeHref } from "@/platform/dashboard/api";
 import { dashboardRegistry } from "../../../../packages/studio/src/dashboard";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -156,6 +163,10 @@ import {
   ErpRouteWorkspace,
   ErpSection,
   ErpSidebarNav,
+  ErpSidebarResizeHandle,
+  defaultErpSidebarWidth,
+  readErpSidebarWidth,
+  saveErpSidebarWidth,
 } from "@/platform/erp/workspace";
 import { ErpFavoritesMutationError } from "@/platform/erp/favorites";
 import { PLATFORM_TAB_KEYS } from "@/platform/settings-center/sections/project";
@@ -220,6 +231,11 @@ function OrbitSession({
     [createdProject, setCreatedProject] = useState(""),
     [revision, setRevision] = useState(0),
     [compact, setCompact] = useState(false);
+  const [erpSidebarWidth, setErpSidebarWidth] = useState(defaultErpSidebarWidth);
+  const userId = identity.data?.user.id;
+  useEffect(() => {
+    if (userId) setErpSidebarWidth(readErpSidebarWidth(userId));
+  }, [userId]);
   const menuTrigger = useRef<HTMLElement | null>(null);
   function openMenu(
     trigger: HTMLElement | null,
@@ -1362,6 +1378,11 @@ function OrbitSession({
     projectShell(
       <div
         className={cn("orbit", erpPage ? "erp-shell" : compact && "sidebar-layout-compact")}
+        style={
+          erpPage
+            ? ({ "--erp-sidebar-width": `${erpSidebarWidth}px` } as CSSProperties)
+            : undefined
+        }
       >
         <a href="#main" className="skip-link" inert={Boolean(menu) || undefined}>
           Skip to content
@@ -1498,6 +1519,14 @@ function OrbitSession({
             open={erpMenu}
             obscured={orbitMenu}
             onClose={() => setMenu(null)}
+          />
+        )}
+        {erpPage && !menu && (
+          <ErpSidebarResizeHandle
+            locale={locale}
+            width={erpSidebarWidth}
+            onChange={setErpSidebarWidth}
+            onCommit={(width) => saveErpSidebarWidth(me.user.id, width)}
           />
         )}
         <div className="workspace" inert={Boolean(menu) || undefined}>

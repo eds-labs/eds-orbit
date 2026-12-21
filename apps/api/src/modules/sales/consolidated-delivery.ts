@@ -477,11 +477,12 @@ export async function bookConsolidatedDelivery(
   for (const { order, preview } of plans)
     await completeDeliveryOrder(tx, s, order, preview.lines);
 
-  const { order: anchor } = plans[0]!;
+  const { order: anchor, preview: anchorPreview } = plans[0]!;
   const row = await tx.financeDelivery.create({
     data: {
       ...tenant(s),
       id: deliveryId,
+      ...(anchorPreview.shippingMethod && { shippingMethod: anchorPreview.shippingMethod }),
       orderId: anchor.id,
       orderRevision: anchor.orderRevision,
       externalKey: reference,

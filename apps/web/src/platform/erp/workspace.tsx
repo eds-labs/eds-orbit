@@ -218,6 +218,104 @@ export function useErpExplicitOpen() {
 export const erpNavigationId = "erp-navigation";
 export const erpDrawerMedia = "(max-width: 900px)";
 
+const minErpSidebarWidth = 200;
+const maxErpSidebarWidth = 420;
+export const defaultErpSidebarWidth = 256;
+
+function clampErpSidebarWidth(width: number) {
+  return Math.min(maxErpSidebarWidth, Math.max(minErpSidebarWidth, Math.round(width)));
+}
+
+function erpSidebarWidthKey(userId: string) {
+  return `orbit.erp.sidebar.width.v1:${userId}`;
+}
+
+export function readErpSidebarWidth(userId: string) {
+  try {
+    const stored = localStorage.getItem(erpSidebarWidthKey(userId));
+    if (stored && Number.isFinite(Number(stored))) {
+      return clampErpSidebarWidth(Number(stored));
+    }
+  } catch {
+    // Storage can be unavailable.
+  }
+  return defaultErpSidebarWidth;
+}
+
+export function saveErpSidebarWidth(userId: string, width: number) {
+  try {
+    localStorage.setItem(erpSidebarWidthKey(userId), String(width));
+  } catch {
+    // The resized layout is still available for the current page.
+  }
+}
+
+export function ErpSidebarResizeHandle({
+  locale,
+  width,
+  onChange,
+  onCommit,
+}: {
+  locale: "de" | "en";
+  width: number;
+  onChange: (width: number) => void;
+  onCommit: (width: number) => void;
+}) {
+  const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
+
+  return (
+    <div
+      className="erp-sidebar-resize"
+      role="separator"
+      tabIndex={0}
+      aria-label={locale === "de" ? "Breite der ERP-Navigation" : "ERP navigation width"}
+      aria-orientation="vertical"
+      aria-controls={erpNavigationId}
+      aria-valuemin={minErpSidebarWidth}
+      aria-valuemax={maxErpSidebarWidth}
+      aria-valuenow={width}
+      onKeyDown={(event) => {
+        const widths: Record<string, number> = {
+          ArrowLeft: width - 16,
+          ArrowRight: width + 16,
+          Home: minErpSidebarWidth,
+          End: maxErpSidebarWidth,
+        };
+        if (!Object.hasOwn(widths, event.key)) return;
+        event.preventDefault();
+        const next = clampErpSidebarWidth(widths[event.key]!);
+        onChange(next);
+        onCommit(next);
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0 || drag.current) return;
+        drag.current = { pointerId: event.pointerId, x: event.clientX, width };
+        event.currentTarget.focus();
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (start?.pointerId !== event.pointerId) return;
+        onChange(clampErpSidebarWidth(start.width + event.clientX - start.x));
+      }}
+      onPointerUp={(event) => {
+        const start = drag.current;
+        if (start?.pointerId !== event.pointerId) return;
+        const next = clampErpSidebarWidth(start.width + event.clientX - start.x);
+        drag.current = null;
+        onChange(next);
+        onCommit(next);
+      }}
+      onLostPointerCapture={(event) => {
+        const start = drag.current;
+        if (start?.pointerId !== event.pointerId) return;
+        drag.current = null;
+        onChange(start.width);
+      }}
+    />
+  );
+}
+
 export function ErpNavigation({
   open,
   obscured,

@@ -344,11 +344,12 @@ async function prepare(
     lines: afterLines.map(({ document }) => document),
     amounts: afterAmounts,
   };
+  const shippingMethod = source.deliveryDetails?.shippingMethod;
   const document = {
     snapshot: updatedSnapshot,
     deliveryDetails:
-      deliveryTerms || dispatchInstructions
-        ? { deliveryTerms, dispatchInstructions }
+      deliveryTerms || dispatchInstructions || shippingMethod
+        ? { deliveryTerms, dispatchInstructions, ...(shippingMethod && { shippingMethod }) }
         : null,
     lineIds: afterLines.map(({ lineId }) => lineId),
   };

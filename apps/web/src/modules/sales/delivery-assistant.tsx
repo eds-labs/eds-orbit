@@ -31,6 +31,7 @@ import {
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { useSearchParams } from "next/navigation";
 import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
+import { DeliveryDetailsReadout, ShippingMethodChoice } from "./delivery-details";
 import { FollowupMetrics, FollowupReview } from "./followup-review";
 import {
   DestinationFields,
@@ -63,6 +64,11 @@ type L = (de: string, en: string) => string;
 
 function failureMessage(error: unknown, L: L) {
   const code = error instanceof ApiError ? error.code : "";
+  if (code === "SALES_CROSS_BORDER_DESTINATION_UNVERIFIED")
+    return L(
+      "Versandland oder Lieferland weicht vom Steuerfall des Auftrags ab.",
+      "The dispatch or destination country differs from the order VAT route.",
+    );
   if (
     [
       "FORBIDDEN",
@@ -378,6 +384,7 @@ function DeliveryAssistant({
         ? destinationFromForm(form)
         : (overview.destination ?? undefined),
       transport: advanced ? saleTransportFromForm(form) : undefined,
+      shippingMethodId: String(form.get("shippingMethodId") ?? "") || null,
       lines,
     });
     if (!input.success) {
@@ -529,6 +536,16 @@ function DeliveryAssistant({
               locale={locale}
               L={L}
             />
+            {reviewed.preview.shippingMethod && (
+              <DeliveryDetailsReadout
+                details={{
+                  deliveryTerms: null,
+                  dispatchInstructions: null,
+                  shippingMethod: reviewed.preview.shippingMethod,
+                }}
+                L={L}
+              />
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
@@ -599,6 +616,13 @@ function DeliveryAssistant({
                     L={L}
                   />
                 )}
+                {project && <ShippingMethodChoice
+                  key={overview.shippingMethod?.id ?? "none"}
+                  projectId={project.id}
+                  method={overview.shippingMethod}
+                  defaultId={lastSelection?.shippingMethodId}
+                  L={L}
+                />}
                 <label className="work-stack">
                   {L("Lieferdatum", "Delivery date")}
                   <Input

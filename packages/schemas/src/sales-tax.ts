@@ -16,6 +16,7 @@ export const salesTaxContext = z.strictObject({
   on: z.iso.date(),
   treatment: salesTaxTreatment.optional(),
   dispatchCountry: taxCountryCode.optional(),
+  automatic: z.literal(true).optional(),
 });
 export const salesLineTaxEvidence = z.strictObject({
   countryCode: taxCountryCode,
@@ -28,7 +29,8 @@ export const salesLineTaxEvidence = z.strictObject({
 });
 
 export const salesTaxPreviewInput = z.strictObject({
-  taxContext: salesTaxContext,
+  taxContext: salesTaxContext.optional(),
+  shippingMethodId: z.uuid().optional(),
   reference: z.union([
     z.strictObject({ customerId: z.uuid() }),
     z.strictObject({ companyId: z.uuid() }),
@@ -37,7 +39,7 @@ export const salesTaxPreviewInput = z.strictObject({
   destination: z
     .strictObject({
       country: taxCountryCode,
-      kind: z.enum(["delivery", "pickup", "service"]),
+      kind: z.enum(["delivery", "pickup", "service"]).optional(),
     })
     .optional(),
   lines: z
@@ -52,6 +54,7 @@ export const salesTaxPreviewInput = z.strictObject({
     .max(100),
 });
 export const salesTaxPreviewView = z.strictObject({
+  taxContext: salesTaxContext.optional(),
   lines: z
     .array(
       z.strictObject({

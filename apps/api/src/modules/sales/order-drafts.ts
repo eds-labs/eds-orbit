@@ -1,4 +1,4 @@
-import { resolveDocumentTaxes } from "./document-tax.ts";
+import { automaticDocumentTaxContext, resolveDocumentTaxes } from "./document-tax.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -139,6 +139,7 @@ function normalized({
   address,
   currency,
   promisedDeliveryOn,
+  customerReferences,
   taxContext,
   lines,
 }: DraftContent): DraftContent {
@@ -147,6 +148,7 @@ function normalized({
     address,
     currency,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
+    ...(customerReferences && { customerReferences }),
     ...(taxContext && { taxContext }),
     lines: lines.map((line) => ({
       ...line,
@@ -357,21 +359,31 @@ async function draftTaxInput(
   content: DraftContent,
   partnerId: string,
   terms?: SalesOrderDraftTerms,
+  immediateSale?: boolean,
 ): Promise<Parameters<typeof resolveDocumentTaxes>[2] | undefined> {
   if (!content.taxContext) return;
   const profile = await tx.salesCustomerProfile.findFirst({
     where: { workspaceId: s.workspaceId, projectId: s.projectId, id: content.customerId, partnerId },
     select: { defaultBusinessType: true },
   });
-  const country = typeof terms?.shippingAddress === "object"
+  const deliveryCountry = typeof terms?.shippingAddress === "object"
     ? terms.shippingAddress?.countryCode
     : content.address.countryCode;
-  return {
-    taxContext: content.taxContext,
-    partnerId,
-    businessType: profile?.defaultBusinessType ?? "B2B",
-    ...(country && { destination: { kind: "delivery", country } }),
-  };
+  const businessType = profile?.defaultBusinessType ?? "B2B";
+  let kind: "pickup" | "delivery" | "service" = "delivery";
+  let taxContext = content.taxContext;
+  const country = taxContext.automatic ? deliveryCountry ?? content.address.countryCode : deliveryCountry;
+  if (taxContext.automatic) {
+    const references = content.lines.flatMap<{ itemId: string } | { articleId: string }>(({ itemId, articleId }) =>
+      itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+    );
+    const physical = (await assertOfferReferences(tx, s, references, "new"))
+      .some((type) => type === "stock" || type === "bundle");
+    kind = immediateSale ? "pickup" : physical ? "delivery" : "service";
+    taxContext = await automaticDocumentTaxContext(tx, s, country ? { country, kind } : undefined,
+      businessType, terms?.deliveryDetails?.shippingMethod?.id);
+  }
+  return { taxContext, partnerId, businessType, ...(country && { destination: { country, kind } }) };
 }
 
 async function prepareNewDraft(
@@ -383,13 +395,16 @@ async function prepareNewDraft(
 ) {
   const partner = await draftCustomer(tx, s, content.customerId);
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms);
+  const tax = await draftTaxInput(tx, s, content, partner.id, terms,
+    choice.immediateSale || choice.processProfileKind === "direct_sale");
   const lines = await draftLines(
     tx, s, content, [], undefined, terms?.contentLanguage,
     { partnerId: partner.id, keepPrior: false },
-    await draftTaxInput(tx, s, content, partner.id, terms),
+    tax,
   );
   const snapshot = {
     ...content,
+    ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),
     schemaVersion: 1,
@@ -690,13 +705,15 @@ export async function patchOrderDraft(
   // A sparse patch replaces only selected draft values, even when the customer changes.
   // The client can clear or replace the old customer suggestions explicitly.
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms, snapshot.terms);
+  const tax = await draftTaxInput(tx, s, content, selected.id, terms, row.immediateSale);
   const lines = await draftLines(
     tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage,
     { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
-    await draftTaxInput(tx, s, content, selected.id, terms),
+    tax,
   );
   const next = {
     ...content,
+    ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),
     schemaVersion: snapshot.schemaVersion,

@@ -14552,6 +14552,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/shipping-method-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/shipping-method-options */
+        get: operations["GET__api_projects__projectId_finance_sales_shipping_method_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales": {
         parameters: {
             query?: never;
@@ -195906,6 +195923,125 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_finance_sales_shipping_method_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_finance_sales: {
         parameters: {
             query?: {
@@ -196487,6 +196623,7 @@ export interface operations {
                     deliverySelection?: {
                         deliveryTerms?: string | null;
                         dispatchInstructions?: string | null;
+                        shippingMethodId?: string | null;
                         expectedProfileVersion?: number | null;
                     };
                     snapshot: {
@@ -196507,6 +196644,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         recipient?: {
                             name: string;
@@ -196574,6 +196713,7 @@ export interface operations {
                     deliverySelection?: {
                         deliveryTerms?: string | null;
                         dispatchInstructions?: string | null;
+                        shippingMethodId?: string | null;
                         expectedProfileVersion?: number | null;
                     };
                     snapshot: {
@@ -196594,6 +196734,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         recipient?: {
                             name: string;
@@ -196785,6 +196927,11 @@ export interface operations {
                         deliveryDetails: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         } | null;
                         revisions: {
                             /** Format: uuid */
@@ -196837,11 +196984,17 @@ export interface operations {
                                 /** @enum {string} */
                                 treatment?: "taxable" | "intra_community" | "export";
                                 dispatchCountry?: string;
+                                /** @enum {boolean} */
+                                automatic?: true;
                             };
                             recipient: {
                                 name: string;
                                 address: string;
                                 country: string;
+                            };
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
                             };
                             /** Format: date */
                             promisedDeliveryOn?: string;
@@ -197001,6 +197154,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                         }[];
+                        articleNumbers?: (null | string)[];
                     };
                 };
             };
@@ -197033,6 +197187,11 @@ export interface operations {
                         deliveryDetails: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         } | null;
                         revisions: {
                             /** Format: uuid */
@@ -197085,11 +197244,17 @@ export interface operations {
                                 /** @enum {string} */
                                 treatment?: "taxable" | "intra_community" | "export";
                                 dispatchCountry?: string;
+                                /** @enum {boolean} */
+                                automatic?: true;
                             };
                             recipient: {
                                 name: string;
                                 address: string;
                                 country: string;
+                            };
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
                             };
                             /** Format: date */
                             promisedDeliveryOn?: string;
@@ -197249,6 +197414,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                         }[];
+                        articleNumbers?: (null | string)[];
                     };
                 };
             };
@@ -197965,6 +198131,7 @@ export interface operations {
                                     widthMm: number;
                                     heightMm: number;
                                 };
+                                shippingMethodId?: string | null;
                                 lines: {
                                     /** Format: uuid */
                                     lineId: string;
@@ -198097,6 +198264,11 @@ export interface operations {
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         currency?: string;
                         total?: string;
@@ -198117,6 +198289,10 @@ export interface operations {
                             reference: string;
                             revision?: number;
                         }[];
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        };
                         /** Format: date */
                         promisedDeliveryOn?: string;
                         /** @enum {string} */
@@ -198245,6 +198421,7 @@ export interface operations {
                             /** Format: uuid */
                             sourceDraftLineId?: string;
                             articleName?: string;
+                            articleNumber?: string;
                             unit?: string;
                             taxBasisPoints?: number;
                             reserved?: number | string;
@@ -198514,6 +198691,7 @@ export interface operations {
                                     widthMm: number;
                                     heightMm: number;
                                 };
+                                shippingMethodId?: string | null;
                                 lines: {
                                     /** Format: uuid */
                                     lineId: string;
@@ -198646,6 +198824,11 @@ export interface operations {
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         currency?: string;
                         total?: string;
@@ -198666,6 +198849,10 @@ export interface operations {
                             reference: string;
                             revision?: number;
                         }[];
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        };
                         /** Format: date */
                         promisedDeliveryOn?: string;
                         /** @enum {string} */
@@ -198794,6 +198981,7 @@ export interface operations {
                             /** Format: uuid */
                             sourceDraftLineId?: string;
                             articleName?: string;
+                            articleNumber?: string;
                             unit?: string;
                             taxBasisPoints?: number;
                             reserved?: number | string;
@@ -199478,14 +199666,18 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    taxContext: {
+                    taxContext?: {
                         countryCode: string;
                         /** Format: date */
                         on: string;
                         /** @enum {string} */
                         treatment?: "taxable" | "intra_community" | "export";
                         dispatchCountry?: string;
+                        /** @enum {boolean} */
+                        automatic?: true;
                     };
+                    /** Format: uuid */
+                    shippingMethodId?: string;
                     reference: {
                         /** Format: uuid */
                         customerId: string;
@@ -199498,7 +199690,7 @@ export interface operations {
                     destination?: {
                         country: string;
                         /** @enum {string} */
-                        kind: "delivery" | "pickup" | "service";
+                        kind?: "delivery" | "pickup" | "service";
                     };
                     lines: {
                         /** Format: uuid */
@@ -199520,6 +199712,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -199549,6 +199751,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        taxContext?: {
+                            countryCode: string;
+                            /** Format: date */
+                            on: string;
+                            /** @enum {string} */
+                            treatment?: "taxable" | "intra_community" | "export";
+                            dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
+                        };
                         lines: {
                             /** Format: uuid */
                             id: string;
@@ -200257,6 +200469,10 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
+                    customerReferences?: {
+                        yourReference?: string;
+                        customerPurchaseOrderNumber?: string;
+                    };
                     /** @enum {string} */
                     processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
                     /** @enum {boolean} */
@@ -201636,6 +201852,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                     };
@@ -201710,6 +201931,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                     };
@@ -201826,6 +202052,10 @@ export interface operations {
                     };
                     /** @enum {string} */
                     currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    customerReferences?: {
+                        yourReference?: string;
+                        customerPurchaseOrderNumber?: string;
+                    } | null;
                     promisedDeliveryOn?: string | null;
                     taxContext?: {
                         countryCode: string;
@@ -201834,6 +202064,8 @@ export interface operations {
                         /** @enum {string} */
                         treatment?: "taxable" | "intra_community" | "export";
                         dispatchCountry?: string;
+                        /** @enum {boolean} */
+                        automatic?: true;
                     } | null;
                     lines: {
                         quantity: number | string;
@@ -201884,6 +202116,7 @@ export interface operations {
                             deliveryTerms?: string | null;
                             dispatchInstructions?: string | null;
                         };
+                        shippingMethodId?: string | null;
                     };
                     /** @enum {string} */
                     processProfileKind?: "b2b" | "prepayment" | "service" | "direct_sale";
@@ -201918,6 +202151,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -201926,6 +202163,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -202036,6 +202275,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -202157,6 +202401,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -202165,6 +202413,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -202275,6 +202525,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -202494,6 +202749,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -202502,6 +202761,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -202612,6 +202873,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -202733,6 +202999,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -202741,6 +203011,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -202851,6 +203123,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -203064,6 +203341,10 @@ export interface operations {
                     };
                     /** @enum {string} */
                     currency?: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                    customerReferences?: {
+                        yourReference?: string;
+                        customerPurchaseOrderNumber?: string;
+                    } | null;
                     promisedDeliveryOn?: string | null;
                     taxContext?: {
                         countryCode: string;
@@ -203072,6 +203353,8 @@ export interface operations {
                         /** @enum {string} */
                         treatment?: "taxable" | "intra_community" | "export";
                         dispatchCountry?: string;
+                        /** @enum {boolean} */
+                        automatic?: true;
                     } | null;
                     lines?: {
                         quantity: number | string;
@@ -203156,6 +203439,7 @@ export interface operations {
                             deliveryTerms?: string | null;
                             dispatchInstructions?: string | null;
                         };
+                        shippingMethodId?: string | null;
                     };
                     expectedVersion: number;
                 };
@@ -203182,6 +203466,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -203190,6 +203478,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -203300,6 +203590,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -203421,6 +203716,10 @@ export interface operations {
                         };
                         /** @enum {string} */
                         currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        customerReferences?: {
+                            yourReference?: string;
+                            customerPurchaseOrderNumber?: string;
+                        } | null;
                         promisedDeliveryOn?: string | null;
                         taxContext?: {
                             countryCode: string;
@@ -203429,6 +203728,8 @@ export interface operations {
                             /** @enum {string} */
                             treatment?: "taxable" | "intra_community" | "export";
                             dispatchCountry?: string;
+                            /** @enum {boolean} */
+                            automatic?: true;
                         } | null;
                         lines: {
                             quantity: number | string;
@@ -203539,6 +203840,11 @@ export interface operations {
                             deliveryDetails?: {
                                 deliveryTerms: string | null;
                                 dispatchInstructions: string | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                             };
                         };
                         processProfile?: {
@@ -204018,6 +204324,11 @@ export interface operations {
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         amounts: {
                             /** @enum {string} */
@@ -204204,6 +204515,11 @@ export interface operations {
                         deliveryDetails?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                         };
                         amounts: {
                             /** @enum {string} */
@@ -207657,6 +207973,10 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
+                            };
                             orderRevision: number;
                             /** Format: date-time */
                             issuedAt: string;
@@ -207765,6 +208085,7 @@ export interface operations {
                                 };
                             };
                             deliveryTerms?: string;
+                            shippingMethod?: string;
                             destination?: {
                                 /** @enum {string} */
                                 kind: "delivery" | "pickup" | "service";
@@ -207828,6 +208149,10 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
+                            };
                             orderRevision: number;
                             /** Format: date-time */
                             issuedAt: string;
@@ -207936,6 +208261,7 @@ export interface operations {
                                 };
                             };
                             deliveryTerms?: string;
+                            shippingMethod?: string;
                             destination?: {
                                 /** @enum {string} */
                                 kind: "delivery" | "pickup" | "service";
@@ -208097,6 +208423,10 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
+                            };
                             orderRevision: number;
                             /** Format: date-time */
                             issuedAt: string;
@@ -208205,6 +208535,7 @@ export interface operations {
                                 };
                             };
                             deliveryTerms?: string;
+                            shippingMethod?: string;
                             destination?: {
                                 /** @enum {string} */
                                 kind: "delivery" | "pickup" | "service";
@@ -208268,6 +208599,10 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerReferences?: {
+                                yourReference?: string;
+                                customerPurchaseOrderNumber?: string;
+                            };
                             orderRevision: number;
                             /** Format: date-time */
                             issuedAt: string;
@@ -208376,6 +208711,7 @@ export interface operations {
                                 };
                             };
                             deliveryTerms?: string;
+                            shippingMethod?: string;
                             destination?: {
                                 /** @enum {string} */
                                 kind: "delivery" | "pickup" | "service";
@@ -210523,6 +210859,7 @@ export interface operations {
                                 widthMm: number;
                                 heightMm: number;
                             };
+                            shippingMethodId?: string | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -210573,6 +210910,7 @@ export interface operations {
                                 widthMm: number;
                                 heightMm: number;
                             };
+                            shippingMethodId?: string | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -210869,6 +211207,11 @@ export interface operations {
                             kind: "delivery" | "pickup" | "service";
                             country: string;
                         } | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
                         lines: {
                             /** Format: uuid */
                             lineId: string;
@@ -210901,6 +211244,11 @@ export interface operations {
                             /** @enum {string} */
                             kind: "delivery" | "pickup" | "service";
                             country: string;
+                        } | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -211037,6 +211385,7 @@ export interface operations {
                         widthMm: number;
                         heightMm: number;
                     };
+                    shippingMethodId?: string | null;
                     lines: {
                         /** Format: uuid */
                         lineId: string;
@@ -211062,6 +211411,11 @@ export interface operations {
                             /** @enum {string} */
                             kind: "delivery" | "pickup" | "service";
                             country: string;
+                        } | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -211100,6 +211454,11 @@ export interface operations {
                             /** @enum {string} */
                             kind: "delivery" | "pickup" | "service";
                             country: string;
+                        } | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
                         } | null;
                         lines: {
                             /** Format: uuid */
@@ -211241,6 +211600,7 @@ export interface operations {
                         widthMm: number;
                         heightMm: number;
                     };
+                    shippingMethodId?: string | null;
                     lines: {
                         /** Format: uuid */
                         lineId: string;
@@ -211426,6 +211786,11 @@ export interface operations {
                                     kind: "delivery" | "pickup" | "service";
                                     country: string;
                                 } | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
+                                } | null;
                                 lines: {
                                     /** Format: uuid */
                                     lineId: string;
@@ -211471,6 +211836,11 @@ export interface operations {
                                     /** @enum {string} */
                                     kind: "delivery" | "pickup" | "service";
                                     country: string;
+                                } | null;
+                                shippingMethod?: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    name: string;
                                 } | null;
                                 lines: {
                                     /** Format: uuid */
@@ -211648,6 +212018,11 @@ export interface operations {
                                 kind: "delivery" | "pickup" | "service";
                                 country: string;
                             } | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                             lines: {
                                 /** Format: uuid */
                                 lineId: string;
@@ -211695,6 +212070,11 @@ export interface operations {
                                 /** @enum {string} */
                                 kind: "delivery" | "pickup" | "service";
                                 country: string;
+                            } | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
                             } | null;
                             lines: {
                                 /** Format: uuid */
@@ -213959,6 +214339,7 @@ export interface operations {
                         widthMm: number;
                         heightMm: number;
                     };
+                    shippingMethodId?: string | null;
                 };
             };
         };
@@ -224523,6 +224904,11 @@ export interface operations {
                         deliveryDefaults?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                             version: number;
                         };
                         defaultCurrency: null | string;
@@ -224545,6 +224931,11 @@ export interface operations {
                         deliveryDefaults?: {
                             deliveryTerms: string | null;
                             dispatchInstructions: string | null;
+                            shippingMethod?: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                            } | null;
                             version: number;
                         };
                         defaultCurrency: null | string;
@@ -225215,6 +225606,11 @@ export interface operations {
                 "application/json": {
                     deliveryTerms?: string | null;
                     dispatchInstructions?: string | null;
+                    shippingMethod?: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
                     customerSince?: string | null;
                     legalForm?: string | null;
                     industry?: string | null;
@@ -225234,6 +225630,11 @@ export interface operations {
                 } | {
                     deliveryTerms?: string | null;
                     dispatchInstructions?: string | null;
+                    shippingMethod?: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
                     customerSince?: string | null;
                     legalForm?: string | null;
                     industry?: string | null;
@@ -225385,6 +225786,11 @@ export interface operations {
                     "application/json": {
                         deliveryTerms: string | null;
                         dispatchInstructions: string | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
                         version: number;
                     };
                 };
@@ -225398,6 +225804,11 @@ export interface operations {
                     "application/json": {
                         deliveryTerms: string | null;
                         dispatchInstructions: string | null;
+                        shippingMethod?: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        } | null;
                         version: number;
                     };
                 };
@@ -225742,6 +226153,11 @@ export interface operations {
                 "application/json": {
                     deliveryTerms?: string | null;
                     dispatchInstructions?: string | null;
+                    shippingMethod?: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
                     customerSince?: string | null;
                     legalForm?: string | null;
                     industry?: string | null;
@@ -225761,6 +226177,11 @@ export interface operations {
                 } | {
                     deliveryTerms?: string | null;
                     dispatchInstructions?: string | null;
+                    shippingMethod?: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
                     customerSince?: string | null;
                     legalForm?: string | null;
                     industry?: string | null;

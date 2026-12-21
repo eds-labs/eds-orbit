@@ -74,7 +74,7 @@ export type Draft = Record<
   active: boolean;
   version: number;
   assignedEmployeeUserId?: string | null;
-  delivery?: Partial<SalesDeliveryDetails>;
+  delivery?: Partial<Pick<SalesDeliveryDetails, "deliveryTerms" | "dispatchInstructions">>;
 };
 
 const inputs = [

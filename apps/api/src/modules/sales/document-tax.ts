@@ -1,10 +1,13 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
+  salesTaxContext,
   salesTaxPreviewInput,
   type SalesLineTaxEvidence,
   type SalesTaxContext,
 } from "../../../../../packages/schemas/src/sales-tax.ts";
+import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
+import { salesOrderConfirmationIssuer } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
 import { DomainError } from "../../shared.ts";
 import {
   assertOfferReferences,
@@ -15,6 +18,7 @@ import {
 import {
   assertManagedTaxJurisdiction,
   previewExemptSalesTax,
+  isEuVatCountry,
 } from "./cross-border-tax.ts";
 import { offerCustomerPartnerId } from "./offer-customer.ts";
 
@@ -31,6 +35,85 @@ type TaxInput = {
   businessType: string;
   destination?: Destination | undefined;
 };
+
+export async function shippingMethodDispatchCountry(
+  tx: DbTx, s: Scope, shippingMethodId: string,
+) {
+  const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+  const method = await tx.logisticsShippingMethod.findFirst({
+    where: { ...scope, id: shippingMethodId, active: true },
+    select: { senderProfileId: true },
+  });
+  const sender = method && await tx.logisticsSenderProfile.findFirst({
+    where: { ...scope, id: method.senderProfileId, active: true },
+    select: { address: true },
+  });
+  const address = sender?.address;
+  if (address && typeof address === "object" && "country" in address &&
+      typeof address.country === "string")
+    return address.country;
+}
+
+export async function issuerDispatchCountry(
+  tx: DbTx, { projectId, workspaceId }: Pick<Scope, "projectId" | "workspaceId">,
+) {
+  const release = await tx.financeIssuerRelease.findFirst({
+    where: { projectId, workspaceId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { snapshot: true },
+  });
+  return salesOrderConfirmationIssuer.safeParse(release?.snapshot)
+    .data?.address.country;
+}
+
+export async function automaticDocumentTaxContext(
+  tx: DbTx,
+  s: Scope,
+  destination: Destination | undefined,
+  businessType: string,
+  shippingMethodId?: string | null,
+): Promise<SalesTaxContext> {
+  if (!destination || !isErpCountryCode(destination.country))
+    throw new DomainError("SALES_TAX_DESTINATION_REQUIRED", 422);
+  const dispatchCountry = shippingMethodId
+    ? await shippingMethodDispatchCountry(tx, s, shippingMethodId)
+    : await issuerDispatchCountry(tx, s);
+  if (!dispatchCountry || !isErpCountryCode(dispatchCountry))
+    throw new DomainError("SALES_TAX_DISPATCH_REQUIRED", 422);
+  const countryCode = destination.kind === "pickup" ? dispatchCountry : destination.country;
+  let treatment: SalesTaxContext["treatment"] = "taxable";
+  if (destination.kind === "delivery" && dispatchCountry !== countryCode &&
+      isEuVatCountry(dispatchCountry)) {
+    if (!isEuVatCountry(countryCode)) treatment = "export";
+    else if (businessType === "B2B") treatment = "intra_community";
+  }
+  return salesTaxContext.parse({
+    countryCode,
+    on: new Date().toISOString().slice(0, 10),
+    treatment,
+    dispatchCountry,
+    automatic: true,
+  });
+}
+
+/** Check the live route while retaining the historical valuation date. */
+export async function assertAutomaticDocumentTaxRoute(
+  tx: DbTx,
+  s: Scope,
+  saved: SalesTaxContext,
+  destination: Destination | undefined,
+  businessType: string,
+  shippingMethodId?: string | null,
+) {
+  if (!saved.automatic) return;
+  const current = await automaticDocumentTaxContext(
+    tx, s, destination, businessType, shippingMethodId,
+  );
+  if (current.dispatchCountry !== saved.dispatchCountry ||
+      current.countryCode !== saved.countryCode ||
+      current.treatment !== saved.treatment)
+    throw new DomainError("SALES_TAX_REVIEW_REQUIRED", 409);
+}
 
 export async function resolveDocumentTaxes<Line extends TaxLine>(
   tx: DbTx,
@@ -83,7 +166,9 @@ export async function resolveDocumentTaxes<Line extends TaxLine>(
   if (taxContext.dispatchCountry && destination)
     assertManagedTaxJurisdiction({
       origin: taxContext.dispatchCountry,
-      destination: destination.country,
+      destination: taxContext.automatic && destination.kind === "pickup"
+        ? taxContext.dispatchCountry
+        : destination.country,
       taxCountry: taxContext.countryCode,
       kind: destination.kind,
       businessType,
@@ -119,8 +204,9 @@ export async function resolveDocumentTaxes<Line extends TaxLine>(
   }
   let index = 0;
   return cleanLines.map((line, position) => {
-    if (!references[position]) return line;
-    const classId = articles[index++]?.taxClassId;
+    const reference = references[position];
+    if (!reference && !taxContext.automatic) return line;
+    const classId = reference ? articles[index++]?.taxClassId : undefined;
     const rate = classId ? rates.get(classId) : undefined;
     if (!rate)
       return {
@@ -170,7 +256,7 @@ export function assertDocumentTaxReady(
 }
 
 export async function previewDocumentTax(tx: DbTx, s: Scope, raw: unknown) {
-  const { taxContext, reference, businessType, destination, lines } =
+  const { taxContext, reference, businessType, destination: requestedDestination, shippingMethodId, lines } =
     salesTaxPreviewInput.parse(raw);
   const partnerId = await offerCustomerPartnerId(tx, s, reference);
   const profile = businessType
@@ -183,15 +269,32 @@ export async function previewDocumentTax(tx: DbTx, s: Scope, raw: unknown) {
         },
         select: { defaultBusinessType: true },
       });
+  const effectiveBusinessType = businessType ?? profile?.defaultBusinessType ?? "B2B";
+  let destination: Destination | undefined;
+  if (requestedDestination) {
+    let kind = requestedDestination.kind;
+    if (!kind) {
+      const references = lines.flatMap<{ itemId: string } | { articleId: string }>(
+        ({ itemId, articleId }) => itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+      );
+      const types = await assertOfferReferences(tx, s, references, "accept");
+      kind = types.some((type) => type === "stock" || type === "bundle") ? "delivery" : "service";
+    }
+    destination = { country: requestedDestination.country, kind };
+  }
+  const context = taxContext ?? await automaticDocumentTaxContext(
+    tx, s, destination, effectiveBusinessType, shippingMethodId,
+  );
   return {
+    ...(!taxContext && { taxContext: context }),
     lines: (
       await resolveDocumentTaxes(
         tx,
         s,
         {
-          taxContext,
+          taxContext: context,
           partnerId,
-          businessType: businessType ?? profile?.defaultBusinessType ?? "B2B",
+          businessType: effectiveBusinessType,
           destination,
         },
         lines,

@@ -166,6 +166,19 @@ describe("ERP targets on the project route table", () => {
     expect(targetsFor("finance").some(({ id }) => id === "tax-rates")).toBe(false);
   });
 
+  it("places makers and shipping configuration under ERP administration", () => {
+    const ids = [
+      "manufacturers", "brands",
+      "shipping-methods", "shipping-rules", "shipping-carriers",
+      "shipping-accounts", "shipping-packaging",
+    ];
+    expect(
+      erpTargets.filter(({ area }) => area === "administration").map(({ id }) => id),
+    ).toEqual(expect.arrayContaining(ids));
+    expect(erpTargets.filter(({ area }) => area === "shipping").map(({ id }) => id))
+      .toEqual(["shipments", "supplier-dispatch"]);
+  });
+
   it("keeps stock and shipping workspaces favoritable and resolves bookmarks to the same target", () => {
     const ids = [
       "warehouse-overview", "stock-movements", "replenishment",

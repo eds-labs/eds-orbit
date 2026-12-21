@@ -1,3 +1,4 @@
+import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { projectCompanyProfile } from "./project-company-data.ts";
@@ -93,6 +94,7 @@ export const salesOrderConfirmationSnapshot = z.strictObject({
   number: humanText.max(160),
   orderId: z.uuid(),
   orderReference: humanText.max(160),
+  customerReferences: salesOrderCustomerReferences.optional(),
   orderRevision: positiveRevision,
   issuedAt: z.iso.datetime(),
   issuer: salesOrderConfirmationIssuer,
@@ -114,6 +116,7 @@ export const salesOrderConfirmationSnapshot = z.strictObject({
   documentAddresses: salesDocumentAddresses.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
   deliveryTerms: humanText.max(1000).optional(),
+  shippingMethod: humanText.max(1000).optional(),
   destination: z
     .strictObject({
       kind: z.enum(["delivery", "pickup", "service"]),

@@ -238,12 +238,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           },
         });
         await tx.inventoryArticle.update({ where: { id: articleId }, data: { taxClassId } });
-        return { articleId, previousClass: article.taxClassId };
+        return { articleId, previousClass: article.taxClassId, sku: article.sku };
       });
       try {
         const base = draft();
         const taxContext = { countryCode: "DE", on: "2026-12-20" };
         const position = { ...base.lines[0]!, quantity: 1, unitNet: "100.00", taxBasisPoints: 0 };
+        const automatic = await okay(post("/tax-preview", {
+          reference: { customerId },
+          destination: { country: "DE" },
+          lines: [{ id: position.id, itemId: position.itemId, taxBasisPoints: 0 }],
+        }));
+        expect(automatic).toMatchObject({
+          taxContext: { automatic: true, countryCode: "DE", dispatchCountry: "DE", treatment: "taxable" },
+          lines: [{ taxBasisPoints: 1900, taxEvidence: { status: "resolved", classId: taxClassId } }],
+        });
         const saved = await okay<SalesOrderDraftView>(post("/order-drafts", { ...base, taxContext, lines: [position] }));
         expect(saved.amounts.totals.gross).toBe("119.00");
         expect(saved.lines[0]).toMatchObject({ taxBasisPoints: 1900, taxEvidence: { status: "resolved", classId: taxClassId } });
@@ -270,6 +279,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(reviewed.lines[0]?.taxEvidence).toMatchObject({ rateId });
         const released = await okay<Order>(post(`/orders/${saved.id}/release`, approval(await preview(saved.id))));
         expect(released.lines[0]).toMatchObject({ taxBasisPoints: 2000 });
+        expect(await okay(post(`/records/order/${released.id}`, undefined, { method: "GET" })))
+          .toMatchObject({ lines: [{ articleNumber: fixtureIds.sku }] });
         const original = await fixture.run((tx) =>
           tx.financeSaleOrder.findUniqueOrThrow({ where: { id: released.id }, select: { releaseSnapshot: true } }),
         );

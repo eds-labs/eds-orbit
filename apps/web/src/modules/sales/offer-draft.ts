@@ -134,6 +134,7 @@ export type DraftLine = {
 export type Choice = {
   value: string;
   label: string;
+  sku?: string;
   name?: string;
   stockArticle?: boolean;
   unit?: string;
@@ -260,6 +261,7 @@ export function catalogChoices(
   }: CatalogArticle) => ({
     value: `article:${id}`,
     label: `${sku} · ${name}`,
+    sku,
     name,
     unit,
     baseUnitCode,
@@ -294,6 +296,7 @@ export function catalogChoices(
       unit: row.unit,
       stockLocation: row.location,
       stockArticle: true,
+      sku: row.sku,
       name: row.variant,
       articleId: row.articleId,
       baseUnitCode: row.baseUnitCode,

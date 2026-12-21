@@ -1,4 +1,5 @@
-import { assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
+import { salesOrderCustomerReferences, type SalesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
+import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, automaticDocumentTaxContext, issuerDispatchCountry, resolveDocumentTaxes, shippingMethodDispatchCountry } from "./document-tax.ts";
 import { salesLineTaxEvidence, salesTaxContext } from "../../../../../packages/schemas/src/sales-tax.ts";
 import { orderPriceSelection, type OrderPriceEvidence } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import { readOfferPriceEvidence, saveOfferPriceEvidence } from "./offer-prices.ts";
@@ -72,6 +73,7 @@ import {
   deliveriesLinkedToOrders,
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
+import { resolveSalesShippingMethod } from "./delivery-details.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
 import {
@@ -107,6 +109,7 @@ import {
   readOrderSource,
   regulatoryItems,
   saleDestination,
+  type SaleDestination,
 } from "./operations-context.ts";
 import { readCompanyData } from "../../platform/management/company-data.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
@@ -246,6 +249,7 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  customerReferences: salesOrderCustomerReferences.optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   amounts: salesLineTotalsView.optional(),
   paymentConditions: selectedPaymentConditions.optional(),
@@ -717,14 +721,28 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     i.snapshot.destination,
     previousSnapshot,
   );
-  const taxContext = i.snapshot.taxContext === undefined
+  const requestedTax = i.snapshot.taxContext === undefined
     ? previousSnapshot?.taxContext
     : i.snapshot.taxContext ?? undefined;
+  const taxDestination = addresses.destination ?? (requestedTax?.automatic
+    ? {
+        country: addresses.recipient.country,
+        kind: articleTypes.some((type) => type === "stock" || type === "bundle")
+          ? "delivery" as const : "service" as const,
+      }
+    : undefined);
+  const requestedShippingMethod = i.deliverySelection?.shippingMethodId;
+  const taxContext = requestedTax?.automatic
+    ? await automaticDocumentTaxContext(tx, s, taxDestination, businessType,
+        requestedShippingMethod === undefined && previousRevision
+          ? (await offerDeliveryDetails(tx, s, previousRevision.id))?.shippingMethod?.id
+          : requestedShippingMethod)
+    : requestedTax;
   const taxedLines = await resolveDocumentTaxes(tx, s, {
     taxContext,
     partnerId: company.counterpartyId,
     businessType,
-    destination: addresses.destination,
+    destination: taxDestination,
   }, i.snapshot.lines);
   if (!managed) assertDocumentTaxReady(taxedLines);
   const priorEvidence: Record<string, OrderPriceEvidence> = previousRevision
@@ -785,6 +803,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     ...i.snapshot,
     taxContext,
     ...addresses,
+    ...(taxContext?.automatic && { destination: taxDestination }),
     businessType,
     currency: offerCurrency,
     ...(conditions ? { paymentConditions: conditions } : {}),
@@ -897,7 +916,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
 async function assertOfferSourceEligibility(
   tx: DbTx,
   s: Scope,
-  offer: { companyId: string; snapshot: unknown; setSnapshots: unknown },
+  offer: { id: string; companyId: string; snapshot: unknown; setSnapshots: unknown },
   reviewTax = false,
 ) {
   const { counterpartyId } = await companyReference(tx, s, offer.companyId);
@@ -905,22 +924,30 @@ async function assertOfferSourceEligibility(
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   // Recheck the current customer and Sales eligibility without replacing any frozen terms.
-  const { lines, destination, taxContext, businessType } = offerSnapshot.parse(offer.snapshot);
-  if (taxContext && reviewTax) {
-    const current = await resolveDocumentTaxes(tx, s, {
-      taxContext,
-      partnerId: counterpartyId,
-      businessType,
-      destination,
-    }, lines);
-    assertDocumentTaxReady(lines, current);
-  }
+  const { lines, destination, recipient, taxContext, businessType } = offerSnapshot.parse(offer.snapshot);
   const articleTypes = await assertOfferReferences(
     tx,
     s,
     offerReferences(lines),
     "accept",
   );
+  if (taxContext && reviewTax) {
+    const taxDestination = destination ?? (taxContext.automatic ? {
+      country: recipient.country,
+      kind: articleTypes.some((type) => type === "stock" || type === "bundle")
+        ? "delivery" as const : "service" as const,
+    } : undefined);
+    if (taxContext.automatic)
+      await assertAutomaticDocumentTaxRoute(tx, s, taxContext, taxDestination,
+        businessType, (await offerDeliveryDetails(tx, s, offer.id))?.shippingMethod?.id);
+    const current = await resolveDocumentTaxes(tx, s, {
+      taxContext,
+      partnerId: counterpartyId,
+      businessType,
+      destination: taxDestination,
+    }, lines);
+    assertDocumentTaxReady(lines, current);
+  }
   const sets = readOfferSets(offer.setSnapshots, lines.length);
   let referenceIndex = 0;
   for (const [position, line] of lines.entries()) {
@@ -1091,7 +1118,7 @@ async function orderableOffer(tx: DbTx, s: Scope, offerId: string) {
 async function existingOfferOrder(tx: DbTx, s: Scope, offerId: string) {
   return tx.financeSaleOrder.findFirst({
     where: { ...offerScope(s), offerId },
-    select: { id: true },
+    select: { id: true, customerReferences: true },
   });
 }
 
@@ -1251,11 +1278,16 @@ export async function createOrder(
   s: Scope,
   offerId: string,
   processProfileKind?: SalesProcessKind,
+  customerReferences?: SalesOrderCustomerReferences,
 ) {
   await requireModule(tx, s);
   const offer = await orderableOffer(tx, s, offerId);
   const existing = await existingOfferOrder(tx, s, offerId);
   if (existing) {
+    if (customerReferences &&
+      (!existing.customerReferences ||
+        hash(existing.customerReferences) !== hash(customerReferences)))
+      throw new DomainError("RETRY_CONFLICT", 409);
     const order = await orderView(tx, s, existing.id);
     if (processProfileKind && order.processProfile?.kind !== processProfileKind)
       throw new DomainError("SALES_ORDER_PROCESS_FROZEN", 409);
@@ -1281,6 +1313,7 @@ export async function createOrder(
       offerId,
       createdAt,
       offerRepresentativeSnapshot: json(offerRepresentativeSnapshot),
+      ...(customerReferences && { customerReferences: json(customerReferences) }),
       externalKey: offer.externalKey,
       ...(destination && { destination: json(destination) }),
     },
@@ -1470,6 +1503,7 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
   assertReleasedOrder(row);
   const {
     releaseSnapshot: _releaseSnapshot,
+    customerReferences: _customerReferences,
     offerRepresentativeSnapshot: _offerRepresentativeSnapshot,
     releaseCompanyId: _releaseCompanyId,
     releasedBy: _releasedBy,
@@ -1775,6 +1809,7 @@ export const deliveryInput = z.strictObject({
   lines: positions,
   destination: saleDestination.optional(),
   transport: saleTransportContext.optional(),
+  shippingMethodId: z.uuid().toLowerCase().nullable().optional(),
 });
 
 type DeliveryInput = z.output<typeof deliveryInput>;
@@ -1825,6 +1860,28 @@ export function planReservedDeliveryOrder(
     };
   });
   return { order, destination, selected };
+}
+
+export async function assertDeliveryShippingMethodTax(
+  tx: DbTx,
+  s: Scope,
+  order: Pick<Awaited<ReturnType<typeof orderView>>, "id" | "orderRevision">,
+  shippingMethodId: string | null | undefined,
+  destination: SaleDestination | undefined,
+) {
+  if (shippingMethodId === undefined && !destination) return;
+  const source = await readOrderSource(tx, s, order.id, order.orderRevision);
+  const original = offerSnapshot.parse(source.snapshot);
+  if (!original.taxContext?.automatic) return;
+  const dispatch = shippingMethodId
+    ? await shippingMethodDispatchCountry(tx, s, shippingMethodId)
+    : await issuerDispatchCountry(tx, s);
+  if (
+    dispatch !== original.taxContext.dispatchCountry ||
+    (destination && original.destination && destination.kind !== original.destination.kind) ||
+    (destination?.kind === "delivery" && destination.country !== original.taxContext.countryCode)
+  )
+    throw new DomainError("SALES_CROSS_BORDER_DESTINATION_UNVERIFIED", 422);
 }
 
 type ReservedDeliveryPlan = Awaited<
@@ -1908,6 +1965,10 @@ export async function deliver(
     orderId,
     i,
   );
+  const shippingMethod = await resolveSalesShippingMethod(
+    tx, s, i.shippingMethodId, order.deliveryDetails?.shippingMethod,
+  );
+  await assertDeliveryShippingMethodTax(tx, s, order, shippingMethod?.id ?? i.shippingMethodId, destination ?? undefined);
   await assertOrderAdvanceDelivery(
     tx,
     s,
@@ -1930,6 +1991,7 @@ export async function deliver(
   const row = await tx.financeDelivery.create({
     data: {
       ...ids(s),
+      ...(shippingMethod && { shippingMethod }),
       id: deliveryId,
       orderId,
       orderRevision: order.orderRevision,

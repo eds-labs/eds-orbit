@@ -21,7 +21,7 @@ import {
 } from "../crm/contract.ts";
 import { offerContentLanguages } from "../inventory/contract.ts";
 import { selectOfferPaymentConditions } from "./customer-conditions.ts";
-import { configuredDeliveryDefaults } from "./delivery-details.ts";
+import { configuredDeliveryDefaults, resolveSalesShippingMethod } from "./delivery-details.ts";
 import { requireModule } from "./gate.ts";
 
 export async function readOrderDraftCustomer(tx: DbTx, s: Scope, id: string) {
@@ -152,6 +152,7 @@ export async function resolveOrderDraftTerms(
     paymentMethodId,
     paymentTermId,
     deliveryDetails,
+    shippingMethodId,
     refreshPaymentConditions,
   } = input;
   if (contentLanguage && contentLanguage !== previous?.contentLanguage) {
@@ -183,12 +184,16 @@ export async function resolveOrderDraftTerms(
     method || term
       ? { ...(method && { method }), ...(term && { term }) }
       : undefined;
-  const delivery = deliveryDetails
+  const shippingMethod = await resolveSalesShippingMethod(
+    tx, s, shippingMethodId, previous?.deliveryDetails?.shippingMethod,
+  );
+  const delivery = deliveryDetails || shippingMethodId !== undefined
     ? {
         deliveryTerms: previous?.deliveryDetails?.deliveryTerms ?? null,
         dispatchInstructions:
           previous?.deliveryDetails?.dispatchInstructions ?? null,
         ...deliveryDetails,
+        ...(shippingMethod !== undefined && { shippingMethod }),
       }
     : previous?.deliveryDetails;
   const language =

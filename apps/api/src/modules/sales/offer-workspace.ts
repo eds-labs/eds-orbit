@@ -1,3 +1,4 @@
+import { positionArticleNumbers } from "./position-article-numbers.ts";
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -22,6 +23,7 @@ import { projectAppliedSalesPrice } from "./order-draft-prices.ts";
 export const salesOfferDetailView = salesOfferDetailMeta.extend({
   snapshot: offerSnapshot,
   appliedPrices: z.array(offerAppliedPrice).optional(),
+  articleNumbers: z.array(z.string().nullable()).max(100).optional(),
 });
 
 const sortColumns: Record<SalesOfferSort, Prisma.Sql> = {
@@ -205,7 +207,9 @@ export async function readSalesOffer(tx: DbTx, s: Scope, id: string) {
         id: lineId, ...projectAppliedSalesPrice(evidence, can(s, CONDITIONS_READ)),
       }))
     : [];
+  const articleNumber = await positionArticleNumbers(tx, s, snapshot.lines);
   return {
+    articleNumbers: snapshot.lines.map((line) => articleNumber(line) ?? null),
     ...(appliedPrices.length > 0 && { appliedPrices }),
     ...listItem({
       ...offer,

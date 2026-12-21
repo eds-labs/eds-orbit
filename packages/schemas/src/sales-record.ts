@@ -1,5 +1,6 @@
 import { salesOrderListItem } from "./sales-order-list.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
+import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
 import { crossBorderInvoiceTreatment } from "./sales-cross-border-evidence.ts";
 import { languageCode } from "./project-settings.ts";
@@ -162,6 +163,7 @@ export const salesRecordView = z.object({
     .extend({ reference: z.string(), revision: z.int().positive().optional() })
     .optional(),
   sources: z.array(deliveryOrderSource).min(2).max(25).optional(),
+  customerReferences: salesOrderCustomerReferences.optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   invoiceSourceState: salesInvoiceSourceState.optional(),
   invoiceDeliverySources: salesInvoiceDraftDeliverySources.optional(),
@@ -184,6 +186,7 @@ export const salesRecordView = z.object({
         sourceOfferLineId: z.uuid().optional(),
         sourceDraftLineId: z.uuid().optional(),
         articleName: z.string().optional(),
+        articleNumber: z.string().optional(),
         unit: z.string().optional(),
         taxBasisPoints: z.int().min(0).max(10_000).optional(),
         reserved: salesQuantityValue.optional(),
