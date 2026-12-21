@@ -166,6 +166,16 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.26 Sales end-to-end acceptance (local)
+
+| Requirement | Acceptance evidence |
+| --- | --- |
+| SAL-004, SAL-014 and SAL-017 | One linked browser-originated sale preserves reviewed terms and exact output through conversion, warehouse booking and issuance. Scoped API state and the test transport record the same invoice and document fingerprints. |
+| UX-015 and UX-022 | Four Sales lists, Quick and Full views, follow-up links, work tabs, all affected Studio publications and native fallback are exercised in the acceptance matrix. |
+| ARC-003 and ARC-005 | Access and RLS matrices, OAuth MCP scope, foreign organization reads and writes, and entitlement removal before Mail processing. |
+
+See the [acceptance scenarios and evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.26.md).
+
 ## AP08-UX.25 Document email composer (local)
 
 | Requirement | Implementation evidence |

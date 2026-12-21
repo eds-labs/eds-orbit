@@ -210,6 +210,16 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.26 Sales end-to-end acceptance (local)
+
+The local acceptance records a linked stock sale through offer acceptance,
+order confirmation, delivery and invoice, with pinned PDF and reviewed
+test email for each issuable document. The regression matrix covers
+service and consolidation variants, Studio, project scope, roles and
+entitlements. See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.26.md),
+[operator guide](erp/requirements/orbit-erp-ap08-ux/AP08-UX.26-user-guide.md),
+and [pending live protocol](erp/requirements/orbit-erp-ap08-ux/AP08-UX.26-live-acceptance.md).
+
 ## AP08-UX.25 Document email composer (local)
 
 Offers, issued confirmations, deliveries and invoices share a dedicated email

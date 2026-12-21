@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import {
   salesOutputSendView,
   salesOutputSendPreviewView,
@@ -16,6 +16,10 @@ import {
   type MailFactories,
   type OutgoingMail,
 } from "../src/platform/email/transport.ts";
+import {
+  defaultEntitlements,
+  setEntitlementsResolver,
+} from "../src/platform/entitlements/entitlements.ts";
 import { registeredConnectionProvider } from "../src/platform/modules/contributions.ts";
 import { buildServer } from "../src/server.ts";
 import { data, entity, update } from "../src/shared.ts";
@@ -533,6 +537,131 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           });
         });
       }
+    });
+
+    it("keeps a document, its composer and its queued send in the owning organization", async () => {
+      const ownerId = fixture.people.owner!.id;
+      const foreign = await authDb.workspace.create({
+        data: {
+          name: "Synthetic dispatch organization",
+          members: { create: { userId: ownerId, role: "owner" } },
+        },
+      });
+      try {
+        const { id: projectId } = await authDb.project.create({
+          data: { workspaceId: foreign.id, name: "Synthetic Sales project" },
+        });
+        await scoped(foreign.id, projectId, (tx) =>
+          tx.projectModule.create({
+            data: {
+              workspaceId: foreign.id,
+              projectId,
+              moduleId: "sales",
+              enabled: true,
+              moduleVersion: "1.0.0",
+            },
+          }),
+        );
+
+        const foreignSettings = await call("GET", "/document-email-templates", { projectId });
+        expect(foreignSettings.statusCode, foreignSettings.body).toBe(200);
+
+        const recipient = address("owning-organization-only");
+        const sendRequest = approval(recipient);
+        const sendPath = outputPath + "/sends";
+        const send = await okay(
+          call("POST", sendPath, { payload: sendRequest }),
+          salesOutputSendView,
+        );
+        const ownOutput = await okay(call("GET", outputPath), salesOutputView);
+        expect(ownOutput.sends).toEqual(
+          expect.arrayContaining([expect.objectContaining({ id: send.id, recipient })]),
+        );
+
+        const previewRequest = {
+          senderId: ownOutput.composer!.senders[0]!.id,
+          recipient,
+          subject: "Organization-only subject",
+          text: "Organization-only message.",
+          sha256: digest,
+        };
+        for (const response of await Promise.all([
+          call("GET", outputPath, { projectId }),
+          call("GET", outputPath + "/pdf", { projectId }),
+          call("POST", sendPath + "/preview", { projectId, payload: previewRequest }),
+          call("POST", sendPath, { projectId, payload: sendRequest }),
+          call("POST", `${sendPath}/${send.id}/reconcile`, { projectId }),
+        ])) {
+          expect(response.statusCode, response.body).toBe(404);
+          expect(response.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+          for (const value of [recipient, digest, send.resultRef, previewRequest.senderId])
+            expect(response.body).not.toContain(value);
+        }
+
+        await expect(sendQueuedEmail({
+          ...fixture.scope(),
+          workspaceId: foreign.id,
+          projectId,
+        }, send.resultRef)).rejects.toMatchObject({ status: 404 });
+        expect(captured.some((mail) => mail.to.includes(recipient))).toBe(false);
+        await sendQueuedEmail(fixture.scope(), send.resultRef);
+        expect(captured.filter((mail) => mail.to.includes(recipient))).toHaveLength(1);
+      } finally {
+        await authDb.workspace.delete({ where: { id: foreign.id } });
+      }
+    });
+
+    it("reevaluates the Sales license after a valid review and before a queued handover", async () => {
+      const { composer } = await okay(call("GET", outputPath), salesOutputView);
+      const sendPath = outputPath + "/sends";
+      const fields = {
+        senderId: composer!.senders[0]!.id,
+        recipient: address("sales-license-removed"),
+        subject: "Synthetic license check",
+        text: "Synthetic document.",
+        sha256: digest,
+      };
+      const review = await okay(
+        call("POST", sendPath + "/preview", { payload: fields }),
+        salesOutputSendPreviewView,
+      );
+      const confirm = { ...fields, ...approval(fields.recipient), approvalHash: review.approvalHash };
+      const queued = await okay(call("POST", sendPath, { payload: confirm }), salesOutputSendView);
+
+      setEntitlementsResolver((workspaceId) => {
+        const grants = defaultEntitlements();
+        if (workspaceId !== fixture.workspaceId) return grants;
+        return {
+          ...grants,
+          modulesAllowed: new Set([...grants.modulesAllowed!].filter((moduleId) => moduleId !== "sales")),
+        };
+      });
+      try {
+        for (const response of await Promise.all([
+          call("GET", outputPath),
+          call("GET", outputPath + "/pdf"),
+          call("POST", sendPath + "/preview", { payload: fields }),
+          call("POST", sendPath, { payload: confirm }),
+          call("POST", `${sendPath}/${queued.id}/reconcile`),
+        ])) {
+          expect(response.statusCode, response.body).toBe(403);
+          expect(response.json()).toMatchObject({ error: { code: "MODULE_ENTITLEMENT_REQUIRED" } });
+        }
+        await sendQueuedEmail(fixture.scope(), queued.resultRef);
+        expect(captured.some((mail) => mail.to.includes(fields.recipient))).toBe(false);
+        await fixture.run(async (tx, scope) => {
+          expect(data(await entity(tx, scope, EMAIL_KIND, queued.resultRef)))
+            .toMatchObject({ status: "failed", code: "MODULE_ENTITLEMENT_REQUIRED" });
+        });
+      } finally {
+        setEntitlementsResolver();
+      }
+
+      expect(await okay(
+        call("POST", `${sendPath}/${queued.id}/reconcile`),
+        salesOutputSendView,
+      )).toMatchObject({ status: "failed", resultRef: queued.resultRef });
+      expect((await call("GET", outputPath + "/pdf")).rawPayload).toEqual(originalPdf);
     });
 
     it("protects PDF access and rechecks the original Sales actor before handover", async () => {

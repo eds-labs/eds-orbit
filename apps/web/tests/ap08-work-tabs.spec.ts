@@ -481,16 +481,23 @@ test("asks before leaving a project with an unsaved background work tab", async 
     "",
   );
   await closeDraftBillingAddress(draft(page));
-  const project = page
-    .getByRole("combobox", { name: "Project", exact: true })
-    .first();
+  const switchArea = page.getByRole("button", { name: "Switch Orbit area" });
+  const switcher = page.getByRole("dialog", { name: "Switch Orbit area" });
+  async function selectSibling() {
+    if (!(await switcher.isVisible())) await switchArea.click();
+    await switcher
+      .getByRole("combobox", { name: "Project", exact: true })
+      .selectOption(siblingProjectId);
+  }
   const guard = page.getByRole("dialog", { name: "Unsaved changes" });
-  await project.selectOption(siblingProjectId);
+  await selectSibling();
   await expect(guard).toBeVisible();
   await guard
     .getByRole("button", { name: "Keep editing", exact: true })
     .click();
   await expect(page).toHaveURL(new RegExp(root));
+  if (await switcher.isVisible())
+    await switcher.getByRole("button", { name: "Close", exact: true }).click();
   await work(page)
     .getByRole("button", { name: /New order draft.*unsaved/ })
     .click();
@@ -499,7 +506,7 @@ test("asks before leaving a project with an unsaved background work tab", async 
     "Keep this background draft",
   );
   await closeDraftBillingAddress(draft(page));
-  await project.selectOption(siblingProjectId);
+  await selectSibling();
   await guard.getByRole("button", { name: "Discard", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/p/${siblingProjectId}/`));
   await expect(work(page)).toHaveCount(0);
