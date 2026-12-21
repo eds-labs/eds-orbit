@@ -50,3 +50,28 @@ Re-seeding creates new synthetic identities. Keep browser account files, credent
 ## Verification
 
 The commands below are run from the worktree root on Node 24.18.0. Test environment values remain in ignored files.
+
+| Command / log under the runtime evidence directory | Exit / result |
+| --- | --- |
+| Frozen install, Prisma generation and `node scripts/test-db-for-worktree.ts` | 0. Fresh branch-specific schema, least-privilege grant deployment and real-role isolation probes. The first run used outdated local DB configuration; the local Docker stack's matching configuration worked without rotating shared credentials. |
+| `pnpm lint`, `pnpm typecheck` with `NODE_OPTIONS=--max-old-space-size=8192` | 0 / 0. Initial default heap attempts exhausted the heap. No import-boundary violations. |
+| `pnpm build` with `NODE_OPTIONS=--max-old-space-size=8192` | 0. Optimized Next.js build and production TypeScript pass after raising the heap. |
+| Browser baseline command above (`capture.log`) | 0. One scenario, 18 screenshots. Visible document content, real read-only output, and mailbox unavailable with PDF still present. |
+| `pnpm test:e2e ap08-sales-navigation ap08-offer-lifecycle ap08-order-confirmation ap08-document-flow ap08-document-output ap08-invoice-allocations ap08-invoice-draft ap08-delivery-assistant` (`browser.log`) | 1 initially. 16 passed, 1 failed, 5 skipped. The confirmation editor's customer choice timed out while another browser run used the same project and temporarily assigned a custom Studio profile. The confirmation test passed on a serial rerun. Document Flow and the Worker cases were run separately. The optional Logistics/returns variant was not part of this fixture run. |
+| `E2E_AP08_CORRECTION=1 pnpm test:e2e ap08-document-flow` (`flow.log`) | 0. Four passed, including scoped Finance state and real Studio Designer publication and restoration. |
+| `pnpm test:e2e ap08-order-confirmation ap08-delivery-followup` (`followup.log`) | 0. Five passed against a live local Worker, including explicit confirmation, immutable archive, permission-scoped retry and profile fallback. |
+| `CI=true node --env-file=.runtime/local.env --env-file=.runtime/test.env node_modules/vitest/vitest.mjs run sales-document-output sales-document-dispatch sales-mcp queue-dispatch rls-matrix studio/src/sales-dispatch --fileParallelism --maxWorkers=3` (`priority.log`) | 0. 73 passed in 8 suites covering archive bytes, enqueue, synthetic transport, retry, scoped roles and project isolation, MCP and registries. |
+| Same local Vitest runner with `run sales-document-output sales-document-dispatch sales-mcp sales-order-draft-reference-schema rls-matrix access-matrix queue-dispatch module-activation packages/studio/src/sales --fileParallelism --maxWorkers=2` (`core.log`) | 0. 240 passed in 25 suites, including the complete route Access Matrix and Sales Studio registries. |
+| Same local Vitest runner with `run erp-warehouse-lifecycle inventory-stock-block-mcp ap04-commerce-mcp sales-delivery-assistant sales-consolidated-delivery sales-order-release --fileParallelism --maxWorkers=2` (`ap04-boundary.log`) | 0. 23 passed in 6 suites covering the AP04/Sales warehouse and MCP boundary. |
+| Same local Vitest runner with `run sales- rls-matrix access-matrix queue-dispatch module-activation inventory-stock` (`vitest-configured.log`) | 1. 551 passed, three failed, two skipped in 79 suites. The only failed suite was the existing Sales operations suite below. |
+| Same local Vitest runner with `run apps/api/tests/sales-operations.integration.test.ts` (`sales-operations.log`) | 1. 28 passed, three failed on original fixtures after the same issues appeared in the broader selection. See below. |
+| `pnpm test:migration-profile`, `pnpm test:coolify-compose` | 0 / 0. Disposable legacy upgrade, real-role grant checks and Compose/schema release guards. |
+| `pnpm framework:check`, `pnpm secrets:check`, AP08 package validator and `python3 scripts/erp-requirements/cli.py validate` | 0 for each. 47 core AP08 tasks and 621 catalog entries validated. No changes were made to the core AP08 status or the .01–.19 tasks and evidence. |
+
+The initial broad Vitest invocation did not have usable test configuration. The rerun loaded the test-only runtime configuration at process startup and worktree URLs before imports with `CI=true`. The test-only captures and both commits preserve the runtime product and schema. OpenAPI generation, schema changes, MCP changes, Studio publications and public help changes are unnecessary for this baseline snapshot. The Playwright acceptance temporarily publishes synthetic layouts in the local fixture only and restores their content.
+
+## Blocking baseline regression
+
+The existing EOP 36 Sales operations tests are red on the reviewed main runtime sources. The service-only Finance handoff and canonical billing/shipping selection cases fail with `SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED`. The Sales defaults and document overrides case fails with `SALES_CROSS_BORDER_DESTINATION_UNVERIFIED`. These errors come from the authoritative existing cross-border and destination checks during `issueDelivery` in `service.ts:2256`. The fixture expectations require reconciliation with those checks. This intake leaves the tax and delivery policy intact.
+
+AP08-UX.20 remains BLOCKED at the regression gate. AP08-UX.21 is the next defined implementation package after this gate is resolved. No production release or migration is associated with this change. Local rollback is a revert of the documentation/test commits. Synthetic DB and logs are isolated and can be retained for diagnosis.

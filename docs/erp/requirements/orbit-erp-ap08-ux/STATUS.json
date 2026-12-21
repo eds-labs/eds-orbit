@@ -197,13 +197,13 @@
     },
     {
       "id": "AP08-UX.20",
-      "status": "IN_PROGRESS",
+      "status": "BLOCKED",
       "start_head": "d9d2e7eff7aca5ed8afd1c5b4c3f8bbed7aec080",
-      "implementation_commit": null,
+      "implementation_commit": "f464be71e92223f7b9f2002187accf48b6467a0d",
       "evidence_file": "evidence/AP08-UX.20.md",
       "completed_at": null,
-      "delivery": null,
-      "blocker": null
+      "delivery": "local",
+      "blocker": "Vorgeschriebene Sales-Regression am Startstand rot: drei Alt-Fälle in sales-operations.integration.test.ts scheitern an SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED bzw. SALES_CROSS_BORDER_DESTINATION_UNVERIFIED. Matrix, reproduzierbarer Referenzdatensatz und Browser-Baseline liegen vor."
     },
     {
       "id": "AP08-UX.21",
