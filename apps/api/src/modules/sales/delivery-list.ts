@@ -44,6 +44,9 @@ export async function listSalesDeliveries(
       SELECT delivery.id, delivery."externalKey" AS reference, delivery."orderId",
              sale."externalKey" AS "orderReference", delivery."orderRevision",
              to_char(delivery."deliveredOn", 'YYYY-MM-DD') AS "deliveredOn",
+             CASE WHEN jsonb_typeof(commercial.snapshot #> '{recipient,name}') = 'string'
+               THEN NULLIF(commercial.snapshot #>> '{recipient,name}', '')
+             END AS "customerName",
              CASE
                WHEN delivery."directFulfillment" THEN 'direct'
                WHEN EXISTS (
@@ -80,6 +83,27 @@ export async function listSalesDeliveries(
       JOIN "FinanceSaleOrder" sale
         ON (sale."workspaceId", sale."projectId", sale.id) =
            (delivery."workspaceId", delivery."projectId", delivery."orderId")
+      LEFT JOIN "SalesDeliverySource" anchor
+        ON (anchor."workspaceId", anchor."projectId", anchor."deliveryId", anchor."orderId") =
+           (delivery."workspaceId", delivery."projectId", delivery.id, delivery."orderId")
+      CROSS JOIN LATERAL (
+        SELECT CASE WHEN anchor."deliveryId" IS NULL THEN delivery."orderRevision"
+                    ELSE anchor."orderRevision" END AS number
+      ) pinned
+      LEFT JOIN "SalesOrderRevision" revision
+        ON (revision."workspaceId", revision."projectId", revision."orderId", revision.revision) =
+           (sale."workspaceId", sale."projectId", sale.id, pinned.number)
+      LEFT JOIN "FinanceSaleOffer" offer
+        ON (offer."workspaceId", offer."projectId", offer.id) =
+           (sale."workspaceId", sale."projectId", sale."offerId")
+      CROSS JOIN LATERAL (
+        SELECT CASE
+          WHEN pinned.number IS NOT NULL AND pinned.number <> COALESCE(sale."releaseVersion", 1)
+            THEN revision.document -> 'snapshot'
+          WHEN sale."offerId" IS NOT NULL THEN offer.snapshot
+          ELSE sale."releaseSnapshot"
+        END AS snapshot
+      ) commercial
       WHERE delivery."workspaceId" = ${s.workspaceId}::uuid
         AND delivery."projectId" = ${s.projectId}::uuid
         AND sale.status <> 'draft'
@@ -88,6 +112,8 @@ export async function listSalesDeliveries(
             ? Prisma.sql`AND (
           delivery."externalKey" ILIKE ${search}
           OR sale."externalKey" ILIKE ${search}
+          OR (jsonb_typeof(commercial.snapshot #> '{recipient,name}') = 'string'
+            AND commercial.snapshot #>> '{recipient,name}' ILIKE ${search})
           OR EXISTS (
             SELECT 1 FROM "SalesDeliverySource" source
             WHERE (source."workspaceId", source."projectId", source."deliveryId") =

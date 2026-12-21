@@ -210,6 +210,14 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.21 Unified Sales workspaces (local)
+
+Sales list filters sit above the table in Offers, Orders, Delivery notes and
+Invoices. Delivery and Invoice rows have dedicated full-record links and
+independent Quick selection. Shared headers expose existing follow-up and
+output actions and use the confirmation archive identity. See the [local
+verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.21.md).
+
 ## AP08-UX.20 Sales workflow and output baseline (local)
 
 AP08-UX.20 records the current Sales, Inventory, Finance and Email boundaries,

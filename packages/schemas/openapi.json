@@ -550738,6 +550738,12 @@
                           "orderReference": {
                             "type": "string"
                           },
+                          "customerName": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
                           "deliveredOn": {
                             "type": "string",
                             "format": "date",
@@ -550850,6 +550856,12 @@
                           },
                           "orderReference": {
                             "type": "string"
+                          },
+                          "customerName": {
+                            "type": [
+                              "null",
+                              "string"
+                            ]
                           },
                           "deliveredOn": {
                             "type": "string",

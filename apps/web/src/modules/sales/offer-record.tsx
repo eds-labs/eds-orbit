@@ -881,11 +881,19 @@ function OfferReadView({
           },
         ]}
         primary={primaryAction()}
+        primaryPurpose={
+          plan.primary === "order" || plan.primary === "linked"
+            ? "followup"
+            : undefined
+        }
         blocker={plan.blocker && blockers[plan.blocker]}
         openRecord={
           !full && (
             <Button asChild size="sm" variant="outline">
-              <AppLink href={href(offer.id, "open")} onNavigate={beforeOpenFull}>
+              <AppLink
+                href={href(offer.id, "open")}
+                onNavigate={beforeOpenFull}
+              >
                 {L("Angebot öffnen", "Open offer")}
               </AppLink>
             </Button>

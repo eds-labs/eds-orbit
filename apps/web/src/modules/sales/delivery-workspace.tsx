@@ -2,7 +2,13 @@
 
 import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Alert,
   Button,
@@ -24,11 +30,11 @@ import {
   useStudioTable,
   type StudioTableModel,
 } from "@/platform/studio/table-runtime";
+import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import {
   ConfigurableTable,
-  RecordWorkspace,
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
@@ -59,6 +65,7 @@ import {
 import {
   DeliveryRecord,
   deliveryKindLabel,
+  deliveryRecordHref,
   resumeDeliveries,
 } from "./delivery-record";
 import { SalesWorkTabs } from "./work-tabs";
@@ -73,6 +80,7 @@ type Visit = {
   query: Query;
   sort: Sort;
   id: string | null;
+  focusReference?: boolean;
   windowTop: number;
   masterTop: number;
   invoiceSelection: InvoiceGroupDelivery[];
@@ -299,7 +307,13 @@ function DeliveryWorklist({
             `button[data-record-row-id="${CSS.escape(selectedId)}"]`,
           )
         : null;
-      if (row) row.focus({ preventScroll: true });
+      const reference =
+        restored?.focusReference &&
+        row?.parentElement?.querySelector<HTMLAnchorElement>(
+          "[data-sales-reference-link]",
+        );
+      if (reference) reference.focus({ preventScroll: true });
+      else if (row) row.focus({ preventScroll: true });
       else {
         if (selectedId) setMissing(true);
         tableRegion.current?.focus({ preventScroll: true });
@@ -331,7 +345,7 @@ function DeliveryWorklist({
     else setLocalSort(requested);
   }
 
-  function rememberOpen() {
+  function rememberOpen(id = selectedId, focusReference = false) {
     if (!visits.has(scope) && visits.size >= 24) {
       const oldest = visits.keys().next().value;
       if (oldest) visits.delete(oldest);
@@ -340,7 +354,8 @@ function DeliveryWorklist({
       layoutKey,
       query,
       sort,
-      id: selectedId,
+      id,
+      focusReference,
       windowTop: window.scrollY,
       masterTop: masterRef.current?.scrollTop ?? 0,
       invoiceSelection: write ? invoiceSelection : [],
@@ -417,6 +432,32 @@ function DeliveryWorklist({
           id,
           label: label[locale],
           primary: id === "reference",
+          ...(id === "reference" && {
+            renderPrimary: (
+              row: SalesDeliveryListItem,
+              value: ReactNode,
+              select: ReactNode,
+            ) => (
+              <div className={styles.orderNumberActions}>
+                <AppLink
+                  href={deliveryRecordHref(
+                    hrefOf("sales-record"),
+                    row.id,
+                    true,
+                  )}
+                  prefetch={false}
+                  className={styles.orderNumberLink}
+                  data-sales-reference-link=""
+                  aria-label={row.reference}
+                  onClick={(event) => event.stopPropagation()}
+                  onNavigate={() => rememberOpen(row.id, true)}
+                >
+                  {value}
+                </AppLink>
+                {select}
+              </div>
+            ),
+          }),
           render: (row: SalesDeliveryListItem) => {
             if (id === "kind") return deliveryKindLabel(row.kind, locale);
             if (
@@ -613,15 +654,51 @@ function DeliveryWorklist({
   );
 
   return (
-    <RecordWorkspace
-      navigation={
+    <div className="support-page min-w-0">
+      <PageHead title={title} description="" />
+      <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
+      <section
+        className={styles.toolbar}
+        aria-label={L("Lieferscheinfilter", "Delivery filters")}
+      >
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}
+          groupClassName={styles.additionalFilters}
         >
+          <form
+            key="q"
+            onSubmit={submitSearch}
+            role="search"
+            className={styles.search}
+          >
+            <label>
+              <span className="sr-only">
+                {L("Lieferscheine suchen", "Search delivery notes")}
+              </span>
+              <Input
+                type="search"
+                maxLength={100}
+                value={searchText}
+                placeholder={L(
+                  "Lieferschein, Kunde oder Auftrag",
+                  "Delivery note, customer or order",
+                )}
+                onChange={(event) => setSearchText(event.currentTarget.value)}
+              />
+            </label>
+            <Button type="submit" variant="outline">
+              <Search size={16} aria-hidden="true" />
+              <span className="sr-only">{L("Suchen", "Search")}</span>
+            </Button>
+          </form>
           <div key="kind" className={styles.facets}>
-            <nav className={styles.desktopFacets} aria-label={kindFilterLabel}>
-              <h2>{kindFilterLabel}</h2>
+            <div
+              className={styles.desktopFacets}
+              role="group"
+              aria-label={kindFilterLabel}
+            >
+              <span className={styles.facetHeading}>{kindFilterLabel}</span>
               {kinds.map((kind) => (
                 <Button
                   key={kind}
@@ -635,7 +712,7 @@ function DeliveryWorklist({
                   {kindLabel(kind)}
                 </Button>
               ))}
-            </nav>
+            </div>
             <label className={styles.mobileFacets}>
               {kindFilterLabel}
               <select
@@ -654,163 +731,128 @@ function DeliveryWorklist({
             </label>
           </div>
         </StudioNativeFilters>
-      }
-    >
-      <div className="support-page min-w-0">
-        <PageHead title={title} description="" />
-        <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
+      </section>
+      {studio && (
+        <div className={styles.actions}>
+          <StudioTableTools
+            model={studio}
+            locale={locale}
+            returnTo={returnTo}
+            workingLayout={workingLayout}
+          />
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        </div>
+      )}
+      {write && (
+        <div
+          className={styles.actions}
+          data-testid="sales-delivery-invoice-selection"
         >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Lieferscheine suchen", "Search delivery notes")}
-              </span>
-              <Input
-                type="search"
-                maxLength={100}
-                value={searchText}
-                placeholder={L(
-                  "Lieferschein oder Auftrag",
-                  "Delivery note or order",
-                )}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" /> {L("Suchen", "Search")}
-            </Button>
-          </form>
-        </StudioNativeFilters>
-        {studio && (
-          <div className={styles.actions}>
-            <StudioTableTools
-              model={studio}
-              locale={locale}
-              returnTo={returnTo}
-              workingLayout={workingLayout}
-            />
-            <StudioProfilePicker projectId={project.id} locale={locale} />
-          </div>
-        )}
-        {write && (
-          <div
-            className={styles.actions}
-            data-testid="sales-delivery-invoice-selection"
-          >
-            {invoiceSelectionActive ? (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="min-h-11 sm:min-h-9"
-                  disabled={invoiceSelection.length < 2}
-                  onClick={() => setInvoiceGroupsOpen(true)}
-                >
-                  {L("Rechnungsgruppen prüfen", "Review invoice groups")}
-                </Button>
-                <span role="status">
-                  {L(
-                    `${invoiceSelection.length} ausgewählt`,
-                    `${invoiceSelection.length} selected`,
-                  )}
-                  {list &&
-                    selectedOutsidePage > 0 &&
-                    ` · ${L(
-                      `${selectedOutsidePage} außerhalb dieser Seite`,
-                      `${selectedOutsidePage} outside this page`,
-                    )}`}
-                </span>
-                {invoiceSelectionAtLimit && (
-                  <span id={selectionLimitId}>
-                    {L(
-                      `Maximal ${maxInvoiceDeliveries} Lieferbelege pro Auswahl.`,
-                      `Up to ${maxInvoiceDeliveries} delivery notes per selection.`,
-                    )}
-                  </span>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="min-h-11 sm:min-h-9"
-                  onClick={() => {
-                    setSelectingInvoices(false);
-                    setInvoiceSelection([]);
-                  }}
-                >
-                  {L("Auswahl abbrechen", "Cancel selection")}
-                </Button>
-              </>
-            ) : (
+          {invoiceSelectionActive ? (
+            <>
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
                 className="min-h-11 sm:min-h-9"
-                onClick={() => setSelectingInvoices(true)}
+                disabled={invoiceSelection.length < 2}
+                onClick={() => setInvoiceGroupsOpen(true)}
               >
-                {L(
-                  "Lieferbelege zur Abrechnung auswählen",
-                  "Select deliveries for invoicing",
-                )}
+                {L("Rechnungsgruppen prüfen", "Review invoice groups")}
               </Button>
-            )}
-          </div>
-        )}
-        {invoiceSelectionActive && invoiceGroupsOpen && (
-          <DeliveryInvoiceGroups
-            base={financePath(project.id)}
-            recordHref={hrefOf("sales-record")}
-            deliveries={invoiceSelection}
-            locale={locale}
-            onOpenDraft={rememberOpen}
-            onClose={() => setInvoiceGroupsOpen(false)}
-          />
-        )}
-        {missing && (
-          <Alert>
-            {L(
-              "Der gewählte Lieferschein ist auf dieser Seite nicht sichtbar.",
-              "The selected delivery note is outside this page.",
-            )}
-          </Alert>
-        )}
-        <SalesQuickWorkspace
-          kind="delivery"
-          selection={rows.find((row) => row.id === selectedId)}
-          scope={{
-            userId: identity.user.id,
-            workspaceId: project.workspaceId,
-            projectId: project.id,
-            viewKey: salesDeliveryQuickStudioKey,
-          }}
+              <span role="status">
+                {L(
+                  `${invoiceSelection.length} ausgewählt`,
+                  `${invoiceSelection.length} selected`,
+                )}
+                {list &&
+                  selectedOutsidePage > 0 &&
+                  ` · ${L(
+                    `${selectedOutsidePage} außerhalb dieser Seite`,
+                    `${selectedOutsidePage} outside this page`,
+                  )}`}
+              </span>
+              {invoiceSelectionAtLimit && (
+                <span id={selectionLimitId}>
+                  {L(
+                    `Maximal ${maxInvoiceDeliveries} Lieferbelege pro Auswahl.`,
+                    `Up to ${maxInvoiceDeliveries} delivery notes per selection.`,
+                  )}
+                </span>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="min-h-11 sm:min-h-9"
+                onClick={() => {
+                  setSelectingInvoices(false);
+                  setInvoiceSelection([]);
+                }}
+              >
+                {L("Auswahl abbrechen", "Cancel selection")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11 sm:min-h-9"
+              onClick={() => setSelectingInvoices(true)}
+            >
+              {L(
+                "Lieferbelege zur Abrechnung auswählen",
+                "Select deliveries for invoicing",
+              )}
+            </Button>
+          )}
+        </div>
+      )}
+      {invoiceSelectionActive && invoiceGroupsOpen && (
+        <DeliveryInvoiceGroups
+          base={financePath(project.id)}
+          recordHref={hrefOf("sales-record")}
+          deliveries={invoiceSelection}
           locale={locale}
-          master={table}
-          masterRef={masterRef}
-          masterLabel={L("Lieferscheinliste", "Delivery notes list")}
-          detailActive={Boolean(selectedId)}
-          detail={
-            selectedId && (
-              <DeliveryRecord
-                key={selectedId}
-                id={selectedId}
-                quick
-                allowed
-                returnTo={returnTo}
-                beforeOpenFull={rememberOpen}
-              />
-            )
-          }
+          onOpenDraft={() => rememberOpen()}
+          onClose={() => setInvoiceGroupsOpen(false)}
         />
-      </div>
-    </RecordWorkspace>
+      )}
+      {missing && (
+        <Alert>
+          {L(
+            "Der gewählte Lieferschein ist auf dieser Seite nicht sichtbar.",
+            "The selected delivery note is outside this page.",
+          )}
+        </Alert>
+      )}
+      <SalesQuickWorkspace
+        kind="delivery"
+        selection={rows.find((row) => row.id === selectedId)}
+        scope={{
+          userId: identity.user.id,
+          workspaceId: project.workspaceId,
+          projectId: project.id,
+          viewKey: salesDeliveryQuickStudioKey,
+        }}
+        locale={locale}
+        master={table}
+        masterRef={masterRef}
+        masterLabel={L("Lieferscheinliste", "Delivery notes list")}
+        detailActive={Boolean(selectedId)}
+        detail={
+          selectedId && (
+            <DeliveryRecord
+              key={selectedId}
+              id={selectedId}
+              quick
+              allowed
+              returnTo={returnTo}
+              beforeOpenFull={() => rememberOpen()}
+            />
+          )
+        }
+      />
+    </div>
   );
 }

@@ -166,6 +166,17 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.21 Unified Sales workspaces (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| UX-001, UX-002, UX-003, UX-005 and UX-006 | Toolbar placement, Quick controls, direct full-record links and scoped resume state in the four Sales lists. |
+| UX-015, UX-022, SAL-002 and SAL-004 | Native action groups keep the existing lifecycle decisions, Studio layout policy, drafts and confirmation history. |
+| SAL-014 and ARC-005 | Delivery customer projection reads a scoped frozen source and preserves unverifiable history. |
+| SAL-017 | Native Output and confirmation history controls reuse the existing archive and dispatch authority. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.21.md).
+
 ## AP08-UX.20 Sales workflow and output baseline (local)
 
 The [workflow and output matrix](erp/requirements/orbit-erp-ap08-ux/AP08-UX.20-contract.md)

@@ -181,11 +181,31 @@ describe("AP08.12 delivery Studio registrations", () => {
     });
     expect(standard.columns.map(({ id }) => id)).toEqual([
       "reference",
+      "customerName",
       "orderReference",
       "kind",
       "deliveredOn",
       "orderRevision",
     ]);
+    const previousColumns = standard.columns.filter(
+      ({ id }) => id !== "customerName",
+    );
+    expect(
+      validateStudioTableLayout(
+        definition,
+        { ...standard, columns: previousColumns },
+        "stored",
+      ),
+    ).toEqual({
+      ok: true,
+      layout: {
+        ...standard,
+        columns: [
+          ...previousColumns,
+          { id: "customerName", visible: false, width: 180 },
+        ],
+      },
+    });
     const filtered: StudioTableLayout = {
       ...standard,
       filters: [
@@ -257,7 +277,9 @@ describe("AP08.12 delivery Studio registrations", () => {
       viewKey: salesDeliveryListTable.viewKey,
       tableId: salesDeliveryListTable.id,
       schemaVersion: salesDeliveryListTable.schemaVersion,
-      columns: salesDeliveryListTable.columns.map(({ id }) => id),
+      columns: salesDeliveryListTable.columns
+        .filter(({ introducedIn }) => introducedIn === 1)
+        .map(({ id }) => id),
       filters: salesDeliveryListTable.filters.map(({ id }) => id),
       sorts: salesDeliveryListTable.sorts.map(({ id }) => id),
     });

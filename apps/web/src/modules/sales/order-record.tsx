@@ -417,6 +417,7 @@ function OrderLayout({
   const heading = useRef<HTMLHeadingElement>(null);
   const fallbackFulfillment = useRef<HTMLElement>(null);
   const relatedRegion = useRef<HTMLDivElement>(null);
+  const confirmationHistoryRegion = useRef<HTMLDivElement>(null);
   const detail = mode === "detail";
   const requestedLine = detail ? params.get("procurementLine") : null;
   const selectedLine = record.lines.find(
@@ -664,7 +665,9 @@ function OrderLayout({
         ? L("Freigegeben", "Released")
         : L("Nicht freigegeben", "Not released");
   const history = release && !noChargeReplacement && (
-    <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+    <div ref={confirmationHistoryRegion} tabIndex={-1} className="min-w-0">
+      <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+    </div>
   );
   const navigation = useStudioNavigation({
     layout,
@@ -1452,6 +1455,24 @@ function OrderLayout({
         }
         facts={facts}
         primary={quickPrimary && actions[quickPrimary]}
+        primaryPurpose={
+          quickPrimary === "confirmation" && release
+            ? "output"
+            : quickPrimary &&
+                [
+                  "delivery",
+                  "advance",
+                  "direct",
+                  "service",
+                  "serviceInvoice",
+                  "createInvoice",
+                  "invoice",
+                  "deliveryLink",
+                  "documents",
+                ].includes(quickPrimary)
+              ? "followup"
+              : undefined
+        }
         openRecord={
           <>
             {onEditQuick && secondary("edit")}
@@ -1470,6 +1491,7 @@ function OrderLayout({
                 {!onEditQuick && secondary("edit")}
                 {!detail && actions.revision}
                 {actions.process}
+                {record.state === "draft" && secondary("confirmation")}
               </>
             ),
           },
@@ -1483,10 +1505,37 @@ function OrderLayout({
                 {secondary("service")}
                 {actions.milestone}
                 {secondary("advance")}
+                {secondary("deliveryLink")}
+                {secondary("invoice")}
               </>
             ),
           },
-          { id: "output", content: secondary("confirmation") },
+          {
+            id: "output",
+            content: (
+              <>
+                {record.state !== "draft" && secondary("confirmation")}
+                {history && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (hasHistoryPlacement)
+                        navigation.activateComponent(
+                          salesOrderStudioComponentIds.documents,
+                        );
+                      requestAnimationFrame(() =>
+                        confirmationHistoryRegion.current?.focus(),
+                      );
+                    }}
+                  >
+                    {L("Bestätigungen ansehen", "View confirmation history")}
+                  </Button>
+                )}
+              </>
+            ),
+          },
           {
             id: "more",
             content: (

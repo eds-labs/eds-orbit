@@ -145,7 +145,10 @@ export function OrderDraftCustomerAddresses({
             onClose={() => {
               const trigger = dialog === "billing" ? billingTrigger : shippingTrigger;
               setDialog(null);
-              requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+              requestAnimationFrame(() => {
+                if (document.activeElement === document.body)
+                  trigger.current?.focus({ preventScroll: true });
+              });
             }}
           >
             <div className="work-stack min-w-0">
@@ -342,7 +345,10 @@ export function OrderDraftCommercialTerms({
             title={advanced}
             onClose={() => {
               setOpen(false);
-              requestAnimationFrame(() => termsTrigger.current?.focus({ preventScroll: true }));
+              requestAnimationFrame(() => {
+                if (document.activeElement === document.body)
+                  termsTrigger.current?.focus({ preventScroll: true });
+              });
             }}
           >
             <div className="work-stack min-w-0">

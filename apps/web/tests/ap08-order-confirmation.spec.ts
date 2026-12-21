@@ -207,7 +207,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .getByRole("button", { name: released.externalKey, exact: true })
     .click();
   const quick = page.getByTestId("sales-order-quick");
-  await revealDocumentActions(quick);
+  await quick.getByRole("button", { name: "Output", exact: true }).press("Enter");
   await quick
     .getByRole("button", { name: "Issue order confirmation", exact: true })
     .click();
@@ -247,7 +247,8 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .getByTestId("sales-orders-table")
     .getByRole("link", { name: released.externalKey, exact: true })
     .click();
-  await navigateDocuments(page);
+  await rootOrder.getByRole("button", { name: "Output", exact: true }).press("Enter");
+  await rootOrder.getByRole("button", { name: "View confirmation history", exact: true }).click();
   await expect(
     history(page).getByRole("button", { name: archived.number, exact: true }),
   ).toBeVisible();

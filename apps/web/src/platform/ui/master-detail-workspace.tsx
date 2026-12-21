@@ -251,6 +251,9 @@ export function MasterDetailWorkspace({
           updatePreference({ ...preference, collapsed: !collapsed });
           if (controlsInDetail) {
             requestAnimationFrame(() => {
+              const focused = document.activeElement;
+              if (focused && focused !== document.body && focused.getClientRects().length)
+                return;
               const toggles =
                 workspace.current?.querySelectorAll<HTMLButtonElement>(
                   "[data-detail-toggle]",

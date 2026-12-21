@@ -23,7 +23,8 @@ const advances = process.env.E2E_AP08_ADVANCES === "1";
 const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
 const recurring = process.env.E2E_AP08_RECURRING === "1";
 const milestone = process.env.E2E_AP08_MILESTONE === "1";
-const fixtureFile = `${directory}/${milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const workspaceScale = process.env.E2E_AP08_UX21 === "1";
+const fixtureFile = `${directory}/${workspaceScale ? "browser-ux21-user.json" : milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -724,6 +725,47 @@ if (operation === "seed") {
           sha256: createHash("sha256").update(pdf).digest("hex"),
         },
       });
+      if (workspaceScale) {
+        // Archived synthetic fixtures for list-scale acceptance. The ordinary
+        // seed keeps its two deliveries and one booked invoice for older tests.
+        const archives = records
+          .filter((entry) => entry !== record && entry !== overlapping)
+          .map(({ orderId, lineId, externalKey }) => ({
+            ...tenant,
+            id: randomUUID(),
+            orderId,
+            externalKey: externalKey.replace("ORDER", "DELIVERY"),
+            requestHash: `ux21-${externalKey}`,
+            deliveredOn: createdAt,
+            lines: [{ lineId, quantity: 1 }],
+          }));
+        await tx.financeSaleLine.updateMany({
+          where: {
+            ...tenant,
+            id: { in: archives.map((entry) => entry.lines[0]!.lineId) },
+          },
+          data: { delivered: 1, canceled: 0 },
+        });
+        await tx.financeDelivery.createMany({ data: archives });
+        const sha256 = createHash("sha256").update(pdf).digest("hex");
+        await tx.financeIssuedInvoice.createMany({
+          data: archives.map((entry) => ({
+            ...tenant,
+            id: randomUUID(),
+            number: entry.externalKey.replace("DELIVERY", "INVOICE"),
+            issuerReleaseId: issuer.id,
+            deliveryId: entry.id,
+            snapshot: {
+              issueDate: bookingDate,
+              currency: "EUR",
+              total: "35.70",
+              recipient: { name, address: "1 Sample Road", country: "DE" },
+            },
+            pdf,
+            sha256,
+          })),
+        });
+      }
       return {
         id: record.orderId,
         number: record.externalKey,

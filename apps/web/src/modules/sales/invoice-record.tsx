@@ -774,6 +774,7 @@ function InvoiceLayout({
             pdf
           )
         }
+        primaryPurpose={plan.primary === "pdf" && pdf ? "output" : undefined}
         blocker={
           sourceState === "legacy_unverified"
             ? L(
@@ -831,7 +832,7 @@ function InvoiceLayout({
             ),
           },
           {
-            id: "more",
+            id: "followup",
             content: correctionPath && correctionContext && (
               <InvoiceCorrectionAction
                 context={correctionContext}

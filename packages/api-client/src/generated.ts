@@ -210667,6 +210667,7 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerName?: null | string;
                             /** Format: date */
                             deliveredOn: string;
                             orderRevision?: number;
@@ -210699,6 +210700,7 @@ export interface operations {
                             /** Format: uuid */
                             orderId: string;
                             orderReference: string;
+                            customerName?: null | string;
                             /** Format: date */
                             deliveredOn: string;
                             orderRevision?: number;

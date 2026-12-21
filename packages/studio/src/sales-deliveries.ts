@@ -37,10 +37,12 @@ export const salesDeliveryColumns = [
   "deliveredOn",
   "kind",
   "orderRevision",
+  "customerName",
 ] as const;
 
 const columnOrder = [
   "reference",
+  "customerName",
   "orderReference",
   "kind",
   "deliveredOn",
@@ -56,6 +58,7 @@ const metadata = {
     180,
   ],
   orderReference: [text("Auftrag", "Order"), "reference", "AU-2026-1042", 180],
+  customerName: [text("Kunde", "Customer"), "text", "Example customer", 180],
   deliveredOn: [
     text("Geliefert am", "Delivered on"),
     "date",
@@ -97,7 +100,7 @@ const columns: StudioTableColumn[] = salesDeliveryColumns.map((id) => {
     defaultVisible: id !== "orderRevision",
     protected: id === "reference",
     sortable: salesDeliverySorts.some((sort) => sort === id),
-    filterable: id === "reference" || id === "orderReference" || id === "kind",
+    filterable: id !== "deliveredOn" && id !== "orderRevision",
     fixable: true,
     exportable: false,
     formats:
@@ -106,7 +109,8 @@ const columns: StudioTableColumn[] = salesDeliveryColumns.map((id) => {
         : renderer === "reference"
           ? ["default", "truncate", "wrap"]
           : ["default"],
-    introducedIn: 1,
+    introducedIn: id === "customerName" ? 2 : 1,
+    ...(id === "customerName" && { appendToStoredLayouts: true }),
     status: "active",
   };
 });
@@ -115,7 +119,10 @@ const filters: readonly StudioTableFilter[] = [
   {
     id: "q",
     queryKey: "q",
-    label: text("Lieferschein oder Auftrag", "Delivery note or order"),
+    label: text(
+      "Lieferschein, Kunde oder Auftrag",
+      "Delivery note, customer or order",
+    ),
     group: "search",
     dataType: "text",
     operators: ["contains"],
@@ -204,7 +211,7 @@ const detailMetadata = {
 };
 
 const fields: readonly StudioField[] = (
-  [...salesDeliveryColumns, "customerName", "createdAt", "netValue"] as const
+  [...salesDeliveryColumns, "createdAt", "netValue"] as const
 ).map((binding) => {
   const [label, sample] =
     binding === "customerName" ||

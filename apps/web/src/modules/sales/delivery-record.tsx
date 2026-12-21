@@ -298,6 +298,16 @@ function DeliveryLayout({
     if (!quick) heading.current?.focus();
   }, [quick, record.id]);
 
+  const openInvoice = linkedInvoice && (
+    <Button asChild size="sm">
+      <CustomerSalesDocumentLink
+        href={invoiceRecordHref(hrefOf("sales-record"), linkedInvoice.id)}
+      >
+        {L("Rechnung öffnen", "Open invoice")}
+      </CustomerSalesDocumentLink>
+    </Button>
+  );
+  const canDraftInvoice = billing === "open" || billing === "partial";
   const recordContent = (
     <div
       className="work-stack min-w-0"
@@ -358,7 +368,7 @@ function DeliveryLayout({
           },
         ]}
         primary={
-          billing === "open" || billing === "partial" ? (
+          canDraftInvoice ? (
             <Button asChild size="sm">
               <AppLink
                 href={newInvoiceDraftHref(hrefOf("sales-record"), record.id)}
@@ -367,19 +377,11 @@ function DeliveryLayout({
                 {L("Rechnungsentwurf erstellen", "Create invoice draft")}
               </AppLink>
             </Button>
-          ) : linkedInvoice ? (
-            <Button asChild size="sm">
-              <CustomerSalesDocumentLink
-                href={invoiceRecordHref(
-                  hrefOf("sales-record"),
-                  linkedInvoice.id,
-                )}
-              >
-                {L("Rechnung öffnen", "Open invoice")}
-              </CustomerSalesDocumentLink>
-            </Button>
-          ) : null
+          ) : (
+            openInvoice
+          )
         }
+        primaryPurpose={canDraftInvoice || openInvoice ? "followup" : undefined}
         blocker={
           billing === "historical"
             ? L(
@@ -432,6 +434,7 @@ function DeliveryLayout({
           </>
         }
         groups={[
+          { id: "followup", content: canDraftInvoice && openInvoice },
           {
             id: "output",
             content: (

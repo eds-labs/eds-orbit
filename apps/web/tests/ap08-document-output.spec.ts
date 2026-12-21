@@ -299,7 +299,15 @@ test("captures the AP08-UX.20 read-only browser baseline for all Sales workspace
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(
       model.document.sha256,
     );
-    if (kind !== "confirmation") await revealDocumentActions(page);
+    const output = page
+      .getByTestId("sales-document-header")
+      .getByRole("button", {
+        name: "Output",
+        exact: true,
+      });
+    await expect(output).toHaveAttribute("aria-expanded", "false");
+    await output.press("Enter");
+    await expect(output).toHaveAttribute("aria-expanded", "true");
     await opener(page).click();
     const preview = page.getByTestId("sales-document-output-preview");
     await expect(preview).toContainText(model.document.filename);
@@ -409,8 +417,7 @@ test("exposes all seven registered views and preserves native dispatch across pu
   async function verify(visible: boolean) {
     for (const variant of variants) {
       await variant.open();
-      if (variant.view !== salesOrderConfirmationStudioView)
-        await revealDocumentActions(page);
+      await revealDocumentActions(page);
       await expect(opener(page)).toBeVisible();
       if (visible) await expect(status(page)).toBeVisible();
       else {

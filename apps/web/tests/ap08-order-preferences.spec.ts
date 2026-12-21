@@ -558,8 +558,11 @@ test("keeps overlapping native work groups usable on narrow screens", async ({
     await group.selectOption("awaiting_invoice");
     await expect(orderButton(page, "AP08-ORDER-125")).toBeVisible();
     await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-      .toBe(width);
+      .poll(() => page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }))
+      .toBeLessThanOrEqual(0);
   }
   if (mode === "native")
     await expect(
