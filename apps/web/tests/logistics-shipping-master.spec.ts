@@ -184,12 +184,90 @@ test("maintains two shipping accounts and records a managed handover with requir
   const customer = await book<{ id: string }>(api + "/sales/customers", {
     partnerName: recipient,
   });
+  const { items: taxClasses } = await read<{
+    items: Array<{ id: string; managedKind: string }>;
+  }>(api + "/inventory/tax-classes");
+  const article = await book<{ id: string }>(api + "/inventory/articles", {
+    sku: "SHIPPING-VAT-" + id,
+    name: "Synthetic taxed article",
+    baseUnitCode: "piece",
+    activate: true,
+    master: {
+      taxClassId: taxClasses.find(
+        ({ managedKind }) => managedKind === "standard",
+      )!.id,
+    },
+  });
+  const editableDraft = await book<{ id: string }>(sales + "/order-drafts", {
+    id: randomUUID(),
+    customerId: customer.id,
+    currency: "EUR",
+    address: { ...address, countryCode: "DE" },
+    lines: [
+      {
+        id: randomUUID(),
+        description: "Synthetic taxed article",
+        articleId: article.id,
+        unit: "piece",
+        quantity: 1,
+        unitNet: "50.00",
+        taxBasisPoints: 1900,
+      },
+    ],
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const draftUrl = `/p/${projectId}/sales/record?kind=order&mode=edit&id=${editableDraft.id}`;
+  await page.goto(draftUrl);
+  const draftEditor = page.getByTestId("sales-order-draft");
+  await draftEditor
+    .getByRole("combobox", { name: "Shipping method", exact: true })
+    .selectOption(method.id);
+  await expect(
+    draftEditor.getByTestId("sales-total-shipping").first(),
+  ).toHaveText("5.00 EUR");
+  await expect(
+    draftEditor.getByTestId("sales-total-shipping-tax").first(),
+  ).toHaveText("0.95 EUR");
+  await expect(draftEditor.getByTestId("sales-total-net")).toHaveText(
+    "55.00 EUR",
+  );
+  await expect(draftEditor.getByTestId("sales-total-tax")).toHaveText(
+    "10.45 EUR",
+  );
+  await expect(draftEditor.getByTestId("sales-total-gross")).toHaveText(
+    "65.45 EUR",
+  );
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/order-drafts/${editableDraft.id}`) &&
+      response.request().method() === "PATCH",
+  );
+  await draftEditor
+    .getByRole("button", { name: "Save draft", exact: true })
+    .click();
+  const savedResponse = await saved;
+  expect(savedResponse.ok(), await savedResponse.text()).toBe(true);
+  expect(await savedResponse.json()).toMatchObject({
+    amounts: {
+      shipping: {
+        net: "5.00",
+        tax: "0.95",
+        gross: "5.95",
+        taxBasisPoints: 1900,
+      },
+    },
+  });
+  await page.goto(draftUrl);
+  await expect(draftEditor.getByTestId("sales-total-gross")).toHaveText(
+    "65.45 EUR",
+  );
   const draft = await book<{ id: string; version: number }>(
     sales + "/order-drafts",
     {
       id: randomUUID(),
       customerId: customer.id,
       currency: "EUR",
+      terms: { shippingMethodId: method.id },
       address: { ...address, countryCode: "DE" },
       lines: [
         {
@@ -205,20 +283,45 @@ test("maintains two shipping accounts and records a managed handover with requir
     },
   );
   const orderPath = sales + "/orders/" + draft.id;
-  const { approvalHash } = await read<{ approvalHash: string }>(
+  const preview = await read<{ approvalHash: string; amounts: unknown }>(
     orderPath + "/release-preview",
   );
-  const order = await book<{ lines: [{ id: string }] }>(
-    orderPath + "/release",
-    { expectedVersion: draft.version, approvalHash, confirmed: true },
-  );
-  const lines = [{ lineId: order.lines[0].id, quantity: 1 }];
+  expect(preview.amounts).toMatchObject({
+    shipping: { net: "5.00", tax: "0.95" },
+    totals: { net: "35.00", tax: "6.65", gross: "41.65" },
+  });
+  const { approvalHash } = preview;
+  const order = await book<{
+    lines: Array<{ id: string; unitNet: string; taxBasisPoints: number }>;
+  }>(orderPath + "/release", {
+    expectedVersion: draft.version,
+    approvalHash,
+    confirmed: true,
+  });
+  expect(order.lines).toHaveLength(2);
+  expect(order.lines[1]).toMatchObject({
+    unitNet: "5.00",
+    taxBasisPoints: 1900,
+  });
+  const lines = [{ lineId: order.lines[0]!.id, quantity: 1 }];
   await book(orderPath + "/reserve", { externalKey: randomUUID(), lines });
   const delivery = await book<{ id: string }>(orderPath + "/deliver", {
     externalKey: randomUUID(),
     deliveredOn: new Date().toISOString().slice(0, 10),
-    lines,
+    lines: [...lines, { lineId: order.lines[1]!.id, quantity: 1 }],
   });
+
+  const invoiceContext = await read<{ lines: unknown[] }>(
+    sales + `/deliveries/${delivery.id}/invoice-draft-context`,
+  );
+  expect(invoiceContext.lines).toContainEqual(
+    expect.objectContaining({
+      lineId: order.lines[1]!.id,
+      unitNet: "5.00",
+      taxBasisPoints: 1900,
+      available: 1,
+    }),
+  );
 
   await page.goto(`/p/${projectId}/logistics`);
   await page

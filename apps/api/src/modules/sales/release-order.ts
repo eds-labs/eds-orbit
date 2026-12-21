@@ -12,6 +12,7 @@ import {
   salesOrderDraftAddress,
   salesOrderDraftSnapshot,
   orderPriceEvidence,
+  type SalesOrderDraftSnapshot,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import {
   salesOrderReleaseApprovalHash,
@@ -45,7 +46,8 @@ import {
   readSalesDiscountApproval,
   requireSalesDiscountApproval,
 } from "./discount-approvals.ts";
-import { salesLineTotals } from "./line-amounts.ts";
+import { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
+import { displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
 import { legacyDraftUnit } from "./order-drafts.ts";
@@ -238,10 +240,15 @@ async function prepareOrderRelease(
       }, draft.lines)
     : draft.lines;
   assertDocumentTaxReady(draft.lines, verifiedLines);
-  const amounts = salesLineTotals({
+  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+    methodId: draft.terms?.deliveryDetails?.shippingMethod?.id,
     currency: draft.currency,
+    taxContext: draft.taxContext,
     lines: verifiedLines,
   });
+  if (shippingCharge?.unitNet !== draft.shippingCharge?.unitNet ||
+      shippingCharge?.taxBasisPoints !== draft.shippingCharge?.taxBasisPoints)
+    throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
   if (processProfile)
     await assertOrderProcessContent(tx, s, processProfile.kind, {
       businessType: profile.defaultBusinessType ?? "B2B",
@@ -249,6 +256,46 @@ async function prepareOrderRelease(
       destination,
       lines: quantityLines,
     });
+  const contentLanguage = draft.terms?.contentLanguage ??
+    (await offerContentLanguages(tx, s)).defaultLanguage;
+  const shippingLine: SalesOrderDraftSnapshot["lines"][number] | undefined = shippingCharge && (() => {
+    const source = hash({ orderId: order.id, purpose: "shipping_charge" });
+    const id = `${source.slice(0, 8)}-${source.slice(8, 12)}-4${source.slice(13, 16)}-8${source.slice(17, 20)}-${source.slice(20, 32)}`;
+    if (verifiedLines.some((line) => line.id === id))
+      throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
+    const description = contentLanguage.split("-")[0] === "de" ? "Versandkosten" : "Shipping";
+    return {
+      ...shippingCharge,
+      id,
+      description,
+      quantity: 1,
+      unit: "C62",
+    };
+  })();
+  if (shippingLine) {
+    quantityLines.push({
+      ...scope,
+      orderId: order.id,
+      sourceDraftLineId: shippingLine.id,
+      itemId: null,
+      articleId: null,
+      position: quantityLines.length,
+      quantity: shippingLine.quantity,
+      taxBasisPoints: shippingLine.taxBasisPoints,
+      unitNet: shippingLine.unitNet,
+      description: shippingLine.description,
+      articleName: null,
+      salesDescription: null,
+      unitSnapshot: legacyDraftUnit(shippingLine),
+      setVersionId: null,
+      setSnapshot: null,
+    });
+  }
+  const commercialLines = shippingLine ? [...verifiedLines, shippingLine] : verifiedLines;
+  const amounts = {
+    ...salesLineTotals({ currency: draft.currency, lines: commercialLines }),
+    ...(shippingCharge && { shipping: displaySalesShippingCharge(draft.currency, shippingCharge) }),
+  };
   const paymentConditions = draft.terms
     ? draft.terms.paymentConditions
     : profile.defaultPaymentMethodId || profile.defaultPaymentTermId
@@ -271,7 +318,7 @@ async function prepareOrderRelease(
     country: draft.address.countryCode,
   };
   const lines = quantityLines.map(({ unitSnapshot }, position) => {
-    const line = verifiedLines[position]!;
+    const line = commercialLines[position]!;
     return {
       ...line,
       articleName: line.articleName ?? undefined,
@@ -298,8 +345,6 @@ async function prepareOrderRelease(
   } catch {
     throw new DomainError("ORDER_TEXT_PDF_UNSUPPORTED", 422);
   }
-  const contentLanguage = draft.terms?.contentLanguage ??
-    (await offerContentLanguages(tx, s)).defaultLanguage;
   const priceProvenance = draft.lines.flatMap(({ id, priceEvidence }) =>
     priceEvidence ? [{ lineId: id, evidence: priceEvidence }] : [],
   );

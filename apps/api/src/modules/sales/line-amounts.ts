@@ -7,6 +7,7 @@ import type {
   SalesLineMoneyInput,
   SalesLineTotalsInput,
   SalesLineTotalsView,
+  SalesOrderShippingCharge,
 } from "../../../../../packages/schemas/src/sales-line.ts";
 import { DomainError } from "../../shared.ts";
 import {
@@ -81,7 +82,8 @@ export function salesLineAmounts(
 export function salesLineTotals({
   currency,
   lines,
-}: SalesLineTotalsInput): SalesLineTotalsView {
+  shippingCharge,
+}: SalesLineTotalsInput & { shippingCharge?: SalesOrderShippingCharge | undefined }): SalesLineTotalsView {
   const totals = { net: 0n, tax: 0n, gross: 0n, discount: 0n };
   const display = ({ net, tax, gross, discount }: typeof totals) => ({
     net: formatMicros(net, currency),
@@ -100,5 +102,25 @@ export function salesLineTotals({
       effectiveUnitNet: formatMicros(line.effectiveUnit, currency),
     };
   });
-  return { currency, lines: displayLines, totals: display(totals) };
+  const shipping = shippingCharge && displaySalesShippingCharge(currency, shippingCharge);
+  if (shipping) {
+    totals.net += parseAmount(shipping.net, currency);
+    totals.tax += parseAmount(shipping.tax, currency);
+    totals.gross += parseAmount(shipping.gross, currency);
+  }
+  return { currency, lines: displayLines, totals: display(totals), ...(shipping && { shipping }) };
+}
+
+export function displaySalesShippingCharge(
+  currency: SalesCurrency,
+  charge: SalesOrderShippingCharge,
+) {
+  const net = parseAmount(charge.unitNet, currency);
+  const tax = salesLineTax(net, charge.taxBasisPoints, currency);
+  return {
+    net: formatMicros(net, currency),
+    tax: formatMicros(tax, currency),
+    gross: formatMicros(net + tax, currency),
+    taxBasisPoints: charge.taxBasisPoints,
+  };
 }

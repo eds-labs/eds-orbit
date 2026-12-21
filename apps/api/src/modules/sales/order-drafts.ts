@@ -1,3 +1,4 @@
+import { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
 import { automaticDocumentTaxContext, resolveDocumentTaxes } from "./document-tax.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -113,6 +114,7 @@ async function draftView(
 ): Promise<SalesOrderDraftView> {
   const {
     schemaVersion: _schemaVersion,
+    shippingCharge,
     lines,
     ...snapshot
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
@@ -124,7 +126,7 @@ async function draftView(
     ...(discountApproval && { discountApproval }),
     ...(row.immediateSale && { immediateSale: true as const }),
     lines: lines.map((line) => visibleLine(line, can(s, CONDITIONS_READ))),
-    amounts: salesLineTotals({ currency: snapshot.currency, lines }),
+    amounts: salesLineTotals({ ...snapshot, lines, shippingCharge }),
     id: row.id,
     reference: row.externalKey,
     ...(row.draftReference && { draftReference: row.draftReference }),
@@ -402,8 +404,15 @@ async function prepareNewDraft(
     { partnerId: partner.id, keepPrior: false },
     tax,
   );
+  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+    methodId: terms?.deliveryDetails?.shippingMethod?.id,
+    currency: content.currency,
+    taxContext: tax?.taxContext,
+    lines,
+  });
   const snapshot = {
     ...content,
+    ...(shippingCharge && { shippingCharge }),
     ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),
@@ -711,8 +720,15 @@ export async function patchOrderDraft(
     { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
     tax,
   );
+  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+    methodId: terms?.deliveryDetails?.shippingMethod?.id,
+    currency: content.currency,
+    taxContext: tax?.taxContext,
+    lines,
+  });
   const next = {
     ...content,
+    ...(shippingCharge && { shippingCharge }),
     ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),

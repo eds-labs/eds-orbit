@@ -1,3 +1,4 @@
+import { salesLineTax, salesLineTaxEvidence, salesTaxContext } from "./sales-tax.ts";
 import { z } from "zod";
 import { compareSalesQuantities } from "../../module-contracts/src/sales-quantities.ts";
 import { bomQuery } from "./inventory-bundles.ts";
@@ -24,7 +25,7 @@ export const salesLineQuantity = z.union([
     },
   ),
 ]);
-export const salesLineTax = z.int().min(0).max(10_000);
+export { salesLineTax };
 export const salesLineDiscount = z.int().min(0).max(10_000);
 export const salesLinePriceSource = z.literal("manual");
 // A recorded legacy unit may use the Inventory domain-key length.
@@ -88,6 +89,10 @@ export const salesLineTotalsInput = z.strictObject({
   currency: salesCurrencies,
   orderId: z.uuid().optional(),
   offerId: z.uuid().optional(),
+  orderShipping: z.strictObject({
+    methodId: z.uuid(),
+    taxContext: salesTaxContext.nullable(),
+  }).optional(),
   lines: z
     .array(salesLineMoneyInput.extend(salesLineUnitSelection.shape))
     .max(100),
@@ -139,6 +144,12 @@ const amounts = z.strictObject({
   discount: z.string(),
 });
 
+export const salesOrderShippingCharge = z.strictObject({
+  unitNet: z.string(),
+  taxBasisPoints: salesLineTax,
+  taxEvidence: salesLineTaxEvidence.optional(),
+});
+
 export const salesLineTotalsView = z.strictObject({
   currency: salesCurrencies,
   lines: z
@@ -150,6 +161,7 @@ export const salesLineTotalsView = z.strictObject({
     )
     .max(100),
   totals: amounts,
+  shipping: amounts.omit({ discount: true }).extend({ taxBasisPoints: salesLineTax }).optional(),
 });
 
 export type SalesCurrency = z.infer<typeof salesCurrencies>;
@@ -158,3 +170,5 @@ export type SalesLineTotalsInput = z.infer<typeof salesLineTotalsInput>;
 export type SalesLineTotalsView = z.infer<typeof salesLineTotalsView>;
 export type SalesLineCatalogView = z.infer<typeof salesLineCatalogView>;
 export type SalesLineLocalizedTexts = z.infer<typeof salesLineLocalizedTexts>;
+
+export type SalesOrderShippingCharge = z.infer<typeof salesOrderShippingCharge>;

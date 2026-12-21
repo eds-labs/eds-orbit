@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
-import { salesLineTax } from "./sales-line.ts";
+export const salesLineTax = z.int().min(0).max(10_000);
 
 const taxCountryCode = z
   .string()

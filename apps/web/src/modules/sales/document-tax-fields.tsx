@@ -22,6 +22,16 @@ export type TaxPosition = PreviewInput["lines"][number] & {
 
 export function taxDocumentMessage(code: string, L: Localize) {
   switch (code) {
+    case "SALES_SHIPPING_CURRENCY_MISMATCH":
+      return L("Die Währung der Versandart muss zur Auftragswährung passen.", "The shipping method currency must match the order currency.");
+    case "SALES_SHIPPING_TAX_UNRESOLVED":
+      return L("Die Umsatzsteuer für den Versand ist nicht eindeutig. Prüfe die Steuersätze oder hinterlege eine passende Steuerklasse für die Versandart.", "Shipping VAT is unclear. Review the rates or configure an appropriate tax class on the shipping method.");
+    case "SALES_SHIPPING_AMOUNT_INVALID":
+      return L("Der Grundpreis der Versandart passt nicht zur Betragsgenauigkeit der Währung.", "The shipping base price does not match the currency precision.");
+    case "SALES_SHIPPING_LINE_LIMIT":
+      return L("Der Auftrag kann mit Versandkosten höchstens 99 weitere Positionen enthalten.", "Orders with a shipping charge can have at most 99 other lines.");
+    case "SALES_SHIPPING_REVIEW_REQUIRED":
+      return L("Die Versandkosten haben sich geändert. Prüfe die Beträge und speichere den Entwurf erneut.", "Shipping charges changed. Review the amounts and save the draft again.");
     case "SALES_TAX_DESTINATION_REQUIRED":
       return L("Ergänze das Liefer- oder Empfängerland.", "Enter the delivery or recipient country.");
     case "SALES_TAX_DISPATCH_REQUIRED":

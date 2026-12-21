@@ -144,12 +144,17 @@ async function eligibleSource(tx: DbTx, scope: Scope, order: Order) {
       setSnapshot: true,
       quantity: true,
       canceled: true,
+      sourceDraftLineId: true,
     },
   });
   const active = positions.filter(
     ({ quantity, canceled }) => compareSalesQuantities(quantity, canceled) > 0,
   );
-  if (!active.length || !active.every(physicalLine)) return null;
+  // Only the server-generated fee from the released snapshot may be non-stock.
+  const feeId = snapshot.amounts?.shipping ? snapshot.lines.at(-1)?.id : undefined;
+  if (!active.some(physicalLine) ||
+      active.some((line) => !physicalLine(line) && (!feeId || line.sourceDraftLineId !== feeId)))
+    return null;
   const {
     totals: { gross },
   } = salesLineTotals({

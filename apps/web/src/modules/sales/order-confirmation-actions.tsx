@@ -685,6 +685,12 @@ function ReleasePreview({
             locale={locale}
           />
         )}
+        {amounts.shipping && (
+          <div>
+            <dt>{L("Versand netto", "Shipping net")}</dt>
+            <dd>{amounts.shipping.net} {currency}</dd>
+          </div>
+        )}
         <div>
           <dt>{L("Netto", "Net")}</dt>
           <dd>
