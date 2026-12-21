@@ -137,6 +137,7 @@ describe("business navigation projection", () => {
       "Artikel-Tags",
       "Artikelmerkmale",
       "Variantengruppen",
+      "Lager und Lagerplätze",
       "Versand & Retouren",
     ]);
     expect(labels("finance-contracts", "de")).toEqual([
@@ -269,6 +270,7 @@ describe("business navigation projection", () => {
       "inventory-article-tags",
       "inventory-attributes",
       "inventory-variant-groups",
+      "inventory-warehouses",
       "logistics",
     ]);
     expect(businessActiveKey(nav, route("content"))).toBeUndefined();
