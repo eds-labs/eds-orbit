@@ -9,6 +9,7 @@ import {
   type SalesDeliveryDetails,
   type SalesDeliverySelection,
   type SalesShippingMethod,
+  type SalesShippingMethodOptionsView,
 } from "../../../../../packages/schemas/src/sales-delivery-details";
 import type { Localize } from "./offer-suggestions";
 
@@ -32,7 +33,7 @@ export function ShippingMethodChoice({
   onChange?: (id: string) => void;
   L: Localize;
 }) {
-  const options = useResource<SalesShippingMethod[]>(
+  const options = useResource<SalesShippingMethodOptionsView>(
     financePath(projectId) + "/sales/shipping-method-options",
   );
   return (
@@ -47,10 +48,10 @@ export function ShippingMethodChoice({
         onChange={onChange ? (event) => onChange(event.currentTarget.value) : undefined}
       >
         <option value="">{L("Keine Versandart", "No shipping method")}</option>
-        {method && !options.data?.some(({ id }) => id === method.id) && (
+        {method && !options.data?.items?.some(({ id }) => id === method.id) && (
           <option value={method.id}>{method.name}</option>
         )}
-        {options.data?.map(({ id, name }) => (
+        {options.data?.items?.map(({ id, name }) => (
           <option value={id} key={id}>{name}</option>
         ))}
       </select>

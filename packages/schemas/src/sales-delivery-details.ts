@@ -16,6 +16,12 @@ export const salesShippingMethod = z.strictObject({
 
 export type SalesShippingMethod = z.infer<typeof salesShippingMethod>;
 
+export const salesShippingMethodOptionsView = z.strictObject({
+  items: z.array(salesShippingMethod),
+});
+
+export type SalesShippingMethodOptionsView = z.infer<typeof salesShippingMethodOptionsView>;
+
 export const salesDeliveryDetails = z.strictObject({
   deliveryTerms: deliveryText.nullable(),
   dispatchInstructions: deliveryText.nullable(),
