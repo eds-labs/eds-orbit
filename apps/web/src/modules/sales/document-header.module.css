@@ -127,10 +127,23 @@
 .items {
   margin-top: 5px;
 }
-.more[aria-expanded="true"] .chevron {
+.more[aria-expanded="true"] .chevron,
+.namedGroup[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 .header:not(:has(.items :is(button, a[href], [role="alert"]))) .more,
+.header:not(
+    :has(
+      [data-action-group="followup"] .items :is(button, a[href], [role="alert"])
+    )
+  )
+  [data-document-group-trigger="followup"],
+.header:not(
+    :has(
+      [data-action-group="output"] .items :is(button, a[href], [role="alert"])
+    )
+  )
+  [data-document-group-trigger="output"],
 .group:not(:has(.items :is(button, a[href], [role="alert"]))),
 .secondary:not(:has(a, button, select, [role="alert"])),
 .primary:empty,
@@ -173,7 +186,7 @@
 }
 @container (max-width: 26rem) {
   .more > span,
-  .chevron {
+  .more .chevron {
     display: none;
   }
   .more .ellipsis {
@@ -186,8 +199,5 @@
   }
   .actions {
     max-width: 100%;
-  }
-  .header[data-quick="false"] .actions {
-    flex-wrap: nowrap;
   }
 }

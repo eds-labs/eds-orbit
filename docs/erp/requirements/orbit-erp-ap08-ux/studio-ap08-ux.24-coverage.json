@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.24",
+  "module": "sales",
+  "views": [
+    "sales.offer.quick",
+    "sales.offer.detail",
+    "sales.order.quick",
+    "sales.order.detail",
+    "sales.order.confirmation.detail",
+    "sales.delivery.quick",
+    "sales.delivery.detail",
+    "sales.invoice.quick",
+    "sales.invoice.detail"
+  ],
+  "bindings": [
+    {
+      "id": "salesDocumentPdf",
+      "status": "protected",
+      "reason": "The fixed header shares a single PDF view, download and print entry using the selected authorized document and its fingerprint. Studio pages cannot reassign the attachment or omit required controls."
+    },
+    {
+      "id": "confirmationArchiveSelection",
+      "status": "protected",
+      "reason": "The existing order actions and history select an issued confirmation identity. PDF output is attached to that identity and preserves the earlier archive."
+    },
+    {
+      "id": "salesDocumentDispatchProjection",
+      "status": "unchanged",
+      "reason": "Existing dispatch status, Email review and XRechnung capabilities keep their own authorization and placement."
+    }
+  ],
+  "compatibility": "Existing IDs, layouts and publications resolve through the same Studio runtime. PDF actions use the native header and their authorized default presentation is independent of the Studio Designer entitlement.",
+  "evidence": [
+    "apps/web/tests/ap08-document-output.spec.ts",
+    "apps/web/tests/ap08-order-confirmation.spec.ts",
+    "apps/api/tests/sales-document-output.integration.test.ts"
+  ]
+}

@@ -62,7 +62,9 @@ import { financePath, salesOrdersResume } from "./api";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
+  SalesDocumentPdfAction,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
 import {
@@ -201,6 +203,7 @@ export function InvoiceRecord({
   quick = false,
   returnTo,
   deliveryListHref,
+  deliveryHref,
   orderHref,
   customerSalesReturn,
   beforeOpenFull,
@@ -210,6 +213,7 @@ export function InvoiceRecord({
   quick?: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  deliveryHref?: string;
   orderHref?: string;
   customerSalesReturn?: string;
   beforeOpenFull?: () => void;
@@ -275,6 +279,7 @@ export function InvoiceRecord({
       quick={quick}
       returnTo={returnTo}
       deliveryListHref={deliveryListHref}
+      deliveryHref={deliveryHref}
       orderHref={orderHref}
       customerSalesReturn={customerSalesReturn}
       beforeOpenFull={beforeOpenFull}
@@ -296,6 +301,7 @@ function InvoiceLayout({
   quick,
   returnTo,
   deliveryListHref,
+  deliveryHref,
   orderHref,
   customerSalesReturn,
   beforeOpenFull,
@@ -308,6 +314,7 @@ function InvoiceLayout({
   quick: boolean;
   returnTo?: string;
   deliveryListHref?: string;
+  deliveryHref?: string;
   orderHref?: string;
   customerSalesReturn?: string;
   beforeOpenFull?: () => void;
@@ -336,6 +343,7 @@ function InvoiceLayout({
     "invoice",
     !correctionRequested && record.pdfAvailable ? record.id : undefined,
   );
+  const documentPdf = useSalesDocumentPdf(output);
   const xrechnung = useSalesXRechnung(
     record.pdfAvailable ? record.id : undefined,
   );
@@ -626,18 +634,10 @@ function InvoiceLayout({
 
   const plan = invoiceHeaderPlan(record, accountingStatus, financeRead);
   const pdf = record.pdfAvailable && (
-    <Button
-      asChild
-      size="sm"
-      variant={plan.primary === "pdf" ? undefined : "outline"}
-      className="min-h-11 sm:min-h-9"
-    >
-      <a
-        href={`/api${financePath(project.id)}/sales/invoices/${record.id}/pdf`}
-      >
-        {L("Rechnung als PDF", "Invoice PDF")}
-      </a>
-    </Button>
+    <SalesDocumentPdfAction
+      pdf={documentPdf}
+      variant={plan.primary === "pdf" ? "default" : "outline"}
+    />
   );
 
   const content = (
@@ -655,13 +655,15 @@ function InvoiceLayout({
             className="min-h-11 sm:min-h-9"
           >
             <InvoiceBackLink
-              href={orderHref ?? deliveryListHref ?? invoicesHref}
+              href={orderHref ?? deliveryHref ?? deliveryListHref ?? invoicesHref}
             >
               {orderHref
                 ? L("Zurück zum Auftrag", "Back to order")
-                : deliveryListHref
-                  ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
-                  : L("Zurück zu Rechnungen", "Back to invoices")}
+                : deliveryHref
+                  ? L("Zurück zum Lieferschein", "Back to delivery note")
+                  : deliveryListHref
+                    ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
+                    : L("Zurück zu Rechnungen", "Back to invoices")}
             </InvoiceBackLink>
           </Button>
         </PageHead>
@@ -774,6 +776,7 @@ function InvoiceLayout({
             pdf
           )
         }
+        primaryPurpose={plan.primary === "pdf" && pdf ? "output" : undefined}
         blocker={
           sourceState === "legacy_unverified"
             ? L(
@@ -813,6 +816,8 @@ function InvoiceLayout({
                 <SalesDocumentOutputActions
                   key={record.id}
                   output={output}
+                  pdf={documentPdf}
+                  viewInMenu={false}
                   write={write}
                 />
                 {xrechnung.path && xrechnung.view && (
@@ -831,7 +836,7 @@ function InvoiceLayout({
             ),
           },
           {
-            id: "more",
+            id: "followup",
             content: correctionPath && correctionContext && (
               <InvoiceCorrectionAction
                 context={correctionContext}

@@ -35,7 +35,6 @@ import { InvoiceDraftRecord } from "./invoice-draft";
 import {
   InvoiceRecord,
   resumeInvoices,
-  serviceProofOrderHref,
 } from "./invoice-record";
 import { OrderRecordContent } from "./order-record";
 import { newOrderDraftTitle } from "./order-reference";
@@ -92,22 +91,24 @@ export function SalesRecordView() {
   const invoiceOrder = salesOrderDraftParams.safeParse({
     id: search.get("order")?.toLowerCase(),
   });
+  const deliveryOrigin = salesOrderDraftParams.safeParse({
+    id: search.get("fromDelivery")?.toLowerCase(),
+  });
+  const invoiceDeliveryHref = deliveryOrigin.success
+    ? deliveryRecordHref(hrefOf("sales-record"), deliveryOrigin.data.id, true)
+    : undefined;
   const invoiceOrderHref = invoiceOrder.success
-    ? directSale
-      ? hrefOf("sales-record") +
-        "?" +
-        new URLSearchParams({
-          kind: "order",
-          id: invoiceOrder.data.id,
-          ...(search.get(salesOrdersResume) === "1" && {
-            [salesOrdersResume]: "1",
-          }),
-        })
-      : serviceProofOrderHref(
-          hrefOf("sales-record"),
-          invoiceOrder.data.id,
-          search.get(salesOrdersResume) === "1",
-        )
+    ? (() => {
+        const query = new URLSearchParams({ kind: "order", id: invoiceOrder.data.id });
+        if (!directSale && search.get("orderBilling") !== "1")
+          query.set("studioSection", "serviceProofs");
+        if (search.get(salesOrdersResume) === "1") {
+          query.set(salesOrdersResume, "1");
+          const visit = search.get(salesOrdersVisit);
+          if (visit) query.set(salesOrdersVisit, visit);
+        }
+        return `${hrefOf("sales-record")}?${query}`;
+      })()
     : undefined;
   const requestedWork = salesOrderDraftParams.safeParse({
     id: search.get("work")?.toLowerCase(),
@@ -221,11 +222,13 @@ export function SalesRecordView() {
           allowed && (id || ((deliveryId || serviceProofId) && write)),
         )}
         returnToDeliveryList={Boolean(deliveryListHref)}
+        returnToDeliveryId={deliveryOrigin.success ? deliveryOrigin.data.id : undefined}
         returnToOrderId={
           invoiceOrder.success ? invoiceOrder.data.id : undefined
         }
         returnTo={
           invoiceOrderHref ??
+          invoiceDeliveryHref ??
           deliveryListHref ??
           (deliveryId
             ? deliveryRecordHref(hrefOf("sales-record"), deliveryId, true)
@@ -242,6 +245,7 @@ export function SalesRecordView() {
             id={selected.data.id}
             allowed={Boolean(allowed)}
             deliveryListHref={deliveryListHref}
+            deliveryHref={invoiceDeliveryHref}
             customerSalesReturn={customerSalesReturn}
             orderHref={invoiceOrderHref}
           />,

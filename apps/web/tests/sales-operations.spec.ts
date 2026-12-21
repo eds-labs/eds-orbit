@@ -187,6 +187,10 @@ test("accepts five, delivers and invoices three, repeats Finance handoff and exe
     .getByRole("button", { name: "Create order", exact: true })
     .last()
     .click();
+  await page
+    .getByRole("dialog", { name: "Create order", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   const order = page
     .getByRole("form", { name: frenchName, exact: true })
     .last();

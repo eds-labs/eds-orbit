@@ -12,6 +12,7 @@ import { SalesInvoicesView } from "./invoice-workspace";
 import { salesActionRequests } from "./action-requests";
 import { salesProcessSettings } from "./process-settings";
 import { salesDiscountApprovalSettings } from "./discount-approval-settings";
+import { salesEmailTemplateSettingsSection } from "./document-email-template-settings";
 export const salesWeb: WebModule = {
   id: "sales",
   optIn: true,
@@ -20,7 +21,7 @@ export const salesWeb: WebModule = {
   description: { en: "Sales", de: "Vertrieb" },
   groupOrder: 42,
   actionRequests: salesActionRequests,
-  settings: [...salesProcessSettings, salesDiscountApprovalSettings],
+  settings: [...salesProcessSettings, salesDiscountApprovalSettings, salesEmailTemplateSettingsSection],
   views: [
     {
       key: "sales",

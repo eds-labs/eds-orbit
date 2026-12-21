@@ -6,6 +6,10 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- AP08 Sales document workflow acceptance for the linked offer, confirmation,
+  delivery and invoice journey, including pinned PDF output, reviewed email
+  and tenant/license regressions.
+
 - Orbit ERP adds project-scoped CSV import and export with reusable field mappings, checked updates, standard ERP price approvals, and warehouse opening stock and stock corrections. The pilot is off until a project is explicitly enabled.
 
 - Orbit ERP PR07.6 orders the ERP sidebar by workflow and adds direct access to article, supplier and customer workspaces. Existing favorites, partner records and deep links keep their stable targets.

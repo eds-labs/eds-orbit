@@ -166,6 +166,74 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.26 Sales end-to-end acceptance (local)
+
+| Requirement | Acceptance evidence |
+| --- | --- |
+| SAL-004, SAL-014 and SAL-017 | One linked browser-originated sale preserves reviewed terms and exact output through conversion, warehouse booking and issuance. Scoped API state and the test transport record the same invoice and document fingerprints. |
+| UX-015 and UX-022 | Four Sales lists, Quick and Full views, follow-up links, work tabs, all affected Studio publications and native fallback are exercised in the acceptance matrix. |
+| ARC-003 and ARC-005 | Access and RLS matrices, OAuth MCP scope, foreign organization reads and writes, and entitlement removal before Mail processing. |
+
+See the [acceptance scenarios and evidence](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.26.md).
+
+## AP08-UX.25 Document email composer (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-017 | Shared composer and independent email dispatch history use the existing Sales intent, Email request and durable job. Exact PDF, reviewed payload and dispatch receipt remain linked. |
+| SAL-004 and SAL-014 | The composer uses the concrete issued confirmation or other authorized document identity and the same PDF digest as preview and download. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Verified mailboxes, CRM-purpose contact suggestions, project-scoped templates and the existing module, role and worker checks. Studio-protected actions stay native. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.25.md).
+
+## AP08-UX.24 PDF output and browser printing (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-004 and SAL-017 | Orders select a concrete issued confirmation. The shared PDF view, download and browser print entry use its exact archive, as for issued invoices. Offers and deliveries render their stored snapshots. |
+| UX-015, UX-022 and ARC-005 | Quick and full record actions share authorized Sales readers. The printable revision is pinned by fingerprint, while mail remains independently authorized and Studio publications retain the protected header actions. |
+| SAL-014 | Revision, language, date when available, and business reference identify the document fetched from its scoped record. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.24.md).
+
+## AP08-UX.23 Fulfillment to billing (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-003, SAL-005 and SAL-006 | Native delivery review and receipt show exact per-line units, revision, warehouse information and remaining quantities. Stock booking keeps the existing preview, confirmation and replay contract. |
+| SAL-008, SAL-009 and SAL-014 | Order, delivery and service proof entry points link existing invoice drafts and issued invoices through scoped source IDs. Delivery groups reuse the existing compatibility checks and exact source allocations. |
+| UX-015, UX-022 and ARC-005 | The existing role and module guards apply to the Quick and full record actions, the invoice list filters and the separate PDF and Finance operations. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.23.md).
+
+## AP08-UX.22 Offer, order and confirmation (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-003 and SAL-014 | Exact accepted revision and commercial snapshot in the conversion review, existing one-order writer, scoped lost-response reconciliation and two-way source links. |
+| SAL-004 and SAL-017 | Explicit issuance for the current released revision, opening the resulting archive, version-aware history and unchanged prior PDF bytes. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Shared Quick and full record actions, list return context, Studio publications and native fallback, existing role, module and tenant guards. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.22.md).
+
+## AP08-UX.21 Unified Sales workspaces (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| UX-001, UX-002, UX-003, UX-005 and UX-006 | Toolbar placement, Quick controls, direct full-record links and scoped resume state in the four Sales lists. |
+| UX-015, UX-022, SAL-002 and SAL-004 | Native action groups keep the existing lifecycle decisions, Studio layout policy, drafts and confirmation history. |
+| SAL-014 and ARC-005 | Delivery customer projection reads a scoped frozen source and preserves unverifiable history. |
+| SAL-017 | Native Output and confirmation history controls reuse the existing archive and dispatch authority. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.21.md).
+
+## AP08-UX.20 Sales workflow and output baseline (local)
+
+The [workflow and output matrix](erp/requirements/orbit-erp-ap08-ux/AP08-UX.20-contract.md)
+traces the continuation to existing readers, writers, archive and dispatch paths,
+Studio placement, authority and test evidence. The core AP08 requirement statuses
+retain their existing delivery state.
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 | Requirement | Implementation and verification |

@@ -47,6 +47,7 @@ const assistantLine = z.strictObject({
   unit: z.string().optional(),
   outstanding: salesQuantityValue,
   reserved: salesQuantityValue,
+  stockLocations: z.array(z.string()).optional(),
   available: salesQuantityValue.nullable(),
   recommended: salesQuantityValue,
   physical: z.boolean(),
@@ -63,6 +64,7 @@ export const salesDeliveryAssistantView = z.strictObject({
 
 export const salesDeliveryPreviewView = salesDeliveryAssistantView.extend({
   approvalHash,
+  orderRevision: z.int().positive().optional(),
   lines: z
     .array(
       assistantLine.extend({

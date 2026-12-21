@@ -3,26 +3,39 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
-  Badge,
   Button,
   Field,
   FieldLabel,
   Input,
   Loading,
   Modal,
+  Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { useShell } from "@/platform/shell/shell-context";
 import { ApiError, post, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type {
   SalesOutput,
   SalesOutputKind,
   SalesOutputSend,
+  SalesOutputSendPreview,
+  SalesOutputSendPreviewInput,
 } from "../../../../../packages/schemas/src/sales-document-output";
 import { financePath } from "./api";
+import { DispatchHistory } from "./document-email-history";
+import {
+  SalesDocumentPdfAction,
+  SalesDocumentPdfDownload,
+  SalesDocumentPdfViewer,
+  salesDocumentPdfError,
+  salesDocumentPdfHref,
+  type useSalesDocumentPdf,
+} from "./document-pdf";
+
+export { SalesDocumentPdfAction, useSalesDocumentPdf } from "./document-pdf";
 
 type DocumentOutput = SalesOutput["document"];
-type DispatchStatus = SalesOutputSend["status"];
 
 export function useSalesDocumentOutput(kind: SalesOutputKind, id?: string) {
   const { project, revision } = useWorkspace();
@@ -48,112 +61,8 @@ export function useSalesDocumentOutput(kind: SalesOutputKind, id?: string) {
 
 type OutputResource = ReturnType<typeof useSalesDocumentOutput>;
 
-const statusLabels = {
-  planned: ["Geplant", "Planned", "blue"],
-  sent: ["Gesendet", "Sent", "success"],
-  failed: ["Fehlgeschlagen", "Failed", "danger"],
-  unknown: ["Übertragung unklar", "Delivery unknown", "warning"],
-  test: ["Lokaler Testbeleg", "Local test receipt", "neutral"],
-} as const;
-
-function DispatchHistory({
-  sends,
-  onReconcile,
-  pending,
-}: {
-  sends: SalesOutputSend[];
-  onReconcile?: (sendId: string) => void;
-  pending?: boolean;
-}) {
-  const { locale, project } = useWorkspace();
-  const date = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: project.timezone,
-  });
-  return sends.length ? (
-    <ul className="work-stack m-0 list-none p-0">
-      {sends.map((send) => {
-        const [de, en, tone] = statusLabels[send.status];
-        return (
-          <li
-            key={send.id}
-            data-testid={`sales-document-send-${send.status}`}
-            className="min-w-0 rounded-lg border p-3"
-          >
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Badge tone={tone}>{locale === "de" ? de : en}</Badge>
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                {send.recipient}
-              </span>
-              <time dateTime={send.createdAt}>
-                {date.format(new Date(send.createdAt))}
-              </time>
-            </div>
-            {(send.messageId || send.resultRef || send.reconciledAt) && (
-              <dl className="record-detail min-w-0">
-                {(send.messageId || send.resultRef) && (
-                  <div>
-                    <dt>
-                      {locale === "de"
-                        ? "Versandreferenz"
-                        : "Dispatch reference"}
-                    </dt>
-                    <dd className="[overflow-wrap:anywhere]">
-                      {send.messageId ?? send.resultRef}
-                    </dd>
-                  </div>
-                )}
-                {send.reconciledAt && (
-                  <div>
-                    <dt>
-                      {locale === "de" ? "Zuletzt abgeglichen" : "Last checked"}
-                    </dt>
-                    <dd>
-                      <time dateTime={send.reconciledAt}>
-                        {date.format(new Date(send.reconciledAt))}
-                      </time>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            )}
-            {send.status === "unknown" && (
-              <p>
-                {locale === "de"
-                  ? "Der Versand bleibt gesperrt, bis der Ausgang geklärt ist."
-                  : "Dispatch remains blocked until the outcome is known."}
-              </p>
-            )}
-            {onReconcile &&
-              (send.status === "unknown" ||
-                send.status === "planned" ||
-                send.status === "failed") && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={pending}
-                  className="min-h-11 sm:min-h-9"
-                  onClick={() => onReconcile(send.id)}
-                >
-                  {locale === "de"
-                    ? "Versandstatus abgleichen"
-                    : "Check delivery status"}
-                </Button>
-              )}
-          </li>
-        );
-      })}
-    </ul>
-  ) : (
-    <p>
-      {locale === "de"
-        ? "Für diesen Beleg gibt es noch keinen Versand."
-        : "This document has no dispatch history yet."}
-    </p>
-  );
-}
+const localize = (locale: Locale) => (de: string, en: string) =>
+  locale === "de" ? de : en;
 
 export function SalesDocumentDispatchStatus({
   output,
@@ -170,7 +79,7 @@ export function SalesDocumentDispatchStatus({
       data-testid="sales-document-dispatch-status"
     >
       <h3 id={heading} className="font-semibold">
-        {locale === "de" ? "Versandstatus" : "Dispatch status"}
+        {locale === "de" ? "E-Mail-Versandstatus" : "Email dispatch status"}
       </h3>
       {output.response ? (
         <DispatchHistory sends={output.response.sends} />
@@ -197,12 +106,10 @@ function DocumentDetails({
   document,
   locale,
   pdfHref,
-  reviewedEmail,
 }: {
   document: DocumentOutput;
   locale: Locale;
   pdfHref: string;
-  reviewedEmail?: string;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   return (
@@ -222,12 +129,6 @@ function DocumentDetails({
         <dt>{L("Empfänger im Beleg", "Recipient in document")}</dt>
         <dd className="[overflow-wrap:anywhere]">{document.recipient}</dd>
       </div>
-      {reviewedEmail && (
-        <div>
-          <dt>{L("E-Mail-Empfänger", "Email recipient")}</dt>
-          <dd className="[overflow-wrap:anywhere]">{reviewedEmail}</dd>
-        </div>
-      )}
       <div>
         <dt>{L("Belegsprache", "Document language")}</dt>
         <dd>{document.language}</dd>
@@ -247,273 +148,697 @@ function DocumentDetails({
           </a>
         </dd>
       </div>
+      <div>
+        <dt>SHA-256</dt>
+        <dd className="[overflow-wrap:anywhere]">{document.sha256}</dd>
+      </div>
     </dl>
   );
 }
 
-type ReviewedSend = {
-  state: "review" | "check" | "retry";
-  document: DocumentOutput;
-  idempotencyKey: string;
-  recipient: string;
+type EmailDraft = Omit<SalesOutputSendPreviewInput, "sha256">;
+const emptyDraft: EmailDraft = {
+  senderId: "",
+  recipient: "",
+  subject: "",
+  text: "",
+  sendAgain: false,
 };
 
-export function SalesDocumentOutputActions({
-  output,
-  write,
-}: {
+function pendingDispatch(storageKey: string) {
+  try {
+    return sessionStorage.getItem(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+function persistDispatch(storageKey: string, key: string | null) {
+  try {
+    if (key) sessionStorage.setItem(storageKey, key);
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    // The pending request can still be checked in this dialog.
+  }
+}
+
+function unavailableReason(
+  code: string | undefined,
+  L: ReturnType<typeof localize>,
+) {
+  switch (code) {
+    case "EMAIL_NOT_ENABLED":
+      return L(
+        "E-Mail ist für dieses Projekt nicht verfügbar.",
+        "Email is unavailable for this project.",
+      );
+    case "EMAIL_NOT_CONNECTED":
+      return L(
+        "Für den Versand fehlt ein berechtigtes, verbundenes Postfach.",
+        "Connect an authorized mailbox to send email.",
+      );
+    case "FORBIDDEN":
+      return L(
+        "Du hast keine Berechtigung für den E-Mail-Versand.",
+        "You do not have permission to send email.",
+      );
+    default:
+      return L(
+        "E-Mail-Versand ist hier nicht verfügbar.",
+        "Email dispatch is unavailable here.",
+      );
+  }
+}
+
+function dispatchError(error: unknown, L: ReturnType<typeof localize>) {
+  const code = error instanceof ApiError ? error.code : undefined;
+  switch (code) {
+    case "SALES_OUTPUT_CHANGED":
+    case "SALES_DISPATCH_REVIEW_CHANGED":
+    case "SALES_DISPATCH_REVIEW_REQUIRED":
+      return L(
+        "Die Versanddaten oder der Beleg haben sich geändert. Prüfe die E-Mail erneut.",
+        "The email or document changed. Review the email again.",
+      );
+    case "SALES_DISPATCH_REQUEST_CONFLICT":
+      return L(
+        "Dieser Auftrag gehört zu anderen Versanddaten. Prüfe den E-Mail-Versandverlauf.",
+        "This request belongs to different email details. Check the email dispatch history.",
+      );
+    case "SALES_DISPATCH_ALREADY_ACTIVE":
+      return L(
+        "Für diesen Empfänger läuft bereits ein E-Mail-Auftrag. Prüfe den E-Mail-Versandverlauf.",
+        "There is already an email request for this recipient. Check the email dispatch history.",
+      );
+    case "SALES_DISPATCH_RESEND_UNAVAILABLE":
+      return L(
+        "Ein erneuter Versand ist für diesen Status nicht verfügbar.",
+        "Sending again is unavailable for this status.",
+      );
+    case "EMAIL_SENDER_UNAVAILABLE":
+      return L(
+        "Dieses Absenderpostfach ist nicht mehr berechtigt. Wähle ein verfügbares Postfach.",
+        "This sender is no longer authorized. Select an available mailbox.",
+      );
+    case "EMAIL_NOT_CONNECTED":
+      return unavailableReason(code, L);
+    default:
+      return L(
+        "Der Auftrag konnte nicht abgeschlossen werden. Prüfe die Eingaben und den E-Mail-Versandverlauf.",
+        "The request could not be completed. Check the email details and dispatch history.",
+      );
+  }
+}
+
+type OutputActionsProps = {
   output: OutputResource;
   write: boolean;
-}) {
-  const { locale } = useWorkspace();
+  pdf: ReturnType<typeof useSalesDocumentPdf>;
+  viewInMenu?: boolean;
+};
+
+export function SalesDocumentOutputActions(props: OutputActionsProps) {
+  const { identity } = useWorkspace();
+  return (
+    <ScopedOutputActions
+      key={`${identity.user.id}:${props.output.path}`}
+      {...props}
+    />
+  );
+}
+
+function ScopedOutputActions({
+  output,
+  write,
+  pdf,
+  viewInMenu = true,
+}: OutputActionsProps) {
+  const { locale, identity, isOwner } = useWorkspace();
+  const { connectionsHref } = useShell();
   const labelId = useId();
-  const [open, setOpen] = useState(false);
-  const [recipient, setRecipient] = useState("");
-  const [review, setReview] = useState<ReviewedSend | null>(null);
+  const [dialog, setDialog] = useState<"compose" | "history" | null>(null);
+  const [draft, setDraft] = useState<EmailDraft>(emptyDraft);
+  const [original, setOriginal] = useState<EmailDraft>(emptyDraft);
+  const [approval, setApproval] = useState<SalesOutputSendPreview | null>(null);
   const [working, setWorking] = useState(false);
   const lock = useRef(false);
-  const [failure, setFailure] = useState(false);
+  const [discardPrompt, setDiscardPrompt] = useState(false);
+  const [unresolved, setUnresolved] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<SalesOutputSend | null>(null);
-  const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const L = localize(locale);
   if (!output.path) return null;
   const { path, response, error, refresh } = output;
-  const document = error ? undefined : (review?.document ?? response?.document);
-  const canSend = write && response?.canSend === true;
-  const pdfHref = `/api${path}/pdf`;
+  const storageKey = `orbit:sales-dispatch:${identity.user.id}:${path}`;
+  const composer = response?.composer;
+  const document = error
+    ? undefined
+    : (approval?.document ?? response?.document);
+  const canSend = write && response?.canSend === true && Boolean(composer);
   const sends = response?.sends ?? [];
   const displaySends =
     outcome && !error && !sends.some(({ id }) => id === outcome.id)
       ? [outcome, ...sends]
       : sends;
-  const title = L("Belegausgabe und Versand", "Document output and dispatch");
+  const pdfHref = document ? salesDocumentPdfHref(path, document.sha256) : null;
+  const allowEdit = canSend && (!unresolved || checked);
+  const reviewVisible = Boolean(approval && allowEdit);
+  const repeat = sends.some(
+    (send) =>
+      (send.status === "sent" || send.status === "test") &&
+      send.recipient.toLowerCase() === draft.recipient.trim().toLowerCase(),
+  );
+  const composerTitle = L("Per E-Mail senden", "Send by email");
+  const historyTitle = L("E-Mail-Versandverlauf", "Email dispatch history");
 
-  function prepare(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!document || !canSend || lock.current || review) return;
-    setFailure(false);
-    setReview({
-      state: "review",
-      document,
-      idempotencyKey: crypto.randomUUID(),
-      recipient: recipient.trim(),
-    });
+  function openCompose(checkCompleted = false) {
+    const next = {
+      recipient: composer?.recipient ?? "",
+      subject: composer?.subject ?? "",
+      text: composer?.text ?? "",
+      senderId: composer?.senders[0]?.id ?? "",
+      sendAgain: false,
+    };
+    setOriginal(next);
+    setDraft(next);
+    setApproval(null);
+    setFailure(null);
+    setDiscardPrompt(false);
+    setUnresolved(pendingDispatch(storageKey) ?? unresolved);
+    setChecked(checkCompleted);
+    setDialog("compose");
   }
 
-  async function send() {
-    if (!review || !canSend || lock.current || review.state === "check") return;
-    lock.current = true;
-    setWorking(true);
-    setFailure(false);
-    try {
-      const result = await post<SalesOutputSend>(`${path}/sends`, {
-        idempotencyKey: review.idempotencyKey,
-        recipient: review.recipient,
-        sha256: review.document.sha256,
-        confirmed: true,
-      });
-      setOutcome(result);
-      setReview(null);
-      setRecipient("");
-      refresh();
-    } catch (error) {
-      if (
-        !(error instanceof ApiError) ||
-        error.status >= 500 ||
-        error.status === 408
-      ) {
-        setReview({ ...review, state: "check" });
-      } else {
-        setFailure(true);
-        setReview(null);
-        refresh();
-      }
-    } finally {
-      lock.current = false;
-      setWorking(false);
+  function openHistory() {
+    setFailure(null);
+    setUnresolved(pendingDispatch(storageKey) ?? unresolved);
+    setChecked(false);
+    setDialog("history");
+  }
+
+  function closeCompose() {
+    if (lock.current) return;
+    if (!unresolved && JSON.stringify(original) !== JSON.stringify(draft)) {
+      setDiscardPrompt(true);
+      return;
     }
+    setDialog(null);
   }
 
-  async function reconcile(sendId: string, awaitingResponse?: ReviewedSend) {
+  async function run(action: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true;
     setWorking(true);
-    setFailure(false);
+    setFailure(null);
     try {
-      const result = await post<SalesOutputSend>(
-        `${path}/sends/${encodeURIComponent(sendId)}/reconcile`,
-        {},
-      );
-      setOutcome(result);
-      if (awaitingResponse) {
-        setReview(null);
-        setRecipient("");
-      }
-      refresh();
-    } catch (error) {
-      if (
-        awaitingResponse &&
-        error instanceof ApiError &&
-        error.status === 404
-      ) {
-        setReview({ ...awaitingResponse, state: "retry" });
-      } else {
-        setFailure(true);
-      }
+      await action();
     } finally {
       lock.current = false;
       setWorking(false);
     }
+  }
+
+  async function prepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!allowEdit || !document || approval) return;
+    const input = {
+      ...draft,
+      recipient: draft.recipient.trim(),
+      sha256: document.sha256,
+    };
+    await run(async () => {
+      try {
+        setApproval(
+          await post<SalesOutputSendPreview>(`${path}/sends/preview`, input),
+        );
+      } catch (issue) {
+        setFailure(dispatchError(issue, L));
+        refresh();
+      }
+    });
+  }
+
+  function recordOutcome(result: SalesOutputSend, key?: string) {
+    setOutcome(result);
+    if (key) {
+      persistDispatch(storageKey, null);
+      setUnresolved(null);
+      setApproval(null);
+      setChecked(false);
+      setDialog("history");
+    }
+    refresh();
+  }
+
+  async function send() {
+    if (
+      !approval ||
+      !allowEdit ||
+      approval.document.sha256 !== response?.document.sha256
+    )
+      return;
+    const key = unresolved ?? crypto.randomUUID();
+    await run(async () => {
+      persistDispatch(storageKey, key);
+      try {
+        const result = await post<SalesOutputSend>(`${path}/sends`, {
+          idempotencyKey: key,
+          confirmed: true,
+          sha256: approval.document.sha256,
+          senderId: approval.sender.id,
+          recipient: approval.recipient,
+          subject: approval.subject,
+          text: approval.text,
+          approvalHash: approval.approvalHash,
+          ...(approval.sendAgain && { sendAgain: true }),
+        });
+        recordOutcome(result, key);
+      } catch (issue) {
+        if (
+          !(issue instanceof ApiError) ||
+          issue.status >= 500 ||
+          issue.status === 408
+        ) {
+          setUnresolved(key);
+          setChecked(false);
+          return;
+        }
+        // Keep a checked request's key until its outcome becomes known. A rejected
+        // new request cannot have enqueued email inside the server transaction.
+        if (!unresolved) persistDispatch(storageKey, null);
+        setFailure(dispatchError(issue, L));
+        setApproval(null);
+        refresh();
+      }
+    });
+  }
+
+  async function reconcile(id: string, pending = false) {
+    await run(async () => {
+      try {
+        const result = await post<SalesOutputSend>(
+          `${path}/sends/${encodeURIComponent(id)}/reconcile`,
+          {},
+        );
+        recordOutcome(result, pending ? id : undefined);
+      } catch (issue) {
+        if (pending && issue instanceof ApiError && issue.status === 404) {
+          setChecked(true);
+        } else {
+          setFailure(dispatchError(issue, L));
+        }
+      }
+    });
+  }
+
+  function change<K extends keyof EmailDraft>(name: K, value: EmailDraft[K]) {
+    setDraft((current) => ({ ...current, [name]: value }));
+    setApproval(null);
   }
 
   return (
     <>
+      {viewInMenu && <SalesDocumentPdfAction pdf={pdf} variant="outline" />}
+      <SalesDocumentPdfDownload file={pdf.file} refresh={refresh} />
+      <SalesDocumentPdfAction pdf={pdf} intent="print" variant="outline" />
+      {error && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {salesDocumentPdfError(
+            error instanceof ApiError ? error.code : undefined,
+            locale === "de",
+          )}
+        </p>
+      )}
+      <SalesDocumentPdfViewer pdf={pdf} />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
         data-testid="sales-document-output"
-        onClick={() => setOpen(true)}
+        disabled={!response && !error}
+        onClick={() => openCompose()}
       >
-        {title}
+        {composerTitle}
       </Button>
-      {open && (
-        <Modal title={title} onClose={() => !lock.current && setOpen(false)}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-testid="sales-document-history-open"
+        onClick={openHistory}
+      >
+        {historyTitle}
+      </Button>
+      {dialog === "compose" && (
+        <Modal title={composerTitle} wide onClose={closeCompose}>
           <div className="work-stack min-w-0">
-            {document ? (
-              <DocumentDetails
-                document={document}
-                locale={locale}
-                pdfHref={pdfHref}
-                reviewedEmail={review?.recipient}
-              />
+            {document && pdfHref ? (
+              reviewVisible ? null : (
+                <DocumentDetails
+                  document={document}
+                  locale={locale}
+                  pdfHref={pdfHref}
+                />
+              )
             ) : error ? (
               <Alert kind="error">
-                {L(
-                  "Dieser Beleg kann derzeit nicht ausgegeben werden.",
-                  "This document cannot currently be rendered.",
+                {salesDocumentPdfError(
+                  error instanceof ApiError ? error.code : undefined,
+                  locale === "de",
                 )}
               </Alert>
             ) : (
               <Loading label={L("Beleg wird geladen …", "Loading document…")} />
             )}
-            {failure && (
-              <Alert kind="error">
+            {failure && <Alert kind="error">{failure}</Alert>}
+            {working && (
+              <Loading
+                label={L(
+                  "E-Mail-Auftrag wird geprüft …",
+                  "Checking the email request…",
+                )}
+              />
+            )}
+            {discardPrompt && (
+              <Alert kind="warning">
+                <p>
+                  {L(
+                    "Bearbeitete E-Mail verwerfen?",
+                    "Discard the edited email?",
+                  )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDiscardPrompt(false)}
+                  >
+                    {L("Weiter bearbeiten", "Keep editing")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={() => setDialog(null)}
+                  >
+                    {L("Verwerfen", "Discard")}
+                  </Button>
+                </div>
+              </Alert>
+            )}
+            {unresolved && !checked && (
+              <Alert kind="warning">
+                <p>
+                  {L(
+                    "Die Antwort auf den E-Mail-Auftrag fehlt. Gleiche zuerst den Status ab.",
+                    "The email request response is missing. Check its status first.",
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  disabled={working || !write}
+                  data-testid="sales-document-send-check"
+                  onClick={() => void reconcile(unresolved, true)}
+                >
+                  {L("E-Mail-Versandstatus abgleichen", "Check email status")}
+                </Button>
+              </Alert>
+            )}
+            {unresolved && checked && (
+              <Alert kind="warning">
                 {L(
-                  "Die Aktion konnte nicht abgeschlossen werden. Bitte prüfe den Versandstatus.",
-                  "The action could not be completed. Check the dispatch status.",
+                  "Es wurde kein Versandbeleg gefunden. Ein bestätigter erneuter Versuch verwendet dieselbe Auftragskennung.",
+                  "No dispatch receipt was found. A confirmed retry uses the same request ID.",
                 )}
               </Alert>
             )}
-            {review && !error ? (
-              <div className="work-stack min-w-0">
-                {review.state === "check" ? (
-                  <>
+            {!canSend && response && (
+              <Alert>
+                <p>{unavailableReason(composer?.unavailableReason, L)}</p>
+                {isOwner &&
+                  identity.connections &&
+                  composer?.unavailableReason === "EMAIL_NOT_CONNECTED" && (
+                    <a className="text-link" href={connectionsHref()}>
+                      {L("Verbindungen verwalten", "Manage connections")}
+                    </a>
+                  )}
+              </Alert>
+            )}
+            {approval && allowEdit ? (
+              <section
+                className="work-stack min-w-0"
+                data-testid="sales-document-email-review"
+                aria-label={L("E-Mail prüfen", "Review email")}
+              >
+                <DocumentDetails
+                  document={approval.document}
+                  locale={locale}
+                  pdfHref={salesDocumentPdfHref(path, approval.document.sha256)}
+                />
+                <dl className="record-detail min-w-0">
+                  {[
+                    [L("Absender", "Sender"), approval.sender.address],
+                    [
+                      L("E-Mail-Empfänger", "Email recipient"),
+                      approval.recipient,
+                    ],
+                    [L("Betreff", "Subject"), approval.subject],
+                    [L("Nachricht", "Message"), approval.text],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {response?.document.sha256 &&
+                  response.document.sha256 !== approval.document.sha256 && (
                     <Alert kind="warning">
                       {L(
-                        "Die Antwort auf den Versandauftrag fehlt. Gleiche zuerst den Status ab.",
-                        "The dispatch response is missing. Check its status first.",
+                        "Die Belegfassung hat sich geändert. Prüfe die E-Mail erneut.",
+                        "The document version changed. Review the email again.",
                       )}
                     </Alert>
-                    <Button
-                      type="button"
-                      disabled={working || !write}
-                      data-testid="sales-document-send-check"
-                      onClick={() =>
-                        void reconcile(review.idempotencyKey, review)
-                      }
-                    >
-                      {L("Versandstatus abgleichen", "Check delivery status")}
-                    </Button>
-                  </>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {review.state === "review" && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={working}
-                        onClick={() => setReview(null)}
-                      >
-                        {L("Empfänger ändern", "Change recipient")}
-                      </Button>
+                  )}
+                {approval.sendAgain && (
+                  <Alert kind="warning">
+                    {L(
+                      "Damit sendest du eine weitere E-Mail mit diesem Beleg.",
+                      "This sends another email with the same document.",
                     )}
-                    <Button
-                      type="button"
-                      data-testid="sales-document-send-confirm"
-                      disabled={working || !canSend}
-                      onClick={() => void send()}
-                    >
-                      {review.state === "retry"
-                        ? L(
-                            "Geprüften Auftrag erneut anfragen",
-                            "Retry checked request",
-                          )
-                        : L("Versand bestätigen", "Confirm dispatch")}
-                    </Button>
-                  </div>
+                  </Alert>
                 )}
-              </div>
-            ) : canSend && document ? (
-              <form
-                className="work-stack min-w-0"
-                onSubmit={prepare}
-                aria-label={L("Versand vorbereiten", "Prepare dispatch")}
-              >
-                <Field>
-                  <FieldLabel htmlFor={labelId}>
-                    {L("E-Mail-Empfänger", "Email recipient")}
-                  </FieldLabel>
-                  <Input
-                    id={labelId}
-                    type="email"
-                    autoComplete="off"
-                    required
-                    maxLength={320}
-                    value={recipient}
-                    onChange={(event) => setRecipient(event.target.value)}
-                  />
-                </Field>
-                <div>
-                  <Button type="submit">
-                    {L("Versand prüfen", "Review dispatch")}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={working}
+                    onClick={() => setApproval(null)}
+                  >
+                    {L("E-Mail bearbeiten", "Edit email")}
+                  </Button>
+                  <Button
+                    type="button"
+                    data-testid="sales-document-send-confirm"
+                    disabled={
+                      working ||
+                      approval.document.sha256 !== response?.document.sha256
+                    }
+                    onClick={() => void send()}
+                  >
+                    {unresolved
+                      ? L(
+                          "Geprüften Auftrag erneut anfragen",
+                          "Retry checked request",
+                        )
+                      : L("E-Mail jetzt senden", "Send email now")}
                   </Button>
                 </div>
-              </form>
+              </section>
             ) : (
-              response && (
-                <p>
-                  {L(
-                    "Versand ist hier nicht verfügbar.",
-                    "Dispatch is unavailable here.",
+              allowEdit &&
+              composer && (
+                <form
+                  className="work-stack min-w-0"
+                  onSubmit={(event) => void prepare(event)}
+                  aria-label={L("E-Mail vorbereiten", "Prepare email")}
+                >
+                  <Field>
+                    <FieldLabel htmlFor={`${labelId}-sender`}>
+                      {L("Absender", "Sender")}
+                    </FieldLabel>
+                    <select
+                      className="input"
+                      id={`${labelId}-sender`}
+                      required
+                      value={draft.senderId}
+                      disabled={working}
+                      onChange={(event) =>
+                        change("senderId", event.target.value)
+                      }
+                    >
+                      <option value="">
+                        {L("Postfach auswählen", "Select mailbox")}
+                      </option>
+                      {composer.senders.map((sender) => (
+                        <option key={sender.id} value={sender.id}>
+                          {sender.label
+                            ? `${sender.label} · ${sender.address}`
+                            : sender.address}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={`${labelId}-recipient`}>
+                      {L("E-Mail-Empfänger", "Email recipient")}
+                    </FieldLabel>
+                    <Input
+                      id={`${labelId}-recipient`}
+                      type="email"
+                      autoComplete="off"
+                      required
+                      maxLength={320}
+                      disabled={working}
+                      value={draft.recipient}
+                      onChange={(event) => {
+                        change("recipient", event.target.value);
+                        change("sendAgain", false);
+                      }}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={`${labelId}-subject`}>
+                      {L("Betreff", "Subject")}
+                    </FieldLabel>
+                    <Input
+                      id={`${labelId}-subject`}
+                      required
+                      maxLength={200}
+                      disabled={working}
+                      value={draft.subject}
+                      onChange={(event) =>
+                        change("subject", event.target.value)
+                      }
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={`${labelId}-text`}>
+                      {L("Nachricht", "Message")}
+                    </FieldLabel>
+                    <Textarea
+                      id={`${labelId}-text`}
+                      rows={6}
+                      required
+                      maxLength={100_000}
+                      disabled={working}
+                      value={draft.text}
+                      onChange={(event) => change("text", event.target.value)}
+                    />
+                  </Field>
+                  {repeat && (
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={draft.sendAgain ?? false}
+                        disabled={working}
+                        onChange={(event) =>
+                          change("sendAgain", event.target.checked)
+                        }
+                      />
+                      {L(
+                        "An diesen Empfänger wurde bereits gesendet. Bewusst erneut senden.",
+                        "A previous email to this recipient was handed off or tested. Send again intentionally.",
+                      )}
+                    </label>
                   )}
-                </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={working}
+                      onClick={closeCompose}
+                    >
+                      {L("Abbrechen", "Cancel")}
+                    </Button>
+                    <Button type="submit" disabled={working}>
+                      {L("E-Mail prüfen", "Review email")}
+                    </Button>
+                  </div>
+                </form>
               )
             )}
-            <section
-              className="work-stack min-w-0"
-              aria-label={L("Versandverlauf", "Dispatch history")}
+          </div>
+        </Modal>
+      )}
+      {dialog === "history" && (
+        <Modal
+          title={historyTitle}
+          wide
+          onClose={() => !lock.current && setDialog(null)}
+        >
+          <div className="work-stack min-w-0">
+            {failure && <Alert kind="error">{failure}</Alert>}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={working}
+              onClick={refresh}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">
-                  {L("Versandverlauf", "Dispatch history")}
-                </h3>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={working}
-                  onClick={refresh}
-                >
-                  {L("Status aktualisieren", "Refresh status")}
-                </Button>
-              </div>
+              {L("Status aktualisieren", "Refresh status")}
+            </Button>
+            {unresolved && (
+              <Alert kind="warning">
+                <p>
+                  {checked
+                    ? L(
+                        "Es wurde kein Versandbeleg gefunden. Öffne den E-Mail-Dialog, um den Auftrag zu prüfen.",
+                        "No dispatch receipt was found. Open the email dialog to review the request.",
+                      )
+                    : L(
+                        "Der Ausgang eines E-Mail-Auftrags ist unklar.",
+                        "An email request has an unknown outcome.",
+                      )}
+                </p>
+                {checked ? (
+                  <Button type="button" onClick={() => openCompose(true)}>
+                    {composerTitle}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    disabled={working || !write}
+                    onClick={() => void reconcile(unresolved, true)}
+                  >
+                    {L("E-Mail-Versandstatus abgleichen", "Check email status")}
+                  </Button>
+                )}
+              </Alert>
+            )}
+            {response || (outcome && !error) ? (
               <DispatchHistory
                 sends={displaySends}
                 pending={working}
                 onReconcile={write ? (id) => void reconcile(id) : undefined}
               />
-            </section>
+            ) : error ? (
+              <Alert kind="error">
+                {L(
+                  "Der E-Mail-Versandverlauf konnte nicht geladen werden.",
+                  "Email dispatch history could not be loaded.",
+                )}
+              </Alert>
+            ) : (
+              <Loading
+                label={L(
+                  "E-Mail-Versandverlauf wird geladen …",
+                  "Loading email dispatch history…",
+                )}
+              />
+            )}
           </div>
         </Modal>
       )}

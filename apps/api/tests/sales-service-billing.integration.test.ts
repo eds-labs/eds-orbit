@@ -681,6 +681,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           serviceProofReferences: [proof.reference],
         },
       ]);
+      const exactDrafts = salesInvoiceListView.parse(
+        await okay(call("GET", `/invoices?orderId=${sold.id}&documentStatus=draft`)),
+      );
+      expect(exactDrafts.items).toEqual(draftRegister.items);
+      const foreignDrafts = salesInvoiceListView.parse(
+        await okay(call("GET", `/invoices?orderId=${sold.id}`, undefined, "owner", foreign)),
+      );
+      expect(foreignDrafts.items).toEqual([]);
       const { booking } = await approval(draft);
       const issued = salesInvoiceIssueReceipt.parse(
         await okay(call("POST", draftPath(draft.id) + "/issue", booking)),

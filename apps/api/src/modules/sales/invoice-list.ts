@@ -22,7 +22,7 @@ export async function listSalesInvoices(
   raw: unknown,
 ): Promise<SalesInvoiceList> {
   await requireModule(tx, scope);
-  const { q, sourceStatus, documentStatus, sort, direction, page, pageSize } =
+  const { q, sourceStatus, documentStatus, orderId, deliveryId, sort, direction, page, pageSize } =
     salesInvoiceListQuery.parse(raw);
   const sequence = Prisma.sql`${columns[sort]} ${direction === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`} NULLS LAST, id`;
   const needle = q?.toLowerCase();
@@ -64,6 +64,14 @@ export async function listSalesInvoices(
         CASE WHEN finding."invoiceId" IS NULL THEN COALESCE(sources.services, ARRAY[]::text[])
           ELSE ARRAY[]::text[]
         END AS "serviceProofReferences",
+        CASE WHEN finding."invoiceId" IS NULL AND sources."hasAllocations"
+          THEN sources."orderIds"::text[]
+          WHEN legacy."orderId" IS NOT NULL THEN ARRAY[legacy."orderId"::text]
+          ELSE ARRAY[]::text[] END AS "orderIds",
+        CASE WHEN finding."invoiceId" IS NULL AND sources."hasAllocations"
+          THEN sources."deliveryIds"
+          WHEN legacy.id IS NOT NULL THEN ARRAY[legacy.id]
+          ELSE ARRAY[]::uuid[] END AS "deliveryIds",
         'issued' AS "documentStatus"
       FROM "FinanceIssuedInvoice" invoice
       LEFT JOIN "SalesInvoiceSourceFinding" finding
@@ -74,6 +82,8 @@ export async function listSalesInvoices(
            (invoice."workspaceId", invoice."projectId", invoice."deliveryId")
       CROSS JOIN LATERAL (
         SELECT count(*) > 0 AS "hasAllocations",
+          array_agg(DISTINCT source_order.id) AS "orderIds",
+          array_agg(DISTINCT delivery.id) FILTER (WHERE delivery.id IS NOT NULL) AS "deliveryIds",
           array_agg(DISTINCT source_order."externalKey" ORDER BY source_order."externalKey") AS orders,
           array_agg(DISTINCT delivery."externalKey" ORDER BY delivery."externalKey")
             FILTER (WHERE delivery.id IS NOT NULL) AS deliveries,
@@ -129,6 +139,24 @@ export async function listSalesInvoices(
             ORDER BY source.id
           )
           ELSE ARRAY[]::text[] END AS "serviceProofReferences",
+        ARRAY(
+          SELECT DISTINCT entry->>'orderId'
+          FROM jsonb_array_elements(draft.snapshot->'lines') entry
+          WHERE entry->>'orderId' IS NOT NULL
+        ) AS "orderIds",
+        CASE WHEN jsonb_typeof(draft.snapshot->'deliverySources') = 'array'
+          THEN ARRAY(
+            SELECT DISTINCT source.id
+            FROM "FinanceDelivery" source
+            WHERE (source."workspaceId", source."projectId") =
+                  (draft."workspaceId", draft."projectId")
+              AND source.id::text IN (
+                SELECT entry->>'deliveryId'
+                FROM jsonb_array_elements(draft.snapshot->'deliverySources') entry
+              )
+          )
+          WHEN delivery.id IS NOT NULL THEN ARRAY[delivery.id]
+          ELSE ARRAY[]::uuid[] END AS "deliveryIds",
         'draft' AS "documentStatus"
       FROM "SalesInvoiceDraft" draft
       LEFT JOIN "SalesImmediateSale" immediate
@@ -146,12 +174,14 @@ export async function listSalesInvoices(
       SELECT * FROM documents WHERE TRUE
       ${sourceStatus ? Prisma.sql`AND "sourceStatus" = ${sourceStatus}` : Prisma.empty}
       ${documentStatus ? Prisma.sql`AND "documentStatus" = ${documentStatus}` : Prisma.empty}
+      ${orderId ? Prisma.sql`AND ${orderId} = ANY("orderIds")` : Prisma.empty}
+      ${deliveryId ? Prisma.sql`AND ${deliveryId}::uuid = ANY("deliveryIds")` : Prisma.empty}
       ${search}
     )
     SELECT
       (SELECT count(*)::int FROM matching) AS total,
       COALESCE((
-        SELECT jsonb_agg(to_jsonb(paged) ORDER BY ${sequence})
+        SELECT jsonb_agg(to_jsonb(paged) - 'orderIds' - 'deliveryIds' ORDER BY ${sequence})
         FROM (
           SELECT * FROM matching ORDER BY ${sequence}
           OFFSET ${(page - 1) * pageSize} LIMIT ${pageSize}

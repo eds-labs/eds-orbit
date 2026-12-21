@@ -49,7 +49,7 @@ async function orderRecord(page: Page, id: string) {
   );
 }
 
-async function seedOrder(page: Page, initialStock = 6) {
+async function seedOrder(page: Page, initialStock = 6, quantity = 3) {
   const { api, project, customerId } = fixture();
   const { id: stockId } = await body<{ id: string }>(
     await mutate(page, `${project}/inventory/items`, {
@@ -75,7 +75,7 @@ async function seedOrder(page: Page, initialStock = 6) {
     description: "Synthetic prepared delivery line",
     itemId: stockId,
     unit: "piece",
-    quantity: 3,
+    quantity,
     unitNet: "30.00",
     taxBasisPoints: 1900,
   };
@@ -258,6 +258,96 @@ test("prepares a durable draft with the real worker and books only after a fresh
   ).toBe(404);
 });
 
+test("books five units as two and three, recovering a lost receipt without a second stock issue", async ({
+  page,
+}, testInfo) => {
+  await signIn(page);
+  const order = await seedOrder(page, 5, 5);
+  const detail = await openOrder(page, order.id);
+  const flow = `${order.path}/delivery-assistant`;
+  const assistant = page.getByTestId("sales-delivery-assistant");
+  const before = process.env.E2E_AP08_UX23_PHASE === "before";
+  const prepare = "Prepare delivery";
+  async function openAssistant() {
+    await revealDocumentActions(detail, prepare);
+    await detail.getByRole("button", { name: prepare, exact: true }).click();
+  }
+  async function preview() {
+    const reply = responseFor(page, `${flow}/preview`, "POST");
+    await assistant.getByRole("button", { name: "Preview delivery", exact: true }).click();
+    const response = await body<{ orderRevision: number; lines: Array<{ remaining: number }> }>(await reply);
+    await expect(assistant.getByTestId("sales-delivery-preview")).toBeVisible();
+    if (!before) {
+      const current = await orderRecord(page, order.id);
+      expect(response.orderRevision).toBe(current.release?.revision);
+      await expect(assistant.getByTestId("sales-delivery-preview")).toContainText(
+        `Order revision ${response.orderRevision}`,
+      );
+    }
+    return response.lines[0]!.remaining;
+  }
+
+  await openAssistant();
+  await assistant.getByLabel("Choose quantities and delivery details").check();
+  await assistant.getByRole("textbox", { name: "Deliver now", exact: true }).fill("2");
+  await assistant.screenshot({
+    path: testInfo.outputPath("delivery-selection-two-of-five.png"),
+  });
+  expect(await preview()).toBe(3);
+  expect(await inventory(page, order.stockId)).toMatchObject({ onHand: 5, reserved: 0 });
+  const review = assistant.getByTestId("sales-delivery-preview");
+  await review.getByText("Review stock and delivery positions", { exact: true }).click();
+  if (!before) {
+    await expect(review).toContainText("Stock issue on booking");
+    await expect(review).toContainText("Stock locations");
+  }
+  await assistant.screenshot({ path: testInfo.outputPath("delivery-preview-two-of-five.png") });
+  if (before) return;
+
+  let receipt: SalesDeliveryBooking | undefined;
+  let input: unknown;
+  await page.route(`**${flow}/book`, async (route) => {
+    input = route.request().postDataJSON();
+    receipt = await body<SalesDeliveryBooking>(await route.fetch());
+    await route.abort("connectionreset");
+  }, { times: 1 });
+  await assistant.getByRole("button", { name: "Book delivery", exact: true }).click();
+  const retry = assistant.getByRole("button", { name: "Retry same booking", exact: true });
+  await expect(retry).toBeVisible();
+  expect(await inventory(page, order.stockId)).toMatchObject({ onHand: 3, reserved: 0 });
+  const reply = responseFor(page, `${flow}/book`, "POST");
+  await retry.click();
+  const replay = await reply;
+  expect(replay.request().postDataJSON()).toEqual(input);
+  const first = await body<SalesDeliveryBooking>(replay);
+  expect(first).toEqual(receipt);
+  const results = assistant.getByTestId("sales-booked-delivery-quantities");
+  await expect(results).toContainText("2 piece");
+  await expect(results).toContainText("3 piece");
+  await assistant.screenshot({
+    path: testInfo.outputPath("delivery-receipt-two-booked-three-outstanding.png"),
+  });
+  await expect(assistant.getByRole("link", { name: "Open delivery note", exact: true })).toHaveAttribute("href", new RegExp(first.id));
+  expect(await inventory(page, order.stockId)).toMatchObject({ onHand: 3, reserved: 0 });
+  await assistant.getByRole("link", { name: "Open delivery note", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`kind=delivery&id=${first.id}`));
+  await openOrder(page, order.id);
+
+  await openAssistant();
+  expect(await preview()).toBe(0);
+  const lastReply = responseFor(page, `${flow}/book`, "POST");
+  await assistant.getByRole("button", { name: "Book delivery", exact: true }).click();
+  const second = await body<SalesDeliveryBooking>(await lastReply);
+  expect(second.id).not.toBe(first.id);
+  expect(second.lines).toEqual([{ lineId: order.lineId, quantity: 3 }]);
+  await expect(results).toContainText("0 piece");
+  expect(await inventory(page, order.stockId)).toMatchObject({ onHand: 0, reserved: 0 });
+  const persisted = await orderRecord(page, order.id);
+  expect(persisted.relatedDocuments?.filter(({ kind }) => kind === "delivery")).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: first.id }), expect.objectContaining({ id: second.id })]),
+  );
+});
+
 test("lets only the initiating actor retry a failed preparation with current module rights", async ({
   browser,
   page,
@@ -303,6 +393,15 @@ test("lets only the initiating actor retry a failed preparation with current mod
   await expect(detail.getByTestId(status)).toContainText(
     "No stock is currently available",
   );
+  await revealDocumentActions(detail, "Prepare delivery");
+  await detail.getByRole("button", { name: "Prepare delivery", exact: true }).click();
+  const assistant = page.getByTestId("sales-delivery-assistant");
+  await expect(assistant).toContainText("No quantity can be delivered");
+  await expect(assistant.getByRole("button", { name: "Preview delivery", exact: true })).toBeDisabled();
+  await expect(assistant.getByRole("button", { name: "Book delivery", exact: true })).toHaveCount(0);
+  expect(await inventory(page, order.stockId)).toMatchObject({ onHand: 0, reserved: 0 });
+  await page.keyboard.press("Escape");
+  await expect(assistant).toHaveCount(0);
   await order.stockIn(3);
   const response = responseFor(page, retryPath, "POST");
   await revealDocumentActions(detail, retryName);

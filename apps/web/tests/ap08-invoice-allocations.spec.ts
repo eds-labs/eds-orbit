@@ -1,3 +1,4 @@
+import { openPdfPreview } from "./ap08-pdf-helpers";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesInvoiceList } from "../../../packages/schemas/src/sales-invoice-list";
@@ -232,11 +233,7 @@ test("reads exact invoice sources and retained PDF through native and Studio wor
   });
   await expect(sources).toBeVisible();
   await expect(sources).toContainText("3 piece");
-  const pdfLink = await detail
-    .getByRole("link", { name: "Invoice PDF", exact: true })
-    .getAttribute("href");
-  expect(pdfLink).toBeTruthy();
-  const pdf = await page.request.get(new URL(pdfLink!, page.url()).href);
+  const pdf = await openPdfPreview(page, detail);
   expect(pdf.status()).toBe(200);
   expect(
     createHash("sha256")
@@ -276,7 +273,7 @@ test("reads exact invoice sources and retained PDF through native and Studio wor
     "The historical invoice lines could not be matched reliably to a source.",
   );
   await expect(
-    historical.getByRole("link", { name: "Invoice PDF", exact: true }),
+    historical.getByRole("button", { name: "View PDF", exact: true }),
   ).toBeVisible();
 });
 

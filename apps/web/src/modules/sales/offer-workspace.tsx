@@ -31,7 +31,6 @@ import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
-  RecordWorkspace,
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
@@ -494,13 +493,16 @@ function OfferWorklist({
   const number = new Intl.NumberFormat(locale);
   const t = locale === "de" ? 0 : 1;
   const counts = !loading && !error ? list?.counts : null;
-  const nav = (
+  const statusFacet = (
     <div key="status" className={styles.facets}>
-      <nav
+      <div
         className={styles.desktopFacets}
+        role="group"
         aria-label={L("Angebotsstatus", "Offer status")}
       >
-        <h2>{L("Angebotsstatus", "Offer status")}</h2>
+        <span className={styles.facetHeading}>
+          {L("Angebotsstatus", "Offer status")}
+        </span>
         {statuses.map((status) => (
           <Button
             key={status}
@@ -515,7 +517,7 @@ function OfferWorklist({
             {counts && <span>{number.format(counts[status])}</span>}
           </Button>
         ))}
-      </nav>
+      </div>
       <label className={styles.mobileFacets}>
         {L("Angebotsstatus", "Offer status")}
         <select
@@ -659,57 +661,52 @@ function OfferWorklist({
   );
 
   return (
-    <RecordWorkspace
-      navigation={
+    <div className="support-page min-w-0">
+      <PageHead title={title} description="">
+        {write && (
+          <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+            <AppLink
+              ref={newButton}
+              href={offerRecordHref(hrefOf("sales-record"), {
+                mode: "create",
+                resume: true,
+              })}
+              onNavigate={(event) => {
+                event.preventDefault();
+                requestRecordNavigation(() => {
+                  rememberOpen();
+                  router.push(
+                    offerRecordHref(hrefOf("sales-record"), {
+                      mode: "create",
+                      workId: crypto.randomUUID(),
+                      resume: true,
+                    }),
+                  );
+                });
+              }}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {L("Neues Angebot", "New offer")}
+            </AppLink>
+          </Button>
+        )}
+      </PageHead>
+      <SalesWorkTabs
+        activeKey={editId ? `offer:edit:${editId}` : undefined}
+        showNewOrder={false}
+        fallbackHref={
+          selectedId ? offerQuickHref(offersHref, selectedId) : offersHref
+        }
+        onCloseActive={() => setEditId(null)}
+      />
+      <section
+        className={styles.toolbar}
+        aria-label={L("Angebotsfilter", "Offer filters")}
+      >
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}
-        >
-          {nav}
-        </StudioNativeFilters>
-      }
-    >
-      <div className="support-page min-w-0">
-        <PageHead title={title} description="">
-          {write && (
-            <Button asChild size="sm" className="min-h-11 sm:min-h-9">
-              <AppLink
-                ref={newButton}
-                href={offerRecordHref(hrefOf("sales-record"), {
-                  mode: "create",
-                  resume: true,
-                })}
-                onNavigate={(event) => {
-                  event.preventDefault();
-                  requestRecordNavigation(() => {
-                    rememberOpen();
-                    router.push(
-                      offerRecordHref(hrefOf("sales-record"), {
-                        mode: "create",
-                        workId: crypto.randomUUID(),
-                        resume: true,
-                      }),
-                    );
-                  });
-                }}
-              >
-                <Plus size={16} aria-hidden="true" />
-                {L("Neues Angebot", "New offer")}
-              </AppLink>
-            </Button>
-          )}
-        </PageHead>
-        <SalesWorkTabs
-          activeKey={editId ? `offer:edit:${editId}` : undefined}
-          showNewOrder={false}
-          fallbackHref={
-            selectedId ? offerQuickHref(offersHref, selectedId) : offersHref
-          }
-          onCloseActive={() => setEditId(null)}
-        />
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
+          groupClassName={styles.additionalFilters}
         >
           <form
             key="q"
@@ -730,68 +727,70 @@ function OfferWorklist({
               />
             </label>
             <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" /> {L("Suchen", "Search")}
+              <Search size={16} aria-hidden="true" />
+              <span className="sr-only">{L("Suchen", "Search")}</span>
             </Button>
           </form>
+          {statusFacet}
         </StudioNativeFilters>
-        {studio && (
-          <div className={styles.actions}>
-            <StudioTableTools
-              model={studio}
-              locale={locale}
-              returnTo={offersHref}
-              workingLayout={workingLayout}
-              guardViewChange={requestRecordNavigation}
+      </section>
+      {studio && (
+        <div className={styles.actions}>
+          <StudioTableTools
+            model={studio}
+            locale={locale}
+            returnTo={offersHref}
+            workingLayout={workingLayout}
+            guardViewChange={requestRecordNavigation}
+          />
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        </div>
+      )}
+      {missing && (
+        <Alert>
+          {L(
+            "Das gewählte Angebot ist auf dieser Seite nicht sichtbar.",
+            "The selected offer is outside this page.",
+          )}
+        </Alert>
+      )}
+      <SalesQuickWorkspace
+        kind="offer"
+        selection={active}
+        scope={{
+          userId: identity.user.id,
+          workspaceId: project.workspaceId,
+          projectId: project.id,
+          viewKey: salesOfferQuickStudioView.key,
+        }}
+        locale={locale}
+        master={table}
+        masterRef={masterRef}
+        masterLabel={L("Angebotsliste", "Offer list")}
+        detailActive={Boolean(selectedId)}
+        detail={
+          selectedId && (
+            <OfferDocument
+              key={selectedId}
+              id={selectedId}
+              workId={selectedId}
+              presentation="quick"
+              editing={editId === selectedId}
+              resume
+              changed={resource.refresh}
+              beforeOpenFull={() => rememberOpen()}
+              onEdit={() => setEditId(selectedId)}
+              onHistorical={select}
+              onCancel={() => setEditId(null)}
+              onSaved={(id, close) => {
+                setSelectedId(id);
+                setEditId(close ? null : id);
+                resource.refresh();
+              }}
             />
-            <StudioProfilePicker projectId={project.id} locale={locale} />
-          </div>
-        )}
-        {missing && (
-          <Alert>
-            {L(
-              "Das gewählte Angebot ist auf dieser Seite nicht sichtbar.",
-              "The selected offer is outside this page.",
-            )}
-          </Alert>
-        )}
-        <SalesQuickWorkspace
-          kind="offer"
-          selection={active}
-          scope={{
-            userId: identity.user.id,
-            workspaceId: project.workspaceId,
-            projectId: project.id,
-            viewKey: salesOfferQuickStudioView.key,
-          }}
-          locale={locale}
-          master={table}
-          masterRef={masterRef}
-          masterLabel={L("Angebotsliste", "Offer list")}
-          detailActive={Boolean(selectedId)}
-          detail={
-            selectedId && (
-              <OfferDocument
-                key={selectedId}
-                id={selectedId}
-                workId={selectedId}
-                presentation="quick"
-                editing={editId === selectedId}
-                resume
-                changed={resource.refresh}
-                beforeOpenFull={() => rememberOpen()}
-                onEdit={() => setEditId(selectedId)}
-                onHistorical={select}
-                onCancel={() => setEditId(null)}
-                onSaved={(id, close) => {
-                  setSelectedId(id);
-                  setEditId(close ? null : id);
-                  resource.refresh();
-                }}
-              />
-            )
-          }
-        />
-      </div>
-    </RecordWorkspace>
+          )
+        }
+      />
+    </div>
   );
 }

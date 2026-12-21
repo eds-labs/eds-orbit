@@ -2165,7 +2165,7 @@ describe.skipIf(!enabled)(
               recipient: {
                 name: "Service customer",
                 address: "Synthetic street",
-                country: "DE",
+                country: profile.address.country,
               },
               lines: [
                 {
@@ -3053,7 +3053,7 @@ describe.skipIf(!enabled)(
             recipient: {
               name: "Acheteur synthétique",
               address: "2 rue du Test",
-              country: "FR",
+              country: profile.address.country,
             },
             lines: [line],
           },
@@ -3672,12 +3672,48 @@ describe.skipIf(!enabled)(
       });
       expect(deliveryRecord.json().documentAddresses.billing).toBeUndefined();
 
+      const issue = {
+        issuerReleaseId: issuerId,
+        issueDate: "2026-11-30",
+        dueDate: "2026-12-30",
+        confirmed: true,
+      };
+      await expect(
+        run((tx, s) => sales.issueDelivery(tx, s, delivery.id, issue)),
+      ).rejects.toMatchObject({ code: "SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED" });
+
+      const canadianIssuer = await run(async (tx, s) => {
+        const current = await tx.projectCompanyData.findFirstOrThrow({
+          where: { projectId },
+        });
+        const canadian = await saveCompanyData(tx, s, {
+          version: current.version,
+          profile: {
+            ...emptyCompanyProfile,
+            legalName: "Synthetic Canadian issuer",
+            legalForm: "Ltd.",
+            address: {
+              ...emptyCompanyProfile.address,
+              street: "1 Synthetic Issuer Avenue",
+              postalCode: "K1A 0B1",
+              city: "Ottawa",
+              country: "CA",
+            },
+            taxNumber: "SYNTHETIC-CA",
+          },
+        });
+        const issuer = await sales.releaseIssuer(tx, s, {
+          profileVersion: canadian.version,
+          confirmed: true,
+          fields: ["legalName", "legalForm", "address", "taxNumber"],
+        });
+        await saveCompanyData(tx, s, { version: canadian.version, profile });
+        return issuer;
+      });
       const invoice = await run((tx, s) =>
         sales.issueDelivery(tx, s, delivery.id, {
-          issuerReleaseId: issuerId,
-          issueDate: "2026-11-30",
-          dueDate: "2026-12-30",
-          confirmed: true,
+          ...issue,
+          issuerReleaseId: canadianIssuer.id,
         }),
       );
       const invoiceRecord = await call(

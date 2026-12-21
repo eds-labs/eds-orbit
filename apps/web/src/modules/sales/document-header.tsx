@@ -12,6 +12,11 @@ const kinds = {
   delivery: ["Lieferschein", "Delivery note"],
   offer: ["Angebot", "Offer"],
   invoice: ["Rechnung", "Invoice"],
+  confirmation: ["Auftragsbestätigung", "Order confirmation"],
+};
+const primaryLabels = {
+  followup: ["Nächster Belegschritt", "Next document action"],
+  output: ["Primäre Ausgabe", "Primary output"],
 };
 const sections = {
   edit: ["Bearbeiten", "Edit"],
@@ -29,6 +34,7 @@ type Props = {
   badges?: ReactNode;
   facts: { label: string; value: ReactNode }[];
   primary?: ReactNode;
+  primaryPurpose?: "followup" | "output";
   blocker?: ReactNode;
   openRecord?: ReactNode;
   links?: ReactNode;
@@ -46,6 +52,7 @@ export function DocumentHeader({
   badges,
   facts,
   primary,
+  primaryPurpose,
   blocker,
   openRecord,
   links,
@@ -55,9 +62,12 @@ export function DocumentHeader({
 }: Props) {
   const { locale } = useWorkspace();
   const lang = locale === "de" ? 0 : 1;
-  const [expanded, setExpanded] = useState(initiallyExpanded);
+  const [expanded, setExpanded] = useState<
+    "all" | "followup" | "output" | null
+  >(initiallyExpanded ? "all" : null);
   const controls = useId();
   const trigger = useRef<HTMLButtonElement>(null);
+  const moreTrigger = useRef<HTMLButtonElement>(null);
   return (
     <header
       className={styles.header}
@@ -77,8 +87,8 @@ export function DocumentHeader({
           event.currentTarget.contains(event.target)
         ) {
           event.stopPropagation();
-          setExpanded(false);
-          trigger.current?.focus();
+          setExpanded(null);
+          (trigger.current ?? moreTrigger.current)?.focus();
         }
       }}
     >
@@ -93,21 +103,53 @@ export function DocumentHeader({
           {customer && <div className={styles.customer}>{customer}</div>}
         </div>
         <div className={styles.actions}>
-          <div className={styles.primary} data-testid="sales-document-primary">
+          <div
+            className={styles.primary}
+            data-testid="sales-document-primary"
+            data-action-purpose={primaryPurpose}
+            role={primaryPurpose ? "group" : undefined}
+            aria-label={primaryPurpose && primaryLabels[primaryPurpose][lang]}
+          >
             {primary}
           </div>
           {openRecord}
+          {(["followup", "output"] as const).map((id) => {
+            if (!groups?.some((group) => group.id === id)) return null;
+            const open = expanded === "all" || expanded === id;
+            return (
+              <Button
+                key={id}
+                type="button"
+                variant="outline"
+                size="sm"
+                className={styles.namedGroup}
+                data-document-group-trigger={id}
+                aria-expanded={open}
+                aria-controls={`${controls}-${id}`}
+                onClick={(event) => {
+                  trigger.current = event.currentTarget;
+                  setExpanded(open ? null : id);
+                }}
+              >
+                {sections[id][lang]}
+                <ChevronDown className={styles.chevron} aria-hidden="true" />
+              </Button>
+            );
+          })}
           <Button
             type="button"
-            ref={trigger}
+            ref={moreTrigger}
             className={styles.more}
             variant="outline"
             size="sm"
             aria-label={sections.more[lang]}
-            aria-expanded={expanded}
+            aria-expanded={expanded === "all"}
             aria-controls={controls}
             data-testid="sales-document-more"
-            onClick={() => setExpanded(!expanded)}
+            onClick={(event) => {
+              trigger.current = event.currentTarget;
+              setExpanded(expanded === "all" ? null : "all");
+            }}
           >
             <span>{sections.more[lang]}</span>{" "}
             <ChevronDown className={styles.chevron} aria-hidden="true" />
@@ -142,6 +184,8 @@ export function DocumentHeader({
         {groups?.map(({ id, content }) => (
           <div
             key={id}
+            id={`${controls}-${id}`}
+            hidden={expanded !== "all" && expanded !== id}
             role="group"
             aria-label={sections[id][lang]}
             className={styles.group}

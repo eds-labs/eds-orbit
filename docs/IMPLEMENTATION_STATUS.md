@@ -210,6 +210,65 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.26 Sales end-to-end acceptance (local)
+
+The local acceptance records a linked stock sale through offer acceptance,
+order confirmation, delivery and invoice, with pinned PDF and reviewed
+test email for each issuable document. The regression matrix covers
+service and consolidation variants, Studio, project scope, roles and
+entitlements. See the [acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.26.md),
+[operator guide](erp/requirements/orbit-erp-ap08-ux/AP08-UX.26-user-guide.md),
+and [pending live protocol](erp/requirements/orbit-erp-ap08-ux/AP08-UX.26-live-acceptance.md).
+
+## AP08-UX.25 Document email composer (local)
+
+Offers, issued confirmations, deliveries and invoices share a dedicated email
+composer and scoped dispatch history. The review binds the verified sender,
+explicit recipient, full plain-text message, template version and PDF digest.
+An unresolved response can be reconciled after reload against the same request.
+Sales owners can save per-kind, per-language defaults using existing project
+module settings. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.25.md).
+
+## AP08-UX.24 PDF output and browser printing (local)
+
+Offers, issued order confirmations, delivery documents and issued invoices use
+the same scoped PDF viewer, download and print entry. The viewer identifies
+the selected document and uses the existing PDF fingerprint to pin that version.
+The authorized download uses the server file name. Printing continues in the
+local browser PDF viewer. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.24.md).
+
+## AP08-UX.23 Fulfillment to billing (local)
+
+Order and delivery records expose their eligible invoice sources while previously
+saved or issued invoices stay linked by exact source ID. The native delivery preview
+identifies the order revision and the receipt lists booked and remaining quantities.
+The established Sales, Inventory and Finance writers still own release, stock issue,
+invoicing and settlement. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.23.md).
+
+## AP08-UX.22 Offer, order and confirmation (local)
+
+Accepted offers expose the stored commercial snapshot before conversion. The
+existing writer creates a released order, which links back to the exact source
+revision. The Order Output action opens the exact current confirmation after
+issuance and preserves earlier archived documents in the revision history. See
+the [local verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.22.md).
+
+## AP08-UX.21 Unified Sales workspaces (local)
+
+Sales list filters sit above the table in Offers, Orders, Delivery notes and
+Invoices. Delivery and Invoice rows have dedicated full-record links and
+independent Quick selection. Shared headers expose existing follow-up and
+output actions and use the confirmation archive identity. See the [local
+verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.21.md).
+
+## AP08-UX.20 Sales workflow and output baseline (local)
+
+AP08-UX.20 records the current Sales, Inventory, Finance and Email boundaries,
+the local reference fixture, and the next-step ownership through .26. The
+Sales regression passed after aligning the synthetic fixtures with the existing
+invoice jurisdiction checks. AP08-UX.21 is next. See the
+[verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.20.md).
+
 ## AP08-UX.19 stable Sales order draft references (local)
 
 Order drafts receive a persistent project and UTC-year reference on the

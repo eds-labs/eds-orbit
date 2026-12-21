@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.22",
+  "module": "sales",
+  "views": [
+    "sales.offer.quick",
+    "sales.offer.detail",
+    "sales.order.quick",
+    "sales.order.detail",
+    "sales.order.confirmation.detail"
+  ],
+  "tables": ["sales.offers", "sales.orders", "sales.order.confirmations"],
+  "bindings": [
+    {
+      "id": "offerConversionReview",
+      "status": "protected",
+      "reason": "The fixed review uses the exact scoped persisted offer revision and the existing process and discount checks. Confirmation stays outside configurable record content."
+    },
+    {
+      "id": "offerAndOrderLinks",
+      "status": "protected",
+      "reason": "The order and source offer identities and restored list context come from the authoritative existing records and navigation adapters."
+    },
+    {
+      "id": "confirmationRevision",
+      "status": "protected",
+      "reason": "Issue and open commands are revision-bound and keep the existing issuer, WRITE and archive gates. The current row annotation is part of the retained identity column."
+    }
+  ],
+  "compatibility": "Existing view, table, column, filter and field IDs and layout revisions continue to resolve. The authorized default action path is usable without a Designer entitlement.",
+  "evidence": [
+    "apps/web/tests/ap08-offer-lifecycle.spec.ts",
+    "apps/web/tests/ap08-order-confirmation.spec.ts",
+    "apps/api/tests/sales-offer-lifecycle.integration.test.ts",
+    "apps/api/tests/sales-order-confirmations.integration.test.ts"
+  ]
+}

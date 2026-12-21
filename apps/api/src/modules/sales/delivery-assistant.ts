@@ -129,6 +129,12 @@ function lineOverview(
       : line.itemId
         ? stock?.get(line.itemId)?.unit
         : undefined);
+  const stockLocations = stock && physical
+    ? [...new Set(stockPositionIds(line).flatMap((id) => {
+        const position = stock.get(id);
+        return position ? [position.location] : [];
+      }))]
+    : [];
   return {
     lineId: line.id,
     description: line.articleName ?? line.description,
@@ -136,6 +142,7 @@ function lineOverview(
     ...(unit && { unit }),
     outstanding: line.outstanding,
     reserved: line.reserved,
+    ...(stockLocations.length > 0 && { stockLocations }),
     available:
       physical && stock !== null ? availableWithin(line, balances) : null,
     recommended,
@@ -337,6 +344,7 @@ export async function prepareDeliveryPlan(
     destination,
     deliveredOn: input.deliveredOn,
     approvalHash,
+    orderRevision: order.orderRevision,
     lines: selected.map(({ line, quantity, extra }) => ({
       ...lineOverview(line, stock, free, quantity),
       quantity,

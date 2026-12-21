@@ -216,8 +216,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         { lineId, outstanding: 10, reserved: 0, available: 6, recommended: 6 },
       ]);
       const first = await preview(current.path, [{ lineId, quantity: 6 }]);
+      expect(first.view.orderRevision).toBe(1);
       expect(first.view.lines).toMatchObject([
-        { quantity: 6, additionalReservation: 6, remaining: 4 },
+        {
+          quantity: 6,
+          additionalReservation: 6,
+          remaining: 4,
+          stockLocations: [expect.any(String)],
+        },
       ]);
       expect(await ledger(current.id)).toEqual([]);
       const approved = payload(first);

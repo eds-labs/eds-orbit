@@ -499,6 +499,7 @@ test("S3: an optional field hidden in a published edit layout survives a sparse 
   }
   await page.goto(edit);
   await expect(promised).toHaveValue(promisedDeliveryOn);
+  await revealDraftBillingAddress(editor);
   await expect(editor.getByLabel("Street", { exact: true })).toHaveValue(
     "20 Updated Lane",
   );

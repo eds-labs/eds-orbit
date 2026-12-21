@@ -302,6 +302,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           reference: "PACK_20%",
           orderId: main.order.id,
           orderReference: main.order.externalKey,
+          customerName: "Pinned consignee",
           orderRevision: 1,
           deliveredOn: "2026-12-06",
         },
@@ -314,6 +315,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           await read("?q=SO-read-12-100&sort=reference&direction=asc")
         ).items.map(({ reference }) => reference),
       ).toEqual(["DIRECT-07", "PACK_20%", "PACKA20X"]);
+      expect(await read("?q=pinned%20consignee&kind=service&pageSize=1")).toMatchObject({
+        total: 1,
+        items: [{ id: main.service.id, customerName: "Pinned consignee" }],
+      });
       expect(await read("?pageSize=1&page=11")).toMatchObject({
         items: [],
         total: 3,

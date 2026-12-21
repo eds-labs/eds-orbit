@@ -25,6 +25,7 @@ import { offerSnapshot } from "./service.ts";
 const archivedOutputMetadata = z.object({
   recipient: z.object({ name: z.string().trim().min(1) }),
   contentLanguage: languageCode.optional(),
+  issueDate: z.unknown().optional(),
 });
 const deliveryPositions = recordedDeliveryPositions.min(1).max(100);
 
@@ -63,11 +64,17 @@ function output(
   recipient: string,
   language: string,
   bytes: Buffer,
-  archivedSha?: string,
-  filenameReference = reference,
+  {
+    archivedSha,
+    filenameReference = reference,
+    documentDate,
+  }: { archivedSha?: string; filenameReference?: string; documentDate?: string },
 ) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
-  if (!bytes.length || (archivedSha !== undefined && archivedSha !== sha256))
+  if (
+    bytes.subarray(0, 5).toString("ascii") !== "%PDF-" ||
+    (archivedSha !== undefined && archivedSha !== sha256)
+  )
     throw new DomainError("SALES_DOCUMENT_OUTPUT_INTEGRITY_FAILED", 409);
 
   const filename = filenameReference
@@ -77,6 +84,7 @@ function output(
   return {
     reference,
     revision,
+    ...(documentDate && { documentDate }),
     language,
     recipient,
     filename: (filename || "sales-document") + ".pdf",
@@ -109,11 +117,12 @@ async function offerOutput(tx: DbTx, scope: Scope, id: string) {
   if (amounts.lines.length !== snapshot.lines.length)
     return sourceUnavailable();
   const details = await offerDeliveryDetails(tx, scope, id);
+  const releasedOn = (row.releasedAt ?? row.createdAt).toISOString().slice(0, 10);
   const bytes = render(() =>
     salesOfferPdf({
       reference: row.externalKey,
       revision: row.revision,
-      releasedOn: (row.releasedAt ?? row.createdAt).toISOString().slice(0, 10),
+      releasedOn,
       validThrough: row.validThrough?.toISOString().slice(0, 10),
       language,
       recipient: snapshot.recipient,
@@ -131,8 +140,10 @@ async function offerOutput(tx: DbTx, scope: Scope, id: string) {
     snapshot.recipient.name,
     language,
     bytes,
-    undefined,
-    row.externalKey + "-v" + row.revision,
+    {
+      filenameReference: `${row.externalKey}-v${row.revision}`,
+      documentDate: releasedOn,
+    },
   );
 }
 
@@ -269,10 +280,11 @@ async function deliveryOutput(tx: DbTx, scope: Scope, id: string) {
       : (salesDeliveryDestination.safeParse(row.destination).data ??
         sourceUnavailable());
   const language = anchor.snapshot.contentLanguage ?? "en";
+  const deliveredOn = row.deliveredOn.toISOString().slice(0, 10);
   const bytes = render(() =>
     salesDeliveryPdf({
       reference: row.externalKey,
-      deliveredOn: row.deliveredOn.toISOString().slice(0, 10),
+      deliveredOn,
       destination,
       language,
       recipient: anchor.snapshot.recipient,
@@ -287,6 +299,7 @@ async function deliveryOutput(tx: DbTx, scope: Scope, id: string) {
     anchor.snapshot.recipient.name,
     language,
     bytes,
+    { documentDate: deliveredOn },
   );
 }
 
@@ -312,7 +325,10 @@ export async function readSalesDocumentOutput(
         row.snapshot.recipient.name,
         row.snapshot.contentLanguage ?? "en",
         archived.pdf,
-        archived.sha256,
+        {
+          archivedSha: archived.sha256,
+          documentDate: row.issuedAt.slice(0, 10),
+        },
       );
     }
     case "invoice": {
@@ -330,7 +346,10 @@ export async function readSalesDocumentOutput(
         metadata.data.recipient.name,
         metadata.data.contentLanguage ?? "en",
         Buffer.from(row.pdf),
-        row.sha256,
+        {
+          archivedSha: row.sha256,
+          documentDate: z.iso.date().safeParse(metadata.data.issueDate).data,
+        },
       );
     }
   }

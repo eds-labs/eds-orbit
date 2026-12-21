@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { taxDocumentMessage } from "./document-tax-fields";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -21,7 +22,6 @@ import {
   DiscountApprovalControls,
   DiscountApprovalStatus,
 } from "./discount-approval";
-import { orderConfirmationHref } from "./order-confirmation-history";
 import { orderRecordReference } from "./order-reference";
 import { OrderProcessStatus } from "./order-process-profile";
 import { useSalesWork } from "./work-tabs";
@@ -108,15 +108,18 @@ const knownErrors: Record<string, readonly [string, string]> = {
 
 export function OrderConfirmationActions({
   record,
+  confirmationHref,
   canWrite,
   onChange,
 }: {
   record: SalesRecord;
+  confirmationHref: (id: string, navigation?: boolean) => string;
   canWrite: boolean;
   onChange: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
+  const router = useRouter();
   const work = useSalesWork();
   const key = `order:${record.id}`;
   const dirty = useSyncExternalStore(
@@ -126,6 +129,8 @@ export function OrderConfirmationActions({
     notDirtyOnServer,
   );
   const [dialog, setDialog] = useState<Action | null>(null);
+  const [confirmationRevision, setConfirmationRevision] = useState<number>();
+  const [reloadRequired, setReloadRequired] = useState(false);
   const [destinationKind, setDestinationKind] = useState<DestinationKind>("");
   const [outdatedHash, setOutdatedHash] = useState<string>();
   const [requestPending, setRequestPending] = useState(false);
@@ -133,8 +138,17 @@ export function OrderConfirmationActions({
   const approvalRequested = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const release = record.release;
-  const [completedConfirmation, setCompletedConfirmation] = useState<string>();
-  const archived = release?.confirmationId ?? completedConfirmation;
+  const [completedConfirmation, setCompletedConfirmation] = useState<{
+    id: string;
+    orderRevision: number;
+  }>();
+  const archived =
+    release?.confirmationId ??
+    (completedConfirmation?.orderRevision === release?.revision
+      ? completedConfirmation?.id
+      : undefined);
+  const confirmationOutdated =
+    reloadRequired || confirmationRevision !== release?.revision;
   const canIssue = record.lines.some(
     ({ quantity, canceled }) =>
       compareSalesQuantities(quantity, canceled ?? 0) > 0,
@@ -192,6 +206,10 @@ export function OrderConfirmationActions({
     setError(null);
     setDestinationKind("");
     setOutdatedHash(undefined);
+    setConfirmationRevision(
+      action === "confirm" ? release?.revision : undefined,
+    );
+    setReloadRequired(false);
     setDialog(action);
   }
   function close() {
@@ -209,7 +227,8 @@ export function OrderConfirmationActions({
       !canWrite ||
       !dialog ||
       pending.current ||
-      (dialog === "release" && (dirty || !approval || discountBlocksRelease))
+      (dialog === "release" && (dirty || !approval || discountBlocksRelease)) ||
+      (dialog === "confirm" && confirmationOutdated)
     )
       return;
     const values = new FormData(event.currentTarget);
@@ -238,20 +257,31 @@ export function OrderConfirmationActions({
             saving: false,
           });
         }
-      } else if (dialog === "confirm" && release) {
+      } else if (dialog === "confirm" && confirmationRevision !== undefined) {
         const document = await post<SalesOrderConfirmation>(
           `${base}/orders/${record.id}/confirmations`,
           {
-            expectedRevision: release.revision,
+            expectedRevision: confirmationRevision,
             issuerReleaseId: values.get("issuerReleaseId"),
             confirmed: true,
           },
         );
-        setCompletedConfirmation(document.id);
+        setCompletedConfirmation({
+          id: document.id,
+          orderRevision: document.orderRevision,
+        });
+        setDialog(null);
+        router.push(confirmationHref(document.id, true));
+        return;
       }
       setDialog(null);
       onChange();
     } catch (issue) {
+      if (
+        dialog === "confirm" &&
+        issue instanceof ApiError &&
+        ["ORDER_VERSION_CONFLICT", "SALES_ORDER_CONFIRMATION_REVISION_CONFLICT", "SALES_ORDER_CONFIRMATION_ALREADY_ISSUED", "RETRY_CONFLICT"].includes(issue.code)
+      ) setReloadRequired(true);
       if (
         issue instanceof ApiError &&
         issue.code === "ORDER_RELEASE_APPROVAL_CHANGED"
@@ -335,7 +365,11 @@ export function OrderConfirmationActions({
           className="min-h-11 sm:min-h-9"
         >
           <AppLink
-            href={orderConfirmationHref(hrefOf("sales-record"), archived)}
+            href={confirmationHref(archived)}
+            onNavigate={(event) => {
+              event.preventDefault();
+              router.push(confirmationHref(archived, true));
+            }}
           >
             {L("Auftragsbestätigung öffnen", "Open order confirmation")}
           </AppLink>
@@ -349,7 +383,7 @@ export function OrderConfirmationActions({
           <form onSubmit={submit} className="work-stack">
             <p className="min-w-0 [overflow-wrap:anywhere]">
               {orderRecordReference(record)} · {L("Revision", "Revision")}{" "}
-              {dialog === "release" ? record.revision : release?.revision}
+              {dialog === "release" ? record.revision : confirmationRevision}
             </p>
             {dialog === "release" ? (
               <>
@@ -493,7 +527,25 @@ export function OrderConfirmationActions({
                 </select>
               </label>
             )}
-            {error && <Alert kind="error">{error}</Alert>}
+            {error && !(dialog === "confirm" && confirmationOutdated) && (
+              <Alert kind="error">{error}</Alert>
+            )}
+            {dialog === "confirm" && confirmationOutdated && (
+                <Alert kind="error">
+                  <p>{error ?? L(labels.orderChanged[0], labels.orderChanged[1])}</p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setDialog(null);
+                      onChange();
+                    }}
+                  >
+                    {L("Auftrag neu laden", "Reload order")}
+                  </Button>
+                </Alert>
+              )}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
@@ -501,7 +553,7 @@ export function OrderConfirmationActions({
                   requestPending ||
                   (dialog === "release"
                     ? dirty || !approval || discountBlocksRelease
-                    : !issuerChoices.length)
+                    : !issuerChoices.length || confirmationOutdated)
                 }
               >
                 {dialog === "release"

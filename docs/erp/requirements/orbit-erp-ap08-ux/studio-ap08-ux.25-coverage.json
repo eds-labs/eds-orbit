@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.25",
+  "module": "sales",
+  "views": [
+    "sales.offer.quick",
+    "sales.offer.detail",
+    "sales.order.confirmation.detail",
+    "sales.delivery.quick",
+    "sales.delivery.detail",
+    "sales.invoice.quick",
+    "sales.invoice.detail"
+  ],
+  "bindings": [
+    {
+      "id": "salesDocumentEmailComposer",
+      "status": "protected",
+      "reason": "The native output group binds the current authorized document, mailbox picker, edited message, review and explicit confirmation. Layout content cannot supply sender, recipient or attachment authority."
+    },
+    {
+      "id": "salesDocumentEmailHistory",
+      "status": "protected",
+      "reason": "The output group opens the existing scoped intent/Email receipts and reconciliation. The original registered dispatch-status sections remain available to authorized layouts."
+    },
+    {
+      "id": "salesDocumentEmailTemplates",
+      "status": "protected",
+      "reason": "Only Sales owners can modify per-project defaults through versioned module settings. Drafting a message never edits these defaults."
+    }
+  ],
+  "compatibility": "Existing Studio IDs, publications and native fallback are preserved. PDF actions and Finance/Logistics state stay independent of mail dispatch. No new MCP dispatch capability.",
+  "evidence": [
+    "apps/web/tests/ap08-email-output.spec.ts",
+    "apps/web/tests/ap08-email-templates.spec.ts",
+    "apps/web/tests/ap08-document-output.spec.ts",
+    "apps/api/tests/sales-document-dispatch.integration.test.ts",
+    "apps/api/tests/email.integration.test.ts"
+  ]
+}

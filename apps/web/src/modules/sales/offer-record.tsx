@@ -11,7 +11,7 @@ import {
   Loading,
   Modal,
 } from "@/components/ui/primitives";
-import { ApiError, post, useResource } from "@/lib/api";
+import { ApiError, api, post, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { useShell } from "@/platform/shell/shell-context";
 import {
@@ -46,6 +46,7 @@ import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
 import {
   DiscountApprovalPreview,
+  discountPercent,
   useDiscountApprovalPreview,
 } from "./discount-approval";
 import {
@@ -57,6 +58,7 @@ import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentHeader } from "./document-header";
 import { mayOpenOfferDraft, mayRevise, offerHeaderPlan } from "./offer-header";
@@ -121,8 +123,12 @@ function RecordDate({
   );
 }
 
-function orderHref(href: string, id: string) {
-  return `${href}?${new URLSearchParams({ kind: "order", id })}`;
+function orderHref(href: string, id: string, resumeOffer: boolean) {
+  return `${href}?${new URLSearchParams({
+    kind: "order",
+    id,
+    ...(resumeOffer && { [resumeOffers]: "1" }),
+  })}`;
 }
 
 const transitions = {
@@ -150,8 +156,8 @@ const transitions = {
   order: {
     label: ["Auftrag erstellen", "Create order"],
     description: [
-      "Übernimm diese angenommene Angebotsfassung in einen Auftrag.",
-      "Create an order from this accepted offer revision.",
+      "Prüfe die gespeicherte Angebotsfassung. Die Übernahme erstellt einen freigegebenen Auftrag.",
+      "Review the saved offer revision. Conversion creates a released order.",
     ],
   },
 } as const;
@@ -202,20 +208,44 @@ export function OfferActions({
   offer,
   changed,
   commands,
+  conversion,
 }: {
   base: string;
   offer: Pick<OfferDetail, "id" | "status" | "orderId" | "revision">;
   changed: () => void;
   commands?: readonly Transition[];
+  conversion?: {
+    source?: OfferDetail;
+    resume?: boolean;
+    stayOnList?: boolean;
+    beforeOpen?: () => void;
+  };
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
+  const router = useRouter();
   const { write } = useFinanceAccess();
   const [action, setAction] = useState<Transition | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<string>();
+  const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [processKind, setProcessKind] = useState<SalesProcessKind | "">("");
+  const reviewPath =
+    action === "order" && conversion && !conversion.source && write
+      ? `${base}/offers/${offer.id}`
+      : null;
+  const reviewed = useResource<OfferDetail>(reviewPath);
+  const reviewSource =
+    conversion?.source ?? (reviewed.path === reviewPath ? reviewed.data : null);
+  const reviewReady = Boolean(
+    reviewSource?.id === offer.id &&
+      reviewSource.revision === offer.revision &&
+      reviewSource.status === "accepted" &&
+      reviewSource.revisions[0]?.id === offer.id &&
+      !reviewSource.orderId &&
+      (conversion?.source || !reviewed.loading),
+  );
   const processProfiles = useSalesProcessProfiles(action === "order" && write);
   const processChoices = orderProcessChoices(
     processProfiles.data?.profiles ?? [],
@@ -228,6 +258,7 @@ export function OfferActions({
   const discountReview = useDiscountApprovalPreview(
     action === "order" &&
       write &&
+      reviewReady &&
       !processPending &&
       (!explicitProcessRequired || Boolean(processKind))
       ? {
@@ -242,6 +273,64 @@ export function OfferActions({
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const stockPreviewError =
     saleStockReferenceErrors[discountReview.errorCode ?? ""];
+  const canCheckOutcome =
+    action === "order" &&
+    (outcomeUnknown ||
+      (reviewSource && !reviewReady) ||
+      discountReview.errorCode === "SALES_DISCOUNT_SOURCE_CHANGED");
+
+
+  function openCreatedOrder(id: string) {
+    setCreatedOrder(id);
+    setAction(null);
+    conversion?.beforeOpen?.();
+    changed();
+    if (!conversion?.stayOnList)
+      router.push(orderHref(hrefOf("sales-record"), id, conversion?.resume === true));
+  }
+
+  async function reconcileOrder() {
+    try {
+      const current = await api<OfferDetail>(`${base}/offers/${offer.id}`);
+      setOutcomeUnknown(false);
+      if (current.orderId) {
+        openCreatedOrder(current.orderId);
+        return;
+      }
+      if (
+        current.status !== "accepted" ||
+        current.revision !== offer.revision ||
+        current.revisions[0]?.id !== offer.id
+      ) {
+        setAction(null);
+        changed();
+        return;
+      }
+      setError(L(
+        "Zu dieser Fassung wurde kein Auftrag gefunden. Prüfe die Daten vor einem neuen Versuch.",
+        "No order was found for this revision. Review the details before trying again.",
+      ));
+      discountReview.refresh();
+    } catch {
+      setOutcomeUnknown(true);
+      setError(L(
+        "Ob der Auftrag erstellt wurde, ist unklar. Prüfe zuerst den Auftragsstatus.",
+        "The order outcome is unknown. Check the order status first.",
+      ));
+    }
+  }
+
+  async function checkOrderStatus() {
+    if (lock.current) return;
+    lock.current = true;
+    setPending(true);
+    try {
+      await reconcileOrder();
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
+  }
 
   async function submit() {
     if (
@@ -249,7 +338,8 @@ export function OfferActions({
       lock.current ||
       !write ||
       processPending ||
-      (action === "order" && !discountReview.canProceed)
+      (action === "order" &&
+        (!reviewReady || !discountReview.canProceed || outcomeUnknown))
     )
       return;
     lock.current = true;
@@ -261,13 +351,23 @@ export function OfferActions({
           `${base}/offers/${offer.id}/order`,
           processKind ? { processProfileKind: processKind } : {},
         );
-        setCreatedOrder(created.id);
+        openCreatedOrder(created.id);
+        return;
       } else {
         await post(`${base}/offers/${offer.id}/${action}`, { confirmed: true });
       }
       setAction(null);
       changed();
     } catch (issue) {
+      if (
+        action === "order" &&
+        (!(issue instanceof ApiError) ||
+          issue.status >= 500 ||
+          issue.code === "SALES_ORDER_PROCESS_FROZEN")
+      ) {
+        await reconcileOrder();
+        return;
+      }
       if (
         issue instanceof ApiError &&
         issue.code.startsWith("SALES_DISCOUNT_")
@@ -309,7 +409,7 @@ export function OfferActions({
       ? ["release"]
       : offer.status === "released"
         ? ["accept", "reject"]
-        : offer.status === "accepted" && !linkedOrder
+        : offer.status === "accepted" && !linkedOrder && conversion
           ? ["order"]
           : [];
   return (
@@ -333,25 +433,53 @@ export function OfferActions({
         ))}
       {linkedOrder && (
         <Button asChild size="sm">
-          <AppLink href={orderHref(hrefOf("sales-record"), linkedOrder)}>
+          <AppLink
+            href={orderHref(hrefOf("sales-record"), linkedOrder, conversion?.resume === true)}
+            onNavigate={conversion?.beforeOpen}
+          >
             {L("Auftrag öffnen", "Open order")}
           </AppLink>
         </Button>
+      )}
+      {linkedOrder && conversion?.source && (
+        <span className="text-sm [overflow-wrap:anywhere]">{conversion.source.reference}</span>
       )}
       {action && (
         <Modal
           title={transitions[action].label[locale === "de" ? 0 : 1]}
           description={transitions[action].description[locale === "de" ? 0 : 1]}
+          wide={action === "order"}
           onClose={() => {
             if (!pending) setAction(null);
           }}
         >
+          {action === "order" &&
+            (reviewPath && reviewed.errorPath === reviewPath ? (
+              <Alert kind="error">
+                <p>{L("Die Angebotsfassung konnte nicht geladen werden.", "Could not load the offer revision.")}</p>
+                <Button type="button" variant="outline" size="sm" onClick={reviewed.refresh}>
+                  {L("Erneut laden", "Reload")}
+                </Button>
+              </Alert>
+            ) : reviewPath && (!reviewSource || reviewed.loading) ? (
+              <Loading label={L("Angebotsfassung wird geladen …", "Loading offer revision…")} />
+            ) : reviewSource && (
+              <OfferConversionReview offer={reviewSource} L={L} locale={locale} />
+            ))}
+          {action === "order" && reviewSource && !reviewReady && (
+            <Alert>
+              {L(
+                "Diese Fassung kann nicht erneut übernommen werden. Prüfe den Auftragsstatus.",
+                "This revision cannot be converted again. Check the order status.",
+              )}
+            </Alert>
+          )}
           {action === "order" && processChoices.length > 0 && (
             <OrderProcessSelection
               choices={processChoices}
               value={processKind}
               onChange={setProcessKind}
-              disabled={pending}
+              disabled={pending || outcomeUnknown}
               automatic={!explicitProcessRequired}
             />
           )}
@@ -370,16 +498,21 @@ export function OfferActions({
             <DiscountApprovalPreview
               review={discountReview}
               errorMessage={stockPreviewError && L(...stockPreviewError)}
-              disabled={pending}
+              disabled={pending || outcomeUnknown}
             />
           )}
           <div className="settings-actions flex-wrap">
+            {canCheckOutcome && (
+              <Button type="button" disabled={pending} onClick={() => void checkOrderStatus()}>
+                {L("Auftragsstatus prüfen", "Check order status")}
+              </Button>
+            )}
             <Button
               type="button"
               disabled={
                 pending ||
                 processPending ||
-                (action === "order" && !discountReview.canProceed)
+                (action === "order" && (!reviewReady || !discountReview.canProceed || outcomeUnknown))
               }
               onClick={() => void submit()}
             >
@@ -492,10 +625,12 @@ function OfferPositions({
   offer,
   L,
   locale,
+  conversion = false,
 }: {
   offer: OfferDetail;
   L: Localize;
   locale: Locale;
+  conversion?: boolean;
 }) {
   const { snapshot, amounts } = offer;
   const label = L("Angebotspositionen", "Offer line items");
@@ -503,6 +638,7 @@ function OfferPositions({
     L("Position", "Item"),
     L("Verkaufsmenge", "Sales quantity"),
     L("Nettostückpreis", "Net unit price"),
+    ...(conversion ? [L("Rabatt", "Discount")] : []),
     L("Steuersatz", "Tax rate"),
     L("Nettobetrag", "Net amount"),
   ];
@@ -545,6 +681,9 @@ function OfferPositions({
                 <td>
                   {line.unitNet} {snapshot.currency}
                 </td>
+                {conversion && (
+                  <td>{discountPercent(line.discountBasisPoints ?? 0, locale)}</td>
+                )}
                 <td>
                   {displaySalesQuantity(
                     String(line.taxBasisPoints / 100),
@@ -591,6 +730,57 @@ function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
   );
 }
 
+function OfferConversionReview({
+  offer,
+  L,
+  locale,
+}: {
+  offer: OfferDetail;
+  L: Localize;
+  locale: Locale;
+}) {
+  const { snapshot } = offer;
+  return (
+    <section
+      className="work-stack min-w-0"
+      data-testid="sales-offer-conversion-review"
+      aria-label={L("Angebotsfassung zur Übernahme", "Offer revision to convert")}
+    >
+      <dl className="record-detail grid min-w-0 gap-2">
+        <div>
+          <dt>{L("Angebot", "Offer")}</dt>
+          <dd className="[overflow-wrap:anywhere]">
+            {offer.reference} · {L("Fassung", "Revision")} {offer.revision}
+          </dd>
+        </div>
+        <div>
+          <dt>{L("Kunde", "Customer")}</dt>
+          <dd className="[overflow-wrap:anywhere]">{snapshot.recipient.name}</dd>
+        </div>
+        <div>
+          <dt>{L("Währung", "Currency")}</dt>
+          <dd>{snapshot.currency}</dd>
+        </div>
+        {!snapshot.contentLanguage && (
+          <div>
+            <dt>{L("Belegsprache", "Document language")}</dt>
+            <dd>{L("In dieser Fassung nicht gespeichert", "Not stored in this revision")}</dd>
+          </div>
+        )}
+        {snapshot.paymentConditions?.term && (
+          <div>
+            <dt>{L("Zahlungsfrist in Tagen", "Payment term in days")}</dt>
+            <dd>{snapshot.paymentConditions.term.dueDays}</dd>
+          </div>
+        )}
+      </dl>
+      <OfferOverview offer={offer} L={L} locale={locale} />
+      <OfferPositions offer={offer} L={L} locale={locale} conversion />
+      <OfferTotals offer={offer} L={L} />
+    </section>
+  );
+}
+
 function OfferReadView({
   offer,
   base,
@@ -615,6 +805,7 @@ function OfferReadView({
     "offer",
     offer.status === "draft" ? undefined : offer.id,
   );
+  const documentPdf = useSalesDocumentPdf(output);
   const pathname = usePathname();
   const params = useSearchParams();
   const search = params.toString();
@@ -746,6 +937,11 @@ function OfferReadView({
             offer={offer}
             changed={changed}
             commands={plan.primary === "linked" ? [] : [plan.primary]}
+            conversion={{
+              source: offer,
+              resume: resumed,
+              beforeOpen: beforeOpenFull,
+            }}
           />
         );
     }
@@ -881,11 +1077,19 @@ function OfferReadView({
           },
         ]}
         primary={primaryAction()}
+        primaryPurpose={
+          plan.primary === "order" || plan.primary === "linked"
+            ? "followup"
+            : undefined
+        }
         blocker={plan.blocker && blockers[plan.blocker]}
         openRecord={
           !full && (
             <Button asChild size="sm" variant="outline">
-              <AppLink href={href(offer.id, "open")} onNavigate={beforeOpenFull}>
+              <AppLink
+                href={href(offer.id, "open")}
+                onNavigate={beforeOpenFull}
+              >
                 {L("Angebot öffnen", "Open offer")}
               </AppLink>
             </Button>
@@ -899,6 +1103,7 @@ function OfferReadView({
               <SalesDocumentOutputActions
                 key={offer.id}
                 output={output}
+                pdf={documentPdf}
                 write={write}
               />
             ),

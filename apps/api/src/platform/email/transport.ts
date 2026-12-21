@@ -125,6 +125,8 @@ export interface MailboxReader {
 }
 
 export type MailFactories = {
+  /** Explicitly injected test sink for the prepared envelope. Never sends to a provider. */
+  testDelivery?(mail: OutgoingMail): Promise<void>;
   transport(account: EmailAccount, password: string): MailTransport;
   mailbox(account: EmailAccount, password: string): MailboxReader;
   /** Refuses a host that is not public; see `assertPublicMailHost`. */

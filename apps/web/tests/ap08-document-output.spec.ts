@@ -38,7 +38,7 @@ test.skip(
 
 const opener = (page: Page) =>
   page.getByRole("button", {
-    name: "Document output and dispatch",
+    name: "Send by email",
     exact: true,
   });
 const status = (page: Page) =>
@@ -86,7 +86,7 @@ async function issuedDocuments(page: Page) {
       approvalHash: reviewed.approvalHash,
     }),
   );
-  return { confirmation, delivery, invoice };
+  return { confirmation, delivery, invoice, order };
 }
 
 test("reviews the exact PDF and checks a lost send response without a duplicate", async ({
@@ -117,14 +117,14 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   await revealDocumentActions(page);
   await opener(page).click();
   const dialog = page.getByRole("dialog", {
-    name: "Document output and dispatch",
+    name: "Send by email",
   });
   const preview = dialog.getByTestId("sales-document-output-preview");
   await expect(preview).toContainText(first.document.filename);
   await expect(preview).toContainText(first.document.language);
   await expect(
     preview.getByRole("link", { name: "Open PDF preview" }),
-  ).toHaveAttribute("href", base + "/pdf");
+  ).toHaveAttribute("href", base + "/pdf?sha256=" + first.document.sha256);
   for (const width of [320, 390, 761, 2560]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(preview).toBeVisible();
@@ -140,29 +140,48 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   await dialog
     .getByRole("textbox", { name: "Email recipient", exact: true })
     .fill("dispatch@example.invalid");
-  await dialog.getByRole("button", { name: "Review dispatch" }).click();
-  await expect(preview).toContainText("dispatch@example.invalid");
+  await dialog.getByRole("button", { name: "Review email" }).click();
+  await expect(dialog.getByTestId("sales-document-email-review")).toContainText("dispatch@example.invalid");
   let confirmations = 0;
+  let attemptKey: string | undefined;
   await page.route(
     (url) => url.pathname === base + "/sends",
     async (intercepted) => {
       confirmations++;
+      attemptKey = intercepted.request().postDataJSON().idempotencyKey;
       const response = await intercepted.fetch();
       expect(response.status(), await response.text()).toBe(200);
       await intercepted.abort("failed");
     },
   );
-  await dialog.getByTestId("sales-document-send-confirm").click();
-  await dialog
-    .getByRole("button", { name: "Check delivery status", exact: true })
-    .click();
-  await expect(dialog.getByTestId("sales-document-send-planned")).toBeVisible();
+  await dialog.getByRole("button", { name: "Send email now", exact: true }).click();
+  const statusCheck = dialog.getByRole("button", { name: "Check email status", exact: true });
+  await expect(statusCheck).toBeVisible();
+  expect(attemptKey).toBeTruthy();
+  const storageContainsRecipient = await page.evaluate(() =>
+    [sessionStorage, localStorage].some((storage) =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .some((key) => key && storage.getItem(key)?.includes("dispatch@example.invalid")),
+    ),
+  );
+  expect(storageContainsRecipient).toBe(false);
+  await page.reload();
+  await revealDocumentActions(page);
+  await opener(page).click();
+  await expect(statusCheck).toBeVisible();
+  const reconciled = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `${base}/sends/${attemptKey}/reconcile` &&
+      response.request().method() === "POST",
+  );
+  await statusCheck.click();
+  expect((await reconciled).status()).toBe(200);
   expect(confirmations).toBe(1);
   const after = await body<SalesOutput>(await page.request.get(base));
   expect(after.sends).toMatchObject([
     {
+      id: attemptKey,
       recipient: "dispatch@example.invalid",
-      status: "planned",
+      status: expect.stringMatching(/^(planned|test)$/u),
       resultRef: expect.any(String),
       reconciledAt: expect.any(String),
     },
@@ -171,6 +190,155 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
     await expect(
       page.getByRole("link", { name: "Edit layout", exact: true }),
     ).toHaveCount(0);
+  }
+});
+
+test("captures the AP08-UX.20 read-only browser baseline for all Sales workspaces", async ({
+  page,
+}, testInfo) => {
+  test.skip(mode !== "studio", "captures the Studio reference layout");
+  test.setTimeout(180_000);
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { api, sales } = fixture();
+  const { confirmation, delivery, invoice, order } =
+    await issuedDocuments(page);
+  const { projectId, orderRecord } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+    orderRecord: { offerId: string };
+  };
+  const offerSales = `/p/${projectId}/sales`;
+  const offerApi = `/api/projects/${projectId}/finance/sales`;
+  const save = async (label: string) => {
+    await page.screenshot({ path: testInfo.outputPath(`${label}.png`) });
+  };
+  // Setup above uses the real local writers. Navigation and output below are reads.
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/finance/sales/") && request.method() !== "GET")
+      writes.push(path);
+  });
+  const variants = [
+    {
+      list: "offers",
+      kind: "offer",
+      id: orderRecord.offerId,
+      root: offerSales,
+      output: offerApi,
+    },
+    {
+      list: "orders",
+      kind: "order",
+      id: order.id,
+      root: sales,
+      reference: order.externalKey,
+    },
+    {
+      list: "deliveries",
+      kind: "delivery",
+      id: delivery.id,
+      root: sales,
+      reference: delivery.externalKey,
+      output: api,
+    },
+    {
+      list: "invoices",
+      kind: "invoice",
+      id: invoice.id,
+      root: sales,
+      reference: invoice.number,
+      output: api,
+    },
+  ];
+  for (const variant of variants) {
+    const { list, kind, id, root, reference, output } = variant;
+    await page.goto(`${root}/${list}`);
+    const table = page.getByTestId(`sales-${list}-table`);
+    await expect(table.getByRole("row").nth(1)).toBeVisible();
+    await save(`${list}-list`);
+    if (reference) {
+      if (kind === "order") {
+        const search = page.getByRole("searchbox", { name: "Search orders" });
+        await search.fill(reference);
+        await search.press("Enter");
+      }
+      await table
+        .getByRole("button", { name: reference, exact: true })
+        .press("Enter");
+    } else {
+      await page.goto(`${root}/${list}?quickOffer=${id}`);
+    }
+    const header = page.getByTestId("sales-document-header");
+    await expect(header).toBeVisible();
+    if (output) {
+      await page
+        .getByRole("tab", { name: "Overview", exact: true })
+        .press("Enter");
+      await expect(status(page)).toBeVisible();
+    }
+    await header.scrollIntoViewIfNeeded();
+    await save(`${kind}-quick`);
+    if (kind === "order") {
+      await page
+        .getByRole("tab", { name: "Document flow", exact: true })
+        .press("Enter");
+      const graph = page.getByTestId("sales-order-document-flow");
+      await expect(
+        graph.getByTestId("sales-document-flow-node").first(),
+      ).toBeVisible();
+      await graph.scrollIntoViewIfNeeded();
+      await save("order-document-flow");
+    }
+    await page.goto(`${root}/record?kind=${kind}&id=${id}`);
+    await expect(header).toBeVisible();
+    if (output) await expect(status(page)).toBeVisible();
+    await save(`${kind}-full`);
+    if (output) await inspectOutput(output, kind, id);
+  }
+  await page.goto(`${sales}/record?kind=confirmation&id=${confirmation.id}`);
+  await expect(
+    page.getByRole("button", { name: "View PDF" }),
+  ).toBeVisible();
+  await expect(status(page)).toBeVisible();
+  await save("confirmation-full");
+  await inspectOutput(api, "confirmation", confirmation.id);
+  expect(writes).toEqual([]);
+
+  async function inspectOutput(base: string, kind: string, id: string) {
+    const path = `${base}/output/${kind}/${id}`;
+    const model = await body<SalesOutput>(await page.request.get(path));
+    expect(model.canSend).toBe(kind !== "offer");
+    const pdf = await page.request.get(`${path}/pdf`);
+    expect(pdf.status()).toBe(200);
+    expect(pdf.headers()["content-type"]).toContain("application/pdf");
+    expect(pdf.headers()["content-disposition"]).toMatch(/^inline;/u);
+    const bytes = await pdf.body();
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      model.document.sha256,
+    );
+    const output = page
+      .getByTestId("sales-document-header")
+      .getByRole("button", {
+        name: "Output",
+        exact: true,
+      });
+    await expect(output).toHaveAttribute("aria-expanded", "false");
+    await output.press("Enter");
+    await expect(output).toHaveAttribute("aria-expanded", "true");
+    await opener(page).click();
+    const preview = page.getByTestId("sales-document-output-preview");
+    await expect(preview).toContainText(model.document.filename);
+    await expect(
+      preview.getByRole("link", { name: "Open PDF preview" }),
+    ).toHaveAttribute("href", `${path}/pdf?sha256=${model.document.sha256}`);
+    if (kind === "offer")
+      await expect(
+        page.getByText("Connect an authorized mailbox to send email.", { exact: true }),
+      ).toBeVisible();
+    await save(`${kind}-output`);
+    await page.keyboard.press("Escape");
   }
 });
 
@@ -268,8 +436,7 @@ test("exposes all seven registered views and preserves native dispatch across pu
   async function verify(visible: boolean) {
     for (const variant of variants) {
       await variant.open();
-      if (variant.view !== salesOrderConfirmationStudioView)
-        await revealDocumentActions(page);
+      await revealDocumentActions(page);
       await expect(opener(page)).toBeVisible();
       if (visible) await expect(status(page)).toBeVisible();
       else {

@@ -46,6 +46,11 @@ export const EMAIL_QUEUE = "email_send";
 export const INBOUND_KIND = "inbound_emails";
 const MAX_ATTEMPTS = 3;
 
+const expectedSourceSender = z.strictObject({
+  address: z.email().max(320),
+  name: z.string().max(100).optional(),
+});
+
 export const outgoingEmail = z
   .object({
     to: z.array(z.email().max(320)).min(1).max(20),
@@ -85,6 +90,7 @@ export async function queueEmail(
   options: {
     replyingAsPerson?: boolean;
     sourceAttachment?: EmailSourceAttachment;
+    expectedFrom?: z.input<typeof expectedSourceSender>;
   } = {},
 ) {
   if (!emailEnabled()) throw new DomainError("NOT_FOUND", 404);
@@ -97,6 +103,11 @@ export async function queueEmail(
       })
     : undefined;
   if (sourceAttachment && !input.connectionId)
+    throw new DomainError("EMAIL_SOURCE_MAILBOX_REQUIRED", 409);
+  const expectedFrom = options.expectedFrom
+    ? expectedSourceSender.parse(options.expectedFrom)
+    : undefined;
+  if (expectedFrom && !sourceAttachment)
     throw new DomainError("EMAIL_SOURCE_MAILBOX_REQUIRED", 409);
   // RFC 3834: automatic mail (auto-replies, lists, bounces) is never
   // answered, or two auto-responders mail each other forever.
@@ -117,6 +128,7 @@ export async function queueEmail(
   const row = await create(tx, scope, EMAIL_KIND, {
     ...input,
     ...(sourceAttachment && { sourceAttachment }),
+    ...(expectedFrom && { expectedFrom }),
     status: "queued",
     attempts: 0,
     createdAt: new Date().toISOString(),
@@ -204,6 +216,15 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
         }
       }
       const account = accountOf(data(connection));
+      if (d.expectedFrom !== undefined) {
+        const expected = expectedSourceSender.safeParse(d.expectedFrom);
+        if (
+          !expected.success ||
+          expected.data.address !== account.fromAddress ||
+          (expected.data.name ?? "") !== (account.fromName ?? "")
+        )
+          return finish({ status: "failed", code: "EMAIL_REVIEWED_SENDER_CHANGED" });
+      }
       const mail = {
         from: {
           address: account.fromAddress,
@@ -222,12 +243,14 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
         ...(attachment && { attachment }),
       };
       // Outside live mode: what would have gone out, delivered nowhere.
-      if (!liveSending())
+      if (!liveSending()) {
+        await mailFactories().testDelivery?.(mail);
         return finish({
           status: "test_receipt",
           connectionId: connection.id,
           receipt: { from: mail.from.address, messageId: mail.messageId },
         });
+      }
       const sending = await update(tx, scope, row, {
         ...d,
         status: "sending",

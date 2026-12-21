@@ -370,6 +370,30 @@ describe.skipIf(!enabled)("e-mail over SMTP and IMAP", () => {
         content: bytes,
       });
 
+      const senderReviewed = await run((tx) =>
+        queueEmail(tx, sendingActor, input, {
+          sourceAttachment,
+          expectedFrom: { address: ACCOUNT.fromAddress, name: ACCOUNT.fromName },
+        }),
+      );
+      const renameMailbox = (fromName: string) => run(async (tx) => {
+        const mailbox = await entity(tx, scope, "connectors", connectionId);
+        await update(tx, scope, mailbox, { ...data(mailbox), fromName });
+      });
+      const beforeSenderChange = attemptCount;
+      await renameMailbox("Changed sender");
+      try {
+        await sendQueuedEmail(scope, senderReviewed.id);
+        expect(attemptCount).toBe(beforeSenderChange);
+        expect(await message(senderReviewed.id)).toMatchObject({
+          status: "failed",
+          code: "EMAIL_REVIEWED_SENDER_CHANGED",
+          attempts: 0,
+        });
+      } finally {
+        await renameMailbox(ACCOUNT.fromName);
+      }
+
       const changed = await queue();
       currentBytes = Buffer.from("%PDF-1.7\nChanged document\n%%EOF");
       const beforeChange = attemptCount;

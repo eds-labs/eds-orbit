@@ -2,7 +2,13 @@
 
 import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   Alert,
   Button,
@@ -24,12 +30,12 @@ import {
   useStudioTable,
   type StudioTableModel,
 } from "@/platform/studio/table-runtime";
+import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
   ConfigurableTable,
-  RecordWorkspace,
   type TableColumn,
   type TableView,
 } from "@/platform/ui/record-workspace";
@@ -55,6 +61,7 @@ import { financePath } from "./api";
 import { InvoiceDraftRecord } from "./invoice-draft";
 import {
   InvoiceRecord,
+  invoiceRecordHref,
   invoiceSourceLabel,
   resumeInvoices,
 } from "./invoice-record";
@@ -79,6 +86,7 @@ type Visit = {
   query: Query;
   sort: Sort;
   selection: InvoiceSelection | null;
+  focusReference?: boolean;
   windowTop: number;
   masterTop: number;
 };
@@ -329,7 +337,13 @@ function InvoiceWorklist({
             `button[data-record-row-id="${CSS.escape(selectedId)}"]`,
           )
         : null;
-      if (row) row.focus({ preventScroll: true });
+      const reference =
+        restored?.focusReference &&
+        row?.parentElement?.querySelector<HTMLAnchorElement>(
+          "[data-sales-reference-link]",
+        );
+      if (reference) reference.focus({ preventScroll: true });
+      else if (row) row.focus({ preventScroll: true });
       else {
         if (selectedId) setMissing(true);
         tableRegion.current?.focus({ preventScroll: true });
@@ -363,7 +377,7 @@ function InvoiceWorklist({
     else setLocalSort(requested);
   }
 
-  function rememberOpen() {
+  function rememberOpen(target = selection, focusReference = false) {
     if (!visits.has(scope) && visits.size >= 24) {
       const oldest = visits.keys().next().value;
       if (oldest) visits.delete(oldest);
@@ -372,7 +386,8 @@ function InvoiceWorklist({
       layoutKey,
       query,
       sort,
-      selection,
+      selection: target,
+      focusReference,
       windowTop: window.scrollY,
       masterTop: masterRef.current?.scrollTop ?? 0,
     });
@@ -397,6 +412,42 @@ function InvoiceWorklist({
           id,
           label: label[locale],
           primary: id === "reference",
+          ...(id === "reference" && {
+            renderPrimary: (
+              row: SalesInvoiceListItem,
+              value: ReactNode,
+              select: ReactNode,
+            ) => (
+              <div className={styles.orderNumberActions}>
+                <AppLink
+                  href={
+                    row.documentStatus === "draft"
+                      ? `${hrefOf("sales-record")}?${new URLSearchParams({
+                          [resumeInvoices]: "1",
+                          kind: "invoice",
+                          mode: "draft",
+                          id: row.id,
+                        })}`
+                      : invoiceRecordHref(hrefOf("sales-record"), row.id, true)
+                  }
+                  prefetch={false}
+                  className={styles.orderNumberLink}
+                  data-sales-reference-link=""
+                  aria-label={row.reference}
+                  onClick={(event) => event.stopPropagation()}
+                  onNavigate={() =>
+                    rememberOpen(
+                      { id: row.id, documentStatus: row.documentStatus },
+                      true,
+                    )
+                  }
+                >
+                  {value}
+                </AppLink>
+                {select}
+              </div>
+            ),
+          }),
           align: id === "total" ? "end" : undefined,
           render: (row: SalesInvoiceListItem) => {
             if (id === "sourceStatus")
@@ -585,60 +636,17 @@ function InvoiceWorklist({
   );
 
   return (
-    <RecordWorkspace
-      navigation={
-        <div className={styles.contextFilters}>
-          <StudioNativeFilters
-            filters={studio ? layout.filters : undefined}
-            locale={locale}
-            groupClassName={styles.contextFilters}
-          >
-            {facets.map((facet) => (
-              <div key={facet.id} className={styles.facets}>
-                <nav className={styles.desktopFacets} aria-label={facet.label}>
-                  <h2>{facet.label}</h2>
-                  {facet.options.map(({ value, label }) => (
-                    <Button
-                      key={value}
-                      type="button"
-                      variant={value === facet.value ? "outline" : "ghost"}
-                      aria-pressed={value === facet.value}
-                      onClick={() => {
-                        if (value !== facet.value) facet.change(value);
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </nav>
-                <label className={styles.mobileFacets}>
-                  {facet.label}
-                  <select
-                    className="input"
-                    value={facet.value}
-                    onChange={(event) =>
-                      facet.change(event.currentTarget.value)
-                    }
-                  >
-                    {facet.options.map(({ value, label }) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            ))}
-          </StudioNativeFilters>
-        </div>
-      }
-    >
-      <div className="support-page min-w-0">
-        <PageHead title={title} description="" />
-        <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
+    <div className="support-page min-w-0">
+      <PageHead title={title} description="" />
+      <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
+      <section
+        className={styles.toolbar}
+        aria-label={L("Rechnungsfilter", "Invoice filters")}
+      >
         <StudioNativeFilters
           filters={studio ? layout.filters : undefined}
           locale={locale}
+          groupClassName={styles.additionalFilters}
         >
           <form
             key="q"
@@ -662,73 +670,113 @@ function InvoiceWorklist({
               />
             </label>
             <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" /> {L("Suchen", "Search")}
+              <Search size={16} aria-hidden="true" />
+              <span className="sr-only">{L("Suchen", "Search")}</span>
             </Button>
           </form>
+          {facets.map((facet) => (
+            <div key={facet.id} className={styles.facets}>
+              <div
+                className={styles.desktopFacets}
+                role="group"
+                aria-label={facet.label}
+              >
+                <span className={styles.facetHeading}>{facet.label}</span>
+                {facet.options.map(({ value, label }) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    variant={value === facet.value ? "outline" : "ghost"}
+                    aria-pressed={value === facet.value}
+                    onClick={() => {
+                      if (value !== facet.value) facet.change(value);
+                    }}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+              <label className={styles.mobileFacets}>
+                {facet.label}
+                <select
+                  className="input"
+                  value={facet.value}
+                  onChange={(event) => facet.change(event.currentTarget.value)}
+                >
+                  {facet.options.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          ))}
         </StudioNativeFilters>
-        {studio && (
-          <div className={styles.actions}>
-            <StudioTableTools
-              model={studio}
-              locale={locale}
+      </section>
+      {studio && (
+        <div className={styles.actions}>
+          <StudioTableTools
+            model={studio}
+            locale={locale}
+            returnTo={returnTo}
+            workingLayout={workingLayout}
+            guardViewChange={(action) => requestRecordNavigation(action, "in-place")}
+          />
+          <StudioProfilePicker projectId={project.id} locale={locale} />
+        </div>
+      )}
+      {missing && (
+        <Alert>
+          {L(
+            "Die gewählte Rechnung ist auf dieser Seite nicht sichtbar.",
+            "The selected invoice is outside this page.",
+          )}
+        </Alert>
+      )}
+      <SalesQuickWorkspace
+        kind="invoice"
+        selection={rows.find((row) => row.id === selectedId)}
+        scope={{
+          userId: identity.user.id,
+          workspaceId: project.workspaceId,
+          projectId: project.id,
+          viewKey: salesInvoiceQuickStudioKey,
+        }}
+        locale={locale}
+        master={table}
+        masterRef={masterRef}
+        masterLabel={L("Rechnungsliste", "Invoice list")}
+        detailActive={Boolean(selectedId)}
+        detail={
+          selection &&
+          (selection.documentStatus === "draft" ? (
+            <InvoiceDraftRecord
+              key={selection.id}
+              id={selection.id}
+              mode="quick"
+              allowed
               returnTo={returnTo}
-              workingLayout={workingLayout}
+              beforeOpenFull={() => rememberOpen()}
+              onSaved={() => resource.refresh()}
+              onDiscarded={() => {
+                setSelection(null);
+                resource.refresh();
+                tableRegion.current?.focus({ preventScroll: true });
+              }}
             />
-            <StudioProfilePicker projectId={project.id} locale={locale} />
-          </div>
-        )}
-        {missing && (
-          <Alert>
-            {L(
-              "Die gewählte Rechnung ist auf dieser Seite nicht sichtbar.",
-              "The selected invoice is outside this page.",
-            )}
-          </Alert>
-        )}
-        <SalesQuickWorkspace
-          kind="invoice"
-          selection={rows.find((row) => row.id === selectedId)}
-          scope={{
-            userId: identity.user.id,
-            workspaceId: project.workspaceId,
-            projectId: project.id,
-            viewKey: salesInvoiceQuickStudioKey,
-          }}
-          locale={locale}
-          master={table}
-          masterRef={masterRef}
-          masterLabel={L("Rechnungsliste", "Invoice list")}
-          detailActive={Boolean(selectedId)}
-          detail={
-            selection &&
-            (selection.documentStatus === "draft" ? (
-              <InvoiceDraftRecord
-                key={selection.id}
-                id={selection.id}
-                mode="quick"
-                allowed
-                returnTo={returnTo}
-                beforeOpenFull={rememberOpen}
-                onSaved={() => resource.refresh()}
-                onDiscarded={() => {
-                  setSelection(null);
-                  resource.refresh();
-                  tableRegion.current?.focus({ preventScroll: true });
-                }}
-              />
-            ) : (
-              <InvoiceRecord
-                key={selection.id}
-                id={selection.id}
-                quick
-                allowed
-                returnTo={returnTo}
-                beforeOpenFull={rememberOpen}
-              />
-            ))
-          }
-        />
-      </div>
-    </RecordWorkspace>
+          ) : (
+            <InvoiceRecord
+              key={selection.id}
+              id={selection.id}
+              quick
+              allowed
+              returnTo={returnTo}
+              beforeOpenFull={() => rememberOpen()}
+            />
+          ))
+        }
+      />
+    </div>
   );
 }

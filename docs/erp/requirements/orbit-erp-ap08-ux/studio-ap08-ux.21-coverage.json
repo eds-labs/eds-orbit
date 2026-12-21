@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-UX.21",
+  "module": "sales",
+  "flags": ["ORBIT_STUDIO_SALES_WORKSPACES", "ORBIT_STUDIO_PROFILES"],
+  "tables": [
+    { "tableId": "sales.orders", "filters": ["q", "orderStatus", "workGroup"] },
+    { "tableId": "sales.offers", "filters": ["q", "status"] },
+    { "tableId": "sales.delivery-notes", "filters": ["q", "kind"], "addedColumn": "customerName" },
+    { "tableId": "sales.invoices", "filters": ["q", "documentStatus", "sourceStatus"] }
+  ],
+  "views": [
+    "sales.order.quick", "sales.order.detail",
+    "sales.offer.quick", "sales.offer.detail",
+    "sales.delivery.quick", "sales.delivery.detail",
+    "sales.invoice.quick", "sales.invoice.detail",
+    "sales.order.confirmation.detail"
+  ],
+  "bindings": [
+    {
+      "id": "salesTableFilters",
+      "status": "native",
+      "reason": "Registered visibility and ordering still resolve through Studio. Query, sort, page and permitted data stay in the native Sales adapter. The controls render above the native table."
+    },
+    {
+      "id": "deliveryCustomerName",
+      "status": "registered",
+      "reason": "The nullable list projection comes from the immutable anchor Sales source under project scope. Existing saved layouts keep their column placements and may opt into the new column."
+    },
+    {
+      "id": "followupAndOutputActions",
+      "status": "protected",
+      "reason": "Native lifecycle, linked document and presentation actions use domain permissions and current record data. Published layouts cannot redefine those actions or move them into editable form slots."
+    },
+    {
+      "id": "quickSelectionAndOpen",
+      "status": "protected",
+      "reason": "Native Quick controls and full record links preserve scoped resume state and respect the existing dirty transition guard."
+    }
+  ],
+  "compatibility": "Existing view, table, field, filter and sort IDs and record layout versions are retained. The delivery column is additive and optional in existing layouts. Standard runtime actions work without Designer.",
+  "evidence": [
+    "packages/studio/src/sales-deliveries.test.ts",
+    "packages/studio/src/sales-document-header.test.ts",
+    "apps/api/tests/sales-delivery-list.integration.test.ts",
+    "apps/web/tests/ap08-ux21-workspaces.spec.ts",
+    "apps/web/tests/ap08-document-output.spec.ts"
+  ]
+}

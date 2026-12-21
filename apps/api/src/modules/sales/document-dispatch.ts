@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -6,6 +8,8 @@ import {
   type SalesOutputKind,
   type SalesOutputSend,
   type SalesOutputSendInput,
+  type SalesOutputSendPreview,
+  type SalesOutputSendPreviewInput,
 } from "../../../../../packages/schemas/src/sales-document-output.ts";
 import { connectionVerified } from "../../platform/connections/connections.ts";
 import {
@@ -15,12 +19,16 @@ import {
 import { mailboxOwner } from "../../platform/email/ownership.ts";
 import { EMAIL_KIND, queueEmail } from "../../platform/email/send.ts";
 import type { EmailSourceAttachmentResolver } from "../../platform/email/source-attachment.ts";
-import { audit, create, data, entity, update } from "../../platform/shared.ts";
+import {
+  audit, canonical, constantEqual, create, data, entity, hash, update,
+} from "../../platform/shared.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
 import { readSalesDocumentOutput } from "./document-output.ts";
 import { requireModule } from "./gate.ts";
+import { suggestSalesOutputRecipient } from "./document-recipient.ts";
+import { readSalesEmailTemplate } from "./document-email-templates.ts";
 import { SALES_DOCUMENT_DISPATCH_KIND } from "./manifest.ts";
 import { READ, WRITE } from "./permissions.ts";
 
@@ -113,6 +121,15 @@ function view(intent: Intent, message: Mail): SalesOutputSend {
     messageId: asString(m.messageId) ?? asString(m.receipt?.messageId),
     code,
     reconciledAt: asString(d.reconciledAt),
+    senderId: asString(m.connectionId),
+    senderAddress: asString(d.senderAddress),
+    subject: asString(m.subject),
+    documentSha256: asString(d.sha256),
+    actorId: asString(d.actorId),
+    filename: asString(d.filename),
+    templateVersion: asString(d.templateVersion),
+    ...(typeof d.revision === "number" || d.revision === null
+      ? { revision: d.revision } : {}),
   };
 }
 
@@ -125,22 +142,29 @@ function projection(tx: DbTx, s: Scope, intent: Intent) {
     .then((message) => view(intent, message));
 }
 
-async function salesMailbox(tx: DbTx, s: Scope) {
-  if (!emailEnabled()) return null;
-  return (
-    (await emailMailboxes(tx, s)).find((row) => {
-      const d = data(row);
-      const owner = mailboxOwner(d);
-      return connectionVerified(d.status) && (!owner || owner === "sales");
-    }) ?? null
-  );
+async function salesMailboxes(tx: DbTx, s: Scope) {
+  if (!emailEnabled()) return [];
+  return (await emailMailboxes(tx, s)).flatMap((row) => {
+    const d = data(row);
+    const owner = mailboxOwner(d);
+    const address = asString(d.fromAddress);
+    if (!connectionVerified(d.status) || (owner && owner !== "sales") || !address)
+      return [];
+    return [{
+      sender: { id: row.id, address, label: asString(d.fromName) },
+      version: row.updatedAt.toISOString(),
+    }];
+  });
 }
+
+type Mailbox = Awaited<ReturnType<typeof salesMailboxes>>[number];
 
 function mailCopy(kind: SalesOutputKind, reference: string, language: string) {
   const german = language.split("-")[0]?.toLowerCase() === "de";
   const headline = documentTitles[kind][german ? 0 : 1];
   const subject = `${headline} ${reference}`
-    .replace(/[\p{Cc}]/gu, " ")
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, " ")
+    .replace(/[<>{}]/gu, " ")
     .slice(0, 200);
   return {
     subject,
@@ -175,12 +199,111 @@ export async function readSalesOutput(
       })
     : [];
   const byId = new Map(messages.map((message) => [message.id, message]));
+  const allowed = can(s, WRITE);
+  const mailboxes = allowed ? await salesMailboxes(tx, s) : [];
+  const canSend = mailboxes.length > 0;
+  const recipient = canSend ? await suggestSalesOutputRecipient(tx, s, kind, id) : undefined;
+  const copy = canSend ? await composerCopy(tx, s, kind, document) : mailCopy(kind, document.reference, document.language);
   return {
     document,
-    canSend: can(s, WRITE) && Boolean(await salesMailbox(tx, s)),
+    canSend,
+    composer: {
+      senders: mailboxes.map(({ sender }) => sender),
+      recipient,
+      ...copy,
+      ...(!canSend && {
+        unavailableReason: !allowed ? "FORBIDDEN" : !emailEnabled() ? "EMAIL_NOT_ENABLED" : "EMAIL_NOT_CONNECTED",
+      }),
+    },
     sends: intents.map((intent) =>
       view(intent, byId.get(String(data(intent).resultRef)) ?? null),
     ),
+  };
+}
+
+function documentScope(s: Scope, kind: SalesOutputKind, id: string) {
+  return [s.workspaceId, s.projectId, s.userId, kind, id];
+}
+
+function normalized(input: SalesOutputSendPreviewInput) {
+  return {
+    senderId: input.senderId,
+    recipient: input.recipient,
+    subject: input.subject,
+    text: input.text,
+    sha256: input.sha256,
+    sendAgain: input.sendAgain === true,
+  };
+}
+
+function payloadDigest(input: SalesOutputSendPreviewInput) {
+  return hash(normalized(input));
+}
+
+async function composerCopy(
+  tx: DbTx, s: Scope, kind: SalesOutputKind, document: SalesOutput["document"],
+) {
+  const saved = await readSalesEmailTemplate(
+    tx, s, kind, document.language, document.reference, document.recipient,
+  );
+  const fallback = mailCopy(kind, document.reference, document.language);
+  return {
+    subject: saved?.subject ?? fallback.subject,
+    text: saved?.text ?? fallback.text,
+    templateVersion: saved?.version ?? "system-1",
+  };
+}
+
+function approval(s: Scope, kind: SalesOutputKind, id: string, document: SalesOutput["document"],
+  input: SalesOutputSendPreviewInput, mailbox: Mailbox, templateVersion: string, resendAfter: string | null) {
+  return createHmac("sha256", loadConfig().AUTH_SECRET)
+    .update(canonical([
+      "sales-document-composer.v1", documentScope(s, kind, id), document, payloadDigest(input),
+      mailbox.sender, mailbox.version, templateVersion, resendAfter,
+    ]))
+    .digest("hex");
+}
+
+function priorIntent(tx: DbTx, s: Scope, kind: SalesOutputKind, id: string,
+  recipient: string, sha256: string) {
+  return tx.entity.findFirst({
+    where: whereIntent(s, ["documentKind", kind], ["documentId", id],
+      ["recipientKey", recipient.toLowerCase()], ["sha256", sha256]),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+}
+
+async function resendAnchor(tx: DbTx, s: Scope, prior: Intent & { id: string } | null) {
+  const view = prior ? await projection(tx, s, prior) : null;
+  if (!prior || (view?.status !== "sent" && view?.status !== "test"))
+    throw new DomainError("SALES_DISPATCH_RESEND_UNAVAILABLE", 409);
+  return prior.id;
+}
+
+async function mailboxFor(tx: DbTx, s: Scope, senderId?: string): Promise<Mailbox> {
+  const allowed = await salesMailboxes(tx, s);
+  const match = senderId ? allowed.find(({ sender }) => sender.id === senderId) : allowed[0];
+  if (!match) throw new DomainError(senderId && allowed.length ? "EMAIL_SENDER_UNAVAILABLE" : "EMAIL_NOT_CONNECTED", 409);
+  return match;
+}
+
+export async function previewSalesOutputSend(
+  tx: DbTx, s: Scope, kind: SalesOutputKind, id: string, input: SalesOutputSendPreviewInput,
+): Promise<SalesOutputSendPreview> {
+  const { bytes: _bytes, ...document } = await readSalesDocumentOutput(tx, s, kind, id);
+  if (document.sha256 !== input.sha256)
+    throw new DomainError("SALES_OUTPUT_CHANGED", 409);
+  const mailbox = await mailboxFor(tx, s, input.senderId);
+  const anchor = input.sendAgain
+    ? await resendAnchor(tx, s, await priorIntent(tx, s, kind, id, input.recipient, input.sha256))
+    : null;
+  const { templateVersion } = await composerCopy(tx, s, kind, document);
+  return {
+    ...normalized(input),
+    document,
+    sender: mailbox.sender,
+    templateVersion,
+    approvalHash: approval(s, kind, id, document, input, mailbox, templateVersion, anchor),
   };
 }
 
@@ -191,7 +314,9 @@ export async function planSalesOutputSend(
   id: string,
   input: SalesOutputSendInput,
 ): Promise<SalesOutputSend> {
-  const output = await readSalesDocumentOutput(tx, s, kind, id);
+  const { bytes: _bytes, ...output } = await readSalesDocumentOutput(tx, s, kind, id);
+  const modern = "senderId" in input ? input : undefined;
+  const payload = modern ? payloadDigest(modern) : undefined;
   const previous = await intentForKey(tx, s, input.idempotencyKey);
   if (previous) {
     const source = data(previous.original);
@@ -200,7 +325,10 @@ export async function planSalesOutputSend(
       source.documentKind !== kind ||
       source.documentId !== id ||
       requested.recipient !== input.recipient ||
-      requested.sha256 !== input.sha256
+      requested.sha256 !== input.sha256 ||
+      requested.payloadDigest !== payload ||
+      requested.approvalHash !== modern?.approvalHash ||
+      (modern && requested.actorId !== s.userId)
     ) {
       throw new DomainError("SALES_DISPATCH_REQUEST_CONFLICT", 409);
     }
@@ -208,53 +336,69 @@ export async function planSalesOutputSend(
   }
   if (output.sha256 !== input.sha256)
     throw new DomainError("SALES_OUTPUT_CHANGED", 409);
-  const recipientKey = input.recipient.toLowerCase();
-  // Writers enter through the serialized project transaction. A second key
-  // cannot bypass an active, accepted or ambiguous attempt for this revision.
-  const prior = await tx.entity.findFirst({
-    where: whereIntent(
-      s,
-      ["documentKind", kind],
-      ["documentId", id],
-      ["recipientKey", recipientKey],
-    ),
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
-  if (prior) {
+
+  // The project's writer lock serializes lookup of the latest attempt and enqueue.
+  const prior = await priorIntent(tx, s, kind, id, input.recipient, input.sha256);
+  let reviewed: { mailbox: Mailbox; templateVersion: string } | undefined;
+  if (modern) {
+    const mailbox = await mailboxFor(tx, s, modern.senderId);
+    const { templateVersion } = await composerCopy(tx, s, kind, output);
+    const anchor = modern.sendAgain ? await resendAnchor(tx, s, prior) : null;
+    const expected = approval(s, kind, id, output, modern, mailbox, templateVersion, anchor);
+    if (!constantEqual(expected, modern.approvalHash))
+      throw new DomainError("SALES_DISPATCH_REVIEW_CHANGED", 409);
+    if (modern.sendAgain && await tx.entity.findFirst({
+      where: whereIntent(s, ["documentKind", kind], ["documentId", id], ["approvalHash", expected]),
+      select: { id: true },
+    }))
+      throw new DomainError("SALES_DISPATCH_REVIEW_CHANGED", 409);
+    reviewed = { mailbox, templateVersion };
+  }
+
+  if (prior && !modern?.sendAgain) {
     const old = await projection(tx, s, prior);
     if (old.status !== "failed" || data(prior).reconciledStatus !== "failed") {
-      // Retain every acknowledged key, including a deduplicated request whose
-      // HTTP response might be lost. An alias never appears in document history.
+      if (modern && data(prior).payloadDigest !== payload)
+        throw new DomainError("SALES_DISPATCH_ALREADY_ACTIVE", 409);
+      // A retry under a newly generated key must still resolve to the original.
       await create(tx, s, SALES_DOCUMENT_DISPATCH_KIND, {
         key: input.idempotencyKey,
         aliasOf: prior.id,
         recipient: input.recipient,
         sha256: input.sha256,
+        actorId: s.userId,
+        ...(modern && { payloadDigest: payload, approvalHash: modern.approvalHash }),
       });
       return old;
     }
   }
-  const mailbox = await salesMailbox(tx, s);
-  if (!mailbox) throw new DomainError("EMAIL_NOT_CONNECTED", 409);
+
+  const sender = (reviewed?.mailbox ?? await mailboxFor(tx, s)).sender;
+  const copy = modern
+    ? { subject: modern.subject, text: modern.text }
+    : mailCopy(kind, output.reference, output.language);
   const mail = await queueEmail(
     tx,
     s,
+    { to: [input.recipient], ...copy, moduleId: "sales", connectionId: sender.id },
     {
-      to: [input.recipient],
-      ...mailCopy(kind, output.reference, output.language),
-      moduleId: "sales",
-      connectionId: mailbox.id,
+      sourceAttachment: { kind, id, sha256: output.sha256 },
+      expectedFrom: { address: sender.address, ...(sender.label && { name: sender.label }) },
     },
-    { sourceAttachment: { kind, id, sha256: output.sha256 } },
   );
   const intent = await create(tx, s, SALES_DOCUMENT_DISPATCH_KIND, {
     key: input.idempotencyKey,
     documentKind: kind,
     documentId: id,
     recipient: input.recipient,
-    recipientKey,
+    recipientKey: input.recipient.toLowerCase(),
     sha256: output.sha256,
     resultRef: mail.id,
+    actorId: s.userId,
+    senderAddress: sender.address,
+    filename: output.filename,
+    revision: output.revision,
+    ...(modern && { payloadDigest: payload, approvalHash: modern.approvalHash, templateVersion: reviewed?.templateVersion }),
   });
   await audit(tx, s, "sales.document.dispatch_planned", intent.id, {
     documentKind: kind,

@@ -27,6 +27,7 @@ export const salesDeliveryListItem = z.strictObject({
   reference: z.string(),
   orderId: z.uuid(),
   orderReference: z.string(),
+  customerName: z.string().nullable().optional(),
   deliveredOn: z.iso.date(),
   orderRevision: z.int().positive().optional(),
   kind: z.enum(salesDeliveryKinds),

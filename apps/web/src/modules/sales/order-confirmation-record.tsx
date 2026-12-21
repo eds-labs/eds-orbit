@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Loading } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import {
@@ -25,14 +25,17 @@ import {
   salesOrderConfirmationStandardLayout,
   salesOrderConfirmationStudioView,
 } from "../../../../../packages/studio/src/sales-order-confirmation";
-import { financePath } from "./api";
+import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 import { useFinanceAccess } from "./access";
 import {
   SalesDocumentDispatchStatus,
   SalesDocumentOutputActions,
+  SalesDocumentPdfAction,
   useSalesDocumentOutput,
+  useSalesDocumentPdf,
 } from "./document-output";
 import { DocumentAddressDetails } from "./document-address-fields";
+import { DocumentHeader } from "./document-header";
 import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 
@@ -84,24 +87,22 @@ export function OrderConfirmationRecord({
       </div>
     );
   }
-  return (
-    <ConfirmationLayout document={result.data} pdfHref={`/api${base}/pdf`} />
-  );
+  return <ConfirmationLayout document={result.data} />;
 }
 
 function ConfirmationLayout({
   document,
-  pdfHref,
 }: {
   document: SalesOrderConfirmation;
-  pdfHref: string;
 }) {
   const { locale, project } = useWorkspace();
   const { features, hrefOf } = useShell();
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("confirmation", document.id);
+  const documentPdf = useSalesDocumentPdf(output);
   const pathname = usePathname();
-  const params = useSearchParams().toString();
+  const search = useSearchParams();
+  const params = search.toString();
   const heading = useRef<HTMLHeadingElement>(null);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const view = salesOrderConfirmationStudioView;
@@ -118,11 +119,17 @@ function ConfirmationLayout({
   }, [document.id]);
 
   const { snapshot } = document;
-  const orderHref = `${hrefOf("sales-record")}?${new URLSearchParams({
+  const orderParams = new URLSearchParams({
     kind: "order",
     id: snapshot.orderId,
     studioSection: "documents",
-  })}`;
+  });
+  const visit = search.get(salesOrdersVisit);
+  if (search.get(salesOrdersResume) === "1") {
+    orderParams.set(salesOrdersResume, "1");
+    if (visit) orderParams.set(salesOrdersVisit, visit);
+  }
+  const orderHref = `${hrefOf("sales-record")}?${orderParams}`;
   const values = {
     [salesOrderConfirmationFields.number]: snapshot.number,
     [salesOrderConfirmationFields.orderReference]: (
@@ -161,35 +168,68 @@ function ConfirmationLayout({
             {L("Zurück zum Auftrag", "Back to order")}
           </AppLink>
         </Button>
-        <Button asChild size="sm" className="min-h-11 sm:min-h-9">
-          <a href={pdfHref}>{L("Bestätigung als PDF", "Confirmation PDF")}</a>
-        </Button>
-        <SalesDocumentOutputActions
-          key={document.id}
-          output={output}
-          write={write}
-        />
       </PageHead>
       <div className="work-stack min-w-0">
-        <h2
-          tabIndex={-1}
-          ref={heading}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
-        >
-          {snapshot.number}
-        </h2>
-        <div className="flex flex-wrap gap-2">
-          <ErpStudioLayoutTools
-            projectId={project.id}
-            locale={locale}
-            viewKey={view.key}
-            returnTo={params ? `${pathname}?${params}` : pathname}
-            active={studio.active}
-          />
-          {studio.active && (
-            <StudioProfilePicker projectId={project.id} locale={locale} />
-          )}
-        </div>
+        <DocumentHeader
+          kind="confirmation"
+          quick={false}
+          headingRef={heading}
+          reference={snapshot.number}
+          customer={snapshot.recipient.name}
+          badges={
+            <>
+              <Badge tone="success">{L("Ausgestellt", "Issued")}</Badge>
+              <Badge>
+                {L("Auftragsrevision", "Order revision")}{" "}
+                {snapshot.orderRevision}
+              </Badge>
+            </>
+          }
+          facts={[
+            {
+              label: L("Auftrag", "Order"),
+              value: values[salesOrderConfirmationFields.orderReference],
+            },
+            {
+              label: L("Ausgestellt", "Issued on"),
+              value: values[salesOrderConfirmationFields.issuedAt],
+            },
+            {
+              label: L("Gesamt (brutto)", "Gross total"),
+              value: `${snapshot.totals.gross} ${snapshot.currency}`,
+            },
+          ]}
+          primaryPurpose="output"
+          primary={<SalesDocumentPdfAction pdf={documentPdf} />}
+          groups={[
+            {
+              id: "output",
+              content: (
+                <SalesDocumentOutputActions
+                  key={document.id}
+                  output={output}
+                  pdf={documentPdf}
+                  viewInMenu={false}
+                  write={write}
+                />
+              ),
+            },
+          ]}
+          studio={
+            <>
+              <ErpStudioLayoutTools
+                projectId={project.id}
+                locale={locale}
+                viewKey={view.key}
+                returnTo={params ? `${pathname}?${params}` : pathname}
+                active={studio.active}
+              />
+              {studio.active && (
+                <StudioProfilePicker projectId={project.id} locale={locale} />
+              )}
+            </>
+          }
+        />
         {studio.loading ? (
           <Loading
             label={L("Bestätigung wird geladen …", "Loading confirmation…")}

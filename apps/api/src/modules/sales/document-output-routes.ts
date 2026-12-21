@@ -1,15 +1,20 @@
 import { z } from "zod";
 import {
   salesOutputParams,
+  salesOutputPdfQuery,
   salesOutputReconcileParams,
   salesOutputSendInput,
   salesOutputSendView,
+  salesOutputSendPreviewInput,
+  salesOutputSendPreviewView,
   salesOutputView,
 } from "../../../../../packages/schemas/src/sales-document-output.ts";
 import { contentDisposition } from "../../platform/files/routes.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
+import { DomainError } from "../../shared.ts";
 import {
   planSalesOutputSend,
+  previewSalesOutputSend,
   readSalesOutput,
   reconcileSalesOutputSend,
 } from "./document-dispatch.ts";
@@ -55,36 +60,66 @@ export const documentOutputRoutes: RoutesContribution = ({ app, auth }) => {
       config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
       schema: {
         params,
+        querystring: schema(salesOutputPdfQuery, "input"),
         produces: ["application/pdf"],
         response: { 200: { type: "string", format: "binary" } },
       },
       validatorCompiler: () => (value) => ({ value }),
     },
     async (req, reply) => {
-      const file = (await inModule(
+      reply.header("Cache-Control", "private, no-store");
+      const file = await inModule(
         auth,
         req,
         READ,
         async (tx, s) => {
           const { kind, id } = salesOutputParams.parse(req.params);
+          const { sha256, disposition } = salesOutputPdfQuery.parse(req.query);
           const output = await readSalesDocumentOutput(tx, s, kind, id);
+          if (sha256 !== undefined && output.sha256 !== sha256)
+            throw new DomainError("SALES_DOCUMENT_OUTPUT_CHANGED", 409);
           return {
+            disposition: disposition ?? "inline",
             filename: output.filename,
             sha256: output.sha256,
             base64: output.bytes.toString("base64"),
           };
         },
         { readOnly: true },
-      )) as { filename: string; sha256: string; base64: string };
+      ) as {
+        disposition: "inline" | "attachment";
+        filename: string;
+        sha256: string;
+        base64: string;
+      };
       return reply
-        .header("Cache-Control", "private, no-store")
+        .header("X-Content-Type-Options", "nosniff")
         .header("ETag", `"${file.sha256}"`)
         .header(
           "Content-Disposition",
-          contentDisposition("inline", file.filename),
+          contentDisposition(file.disposition, file.filename),
         )
         .type("application/pdf")
         .send(Buffer.from(file.base64, "base64"));
+    },
+  );
+  app.post(
+    base + "/sends/preview",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: {
+        params,
+        body: schema(salesOutputSendPreviewInput, "input"),
+        response: { 200: schema(salesOutputSendPreviewView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, WRITE, (tx, s) => {
+        const { kind, id } = salesOutputParams.parse(req.params);
+        return previewSalesOutputSend(tx, s, kind, id, salesOutputSendPreviewInput.parse(req.body));
+      }, { readOnly: true });
     },
   );
   app.post(

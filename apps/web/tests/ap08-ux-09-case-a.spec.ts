@@ -178,6 +178,8 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         offerId: offer.id,
       });
       expect(await readOffer()).toMatchObject({ orderId: order.id });
+      await expect(page).toHaveURL(new RegExp(`kind=order.*id=${order.id}`));
+      await page.goto(`${sales}/record?kind=offer&id=${offer.id}`);
       const openOrder = fullOffer.getByRole("link", {
         name: "Open order",
         exact: true,

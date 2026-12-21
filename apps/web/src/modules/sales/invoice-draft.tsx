@@ -55,7 +55,7 @@ import {
 import { useFinanceAccess } from "./access";
 import { invoiceHeaderAmount } from "./billing-header";
 import { DocumentHeader } from "./document-header";
-import { financePath, salesOrdersResume } from "./api";
+import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 import { resumeDeliveries } from "./delivery-record";
 import { FollowupMetrics } from "./followup-review";
 import {
@@ -96,6 +96,7 @@ type DraftProps = {
   allowed: boolean;
   returnTo?: string;
   returnToDeliveryList?: boolean;
+  returnToDeliveryId?: string;
   returnToOrderId?: string;
   beforeOpenFull?: () => void;
   onSaved?: () => void;
@@ -297,6 +298,7 @@ function InvoiceDraftEditor({
   base,
   returnTo,
   returnToDeliveryList,
+  returnToDeliveryId,
   returnToOrderId,
   beforeOpenFull,
   onSaved,
@@ -364,15 +366,19 @@ function InvoiceDraftEditor({
   const recordHref = hrefOf("sales-record");
   const listHref = `${hrefOf("sales-invoices")}?resumeInvoices=1`;
   const fallbackHref =
-    (returnToOrderId || returnToDeliveryList) && returnTo ? returnTo : listHref;
+    (returnToOrderId || returnToDeliveryId || returnToDeliveryList) && returnTo ? returnTo : listHref;
   const origin = new URLSearchParams(
     returnToOrderId
       ? {
           order: returnToOrderId,
           ...(immediateSaleId && { directSale: "1" }),
           ...(params.has(salesOrdersResume) && { [salesOrdersResume]: "1" }),
+          ...(params.get(salesOrdersVisit) && { [salesOrdersVisit]: params.get(salesOrdersVisit)! }),
+          ...(params.get("orderBilling") === "1" && { orderBilling: "1" }),
         }
-      : { [returnToDeliveryList ? resumeDeliveries : resumeInvoices]: "1" },
+      : returnToDeliveryId
+        ? { fromDelivery: returnToDeliveryId, [resumeDeliveries]: "1" }
+        : { [returnToDeliveryList ? resumeDeliveries : resumeInvoices]: "1" },
   );
   const issuedHrefOf = (id: string) =>
     invoiceRecordHref(recordHref, id) + "&" + origin;
@@ -678,7 +684,7 @@ function InvoiceDraftEditor({
     const href = draftHref(
       recordHref,
       draft.id,
-      returnToOrderId || returnToDeliveryList || params.has(resumeInvoices)
+      returnToOrderId || returnToDeliveryId || returnToDeliveryList || params.has(resumeInvoices)
         ? origin
         : undefined,
     );
@@ -1017,7 +1023,9 @@ function InvoiceDraftEditor({
             <AppLink href={returnTo ?? listHref}>
               {returnToOrderId
                 ? L("Zurück zum Auftrag", "Back to order")
-                : returnToDeliveryList
+                : returnToDeliveryId
+                  ? L("Zurück zum Lieferschein", "Back to delivery note")
+                  : returnToDeliveryList
                   ? L("Zurück zu Lieferscheinen", "Back to delivery notes")
                   : saved || serviceProofId
                     ? L("Zurück zu Rechnungen", "Back to invoices")

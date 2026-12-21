@@ -4,6 +4,7 @@ import { useModuleAccess } from "@/platform/ui/module-access";
 import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
 import { orderHeaderPlan, orderProgress, orderBlockers } from "./order-header";
+import { OrderInvoiceSources } from "./order-invoice-sources";
 import { OrderNet, OrderIndicator } from "./order-indicators";
 import { OrderDispatchNote, OrderRecordSummary } from "./order-record-summary";
 import styles from "./order-record-summary.module.css";
@@ -28,7 +29,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   logisticsReturnHref,
@@ -88,7 +89,7 @@ import {
 } from "../../../../../packages/studio/src/sales-order-record";
 import { formattedSalesDocumentAddress } from "../../../../../packages/schemas/src/sales-document-addresses";
 import { useFinanceAccess } from "./access";
-import { financePath, orderDraftHref, salesOrdersResume } from "./api";
+import { financePath, orderDraftHref, salesOrdersResume, salesOrdersVisit } from "./api";
 import { DeliveryDetailsReadout, deliveryFields } from "./delivery-details";
 import { DocumentAddressDetails } from "./document-address-fields";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
@@ -116,7 +117,8 @@ import {
   OrderDocumentFlowProvider,
 } from "./order-document-flow";
 import { ImmediateSaleAction } from "./immediate-sale-action";
-import { OrderConfirmationHistory } from "./order-confirmation-history";
+import { OrderConfirmationHistory, orderConfirmationHref } from "./order-confirmation-history";
+import { offerRecordHref } from "./offer-links";
 import { OrderRevisionActions } from "./order-revision-actions";
 import {
   orderPaymentMethodLabel,
@@ -247,6 +249,7 @@ type OrderRecordProps = {
   returnTo?: string;
   onUpdated?: () => void;
   onEditQuick?: () => void;
+  beforeOpenConfirmation?: () => string;
   openFull?: ReactNode;
   renderDraft?: (record: SalesRecord) => ReactNode;
   showRead?: boolean;
@@ -397,6 +400,7 @@ function OrderLayout({
   financeRead,
   onUpdated,
   onEditQuick,
+  beforeOpenConfirmation,
   openFull,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
@@ -413,10 +417,12 @@ function OrderLayout({
   const { write } = useFinanceAccess();
   const pathname = usePathname();
   const params = useSearchParams();
+  const router = useRouter();
   const search = params.toString();
   const heading = useRef<HTMLHeadingElement>(null);
   const fallbackFulfillment = useRef<HTMLElement>(null);
   const relatedRegion = useRef<HTMLDivElement>(null);
+  const confirmationHistoryRegion = useRef<HTMLDivElement>(null);
   const detail = mode === "detail";
   const requestedLine = detail ? params.get("procurementLine") : null;
   const selectedLine = record.lines.find(
@@ -434,10 +440,10 @@ function OrderLayout({
   const directSale = record.immediateSale === true;
   const noChargeReplacement = record.noChargeReplacement === true;
   const goodsFulfillment = !directSale && record.serviceOnly !== true;
-  const deliveryAvailable = noChargeReplacement
-    ? record.state === "open" &&
-      record.lines.some(({ outstanding }) => hasSalesQuantity(outstanding))
-    : record.orderChangeAvailable === true;
+  const deliveryAvailable =
+    record.state === "open" &&
+    orderProgress(record.lines).pending &&
+    (noChargeReplacement || record.orderChangeAvailable === true);
   const hasServiceProofs =
     releasedOrder && record.lines.some((line) => line.serviceEligible === true);
   const serviceProofs = useOrderServiceProofs(record.id, hasServiceProofs);
@@ -663,8 +669,22 @@ function OrderLayout({
       : release
         ? L("Freigegeben", "Released")
         : L("Nicht freigegeben", "Not released");
+  const confirmationHref = (id: string, navigation = false) => {
+    const visit = navigation ? beforeOpenConfirmation?.() : undefined;
+    const context = visit
+      ? new URLSearchParams({ [salesOrdersResume]: "1", [salesOrdersVisit]: visit })
+      : params;
+    return orderConfirmationHref(hrefOf("sales-record"), id, context);
+  };
   const history = release && !noChargeReplacement && (
-    <OrderConfirmationHistory orderId={record.id} returnTo={recordReturnTo} />
+    <div ref={confirmationHistoryRegion} tabIndex={-1} className="min-w-0">
+      <OrderConfirmationHistory
+        orderId={record.id}
+        returnTo={recordReturnTo}
+        currentRevision={release.revision}
+        confirmationHref={(id) => confirmationHref(id, true)}
+      />
+    </div>
   );
   const navigation = useStudioNavigation({
     layout,
@@ -1003,9 +1023,26 @@ function OrderLayout({
       (inventoryRead && reservation && reservation.status !== "confirmed") ||
       work.read(`order-delivery:${record.id}`, "attempt", undefined),
     );
-  const proof = serviceProofs.data?.proofs.find((proof) =>
-    hasSalesQuantity(proof.availableToInvoice),
+  const billableProofs = (serviceProofs.data?.proofs ?? []).filter(({ availableToInvoice }) =>
+    hasSalesQuantity(availableToInvoice),
   );
+  const proof = billableProofs.length === 1 ? billableProofs[0] : undefined;
+  const [invoiceVisit, setInvoiceVisit] = useState<string>();
+  const rememberOrderForInvoice = () => {
+    const visit = beforeOpenConfirmation?.() ?? params.get(salesOrdersVisit);
+    if (visit) setInvoiceVisit(visit);
+  };
+  const withOrderInvoiceOrigin = (href: string, navigationVisit?: string) => {
+    const [path, query] = href.split("?", 2);
+    const origin = new URLSearchParams(query);
+    origin.set("order", record.id);
+    origin.set("orderBilling", "1");
+    if (!detail || params.get(salesOrdersResume) === "1")
+      origin.set(salesOrdersResume, "1");
+    const visit = navigationVisit ?? invoiceVisit ?? params.get(salesOrdersVisit);
+    if (visit) origin.set(salesOrdersVisit, visit);
+    return `${path}?${origin}`;
+  };
   // Keep the dialog in place while the native resource refreshes after a conflict.
   const [recording, setRecording] = useState(false);
   const canRecord =
@@ -1022,9 +1059,7 @@ function OrderLayout({
     !directSale &&
     !noChargeReplacement &&
     delivery &&
-    !pending &&
-    !canRecord &&
-    !proof
+    releasedOrder
       ? `${financePath(project.id)}/sales/deliveries/${delivery.id}/invoice-draft-context`
       : null;
   const context = useResource<SalesInvoiceDraftContext>(contextPath);
@@ -1032,6 +1067,14 @@ function OrderLayout({
     delivery && contextPath && context.path === contextPath && !context.loading
       ? deliveryBillingState(delivery, write, context.data)
       : null;
+  const canBillFromOrder = releasedOrder && write && !directSale && !noChargeReplacement;
+  const selectBillingSources = canBillFromOrder &&
+    (deliveries.length > 1 || billableProofs.length > 1 ||
+      (deliveries.length > 0 && billableProofs.length > 0));
+  const singleDeliveryBillable = !selectBillingSources &&
+    (billing === "open" || billing === "partial");
+  const showInvoiceSources = releasedOrder && !directSale && !noChargeReplacement &&
+    (deliveries.length > 0 || (serviceProofs.data?.proofs.length ?? 0) > 0);
   const dirty = useSyncExternalStore(
     work.subscribe,
     () =>
@@ -1048,7 +1091,8 @@ function OrderLayout({
     write,
     canReserve: hasReservations,
     canRecord,
-    canBillService: Boolean(proof),
+    canBillService: Boolean(proof && !selectBillingSources),
+    selectBillingSources,
     singleInvoice: Boolean(invoice),
     reviewDocuments:
       hasHistoryPlacement && (deliveries.length > 1 || invoices.length > 1),
@@ -1106,6 +1150,7 @@ function OrderLayout({
       <OrderConfirmationActions
         key={record.id}
         record={record}
+        confirmationHref={confirmationHref}
         canWrite={write}
         onChange={onUpdated ?? (() => undefined)}
       />
@@ -1212,6 +1257,16 @@ function OrderLayout({
         orderId={record.id}
         eligible={deliveryAvailable}
         canWrite={write}
+        rememberOrder={beforeOpenConfirmation}
+        blockedReason={
+          plan.blocker === "advance" ||
+          plan.blocker === "held" ||
+          plan.blocker === "unavailable"
+            ? orderBlockers[plan.blocker][locale === "de" ? 0 : 1]
+            : record.state === "draft"
+              ? L("Gib den Auftrag vor der Lieferung frei.", "Release the order before preparing delivery.")
+              : undefined
+        }
         preparedDraft={
           deliveryAvailable &&
           inventoryRead &&
@@ -1232,24 +1287,49 @@ function OrderLayout({
       />
     ),
 
-    createInvoice: delivery && (
+    createInvoice: selectBillingSources ? (
+      <OrderInvoiceSources
+        base={financePath(project.id)}
+        recordHref={hrefOf("sales-record")}
+        orderId={record.id}
+        deliveries={deliveries}
+        proofs={billableProofs}
+        withOrderOrigin={withOrderInvoiceOrigin}
+        rememberOrder={rememberOrderForInvoice}
+      />
+    ) : delivery && singleDeliveryBillable && (
       <Button asChild size="sm">
         <AppLink
-          href={newInvoiceDraftHref(hrefOf("sales-record"), delivery.id)}
+          href={withOrderInvoiceOrigin(newInvoiceDraftHref(hrefOf("sales-record"), delivery.id))}
+          onNavigate={(event) => {
+            if (!beforeOpenConfirmation) return;
+            event.preventDefault();
+            router.push(withOrderInvoiceOrigin(
+              newInvoiceDraftHref(hrefOf("sales-record"), delivery.id),
+              beforeOpenConfirmation(),
+            ));
+          }}
         >
           {L("Rechnungsentwurf erstellen", "Create invoice draft")}
         </AppLink>
       </Button>
     ),
-    serviceInvoice: proof && (
+    serviceInvoice: canBillFromOrder && proof && !selectBillingSources && (
       <Button asChild size="sm">
         <AppLink
-          href={newServiceInvoiceDraftHref(
+          href={withOrderInvoiceOrigin(newServiceInvoiceDraftHref(
             hrefOf("sales-record"),
             proof.id,
             proof.orderId,
-            !detail || params.get(salesOrdersResume) === "1",
-          )}
+          ))}
+          onNavigate={(event) => {
+            if (!beforeOpenConfirmation) return;
+            event.preventDefault();
+            router.push(withOrderInvoiceOrigin(
+              newServiceInvoiceDraftHref(hrefOf("sales-record"), proof.id, proof.orderId),
+              beforeOpenConfirmation(),
+            ));
+          }}
         >
           {L("Leistung abrechnen", "Invoice service")}
         </AppLink>
@@ -1452,6 +1532,24 @@ function OrderLayout({
         }
         facts={facts}
         primary={quickPrimary && actions[quickPrimary]}
+        primaryPurpose={
+          quickPrimary === "confirmation" && release
+            ? "output"
+            : quickPrimary &&
+                [
+                  "delivery",
+                  "advance",
+                  "direct",
+                  "service",
+                  "serviceInvoice",
+                  "createInvoice",
+                  "invoice",
+                  "deliveryLink",
+                  "documents",
+                ].includes(quickPrimary)
+              ? "followup"
+              : undefined
+        }
         openRecord={
           <>
             {onEditQuick && secondary("edit")}
@@ -1470,6 +1568,7 @@ function OrderLayout({
                 {!onEditQuick && secondary("edit")}
                 {!detail && actions.revision}
                 {actions.process}
+                {record.state === "draft" && secondary("confirmation")}
               </>
             ),
           },
@@ -1477,16 +1576,81 @@ function OrderLayout({
             id: "followup",
             content: (
               <>
+                {record.source?.kind === "offer" && (
+                  <Button asChild size="sm" variant="outline">
+                    <AppLink
+                      href={offerRecordHref(hrefOf("sales-record"), {
+                        id: record.source.id,
+                        mode: "open",
+                        resume: true,
+                      })}
+                    >
+                      {L("Quellangebot öffnen", "Open source offer")} · {record.source.reference}
+                    </AppLink>
+                  </Button>
+                )}
                 {secondary("direct")}
                 {secondary("delivery")}
                 {actions.followup}
                 {secondary("service")}
+                {secondary("createInvoice")}
+                {secondary("serviceInvoice")}
+                {showInvoiceSources && !selectBillingSources && (
+                  <OrderInvoiceSources
+                    base={financePath(project.id)}
+                    recordHref={hrefOf("sales-record")}
+                    orderId={record.id}
+                    deliveries={deliveries}
+                    proofs={canBillFromOrder ? billableProofs : []}
+                    withOrderOrigin={withOrderInvoiceOrigin}
+                    rememberOrder={rememberOrderForInvoice}
+                    reviewOnly={!canBillFromOrder}
+                    label={L("Rechnungsquellen prüfen", "Review invoice sources")}
+                  />
+                )}
+                {write && !directSale && !noChargeReplacement && !showInvoiceSources && (
+                  <p className="text-sm text-muted-foreground">
+                    {!releasedOrder
+                      ? L("Zur Abrechnung zuerst den Auftrag freigeben.", "Release the order before invoicing.")
+                      : goodsFulfillment
+                        ? L("Zur Abrechnung zuerst einen Lieferschein buchen oder einen Leistungsnachweis erfassen.", "Book a delivery note or record a service proof before invoicing.")
+                        : L("Zur Abrechnung zuerst einen Leistungsnachweis erfassen.", "Record a service proof before invoicing.")}
+                  </p>
+                )}
+                {(deliveries.length > 1 || invoices.length > 1) && hasHistoryPlacement && secondary("documents")}
                 {actions.milestone}
                 {secondary("advance")}
+                {secondary("deliveryLink")}
+                {secondary("invoice")}
               </>
             ),
           },
-          { id: "output", content: secondary("confirmation") },
+          {
+            id: "output",
+            content: (
+              <>
+                {record.state !== "draft" && secondary("confirmation")}
+                {history && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      if (hasHistoryPlacement)
+                        navigation.activateComponent(
+                          salesOrderStudioComponentIds.documents,
+                        );
+                      requestAnimationFrame(() =>
+                        confirmationHistoryRegion.current?.focus(),
+                      );
+                    }}
+                  >
+                    {L("Bestätigungen ansehen", "View confirmation history")}
+                  </Button>
+                )}
+              </>
+            ),
+          },
           {
             id: "more",
             content: (

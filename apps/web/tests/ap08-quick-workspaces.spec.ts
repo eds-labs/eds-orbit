@@ -6,6 +6,7 @@ import type {
 } from "../../../packages/studio/src/table";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { body, fixture, mutate } from "./ap08-invoice-helpers";
+import { revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -56,7 +57,7 @@ const documents = [
     label: "Invoice",
     back: "Back to invoices",
     reference: "AP08-SYNTHETIC-INVOICE",
-    primary: "Invoice PDF",
+    primary: "View PDF",
   },
 ] as const;
 
@@ -96,9 +97,11 @@ for (const document of documents) {
     if (document.kind !== "invoice")
       await expect(header).toContainText(customer);
     if ("primary" in document) {
-      await expect(header.getByTestId("sales-document-primary")).toHaveText(
-        document.primary,
-      );
+      const primary = header.getByTestId("sales-document-primary");
+      await expect(primary.getByRole(document.kind === "offer" ? "link" : "button", {
+        name: document.primary,
+        exact: true,
+      })).toBeVisible();
     }
     if ("blocker" in document) {
       await expect(header.getByTestId("sales-document-blocker")).toContainText(
@@ -169,9 +172,12 @@ for (const document of documents) {
     await expect(row).toBeVisible();
     await expect
       .poll(() =>
-        page.evaluate(() => window.document.documentElement.scrollWidth),
+        page.evaluate(() => {
+          const root = window.document.documentElement;
+          return root.scrollWidth - root.clientWidth;
+        }),
       )
-      .toBe(width);
+      .toBeLessThanOrEqual(1);
 
     await pane
       .getByRole("link", {
@@ -293,11 +299,11 @@ test("guards dirty order row switches and persists only explicit saves", async (
 
   const table = page.getByTestId("sales-orders-table");
   const firstRow = table.getByRole("button", {
-    name: first.reference,
+    name: first.draftReference ?? first.reference,
     exact: true,
   });
   const secondRow = table.getByRole("button", {
-    name: second.reference,
+    name: second.draftReference ?? second.reference,
     exact: true,
   });
   const pane = page.getByRole("region", {
@@ -319,6 +325,8 @@ test("guards dirty order row switches and persists only explicit saves", async (
   await expect(firstRow).toHaveAttribute("aria-current", "true");
   await expect(edit).toBeVisible();
   await edit.click();
+  await editor.getByRole("tab", { name: "Overview", exact: true }).click();
+  await revealDraftBillingAddress(editor);
   await expect(street).toHaveValue("Original first");
   await street.fill("Saved from the switch guard");
   if (studio) {
@@ -370,6 +378,8 @@ test("guards dirty order row switches and persists only explicit saves", async (
   });
 
   await edit.click();
+  await editor.getByRole("tab", { name: "Overview", exact: true }).click();
+  await revealDraftBillingAddress(editor);
   await expect(street).toHaveValue("Original second");
   await street.fill("Discarded from the switch guard");
   await firstRow.press("Enter");

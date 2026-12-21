@@ -189,6 +189,10 @@ test("sells, picks, delivers and partially cancels a whole trade set", async ({
   await quote
     .getByRole("button", { name: "Create order", exact: true })
     .click();
+  await page
+    .getByRole("dialog", { name: "Create order", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
 
   const order = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: bundleName, exact: true }),

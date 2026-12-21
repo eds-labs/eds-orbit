@@ -194,6 +194,76 @@
       "completed_at": "2026-12-18T13:18:17+01:00",
       "delivery": "local",
       "blocker": null
+    },
+    {
+      "id": "AP08-UX.20",
+      "status": "DONE",
+      "start_head": "d9d2e7eff7aca5ed8afd1c5b4c3f8bbed7aec080",
+      "implementation_commit": "47baf71239b33915bf59861b2f9e930ba14ddb03",
+      "evidence_file": "evidence/AP08-UX.20.md",
+      "completed_at": "2026-12-21T08:02:40+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.21",
+      "status": "DONE",
+      "start_head": "97d1ae46999501d50528bbd60799bba3e72b1d53",
+      "implementation_commit": "6a91a55763519fee63c2a0a33e01fc6c74b2677b",
+      "evidence_file": "evidence/AP08-UX.21.md",
+      "completed_at": "2026-12-21T09:25:07+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.22",
+      "status": "DONE",
+      "start_head": "8feccf16bad4153ad2092958a91bba3e96b226a2",
+      "implementation_commit": "f9637ed9e9adaa23baabf0b892cdfa629be59650",
+      "evidence_file": "evidence/AP08-UX.22.md",
+      "completed_at": "2026-12-21T11:44:14+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.23",
+      "status": "DONE",
+      "start_head": "38b8f49da9a2ef9c5caa9127a250b46315aef53a",
+      "implementation_commit": "99d15a0526868715dfa6313b86fd871ee1370f79",
+      "evidence_file": "evidence/AP08-UX.23.md",
+      "completed_at": "2026-12-21T12:20:08+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.24",
+      "status": "DONE",
+      "start_head": "8379c5a11089f5ba9735cd272f1df49034c2087f",
+      "implementation_commit": "0dda9f10673539812c86d604d7ed5f51bf529151",
+      "evidence_file": "evidence/AP08-UX.24.md",
+      "completed_at": "2026-12-21T12:47:08+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.25",
+      "status": "DONE",
+      "start_head": "ff8e571ce480c1920a78e24023aae379e67d6663",
+      "implementation_commit": "27e124ff1fc24a648607e8d5fa1004efa7c5e9a1",
+      "evidence_file": "evidence/AP08-UX.25.md",
+      "completed_at": "2026-12-21T13:22:28+01:00",
+      "delivery": "local",
+      "blocker": null
+    },
+    {
+      "id": "AP08-UX.26",
+      "status": "DONE",
+      "start_head": "0d2fef55792170eb2ceff0e13e644108c46937cd",
+      "implementation_commit": "af094a97574b647a78fcec8af7b454c27301f281",
+      "evidence_file": "evidence/AP08-UX.26.md",
+      "completed_at": "2026-12-21T13:46:51+01:00",
+      "delivery": "local",
+      "blocker": null
     }
   ]
 }
