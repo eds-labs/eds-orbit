@@ -8,8 +8,9 @@
 | Risk / environment | Low change risk. Local loopback Next.js/Fastify, isolated migrated PostgreSQL and Redis namespace. |
 | Profile / workflow | Full-stack SaaS for module and tenant boundaries, web frontend and backend API as supporting profiles. Existing stack. Feature intake and documentation workflow. |
 | Contracts | [Supplied package](../AP08-UX.20-26.md) and [ownership, matrix and action descriptor](../AP08-UX.20-contract.md) |
-| Implementation revision | See the implementation commit recorded in [STATUS.json](../STATUS.json). |
-| Next task | AP08-UX.21, after the current checkpoint is accepted. |
+| Baseline implementation | `f464be71e92223f7b9f2002187accf48b6467a0d` |
+| Regression fixture correction | `47baf71239b33915bf59861b2f9e930ba14ddb03` |
+| Next task | AP08-UX.21 (TODO). |
 
 Reviewed the project profile, risk and local environment rules, ERP catalog, status/traceability, predecessor evidence, design system, Orbit Studio, module/tenant activation and Email/MCP contracts. Source review tracks the freshest AP04 merge. The checked-in release tag is the only deployment evidence used here. Production data and provider state were outside this run.
 
@@ -70,8 +71,17 @@ The commands below are run from the worktree root on Node 24.18.0. Test environm
 
 The initial broad Vitest invocation did not have usable test configuration. The rerun loaded the test-only runtime configuration at process startup and worktree URLs before imports with `CI=true`. The test-only captures and both commits preserve the runtime product and schema. OpenAPI generation, schema changes, MCP changes, Studio publications and public help changes are unnecessary for this baseline snapshot. The Playwright acceptance temporarily publishes synthetic layouts in the local fixture only and restores their content.
 
-## Blocking baseline regression
+## Initial regression and local resolution
 
-The existing EOP 36 Sales operations tests are red on the reviewed main runtime sources. The service-only Finance handoff and canonical billing/shipping selection cases fail with `SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED`. The Sales defaults and document overrides case fails with `SALES_CROSS_BORDER_DESTINATION_UNVERIFIED`. These errors come from the authoritative existing cross-border and destination checks during `issueDelivery` in `service.ts:2256`. The fixture expectations require reconciliation with those checks. This intake leaves the tax and delivery policy intact.
+The existing EOP 36 Sales operations tests failed against the original synthetic fixtures. The service-only Finance handoff and canonical billing/shipping selection cases failed with `SALES_TAX_CROSS_BORDER_REVIEW_REQUIRED`. The Sales defaults and document overrides case failed with `SALES_CROSS_BORDER_DESTINATION_UNVERIFIED`. These errors come from the authoritative existing cross-border and destination checks during `issueDelivery` in `service.ts:2256`. The initial positive fixtures expected automated issue for unmatched issuer and recipient jurisdictions.
 
-AP08-UX.20 remains BLOCKED at the regression gate. AP08-UX.21 is the next defined implementation package after this gate is resolved. No production release or migration is associated with this change. Local rollback is a revert of the documentation/test commits. Synthetic DB and logs are isolated and can be retained for diagnosis.
+The fixture correction keeps the service handoff recipient and the French-language buyer in the synthetic US issuer's jurisdiction. The language and localization assertions remain independent of country. The canonical Canadian address test now exercises the expected cross-border refusal with the US issuer before releasing a scoped Canadian test issuer through the existing company profile and release functions. Issuing with that release preserves the existing archived-address assertions.
+
+The complete EOP 36 suite passed on the corrected fixtures. Build, authorization, module, Studio and worker results from the initial check apply to the same runtime sources. The broad initial run is retained above as historical evidence. The test-only recheck reran the affected suite and adjacent tax/issuance and output suites in the same isolated configuration. Chromium repeated the 18-capture local baseline. AP08-UX.20 is DONE locally and AP08-UX.21 is the next open part. No production release or migration is associated with this change. Local rollback is a revert of the documentation/test commits. Synthetic DB and logs are isolated and can be retained for diagnosis.
+
+| Local recheck / log under the runtime recheck directory | Exit / result |
+| --- | --- |
+| `CI=true node --env-file=.runtime/local.env --env-file=.runtime/test.env node_modules/vitest/vitest.mjs run apps/api/tests/sales-operations.integration.test.ts` (`eop36.log`) | 0. 31 passed. |
+| Same local Vitest runner with `run invoice-cross-border cross-border-tax sales-document-output sales-invoice-issuance --fileParallelism --maxWorkers=2` (`adjacent.log`) | 0. 28 passed in four suites. |
+| `pnpm test:e2e ap08-document-output -g 'read-only browser baseline' --output=.runtime/ap08-ux20-recheck/capture --reporter=list` (`browser.log`) | 0. One scenario passed in Chrome against the actual local Web and API. |
+| `pnpm lint` with the increased Node heap, framework, secrets and Git diff checks | 0. The earlier full build and the 78 other regression suites were not repeated for the fixture-only recheck. |

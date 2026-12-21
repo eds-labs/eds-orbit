@@ -213,8 +213,9 @@ the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 ## AP08-UX.20 Sales workflow and output baseline (local)
 
 AP08-UX.20 records the current Sales, Inventory, Finance and Email boundaries,
-the local reference fixture, and the next-step ownership through .26. Three
-existing cross-border Sales regression cases block the checkpoint. See the
+the local reference fixture, and the next-step ownership through .26. The
+Sales regression passed after aligning the synthetic fixtures with the existing
+invoice jurisdiction checks. AP08-UX.21 is next. See the
 [verification record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.20.md).
 
 ## AP08-UX.19 stable Sales order draft references (local)
