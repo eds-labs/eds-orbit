@@ -38,7 +38,7 @@ test.skip(
 
 const opener = (page: Page) =>
   page.getByRole("button", {
-    name: "Document output and dispatch",
+    name: "Send by email",
     exact: true,
   });
 const status = (page: Page) =>
@@ -117,7 +117,7 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   await revealDocumentActions(page);
   await opener(page).click();
   const dialog = page.getByRole("dialog", {
-    name: "Document output and dispatch",
+    name: "Send by email",
   });
   const preview = dialog.getByTestId("sales-document-output-preview");
   await expect(preview).toContainText(first.document.filename);
@@ -140,29 +140,48 @@ test("reviews the exact PDF and checks a lost send response without a duplicate"
   await dialog
     .getByRole("textbox", { name: "Email recipient", exact: true })
     .fill("dispatch@example.invalid");
-  await dialog.getByRole("button", { name: "Review dispatch" }).click();
-  await expect(preview).toContainText("dispatch@example.invalid");
+  await dialog.getByRole("button", { name: "Review email" }).click();
+  await expect(dialog.getByTestId("sales-document-email-review")).toContainText("dispatch@example.invalid");
   let confirmations = 0;
+  let attemptKey: string | undefined;
   await page.route(
     (url) => url.pathname === base + "/sends",
     async (intercepted) => {
       confirmations++;
+      attemptKey = intercepted.request().postDataJSON().idempotencyKey;
       const response = await intercepted.fetch();
       expect(response.status(), await response.text()).toBe(200);
       await intercepted.abort("failed");
     },
   );
-  await dialog.getByTestId("sales-document-send-confirm").click();
-  await dialog
-    .getByRole("button", { name: "Check delivery status", exact: true })
-    .click();
-  await expect(dialog.getByTestId("sales-document-send-planned")).toBeVisible();
+  await dialog.getByRole("button", { name: "Send email now", exact: true }).click();
+  const statusCheck = dialog.getByRole("button", { name: "Check email status", exact: true });
+  await expect(statusCheck).toBeVisible();
+  expect(attemptKey).toBeTruthy();
+  const storageContainsRecipient = await page.evaluate(() =>
+    [sessionStorage, localStorage].some((storage) =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .some((key) => key && storage.getItem(key)?.includes("dispatch@example.invalid")),
+    ),
+  );
+  expect(storageContainsRecipient).toBe(false);
+  await page.reload();
+  await revealDocumentActions(page);
+  await opener(page).click();
+  await expect(statusCheck).toBeVisible();
+  const reconciled = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `${base}/sends/${attemptKey}/reconcile` &&
+      response.request().method() === "POST",
+  );
+  await statusCheck.click();
+  expect((await reconciled).status()).toBe(200);
   expect(confirmations).toBe(1);
   const after = await body<SalesOutput>(await page.request.get(base));
   expect(after.sends).toMatchObject([
     {
+      id: attemptKey,
       recipient: "dispatch@example.invalid",
-      status: "planned",
+      status: expect.stringMatching(/^(planned|test)$/u),
       resultRef: expect.any(String),
       reconciledAt: expect.any(String),
     },
@@ -316,7 +335,7 @@ test("captures the AP08-UX.20 read-only browser baseline for all Sales workspace
     ).toHaveAttribute("href", `${path}/pdf?sha256=${model.document.sha256}`);
     if (kind === "offer")
       await expect(
-        page.getByText("Dispatch is unavailable here.", { exact: true }),
+        page.getByText("Connect an authorized mailbox to send email.", { exact: true }),
       ).toBeVisible();
     await save(`${kind}-output`);
     await page.keyboard.press("Escape");

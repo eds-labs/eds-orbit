@@ -166,6 +166,16 @@ links the scoped contract, regression checks and compatibility evidence.
 The [PR01 acceptance record](erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md)
 links test cases, scope, limitations and the upgrade/rollback result.
 
+## AP08-UX.25 Document email composer (local)
+
+| Requirement | Implementation evidence |
+| --- | --- |
+| SAL-017 | Shared composer and independent email dispatch history use the existing Sales intent, Email request and durable job. Exact PDF, reviewed payload and dispatch receipt remain linked. |
+| SAL-004 and SAL-014 | The composer uses the concrete issued confirmation or other authorized document identity and the same PDF digest as preview and download. |
+| UX-015, UX-022, ARC-003 and ARC-005 | Verified mailboxes, CRM-purpose contact suggestions, project-scoped templates and the existing module, role and worker checks. Studio-protected actions stay native. |
+
+See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.25.md).
+
 ## AP08-UX.24 PDF output and browser printing (local)
 
 | Requirement | Implementation evidence |

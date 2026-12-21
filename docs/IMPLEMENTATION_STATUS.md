@@ -210,6 +210,15 @@ Local verification on 2026-12-19 covered 265 Inventory and Studio tests,
 70 API integration tests and 12 Chromium scenarios, including profiles and
 the expanded catalog. Lint, typecheck, build and ERP catalog validation passed.
 
+## AP08-UX.25 Document email composer (local)
+
+Offers, issued confirmations, deliveries and invoices share a dedicated email
+composer and scoped dispatch history. The review binds the verified sender,
+explicit recipient, full plain-text message, template version and PDF digest.
+An unresolved response can be reconciled after reload against the same request.
+Sales owners can save per-kind, per-language defaults using existing project
+module settings. See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.25.md).
+
 ## AP08-UX.24 PDF output and browser printing (local)
 
 Offers, issued order confirmations, delivery documents and issued invoices use

@@ -1,6 +1,6 @@
 /** Synthetic AP08 Sales Orders browser fixture. Uses this worktree's local Postgres only. */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import {
   loadWorktreeTestEnv,
   testUrlKeys,
@@ -9,10 +9,11 @@ import {
 
 const operation = process.argv[2];
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
+const composer = process.env.E2E_AP08_COMPOSER === "1";
 if (operation !== "seed" && operation !== "serve" && operation !== "worker")
   throw new Error("Use seed, serve or worker");
-if (operation === "worker" && !deliveryFollowup)
-  throw new Error("The worker requires the synthetic delivery follow-up fixture");
+if (operation === "worker" && !deliveryFollowup && !composer)
+  throw new Error("The worker requires a synthetic delivery or composer fixture");
 if (loadWorktreeTestEnv() !== worktreeTestDatabase(process.cwd()))
   throw new Error("Prepare this worktree's isolated test database first");
 for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
@@ -32,6 +33,7 @@ const invoiceIssuance =
   xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
+if (composer && !output) throw new Error("The composer worker requires the synthetic Email module");
 const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
 const optionalModules = [
   ...(milestone ? ["work"] : []),
@@ -300,6 +302,21 @@ if (operation === "seed") {
         await tx.salesCustomerNumber.create({
           data: { ...positionTenant, lastNumber: customer.number },
         });
+        if (composer)
+          await tx.businessPartnerContact.createMany({
+            data: [
+              { kind: "purchasing", email: "purchasing@example.invalid", preferred: false },
+              { kind: "accounting", email: "accounting@example.invalid", preferred: false },
+              { kind: "general", email: "delivery@example.invalid", preferred: true },
+            ].map((contact) => ({
+              ...positionTenant,
+              ...contact,
+              id: randomUUID(),
+              partnerId: partner.id,
+              audience: "crm",
+              preferredChannel: "email",
+            })),
+          });
         if (xrechnung) {
           await tx.businessPartnerAddress.create({
             data: {
@@ -445,13 +462,17 @@ if (operation === "seed") {
       // Preview and approval exercise the actual Sales and queue APIs. The
       // fixture never starts an external sender or connects to a mailbox.
       const { create } = await import("../apps/api/src/platform/shared.ts");
-      await scoped(workspace.id, positionProject.id, (tx) =>
-        create(tx, { ...positionTenant, userId: user.id, role: "owner" }, "connectors", {
-          provider: "email",
-          status: "read_verified",
-          fromAddress: "sales@example.invalid",
-        }),
-      );
+      await scoped(workspace.id, positionProject.id, async (tx) => {
+        for (const address of composer
+          ? ["sales@example.invalid", "documents@example.invalid"]
+          : ["sales@example.invalid"])
+          await create(tx, { ...positionTenant, userId: user.id, role: "owner" }, "connectors", {
+            provider: "email",
+            status: "read_verified",
+            ...(address === "documents@example.invalid" && { fromName: "Synthetic document sender" }),
+            fromAddress: address,
+          });
+      });
     }
     await authDb.organizationModule.createMany({
       data: ["sales", "finance", "inventory", "crm", ...optionalModules].map((moduleId) => ({
@@ -821,13 +842,13 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
-  if (deliveryFollowup) {
+  if (deliveryFollowup || composer) {
     const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
       workspaceId: string;
     };
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(workspaceId))
-      throw new Error("Missing synthetic follow-up workspace");
-    const namespace = `ap08-followup-${workspaceId.slice(0, 8)}`;
+      throw new Error("Missing synthetic isolated worker workspace");
+    const namespace = `ap08-${composer ? "composer" : "followup"}-${workspaceId.slice(0, 8)}`;
     Object.assign(process.env, {
       QUEUE_NAMESPACE: namespace,
       PUBLISHER_INSTANCE_ID: namespace,
@@ -898,6 +919,33 @@ if (operation === "seed") {
     setShippingCarrierForTests(carrier);
   }
   if (operation === "worker") {
+    if (composer) {
+      const { setMailFactoriesForTests } = await import("../apps/api/src/platform/email/transport.ts");
+      const refuseNetwork = () => { throw new Error("Network email is disabled for this fixture"); };
+      setMailFactoriesForTests({
+        transport: refuseNetwork,
+        mailbox: refuseNetwork,
+        checkHost: async () => refuseNetwork(),
+        testDelivery: async ({ from, to, subject, text, messageId, attachment }) => {
+          if (![from.address, ...to].every((address) => address.endsWith("@example.invalid")))
+            throw new Error("Only synthetic example.invalid addresses may be captured");
+          appendFileSync(`${directory}/email-capture.jsonl`, JSON.stringify({
+            from,
+            to,
+            subject,
+            text,
+            messageId,
+            ...(attachment && {
+              attachment: {
+                filename: attachment.filename,
+                sha256: createHash("sha256").update(attachment.content).digest("hex"),
+                contentType: attachment.contentType,
+              },
+            }),
+          }) + "\n", { mode: 0o600 });
+        },
+      });
+    }
     await import("../apps/worker/src/main.ts");
   } else {
     const { buildServer } = await import("../apps/api/src/server.ts");

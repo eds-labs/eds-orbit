@@ -25,6 +25,7 @@ import { customerMasterRoutes } from "./customer-master-routes.ts";
 import { salesCustomerPartnerExtension } from "./customer-master.ts";
 import { crossBorderEvidenceRoutes } from "./cross-border-evidence-routes.ts";
 import { documentOutputRoutes } from "./document-output-routes.ts";
+import { documentEmailTemplateRoutes } from "./document-email-templates.ts";
 import { xrechnungRoutes } from "./xrechnung-routes.ts";
 import { recurringOrderRoutes } from "./recurring-order-routes.ts";
 import { salesMilestoneBillingRoutes } from "./milestone-billing-routes.ts";
@@ -80,6 +81,7 @@ export const salesContributions: ModuleContributions = {
   routes: (context) => {
     routes(context);
     documentOutputRoutes(context);
+    documentEmailTemplateRoutes(context);
     crossBorderEvidenceRoutes(context);
     xrechnungRoutes(context);
     recurringOrderRoutes(context);

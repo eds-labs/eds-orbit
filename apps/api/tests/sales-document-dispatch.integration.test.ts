@@ -4,6 +4,7 @@ import { z } from "zod";
 import { authDb } from "../../../packages/db/src/index.ts";
 import {
   salesOutputSendView,
+  salesOutputSendPreviewView,
   salesOutputView,
 } from "../../../packages/schemas/src/sales-document-output.ts";
 import { createOffer } from "../src/modules/sales/service.ts";
@@ -104,6 +105,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_ADMINISTRATION: "true",
         ORBIT_FINANCE: "true",
         ORBIT_SALES: "true",
+        ORBIT_CRM: "true",
         ORBIT_ENTITLEMENT_MODE: "internal",
         EXECUTION_MODE: "test",
         ENABLE_EXTERNAL_WRITES: "false",
@@ -346,6 +348,190 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).toHaveLength(1);
       } finally {
         transportError = undefined;
+      }
+    });
+
+    it("executes only the exact reviewed sender, recipient, message and attachment", async () => {
+      const second = { ...account, fromAddress: address("invoices"), username: address("invoices") };
+      const senderId = await fixture.run(async (tx, scope) => {
+        const created = await connectEmail(tx, scope, second);
+        const checked = await registeredConnectionProvider("email")!.check!(
+          { ...created.data }, second.password,
+        );
+        const row = await entity(tx, scope, "connectors", created.id);
+        await update(tx, scope, row, { ...data(row), ...checked });
+        return row.id;
+      });
+      const endpoint = outputPath + "/sends";
+      const metadata = await okay(call("GET", outputPath), salesOutputView);
+      expect(metadata.composer).toMatchObject({
+        senders: expect.arrayContaining([{ id: senderId, address: second.fromAddress }]),
+        subject: expect.stringContaining(metadata.document.reference),
+      });
+      const fields = {
+        senderId, recipient: address("edited-recipient"),
+        subject: "Reviewed subject", text: "Hello, edited message.\nPlease review.",
+        sha256: digest,
+      };
+      const preview = await okay(call("POST", endpoint + "/preview", { payload: fields }), salesOutputSendPreviewView);
+      expect(preview).toMatchObject({
+        ...fields, document: metadata.document, sender: { id: senderId, address: second.fromAddress },
+      });
+      expect((await okay(call("GET", outputPath), salesOutputView)).sends)
+        .not.toEqual(expect.arrayContaining([expect.objectContaining({ recipient: fields.recipient })]));
+      const request = { ...fields, ...approval(fields.recipient), approvalHash: preview.approvalHash };
+      const stale = await call("POST", endpoint, { payload: { ...request, subject: "Changed after review" } });
+      expect(stale.json()).toMatchObject({ error: { code: "SALES_DISPATCH_REVIEW_CHANGED" } });
+      const first = () => okay(call("POST", endpoint, { payload: request }), salesOutputSendView);
+      const [queued, retried] = await Promise.all([first(), first()]);
+      expect(queued).toEqual(retried);
+      expect(queued).toMatchObject({
+        status: "planned", senderId, senderAddress: second.fromAddress,
+        subject: fields.subject, documentSha256: digest, filename: metadata.document.filename,
+        actorId: fixture.people.owner!.id,
+      });
+      for (const change of [
+        { recipient: address("other") }, { senderId: randomUUID() }, { subject: "Changed" },
+        { text: "Changed" }, { sha256: "f".repeat(64) }, { sendAgain: true },
+      ]) {
+        const conflict = await call("POST", endpoint, { payload: { ...request, ...change } });
+        expect(conflict.json()).toMatchObject({ error: { code: "SALES_DISPATCH_REQUEST_CONFLICT" } });
+      }
+      const repeat = { ...fields, sendAgain: true };
+      expect((await call("POST", endpoint + "/preview", { payload: repeat })).statusCode).toBe(409);
+      await sendQueuedEmail(fixture.scope(), queued.resultRef);
+      expect(captured.at(-1)).toMatchObject({
+        from: { address: second.fromAddress },
+        to: [fields.recipient], subject: fields.subject, text: fields.text,
+        attachment: { content: originalPdf, filename: metadata.document.filename },
+      });
+      const resend = await okay(
+        call("POST", endpoint + "/preview", { payload: repeat }),
+        salesOutputSendPreviewView,
+      );
+      const once = await okay(call("POST", endpoint, {
+        payload: { ...repeat, ...approval(fields.recipient), approvalHash: resend.approvalHash },
+      }), salesOutputSendView);
+      expect(once.resultRef).not.toBe(queued.resultRef);
+      expect((await call("POST", endpoint, {
+        payload: { ...repeat, ...approval(fields.recipient), approvalHash: resend.approvalHash },
+      })).statusCode).toBe(409);
+      await sendQueuedEmail(fixture.scope(), once.resultRef);
+      expect(captured.filter((mail) => mail.to.includes(fields.recipient))).toHaveLength(2);
+    });
+
+    it("rejects malformed, unauthorized and stale composer previews", async () => {
+      const endpoint = outputPath + "/sends";
+      const { composer } = await okay(call("GET", outputPath), salesOutputView);
+      const fields = {
+        senderId: composer!.senders[0]!.id,
+        recipient: address("stale-preview"), subject: "Plain review",
+        text: "Review this document.", sha256: digest,
+      };
+      for (const invalid of [
+        { recipient: "not-an-address" }, { subject: "Subject\r\nBcc: other@example.invalid" },
+        { text: "<script>alert(1)</script>" }, { text: "{{unknown}}" },
+        { text: "a".repeat(100_001) },
+      ]) {
+        expect((await call("POST", endpoint + "/preview", { payload: { ...fields, ...invalid } })).statusCode).toBe(400);
+      }
+      expect((await call("POST", endpoint + "/preview", { payload: { ...fields, senderId: randomUUID() } })).statusCode).toBe(409);
+      expect([403, 404]).toContain((await call("POST", endpoint + "/preview", { actor: "viewer", payload: fields })).statusCode);
+      expect((await call("POST", endpoint + "/preview", { projectId: fixture.otherProjectId, payload: fields })).statusCode).toBe(404);
+
+      const preview = await okay(call("POST", endpoint + "/preview", { payload: fields }), salesOutputSendPreviewView);
+      await fixture.run(async (tx, scope) => {
+        const row = await entity(tx, scope, "connectors", fields.senderId);
+        await update(tx, scope, row, { ...data(row), fromName: "Changed after review" });
+      });
+      const stale = await call("POST", endpoint, {
+        payload: { ...fields, ...approval(fields.recipient), approvalHash: preview.approvalHash },
+      });
+      expect(stale.json()).toMatchObject({ error: { code: "SALES_DISPATCH_REVIEW_CHANGED" } });
+
+      const templates = "/document-email-templates";
+      const beforeTemplate = await okay(
+        call("POST", endpoint + "/preview", { payload: fields }),
+        salesOutputSendPreviewView,
+      );
+      const versioned = (await call("GET", templates)).json() as { version: number };
+      const language = beforeTemplate.document.language.split("-")[0] === "de" ? "de" : "en";
+      const saved = await call("PUT", templates, {
+        payload: {
+          expectedVersion: versioned.version,
+          templates: [{ kind: "offer", language, subject: "Reviewed {{reference}}", text: "Hello {{recipient}}." }],
+        },
+      });
+      expect(saved.statusCode, saved.body).toBe(200);
+      const refreshed = await okay(call("GET", outputPath), salesOutputView);
+      expect(refreshed.composer?.subject).toBe(`Reviewed ${beforeTemplate.document.reference}`);
+      expect(refreshed.composer?.text).toBe(`Hello ${beforeTemplate.document.recipient}.`);
+      const templateStale = await call("POST", endpoint, {
+        payload: { ...fields, ...approval(fields.recipient), approvalHash: beforeTemplate.approvalHash },
+      });
+      expect(templateStale.json()).toMatchObject({ error: { code: "SALES_DISPATCH_REVIEW_CHANGED" } });
+      expect([403, 404]).toContain((await call("GET", templates, { actor: "editor" })).statusCode);
+
+      vi.stubEnv("ORBIT_EMAIL", "false");
+      try {
+        expect((await okay(call("GET", outputPath), salesOutputView)).composer)
+          .toMatchObject({ senders: [], unavailableReason: "EMAIL_NOT_ENABLED" });
+        expect((await call("POST", endpoint + "/preview", { payload: fields })).statusCode).toBe(409);
+        expect((await call("GET", outputPath + "/pdf")).rawPayload).toEqual(originalPdf);
+      } finally {
+        vi.stubEnv("ORBIT_EMAIL", "true");
+      }
+    });
+
+    it("leaves ambiguous customer contacts for manual entry and requires CRM reader access", async () => {
+      const company = fixture.companies.customerA!;
+      const tenant = { workspaceId: fixture.workspaceId, projectId: fixture.projectId };
+      const moduleKey = {
+        workspaceId_projectId_moduleId: { ...tenant, moduleId: "crm" },
+      };
+      const ids = [randomUUID(), randomUUID()];
+      const prior = await fixture.run(async (tx) => {
+        const original = await tx.projectModule.findUnique({ where: moduleKey });
+        await tx.projectModule.upsert({
+          where: moduleKey,
+          update: { enabled: true },
+          create: { ...tenant, moduleId: "crm", enabled: true, moduleVersion: "1.0.0" },
+        });
+        const identity = await tx.crmCompany.findFirstOrThrow({
+          where: { ...tenant, id: company.id },
+          select: { counterpartyId: true },
+        });
+        await tx.businessPartnerContact.createMany({
+          data: ids.map((id, index) => ({
+            ...tenant,
+            id,
+            partnerId: identity.counterpartyId,
+            audience: "crm",
+            kind: "purchasing",
+            email: address(`purchasing-${index}`),
+          })),
+        });
+        return original;
+      });
+      try {
+        expect((await okay(call("GET", outputPath), salesOutputView)).composer?.recipient).toBeUndefined();
+        await fixture.run((tx) => tx.businessPartnerContact.updateMany({
+          where: { ...tenant, id: ids[1]! },
+          data: { preferred: true },
+        }));
+        expect((await okay(call("GET", outputPath), salesOutputView)).composer?.recipient).toBe(address("purchasing-1"));
+        await fixture.run((tx) => tx.projectModule.update({ where: moduleKey, data: { enabled: false } }));
+        const manual = await okay(call("GET", outputPath), salesOutputView);
+        expect(manual.canSend).toBe(true);
+        expect(manual.composer?.recipient).toBeUndefined();
+      } finally {
+        await fixture.run(async (tx) => {
+          await tx.businessPartnerContact.deleteMany({ where: { ...tenant, id: { in: ids } } });
+          await tx.projectModule.update({
+            where: moduleKey,
+            data: { enabled: prior?.enabled ?? false },
+          });
+        });
       }
     });
 

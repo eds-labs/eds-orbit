@@ -16199,6 +16199,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/sales/output/{kind}/{id}/sends/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/sales/output/:kind/:id/sends/preview */
+        post: operations["POST__api_projects__projectId_finance_sales_output__kind__id_sends_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/sales/output/{kind}/{id}/sends": {
         parameters: {
             query?: never;
@@ -16227,6 +16244,24 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/sales/output/:kind/:id/sends/:sendId/reconcile */
         post: operations["POST__api_projects__projectId_finance_sales_output__kind__id_sends__sendId_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/sales/document-email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/sales/document-email-templates */
+        get: operations["GET__api_projects__projectId_finance_sales_document_email_templates"];
+        /** /api/projects/:projectId/finance/sales/document-email-templates */
+        put: operations["PUT__api_projects__projectId_finance_sales_document_email_templates"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -220320,6 +220355,21 @@ export interface operations {
                             filename: string;
                             sha256: string;
                         };
+                        composer?: {
+                            senders: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: email */
+                                address: string;
+                                label?: string;
+                            }[];
+                            /** Format: email */
+                            recipient?: string;
+                            subject: string;
+                            text: string;
+                            templateVersion?: string;
+                            unavailableReason?: string;
+                        };
                         canSend: boolean;
                         sends: {
                             /** Format: uuid */
@@ -220336,6 +220386,16 @@ export interface operations {
                             code?: string;
                             /** Format: date-time */
                             reconciledAt?: string;
+                            /** Format: uuid */
+                            senderId?: string;
+                            /** Format: email */
+                            senderAddress?: string;
+                            subject?: string;
+                            documentSha256?: string;
+                            actorId?: string;
+                            templateVersion?: string;
+                            filename?: string;
+                            revision?: number | null;
                         }[];
                     };
                 };
@@ -220357,6 +220417,21 @@ export interface operations {
                             filename: string;
                             sha256: string;
                         };
+                        composer?: {
+                            senders: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: email */
+                                address: string;
+                                label?: string;
+                            }[];
+                            /** Format: email */
+                            recipient?: string;
+                            subject: string;
+                            text: string;
+                            templateVersion?: string;
+                            unavailableReason?: string;
+                        };
                         canSend: boolean;
                         sends: {
                             /** Format: uuid */
@@ -220373,6 +220448,16 @@ export interface operations {
                             code?: string;
                             /** Format: date-time */
                             reconciledAt?: string;
+                            /** Format: uuid */
+                            senderId?: string;
+                            /** Format: email */
+                            senderAddress?: string;
+                            subject?: string;
+                            documentSha256?: string;
+                            actorId?: string;
+                            templateVersion?: string;
+                            filename?: string;
+                            revision?: number | null;
                         }[];
                     };
                 };
@@ -220583,6 +220668,191 @@ export interface operations {
             };
         };
     };
+    POST__api_projects__projectId_finance_sales_output__kind__id_sends_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    senderId: string;
+                    subject: string;
+                    text: string;
+                    sendAgain?: boolean;
+                    recipient: string;
+                    sha256: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        senderId: string;
+                        subject: string;
+                        text: string;
+                        sendAgain?: boolean;
+                        /** Format: email */
+                        recipient: string;
+                        sha256: string;
+                        document: {
+                            reference: string;
+                            revision: number | null;
+                            /** Format: date */
+                            documentDate?: string;
+                            language: string;
+                            recipient: string;
+                            filename: string;
+                            sha256: string;
+                        };
+                        sender: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: email */
+                            address: string;
+                            label?: string;
+                        };
+                        templateVersion: string;
+                        approvalHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        senderId: string;
+                        subject: string;
+                        text: string;
+                        sendAgain?: boolean;
+                        /** Format: email */
+                        recipient: string;
+                        sha256: string;
+                        document: {
+                            reference: string;
+                            revision: number | null;
+                            /** Format: date */
+                            documentDate?: string;
+                            language: string;
+                            recipient: string;
+                            filename: string;
+                            sha256: string;
+                        };
+                        sender: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: email */
+                            address: string;
+                            label?: string;
+                        };
+                        templateVersion: string;
+                        approvalHash: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     POST__api_projects__projectId_finance_sales_output__kind__id_sends: {
         parameters: {
             query?: never;
@@ -220597,6 +220867,19 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    idempotencyKey: string;
+                    recipient: string;
+                    sha256: string;
+                    /** @enum {boolean} */
+                    confirmed: true;
+                    /** Format: uuid */
+                    senderId: string;
+                    subject: string;
+                    text: string;
+                    sendAgain?: boolean;
+                    approvalHash: string;
+                } | {
                     /** Format: uuid */
                     idempotencyKey: string;
                     recipient: string;
@@ -220628,6 +220911,16 @@ export interface operations {
                         code?: string;
                         /** Format: date-time */
                         reconciledAt?: string;
+                        /** Format: uuid */
+                        senderId?: string;
+                        /** Format: email */
+                        senderAddress?: string;
+                        subject?: string;
+                        documentSha256?: string;
+                        actorId?: string;
+                        templateVersion?: string;
+                        filename?: string;
+                        revision?: number | null;
                     };
                 };
             };
@@ -220652,6 +220945,16 @@ export interface operations {
                         code?: string;
                         /** Format: date-time */
                         reconciledAt?: string;
+                        /** Format: uuid */
+                        senderId?: string;
+                        /** Format: email */
+                        senderAddress?: string;
+                        subject?: string;
+                        documentSha256?: string;
+                        actorId?: string;
+                        templateVersion?: string;
+                        filename?: string;
+                        revision?: number | null;
                     };
                 };
             };
@@ -220776,6 +221079,16 @@ export interface operations {
                         code?: string;
                         /** Format: date-time */
                         reconciledAt?: string;
+                        /** Format: uuid */
+                        senderId?: string;
+                        /** Format: email */
+                        senderAddress?: string;
+                        subject?: string;
+                        documentSha256?: string;
+                        actorId?: string;
+                        templateVersion?: string;
+                        filename?: string;
+                        revision?: number | null;
                     };
                 };
             };
@@ -220800,6 +221113,300 @@ export interface operations {
                         code?: string;
                         /** Format: date-time */
                         reconciledAt?: string;
+                        /** Format: uuid */
+                        senderId?: string;
+                        /** Format: email */
+                        senderAddress?: string;
+                        subject?: string;
+                        documentSha256?: string;
+                        actorId?: string;
+                        templateVersion?: string;
+                        filename?: string;
+                        revision?: number | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_sales_document_email_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        templates: {
+                            /** @enum {string} */
+                            kind: "offer" | "confirmation" | "delivery" | "invoice";
+                            /** @enum {string} */
+                            language: "de" | "en";
+                            subject: string;
+                            text: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        templates: {
+                            /** @enum {string} */
+                            kind: "offer" | "confirmation" | "delivery" | "invoice";
+                            /** @enum {string} */
+                            language: "de" | "en";
+                            subject: string;
+                            text: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_sales_document_email_templates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    templates: {
+                        /** @enum {string} */
+                        kind: "offer" | "confirmation" | "delivery" | "invoice";
+                        /** @enum {string} */
+                        language: "de" | "en";
+                        subject: string;
+                        text: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        templates: {
+                            /** @enum {string} */
+                            kind: "offer" | "confirmation" | "delivery" | "invoice";
+                            /** @enum {string} */
+                            language: "de" | "en";
+                            subject: string;
+                            text: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        templates: {
+                            /** @enum {string} */
+                            kind: "offer" | "confirmation" | "delivery" | "invoice";
+                            /** @enum {string} */
+                            language: "de" | "en";
+                            subject: string;
+                            text: string;
+                        }[];
                     };
                 };
             };
