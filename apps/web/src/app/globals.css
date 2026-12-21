@@ -11081,6 +11081,26 @@ button.drive-file-name {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+.erp-sidebar-resize {
+  position: fixed;
+  inset-block: var(--erp-topbar-height) 0;
+  inset-inline-start: var(--erp-sidebar-width);
+  inline-size: 12px;
+  z-index: 16;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.erp-sidebar-resize:hover,
+.erp-sidebar-resize:focus-visible,
+.erp-sidebar-resize:active {
+  border-inline-start: 2px solid var(--primary);
+}
+@media (max-width: 900px), print {
+  .erp-sidebar-resize {
+    display: none;
+  }
+}
 .erp-shell .main {
   margin-inline-start: var(--erp-sidebar-width);
 }

@@ -127,7 +127,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     }
 
-    function seed(recipientName = "Historischer Käufer") {
+    function seed(recipientName = "Historischer Käufer", withShipping = false) {
       return fixture.run(async (tx, s) => {
         const termId = randomUUID();
         await tx.financePaymentCondition.create({
@@ -162,6 +162,35 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             approvedBy: s.userId,
           },
         });
+        const shippingMethodId = withShipping ? randomUUID() : undefined;
+        if (shippingMethodId) {
+          const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+          const sender = await tx.logisticsSenderProfile.create({
+            data: {
+              ...tenant,
+              id: randomUUID(),
+              code: `AB-${shippingMethodId.slice(0, 8).toUpperCase()}`,
+              name: "Synthetic dispatch",
+              address: {
+                name: "Synthetic dispatch",
+                street: "Alte Allee 4",
+                postalCode: "12345",
+                city: "Berlin",
+                country: "DE",
+              },
+            },
+          });
+          await tx.logisticsShippingMethod.create({
+            data: {
+              ...tenant,
+              id: shippingMethodId,
+              code: `AB-${shippingMethodId.slice(0, 8).toUpperCase()}`,
+              name: "Synthetic pickup",
+              type: "pickup",
+              senderProfileId: sender.id,
+            },
+          });
+        }
         const source = fixture.offerInput;
         const lineId = randomUUID();
         const offer = await createOffer(tx, s, {
@@ -170,6 +199,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           externalKey: `AB-TEST-${randomUUID()}`,
           paymentConditions: { termId },
           deliverySelection: {
+            shippingMethodId,
             deliveryTerms: "Frei Empfänger",
             dispatchInstructions: "Interne Packanweisung bleibt privat",
           },
@@ -197,8 +227,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
         // Legacy offers have no explicit managed release before acceptance.
         await acceptOffer(tx, s, offer.id);
-        const order = await createOrder(tx, s, offer.id);
-        return { order, issuerReleaseId, offer, termId, lineId };
+        const order = await createOrder(tx, s, offer.id, undefined, {
+          yourReference: "MB / 17",
+          customerPurchaseOrderNumber: "PO-00219",
+        });
+        return { order, issuerReleaseId, offer, termId, lineId, shippingMethodId };
       });
     }
 
@@ -217,6 +250,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         issuerReleaseId,
         snapshot: {
           orderReference: order.externalKey,
+          customerReferences: {
+            yourReference: "MB / 17",
+            customerPurchaseOrderNumber: "PO-00219",
+          },
           issuer: { legalName: "Freigegebener Aussteller" },
           recipient: {
             name: "Historischer Käufer",
@@ -263,6 +300,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(text).toContain("Historischer Käufer");
       expect(text).toContain("1.5 hour x 60.00 EUR");
       expect(text).toContain("30 Tage Netto");
+      expect(text).toContain("Ihr Zeichen: MB / 17");
+      expect(text).toContain("Bestellnummer des Bestellers: PO-00219");
       expect(text).toContain("Gesamtbetrag 107.10 EUR");
       expect(text).not.toContain("Interne Packanweisung");
 
@@ -392,7 +431,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("pins confirmation and delivery sources across an approved commercial revision", async () => {
-      const { order, issuerReleaseId, lineId, termId } = await seed();
+      const { order, issuerReleaseId, lineId, termId, shippingMethodId } = await seed(undefined, true);
       const path = `/orders/${order.id}`;
       const confirmationPath = path + "/confirmations";
       const issued = (expectedRevision: number) =>
@@ -510,10 +549,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         call("GET", `/records/delivery/${secondDelivery.id}`),
       );
       expect(originalDeliveryRecord).toMatchObject({
-        deliveryDetails: { deliveryTerms: "Frei Empfänger" },
+        deliveryDetails: {
+          deliveryTerms: "Frei Empfänger",
+          shippingMethod: { id: shippingMethodId, name: "Synthetic pickup" },
+        },
       });
       expect(laterDeliveryRecord).toMatchObject({
-        deliveryDetails: { deliveryTerms: "Nach Vereinbarung" },
+        deliveryDetails: {
+          deliveryTerms: "Nach Vereinbarung",
+          shippingMethod: { id: shippingMethodId, name: "Synthetic pickup" },
+        },
       });
       await fixture.run(async (tx, s) => {
         expect((await readOrderSource(tx, s, order.id)).orderRevision).toBe(3);

@@ -43,6 +43,7 @@ export function SalesArticlePicker({
   base,
   choice,
   currentLabel,
+  numberOnly = false,
   label,
   intake,
   selectedOptionKeys,
@@ -55,6 +56,7 @@ export function SalesArticlePicker({
   base: string | null;
   choice?: Choice;
   currentLabel?: string;
+  numberOnly?: boolean;
   label?: string;
   intake?: boolean;
   selectedOptionKeys?: ReadonlySet<string>;
@@ -69,7 +71,7 @@ export function SalesArticlePicker({
       base={base && `${base}/line-catalog/search`}
       label={label ?? L("Artikel oder Leistung", "Item or service")}
       placeholder={L("Artikel suchen (F2)", "Search items (F2)")}
-      selected={choice?.label ?? currentLabel}
+      selected={numberOnly ? choice?.sku ?? currentLabel : choice?.label ?? currentLabel}
       inputRef={inputRef}
       disabled={disabled}
       article
@@ -107,6 +109,7 @@ export function SalesArticlePicker({
           value: `${row.kind === "set" ? "bundle" : "article"}:${row.id}`,
           articleId: row.id,
           label: `${row.sku} · ${row.name}`,
+          sku: row.sku,
           name: row.name,
           unit: row.unit,
           baseUnitCode: row.baseUnitCode,

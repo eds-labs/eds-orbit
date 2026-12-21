@@ -9,16 +9,25 @@ const deliveryText = z
   .max(SALES_DELIVERY_TEXT_LIMIT)
   .regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f]+$/u);
 
+export const salesShippingMethod = z.strictObject({
+  id: z.uuid(),
+  name: z.string(),
+});
+
+export type SalesShippingMethod = z.infer<typeof salesShippingMethod>;
+
 export const salesDeliveryDetails = z.strictObject({
   deliveryTerms: deliveryText.nullable(),
   dispatchInstructions: deliveryText.nullable(),
+  shippingMethod: salesShippingMethod.nullable().optional(),
 });
 
 export const salesDeliveryDefaultsView = salesDeliveryDetails.extend({
   version: z.int().positive(),
 });
 
-export const salesDeliverySelection = salesDeliveryDetails.partial().extend({
+export const salesDeliverySelection = salesDeliveryDetails.omit({ shippingMethod: true }).partial().extend({
+  shippingMethodId: z.uuid().toLowerCase().nullable().optional(),
   expectedProfileVersion: z.int().positive().nullable().optional(),
 });
 

@@ -1,4 +1,5 @@
 import { salesLineTaxEvidence, salesTaxContext } from "./sales-tax.ts";
+import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import { languageCode } from "./project-settings.ts";
@@ -61,7 +62,8 @@ export const salesOrderDraftTermsInput = z.strictObject({
   paymentMethodId: z.uuid().nullable().optional(),
   paymentTermId: z.uuid().nullable().optional(),
   refreshPaymentConditions: z.literal(true).optional(),
-  deliveryDetails: salesDeliveryDetails.partial().optional(),
+  deliveryDetails: salesDeliveryDetails.omit({ shippingMethod: true }).partial().optional(),
+  shippingMethodId: z.uuid().toLowerCase().nullable().optional(),
 });
 
 export const salesOrderDraftTerms = z.strictObject({
@@ -209,6 +211,7 @@ const draftFields = z.strictObject({
   customerId: z.uuid(),
   address: salesOrderDraftAddress,
   currency: salesOrderDraftCurrency,
+  customerReferences: salesOrderCustomerReferences.nullable().optional(),
   promisedDeliveryOn: z.iso.date().nullable().optional(),
   taxContext: salesTaxContext.nullable().optional(),
   lines: draftLines(salesOrderDraftLine),

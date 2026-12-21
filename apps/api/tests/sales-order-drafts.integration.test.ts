@@ -872,6 +872,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(noOp.json()).toEqual(success);
     });
 
+    it("stores, validates and clears the customer's purchase references", async () => {
+      const initial = await create({
+        ...draft(),
+        customerReferences: {
+          yourReference: "MB / 17",
+          customerPurchaseOrderNumber: "PO-00219",
+        },
+      });
+      const path = `${draftPath}/${initial.id}`;
+      expect((await readDraft(initial.id)).customerReferences).toEqual(initial.customerReferences);
+
+      const invalid = await request("PATCH", path, {
+        expectedVersion: initial.version,
+        customerReferences: { customerPurchaseOrderNumber: "X".repeat(161) },
+      });
+      expect(invalid.statusCode).toBe(400);
+
+      const cleared = await request("PATCH", path, {
+        expectedVersion: initial.version,
+        customerReferences: null,
+      });
+      expect(cleared.statusCode, cleared.body).toBe(200);
+      expect((await readDraft(initial.id)).customerReferences).toBeUndefined();
+    });
+
     it("keeps empty defaults scoped and resolves same-as-billing from the saved draft", async () => {
       const defaultsPath = (id: string) => `${draftPath}/customer-defaults/${id}`;
       const empty = await request("GET", defaultsPath(primaryCustomer));

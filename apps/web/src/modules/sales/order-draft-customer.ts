@@ -34,6 +34,7 @@ export type DraftCustomerValues = {
   contentLanguage: string;
   paymentMethod: DraftPaymentChoice | null;
   paymentTerm: DraftPaymentChoice | null;
+  shippingMethodId?: string;
   deliveryTerms: string;
   dispatchInstructions: string;
 };
@@ -84,6 +85,7 @@ export function draftCustomerValues(
     contentLanguage: terms?.contentLanguage ?? "",
     paymentMethod: paymentChoice(terms?.paymentConditions?.method),
     paymentTerm: paymentChoice(terms?.paymentConditions?.term),
+    shippingMethodId: terms?.deliveryDetails?.shippingMethod?.id,
     deliveryTerms: terms?.deliveryDetails?.deliveryTerms ?? "",
     dispatchInstructions: terms?.deliveryDetails?.dispatchInstructions ?? "",
   };
@@ -141,6 +143,7 @@ export function serializeDraftCustomerTerms(
     }),
     ...(values.paymentMethod && { paymentMethodId: values.paymentMethod.id }),
     ...(values.paymentTerm && { paymentTermId: values.paymentTerm.id }),
+    ...(values.shippingMethodId && { shippingMethodId: values.shippingMethodId }),
     ...(values.deliveryTerms.trim() || values.dispatchInstructions.trim()
       ? {
           deliveryDetails: {
@@ -183,6 +186,7 @@ export function patchDraftCustomerTerms(
     ...(current?.paymentTermId !== prior?.paymentTermId && {
       paymentTermId: current?.paymentTermId ?? null,
     }),
+    ...(current?.shippingMethodId !== prior?.shippingMethodId && { shippingMethodId: current?.shippingMethodId ?? null }),
     ...(refreshPayment && { refreshPaymentConditions: true }),
     ...(Object.keys(deliveryDetails).length > 0 && { deliveryDetails }),
   };

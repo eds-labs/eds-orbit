@@ -22,8 +22,7 @@ test("validates packaging measures and saves a preferred package in Article Stud
   const code = "AP04-08B-" + id;
   const name = "Synthetic carton " + id;
 
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
-  await page.getByText("Packaging catalog", { exact: true }).click();
+  await page.goto(`/p/${projectId}/logistics?view=packaging`);
   await page.getByRole("button", { name: "Create packaging" }).click();
   await page.getByRole("textbox", { name: "Packaging code" }).fill(code);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
@@ -109,8 +108,7 @@ test("validates packaging measures and saves a preferred package in Article Stud
     items: [{ unitCode: "piece", packagingId }],
   });
 
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
-  await page.getByText("Packaging catalog", { exact: true }).click();
+  await page.goto(`/p/${projectId}/logistics?view=packaging`);
   await page.getByRole("button", { name: `Edit ${name}` }).click();
   await expect(
     page.getByRole("textbox", { name: "Packaging code" }),

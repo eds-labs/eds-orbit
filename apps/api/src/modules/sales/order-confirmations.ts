@@ -1,3 +1,4 @@
+import { salesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -265,6 +266,7 @@ export async function issueOrderConfirmation(
       id: true,
       offerId: true,
       externalKey: true,
+      customerReferences: true,
       releaseVersion: true,
       releaseSnapshot: true,
       releaseCompanyId: true,
@@ -349,6 +351,8 @@ export async function issueOrderConfirmation(
     number,
     orderId,
     orderReference: order.externalKey,
+    customerReferences: document.customerReferences ??
+      salesOrderCustomerReferences.safeParse(order.customerReferences).data,
     orderRevision,
     issuedAt: issuedAt.toISOString(),
     issuer: issuer.data,
@@ -360,6 +364,7 @@ export async function issueOrderConfirmation(
     documentAddresses: document.documentAddresses,
     paymentConditions: document.paymentConditions,
     deliveryTerms: source.deliveryDetails?.deliveryTerms ?? undefined,
+    shippingMethod: source.deliveryDetails?.shippingMethod?.name,
     destination: document.destination,
     lines: lines.map((line, index) => ({
       ...line,

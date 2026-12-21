@@ -133,10 +133,8 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     lines,
   });
 
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
-  await page
-    .getByText("Shipping zones and tariff rules", { exact: true })
-    .click();
+  await page.goto(`/p/${projectId}/logistics?view=rules`);
+  await page.getByRole("button", { name: "Shipping zones", exact: true }).click();
   await page.getByRole("button", { name: "Create zone", exact: true }).click();
   const zone = page.getByRole("form", { name: "Edit shipping zone" });
   await zone.getByLabel("Code", { exact: true }).fill("DE-" + id);
@@ -221,9 +219,7 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
   const retained = page.getByRole("region", { name: "Saved tariff decision" });
   await expect(retained.getByText(/Rate · 2[.]5(?:0)? EUR/)).toBeVisible();
 
-  await page
-    .getByText("Shipping zones and tariff rules", { exact: true })
-    .click();
+  await page.getByRole("button", { name: "Shipping zones", exact: true }).click();
   await page.getByRole("button", { name: "Tariff rules", exact: true }).click();
   await page
     .getByRole("button", { name: "REGIONAL-" + id + " · Regional tariff · v1" })

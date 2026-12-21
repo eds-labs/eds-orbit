@@ -545,6 +545,7 @@ function OrderLayout({
     record.documentAddresses?.billing ||
     record.documentAddresses?.shipping ||
     record.contentLanguage ||
+    record.deliveryDetails?.shippingMethod ||
     deliveryFields.some(([key]) => record.deliveryDetails?.[key]) ||
     paymentMethod ||
     paymentTerm ||
@@ -1837,8 +1838,13 @@ function OrderPositions({
               <tr key={line.id ?? index}>
                 <th scope="row">{line.position ?? index + 1}</th>
                 <td className="min-w-40 [overflow-wrap:anywhere]">
+                  {line.articleNumber && (
+                    <small className="block">
+                      {locale === "de" ? "Art.-Nr." : "Item no."} {line.articleNumber}
+                    </small>
+                  )}
                   {line.articleName &&
-                    line.articleName !== line.description && (
+                    line.articleName.trim() !== line.description.trim() && (
                       <div className="font-medium">{line.articleName}</div>
                     )}
                   <div>{line.description}</div>

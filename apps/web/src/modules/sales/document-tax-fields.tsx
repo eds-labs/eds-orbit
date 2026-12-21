@@ -1,16 +1,11 @@
 "use client";
 
-import { useId, useMemo, useRef, useState } from "react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { useEffect, useRef, useState } from "react";
+import { Alert } from "@/components/ui/primitives";
 import { ApiError, api } from "@/lib/api";
-import {
-  erpCountryCodes,
-  isErpCountryCode,
-} from "../../../../../packages/module-contracts/src/countries";
-import {
-  salesTaxContext,
-  type SalesLineTaxEvidence,
-  type SalesTaxContext,
+import type {
+  SalesLineTaxEvidence,
+  SalesTaxContext,
 } from "../../../../../packages/schemas/src/sales-tax";
 import type { Localize } from "./offer-suggestions";
 import type {
@@ -27,10 +22,14 @@ export type TaxPosition = PreviewInput["lines"][number] & {
 
 export function taxDocumentMessage(code: string, L: Localize) {
   switch (code) {
+    case "SALES_TAX_DESTINATION_REQUIRED":
+      return L("Ergänze das Liefer- oder Empfängerland.", "Enter the delivery or recipient country.");
+    case "SALES_TAX_DISPATCH_REQUIRED":
+      return L("Für die Versandart oder den freigegebenen Aussteller fehlt das Versandland.", "The shipping method or approved issuer is missing a dispatch country.");
     case "SALES_TAX_RATE_MISSING":
       return L(
-        "Für eine Artikelposition fehlt der gültige Steuersatz. Prüfe Steuerklasse, Land und Stichtag.",
-        "A line is missing a valid tax rate. Check its class, country and date.",
+        "Für eine Artikelposition fehlt der gültige Steuersatz. Verwende einen Artikel mit hinterlegter Steuerklasse und einem gültigen Ländersatz.",
+        "A line is missing a valid tax rate. Use an article with a configured tax class and country rate.",
       );
     case "SALES_TAX_REVIEW_REQUIRED":
       return L(
@@ -108,249 +107,113 @@ export function previewTaxPosition(line: {
 export function DocumentTaxFields({
   base,
   value,
-  suggestedCountry,
   destination,
   reference,
   businessType,
+  shippingMethodId,
   lines,
   disabled,
-  allowExemptions = true,
   L,
   onChange,
   onApply,
+  onReadiness,
 }: {
   base: string;
   value: SalesTaxContext | null;
-  suggestedCountry: string | undefined;
   destination?: PreviewInput["destination"];
   reference: PreviewInput["reference"] | undefined;
   businessType?: PreviewInput["businessType"];
+  shippingMethodId?: string | null;
   lines: TaxPosition[];
   disabled?: boolean;
-  allowExemptions?: boolean;
   L: Localize;
-  onChange: (value: SalesTaxContext | null) => void;
+  onChange: (value: SalesTaxContext) => void;
   onApply: (lines: Preview["lines"]) => void;
+  onReadiness: (ready: boolean) => void;
 }) {
-  const id = useId();
-  const locale = L("de", "en");
-  const countries = useMemo(() => {
-    const display = new Intl.DisplayNames(locale, { type: "region" });
-    return erpCountryCodes
-      .map((code) => ({ code, name: display.of(code) ?? code }))
-      .sort((left, right) => left.name.localeCompare(right.name, locale));
-  }, [locale]);
+  const request = JSON.stringify(reference && destination && lines.length > 0
+    ? {
+        reference,
+        destination,
+        businessType,
+        shippingMethodId: shippingMethodId || undefined,
+        lines: lines.map(({ id, articleId, itemId }) => ({
+          id, articleId, itemId, taxBasisPoints: 0,
+        })),
+      }
+    : null);
+  const callbacks = useRef({ onChange, onApply, onReadiness, L });
+  callbacks.current = { onChange, onApply, onReadiness, L };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [reviewedRequest, setReviewedRequest] = useState<string>();
-  const payload = {
-    taxContext: value,
-    reference,
-    destination,
-    businessType,
-    lines: lines.map(({ taxEvidence: _taxEvidence, ...line }) => line),
-  };
-  const key = JSON.stringify(payload);
-  const current = useRef(key);
-  current.current = key;
-  const patchTax = (patch: Partial<SalesTaxContext>) => {
+  useEffect(() => {
+    if (disabled) return;
+    callbacks.current.onReadiness(request !== "null" ? false : lines.length === 0);
     setError(undefined);
-    onChange({
-      countryCode:
-        suggestedCountry && isErpCountryCode(suggestedCountry)
-          ? suggestedCountry
-          : "",
-      on: new Date().toISOString().slice(0, 10),
-      ...value,
-      ...patch,
-    });
-  };
-  async function apply() {
-    if (!reference || !salesTaxContext.safeParse(value).success) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await api<Preview>(base + "/tax-preview", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-      if (current.current !== key) return;
-      const rates = new Map(result.lines.map((line) => [line.id, line]));
-      setReviewedRequest(
-        JSON.stringify({
-          ...payload,
-          lines: payload.lines.map((line) => ({
-            ...line,
-            taxBasisPoints:
-              rates.get(line.id)?.taxBasisPoints ?? line.taxBasisPoints,
-          })),
-        }),
-      );
-      onApply(result.lines);
-    } catch (failure) {
-      if (current.current !== key) return;
-      setError(
-        failure instanceof ApiError
-          ? (taxDocumentMessage(failure.code, L) ??
-              L(
-                "Steuerfall und Lieferziel prüfen.",
-                "Check the tax treatment and destination.",
-              ))
-          : L(
-              "Steuersätze konnten nicht geladen werden.",
-              "Could not load tax rates.",
-            ),
-      );
-    } finally {
+    if (request === "null") {
       setBusy(false);
+      return;
     }
-  }
+    const controller = new AbortController();
+    setBusy(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await api<Preview>(base + "/tax-preview", {
+          method: "POST",
+          body: request,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (!result.taxContext) throw new Error("Missing automatic tax context");
+        callbacks.current.onChange(result.taxContext);
+        callbacks.current.onApply(result.lines);
+        callbacks.current.onReadiness(true);
+      } catch (failure) {
+        if (controller.signal.aborted) return;
+        const { L } = callbacks.current;
+        setError(
+          (failure instanceof ApiError && taxDocumentMessage(failure.code, L)) ||
+          L("Umsatzsteuer konnte nicht ermittelt werden.", "Could not determine VAT."),
+        );
+      } finally {
+        if (!controller.signal.aborted) setBusy(false);
+      }
+    }, 250);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [base, disabled, lines.length, request]);
 
-  const treatment = value?.treatment ?? "taxable";
   const missing = lines.flatMap(({ taxEvidence }, index) =>
-    taxEvidence?.status === "missing" &&
-    taxEvidence.countryCode === value?.countryCode &&
-    taxEvidence.on === value?.on
-      ? [index + 1]
-      : [],
+    taxEvidence?.status === "missing" ? [index + 1] : [],
   );
   return (
-    <fieldset className="work-stack" disabled={disabled || busy}>
+    <fieldset className="work-stack">
       <legend>{L("Umsatzsteuer", "VAT")}</legend>
-      <label htmlFor={id + "-mode"}>
-        {L("Steuerfall", "Tax treatment")}
-        <select
-          id={id + "-mode"}
-          value={value ? treatment : "manual"}
-          onChange={(event) => {
-            const mode = event.currentTarget.value;
-            if (mode === "manual") onChange(null);
-            else patchTax({ treatment: mode as SalesTaxContext["treatment"] });
-          }}
-        >
-          <option value="manual">
-            {L("Manuelle Steuersätze", "Manual tax rates")}
-          </option>
-          <option value="taxable">
-            {L("Steuerland anwenden", "Apply tax jurisdiction")}
-          </option>
-          {allowExemptions && (
-            <>
-              <option value="intra_community">
-                {L(
-                  "Innergemeinschaftliche B2B-Lieferung",
-                  "Intra-EU B2B supply",
-                )}
-              </option>
-              <option value="export">
-                {L("Ausfuhrlieferung", "Export of goods")}
-              </option>
-            </>
-          )}
-        </select>
-      </label>
-      {value && (
-        <>
-          <div className="work-inline">
-            <label htmlFor={id + "-country"}>
-              {treatment === "taxable"
-                ? L("Steuerland", "Tax country")
-                : L("Bestätigtes Lieferland", "Confirmed delivery country")}
-              <select
-                id={id + "-country"}
-                value={value.countryCode}
-                onChange={(event) =>
-                  patchTax({ countryCode: event.currentTarget.value })
-                }
-              >
-                <option value="">{L("Land wählen", "Choose country")}</option>
-                {countries.map(({ code, name }) => (
-                  <option key={code} value={code}>
-                    {name} ({code})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label htmlFor={id + "-date"}>
-              {L("Steuerstichtag", "Tax date")}
-              <Input
-                id={id + "-date"}
-                type="date"
-                value={value.on}
-                onChange={(event) =>
-                  patchTax({ on: event.currentTarget.value })
-                }
-              />
-            </label>
-          </div>
-          {(treatment !== "taxable" ||
-            (allowExemptions && destination?.kind === "delivery")) && (
-            <label htmlFor={id + "-dispatch"}>
-              {L("Versandland", "Dispatch country")}
-              <select
-                id={id + "-dispatch"}
-                value={value.dispatchCountry ?? ""}
-                onChange={(event) =>
-                  patchTax({
-                    dispatchCountry: event.currentTarget.value || undefined,
-                  })
-                }
-              >
-                <option value="">{L("Land wählen", "Choose country")}</option>
-                {countries.map(({ code, name }) => (
-                  <option key={code} value={code}>
-                    {name} ({code})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={
-              !reference ||
-              !salesTaxContext.safeParse(value).success ||
-              (treatment !== "taxable" && !value.dispatchCountry)
-            }
-            onClick={apply}
-          >
-            {L(
-              "Steuerfall bestätigen und Sätze übernehmen",
-              "Confirm tax treatment and apply rates",
-            )}
-          </Button>
-        </>
-      )}
-      {value && missing.length > 0 && (
-        <Alert kind="warning">
-          {treatment === "taxable"
-            ? `${L("Ländersatz fehlt für Position", "Country rate missing for line")} ${missing.join(", ")}.`
-            : taxDocumentMessage("SALES_TAX_EXEMPT_VAT_ID_REQUIRED", L)}
-        </Alert>
-      )}
-      {value && treatment === "taxable" && (
+      {value?.automatic && (
         <span>
-          {L(
-            "Reverse Charge und grenzüberschreitende B2C-Umsätze einschließlich OSS erfordern eine fachliche Prüfung.",
-            "Reverse charge and cross-border consumer sales, including OSS, require a tax review.",
-          )}
+          {value.dispatchCountry} → {value.countryCode}
+          {" · "}
+          {value.treatment === "export"
+            ? L("Ausfuhrlieferung", "Export of goods")
+            : value.treatment === "intra_community"
+              ? L("Innergemeinschaftliche B2B-Lieferung", "Intra-EU B2B supply")
+              : L("Inlandsbesteuerung", "Domestic VAT")}
         </span>
       )}
-      {value && treatment !== "taxable" && (
-        <span>
-          {L(
-            "Die steuerfreie Rechnung setzt einen bestätigten Nachweis voraus.",
-            "A tax-exempt invoice requires verified evidence.",
-          )}
-        </span>
-      )}
+      {busy && <span role="status">{L("Umsatzsteuer wird ermittelt …", "Determining VAT…")}</span>}
       {error && <Alert kind="error">{error}</Alert>}
-      {reviewedRequest === key && missing.length === 0 && (
-        <span role="status">
-          {L("Steuersätze geprüft.", "Tax rates checked.")}
-        </span>
+      {!destination && lines.length > 0 && (
+        <Alert kind="warning">{taxDocumentMessage("SALES_TAX_DESTINATION_REQUIRED", L)}</Alert>
+      )}
+      {!busy && !error && missing.length > 0 && (
+        <Alert kind="warning">
+          {taxDocumentMessage(value?.treatment === "intra_community"
+            ? "SALES_TAX_EXEMPT_VAT_ID_REQUIRED"
+            : "SALES_TAX_RATE_MISSING", L)}
+          {" "}{L("Positionen", "Lines")} {missing.join(", ")}.
+        </Alert>
       )}
     </fieldset>
   );

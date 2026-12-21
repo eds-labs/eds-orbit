@@ -31,6 +31,7 @@ export type ErpAreaId = (typeof erpAreas)[number]["id"];
 type Label = { en: string; de: string };
 
 export const erpGroups = {
+  shippingSettings: { en: "Shipping settings", de: "Versandeinstellungen" },
   makers: { en: "Manufacturers & brands", de: "Hersteller & Marken" },
 } satisfies Record<string, Label>;
 
@@ -137,7 +138,7 @@ export const erpTargets: readonly ErpTarget[] = [
   }),
   target({
     id: "manufacturers",
-    area: "article-catalog",
+    area: "administration",
     routeKey: "inventory-manufacturers",
     icon: "maker",
     label: { en: "Manufacturers", de: "Hersteller" },
@@ -146,7 +147,7 @@ export const erpTargets: readonly ErpTarget[] = [
   }),
   target({
     id: "brands",
-    area: "article-catalog",
+    area: "administration",
     routeKey: "inventory-brands",
     icon: "maker",
     label: { en: "Brands", de: "Marken" },
@@ -427,7 +428,8 @@ export const erpTargets: readonly ErpTarget[] = [
   ...Object.entries(shippingSettingsTargets).map(([view, destination]) =>
     target({
       ...destination,
-      area: "shipping",
+      area: "administration",
+      group: "shippingSettings",
       routeKey: "logistics",
       icon: "shipping",
       requirements: read("logistics", view === "rules" ? "logistics.settings" : "logistics.read"),

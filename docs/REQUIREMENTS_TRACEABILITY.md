@@ -1,5 +1,15 @@
 # Requirements traceability
 
+## ERP Sales workflow follow-ups (local)
+
+| Scope | Implementation and evidence |
+| --- | --- |
+| ERP navigation and Administration | Pointer and keyboard resizing, browser persistence and Administration paths verified in Chromium. |
+| Automatic Sales VAT | Project-scoped sender, recipient and catalog rate resolution with release-time route verification and existing invoice evidence gates. |
+| Sales document references and shipping | Draft update validation and confirmation and delivery snapshots exercised against an isolated database. |
+
+See the [workflow notes](erp/requirements/2026-12-21-sales-workflow-followups.md).
+
 ## ERP CSV data transfer (local)
 
 | Requirement | Local CSV scope |

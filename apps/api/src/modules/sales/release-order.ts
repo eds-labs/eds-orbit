@@ -1,4 +1,4 @@
-import { assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
+import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -226,6 +226,9 @@ async function prepareOrderRelease(
   });
   if (physical && destination.kind === "service")
     throw new DomainError("ORDER_PHYSICAL_DESTINATION_REQUIRED", 409);
+  if (draft.taxContext)
+    await assertAutomaticDocumentTaxRoute(tx, s, draft.taxContext, destination,
+      profile.defaultBusinessType ?? "B2B", draft.terms?.deliveryDetails?.shippingMethod?.id);
   const verifiedLines = draft.taxContext
     ? await resolveDocumentTaxes(tx, s, {
         taxContext: draft.taxContext,
@@ -304,6 +307,7 @@ async function prepareOrderRelease(
     schemaVersion: 1,
     ...(priceProvenance.length && { priceProvenance }),
     customerId: draft.customerId,
+    ...(draft.customerReferences && { customerReferences: draft.customerReferences }),
     partnerId: profile.partnerId,
     ...(draft.taxContext && { taxContext: draft.taxContext }),
     businessType: profile.defaultBusinessType ?? "B2B",
@@ -322,6 +326,7 @@ async function prepareOrderRelease(
       deliveryDetails: {
         deliveryTerms: defaults.deliveryTerms,
         dispatchInstructions: defaults.dispatchInstructions,
+        ...(defaults.shippingMethod && { shippingMethod: defaults.shippingMethod }),
       },
     }),
     representative: await freezeOrderRepresentative(

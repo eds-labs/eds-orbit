@@ -24,13 +24,13 @@ function TaxEditor({ initial }: { initial: SalesTaxContext | null }) {
     <DocumentTaxFields
       base="/projects/p/finance/sales"
       value={value}
-      suggestedCountry="AT"
       destination={{ kind: "delivery", country: "AT" }}
       reference={reference}
       lines={[{ id, articleId: id, taxBasisPoints: 1900 }]}
       L={(_de, en) => en}
       onChange={setValue}
       onApply={apply}
+      onReadiness={() => {}}
     />
   );
 }
@@ -51,7 +51,7 @@ afterEach(async () => {
 });
 
 describe("Sales VAT editor", () => {
-  it("uses the shipping country as an editable suggestion and applies the server-owned line rate", async () => {
+  it("calculates VAT from the destination and applies the server-owned line rate", async () => {
     const taxEvidence = {
       treatment: "taxable",
       countryCode: "AT",
@@ -59,66 +59,27 @@ describe("Sales VAT editor", () => {
       status: "resolved",
     };
     api.mockResolvedValueOnce({
+      taxContext: {
+        countryCode: "AT", dispatchCountry: "AT", on: "2026-12-20",
+        treatment: "taxable", automatic: true,
+      },
       lines: [{ id, taxBasisPoints: 2000, taxEvidence }],
     });
-    await act(() => root.render(<TaxEditor initial={null} />));
-    const mode = container.querySelector("select")!;
-    expect(mode.value).toBe("manual");
-    await act(() => {
-      mode.value = "taxable";
-      mode.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    const country = container.querySelector<HTMLSelectElement>(
-      'select[id$="-country"]',
-    )!;
-    expect(country.selectedOptions[0]?.textContent).toBe("Austria (AT)");
-    await act(() => container.querySelector("button")?.click());
-    expect(api.mock.calls[0]?.[0]).toBe(
-      "/projects/p/finance/sales/tax-preview",
-    );
-    expect(JSON.parse(api.mock.calls[0]?.[1].body)).toMatchObject({
-      reference,
-      taxContext: { countryCode: "AT", treatment: "taxable" },
-      lines: [{ id, articleId: id, taxBasisPoints: 1900 }],
-    });
-    expect(apply).toHaveBeenCalledWith([
-      { id, taxBasisPoints: 2000, taxEvidence },
-    ]);
-  });
-
-  it("requires an explicit dispatch country for exempt tax", async () => {
-    await act(() =>
-      root.render(
-        <TaxEditor
-          initial={{
-            countryCode: "AT",
-            on: "2026-12-20",
-            treatment: "intra_community",
-          }}
-        />,
-      ),
-    );
-    const applyButton = container.querySelector("button")!;
-    expect(applyButton.disabled).toBe(true);
-    expect(container.textContent).toContain(
-      "A tax-exempt invoice requires verified evidence.",
-    );
-    const dispatch = container.querySelector<HTMLSelectElement>(
-      'select[id$="-dispatch"]',
-    )!;
-    await act(() => {
-      dispatch.value = "FR";
-      dispatch.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(applyButton.disabled).toBe(false);
-    api.mockResolvedValueOnce({ lines: [] });
-    await act(() => applyButton.click());
-    expect(JSON.parse(api.mock.calls[0]?.[1].body)).toMatchObject({
-      taxContext: {
-        countryCode: "AT",
-        treatment: "intra_community",
-        dispatchCountry: "FR",
-      },
-    });
+    try {
+      vi.useFakeTimers();
+      await act(() => root.render(<TaxEditor initial={null} />));
+      await act(() => vi.advanceTimersByTimeAsync(250));
+      expect(container.querySelector("select, input[type=date]")).toBeNull();
+      expect(api.mock.calls[0]?.[0]).toBe("/projects/p/finance/sales/tax-preview");
+      expect(JSON.parse(api.mock.calls[0]?.[1].body)).toEqual({
+        reference,
+        destination: { country: "AT", kind: "delivery" },
+        lines: [{ id, articleId: id, taxBasisPoints: 0 }],
+      });
+      expect(apply).toHaveBeenCalledWith([{ id, taxBasisPoints: 2000, taxEvidence }]);
+      expect(container.textContent).toContain("AT → AT");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

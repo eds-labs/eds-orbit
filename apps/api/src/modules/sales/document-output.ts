@@ -1,3 +1,4 @@
+import { salesShippingMethod } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -129,6 +130,7 @@ async function offerOutput(tx: DbTx, scope: Scope, id: string) {
       documentAddresses: snapshot.documentAddresses,
       paymentConditions: snapshot.paymentConditions,
       deliveryTerms: details?.deliveryTerms,
+      shippingMethod: details?.shippingMethod?.name,
       currency: snapshot.currency,
       amounts,
       lines: snapshot.lines,
@@ -158,6 +160,7 @@ async function deliveryOutput(tx: DbTx, scope: Scope, id: string) {
         externalKey: true,
         deliveredOn: true,
         destination: true,
+        shippingMethod: true,
         lines: true,
       },
     }),
@@ -290,6 +293,7 @@ async function deliveryOutput(tx: DbTx, scope: Scope, id: string) {
       recipient: anchor.snapshot.recipient,
       shippingAddress: anchor.snapshot.documentAddresses?.shipping,
       deliveryTerms: anchor.deliveryTerms,
+      shippingMethod: salesShippingMethod.nullable().parse(row.shippingMethod)?.name,
       lines,
     }),
   );

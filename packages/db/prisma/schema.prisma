@@ -5087,6 +5087,7 @@ releasedBy String?
 releaseVersion Int?
 releaseSnapshot Json?
 offerRepresentativeSnapshot Json?
+customerReferences Json?
 releaseCompanyId String? @db.Uuid
 externalKey String
 version Int @default(1)
@@ -5163,6 +5164,7 @@ reservationReceipt Json?
 }
 
 model FinanceDelivery {
+shippingMethod Json?
 directFulfillment Boolean @default(false)
 destination Json?
 orderRevision Int?
@@ -6470,6 +6472,7 @@ model SalesTerritory {
 }
 
 model SalesOfferDeliveryDetails {
+  shippingMethod Json?
   workspaceId          String @db.Uuid
   projectId            String @db.Uuid
   offerId              String @db.Uuid

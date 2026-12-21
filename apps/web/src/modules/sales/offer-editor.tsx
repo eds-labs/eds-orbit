@@ -86,6 +86,7 @@ import { salesLineTotalsInput } from "../../../../../packages/schemas/src/sales-
 import {
   deliveryFields,
   DeliverySelectionField,
+  ShippingMethodChoice,
   deliverySelectionFromForm,
   type DeliveryFieldDraft,
 } from "./delivery-details";
@@ -331,6 +332,7 @@ function OfferEditorForm({
   const linesId = integrated ? `${contextId}-lines` : undefined;
 
   const start = offer?.snapshot;
+  const [taxReady, setTaxReady] = useState(false);
   const [taxContext, setTaxContext] = useWorkDraft<SalesTaxContext | null>(
     workKey, "taxContext", start?.taxContext ?? null,
   );
@@ -403,6 +405,12 @@ function OfferEditorForm({
         ? previousRecord.data?.deliveryDetails
         : undefined))
     : currentDefaults?.deliveryDefaults;
+  const [pickedShippingMethod, setPickedShippingMethod] =
+    useWorkDraft<string | null | undefined>(workKey, "shippingMethod", undefined);
+  const shippingMethodId = pickedShippingMethod === undefined
+    ? inheritedDeliveryDetails?.shippingMethod?.id
+    : pickedShippingMethod;
+
   const addressPath = reference
     ? `${base}/offer-addresses?${referenceQuery}`
     : null;
@@ -569,6 +577,13 @@ function OfferEditorForm({
           L={L}
         />
       ))}
+      <ShippingMethodChoice
+        projectId={project.id}
+        method={inheritedDeliveryDetails?.shippingMethod}
+        value={shippingMethodId ?? ""}
+        onChange={(id) => setPickedShippingMethod(id || null)}
+        L={L}
+      />
       {modern && manualDestination}
     </fieldset>
   );
@@ -819,25 +834,35 @@ function OfferEditorForm({
       : shippingAddress === "default"
         ? defaultSalesDocumentAddress(directory?.items ?? [], "shipping")?.countryCode
         : directory?.items.find(({ id }) => id === shippingAddress)?.countryCode;
+  const taxDestinationCountry = shippingCountry ??
+    (billingAddress === "manual"
+      ? recipientFields?.country ?? start?.recipient.country
+      : billingAddress === "previous"
+        ? start?.recipient.country
+        : billingAddress === "default"
+          ? defaultSalesDocumentAddress(directory?.items ?? [], "billing")?.countryCode
+          : directory?.items.find(({ id }) => id === billingAddress)?.countryCode);
   const effectiveBusinessType = businessTypeOverride || inheritedBusinessType;
   const taxFields = (
     <DocumentTaxFields
       base={base}
+      shippingMethodId={shippingMethodId}
       value={taxContext}
-      suggestedCountry={shippingCountry}
       reference={reference}
-      destination={shippingCountry ? {
-        country: shippingCountry,
-        kind: destination.kind || "delivery",
+      destination={taxDestinationCountry ? {
+        country: taxDestinationCountry.toUpperCase(),
+        kind: destination.kind || undefined,
       } : undefined}
       businessType={effectiveBusinessType === "B2B" || effectiveBusinessType === "B2C"
         ? effectiveBusinessType : undefined}
       lines={lines.map((line) => previewTaxPosition({
         ...line, taxBasisPoints: parsePositionBasisPoints(line.tax),
       }))}
-      disabled={stale || saving}
+      disabled={stale}
       L={L}
+      onReadiness={setTaxReady}
       onChange={(next) => {
+        if (JSON.stringify(next) === JSON.stringify(taxContext)) return;
         setDirty(true);
         setTaxContext(next);
       }}
@@ -845,7 +870,9 @@ function OfferEditorForm({
         const byId = new Map(taxes.map((line) => [line.id, line]));
         setLines((current) => current.map((line) => {
           const tax = byId.get(line.id);
-          return tax?.taxEvidence ? { ...line, tax: String(tax.taxBasisPoints / 100), taxEvidence: tax.taxEvidence } : line;
+          return tax?.taxEvidence
+            ? { ...line, ...(tax.taxEvidence.status !== "missing" && { tax: String(tax.taxBasisPoints / 100) }), taxEvidence: tax.taxEvidence }
+            : line;
         }));
       }}
     />
@@ -1004,7 +1031,7 @@ function OfferEditorForm({
             : L("Angebot speichern", "Save offer")
       }
       fields={[]}
-      submitDisabled={cleanDraft || studio.loading || saving}
+      submitDisabled={cleanDraft || studio.loading || saving || !taxReady}
       submitKeyShortcuts={staleReason ? undefined : salesDraftSaveKeys}
       renderSubmit={
         staleReason
@@ -1069,6 +1096,8 @@ function OfferEditorForm({
         const close =
           submitter instanceof HTMLButtonElement && submitter.value === "close";
         if (staleReason) throw new Error(staleReason);
+        if (!taxReady) throw new Error(L("Für diesen Beleg konnte die Umsatzsteuer noch nicht ermittelt werden.",
+          "VAT has not yet been determined for this document."));
         if (studio.loading) {
           continueAfterSave.current?.resolve(false);
           continueAfterSave.current = null;

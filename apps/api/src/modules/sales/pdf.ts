@@ -265,6 +265,8 @@ export function orderConfirmationPdf(snapshot: SalesOrderConfirmationSnapshot) {
     `${l("Auftragsbestätigung", "Order confirmation")} ${snapshot.number}`,
     `${l("Auftrag", "Order")} ${snapshot.orderReference} · ${l("Fassung", "Revision")} ${snapshot.orderRevision}`,
     `${l("Ausgestellt", "Issued")} ${snapshot.issuedAt.slice(0, 10)}`,
+    ...labeled(l("Ihr Zeichen", "Your reference"), snapshot.customerReferences?.yourReference),
+    ...labeled(l("Bestellnummer des Bestellers", "Customer purchase order number"), snapshot.customerReferences?.customerPurchaseOrderNumber),
     ...(snapshot.sourceOffer
       ? [
           `${l("Angebot", "Offer")} ${snapshot.sourceOffer.externalKey} · V${snapshot.sourceOffer.revision}`,
@@ -316,6 +318,7 @@ export function orderConfirmationPdf(snapshot: SalesOrderConfirmationSnapshot) {
           } · ${destination.country}`,
         ]
       : []),
+    ...labeled(l("Versandart", "Shipping method"), snapshot.shippingMethod),
     ...labeled(
       l("Lieferbedingungen", "Delivery terms"),
       snapshot.deliveryTerms,
@@ -422,6 +425,7 @@ export function salesOfferPdf(snapshot: {
   documentAddresses?: SalesDocumentAddresses;
   paymentConditions?: SalesOrderConfirmationSnapshot["paymentConditions"];
   deliveryTerms?: string | null;
+  shippingMethod?: string | null;
   amounts: SalesLineTotalsView;
   lines: Array<
     OutputLine & {
@@ -450,6 +454,7 @@ export function salesOfferPdf(snapshot: {
       l("Lieferadresse", "Shipping address"),
       addresses?.shipping,
     ),
+    ...labeled(l("Versandart", "Shipping method"), snapshot.shippingMethod),
     ...labeled(
       l("Lieferbedingungen", "Delivery terms"),
       snapshot.deliveryTerms,
@@ -503,6 +508,7 @@ export function salesDeliveryPdf(snapshot: {
   shippingAddress?: SalesDocumentAddressSnapshot;
   destination?: SalesOrderConfirmationSnapshot["destination"];
   deliveryTerms?: string | null;
+  shippingMethod?: string | null;
   lines: Array<
     OutputLine & {
       orderReference: string;
@@ -531,6 +537,7 @@ export function salesDeliveryPdf(snapshot: {
           } · ${snapshot.destination.country}`,
         ]
       : []),
+    ...labeled(l("Versandart", "Shipping method"), snapshot.shippingMethod),
     ...labeled(
       l("Lieferbedingungen", "Delivery terms"),
       snapshot.deliveryTerms,

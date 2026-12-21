@@ -1,3 +1,4 @@
+import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
 
 export const salesProcessKind = z.enum([
@@ -63,6 +64,7 @@ export const salesOrderProcessProfile = z.strictObject({
 });
 
 export const salesOfferProcessOrderInput = z.object({
+  customerReferences: salesOrderCustomerReferences.optional(),
   processProfileKind: salesProcessKind.optional(),
   confirmed: z.literal(true).optional(),
 });

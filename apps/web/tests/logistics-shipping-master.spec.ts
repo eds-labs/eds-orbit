@@ -40,8 +40,7 @@ test("maintains two shipping accounts and records a managed handover with requir
     return response.json();
   }
 
-  await page.goto(`/p/${projectId}/logistics?view=shipments`);
-  await page.getByText("Shipping settings", { exact: true }).click();
+  await page.goto(`/p/${projectId}/logistics?view=carriers`);
   await page
     .getByRole("button", { name: "Create record", exact: true })
     .click();

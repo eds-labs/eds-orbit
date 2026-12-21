@@ -3,6 +3,7 @@
 import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
 import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
+import { ShippingMethodChoice } from "./delivery-details";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -141,6 +142,8 @@ import styles from "./order-draft.module.css";
 
 type DraftState = DraftCustomerValues & {
   customerId: string;
+  yourReference: string;
+  customerPurchaseOrderNumber: string;
   promisedDeliveryOn: string;
   taxContext: SalesTaxContext | null;
   lines: DraftLineFields[];
@@ -160,6 +163,8 @@ function formValues(saved: SalesOrderDraftView | null): DraftState {
   return {
     customerId: header.customerId,
     ...draftCustomerValues(saved?.address, saved?.currency, saved?.terms),
+    yourReference: saved?.customerReferences?.yourReference ?? "",
+    customerPurchaseOrderNumber: saved?.customerReferences?.customerPurchaseOrderNumber ?? "",
     promisedDeliveryOn: saved?.promisedDeliveryOn ?? "",
     taxContext: saved?.taxContext ?? null,
     lines: saved ? saved.lines.map((value) => {
@@ -177,6 +182,8 @@ function draftInput(
 ) {
   const { address, currency, customerId, lines, promisedDeliveryOn } = values;
   const terms = serializeDraftCustomerTerms(values);
+  const yourReference = values.yourReference.trim();
+  const customerPurchaseOrderNumber = values.customerPurchaseOrderNumber.trim();
   return salesOrderDraftInput.safeParse({
     id,
     ...(directSale && { immediateSale: true }),
@@ -184,6 +191,12 @@ function draftInput(
     customerId,
     currency,
     ...(promisedDeliveryOn && { promisedDeliveryOn }),
+    ...((yourReference || customerPurchaseOrderNumber) && {
+      customerReferences: {
+        yourReference: yourReference || undefined,
+        customerPurchaseOrderNumber: customerPurchaseOrderNumber || undefined,
+      },
+    }),
     ...(values.taxContext && { taxContext: values.taxContext }),
     address: serializeDraftAddress(address),
     ...(Object.keys(terms).length && { terms }),
@@ -265,6 +278,9 @@ function changes(
     }),
     ...(input.currency !== before.currency && { currency: input.currency }),
     ...(!sameValues(input.taxContext, before.taxContext) && { taxContext: input.taxContext ?? null }),
+    ...(!sameValues(input.customerReferences, before.customerReferences) && {
+      customerReferences: input.customerReferences ?? null,
+    }),
     ...(input.promisedDeliveryOn !== before.promisedDeliveryOn && {
       promisedDeliveryOn: input.promisedDeliveryOn ?? null,
     }),
@@ -289,7 +305,7 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
         controlId: draftFieldInputId("customerId"),
       };
     case "taxContext":
-      return { message: L("Prüfe Steuerland und Steuerstichtag.", "Check the tax country and date.") };
+      return { message: L("Prüfe Versand- und Empfängerland.", "Check the dispatch and recipient countries.") };
     case "currency":
       return {
         message: L("Wähle eine Währung.", "Choose a currency."),
@@ -769,9 +785,15 @@ function OrderDraftEditor({
     setIssue(undefined);
   }
 
+  const [taxReady, setTaxReady] = useState(false);
   async function save(): Promise<SalesOrderDraftView | null> {
     if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading || prices.pending)
       return null;
+    if (!taxReady) {
+      showIssue({ message: L("Für diesen Beleg konnte die Umsatzsteuer noch nicht ermittelt werden.",
+        "VAT has not yet been determined for this document.") });
+      return null;
+    }
     const result = draftInput(
       createId,
       values,
@@ -1068,6 +1090,33 @@ function OrderDraftEditor({
     : values.address.countryCode;
   const customerTerms = (
     <>
+    {!directSale && (
+      <div className={styles.fields}>
+        {([
+          ["yourReference", L("Ihr Zeichen", "Your reference")],
+          ["customerPurchaseOrderNumber", L("Bestellnummer des Bestellers", "Customer purchase order number")],
+        ] as const).map(([field, label]) => (
+          <label className={styles.field} key={field}>
+            {label}
+            <Input
+              id={draftFieldInputId(field)}
+              maxLength={160}
+              disabled={!canWrite || saving}
+              value={values[field]}
+              onChange={(event) => change({ [field]: event.currentTarget.value })}
+            />
+          </label>
+        ))}
+      </div>
+    )}
+    <ShippingMethodChoice
+      projectId={project.id}
+      method={saved?.terms?.deliveryDetails?.shippingMethod}
+      value={values.shippingMethodId ?? ""}
+      onChange={(id) => changeCustomerField("shippingMethodId", id)}
+      disabled={saving}
+      L={L}
+    />
     <OrderDraftCommercialTerms
       projectId={project.id}
       languages={project.contentLanguages ?? [project.language]}
@@ -1084,17 +1133,22 @@ function OrderDraftEditor({
     />
     <DocumentTaxFields
       base={base}
+      shippingMethodId={values.shippingMethodId}
       value={values.taxContext}
-      suggestedCountry={shippingCountry}
-      destination={shippingCountry ? { country: shippingCountry, kind: "delivery" } : undefined}
+      destination={shippingCountry ? {
+        country: shippingCountry.toUpperCase(),
+        kind: directSale || processKind === "direct_sale" ? "pickup" : undefined,
+      } : undefined}
       reference={values.customerId ? { customerId: values.customerId } : undefined}
       lines={values.lines.map((line) => previewTaxPosition({
         ...line, taxBasisPoints: parsePositionBasisPoints(line.taxRate),
       }))}
-      disabled={!canWrite || saving}
-      allowExemptions={!directSale}
+      disabled={!canWrite}
       L={L}
-      onChange={(taxContext) => change({ taxContext })}
+      onReadiness={setTaxReady}
+      onChange={(taxContext) => {
+        if (!sameValues(taxContext, values.taxContext)) change({ taxContext });
+      }}
       onApply={(lines) => {
         const byId = new Map(lines.map((line) => [line.id, line]));
         setValues((current) => ({
@@ -1102,7 +1156,7 @@ function OrderDraftEditor({
           lines: current.lines.map((line) => {
             const tax = byId.get(line.id);
             return tax?.taxEvidence
-              ? { ...line, taxRate: String(tax.taxBasisPoints / 100), taxEvidence: tax.taxEvidence }
+              ? { ...line, ...(tax.taxEvidence.status !== "missing" && { taxRate: String(tax.taxBasisPoints / 100) }), taxEvidence: tax.taxEvidence }
               : line;
           }),
         }));
@@ -1431,7 +1485,7 @@ function OrderDraftEditor({
               ref={saveButton}
               type="submit"
               aria-keyshortcuts={directSale ? undefined : salesDraftSaveKeys}
-              disabled={saving || defaultsLoading || prices.pending || conflict || Boolean(saved && !dirty)}
+              disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict || Boolean(saved && !dirty)}
             >
               <Save size={16} aria-hidden="true" />
               {L("Entwurf speichern", "Save draft")}
@@ -1442,7 +1496,7 @@ function OrderDraftEditor({
                   type="submit"
                   value="close"
                   variant="outline"
-                  disabled={saving || defaultsLoading || prices.pending || conflict}
+                  disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict}
                 >
                   {L("Speichern & schließen", "Save & close")}
                 </Button>

@@ -296,6 +296,7 @@ function LineFields({
                   suggestion: {
                     source,
                     label: `${sku} · ${name}`,
+                    sku,
                     unit,
                     location: "",
                   },
@@ -405,7 +406,8 @@ function LineFields({
       <SalesArticlePicker
         base={ctx.articleSearch ? base : null}
         choice={choice}
-        currentLabel={line.source ? label : undefined}
+        numberOnly={Boolean(controls)}
+        currentLabel={line.source ? (controls ? line.suggestion?.sku : label) : undefined}
         onSelect={(selected) => {
           selectArticle(selected);
           focusSalesPositionQuantity(articleInput.current, line.id);

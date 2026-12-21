@@ -24,11 +24,13 @@ import {
   reservationReceiptKeys,
   reservationStockPositions,
 } from "../inventory/contract.ts";
+import { resolveSalesShippingMethod } from "./delivery-details.ts";
 import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { requireModule } from "./gate.ts";
 import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import { regulatoryItems } from "./operations-context.ts";
 import {
+  assertDeliveryShippingMethodTax,
   bookOrderReservations,
   deliver,
   orderView,
@@ -188,6 +190,7 @@ export async function readDeliveryAssistant(
     orderReference: order.externalKey,
     deliveredOn: await projectDay(tx, s),
     destination: order.destination,
+    shippingMethod: order.deliveryDetails?.shippingMethod,
     lines: lines.map((line) => {
       const bound = minimum(line.outstanding, MAX_STOCK_SALES_QUANTITY);
       if (!physicalLine(line)) return lineOverview(line, stock, free, bound);
@@ -313,6 +316,10 @@ export async function prepareDeliveryPlan(
   for (const assessment of assessments)
     requireProductOperationAllowed(assessment);
 
+  const shippingMethod = await resolveSalesShippingMethod(
+    tx, s, input.shippingMethodId, order.deliveryDetails?.shippingMethod,
+  );
+  await assertDeliveryShippingMethodTax(tx, s, order, shippingMethod?.id ?? input.shippingMethodId, destination ?? undefined);
   const approvalHash = hash({
     scope: tenant(s),
     actorId: s.userId,
@@ -322,6 +329,7 @@ export async function prepareDeliveryPlan(
     destination,
     date: input.deliveredOn,
     transport: input.transport,
+    shippingMethod,
     lines: selected.map(({ line, quantity, extra }) => ({
       lineId: line.id,
       quantity,
@@ -343,6 +351,7 @@ export async function prepareDeliveryPlan(
     orderReference: order.externalKey,
     destination,
     deliveredOn: input.deliveredOn,
+    shippingMethod,
     approvalHash,
     orderRevision: order.orderRevision,
     lines: selected.map(({ line, quantity, extra }) => ({

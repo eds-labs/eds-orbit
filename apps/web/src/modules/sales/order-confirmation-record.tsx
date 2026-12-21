@@ -345,6 +345,8 @@ function Terms({
       destination &&
         `${destinations[destination.kind]} · ${destination.country}`,
     ],
+    [L("Ihr Zeichen", "Your reference"), snapshot.customerReferences?.yourReference],
+    [L("Bestellnummer des Bestellers", "Customer purchase order number"), snapshot.customerReferences?.customerPurchaseOrderNumber],
     [L("Lieferkonditionen", "Delivery terms"), deliveryTerms],
     [L("Zahlungsmethode", "Payment method"), paymentConditions?.method?.name],
     [L("Zahlungsziel", "Payment term"), paymentConditions?.term?.name],

@@ -656,7 +656,7 @@ export function SalesPositionTerms({
                   id={id}
                   data-position-cell={key}
                   value={text}
-                  readOnly={key === "unit" && unitReadOnly}
+                  readOnly={key === "taxRate" || (key === "unit" && unitReadOnly)}
                   disabled={disabled}
                   required={mandatory}
                   maxLength={
