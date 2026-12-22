@@ -30,4 +30,6 @@ Address the user as Mario. Read this file when greeted with “Hallo”. Write p
 
 ## Completion
 
+Let GitHub Actions run in the background. Report the latest known CI status and finish without polling or waiting unless the user asks to monitor CI or the next authorized step requires a passing result. Run the relevant local checks before finishing.
+
 For routine changes, briefly state what changed and what was checked. Mention limitations that affect confidence. For high-risk or production work, also document the risk, environment, approval, validation, rollback and open issues.
