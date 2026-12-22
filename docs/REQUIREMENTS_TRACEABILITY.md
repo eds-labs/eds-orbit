@@ -1,5 +1,11 @@
 # Requirements traceability
 
+## ERP order workflow acceptance (local)
+
+The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptance.md)
+ties the native order flow to SAL-002, SAL-004–006, SAL-008, SAL-011, SAL-016,
+SAL-019 and BST-026. Broader requirement status remains in the ERP catalog.
+
 ## ERP Sales workflow follow-ups (local)
 
 | Scope | Implementation and evidence |

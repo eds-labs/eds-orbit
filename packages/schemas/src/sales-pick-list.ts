@@ -64,3 +64,17 @@ export type SalesPickListPreview = z.infer<typeof salesPickListPreviewView>;
 export type SalesPickListConfirmation = z.infer<
   typeof salesPickListConfirmView
 >;
+
+export const salesPickLockCancelInput = z.strictObject({
+  confirmationId: z.uuid().toLowerCase(),
+});
+
+export const salesPickLockView = z.strictObject({
+  active: z.strictObject({
+    id: z.uuid(),
+    lines,
+  }).nullable(),
+  canCancel: z.boolean(),
+});
+
+export type SalesPickLockView = z.output<typeof salesPickLockView>;

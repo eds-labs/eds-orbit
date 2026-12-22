@@ -154,6 +154,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     beforeAll(async () => {
       for (const [key, value] of Object.entries({
         ORBIT_PURCHASING: "true",
+        ORBIT_SALES: "true",
+        ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "false",
         ORBIT_INVENTORY: "true",
         ORBIT_CRM: "false",
         ORBIT_FINANCE: "false",
@@ -2896,6 +2898,348 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await stock([foreign.positions[0]!.id], sibling)).toEqual(
         foreignBaseline,
       );
+    });
+
+    async function releaseSalesStockOrder(
+      source: { itemId: string } | { articleId: string; setLocation: string },
+      quantity: number,
+      promisedDeliveryOn?: string,
+    ) {
+      await scoped(workspaceId, project, (tx) =>
+        tx.projectModule.upsert({
+          where: {
+            workspaceId_projectId_moduleId: {
+              workspaceId,
+              projectId: project,
+              moduleId: "sales",
+            },
+          },
+          create: {
+            workspaceId,
+            projectId: project,
+            moduleId: "sales",
+            moduleVersion: "1.0.0",
+            enabled: true,
+          },
+          update: {},
+        }),
+      );
+      const { id: customerId } = await success<{ id: string }>(
+        request("POST", "/sales/customers", {
+          partnerName: `Synthetic receipt allocation customer ${randomUUID()}`,
+        }),
+      );
+      const sales = await success<{ id: string }>(
+        request("POST", "/finance/sales/order-drafts/save-and-release", {
+          requestId: randomUUID(),
+          draft: {
+            id: randomUUID(),
+            customerId,
+            currency: "EUR",
+            promisedDeliveryOn,
+            address: {
+              street: shipTo.street,
+              postalCode: shipTo.postalCode,
+              city: shipTo.city,
+              countryCode: shipTo.country,
+            },
+            lines: [
+              {
+                id: randomUUID(),
+                ...source,
+                description: "Synthetic stock order",
+                unit: "piece",
+                quantity,
+                unitNet: "30.00",
+                taxBasisPoints: 1900,
+              },
+            ],
+          },
+        }),
+      );
+      return () =>
+        success<{
+          status: string;
+          lines: { id: string; outstanding: number; reserved: number }[];
+        }>(request("GET", `/finance/sales/orders/${sales.id}`));
+    }
+
+    it("automatically reserves committed purchase receipts for a released Sales order exactly once", async () => {
+      const article = await createArticle("AP02-RECEIPT-AUTO-RESERVATION");
+      const position = article.positions[0]!;
+      const purchasing = await makeDraft("Automatic reservation vendor", [
+        { article, quantity: "5" },
+      ]);
+      const purchase = await issue(purchasing.id);
+      const readSales = await releaseSalesStockOrder({ itemId: position.id }, 5);
+      expect(await readSales()).toMatchObject({
+        status: "open",
+        lines: [{ outstanding: 5, reserved: 0 }],
+      });
+
+      const editorId = accounts.get("editor")!.id;
+      await success(
+        request("PUT", `/members/${editorId}/module-roles`, {
+          roles: { sales: "none", inventory: "editor", purchasing: "editor" },
+        }),
+      );
+      vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "true");
+      try {
+        await success(
+          request("POST", `/inventory/items/${position.id}/movements`, {
+            externalKey: randomUUID(),
+            kind: "adjustment",
+            delta: 1,
+            reason: "Synthetic stock-count difference",
+          }),
+        );
+        expect((await stock([position.id])).positions).toMatchObject([
+          { onHand: 1, reserved: 0 },
+        ]);
+        const data = {
+          requestId: randomUUID(),
+          lines: [receiptLine(purchase.lines[0]!, position.id, "3")],
+        };
+        const before = await stock([position.id]);
+        const recorded = await success<Receipt>(
+          request("POST", receipts(purchase), data, "editor"),
+        );
+        const received = await stock([position.id]);
+        expect(received.positions).toMatchObject([{ onHand: 4, reserved: 3 }]);
+        expect(received.stockAudits).toBe(before.stockAudits + 1);
+        expect(received.movements).toHaveLength(before.movements.length + 2);
+        expect(received.movements).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ delta: 3, reservedDelta: 0 }),
+            expect.objectContaining({ delta: 0, reservedDelta: 3 }),
+          ]),
+        );
+        expect(await readSales()).toMatchObject({
+          status: "open",
+          lines: [{ outstanding: 5, reserved: 3 }],
+        });
+
+        expect(
+          await success(request("POST", receipts(purchase), data, "editor")),
+        ).toEqual(recorded);
+        expect(await stock([position.id])).toEqual(received);
+        expect(await readSales()).toMatchObject({ lines: [{ reserved: 3 }] });
+      } finally {
+        vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "false");
+        await success(
+          request("PUT", `/members/${editorId}/module-roles`, {
+            roles: { sales: null, inventory: null, purchasing: null },
+          }),
+        );
+      }
+    });
+
+    it.each([
+      { priority: "earlier set", key: "SET", setFirst: true },
+      {
+        priority: "earlier second-component order",
+        key: "SINGLE",
+        setFirst: false,
+      },
+    ])(
+      "reserves the $priority when both components arrive together",
+      async ({ key, setFirst }) => {
+        const { id: taxClassId } = await success<{ id: string }>(
+          request("POST", "/inventory/tax-classes", {
+            code: `RECEIPT-SET-TAX-${key}`,
+            name: "Synthetic receipt set tax class",
+          }),
+        );
+        const location = `Receipt set bay ${key}`;
+        const components: Article[] = [];
+        for (const sku of [
+          `RECEIPT-SET-FIRST-${key}`,
+          `RECEIPT-SET-SECOND-${key}`,
+        ]) {
+          components.push(
+            await success<Article>(
+              request("POST", "/inventory/articles", {
+                sku,
+                name: sku,
+                baseUnitCode: "piece",
+                location,
+                activate: true,
+                master: { taxClassId },
+              }),
+            ),
+          );
+        }
+        const set = await success<Article>(
+          request("POST", "/inventory/articles", {
+            sku: `RECEIPT-PRIORITY-SET-${key}`,
+            name: "Synthetic receipt priority set",
+            baseUnitCode: "piece",
+            master: { articleType: "bundle", taxClassId },
+          }),
+        );
+        const bomPath = `${articlePath(set.id)}/bom`;
+        const bom = await success<{
+          versions: { status: string; revision: number }[];
+        }>(
+          request("PUT", bomPath, {
+            description: null,
+            validUntil: null,
+            components: components.map(({ id }) => ({
+              articleId: id,
+              quantity: "1",
+              unitCode: "piece",
+              note: null,
+            })),
+          }),
+        );
+        await success(
+          request("POST", `${bomPath}/activate`, {
+            version: bom.versions.find(({ status }) => status === "draft")!
+              .revision,
+          }),
+        );
+        const available = await success<Article>(
+          request("GET", articlePath(set.id)),
+        );
+        await success(
+          request("POST", `${articlePath(set.id)}/lifecycle`, {
+            version: available.version,
+            target: "active",
+          }),
+        );
+        const itemIds = components.map(({ positions }) => positions[0]!.id);
+        const releaseSet = (date: string) =>
+          releaseSalesStockOrder(
+            { articleId: set.id, setLocation: location },
+            1,
+            date,
+          );
+        const releaseSingle = (date: string) =>
+          releaseSalesStockOrder({ itemId: itemIds[setFirst ? 0 : 1]! }, 1, date);
+        const later = await (setFirst ? releaseSingle : releaseSet)("2027-01-21");
+        const earlier = await (setFirst ? releaseSet : releaseSingle)("2027-01-20");
+        const draft = await makeDraft(
+          `Synthetic receipt set supplier ${key}`,
+          components.map((article) => ({ article, quantity: "1" })),
+        );
+        const purchase = await issue(draft.id);
+        const data = {
+          requestId: randomUUID(),
+          lines: components.map(({ id }, index) =>
+            receiptLine(
+              purchase.lines.find(({ articleId }) => articleId === id)!,
+              itemIds[index]!,
+              "1",
+            ),
+          ),
+        };
+        vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "true");
+        try {
+          expect(await earlier()).toMatchObject({ lines: [{ reserved: 0 }] });
+          expect(await later()).toMatchObject({ lines: [{ reserved: 0 }] });
+          await success(request("POST", receipts(purchase), data));
+          expect(await earlier()).toMatchObject({
+            lines: [{ outstanding: 1, reserved: 1 }],
+          });
+          expect(await later()).toMatchObject({
+            lines: [{ outstanding: 1, reserved: 0 }],
+          });
+          expect((await stock(itemIds)).positions).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({
+                id: itemIds[0],
+                onHand: 1,
+                reserved: setFirst ? 1 : 0,
+              }),
+              expect.objectContaining({ id: itemIds[1], onHand: 1, reserved: 1 }),
+            ]),
+          );
+        } finally {
+          vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "false");
+        }
+      },
+    );
+
+    it("reserves against a newly posted tracked receipt and its trace exactly once", async () => {
+      const article = await createArticle("AP02-RECEIPT-TRACKED-RESERVATION");
+      const positionId = article.positions[0]!.id;
+      await success(
+        request("PATCH", `${articlePath(article.id)}/tracking`, {
+          version: article.version,
+          mode: "lot",
+          rotation: "fifo",
+          expiryRequired: false,
+        }),
+      );
+      const readSales = await releaseSalesStockOrder({ itemId: positionId }, 5);
+      const sales = await readSales();
+      expect(sales).toMatchObject({
+        status: "open",
+        lines: [{ outstanding: 5, reserved: 0 }],
+      });
+      const endpoint = `/inventory/stock-items/${positionId}/tracked-movements`;
+      const data = {
+        kind: "receipt",
+        externalKey: randomUUID(),
+        reason: "Synthetic tracked inbound stock",
+        lotCode: "AP02-AUTO-RESERVE-LOT",
+        quantity: 2,
+      };
+      vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "true");
+      try {
+        const { movementId, traceIds } = await success<{
+          movementId: string;
+          traceIds: string[];
+        }>(request("POST", endpoint, data));
+        expect(traceIds).toHaveLength(1);
+        const traceId = traceIds[0]!;
+        const readTrace = () =>
+          scoped(workspaceId, project, async (tx) => ({
+            balance: await tx.inventoryStockTrace.findUniqueOrThrow({
+              where: { id: traceId },
+              select: { onHand: true, reserved: true, receiptMovementId: true },
+            }),
+            reservations: await tx.inventoryStockTraceReservation.findMany({
+              where: { workspaceId, projectId: project, traceId },
+              select: { ownerLineId: true, quantity: true },
+            }),
+            movements: await tx.inventoryStockTraceMovement.findMany({
+              where: { workspaceId, projectId: project, traceId },
+              select: { movementId: true, delta: true, reservedDelta: true },
+              orderBy: { movementId: "asc" },
+            }),
+          }));
+        const posted = await readTrace();
+        expect(posted.balance).toEqual({
+          onHand: 2,
+          reserved: 2,
+          receiptMovementId: movementId,
+        });
+        expect(posted.reservations).toEqual([
+          { ownerLineId: sales.lines[0]!.id, quantity: 2 },
+        ]);
+        expect(posted.movements).toHaveLength(2);
+        expect(posted.movements).toEqual(
+          expect.arrayContaining([
+            { movementId, delta: 2, reservedDelta: 0 },
+            expect.objectContaining({ delta: 0, reservedDelta: 2 }),
+          ]),
+        );
+        expect(await readSales()).toMatchObject({
+          lines: [{ outstanding: 5, reserved: 2 }],
+        });
+
+        expect(await success(request("POST", endpoint, data))).toEqual({
+          movementId,
+          traceIds,
+        });
+        expect(await readTrace()).toEqual(posted);
+        expect((await stock([positionId])).positions).toMatchObject([
+          { onHand: 2, reserved: 2 },
+        ]);
+      } finally {
+        vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "false");
+      }
     });
 
     it("rejects receiving against an article archived after issuance", async () => {

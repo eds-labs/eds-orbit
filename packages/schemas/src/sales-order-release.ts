@@ -8,6 +8,10 @@ import { languageCode } from "./project-settings.ts";
 import { salesDocumentAddresses } from "./sales-document-addresses.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesCurrencies, salesLineTotalsView } from "./sales-line.ts";
+import {
+  salesOrderDraftInput,
+  salesOrderDraftPatch,
+} from "./sales-order-draft.ts";
 
 const destinationKind = z.enum(["delivery", "pickup", "service"]);
 const expectedVersion = z.int().positive().max(2_147_483_646);
@@ -24,6 +28,20 @@ export const salesOrderReleaseInput = salesOrderReleasePreviewQuery.extend({
   approvalHash: salesOrderReleaseApprovalHash,
   confirmed: z.literal(true),
 });
+
+const saveAndReleaseRequest = salesOrderReleasePreviewQuery.extend({
+  requestId: z.uuid().toLowerCase(),
+});
+
+export const salesOrderSaveAndReleaseInput = z.union([
+  saveAndReleaseRequest.extend({ draft: salesOrderDraftInput }),
+  saveAndReleaseRequest.extend({
+    draftId: z.uuid(),
+    patch: salesOrderDraftPatch,
+  }),
+]);
+
+export const salesOrderSaveAndReleaseView = z.strictObject({ id: z.uuid() });
 
 export const salesOrderReleasePreviewView = z.strictObject({
   processProfile: salesOrderProcessProfile.optional(),

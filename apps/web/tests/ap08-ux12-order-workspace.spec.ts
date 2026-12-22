@@ -1,6 +1,11 @@
-import { closeDraftBillingAddress, revealDraftBillingAddress } from "./ap08-order-workspace-helpers";
+import {
+  closeDraftBillingAddress,
+  revealDraftBillingAddress,
+  saveAndCloseOrderDraft,
+} from "./ap08-order-workspace-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import {
@@ -202,7 +207,7 @@ test("captures matched order workspaces at desktop and mobile widths", async ({
           ).toBeInViewport();
           await expect(
             draft(page).getByRole("button", {
-              name: /save and close|save & close/i,
+              name: "Save & release", exact: true,
             }),
           ).toBeInViewport();
         }
@@ -243,7 +248,53 @@ async function newDraft(page: Page) {
   return editor;
 }
 
-async function fillNewDraft(editor: Locator, description: string) {
+async function createTaxedService(page: Page) {
+  const { draftProjectId } = fixture();
+  const project = `/api/projects/${draftProjectId}`;
+  await body(await mutate(page, `${project}/modules/inventory`, { enabled: true }, "PUT"));
+
+  const sales = `${project}/finance/sales`;
+  const issuers = await body<{ items: { id: string }[] }>(
+    await page.request.get(`${sales}/confirmation-issuers`),
+  );
+  if (!issuers.items.length) {
+    const companyData = `/api/management/projects/${draftProjectId}/company-data`;
+    const { version } = await body<{ version: number }>(await page.request.get(companyData));
+    await body(await mutate(page, companyData, {
+      version,
+      profile: {
+        ...emptyCompanyProfile,
+        legalName: "Synthetic workspace seller",
+        address: {
+          ...emptyCompanyProfile.address,
+          street: address.street,
+          postalCode: address.postalCode,
+          city: address.city,
+          country: address.countryCode,
+        },
+      },
+    }, "PUT"));
+    await body(await mutate(page, `${sales}/issuer-releases`, {
+      profileVersion: version + 1,
+      confirmed: true,
+      fields: ["legalName", "address"],
+    }));
+  }
+
+  const { items } = await body<{ items: { id: string; managedKind?: string | null }[] }>(
+    await page.request.get(`${project}/inventory/tax-classes`),
+  );
+  const taxClassId = items.find(({ managedKind }) => managedKind === "standard")?.id;
+  expect(taxClassId).toBeTruthy();
+  const sku = `UX12-SERVICE-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const { id } = await body<{ id: string }>(await mutate(page, `${project}/inventory/articles`, {
+    sku, name: "Synthetic installation service", baseUnitCode: "h", activate: true,
+    master: { articleType: "service", stockMode: "none", taxClassId },
+  }));
+  return { id, sku };
+}
+
+async function fillNewDraft(editor: Locator, description: string, article: { id: string; sku: string }) {
   await chooseSalesCustomer(
     editor.getByRole("combobox", { name: "Customer", exact: true }),
     fixture().draftCustomer.id,
@@ -258,8 +309,10 @@ async function fillNewDraft(editor: Locator, description: string) {
   ] as const)
     await editor.getByLabel(label, { exact: true }).fill(value);
   await closeDraftBillingAddress(editor);
+  await editorLine(editor, 0).getByRole("combobox", { name: "Item or service", exact: true })
+    .fill(article.sku);
+  await editor.page().locator(`[role="option"][data-choice-id="article:${article.id}"]`).click();
   await editor.getByLabel("Description", { exact: true }).fill(description);
-  await editor.getByLabel("Unit", { exact: true }).fill("h");
   const price = editor.getByLabel("Net unit price", { exact: true });
   await price.press("ControlOrMeta+a");
   await price.pressSequentially("30.00");
@@ -311,7 +364,8 @@ test.describe("live order workspace", () => {
     await contextToggle.press("Enter");
     await expect(orderSections).toBeHidden();
 
-    await fillNewDraft(editor, "New integrated service");
+    const article = await createTaxedService(page);
+    await fillNewDraft(editor, "New integrated service", article);
     const save = responseAt(page, drafts, "POST");
     await editor
       .getByRole("button", { name: "Save draft", exact: true })
@@ -326,10 +380,7 @@ test.describe("live order workspace", () => {
       .poll(() => new URL(page.url()).searchParams.get("id"))
       .toBe(created.id);
     await expect(
-      editor.getByRole("button", { name: /save and close|save & close/i }),
-    ).toBeVisible();
-    await expect(
-      editor.getByRole("link", { name: "Review release", exact: true }),
+      editor.getByRole("button", { name: "Save & release", exact: true }),
     ).toBeVisible();
     expect(
       (
@@ -358,9 +409,7 @@ test.describe("live order workspace", () => {
       .getByLabel("Description", { exact: true })
       .fill("Updated integrated service");
     const update = responseAt(page, `${drafts}/${created.id}`, "PATCH");
-    await editor
-      .getByRole("button", { name: /save and close|save & close/i })
-      .click();
+    await saveAndCloseOrderDraft(editor);
     const saved = await body<SalesOrderDraftView>(await update);
     expect(saved.version).toBe(created.version + 1);
     expect(saved.lines[0]?.description).toBe("Updated integrated service");
@@ -542,9 +591,7 @@ test.describe("live order workspace", () => {
       .getByLabel("Description", { exact: true })
       .fill("Save first independent visit");
     const update = responseAt(page, `${drafts}/${first.id}`, "PATCH");
-    await draft(page)
-      .getByRole("button", { name: "Save & close", exact: true })
-      .click();
+    await saveAndCloseOrderDraft(draft(page));
     expect(
       (await body<SalesOrderDraftView>(await update)).lines[0]?.description,
     ).toBe("Save first independent visit");
@@ -689,9 +736,7 @@ test.describe("live order workspace", () => {
     const nextVersion = await body<SalesOrderDraftView>(stale);
     expect(nextVersion.version).toBe(created.version + 1);
     const conflict = responseAt(page, `${drafts}/${created.id}`, "PATCH");
-    await editor
-      .getByRole("button", { name: /save and close|save & close/i })
-      .click();
+    await saveAndCloseOrderDraft(editor);
     expect((await conflict).status()).toBe(409);
     await expect(last).toHaveValue("Unsaved last line from first session");
     expect(new URL(page.url()).searchParams.get("id")).toBe(created.id);
@@ -760,7 +805,7 @@ test.describe("live order workspace", () => {
       ).toBeVisible();
       await expect(positionEditor(published)).toBeVisible();
       await expect(
-        published.getByRole("button", { name: /save and close|save & close/i }),
+        published.getByRole("button", { name: "Save & release", exact: true }),
       ).toBeVisible();
 
       const lineIds = ["panel-draft-lines", "panel-draft-totals"];

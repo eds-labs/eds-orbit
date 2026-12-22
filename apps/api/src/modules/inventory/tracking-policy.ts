@@ -130,7 +130,7 @@ export async function changeTrackingPolicy(
 export async function trackingSlices(
   tx: DbTx,
   scope: Scope,
-  target: { itemId: string } | { articleId: string },
+  target: { itemId: string; receiptMovementId?: string } | { articleId: string },
   page?: { cursor?: string; take: number },
 ) {
   const [day, rows] = await Promise.all([

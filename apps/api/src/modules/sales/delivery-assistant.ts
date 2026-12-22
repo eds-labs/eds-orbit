@@ -25,6 +25,7 @@ import {
   reservationStockPositions,
 } from "../inventory/contract.ts";
 import { resolveSalesShippingMethod } from "./delivery-details.ts";
+import { assertDeliveryMatchesPick } from "./pick-lock.ts";
 import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { requireModule } from "./gate.ts";
 import { assertOrderAdvanceDelivery } from "./order-advances.ts";
@@ -319,6 +320,11 @@ export async function prepareDeliveryPlan(
   const shippingMethod = await resolveSalesShippingMethod(
     tx, s, input.shippingMethodId, order.deliveryDetails?.shippingMethod,
   );
+  await assertDeliveryMatchesPick(tx, s, order, {
+    destination,
+    shippingMethodId: shippingMethod?.id,
+    lines: input.lines,
+  });
   await assertDeliveryShippingMethodTax(tx, s, order, shippingMethod?.id ?? input.shippingMethodId, destination ?? undefined);
   const approvalHash = hash({
     scope: tenant(s),

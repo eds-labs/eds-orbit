@@ -347,7 +347,7 @@ export function SalesRecordView() {
             showRead={visible}
             renderDraft={
               autoEdit
-                ? (draft) =>
+                ? (draft, refresh) =>
                     !draft.immediateSale || editOrder ? (
                       <OrderDraftRoute
                         key={`${identity.user.id}:${project.id}:${orderId}`}
@@ -356,6 +356,7 @@ export function SalesRecordView() {
                         navigationActions={backActions}
                         directSale={draft.immediateSale === true}
                         resume={returnToOrders}
+                        onReleased={refresh}
                       />
                     ) : null
                 : undefined

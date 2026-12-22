@@ -3,7 +3,11 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import { salesQuantityDecimal } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
+import {
+  compareSalesQuantities,
+  salesQuantityDecimal,
+  subtractSalesQuantities,
+} from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { salesDeliveryDetails } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { SALES_PROCESS_PREPAYMENT_REQUIRED } from "../../../../../packages/schemas/src/sales-process-profiles.ts";
@@ -18,8 +22,13 @@ import {
   salesOrderReleaseApprovalHash,
   salesOrderReleaseInput,
   salesOrderReleasePreviewQuery,
+  salesOrderSaveAndReleaseInput,
   type SalesOrderReleasePreview,
 } from "../../../../../packages/schemas/src/sales-order-release.ts";
+import {
+  commerceSalesOrderImportReceipt,
+  type CommerceSalesOrderImportReceipt,
+} from "../../../../../packages/schemas/src/sales-commerce-order-import.ts";
 import { frozenSalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-representative-reference.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
@@ -30,6 +39,7 @@ import {
   allocateSetComposition,
   assertOfferReferences,
   resolveSalesStockPosition,
+  reservationStockPositions,
   assertProductOperation,
   assessProductOperation,
   requireProductOperationAllowed,
@@ -46,11 +56,18 @@ import {
   readSalesDiscountApproval,
   requireSalesDiscountApproval,
 } from "./discount-approvals.ts";
-import { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
+import {
+  orderShippingChargeLineId,
+  resolveOrderShippingCharge,
+} from "./order-shipping-charge.ts";
 import { displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
-import { legacyDraftUnit } from "./order-drafts.ts";
+import {
+  createOrderDraft,
+  legacyDraftUnit,
+  patchOrderDraft,
+} from "./order-drafts.ts";
 import { orderDraftDocumentAddresses } from "./order-draft-terms.ts";
 import { createSalesOrderAdvanceRequest } from "./order-advances.ts";
 import { assertOrderProcessContent } from "./order-process-policy.ts";
@@ -60,10 +77,25 @@ import {
 } from "./process-profiles.ts";
 import { assertPdfLineText } from "./pdf.ts";
 import { freezeOrderRepresentative } from "./order-representative-snapshot.ts";
-import { offerSnapshot, orderView } from "./service.ts";
-import { enableSetSalesWrites, fulfilmentPositions } from "./set-fulfilment.ts";
+import {
+  bookOrderReservations,
+  offerSnapshot,
+  orderView,
+  planOrderReservation,
+} from "./service.ts";
+import {
+  enableSetSalesWrites,
+  fulfilmentPositions,
+  physicalLine,
+} from "./set-fulfilment.ts";
+import { availableWithin, stockPositionIds } from "./stock-availability.ts";
 
 export { salesOrderReleaseInput as releaseOrderInput };
+
+const saveAndReleaseReceipt = z.strictObject({
+  requestId: z.uuid(),
+  requestHash: salesOrderReleaseApprovalHash,
+});
 
 export const releasedOrderSnapshot = offerSnapshot.extend({
   schemaVersion: z.literal(1),
@@ -73,6 +105,8 @@ export const releasedOrderSnapshot = offerSnapshot.extend({
   deliveryDetails: salesDeliveryDetails.optional(),
   destination: saleDestination,
   approvalHash: salesOrderReleaseApprovalHash.optional(),
+  saveAndRelease: saveAndReleaseReceipt.optional(),
+  commerceImport: commerceSalesOrderImportReceipt.optional(),
   representative: frozenSalesRepresentativeReference.optional(),
   priceProvenance: z.array(z.strictObject({
     lineId: z.uuid(),
@@ -103,6 +137,83 @@ async function findOrder(tx: DbTx, s: Scope, id: string) {
   });
   if (!order) throw new DomainError("NOT_FOUND", 404);
   return order;
+}
+
+/** Materialize commercial positions using the native item and Set binding rules. */
+export async function bindNativeOrderLines(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  lines: SalesOrderDraftSnapshot["lines"],
+  firstPosition = 0,
+) {
+  const scope = offerScope(s);
+  const references = lines.flatMap<
+    { itemId: string } | { articleId: string }
+  >(({ itemId, articleId }) =>
+    itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+  );
+  const articleTypes = await assertOfferReferences(tx, s, references, "accept");
+  let nextReference = 0;
+  const quantityLines = [];
+  for (const [position, line] of lines.entries()) {
+    const type =
+      line.itemId || line.articleId ? articleTypes[nextReference++] : undefined;
+    let set = line.setSnapshot;
+    const composition = line.setComposition;
+    if (type === "bundle") {
+      if (set) {
+        if (
+          composition ||
+          line.itemId ||
+          set.articleId !== line.articleId ||
+          set.location !== line.setLocation
+        )
+          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+        await validateSetOfferSnapshot(tx, s, set, true);
+      } else {
+        if (
+          !composition ||
+          composition.articleId !== line.articleId ||
+          line.setLocation
+        )
+          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+        set = await allocateSetComposition(tx, s, composition);
+      }
+    } else if (set || composition) {
+      throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
+    }
+    const itemId =
+      line.itemId ??
+      (line.articleId && !set
+        ? await resolveSalesStockPosition(
+            tx,
+            s,
+            line.articleId,
+            line.unitSnapshot && line.unitSnapshot.baseQuantity !== null,
+          )
+        : null);
+    const row = {
+      ...scope,
+      orderId,
+      sourceDraftLineId: line.id,
+      itemId,
+      articleId: itemId ? null : (line.articleId ?? null),
+      position: firstPosition + position,
+      quantity: line.quantity,
+      taxBasisPoints: line.taxBasisPoints,
+      unitNet: line.unitNet,
+      description: line.description,
+      articleName: line.articleName ?? null,
+      salesDescription: line.salesDescription ?? null,
+      unitSnapshot: line.unitSnapshot ?? legacyDraftUnit(line),
+      setVersionId: set?.versionId ?? null,
+      setSnapshot: set ?? null,
+    };
+    fulfilmentPositions({ ...row, id: line.id }, line.quantity);
+    quantityLines.push(row);
+  }
+  return quantityLines;
 }
 
 /** Resolve exactly the source the approver sees, while leaving history and stock untouched. */
@@ -142,71 +253,7 @@ async function prepareOrderRelease(
   if (!profile.active) throw new DomainError("CUSTOMER_PROFILE_ARCHIVED", 409);
   await requireCommercialPartner(tx, s, profile.partnerId);
 
-  const references = draft.lines.flatMap<
-    { itemId: string } | { articleId: string }
-  >(({ itemId, articleId }) =>
-    itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
-  );
-  const articleTypes = await assertOfferReferences(tx, s, references, "accept");
-  let nextReference = 0;
-  const quantityLines = [];
-  for (const [position, line] of draft.lines.entries()) {
-    const type =
-      line.itemId || line.articleId ? articleTypes[nextReference++] : undefined;
-    let set = line.setSnapshot;
-    const composition = line.setComposition;
-    if (type === "bundle") {
-      if (set) {
-        if (
-          composition ||
-          line.itemId ||
-          set.articleId !== line.articleId ||
-          set.location !== line.setLocation
-        )
-          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-        await validateSetOfferSnapshot(tx, s, set, true);
-      } else {
-        if (
-          !composition ||
-          composition.articleId !== line.articleId ||
-          line.setLocation
-        )
-          throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-        set = await allocateSetComposition(tx, s, composition);
-      }
-    } else if (set || composition) {
-      throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
-    }
-    const itemId =
-      line.itemId ??
-      (line.articleId && !set
-        ? await resolveSalesStockPosition(
-            tx,
-            s,
-            line.articleId,
-            line.unitSnapshot && line.unitSnapshot.baseQuantity !== null,
-          )
-        : null);
-    const row = {
-      ...scope,
-      orderId: order.id,
-      sourceDraftLineId: line.id,
-      itemId,
-      articleId: itemId ? null : (line.articleId ?? null),
-      position,
-      quantity: line.quantity,
-      taxBasisPoints: line.taxBasisPoints,
-      unitNet: line.unitNet,
-      description: line.description,
-      articleName: line.articleName ?? null,
-      salesDescription: line.salesDescription ?? null,
-      unitSnapshot: line.unitSnapshot ?? legacyDraftUnit(line),
-      setVersionId: set?.versionId ?? null,
-      setSnapshot: set ?? null,
-    };
-    fulfilmentPositions({ ...row, id: line.id }, line.quantity);
-    quantityLines.push(row);
-  }
+  const quantityLines = await bindNativeOrderLines(tx, s, order.id, draft.lines);
   const assignedStock = quantityLines.flatMap(({ itemId, position }) =>
     itemId && !draft.lines[position]!.itemId ? [{ position, itemId }] : [],
   );
@@ -259,8 +306,7 @@ async function prepareOrderRelease(
   const contentLanguage = draft.terms?.contentLanguage ??
     (await offerContentLanguages(tx, s)).defaultLanguage;
   const shippingLine: SalesOrderDraftSnapshot["lines"][number] | undefined = shippingCharge && (() => {
-    const source = hash({ orderId: order.id, purpose: "shipping_charge" });
-    const id = `${source.slice(0, 8)}-${source.slice(8, 12)}-4${source.slice(13, 16)}-8${source.slice(17, 20)}-${source.slice(20, 32)}`;
+    const id = orderShippingChargeLineId(order.id);
     if (verifiedLines.some((line) => line.id === id))
       throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
     const description = contentLanguage.split("-")[0] === "de" ? "Versandkosten" : "Shipping";
@@ -581,7 +627,6 @@ export async function releaseOrderDraft(
   lane: ReleaseLane = {},
 ) {
   await requireModule(tx, s);
-  const scope = offerScope(s);
   const order = await findOrder(tx, s, id);
   requireReleaseLane(order, lane.immediateSale === true);
   const input = salesOrderReleaseInput.parse(raw);
@@ -596,6 +641,83 @@ export async function releaseOrderDraft(
       throw new DomainError("ORDER_RELEASE_RETRY_CONFLICT", 409);
     return orderView(tx, s, order.id);
   }
+  return commitOrderRelease(tx, s, order, input, lane);
+}
+
+/** Save and release under the same project transaction as native Sales writes. */
+export async function saveAndReleaseOrderDraft(
+  tx: DbTx,
+  s: Scope,
+  raw: unknown,
+  commerceImport?: CommerceSalesOrderImportReceipt,
+) {
+  await requireModule(tx, s);
+  const input = salesOrderSaveAndReleaseInput.parse(raw);
+  const { requestId, destinationKind } = input;
+  const scope = offerScope(s);
+  const requestHash = hash({ actorId: s.userId, input });
+  const prior = await tx.financeSaleOrder.findFirst({
+    where: {
+      ...scope,
+      releaseSnapshot: { path: ["saveAndRelease", "requestId"], equals: requestId },
+    },
+    select: { id: true, releaseSnapshot: true },
+  });
+  if (prior) {
+    const { saveAndRelease } = releasedOrderSnapshot.parse(prior.releaseSnapshot);
+    if (saveAndRelease?.requestHash !== requestHash)
+      throw new DomainError("ORDER_RELEASE_RETRY_CONFLICT", 409);
+    return { id: prior.id };
+  }
+
+  let draft;
+  if ("draft" in input) {
+    if (input.draft.immediateSale)
+      throw new DomainError("SALES_IMMEDIATE_SALE_REQUIRED", 409);
+    const previous = await tx.financeSaleOrder.findFirst({
+      where: { ...scope, draftRequestId: input.draft.id },
+      select: { status: true },
+    });
+    if (previous)
+      throw new DomainError(previous.status === "draft"
+        ? "SALES_ORDER_DRAFT_CONFLICT"
+        : "ORDER_ALREADY_RELEASED", 409);
+    draft = await createOrderDraft(tx, s, input.draft, undefined, destinationKind);
+  } else {
+    const existing = await findOrder(tx, s, input.draftId);
+    requireReleaseLane(existing, false);
+    if (existing.status !== "draft")
+      throw new DomainError("ORDER_ALREADY_RELEASED", 409);
+    draft = await patchOrderDraft(tx, s, input.draftId, input.patch, destinationKind);
+  }
+
+  const order = await findOrder(tx, s, draft.id);
+  requireReleaseLane(order, false);
+  await commitOrderRelease(tx, s, order, {
+    expectedVersion: draft.version,
+    destinationKind,
+    saveAndRelease: { requestId, requestHash },
+    commerceImport,
+  }, {});
+  return { id: order.id };
+}
+
+type OrderReleaseCommit = {
+  expectedVersion: number;
+  destinationKind?: z.infer<typeof saleDestination>["kind"];
+  approvalHash?: string;
+  saveAndRelease?: z.infer<typeof saveAndReleaseReceipt>;
+  commerceImport?: CommerceSalesOrderImportReceipt;
+};
+
+async function commitOrderRelease(
+  tx: DbTx,
+  s: Scope,
+  order: ReleaseOrder,
+  input: OrderReleaseCommit,
+  lane: ReleaseLane,
+) {
+  const scope = offerScope(s);
   if (order.status !== "draft")
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
   if (order.version !== input.expectedVersion)
@@ -610,7 +732,7 @@ export async function releaseOrderDraft(
   );
   const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
     prepared;
-  if (input.approvalHash !== approvalHash)
+  if (input.approvalHash !== undefined && input.approvalHash !== approvalHash)
     throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
   await requireSalesDiscountApproval(
     tx,
@@ -645,7 +767,12 @@ export async function releaseOrderDraft(
       releaseCompanyId: company.id,
       releasedAt,
       releasedBy: s.userId,
-      releaseSnapshot: json({ ...snapshot, approvalHash }),
+      releaseSnapshot: json({
+        ...snapshot,
+        approvalHash,
+        ...(input.saveAndRelease && { saveAndRelease: input.saveAndRelease }),
+        ...(input.commerceImport && { commerceImport: input.commerceImport }),
+      }),
       draftPartnerId: null,
       draftSnapshot: Prisma.DbNull,
       destination: json(snapshot.destination),
@@ -677,7 +804,52 @@ export async function releaseOrderDraft(
     destination: snapshot.destination.kind,
     lineCount: quantityLines.length,
   });
-  const released = await orderView(tx, s, order.id);
+  let released = await orderView(tx, s, order.id);
+  if (
+    input.saveAndRelease &&
+    (!processProfile || processProfile.kind === "b2b") &&
+    await reserveAvailableOrderLines(tx, s, released, {
+      prefix: `release-reservation:${order.id}:`,
+      requestHash: input.saveAndRelease.requestHash,
+    })
+  ) {
+    released = await orderView(tx, s, order.id);
+  }
   await queueSalesDeliveryFollowup(tx, s, released);
   return released;
+}
+
+/** Reserve only available native stock without turning a shortfall into a release failure. */
+export async function reserveAvailableOrderLines(
+  tx: DbTx,
+  s: Scope,
+  order: Awaited<ReturnType<typeof orderView>>,
+  operation: { prefix: string; requestHash: string },
+  eligibleLineIds?: ReadonlySet<string>,
+) {
+  const physical = order.lines.filter((line) => physicalLine(line) &&
+    (!eligibleLineIds || eligibleLineIds.has(line.id)) &&
+    compareSalesQuantities(line.outstanding, line.reserved) > 0,
+  );
+  if (!physical.length) return false;
+  const { positions } = await reservationStockPositions(
+    tx,
+    s,
+    physical.flatMap(stockPositionIds),
+    true,
+  );
+  const remaining = new Map(positions.map(({ id, available }) => [id, available]));
+  const changes = [];
+  for (const line of physical) {
+    const quantity = availableWithin(line, remaining, subtractSalesQuantities(line.outstanding, line.reserved));
+    if (compareSalesQuantities(quantity, 0) <= 0) continue;
+    const change = planOrderReservation(line, quantity);
+    for (const { itemId, quantity: consumed } of change.components) {
+      remaining.set(itemId, remaining.get(itemId)! - consumed);
+    }
+    changes.push(change);
+  }
+  if (!changes.length) return false;
+  await bookOrderReservations(tx, s, order, changes, operation);
+  return true;
 }

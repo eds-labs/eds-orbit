@@ -190,7 +190,7 @@ test("captures matching order defaults and recorded price at desktop and mobile 
             row(draft).getByLabel("Description", { exact: true }),
           ).toBeInViewport({ ratio: 0.95 });
           await expect(
-            draft.getByRole("button", { name: "Save & close", exact: true }),
+            draft.getByRole("button", { name: "Save & release", exact: true }),
           ).toBeInViewport();
           await expect(
             draft

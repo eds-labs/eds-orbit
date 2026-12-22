@@ -2645,13 +2645,17 @@
         "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
         "docs/erp/requirements/ap01-6a-bundles-bom.md",
         "apps/api/src/modules/inventory/service.ts",
         "apps/api/src/modules/sales/service.ts",
         "apps/api/src/modules/sales/set-fulfilment.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-026",
-        "apps/api/tests/sales-trade-sets.integration.test.ts"
+        "apps/api/tests/sales-trade-sets.integration.test.ts",
+        "docs/IMPLEMENTATION_STATUS.md#erp-automatic-backlog-allocation-from-receipts-local",
+        "apps/api/tests/sales-receipt-allocation.integration.test.ts",
+        "apps/api/tests/purchasing-order-receipts.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -2660,9 +2664,10 @@
         "Set reservations, cancellations and shipments use the existing scoped stock transaction. General reservation expiry and policy remain AP04 work.",
         "Observed — Sales reserve/deliver/cancel uses stable movement keys and shared project lock. Executed tests prove single last-unit winner and synthetic replay. Source exposes reserve/deliver UI, with no general reservation release/expiry UI.",
         "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
-        "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce"
+        "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce",
+        "Positive native Inventory receipts can allocate the received quantity to open Sales backlog in one scoped transaction. Local evidence covers exact priority, scoped authorization, existing reservations and replay."
       ],
-      "lastReviewedAt": "2026-12-20T12:31:00Z"
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "MER-001",
@@ -14147,13 +14152,17 @@
         "tests": "partial"
       },
       "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.04.md#acceptance",
         "apps/web/tests/ap08-position-editor.spec.ts",
         "docs/erp/requirements/orbit-erp-ap08/evidence/AP08.04.md#acceptance",
         "packages/db/prisma/migrations/202612110001_sales_order_drafts/migration.sql",
         "apps/api/tests/sales-order-drafts.integration.test.ts",
         "apps/web/tests/ap08-order-draft.spec.ts",
-        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md",
+        "docs/IMPLEMENTATION_STATUS.md#erp-standard-order-save-and-release-local",
+        "apps/web/tests/ap08-ux12-order-workspace.spec.ts",
+        "apps/web/tests/ap08-core-acceptance.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -14161,9 +14170,10 @@
         "AP08-UX.04 verifies the compact native positions editor in order and offer drafts, including exact amounts, saved lines, conflicts and Studio publications. The broader requirement retains its existing layer status.",
         "AP08.04 delivers and locally verifies scoped native order drafts without an offer, isolated migration, versioned updates and native Studio Create/Edit. Existing issued and offered Sales records remain on their original read paths.",
         "The status covers part of SAL-002. Shared position editing and the broader context-transition workflows are owned by later AP08 tasks.",
-        "AP08-UX.19 adds transactional first-save and upgrade references with version, link and snapshot compatibility. Local acceptance covers retries, parallel writes, separate projects and Direct Sale drafts."
+        "AP08-UX.19 adds transactional first-save and upgrade references with version, link and snapshot compatibility. Local acceptance covers retries, parallel writes, separate projects and Direct Sale drafts.",
+        "The standard order editor supports draft-only save and atomic save and release through quick and full layouts. Browser coverage uses the native Sales, Inventory and Finance workflow."
       ],
-      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-003",
@@ -14188,42 +14198,77 @@
         "tests": "partial"
       },
       "evidence": [
-        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
+        "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md",
+        "docs/IMPLEMENTATION_STATUS.md#erp-standard-order-save-and-release-local",
+        "apps/api/tests/sales-order-release.integration.test.ts",
+        "apps/api/tests/sales-discount-approval.integration.test.ts",
+        "docs/IMPLEMENTATION_STATUS.md#erp-released-order-editing-and-confirmed-pick-protection-local",
+        "apps/api/tests/sales-order-revisions.integration.test.ts",
+        "apps/web/tests/ap08-order-revision.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "AP08-UX.19 verifies the reference transition during explicit release, including confirmation PDF and preserved draft lookup aliases. This covers the reference and release slice; later revisions and partial cancellation are outside this review."
+        "AP08-UX.19 verifies the reference transition during explicit release, including confirmation PDF and preserved draft lookup aliases. This covers the reference and release slice; later revisions and partial cancellation are outside this review.",
+        "The standard save-and-release command preserves document validation, exact discount approval and request replay. The existing editor opens the released order. Post-release editing belongs to a later slice.",
+        "Direct released-order amendments use one versioned save, available stock reconciliation, and historical source protections."
       ],
-      "lastReviewedAt": "2026-12-18T13:12:26+01:00"
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-005",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
+        "docs/IMPLEMENTATION_STATUS.md#erp-standard-order-save-and-release-local",
+        "apps/api/tests/sales-order-release.integration.test.ts",
+        "apps/web/tests/ap08-core-acceptance.spec.ts",
+        "docs/IMPLEMENTATION_STATUS.md#erp-released-order-editing-and-confirmed-pick-protection-local",
+        "apps/api/tests/sales-order-revisions.integration.test.ts",
+        "apps/api/tests/sales-pick-list.integration.test.ts",
+        "docs/IMPLEMENTATION_STATUS.md#erp-automatic-backlog-allocation-from-receipts-local",
+        "apps/api/tests/sales-receipt-allocation.integration.test.ts",
+        "apps/api/tests/purchasing-order-receipts.integration.test.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "The standard save-and-release command reserves available native stock without changing on-hand balances, including partial stock. Integration coverage checks replay, authorization and competing allocations. Automatic allocation on a later receipt belongs to a separate slice.",
+        "Direct order revisions adjust existing stock reservations and reserve available quantities for new and increased positions. Confirmed picks guard the affected quantities.",
+        "Positive native Inventory receipts can allocate the received quantity to open Sales backlog in one scoped transaction. Local evidence covers exact priority, scoped authorization, existing reservations and replay."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-006",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
+        "docs/IMPLEMENTATION_STATUS.md#erp-released-order-editing-and-confirmed-pick-protection-local",
+        "apps/api/tests/sales-pick-list.integration.test.ts",
+        "apps/api/tests/sales-consolidated-delivery.integration.test.ts",
+        "docs/IMPLEMENTATION_STATUS.md#erp-shipping-readiness-and-warehouse-handoff-local",
+        "apps/api/tests/sales-shipping-readiness.integration.test.ts",
+        "apps/web/tests/ap08-core-acceptance.spec.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "Matching native delivery closes confirmed picking. An authorized cancellation prior to fulfillment records the outcome without stock movement; existing delivery evidence stays available.",
+        "The shipping-readiness contract exposes eligible reserved quantities, per-order partial delivery and blockers. A guarded claim hands off the native confirmed pick to dispatch and packing consumers."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-007",
@@ -14243,15 +14288,19 @@
       "requirementId": "SAL-008",
       "status": {
         "database": "not_reviewed",
-        "backend": "not_reviewed",
+        "backend": "partial",
         "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "The local workflow issues a partial invoice from the original booked delivery after the remaining quantities have shipped."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-009",
@@ -14285,15 +14334,19 @@
       "requirementId": "SAL-011",
       "status": {
         "database": "not_reviewed",
-        "backend": "not_reviewed",
+        "backend": "partial",
         "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "Sales readiness rechecks coverage against the current commercial revision and holds changed orders until Finance reviews them."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-012",
@@ -14355,15 +14408,19 @@
       "requirementId": "SAL-016",
       "status": {
         "database": "not_reviewed",
-        "backend": "not_reviewed",
+        "backend": "partial",
         "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "The shared release command preserves native process and discount gates for the tested Sales scenarios."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-017",
@@ -14396,16 +14453,23 @@
     {
       "requirementId": "SAL-019",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
+        "database": "partial",
+        "backend": "partial",
         "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "tests": "partial"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/sales-order-workflow-acceptance.md",
+        "docs/IMPLEMENTATION_STATUS.md#erp-automatic-release-of-imported-commerce-orders-local",
+        "apps/api/src/modules/sales/commerce-order-import.ts",
+        "apps/api/tests/sales-commerce-order-import.integration.test.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "A synthetic project/shop/channel authority exercises the shared native save-and-release path with replay protection. AP06 live ingestion and reconciliation of external reservations remain pending."
+      ],
+      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
     },
     {
       "requirementId": "SAL-020",

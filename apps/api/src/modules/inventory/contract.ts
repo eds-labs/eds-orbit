@@ -14,6 +14,7 @@ export {
   offerCatalog,
   offerCatalog as salesOfferCatalog,
 } from "./service.ts";
+export { readSalesAllocationReceipt } from "./receipt-allocation.ts";
 export { resolveSalesUnitSnapshot } from "./sales-units.ts";
 export { active } from "./gate.ts";
 export {
@@ -53,6 +54,7 @@ export {
   assertPurchasingStockArticle,
   listPurchaseStockPositions,
   postCommittedPurchaseReceipt,
+  allocateSalesForPostedPurchaseReceipt,
   purchaseStockQuantity,
 } from "./purchase-receipts.ts";
 export { assertPurchasingPlanningWarehouse, assertPurchasingPlanningReceiptPosition } from "./purchasing-planning-warehouse.ts";

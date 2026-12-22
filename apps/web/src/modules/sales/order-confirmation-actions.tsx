@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { taxDocumentMessage } from "./document-tax-fields";
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Loading, Modal } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
@@ -156,7 +156,16 @@ export function OrderConfirmationActions({
   const de = locale === "de";
   const L = (german: string, english: string) => (de ? german : english);
   const isDraft = record.state === "draft" && record.revision !== undefined;
+  const standardProfile = !record.processProfile || record.processProfile.kind === "b2b";
+  const standardRelease = standardProfile &&
+    (!record.discountApproval || record.discountApproval.status === "approved");
   const base = `${financePath(project.id)}/sales`;
+  useEffect(() => {
+    if (!release) return;
+    const tab = work.tabs().find((item) => item.key === key);
+    if (tab && !tab.dirty && !tab.saving)
+      work.remember({ ...tab, title: record.reference });
+  }, [key, record.reference, release, work]);
   const issuerPath =
     dialog === "confirm" && canWrite ? `${base}/confirmation-issuers` : null;
   const issuers = useResource<SalesOrderConfirmationIssuers>(issuerPath);
@@ -221,6 +230,54 @@ export function OrderConfirmationActions({
     }
   }
 
+  async function saveAndReleaseDraft(expectedVersion: number, destination: DestinationKind = "") {
+    const attempt = work.read<{
+      expectedVersion: number; destination: DestinationKind; requestId: string;
+    } | null>(key, "savedReleaseAttempt", null);
+    const requestId = attempt?.expectedVersion === expectedVersion && attempt.destination === destination
+      ? attempt.requestId
+      : crypto.randomUUID();
+    work.write(key, "savedReleaseAttempt", { expectedVersion, destination, requestId }, null);
+    await post(`${base}/order-drafts/save-and-release`, {
+      requestId,
+      draftId: record.id,
+      patch: { expectedVersion },
+      ...(destination && { destinationKind: destination }),
+    });
+    const tab = work.tabs().find((item) => item.key === key);
+    if (!tab?.dirty && !tab?.saving) work.reset(key);
+  }
+
+  async function releaseSavedDraft() {
+    const expectedVersion = record.revision;
+    if (!canWrite || !isDraft || expectedVersion === undefined || dirty || pending.current)
+      return;
+    pending.current = true;
+    setRequestPending(true);
+    setError(null);
+    try {
+      await saveAndReleaseDraft(expectedVersion);
+      onChange();
+    } catch (issue) {
+      const known = issue instanceof ApiError && knownErrors[issue.code];
+      const taxError = issue instanceof ApiError && taxDocumentMessage(issue.code, L);
+      setError(taxError || (known
+        ? L(known[0], known[1])
+        : issue instanceof ApiError && issue.code.startsWith("SALES_DISCOUNT_")
+          ? L(
+              "Öffne den Entwurf und prüfe den aktuellen Rabattfreigabestatus.",
+              "Open the draft and check the current discount approval status.",
+            )
+          : L(
+              "Die Freigabe ist fehlgeschlagen. Prüfe den Auftrag und versuche es erneut.",
+              "The order could not be released. Review it and try again.",
+            )));
+    } finally {
+      pending.current = false;
+      setRequestPending(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
@@ -236,7 +293,9 @@ export function OrderConfirmationActions({
     setRequestPending(true);
     setError(null);
     try {
-      if (dialog === "release" && approval) {
+      if (dialog === "release" && approval && standardProfile) {
+        await saveAndReleaseDraft(approval.expectedVersion, destinationKind);
+      } else if (dialog === "release" && approval) {
         const released = await post<{ id: string; externalKey: string }>(
           `${base}/orders/${record.id}/release`,
           {
@@ -331,12 +390,13 @@ export function OrderConfirmationActions({
           <Button
             size="sm"
             type="button"
-            disabled={dirty}
-            onClick={() => open("release")}
+            disabled={dirty || requestPending}
+            onClick={() => standardRelease ? void releaseSavedDraft() : open("release")}
             className="min-h-11 sm:min-h-9"
           >
             {releaseLabel}
           </Button>
+          {!dialog && error && <Alert kind="error">{error}</Alert>}
           {dirty && (
             <p className="text-sm text-muted-foreground" role="status">
               {L(

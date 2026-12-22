@@ -13,30 +13,22 @@ import {
 } from "../../../../../packages/schemas/src/sales-order-revision";
 import { financePath } from "./api";
 import { OrderRevisionComparison } from "./order-revision-details";
-import { PaymentConditionChoice } from "./payment-condition-choice";
 import {
   displaySalesQuantity,
   hasSalesQuantity,
   parsePositionQuantity,
 } from "./sales-position-values";
 
-type Kind = SalesOrderRevisionInput["kind"];
 type Localize = (de: string, en: string) => string;
 type LineDraft = {
   key: number;
   lineId: string;
   quantity: string;
-  unitNet: string;
 };
 type Reviewed = {
   input: SalesOrderRevisionInput;
   preview: SalesOrderRevisionPreview;
   externalKey: string;
-};
-type Conditions = {
-  method?: string;
-  term?: string;
-  deliveryTerms?: string;
 };
 type Busy = "preview" | "approve" | "reload";
 type ActionError = {
@@ -44,12 +36,6 @@ type ActionError = {
   stale?: boolean;
   retry?: boolean;
 };
-
-function label(kind: Kind, L: Localize) {
-  return kind === "amendment"
-    ? L("Auftrag ändern", "Amend order")
-    : L("Teilstorno", "Partial cancellation");
-}
 
 function actionError(error: unknown, stage: Busy, L: Localize): ActionError {
   const unknownOutcome =
@@ -160,97 +146,54 @@ function actionError(error: unknown, stage: Busy, L: Localize): ActionError {
 }
 
 function blankLine(key: number): LineDraft {
-  return { key, lineId: "", quantity: "", unitNet: "" };
-}
-
-function requestFor({
-  kind,
-  expectedVersion,
-  reason,
-  lines,
-  conditions,
-}: {
-  kind: Kind;
-  expectedVersion: number;
-  reason: string;
-  lines: LineDraft[];
-  conditions: Conditions;
-}) {
-  const change = {
-    expectedVersion,
-    reason: reason.trim(),
-    kind,
-  };
-  if (kind === "cancellation")
-    return salesOrderRevisionInput.safeParse({
-      ...change,
-      lines: lines.map(({ lineId, quantity }) => ({
-        lineId,
-        quantity: parsePositionQuantity(quantity),
-      })),
-    });
-  const selected = lines
-    .filter(({ lineId, quantity, unitNet }) => lineId || quantity || unitNet)
-    .map(({ lineId, quantity, unitNet }) => ({
-      lineId,
-      ...(quantity.trim() && { openQuantity: parsePositionQuantity(quantity) }),
-      ...(unitNet.trim() && { unitNet: unitNet.trim().replace(",", ".") }),
-    }));
-  const invalidQuantity = lines.some(
-    ({ quantity }) =>
-      quantity.trim() && parsePositionQuantity(quantity) === undefined,
-  );
-  if (invalidQuantity || (!selected.length && !Object.keys(conditions).length))
-    return;
-  return salesOrderRevisionInput.safeParse({
-    ...change,
-    lines: selected,
-    ...(conditions.method !== undefined && {
-      paymentMethodId: conditions.method || null,
-    }),
-    ...(conditions.term !== undefined && {
-      paymentTermId: conditions.term || null,
-    }),
-    ...(conditions.deliveryTerms !== undefined && {
-      deliveryTerms: conditions.deliveryTerms.trim() || null,
-    }),
-  });
+  return { key, lineId: "", quantity: "" };
 }
 
 export function OrderRevisionActions({
   record,
   canWrite,
+  editing,
+  onAmend,
   onChange,
 }: {
   record: SalesRecord;
   canWrite: boolean;
+  editing: boolean;
+  onAmend: () => void;
   onChange: () => void;
 }) {
   const { locale } = useWorkspace();
-  const [dialog, setDialog] = useState<Kind | null>(null);
+  const [dialog, setDialog] = useState(false);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   if (!canWrite || !record.orderChangeAvailable || !record.orderVersion)
     return null;
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      {(["amendment", "cancellation"] as const).map((kind) => (
-        <Button
-          className="min-h-11 sm:min-h-9"
-          key={kind}
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setDialog(kind)}
-        >
-          {label(kind, L)}
-        </Button>
-      ))}
+      <Button
+        className="min-h-11 sm:min-h-9"
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={editing}
+        onClick={onAmend}
+      >
+        {L("Auftrag ändern", "Amend order")}
+      </Button>
+      <Button
+        className="min-h-11 sm:min-h-9"
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={editing}
+        onClick={() => setDialog(true)}
+      >
+        {L("Teilstorno", "Partial cancellation")}
+      </Button>
       {dialog && (
         <OrderRevisionDialog
-          kind={dialog}
           initialRecord={record}
           initialVersion={record.orderVersion}
-          onClose={() => setDialog(null)}
+          onClose={() => setDialog(false)}
           onChange={onChange}
         />
       )}
@@ -259,13 +202,11 @@ export function OrderRevisionActions({
 }
 
 function OrderRevisionDialog({
-  kind,
   initialRecord,
   initialVersion,
   onClose,
   onChange,
 }: {
-  kind: Kind;
   initialRecord: SalesRecord;
   initialVersion: number;
   onClose: () => void;
@@ -276,7 +217,6 @@ function OrderRevisionDialog({
   const [record, setRecord] = useState(initialRecord);
   const [version, setVersion] = useState(initialVersion);
   const [lines, setLines] = useState([blankLine(0)]);
-  const [conditions, setConditions] = useState<Conditions>({});
   const [reason, setReason] = useState("");
   const [reviewed, setReviewed] = useState<Reviewed>();
   const [busy, setBusy] = useState<Busy>();
@@ -287,7 +227,6 @@ function OrderRevisionDialog({
   const eligible = record.lines.filter(
     ({ id, outstanding }) => id && hasSalesQuantity(outstanding),
   );
-  const isAmendment = kind === "amendment";
   const base = `${financePath(project.id)}/sales/orders/${record.id}/revisions`;
   const reasonId = useId();
 
@@ -322,14 +261,16 @@ function OrderRevisionDialog({
   function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (held.current || error?.stale || reviewed) return;
-    const parsed = requestFor({
-      kind,
+    const parsed = salesOrderRevisionInput.safeParse({
+      kind: "cancellation",
       expectedVersion: version,
-      reason,
-      lines,
-      conditions,
+      reason: reason.trim(),
+      lines: lines.map(({ lineId, quantity }) => ({
+        lineId,
+        quantity: parsePositionQuantity(quantity),
+      })),
     });
-    if (!parsed?.success) {
+    if (!parsed.success) {
       setError({
         message: L(
           "Gib einen Grund und gültige Änderungen zur Prüfung ein.",
@@ -387,7 +328,7 @@ function OrderRevisionDialog({
   }
 
   return (
-    <Modal title={label(kind, L)} onClose={close} wide>
+    <Modal title={L("Teilstorno", "Partial cancellation")} onClose={close} wide>
       <form
         className="work-stack min-w-0"
         onSubmit={preview}
@@ -488,12 +429,11 @@ function OrderRevisionDialog({
                     <select
                       className="input min-w-0"
                       value={line.lineId}
-                      required={!isAmendment}
+                      required
                       onChange={(event) =>
                         updateLine(line.key, {
                           lineId: event.currentTarget.value,
                           quantity: "",
-                          unitNet: "",
                         })
                       }
                     >
@@ -525,13 +465,11 @@ function OrderRevisionDialog({
                   )}
                   <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                     <label className="min-w-0">
-                      {isAmendment
-                        ? L("Offene Menge", "Open quantity")
-                        : L("Stornomenge", "Quantity to cancel")}
+                      {L("Stornomenge", "Quantity to cancel")}
                       <Input
                         inputMode="decimal"
                         disabled={!selected}
-                        required={!isAmendment && Boolean(selected)}
+                        required={Boolean(selected)}
                         maxLength={14}
                         value={line.quantity}
                         onChange={(event) =>
@@ -541,25 +479,6 @@ function OrderRevisionDialog({
                         }
                       />
                     </label>
-                    {isAmendment && (
-                      <label className="min-w-0">
-                        {L("Nettostückpreis", "Net unit price")}
-                        <Input
-                          inputMode="decimal"
-                          disabled={
-                            !selected || hasSalesQuantity(selected.delivered)
-                          }
-                          placeholder={selected?.unitNet}
-                          maxLength={21}
-                          value={line.unitNet}
-                          onChange={(event) =>
-                            updateLine(line.key, {
-                              unitNet: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </label>
-                    )}
                   </div>
                   {(lines.length > 1 || line.lineId) && (
                     <div>
@@ -598,14 +517,6 @@ function OrderRevisionDialog({
                   </Button>
                 </div>
               )}
-            {isAmendment && (
-              <RevisionConditions
-                projectId={project.id}
-                value={conditions}
-                onChange={setConditions}
-                L={L}
-              />
-            )}
             <div>
               <Button type="submit" disabled={Boolean(error?.stale)}>
                 {busy === "preview"
@@ -617,83 +528,5 @@ function OrderRevisionDialog({
         )}
       </form>
     </Modal>
-  );
-}
-
-function RevisionConditions({
-  projectId,
-  value,
-  onChange,
-  L,
-}: {
-  projectId: string;
-  value: Conditions;
-  onChange: (value: Conditions) => void;
-  L: Localize;
-}) {
-  function toggle(key: keyof Conditions, enabled: boolean) {
-    const next = { ...value };
-    if (enabled) next[key] = "";
-    else delete next[key];
-    onChange(next);
-  }
-  return (
-    <fieldset className="panel work-stack min-w-0">
-      <legend>{L("Konditionen", "Terms")}</legend>
-      {(["method", "term"] as const).map((kind) => {
-        const name =
-          kind === "method"
-            ? L("Zahlungsart", "Payment method")
-            : L("Zahlungsziel", "Payment term");
-        return (
-          <div className="work-stack" key={kind}>
-            <label className="field-check">
-              <input
-                type="checkbox"
-                checked={value[kind] !== undefined}
-                onChange={(event) => toggle(kind, event.currentTarget.checked)}
-              />
-              <span>
-                {kind === "method"
-                  ? L("Zahlungsart ändern", "Change payment method")
-                  : L("Zahlungsziel ändern", "Change payment term")}
-              </span>
-            </label>
-            {value[kind] !== undefined && (
-              <PaymentConditionChoice
-                projectId={projectId}
-                kind={kind}
-                label={name}
-                value={value[kind]}
-                change={(id) => onChange({ ...value, [kind]: id })}
-                L={L}
-              />
-            )}
-          </div>
-        );
-      })}
-      <label className="field-check">
-        <input
-          type="checkbox"
-          checked={value.deliveryTerms !== undefined}
-          onChange={(event) =>
-            toggle("deliveryTerms", event.currentTarget.checked)
-          }
-        />
-        <span>{L("Lieferbedingungen ändern", "Change delivery terms")}</span>
-      </label>
-      {value.deliveryTerms !== undefined && (
-        <label>
-          {L("Lieferbedingungen", "Delivery terms")}
-          <Input
-            value={value.deliveryTerms}
-            maxLength={500}
-            onChange={(event) =>
-              onChange({ ...value, deliveryTerms: event.currentTarget.value })
-            }
-          />
-        </label>
-      )}
-    </fieldset>
   );
 }

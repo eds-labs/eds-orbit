@@ -227,6 +227,37 @@ function unchangedCommercialLine(line: CommercialLine, prior: CommercialLine) {
   );
 }
 
+/** Requote the frozen price-book lane when the order quantity changes. */
+export async function refreshOrderRevisionBookPrice<L extends CommercialLine>(
+  tx: DbTx,
+  s: Scope,
+  partnerId: string,
+  currency: SalesCurrency,
+  line: L,
+): Promise<L> {
+  const pricing = context(partnerId, currency);
+  const quoteLine: PreviewLine = {
+    id: line.id,
+    articleId: line.articleId,
+    itemId: line.itemId,
+    setLocation: line.setLocation,
+    unit: line.unit,
+    unitCode: line.unitSnapshot?.unitCode ?? line.unitCode ?? line.unit,
+    quantity: line.quantity,
+    taxBasisPoints: line.taxBasisPoints,
+  };
+  const [quote] = await quoteLines(tx, s, pricing, [quoteLine]);
+  const review = quote && reviewedPrice(quoteLine, pricing, quote);
+  if (!review || review.applied.source !== "price_book" || review.applied.requiresOverride)
+    throw new DomainError("ORDER_PRICE_QUOTE_REQUIRED", 409);
+  return {
+    ...line,
+    unitNet: review.applied.unitNet,
+    priceSource: undefined,
+    priceEvidence: review,
+  };
+}
+
 /** Validate changes in the native draft transaction and retain the evidence for unchanged commercial inputs. */
 export async function pinOrderDraftPrices<L extends CommercialLine>(
   tx: DbTx,

@@ -1,3 +1,129 @@
+## ERP order workflow acceptance (local)
+
+The integrated Sales, Inventory, Logistics and synthetic Commerce workflow is
+covered by a single order lifecycle, supported by focused regression and
+browser checks. See the [acceptance record](erp/requirements/sales-order-workflow-acceptance.md)
+for the six criteria, fixes, verification results and pilot boundaries.
+
+## ERP automatic release of imported Commerce orders (local)
+
+The Sales contract `autoReleaseImportedCommerceOrder` accepts a normalized
+AP06 order and a separate trusted actor and project context. The caller
+must retain source and line identities across delivery attempts. The
+registered Commerce authority verifies the acting account, shop, channel
+and mapped draft in that project. Automatic release requires explicit
+authorization for the source and Orbit ownership of reservations. The actor
+must still have current Sales write access and satisfy native Inventory
+checks. A paused project rejects new releases. Invoke the handoff after the
+source transaction commits so it can acquire its own project lock.
+
+Sales invokes the same save-and-release command as the native order editor.
+Order validation, discount approval, pricing, process profiles and available
+stock reservations follow the native rules. A stock shortfall leaves an open
+balance. Invalid input or a failed release returns its reason and leaves no
+new order, reservation or release receipt.
+
+The release snapshot retains shop, channel, external order ID and revision
+along with the request fingerprint. Exact retries return the same Sales
+order after rechecking authorization. A changed payload or external revision
+for the same order identity raises `COMMERCE_ORDER_IMPORT_CONFLICT`.
+Existing Sales revisions remain a separate action. Successful handoffs are
+audited with project, order, shop and channel attribution.
+
+This is the internal handoff slice of SAL-019. Local tests register a
+synthetic Commerce authority. The live AP06 adapter, public intake and
+reconciliation of externally held stock remain separate. No migration or
+new production settings are required for this slice.
+
+## ERP shipping readiness and warehouse handoff (local)
+
+Sales shows a separate shipping state on the order record. An open released
+warehouse order can be blocked even with stock reserved. The state accounts
+for the explicit per-order partial delivery policy, complete matching
+shipping address, available shipping method, current commercial revision
+and payment coverage, and the native stock, product and transport checks.
+The setting defaults to false for existing orders and is versioned without
+changing the commercial revision. Confirmed picking protects the setting
+until the active pick is resolved.
+
+The project-scoped `GET /api/projects/{projectId}/finance/sales/shipping-readiness`
+queue serves ship-ready quantities by order line. Use its cursor until
+`nextCursor` is null, including after an empty page. `includeBlocked=true`
+also exposes blocked and picking orders with reason codes. The per-order
+`GET .../orders/{id}/shipping-readiness` provides the same view to Sales.
+Readiness reads leave orders, reservations and payment records intact.
+
+Dispatch and packing consumers can submit the current readiness token and a
+request ID to `POST .../orders/{id}/shipping-readiness/confirm-pick`.
+The claim rechecks current conditions and uses the existing pick journal.
+The confirmation supplies warehouse, bin, trace and quantity details for
+the pack table. `GET .../orders/{id}/pick-list/active` exposes the active
+pick and its outstanding confirmed quantities. A booked or canceled pick
+can leave open order quantities eligible again. This slice provides the
+handoff contract and Sales controls. It requires no schema migration.
+
+## ERP automatic backlog allocation from receipts (local)
+
+Native positive receipts can allocate stock to open Sales backlog in the
+same project transaction. The allocation uses the current promised delivery
+date, earliest first, followed by the oldest release. Orders without a date
+follow dated orders. Legacy orders without a release timestamp use their
+order creation time. Stable order and line IDs complete the sort. Existing
+reservations remain in place and each received position contributes at most
+its eligible quantity in the recorded receipt. A Purchasing receipt posts all
+physical lines before allocating against a single ordered candidate list, so
+a set and a single-item order compete on the same priority regardless of
+receipt line order.
+
+`ORBIT_SALES_AUTO_RESERVE_RECEIPTS` defaults to `false`. With it enabled and
+Sales and Inventory active, the native Inventory, manual or tracked
+warehouse, and Purchasing receipt workflows use the same allocation.
+Withdrawals, stock adjustments, transfers, returns, and historical receipts
+are outside this trigger. Order rules for units, sets, availability, custody,
+and product eligibility still apply. Sales and Inventory audit the receipt
+outcome by movement ID. Bounded automatic processing preserves the posted
+receipt when an allocation attempt exceeds its budget or fails. The existing
+backlog allocation action handles exceptions that need operator review. An
+exact receipt replay can also retry a recorded allocation failure without
+repeating the warehouse movement.
+
+This is the receipt-driven slice of SAL-005 and BST-026.
+
+## ERP released order editing and confirmed pick protection (local)
+
+Sales can save ordinary changes to a released order in its record workspace.
+`POST /api/projects/{projectId}/finance/sales/orders/{id}/revisions/save`
+stores a versioned revision and reconciles commercial totals and related stock
+reservations in one transaction. Historical confirmations, deliveries and
+invoice sources retain their original revision and position values. The native
+flow surfaces locked historical data and keeps Finance coverage tied to the
+current revision.
+
+A confirmed pick locks its selected quantities and shipping details. Native
+delivery closes the matching pick. An authorized cancellation records a new
+journal receipt and leaves existing stock movements and confirmation evidence
+intact. The read and cancellation routes are scoped under
+`/api/projects/{projectId}/finance/sales/orders/{id}/pick-list`.
+
+This completes the local direct revision slice of SAL-004 and the relevant
+reservation and fulfillment checks in SAL-005, SAL-006 and BST-026.
+
+## ERP standard order save and release (local)
+
+The native standard Sales draft editor offers Save draft and Save & release.
+The latter calls `POST /api/projects/{projectId}/finance/sales/order-drafts/save-and-release`.
+It commits the draft, release and available native stock reservations in one
+project transaction. It keeps existing Sales and Inventory authorization and
+discount approval checks. The immutable release snapshot carries the request
+receipt for exact replay. The remaining quantity stays open when stock is
+short. Standard release can still prepare the existing B2B delivery suggestion
+when configured. Order confirmations continue through the existing document
+output flow.
+
+This is the first local slice of SAL-002, SAL-004 and SAL-005/BST-026. Direct
+post-release editing, automatic allocation after warehouse receipts, shipping
+readiness and the Commerce handoff are documented in the sections above.
+
 ## ERP Sales workflow follow-ups (local)
 
 The ERP sidebar supports a browser-local width preference per account. Sales

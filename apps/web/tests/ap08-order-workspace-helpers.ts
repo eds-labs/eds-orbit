@@ -36,3 +36,11 @@ export async function revealDraftPositions(page: Page) {
   }
   await expect(positions).toBeVisible();
 }
+
+export async function saveAndCloseOrderDraft(editor: Locator) {
+  const close = editor.getByRole("button", { name: "Save & close", exact: true });
+  if (!(await close.isVisible())) {
+    await editor.getByRole("button", { name: "More actions", exact: true }).click();
+  }
+  await close.click();
+}

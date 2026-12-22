@@ -13,6 +13,7 @@ import { routes } from "./routes.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
 import { readInventoryPlanningSales } from "./inventory-planning.ts";
+import { allocateBacklogOnReceipt } from "./receipt-allocation.ts";
 import { assertSalesMilestoneOrderReference } from "./service-proofs.ts";
 import { customerTerritoryRoutes } from "./customer-territories.ts";
 import { priceQuoteRoutes } from "./price-quote-routes.ts";
@@ -48,6 +49,7 @@ import {
 export const salesContributions: ModuleContributions = {
   articleTableSalesPrices,
   inventoryPlanningSales: readInventoryPlanningSales,
+  salesReceiptAllocation: allocateBacklogOnReceipt,
   salesAdvanceRequest,
   salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
   scheduler: salesPricingScheduler,

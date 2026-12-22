@@ -293,6 +293,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       }));
     }
 
+    it("rejects a stale direct quantity edit after a partial service proof", async () => {
+      const sold = await order(3);
+      const lineId = sold.lines[0]!.id;
+      const path = `/orders/${sold.id}`;
+      const input = captureInput(lineId, 1);
+      const proof = await okay(call("POST", orderProofsPath(sold.id), input));
+      await denied(call("POST", path + "/revisions/save", {
+        expectedVersion: sold.version, externalKey: randomUUID(),
+        lines: [{ lineId, openQuantity: "2.5" }],
+      }), 409, "ORDER_VERSION_CONFLICT");
+      expect(await okay(call("POST", orderProofsPath(sold.id), input))).toEqual(proof);
+      expect(await okay(call("GET", path))).toMatchObject({
+        version: sold.version + 1,
+        lines: [{ id: lineId, performed: 1, outstanding: 2 }],
+      });
+      expect(await okay(call("POST", path + "/revisions/preview", {
+        kind: "amendment", expectedVersion: sold.version + 1,
+        reason: "Synthetic increase of the unfulfilled service remainder",
+        lines: [{ lineId, openQuantity: "2.5" }],
+      }))).toMatchObject({
+        lines: [{ lineId, after: { ordered: "3.5", open: "2.5" } }],
+      });
+    });
+
     it("captures and bills 1.5 hours exactly with Inventory and Finance disabled, with competing and replayed issue", async () => {
       const baseline = await effects();
       vi.stubEnv("ORBIT_INVENTORY", "false");

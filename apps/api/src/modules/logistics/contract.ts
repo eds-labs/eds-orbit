@@ -12,3 +12,4 @@ export {
   readSalesCustomerReplacementLinks,
 } from "./return-replacements.ts";
 export { salesShipmentStatus } from "./sales-shipment-status.ts";
+export { readSalesShipmentMethodReadiness } from "./shipping-method-options.ts";

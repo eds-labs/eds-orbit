@@ -12,6 +12,7 @@ import {
   type SalesOrderReleasePreview,
 } from "../../../packages/schemas/src/sales-order-release.ts";
 import { buildServer } from "../src/server.ts";
+import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
 import { fulfilmentReference } from "../src/modules/sales/contract.ts";
 import {
   defaultEntitlements,
@@ -28,7 +29,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     let partnerId: string;
     let termId: string;
     let issuerId: string;
-    const actors = ["owner", "viewer", "outsider"] as const;
+    const actors = ["owner", "editor", "viewer", "outsider"] as const;
     const cookies = new Map<(typeof actors)[number], string>();
 
     beforeAll(async () => {
@@ -221,6 +222,135 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       releaseVersion: number;
       lines: { id: string; sourceDraftLineId: string; reserved: number }[];
     };
+    const saveAndRelease = "/order-drafts/save-and-release";
+
+    async function releaseStock(available: number) {
+      return fixture.run(async (tx, scope) => {
+        const stock = await createStockItem(tx, scope, {
+          sku: `RELEASE-${randomUUID()}`,
+          variant: "Synthetic release stock",
+          unit: "piece",
+          location: "Test warehouse",
+        });
+        await moveStock(tx, scope, stock.id, {
+          externalKey: randomUUID(),
+          kind: "receipt",
+          delta: available,
+          reason: "Synthetic release stock receipt",
+        });
+        return stock.id;
+      });
+    }
+
+    function stockDraft(itemId: string, quantity: number): SalesOrderDraftInput {
+      const input = draft();
+      return { ...input, lines: [{ ...input.lines[0]!, itemId, quantity }] };
+    }
+
+    it("atomically releases a new order and reserves the available portion exactly once", async () => {
+      const itemId = await releaseStock(6);
+      const input = { requestId: randomUUID(), draft: stockDraft(itemId, 10) };
+      const [first, retry] = await Promise.all([
+        okay<{ id: string }>(post(saveAndRelease, input)),
+        okay<{ id: string }>(post(saveAndRelease, input)),
+      ]);
+      expect(first).toEqual(retry);
+      expect(await okay(post(`/orders/${first.id}`, undefined, { method: "GET" }))).toMatchObject({
+        status: "open",
+        lines: [{ reserved: 6, outstanding: 10 }],
+      });
+      await fixture.run(async (tx) => {
+        expect(await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }))
+          .toMatchObject({ onHand: 6, reserved: 6 });
+        expect(await tx.financeStockMovement.count({ where: { itemId, reservedDelta: { gt: 0 } } }))
+          .toBe(1);
+        expect(await tx.auditEvent.count({
+          where: { action: "sales.order.released", resourceId: first.id },
+        })).toBe(1);
+      });
+
+      const changed = await post(saveAndRelease, {
+        ...input,
+        draft: { ...input.draft, lines: [{ ...input.draft.lines[0]!, quantity: 11 }] },
+      });
+      expect(changed.statusCode).toBe(409);
+      expect((await post(saveAndRelease, input, { actor: "viewer" })).statusCode).toBe(403);
+      expect((await post(saveAndRelease, input, { actor: "outsider" })).statusCode).toBe(404);
+      const other = await post(saveAndRelease, input, { projectId: fixture.otherProjectId });
+      expect(other.statusCode).toBeGreaterThanOrEqual(400);
+    });
+
+    it("rolls back both a new draft and an existing draft patch when release validation fails", async () => {
+      const itemId = await releaseStock(6);
+      const draftInput = stockDraft(itemId, 10);
+      await denied(post(saveAndRelease, {
+        requestId: randomUUID(), draft: draftInput, destinationKind: "service",
+      }), "ORDER_PHYSICAL_DESTINATION_REQUIRED");
+      expect(await fixture.run((tx) =>
+        tx.financeSaleOrder.count({ where: { draftRequestId: draftInput.id } }))).toBe(0);
+
+      const saved = await okay<SalesOrderDraftView>(post("/order-drafts", draftInput));
+      const request = {
+        requestId: randomUUID(),
+        draftId: saved.id,
+        patch: { expectedVersion: saved.version, promisedDeliveryOn: "2027-01-20" },
+      };
+      await denied(post(saveAndRelease, {
+        ...request, destinationKind: "service",
+      }), "ORDER_PHYSICAL_DESTINATION_REQUIRED");
+      const afterFailure = await okay<SalesOrderDraftView>(
+        post(`/order-drafts/${saved.id}`, undefined, { method: "GET" }),
+      );
+      expect(afterFailure).toMatchObject({ status: "draft", version: saved.version });
+      expect(afterFailure.promisedDeliveryOn).toBe(saved.promisedDeliveryOn);
+      expect(await fixture.run((tx) =>
+        tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } })))
+        .toMatchObject({ onHand: 6, reserved: 0 });
+
+      expect(await okay(post(saveAndRelease, request))).toEqual({ id: saved.id });
+      expect(await okay(post(saveAndRelease, request))).toEqual({ id: saved.id });
+      expect(await okay(post(`/orders/${saved.id}`, undefined, { method: "GET" })))
+        .toMatchObject({ status: "open", lines: [{ reserved: 6 }] });
+      expect(await fixture.run((tx) =>
+        tx.financeSaleOrder.findUniqueOrThrow({ where: { id: saved.id } })))
+        .toMatchObject({ releaseSnapshot: { promisedDeliveryOn: "2027-01-20" } });
+    });
+
+    it("serializes reservations by stock and enforces the Inventory write role", async () => {
+      const itemId = await releaseStock(6);
+      await authDb.projectMemberModuleRole.create({
+        data: {
+          workspaceId: fixture.workspaceId, projectId: fixture.projectId,
+          userId: fixture.people.editor!.id, moduleId: "inventory", role: "viewer",
+        },
+      });
+      const input = { requestId: randomUUID(), draft: stockDraft(itemId, 5) };
+      const second = { requestId: randomUUID(), draft: stockDraft(itemId, 5) };
+      try {
+        const refused = await post(saveAndRelease, input, { actor: "editor" });
+        expect(refused.statusCode, refused.body).toBe(403);
+        expect(await fixture.run((tx) =>
+          tx.financeSaleOrder.count({ where: { draftRequestId: input.draft.id } }))).toBe(0);
+        expect(await fixture.run((tx) =>
+          tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } })))
+          .toMatchObject({ reserved: 0 });
+      } finally {
+        await authDb.projectMemberModuleRole.deleteMany({
+          where: { projectId: fixture.projectId, userId: fixture.people.editor!.id, moduleId: "inventory" },
+        });
+      }
+      const orders = await Promise.all([input, second].map((payload) =>
+        okay<{ id: string }>(post(saveAndRelease, payload))));
+      const quantities = await fixture.run(async (tx) => {
+        const lines = await tx.financeSaleLine.findMany({
+          where: { orderId: { in: orders.map(({ id }) => id) }, itemId },
+          select: { reserved: true },
+        });
+        return lines.map(({ reserved }) => reserved.toNumber()).sort();
+      });
+      expect(quantities).toEqual([1, 5]);
+    });
+
     it("resolves taxable jurisdiction on the server and blocks release until a missing rate is configured", async () => {
       const inventory = process.env.ORBIT_INVENTORY;
       vi.stubEnv("ORBIT_INVENTORY", "true");

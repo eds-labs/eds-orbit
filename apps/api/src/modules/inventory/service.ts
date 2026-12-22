@@ -1,6 +1,7 @@
 import { readTrackingPolicy, trackingMovementPrefix } from "./tracking-policy.ts";
 import { applyTrackedSalesMovement } from "./tracking-sales.ts";
 import { stockHoldKeyPrefix } from "./stock-holds.ts";
+import { allocateSalesForReceipt } from "./receipt-allocation.ts";
 import {
   MAX_STOCK_QUANTITY,
   readStockLocations,
@@ -182,6 +183,7 @@ export async function moveStock(
   });
   if (old) {
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
+    await allocateSalesForReceipt(tx, s, old, "replay");
     return old;
   }
   // Reserve the namespaces for new writes while retaining legacy exact replays.
@@ -233,6 +235,7 @@ export async function appendPhysicalStockMovement(
       | "transfer_out" | "transfer_in" | "transfer_return" | "correction"
       | (typeof customerReturnInspectionKinds)[keyof typeof customerReturnInspectionKinds];
     inspectionDelta?: number;
+    deferSalesAllocation?: true;
   },
   auditAction = "sales.stock.moved",
   tracked?: true,
@@ -260,7 +263,7 @@ export async function appendPhysicalStockMovement(
       version: { increment: 1 },
     },
   });
-  const { id, ...fields } = movement;
+  const { id, deferSalesAllocation, ...fields } = movement;
   const row = await tx.financeStockMovement.create({
     data: {
       ...ids(scope),
@@ -285,6 +288,8 @@ export async function appendPhysicalStockMovement(
       stockItemId: item.id,
       movementId: row.id,
     });
+  if (!tracked && !deferSalesAllocation)
+    await allocateSalesForReceipt(tx, scope, row);
   return row;
 }
 

@@ -118,6 +118,7 @@ async function orderForProofs(tx: DbTx, s: Scope, orderId: string) {
       releaseSnapshot: true,
       releaseCompanyId: true,
       status: true,
+      version: true,
       directFulfillment: true,
     },
   });
@@ -344,11 +345,19 @@ export async function recordServiceProof(
         AND quantity > delivered + performed + canceled
     ) AS open
   `;
-  if (!remaining?.open)
-    await tx.financeSaleOrder.update({
-      where: { id: orderId },
-      data: { status: "closed" },
-    });
+  const { count } = await tx.financeSaleOrder.updateMany({
+    where: {
+      ...scope,
+      id: orderId,
+      version: { equals: order.version, lt: 2_147_483_647 },
+      status: "open",
+    },
+    data: {
+      version: { increment: 1 },
+      ...(!remaining?.open && { status: "closed" }),
+    },
+  });
+  if (count !== 1) throw new DomainError("ORDER_VERSION_CONFLICT", 409);
   await audit(tx, s, "sales.service_proof.recorded", proof.id, {
     orderId,
     lineId,

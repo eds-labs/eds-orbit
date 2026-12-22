@@ -5,6 +5,7 @@ import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
 import { orderHeaderPlan, orderProgress, orderBlockers } from "./order-header";
 import { OrderInvoiceSources } from "./order-invoice-sources";
+import { OrderShippingReadiness } from "./order-shipping-readiness";
 import { OrderNet, OrderIndicator } from "./order-indicators";
 import { OrderDispatchNote, OrderRecordSummary } from "./order-record-summary";
 import styles from "./order-record-summary.module.css";
@@ -120,6 +121,7 @@ import { ImmediateSaleAction } from "./immediate-sale-action";
 import { OrderConfirmationHistory, orderConfirmationHref } from "./order-confirmation-history";
 import { offerRecordHref } from "./offer-links";
 import { OrderRevisionActions } from "./order-revision-actions";
+import { OrderDirectRevision } from "./order-direct-revision";
 import {
   orderPaymentMethodLabel,
   orderPaymentTermLabel,
@@ -251,7 +253,7 @@ type OrderRecordProps = {
   onEditQuick?: () => void;
   beforeOpenConfirmation?: () => string;
   openFull?: ReactNode;
-  renderDraft?: (record: SalesRecord) => ReactNode;
+  renderDraft?: (record: SalesRecord, refresh: () => void) => ReactNode;
   showRead?: boolean;
   pickLists?: boolean;
 };
@@ -351,7 +353,7 @@ function LoadedOrderRecord({
   }
 
   const draftEditor =
-    result.data.state === "draft" ? renderDraft?.(result.data) : null;
+    result.data.state === "draft" ? renderDraft?.(result.data, result.refresh) : null;
   if (draftEditor) return draftEditor;
   if (!showRead) return null;
 
@@ -420,6 +422,7 @@ function OrderLayout({
   const router = useRouter();
   const search = params.toString();
   const heading = useRef<HTMLHeadingElement>(null);
+  const [revisionEditor, setRevisionEditor] = useState<string>();
   const fallbackFulfillment = useRef<HTMLElement>(null);
   const relatedRegion = useRef<HTMLDivElement>(null);
   const confirmationHistoryRegion = useRef<HTMLDivElement>(null);
@@ -1160,6 +1163,8 @@ function OrderLayout({
       <OrderRevisionActions
         record={record}
         canWrite={write}
+        editing={revisionEditor === record.id}
+        onAmend={() => setRevisionEditor(record.id)}
         onChange={onUpdated ?? (() => undefined)}
       />
     ),
@@ -1685,6 +1690,24 @@ function OrderLayout({
           </>
         }
       />
+      {canAmend && revisionEditor === record.id && record.orderVersion && (
+        <OrderDirectRevision
+          key={record.id}
+          record={{ ...record, orderVersion: record.orderVersion }}
+          canWrite={write}
+          onClose={() => {
+            setRevisionEditor(undefined);
+            requestAnimationFrame(() => heading.current?.focus());
+          }}
+          onUpdated={() => {
+            setRevisionEditor(undefined);
+            onUpdated?.();
+          }}
+        />
+      )}
+      {releasedOrder && goodsFulfillment && (
+        <OrderShippingReadiness record={record} canWrite={write} />
+      )}
       {detail ? (
         <RecordWorkspace navigation={navigation.rail}>
           {runtime}

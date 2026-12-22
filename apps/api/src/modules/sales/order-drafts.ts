@@ -41,6 +41,7 @@ import {
   setComponentQuantities,
 } from "./set-fulfilment.ts";
 import { requireModule } from "./gate.ts";
+import type { SaleDestination } from "./operations-context.ts";
 import { projectDraftDiscountDemand } from "./discount-approval-sources.ts";
 import {
   assertDraftOrderProcessProfile,
@@ -194,10 +195,10 @@ export function legacyDraftUnit({
   };
 }
 
-async function draftLines(
+export async function resolveNativeOrderDraftLines(
   tx: DbTx,
   s: Scope,
-  { currency, lines }: DraftContent,
+  { currency, lines }: Pick<DraftContent, "currency" | "lines">,
   previous: StoredLine[] = [],
   echoedUnits?: ReadonlyMap<string, NonNullable<StoredLine["unitSnapshot"]>>,
   contentLanguage?: string,
@@ -362,6 +363,7 @@ async function draftTaxInput(
   partnerId: string,
   terms?: SalesOrderDraftTerms,
   immediateSale?: boolean,
+  destinationKind?: SaleDestination["kind"],
 ): Promise<Parameters<typeof resolveDocumentTaxes>[2] | undefined> {
   if (!content.taxContext) return;
   const profile = await tx.salesCustomerProfile.findFirst({
@@ -372,18 +374,27 @@ async function draftTaxInput(
     ? terms.shippingAddress?.countryCode
     : content.address.countryCode;
   const businessType = profile?.defaultBusinessType ?? "B2B";
-  let kind: "pickup" | "delivery" | "service" = "delivery";
+  let kind = destinationKind ?? "delivery";
   let taxContext = content.taxContext;
-  const country = taxContext.automatic ? deliveryCountry ?? content.address.countryCode : deliveryCountry;
+  const addressCountry = destinationKind && destinationKind !== "delivery"
+    ? content.address.countryCode
+    : deliveryCountry;
+  const country = taxContext.automatic
+    ? addressCountry ?? content.address.countryCode
+    : addressCountry;
   if (taxContext.automatic) {
-    const references = content.lines.flatMap<{ itemId: string } | { articleId: string }>(({ itemId, articleId }) =>
-      itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+    if (!destinationKind) {
+      const references = content.lines.flatMap<{ itemId: string } | { articleId: string }>(({ itemId, articleId }) =>
+        itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
+      );
+      const physical = (await assertOfferReferences(tx, s, references, "new"))
+        .some((type) => type === "stock" || type === "bundle");
+      kind = immediateSale ? "pickup" : physical ? "delivery" : "service";
+    }
+    taxContext = await automaticDocumentTaxContext(
+      tx, s, country ? { country, kind } : undefined,
+      businessType, terms?.deliveryDetails?.shippingMethod?.id,
     );
-    const physical = (await assertOfferReferences(tx, s, references, "new"))
-      .some((type) => type === "stock" || type === "bundle");
-    kind = immediateSale ? "pickup" : physical ? "delivery" : "service";
-    taxContext = await automaticDocumentTaxContext(tx, s, country ? { country, kind } : undefined,
-      businessType, terms?.deliveryDetails?.shippingMethod?.id);
   }
   return { taxContext, partnerId, businessType, ...(country && { destination: { country, kind } }) };
 }
@@ -394,12 +405,16 @@ async function prepareNewDraft(
   content: DraftContent,
   choice: DraftProcessChoice,
   requestedTerms?: SalesOrderDraftTermsInput,
+  destinationKind?: SaleDestination["kind"],
 ) {
   const partner = await draftCustomer(tx, s, content.customerId);
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms);
-  const tax = await draftTaxInput(tx, s, content, partner.id, terms,
-    choice.immediateSale || choice.processProfileKind === "direct_sale");
-  const lines = await draftLines(
+  const tax = await draftTaxInput(
+    tx, s, content, partner.id, terms,
+    choice.immediateSale || choice.processProfileKind === "direct_sale",
+    destinationKind,
+  );
+  const lines = await resolveNativeOrderDraftLines(
     tx, s, content, [], undefined, terms?.contentLanguage,
     { partnerId: partner.id, keepPrior: false },
     tax,
@@ -515,6 +530,7 @@ export async function createOrderDraft(
   s: Scope,
   raw: unknown,
   expectedProposalHash?: string,
+  destinationKind?: SaleDestination["kind"],
 ) {
   await requireModule(tx, s);
   const {
@@ -530,6 +546,7 @@ export async function createOrderDraft(
     ...(immediateSale && { immediateSale }),
     ...(processProfileKind && { processProfileKind }),
     ...(terms && { terms }),
+    ...(destinationKind && { destinationKind }),
   });
   const where = { ...draftScope(s), draftRequestId };
   const existing = await tx.financeSaleOrder.findFirst({
@@ -544,7 +561,7 @@ export async function createOrderDraft(
   const prepared = await prepareNewDraft(tx, s, content, {
     immediateSale,
     processProfileKind,
-  }, terms);
+  }, terms, destinationKind);
   if (
     expectedProposalHash &&
     draftProposalHash(s, prepared) !== expectedProposalHash
@@ -585,7 +602,7 @@ export async function checkRecurringOrderDraftSource(
   if (partner.id !== partnerId)
     throw new DomainError("SALES_RECURRING_SOURCE_CHANGED", 409);
   await resolveSalesProcessProfile(tx, s, { explicitKind: process.kind });
-  const lines = await draftLines(tx, s, {
+  const lines = await resolveNativeOrderDraftLines(tx, s, {
     ...snapshot,
     lines: snapshot.lines.map((line) => editableLine(visibleLine(line))),
   });
@@ -675,6 +692,7 @@ export async function patchOrderDraft(
   s: Scope,
   id: string,
   raw: unknown,
+  destinationKind?: SaleDestination["kind"],
 ) {
   await requireModule(tx, s);
   const {
@@ -714,8 +732,10 @@ export async function patchOrderDraft(
   // A sparse patch replaces only selected draft values, even when the customer changes.
   // The client can clear or replace the old customer suggestions explicitly.
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms, snapshot.terms);
-  const tax = await draftTaxInput(tx, s, content, selected.id, terms, row.immediateSale);
-  const lines = await draftLines(
+  const tax = await draftTaxInput(
+    tx, s, content, selected.id, terms, row.immediateSale, destinationKind,
+  );
+  const lines = await resolveNativeOrderDraftLines(
     tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage,
     { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
     tax,

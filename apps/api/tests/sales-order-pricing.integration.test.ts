@@ -446,6 +446,49 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ],
         amounts: { totals: { gross: "208.25" } },
       });
+      const orderPath = `/finance/sales/orders/${saved.id}`;
+      const current = await success<{ version: number; lines: { id: string }[] }>(
+        request("GET", orderPath),
+      );
+      const lineId = current.lines[0]!.id;
+      await rejects(
+        request("POST", `${orderPath}/revisions/save`, {
+          expectedVersion: current.version,
+          externalKey: randomUUID(),
+          lines: [{ lineId, unitNet: "71.00" }],
+        }, "editor"),
+        409,
+        "ORDER_PRICE_QUOTE_REQUIRED",
+      );
+      await rejects(
+        request("POST", `${orderPath}/revisions/preview`, {
+          kind: "amendment",
+          expectedVersion: current.version,
+          reason: "Synthetic quantity-tier amendment",
+          lines: [{ lineId, openQuantity: 2 }],
+        }, "editor"),
+        409,
+        "ORDER_PRICE_QUOTE_REQUIRED",
+      );
+      const amendment = await success(
+        request("POST", `${orderPath}/revisions/save`, {
+          expectedVersion: current.version,
+          externalKey: randomUUID(),
+          lines: [{ lineId, openQuantity: 2 }],
+        }, "editor"),
+      );
+      expect(amendment).toMatchObject({
+        beforeTotals: { net: "175.00", tax: "33.25", gross: "208.25" },
+        afterTotals: { net: "170.00", tax: "32.30", gross: "202.30" },
+        lines: [{ lineId, before: { unitNet: "70.00" }, after: { unitNet: "85.00" } }],
+      });
+      const unchangedRelease = await scoped(workspaceId, projectId, (tx) =>
+        tx.financeSaleOrder.findUnique({
+          where: { id: saved.id },
+          select: { releaseSnapshot: true },
+        }),
+      );
+      expect(unchangedRelease).toEqual(native);
       await rejects(
         request(
           "POST",

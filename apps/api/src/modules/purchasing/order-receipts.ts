@@ -7,6 +7,7 @@ import { sourcePrice } from "../../../../../packages/schemas/src/purchasing.ts";
 import type { createPurchaseReceipt } from "../../../../../packages/schemas/src/purchasing-receipts.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
+  allocateSalesForPostedPurchaseReceipt,
   assertPurchaseReceiptAuthority,
   assertPurchasingPlanningReceiptPosition,
   listPurchaseStockPositions,
@@ -243,10 +244,9 @@ export async function recordPurchaseReceipt(
   if (prior) {
     if (prior.orderId !== orderId || prior.requestHash !== requestHash)
       throw new DomainError("RETRY_CONFLICT", 409);
-    return projectReceipt(
-      prior,
-      await orderReceiptLines(tx, actor, orderId, [prior.id]),
-    );
+    const posted = await orderReceiptLines(tx, actor, orderId, [prior.id]);
+    await allocateSalesForPostedPurchaseReceipt(tx, actor, posted.map(({ id }) => id), "replay");
+    return projectReceipt(prior, posted);
   }
   const order = found(
     await tx.purchasingOrder.findFirst({
@@ -326,13 +326,14 @@ export async function recordPurchaseReceipt(
     },
   });
   await tx.purchasingReceiptLine.createMany({ data: prepared });
-  // The Inventory writer resolves each persisted origin and its stable movement ID.
+  // Post all physical positions before allocating competing standalone and set demand.
   for (const line of prepared)
-    await postCommittedPurchaseReceipt(tx, actor, line.id);
+    await postCommittedPurchaseReceipt(tx, actor, line.id, { deferSalesAllocation: true });
   await audit(tx, actor, "purchasing.receipt.posted", receiptId, {
     orderId,
     lines: prepared.length,
   });
+  await allocateSalesForPostedPurchaseReceipt(tx, actor, prepared.map(({ id }) => id));
   return projectReceipt(
     receipt,
     [...prepared].sort((a, b) => a.orderLineId.localeCompare(b.orderLineId)),

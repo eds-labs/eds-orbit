@@ -238,7 +238,7 @@ test("captures comparable order pricing at six widths in both themes", async ({
           await expect(customer(draft)).toBeInViewport();
           await expect(price(line)).toBeInViewport({ ratio: 0.95 });
           await expect(
-            draft.getByRole("button", { name: "Save & close", exact: true }),
+            draft.getByRole("button", { name: "Save & release", exact: true }),
           ).toBeInViewport();
         }
       }

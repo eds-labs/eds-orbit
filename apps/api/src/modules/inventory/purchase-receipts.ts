@@ -14,6 +14,11 @@ import {
 } from "./service.ts";
 import { effectiveBaseUnit } from "./units.ts";
 import { readTrackingPolicy } from "./tracking-policy.ts";
+import {
+  allocateSalesForReceipt,
+  allocateSalesForReceipts,
+  salesReceiptAllocationEnabled,
+} from "./receipt-allocation.ts";
 
 const decimalQuantity = /^\d{1,12}(?:\.\d{1,6})?$/;
 const ratioPart = /^[1-9]\d{0,17}$/;
@@ -129,6 +134,7 @@ export async function postCommittedPurchaseReceipt(
   tx: DbTx,
   scope: Scope,
   lineId: string,
+  options?: { deferSalesAllocation: true },
 ) {
   await assertPurchaseReceiptAuthority(tx, scope);
   const id = receiptLineId.parse(lineId);
@@ -144,7 +150,41 @@ export async function postCommittedPurchaseReceipt(
       keyPrefix: purchaseReceiptKeyPrefix,
       referenceKind: "purchase_receipt",
       auditAction: "inventory.purchase.received",
+      ...options,
     },
+  );
+}
+
+/** Allocate only after every physical line of the Purchasing receipt is
+ * visible in the same project transaction. A replay may recover a prior
+ * allocation failure without creating another stock movement. */
+export async function allocateSalesForPostedPurchaseReceipt(
+  tx: DbTx,
+  scope: Scope,
+  receiptLineIds: readonly string[],
+  replay?: "replay",
+) {
+  if (!receiptLineIds.length || !salesReceiptAllocationEnabled()) return;
+  await assertPurchaseReceiptAuthority(tx, scope);
+  const ids = [...new Set(receiptLineIds.map((id) => receiptLineId.parse(id)))];
+  const movements = await tx.financeStockMovement.findMany({
+    where: {
+      ...scopedTo(scope),
+      id: { in: ids },
+      externalKey: { in: ids.map((id) => purchaseReceiptKeyPrefix + id) },
+      kind: "receipt",
+      delta: { gt: 0 },
+    },
+    select: { id: true, itemId: true, kind: true, delta: true, externalKey: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  await allocateSalesForReceipts(
+    tx,
+    scope,
+    movements.filter(
+      ({ externalKey, id }) => externalKey === purchaseReceiptKeyPrefix + id,
+    ),
+    replay,
   );
 }
 
@@ -166,6 +206,7 @@ export async function appendCommittedPurchaseInbound(
     keyPrefix: string;
     referenceKind: "purchase_receipt" | "purchase_replacement_receipt";
     auditAction: string;
+    deferSalesAllocation?: true;
   },
 ) {
   const {
@@ -210,6 +251,8 @@ export async function appendCommittedPurchaseInbound(
       prior.requestHash !== requestHash
     )
       throw new DomainError("RETRY_CONFLICT", 409);
+    if (!operation.deferSalesAllocation)
+      await allocateSalesForReceipt(tx, scope, prior, "replay");
     return prior;
   }
   const position = await tx.financeStockItem.findFirst({
@@ -252,6 +295,7 @@ export async function appendCommittedPurchaseInbound(
       kind: "receipt",
       delta: stockQuantity,
       reason: receiptId,
+      ...(operation.deferSalesAllocation && { deferSalesAllocation: true }),
     },
     operation.auditAction,
   );
