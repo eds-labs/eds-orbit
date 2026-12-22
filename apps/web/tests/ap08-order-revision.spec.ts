@@ -125,7 +125,7 @@ async function openHistorySection(page: Page) {
     .click();
 }
 
-test("previews and approves partial cancellation and amendment while keeping booked and archived records", async ({
+test("keeps booked and archived records through partial cancellation and direct revision", async ({
   page,
 }) => {
   test.setTimeout(110_000);
@@ -237,41 +237,28 @@ test("previews and approves partial cancellation and amendment while keeping boo
   await details(page)
     .getByRole("button", { name: "Amend order", exact: true })
     .click();
-  const amendment = page.getByRole("dialog", {
-    name: "Amend order",
-    exact: true,
-  });
+  const amendment = page.getByTestId("sales-order-revision-editor");
+  await amendment.locator("summary").getByText("Add a reason", { exact: true }).click();
   await amendment
     .getByLabel("Change reason", { exact: true })
     .fill("Customer orders one additional unit");
-  await amendment
-    .getByRole("combobox", { name: "Line item", exact: true })
-    .selectOption(lineId);
-  await amendment.getByLabel("Open quantity", { exact: true }).fill("3");
-  await amendment.getByLabel("Change delivery terms", { exact: true }).check();
+  await amendment.getByTestId("sales-order-revision-line")
+    .getByLabel("Open quantity", { exact: true }).fill("3");
   await amendment
     .getByLabel("Delivery terms", { exact: true })
     .fill("Synthetic delivery terms for the next shipment");
-  const amendmentResponse = postResponse(page, `${path}/revisions/preview`);
-  await amendment
-    .getByRole("button", { name: "Preview revision", exact: true })
-    .click();
-  const amendmentPreview = await body<SalesOrderRevisionPreview>(
-    await amendmentResponse,
-  );
-  expect(amendmentPreview).toMatchObject({
+  const applying = postResponse(page, `${path}/revisions/save`);
+  await amendment.getByRole("button", { name: "Save changes", exact: true }).click();
+  const revised = await body<SalesOrderRevision>(await applying);
+  expect(revised).toMatchObject({
     lines: [
-      { before: { open: 2 }, after: { open: 3, delivered: 6, reserved: 2 } },
+      { before: { open: 2 }, after: { open: 3, delivered: 6, reserved: 3 } },
     ],
     afterConditions: {
       deliveryTerms: "Synthetic delivery terms for the next shipment",
     },
   });
-  const applying = postResponse(page, `${path}/revisions`);
-  await amendment
-    .getByRole("button", { name: "Approve revision", exact: true })
-    .click();
-  const revised = await body<SalesOrderRevision>(await applying);
+  await expect(page.getByRole("dialog", { name: "Amend order", exact: true })).toHaveCount(0);
   await expect(amendment).toHaveCount(0);
 
   const changedOrder = await body<{ deliveries: unknown[]; lines: unknown[] }>(
@@ -297,6 +284,50 @@ test("previews and approves partial cancellation and amendment while keeping boo
       )
     ).status(),
   ).toBe(404);
+});
+
+
+test("keeps the active pick locked on mobile and saves pending edits after cancelling it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const { order, path, url } = await releaseOrder(page, true);
+  const lineId = order.lines[0].id;
+  await body(await page.request.post(`${path}/reserve`, {
+    headers: headers(page),
+    data: { externalKey: randomUUID(), lines: [{ lineId, quantity: 6 }] },
+  }));
+  const lines = [{ lineId, quantity: 4 }];
+  const { previewToken } = await body<{ previewToken: string }>(
+    await page.request.post(`${path}/pick-list/preview`, { headers: headers(page), data: { lines } }),
+  );
+  await body(await page.request.post(`${path}/pick-list/confirm`, {
+    headers: headers(page), data: { lines, previewToken, requestId: randomUUID() },
+  }));
+
+  await page.goto(url);
+  await revealDocumentActions(details(page), "Amend order");
+  await details(page).getByRole("button", { name: "Amend order", exact: true }).click();
+  const editor = page.getByTestId("sales-order-revision-editor");
+  const address = editor.getByRole("combobox", { name: "Delivery address", exact: true });
+  const quantity = editor.getByTestId("sales-order-revision-line").getByLabel("Open quantity", { exact: true });
+  const cancel = editor.getByRole("button", { name: "Cancel confirmed pick", exact: true });
+  await expect(cancel).toBeVisible();
+  await expect(address).toBeDisabled();
+  await quantity.fill("3");
+  const canceled = postResponse(page, `${path}/pick-list/cancel`);
+  await cancel.click();
+  expect(await body(await canceled)).toMatchObject({ active: null });
+  await expect(address).toBeEnabled();
+  await expect(quantity).toHaveValue("3");
+  const saved = postResponse(page, `${path}/revisions/save`);
+  await editor.getByRole("button", { name: "Save changes", exact: true }).click();
+  expect(await body(await saved)).toMatchObject({
+    lines: [{ lineId, after: { open: 3, reserved: 3 } }],
+  });
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Amend order", exact: true })).toHaveCount(0);
 });
 
 test("keeps revision history and native approval reachable across Studio publication, profile and restore", async ({

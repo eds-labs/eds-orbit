@@ -7,6 +7,12 @@ import {
 } from "./sales-line.ts";
 import { salesDeliveryDetails } from "./sales-delivery-details.ts";
 import { salesOrderReleaseApprovalHash } from "./sales-order-release.ts";
+import {
+  orderPriceSelection,
+  salesOrderDraftAddress,
+  salesOrderDraftLine,
+} from "./sales-order-draft.ts";
+import { salesDocumentAddressSnapshot } from "./sales-document-addresses.ts";
 
 const identity = z.uuid().toLowerCase();
 const revision = z.int().positive().max(2_147_483_647);
@@ -66,6 +72,35 @@ export const salesOrderRevisionApproval = z.discriminatedUnion("kind", [
   cancellation.extend(approval),
 ]);
 
+const directAmendmentLine = z.strictObject({
+  lineId: identity,
+  openQuantity: salesLineQuantity.optional(),
+  unitNet: amount.optional(),
+  pricing: orderPriceSelection.optional(),
+  remove: z.literal(true).optional(),
+}).refine(({ openQuantity, unitNet, pricing, remove }) =>
+  remove
+    ? openQuantity === undefined && unitNet === undefined && pricing === undefined
+    : openQuantity !== undefined || unitNet !== undefined,
+);
+
+export const salesOrderRevisionSaveInput = z.strictObject({
+  expectedVersion: revision,
+  externalKey: identity,
+  reason: reason.optional(),
+  lines: z.array(directAmendmentLine).max(100).refine(uniqueLines),
+  addedLines: z.array(salesOrderDraftLine).max(100).refine((lines) =>
+    new Set(lines.map(({ id }) => id.toLowerCase())).size === lines.length,
+  ).optional(),
+  paymentMethodId: identity.nullable().optional(),
+  paymentTermId: identity.nullable().optional(),
+  deliveryTerms: deliveryTerms.optional(),
+  shippingMethodId: identity.nullable().optional(),
+  shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]).optional(),
+});
+
+export type SalesOrderRevisionSaveInput = z.output<typeof salesOrderRevisionSaveInput>;
+
 const quantities = z.strictObject({
   ordered: salesQuantityValue,
   open: salesQuantityValue,
@@ -77,6 +112,8 @@ const quantities = z.strictObject({
 const conditions = z.strictObject({
   paymentConditions: selectedPaymentConditions.optional(),
   deliveryTerms,
+  shippingAddress: salesDocumentAddressSnapshot.optional(),
+  shippingMethod: salesDeliveryDetails.shape.shippingMethod,
 });
 const totals = z.strictObject({
   net: canonicalAmount,

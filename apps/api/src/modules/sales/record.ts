@@ -50,6 +50,7 @@ import { readSalesOrderProcess } from "./process-profiles.ts";
 import { readIssuedInvoiceAdvance } from "./invoice-advances.ts";
 import { orderNet, readOrderStock, readOrderTransport } from "./order-list-operations.ts";
 import { offerSnapshot, orderOutstanding } from "./service.ts";
+import { orderShippingChargeLineId } from "./order-shipping-charge.ts";
 import {
   canRecordServiceLine,
   releasedLineUnit,
@@ -571,6 +572,11 @@ export async function readSalesRecord(
       const { recipient, currency, paymentConditions, documentAddresses, promisedDeliveryOn } =
         snapshot.parse(source.snapshot);
       const frozenOrder = offerSnapshot.safeParse(source.snapshot).data;
+      const orderCustomerId = order.offerId ? undefined
+        : z.object({ customerId: z.uuid() }).safeParse(source.snapshot).data?.customerId;
+      const freightLineId = !order.offerId && frozenOrder?.amounts?.shipping
+        ? orderShippingChargeLineId(id)
+        : undefined;
       const discountApproval = frozenOrder?.lines.some(({ discountBasisPoints }) => discountBasisPoints)
         ? await readSalesDiscountApprovalForSource(tx, s, order.offerId ? { kind: "offer_order", id: order.offerId }
           : { kind: order.immediateSale ? "immediate_sale" : "draft_release", id })
@@ -633,6 +639,7 @@ export async function readSalesRecord(
         availability: warehouse ? stock?.availability ?? "unavailable" : "not_applicable",
         ...(stock?.review && { stockReviewRequired: true as const }),
         orderVersion: order.version,
+        ...(orderCustomerId && { orderCustomerId }),
         ...(processProfile && { processProfile }),
         ...(discountApproval && { discountApproval }),
         ...(deliveryFollowup && { deliveryFollowup }),
@@ -700,6 +707,9 @@ export async function readSalesRecord(
               articleNumber: articleNumber({ articleId, itemId }),
               ...(sourceOfferLineId && { sourceOfferLineId }),
               ...(sourceDraftLineId && { sourceDraftLineId }),
+              ...(itemId && { itemId }),
+              ...(articleId && { articleId }),
+              ...(freightLineId && sourceDraftLineId === freightLineId && { shippingCharge: true as const }),
               quantity,
               reserved: normalizeSalesQuantity(line.reserved),
               delivered: normalizeSalesQuantity(line.delivered),

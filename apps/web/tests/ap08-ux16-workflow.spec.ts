@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
+import { saveAndCloseOrderDraft } from "./ap08-order-workspace-helpers";
 import { body, mutate } from "./ap08-invoice-helpers";
 import { chooseSalesCustomer } from "./ap08-search-helpers";
 import { expect, test, type Locator, type Page } from "./fixtures";
@@ -508,9 +509,7 @@ async function editAndReturn(page: Page, sample: Reference) {
       );
   } else {
     await run.step("Save and close", "click", () =>
-      order(page)
-        .getByRole("button", { name: "Save & close", exact: true })
-        .click(),
+      saveAndCloseOrderDraft(order(page)),
     );
     await body(await save);
   }

@@ -18,7 +18,7 @@ export async function inModule<T>(
   options?: { personal: true } | { readOnly: true },
 ) {
   const p = req.params as Params;
-  const s = await scopeFor(auth, req, p.projectId, permission);
+  const s = await scopeFor(auth, req, p.projectId.toLowerCase(), permission);
   const work = async (tx: DbTx) => {
     await requireModule(tx, s);
     return fn(tx, s, p);

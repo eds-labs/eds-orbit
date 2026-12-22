@@ -10,6 +10,7 @@ import {
 } from "../../../packages/schemas/src/sales-order-advance.ts";
 import { salesDeliveryPreviewView } from "../../../packages/schemas/src/sales-delivery-assistant.ts";
 import { consolidatedDeliveryPreviewView } from "../../../packages/schemas/src/sales-consolidated-delivery.ts";
+import { salesShippingReadinessView } from "../../../packages/schemas/src/sales-shipping-readiness.ts";
 import { buildServer } from "../src/server.ts";
 import type { SaleDestination } from "../src/modules/sales/operations-context.ts";
 import { moveStock } from "../src/modules/inventory/contract.ts";
@@ -300,6 +301,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await advance(pickup);
     });
 
+    async function shippingReadiness(row: Order, actor: Actor = "owner") {
+      return salesShippingReadinessView.parse(await okay(
+        request("GET", `/sales/orders/${row.id}/shipping-readiness`, undefined, actor),
+      ));
+    }
+
     it("holds at zero and 100 EUR, admits 357 EUR, and holds again after a bank reversal", async () => {
       const row = await order("customerA", true);
       expect((await record(row)).status).toBe("no_request");
@@ -311,6 +318,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         lines: [line(row)],
       };
       const trackedMoves = await moves([row.id]);
+      expect(await shippingReadiness(row, "editor")).toMatchObject({
+        state: "blocked", reasons: expect.arrayContaining(["PAYMENT_REQUIRED"]),
+      });
       await denied(request("POST", path, delivery), 409, "SALES_ADVANCE_HELD");
 
       const first = await receipt(id, bank("100.00"));
@@ -354,6 +364,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         effective: "357.00",
         available: "357.00",
       });
+
+      expect((await shippingReadiness(row, "editor")).reasons).not.toContain("PAYMENT_REQUIRED");
 
       const pdfPath = `${receiptPath(id)}/${second.id}/pdf`;
       const pdf = await request("GET", pdfPath, undefined, "viewer");
@@ -620,7 +632,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const booked = await okay(request("POST", `${path}/deliver`, delivery));
       const amendment = {
         kind: "amendment",
-        expectedVersion: row.version,
+        expectedVersion: row.version + 1,
         reason: "Synthetic increase to the open order quantity",
         lines: [{ lineId: row.lines[0]!.id, openQuantity: 2 }],
       };
@@ -643,6 +655,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         canRequest: true,
       });
 
+      expect(await shippingReadiness(row)).toMatchObject({
+        state: "blocked", reasons: expect.arrayContaining(["PAYMENT_REVISION_CHANGED"]),
+      });
+
       const next = { ...delivery, externalKey: randomUUID() };
       await denied(
         request("POST", `${path}/deliver`, next),
@@ -655,7 +671,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
       const reviewedRequest = await advance({
         ...row,
-        version: row.version + 1,
+        version: row.version + 2,
       });
       expect(reviewedRequest).not.toBe(originalRequest);
       expect(await record(row)).toMatchObject({

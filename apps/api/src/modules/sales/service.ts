@@ -73,6 +73,12 @@ import {
   deliveriesLinkedToOrders,
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
+import {
+  activeOrderPickLock,
+  assertDeliveryMatchesPick,
+  assertPickStockRetained,
+  assertPickedQuantityRetained,
+} from "./pick-lock.ts";
 import { resolveSalesShippingMethod } from "./delivery-details.ts";
 import { salesDeliverySelection } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesReservationTarget } from "../../../../../packages/schemas/src/sales-order-reservation.ts";
@@ -1498,7 +1504,12 @@ export async function readOrderPositionPage(
   };
 }
 
-export async function orderView(tx: DbTx, s: Scope, id: string) {
+export async function orderView(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  { includeFollowupDocuments = true } = {},
+) {
   const row = await salesOrderRow(tx, s, id);
   assertReleasedOrder(row);
   const {
@@ -1513,31 +1524,37 @@ export async function orderView(tx: DbTx, s: Scope, id: string) {
     where: { orderId: id, projectId: s.projectId },
     orderBy: { position: "asc" },
   });
-  const deliveries = await tx.financeDelivery.findMany({
-    where: await deliveriesLinkedToOrders(tx, s, [id]),
-  });
-  const invoiceLinks = await tx.salesInvoiceAllocation.findMany({
-    where: { workspaceId: s.workspaceId, projectId: s.projectId, orderId: id },
-    select: { invoiceId: true, deliveryId: true },
-    distinct: ["invoiceId", "deliveryId"],
-  });
+  const deliveries = includeFollowupDocuments
+    ? await tx.financeDelivery.findMany({
+        where: await deliveriesLinkedToOrders(tx, s, [id]),
+      })
+    : [];
+  const invoiceLinks = includeFollowupDocuments
+    ? await tx.salesInvoiceAllocation.findMany({
+        where: { workspaceId: s.workspaceId, projectId: s.projectId, orderId: id },
+        select: { invoiceId: true, deliveryId: true },
+        distinct: ["invoiceId", "deliveryId"],
+      })
+    : [];
   const deliveryIdsByInvoice = new Map<string, string[]>();
   for (const link of invoiceLinks) {
     const linked = deliveryIdsByInvoice.get(link.invoiceId) ?? [];
     if (link.deliveryId) linked.push(link.deliveryId);
     deliveryIdsByInvoice.set(link.invoiceId, linked);
   }
-  const invoices = await tx.financeIssuedInvoice.findMany({
-    where: {
-      workspaceId: s.workspaceId,
-      projectId: s.projectId,
-      OR: [
-        { deliveryId: { in: deliveries.map((d) => d.id) } },
-        { id: { in: [...deliveryIdsByInvoice.keys()] } },
-      ],
-    },
-    select: { id: true, deliveryId: true, invoiceId: true, number: true },
-  });
+  const invoices = deliveries.length || invoiceLinks.length
+    ? await tx.financeIssuedInvoice.findMany({
+        where: {
+          workspaceId: s.workspaceId,
+          projectId: s.projectId,
+          OR: [
+            { deliveryId: { in: deliveries.map((d) => d.id) } },
+            { id: { in: [...deliveryIdsByInvoice.keys()] } },
+          ],
+        },
+        select: { id: true, deliveryId: true, invoiceId: true, number: true },
+      })
+    : [];
   const linesForOrder = new Set(lines.map(({ id }) => id));
   const documentContext = await orderDocumentContext(tx, s, row);
   const processProfile = await readSalesOrderProcess(tx, s, id);
@@ -1626,6 +1643,8 @@ export async function changeOrderDestination(
     order.destination.kind === input.destination.kind
   )
     return order;
+  if (await activeOrderPickLock(tx, s, id))
+    throw new DomainError("ORDER_PICK_HEADER_LOCKED", 409);
   await tx.financeSaleOrder.update({
     where: { id },
     data: { version: { increment: 1 }, destination: json(input.destination) },
@@ -1702,7 +1721,20 @@ export const reserveInput = z.union([
   }),
 ]);
 
-export function planOrderReservation(line: OrderLine, delta: SalesQuantity) {
+type ReservableOrderLine = Pick<
+  OrderLine,
+  | "id"
+  | "itemId"
+  | "articleId"
+  | "setVersionId"
+  | "reserved"
+  | "outstanding"
+> & { setSnapshot: unknown; unitSnapshot?: unknown };
+
+export function planOrderReservation(
+  line: ReservableOrderLine,
+  delta: SalesQuantity,
+) {
   if (!physicalLine(line)) fail("SERVICE_RESERVATION_NOT_REQUIRED");
   const target = addSalesQuantities(line.reserved, delta);
   if (
@@ -1724,6 +1756,12 @@ export async function bookOrderReservations(
     receipt?: { key: string; value: Prisma.InputJsonValue };
   },
 ) {
+  await assertPickedQuantityRetained(tx, s, order.id, changes
+    .filter(({ delta }) => compareSalesQuantities(delta, 0) < 0)
+    .map(({ line, delta }) => ({
+      lineId: line.id,
+      quantity: addSalesQuantities(line.reserved, delta),
+    })));
   const items = await regulatoryItems(
     tx,
     s,
@@ -1773,6 +1811,9 @@ export async function bookOrderReservations(
       });
     }
   }
+  await assertPickStockRetained(tx, s, order.id, changes
+    .filter(({ delta }) => compareSalesQuantities(delta, 0) !== 0)
+    .map(({ line }) => line.id));
 }
 
 export async function reserve(
@@ -1968,6 +2009,11 @@ export async function deliver(
   const shippingMethod = await resolveSalesShippingMethod(
     tx, s, i.shippingMethodId, order.deliveryDetails?.shippingMethod,
   );
+  await assertDeliveryMatchesPick(tx, s, order, {
+    destination,
+    shippingMethodId: shippingMethod?.id,
+    lines: i.lines,
+  });
   await assertDeliveryShippingMethodTax(tx, s, order, shippingMethod?.id ?? i.shippingMethodId, destination ?? undefined);
   await assertOrderAdvanceDelivery(
     tx,
@@ -1984,6 +2030,20 @@ export async function deliver(
     destination,
     i.transport,
   );
+  // The assistant completes the order itself. A direct booking must also
+  // invalidate stale editors before they reinterpret the remaining quantity.
+  if (!prepared) {
+    const { count } = await tx.financeSaleOrder.updateMany({
+      where: {
+        ...offerScope(s),
+        id: orderId,
+        version: { equals: order.version, lt: 2_147_483_647 },
+        status: "open",
+      },
+      data: { version: { increment: 1 } },
+    });
+    if (count !== 1) throw new DomainError("ORDER_VERSION_CONFLICT", 409);
+  }
   await applyDeliveredPositions(tx, s, orderId, selected, {
     externalKey: i.externalKey,
     requestHash,
@@ -2101,6 +2161,15 @@ export async function applyOpenOrderLineAdjustment(
     persistNoop?: "first" | "all";
   },
 ) {
+  if (
+    compareSalesQuantities(projection.outstanding, line.outstanding) < 0 ||
+    compareSalesQuantities(projection.reserved, line.reserved) < 0
+  ) {
+    await assertPickedQuantityRetained(tx, s, orderId, [{
+      lineId: line.id,
+      quantity: projection.reserved,
+    }]);
+  }
   if (line.setSnapshot) await enableSetSalesWrites(tx);
   const components = fulfilmentPositions(line, projection.released);
   const stockWrites =
@@ -2134,6 +2203,8 @@ export async function applyOpenOrderLineAdjustment(
       canceled: salesQuantityDecimal(projection.canceled),
     },
   });
+  if (compareSalesQuantities(projection.released, 0) > 0)
+    await assertPickStockRetained(tx, s, orderId, [line.id]);
 }
 
 const cancellationInput = z

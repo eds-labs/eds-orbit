@@ -590,3 +590,5 @@ export { PRICING_READ, PRICING_WRITE } from "./permissions.ts";
 export { salesPriceChangeAdapter } from "./price-change-adapter.ts";
 export { priceChangeId } from "./price-change-csv.ts";
 export { currentRule } from "./pricing-store.ts";
+
+export { autoReleaseImportedCommerceOrder } from "./commerce-order-import.ts";

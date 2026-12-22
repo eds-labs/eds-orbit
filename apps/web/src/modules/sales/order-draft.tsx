@@ -149,6 +149,8 @@ type DraftState = DraftCustomerValues & {
   lines: DraftLineFields[];
 };
 
+type ReleaseDestination = "" | "delivery" | "pickup" | "service";
+
 type Issue = {
   message: string;
   fieldId?: string;
@@ -377,6 +379,85 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
   }
 }
 
+function releaseIssue(error: unknown, saved: SalesOrderDraftView | null, L: Localize): Issue {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "SALES_DISCOUNT_APPROVAL_REQUIRED":
+      case "SALES_DISCOUNT_APPROVAL_STALE":
+        return {
+          message: L(
+            "Speichere den aktuellen Entwurf und fordere für diesen Stand die Rabattfreigabe an.",
+            "Save the current draft and request discount approval for that version.",
+          ),
+        };
+      case "SALES_ORDER_RELEASE_ADDRESS_INVALID":
+      case "SALES_ORDER_RELEASE_DESTINATION_INVALID":
+        return {
+          message: L("Prüfe Lieferanschrift und Erfüllungsart.", "Check the delivery address and fulfillment."),
+          componentId: salesOrderDraftAddressEditorId,
+        };
+      case "ORDER_PHYSICAL_DESTINATION_REQUIRED":
+        return {
+          message: L("Warenpositionen brauchen Lieferung oder Abholung.", "Goods lines require delivery or pickup."),
+          componentId: salesOrderDraftCommercialTermsId,
+          controlId: draftFieldInputId("releaseDestination"),
+        };
+      case "CUSTOMER_PROFILE_ARCHIVED":
+      case "CUSTOMER_NOT_ELIGIBLE":
+      case "ORDER_CUSTOMER_CHANGED":
+        return {
+          ...draftValidationIssue(["customerId"], L),
+          message: L(
+            "Der ausgewählte Kunde ist für neue Aufträge nicht zugelassen.",
+            "The selected customer is not eligible for new orders.",
+          ),
+        };
+      case "RESERVATION_POSITION_UNAVAILABLE":
+        return {
+          message: L(
+            "Eine zugeordnete Lagerposition ist nicht mehr verfügbar. Prüfe die Lagerzuordnung der Auftragspositionen.",
+            "An assigned stock position is no longer available. Review the stock assignments on the order lines.",
+          ),
+          componentId: salesOrderDraftLineEditorId,
+        };
+      case "ORDER_TEXT_PDF_UNSUPPORTED":
+        return {
+          message: L(
+            "Passe Belegtexte an, deren Zeichen im PDF nicht dargestellt werden können.",
+            "Edit order text containing characters that cannot be rendered in the PDF.",
+          ),
+        };
+      case "ORDER_ALREADY_RELEASED":
+      case "ORDER_RELEASE_RETRY_CONFLICT":
+        return {
+          message: saved
+            ? L(
+                "Der Auftragsstand hat sich geändert. Öffne den Auftrag erneut, um die Freigabe zu prüfen.",
+                "The order changed. Reopen it to check its release status.",
+              )
+            : L(
+                "Für diese Erfassung gibt es bereits einen Auftragsstand. Prüfe die Auftragsliste.",
+                "An order already exists for this entry. Check the order list.",
+              ),
+        };
+    }
+    if ([401, 403, 404].includes(error.status)) {
+      return {
+        message: L(
+          "Mit deinen aktuellen Rechten kannst du den Auftrag nicht freigeben. Deine Eingaben sind weiterhin vorhanden.",
+          "Your current access cannot release this order. Your edits are still here.",
+        ),
+      };
+    }
+  }
+  return {
+    message: L(
+      "Die Freigabe konnte nicht bestätigt werden. Deine Eingaben sind weiterhin vorhanden. Versuche es mit denselben Angaben erneut.",
+      "Release could not be confirmed. Your edits are still here. Retry with the same details.",
+    ),
+  };
+}
+
 export function OrderDraftRoute({
   id,
   workId,
@@ -387,6 +468,7 @@ export function OrderDraftRoute({
   directSale = false,
   navigationActions,
   onClose,
+  onReleased,
 }: {
   id?: string;
   workId?: string;
@@ -397,6 +479,7 @@ export function OrderDraftRoute({
   directSale?: boolean;
   navigationActions?: ReactNode;
   onClose?: (orderId?: string) => void;
+  onReleased?: () => void;
 }) {
   const { locale, project } = useWorkspace();
   const { hrefOf } = useShell();
@@ -466,6 +549,7 @@ export function OrderDraftRoute({
         quick={quick}
         navigationActions={navigationActions}
         onClose={onClose}
+        onReleased={onReleased}
       />
     );
   }
@@ -551,6 +635,7 @@ function OrderDraftEditor({
   quick,
   navigationActions,
   onClose,
+  onReleased,
 }: {
   workKey: string;
   workId?: string;
@@ -565,6 +650,7 @@ function OrderDraftEditor({
   quick: boolean;
   navigationActions?: ReactNode;
   onClose?: (orderId?: string) => void;
+  onReleased?: () => void;
 }) {
   const { project, locale } = useWorkspace();
   const { hrefOf, features } = useShell();
@@ -612,6 +698,15 @@ function OrderDraftEditor({
   const processChoices = orderProcessChoices(
     processProfiles.data?.profiles ?? [],
     directSale,
+  );
+  const activeProcessKind =
+    saved?.processProfile?.kind || processKind || processProfiles.data?.defaultKind;
+  const releaseProfilePending = !saved && !directSale && !processKind &&
+    !processProfiles.data && !processProfiles.error;
+  const canReleaseDirectly =
+    !directSale && (!activeProcessKind || activeProcessKind === "b2b");
+  const [releaseDestination, setReleaseDestination] = useWorkDraft<ReleaseDestination>(
+    workKey, "releaseDestination", "",
   );
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflict, setConflict] = useWorkDraft(workKey, "conflict", false);
@@ -783,6 +878,7 @@ function OrderDraftEditor({
   function accept(record: SalesOrderDraftView) {
     setSaved(record);
     setProcessKind("");
+    setReleaseDestination("");
     const next = formValues(record);
     setBaseline(next);
     setValues(next);
@@ -793,9 +889,12 @@ function OrderDraftEditor({
     setIssue(undefined);
   }
 
-  async function save(): Promise<SalesOrderDraftView | null> {
+  async function save(): Promise<SalesOrderDraftView | null>;
+  async function save(intent: "release"): Promise<{ id: string } | null>;
+  async function save(intent?: "release") {
     if (!canWrite || work.read(workKey, "saving", false) || conflict || defaultsLoading || prices.pending)
       return null;
+    if (intent === "release" && (!canReleaseDirectly || releaseProfilePending)) return null;
     if (!taxReady) {
       showIssue({ message: L("Für diesen Beleg konnte die Umsatzsteuer noch nicht ermittelt werden.",
         "VAT has not yet been determined for this document.") });
@@ -847,6 +946,27 @@ function OrderDraftEditor({
     try {
       const endpoint = `${base}/order-drafts`;
       const update = saved ? changes(input, saved, values) : null;
+      if (intent === "release") {
+        const content = {
+          ...(releaseDestination && { destinationKind: releaseDestination }),
+          ...(saved && update
+            ? { draftId: saved.id, patch: update }
+            : { draft: input }),
+        };
+        const fingerprint = JSON.stringify(content);
+        const previous = work.read<{
+          fingerprint: string;
+          requestId: string;
+        } | null>(workKey, "releaseAttempt", null);
+        const requestId = previous?.fingerprint === fingerprint
+          ? previous.requestId
+          : crypto.randomUUID();
+        work.write(workKey, "releaseAttempt", { fingerprint, requestId }, null);
+        return await post<{ id: string }>(`${endpoint}/save-and-release`, {
+          ...content,
+          requestId,
+        });
+      }
       const response =
         saved && update
           ? Object.keys(update).length === 1 && !shippingNeedsSave
@@ -910,6 +1030,8 @@ function OrderDraftEditor({
             "The process profile is not available for these lines or in this project.",
           ),
         });
+      } else if (intent === "release") {
+        showIssue(releaseIssue(error, saved, L));
       } else {
         const denied =
           error instanceof ApiError && [401, 403, 404].includes(error.status);
@@ -954,6 +1076,7 @@ function OrderDraftEditor({
     setDefaultsAppliedFor(baseline.customerId);
     setApplyCurrentDefaults(false);
     setProcessKind("");
+    setReleaseDestination("");
     if (!conflict) setIssue(undefined);
     setNotice("");
   }
@@ -1049,12 +1172,32 @@ function OrderDraftEditor({
     else router.push(ordersHref);
   }
 
-  async function submit(close: boolean) {
-    const origin = window.location.pathname + window.location.search;
-    const result = await save();
-    if (!result || window.location.pathname + window.location.search !== origin)
+  async function submit(action: string) {
+    const currentHref = () => window.location.pathname + window.location.search;
+    const origin = currentHref();
+    if (action === "release") {
+      const result = await save("release");
+      if (!result) return;
+      if (onClose && currentHref() === origin) {
+        closeDraft(result.id);
+        return;
+      }
+      work.close(workKey);
+      if (currentHref() !== origin) return;
+      const params = new URLSearchParams(query);
+      params.set("kind", "order");
+      params.set("id", result.id);
+      params.delete("mode");
+      params.delete("work");
+      params.delete("customer");
+      const href = `${hrefOf("sales-record")}?${params}`;
+      onReleased?.();
+      if (href !== origin) router.replace(href, { scroll: false });
       return;
-    if (close) {
+    }
+    const result = await save();
+    if (!result || currentHref() !== origin) return;
+    if (action === "close") {
       closeDraft(result.id);
       return;
     }
@@ -1095,6 +1238,14 @@ function OrderDraftEditor({
   const shippingCountry = typeof values.shippingAddress === "object"
     ? values.shippingAddress?.countryCode || values.address.countryCode
     : values.address.countryCode;
+  const taxDestinationKind =
+    directSale || processKind === "direct_sale"
+      ? "pickup"
+      : canReleaseDirectly ? releaseDestination || undefined : undefined;
+  const taxDestinationCountry =
+    canReleaseDirectly && (releaseDestination === "pickup" || releaseDestination === "service")
+      ? values.address.countryCode
+      : shippingCountry;
   const customerTerms = (
     <>
     {!directSale && (
@@ -1115,6 +1266,30 @@ function OrderDraftEditor({
           </label>
         ))}
       </div>
+    )}
+    {canReleaseDirectly && (
+      <label className={styles.field} htmlFor={draftFieldInputId("releaseDestination")}>
+        {L("Erfüllungsart bei Freigabe", "Fulfillment on release")}
+        <select
+          id={draftFieldInputId("releaseDestination")}
+          className="input"
+          value={releaseDestination}
+          aria-invalid={issue?.controlId === draftFieldInputId("releaseDestination") || undefined}
+          disabled={saving}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (value !== "" && value !== "delivery" && value !== "pickup" && value !== "service") return;
+            setReleaseDestination(value);
+            if (!conflict) setIssue(undefined);
+            setNotice("");
+          }}
+        >
+          <option value="">{L("Automatisch", "Automatic")}</option>
+          <option value="delivery">{L("Lieferung", "Delivery")}</option>
+          <option value="pickup">{L("Abholung", "Pickup")}</option>
+          <option value="service">{L("Dienstleistung", "Service")}</option>
+        </select>
+      </label>
     )}
     <ShippingMethodChoice
       projectId={project.id}
@@ -1142,9 +1317,9 @@ function OrderDraftEditor({
       base={base}
       shippingMethodId={values.shippingMethodId}
       value={values.taxContext}
-      destination={shippingCountry ? {
-        country: shippingCountry.toUpperCase(),
-        kind: directSale || processKind === "direct_sale" ? "pickup" : undefined,
+      destination={taxDestinationCountry ? {
+        country: taxDestinationCountry.toUpperCase(),
+        kind: taxDestinationKind,
       } : undefined}
       reference={values.customerId ? { customerId: values.customerId } : undefined}
       lines={values.lines.map((line) => previewTaxPosition({
@@ -1367,7 +1542,7 @@ function OrderDraftEditor({
       )}
     </>
   );
-  const releaseAction = saved && !dirty && !saving && !conflict && (
+  const releaseAction = !canReleaseDirectly && saved && !dirty && !saving && !conflict && (
     <Button asChild size="sm" variant="outline">
       <AppLink
         href={
@@ -1399,6 +1574,16 @@ function OrderDraftEditor({
         {L("Änderungen verwerfen", "Discard changes")}
       </Button>
       {!integrated && releaseAction}
+      {canReleaseDirectly && saved && (!quick || onClose) && (
+        <Button
+          type="submit"
+          value="close"
+          variant="outline"
+          disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict}
+        >
+          {L("Speichern & schließen", "Save & close")}
+        </Button>
+      )}
       {saved && (
         <OrderTechnicalDetails id={saved.id} reference={saved.reference} />
       )}
@@ -1454,9 +1639,7 @@ function OrderDraftEditor({
         event.preventDefault();
         if (event.currentTarget.querySelector("dialog[open]")) return;
         const button = (event.nativeEvent as SubmitEvent).submitter;
-        void submit(
-          button instanceof HTMLButtonElement && button.value === "close",
-        );
+        void submit(button instanceof HTMLButtonElement ? button.value : "");
       }}
     >
       <div
@@ -1492,21 +1675,35 @@ function OrderDraftEditor({
               ref={saveButton}
               type="submit"
               aria-keyshortcuts={directSale ? undefined : salesDraftSaveKeys}
+              variant={canReleaseDirectly ? "outline" : undefined}
               disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict || Boolean(saved && !dirty)}
             >
               <Save size={16} aria-hidden="true" />
-              {L("Entwurf speichern", "Save draft")}
+              {canReleaseDirectly
+                ? L("Als Entwurf speichern", "Save draft")
+                : L("Entwurf speichern", "Save draft")}
             </Button>
+            {canReleaseDirectly && (
+              <Button
+                type="submit"
+                value="release"
+                disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict || releaseProfilePending}
+              >
+                {L("Speichern & freigeben", "Save & release")}
+              </Button>
+            )}
             {(!quick || onClose) && (
               <>
-                <Button
-                  type="submit"
-                  value="close"
-                  variant="outline"
-                  disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict}
-                >
-                  {L("Speichern & schließen", "Save & close")}
-                </Button>
+                {!canReleaseDirectly && (
+                  <Button
+                    type="submit"
+                    value="close"
+                    variant="outline"
+                    disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict}
+                  >
+                    {L("Speichern & schließen", "Save & close")}
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"

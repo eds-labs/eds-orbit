@@ -71,13 +71,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 
     function pick(
       orderId: string,
-      action: "preview" | "confirm",
-      payload: object,
+      action: "preview" | "confirm" | "active" | "cancel",
+      payload: object | undefined,
       actor: Actor = "owner",
       projectId = fixture.projectId,
     ) {
       return app.inject({
-        method: "POST",
+        method: action === "active" ? "GET" : "POST",
         url: `/api/projects/${projectId}/finance/sales/orders/${orderId}/pick-list/${action}`,
         headers: {
           origin: process.env.APP_ORIGIN!,
@@ -188,6 +188,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         preview,
       );
       expect(await snapshot(order.id)).toEqual(before);
+      const active = await pick(order.id, "active", undefined);
+      expect(active.statusCode, active.body).toBe(200);
+      expect(active.json()).toMatchObject({
+        active: { id: first.json().id, lines: [{ lineId, quantity: 4 }] },
+        canCancel: true,
+      });
 
       const duplicate = await pick(order.id, "confirm", {
         ...request,
@@ -249,6 +255,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(after.stock.onHand).toBe(beforeDelivery.stock.onHand - 4);
       expect(after.stock.reserved).toBe(beforeDelivery.stock.reserved - 4);
       expect(after.movements).toBe(beforeDelivery.movements + 1);
+      const completedPick = await pick(order.id, "active", undefined);
+      expect(completedPick.statusCode, completedPick.body).toBe(200);
+      expect(completedPick.json()).toMatchObject({ active: null });
       expect(await plannedDemand()).toEqual({ unreserved: 0, sold: 4, returned: 0 });
 
       const rest = await pick(order.id, "preview", {});
@@ -305,7 +314,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(audit).toBe(1);
     });
 
-    it("recognizes native release and re-reservation even after the same quantity is reserved again", async () => {
+    it("protects the confirmed pick until cancellation and permits a new pick afterwards", async () => {
       const order = await reservedOrder(2);
       const lineId = order.lines[0]!.id;
       const preview = await pick(order.id, "preview", {});
@@ -333,6 +342,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             lines: [{ lineId, quantity, expectedReserved }],
           }),
         );
+      const beforeCancellation = await snapshot(order.id);
+      await expect(reserveTarget(0, 2)).rejects.toThrow("ORDER_PICK_LINE_LOCKED");
+      expect(await snapshot(order.id)).toEqual(beforeCancellation);
+      const confirmationId = salesPickListConfirmView.parse(confirm.json()).id;
+      expect((await pick(order.id, "cancel", { confirmationId }, "viewer")).statusCode).toBe(403);
+      expect((await pick(order.id, "cancel", { confirmationId }, "owner", fixture.otherProjectId)).statusCode).toBe(404);
+      const canceled = await pick(order.id, "cancel", { confirmationId });
+      expect(canceled.statusCode, canceled.body).toBe(200);
+      expect(canceled.json()).toMatchObject({ active: null });
+      expect(await snapshot(order.id)).toEqual(beforeCancellation);
       await reserveTarget(0, 2);
       expect((await planningDemand())!.unreserved).toBe(startingDemand + 2);
       const empty = await pick(order.id, "preview", {});

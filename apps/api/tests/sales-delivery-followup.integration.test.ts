@@ -364,6 +364,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
     }
 
+    it("prepares a single delivery suggestion from stock reserved by save and release", async () => {
+      const itemId = await stock();
+      const order = await draft(itemId);
+      const input = {
+        requestId: randomUUID(),
+        draftId: order.id,
+        patch: { expectedVersion: order.version },
+      };
+      const path = "/order-drafts/save-and-release";
+      expect(await okay(call("POST", path, input))).toEqual({ id: order.id });
+      expect(await okay(call("POST", path, input))).toEqual({ id: order.id });
+      const before = await ledger(order.id, itemId);
+      expect(before.item).toMatchObject({ onHand: 5, reserved: 2 });
+      expect(before.movements.filter(({ kind }) => kind === "reservation")).toHaveLength(1);
+      const queued = await followup(order.id);
+      expect(queued.status).toBe("queued");
+      await definition().handler(await dispatch(queued.id));
+      expect(await followup(order.id)).toMatchObject({
+        status: "prepared",
+        draft: { lines: [{ quantity: 2 }] },
+      });
+      expect(await ledger(order.id, itemId)).toEqual(before);
+      expect(await events(order.id)).toHaveLength(1);
+      expect(await durableRuns(order.id)).toHaveLength(1);
+    });
+
     it("replays the release event and the registered job without a second draft or stock movement", async () => {
       expect(registeredJobOwner(queue)).toBe("sales");
       const itemId = await stock();

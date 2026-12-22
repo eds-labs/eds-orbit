@@ -7,7 +7,7 @@ import {
   type SalesDiscountApproval,
   type SalesDiscountSource,
 } from "../../../packages/schemas/src/sales-discount-approval.ts";
-import { salesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft.ts";
+import { salesOrderDraftView, type SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft.ts";
 import { salesOrderReleasePreviewView } from "../../../packages/schemas/src/sales-order-release.ts";
 import type { SalesProcessKind } from "../../../packages/schemas/src/sales-process-profiles.ts";
 import { buildServer } from "../src/server.ts";
@@ -196,6 +196,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       return call("POST", `${orderPath(id)}/release`, input, "editor");
     }
 
+    function saveAndRelease(order: SalesOrderDraftView, requestId = randomUUID()) {
+      return call("POST", `${draftPath}/save-and-release`, {
+        requestId,
+        draftId: order.id,
+        patch: { expectedVersion: order.version },
+      }, "editor");
+    }
+
     async function request(
       source: SalesDiscountSource,
       actor: Actor = "editor",
@@ -294,6 +302,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       await denied(
         release(order.id, input),
+        409,
+        "SALES_DISCOUNT_APPROVAL_REQUIRED",
+      );
+      await denied(
+        saveAndRelease(order),
         409,
         "SALES_DISCOUNT_APPROVAL_REQUIRED",
       );
@@ -502,10 +515,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         status: "approved",
         request: { reason: "Current price and quantity reviewed" },
       });
-      const input = await review(order.id);
-      const released = await okay(release(order.id, input));
-      expect(released).toMatchObject({ id: order.id });
-      expect(await okay(release(order.id, input))).toEqual(released);
+      const requestId = randomUUID();
+      const released = await okay(saveAndRelease(order, requestId));
+      expect(released).toEqual({ id: order.id });
+      expect(await okay(saveAndRelease(order, requestId))).toEqual(released);
       const row = await fixture.run((tx) =>
         tx.entity.findUniqueOrThrow({ where: { id: current.request!.id } }),
       );

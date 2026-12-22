@@ -231,11 +231,14 @@ import {
 import {
   salesOrderReleasePreviewQuery,
   salesOrderReleasePreviewView,
+  salesOrderSaveAndReleaseInput,
+  salesOrderSaveAndReleaseView,
 } from "../../../../../packages/schemas/src/sales-order-release.ts";
 import {
   previewOrderRelease,
   releaseOrderDraft,
   releaseOrderInput,
+  saveAndReleaseOrderDraft,
 } from "./release-order.ts";
 import {
   salesOrderRevisionApproval,
@@ -243,6 +246,7 @@ import {
   salesOrderRevisionListQuery,
   salesOrderRevisionListView,
   salesOrderRevisionPreviewView,
+  salesOrderRevisionSaveInput,
   salesOrderRevisionView,
 } from "../../../../../packages/schemas/src/sales-order-revision.ts";
 import {
@@ -250,6 +254,7 @@ import {
   cancelOrderWithHistory,
   listOrderRevisions,
   previewOrderRevision,
+  saveOrderRevision,
 } from "./order-revisions.ts";
 import {
   salesOrderReservationInput,
@@ -269,8 +274,25 @@ import {
   salesPickListConfirmView,
   salesPickListPreviewInput,
   salesPickListPreviewView,
+  salesPickLockCancelInput,
+  salesPickLockView,
 } from "../../../../../packages/schemas/src/sales-pick-list.ts";
 import { confirmSalesPickList, previewSalesPickList } from "./pick-list.ts";
+import { cancelSalesPickLock, readActiveSalesPickLock } from "./pick-lock.ts";
+import {
+  salesShippingReadinessPickInput,
+  salesShippingReadinessPolicyInput,
+  salesShippingReadinessPolicyView,
+  salesShippingReadinessQueueQuery,
+  salesShippingReadinessQueueView,
+  salesShippingReadinessView,
+} from "../../../../../packages/schemas/src/sales-shipping-readiness.ts";
+import {
+  confirmShippingReadyPick,
+  listShippingReadiness,
+  readShippingReadiness,
+} from "./shipping-readiness.ts";
+import { updateShippingReadinessPolicy } from "./shipping-readiness-policy.ts";
 import {
   salesDeliveryListQuery,
   salesDeliveryListView,
@@ -869,6 +891,23 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
+  app.post(
+    draftPath + "/save-and-release",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        body: salesContract(salesOrderSaveAndReleaseInput, "input"),
+        response: { 200: salesContract(salesOrderSaveAndReleaseView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        saveAndReleaseOrderDraft(tx, s, req.body),
+      );
+    },
+  );
   app.get(
     draftPath + "/:id",
     {
@@ -1085,6 +1124,24 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
   const declaredRevision = { openApiResponse: "declared" } as const;
+  app.post(
+    revisionPath + "/save",
+    {
+      config: declaredRevision,
+      schema: {
+        params: salesContract(z.object({ id: z.uuid() }), "input"),
+        body: salesContract(salesOrderRevisionSaveInput, "input"),
+        response: { 200: salesContract(salesOrderRevisionView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        saveOrderRevision(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body),
+      );
+    },
+  );
   app.post(
     revisionPath + "/preview",
     {
@@ -1344,16 +1401,115 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       },
     );
   }
+  const readiness = b + "/sales/orders/:id/shipping-readiness";
+  const declaredReadiness = { openApiResponse: "declared" } as const;
+  const readinessParams = salesContract(z.object({ id: z.uuid() }), "input");
+  app.get(
+    b + "/sales/shipping-readiness",
+    {
+      config: { ...declaredReadiness, orbitReadOnlyModuleCheck: true },
+      schema: {
+        querystring: salesContract(salesShippingReadinessQueueQuery, "input"),
+        response: { 200: salesContract(salesShippingReadinessQueueView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s) => listShippingReadiness(tx, s, req.query),
+        { readOnly: true },
+      );
+    },
+  );
+  app.get(
+    readiness,
+    {
+      config: { ...declaredReadiness, orbitReadOnlyModuleCheck: true },
+      schema: {
+        params: readinessParams,
+        response: { 200: salesContract(salesShippingReadinessView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s, p) => readShippingReadiness(tx, s, z.uuid().toLowerCase().parse(id(p))),
+        { readOnly: true },
+      );
+    },
+  );
+  app.put(
+    readiness + "/policy",
+    {
+      config: declaredReadiness,
+      schema: {
+        params: readinessParams,
+        body: salesContract(salesShippingReadinessPolicyInput, "input"),
+        response: { 200: salesContract(salesShippingReadinessPolicyView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        updateShippingReadinessPolicy(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body),
+      );
+    },
+  );
+  app.post(
+    readiness + "/confirm-pick",
+    {
+      config: declaredReadiness,
+      schema: {
+        params: readinessParams,
+        body: salesContract(salesShippingReadinessPickInput, "input"),
+        response: { 200: salesContract(salesPickListConfirmView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        confirmShippingReadyPick(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body),
+      );
+    },
+  );
+
   const pickList = b + "/sales/orders/:id/pick-list";
+  app.get(
+    pickList + "/active",
+    {
+      config: { openApiResponse: "declared", orbitReadOnlyModuleCheck: true },
+      schema: {
+        params: salesContract(z.object({ id: z.uuid() }), "input"),
+        response: { 200: salesContract(salesPickLockView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s, p) => readActiveSalesPickLock(tx, s, z.uuid().toLowerCase().parse(id(p))),
+        { readOnly: true },
+      );
+    },
+  );
   for (const [action, input, output, handle] of [
     ["preview", salesPickListPreviewInput, salesPickListPreviewView, previewSalesPickList],
     ["confirm", salesPickListConfirmInput, salesPickListConfirmView, confirmSalesPickList],
+    ["cancel", salesPickLockCancelInput, salesPickLockView, cancelSalesPickLock],
   ] as const) {
     app.post(
       `${pickList}/${action}`,
       {
         config: { openApiResponse: "declared" },
         schema: {
+          params: salesContract(z.object({ id: z.uuid() }), "input"),
           body: salesContract(input, "input"),
           response: { 200: salesContract(output, "output") },
         },
@@ -1362,7 +1518,7 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       (req, reply) => {
         reply.header("Cache-Control", "private, no-store");
         return inFinance<unknown>(auth, req, FINANCE_WRITE, (tx, s, p) =>
-          handle(tx, s, id(p).toLowerCase(), req.body),
+          handle(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body),
         );
       },
     );

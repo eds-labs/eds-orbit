@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
-import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
   compareSalesQuantities,
   normalizeSalesQuantity,
@@ -10,7 +9,6 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesPickListConfirmInput,
   salesPickListPreviewInput,
-  salesPickListPreviewView,
   type SalesPickListConfirmation,
   type SalesPickListPreview,
 } from "../../../../../packages/schemas/src/sales-pick-list.ts";
@@ -19,11 +17,17 @@ import {
   assessProductOperation,
   assertSalesPickStockAccess,
   readSalesPickStock,
-  salesPickStockProgress,
   requireProductOperationAllowed,
 } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { regulatoryItems } from "./operations-context.ts";
+import {
+  activeOrderPickLock,
+  latestSalesPickConfirmation,
+  nextSalesPickCreatedAt,
+  readConfirmedPickPlan,
+  storeSalesPickPlan,
+} from "./pick-lock.ts";
 import { orderView, planReservedDeliveryOrder } from "./service.ts";
 import { physicalLine, storedSetSnapshot } from "./set-fulfilment.ts";
 
@@ -50,6 +54,7 @@ async function currentPlan(
   scope: Scope,
   order: Order,
   requested?: Selection,
+  forDispatch = false,
 ): Promise<SalesPickListPreview> {
   if (order.directFulfillment) throw conflict("ORDER_DIRECT_FULFILLMENT");
   const eligible = order.lines.filter(
@@ -75,9 +80,16 @@ async function currentPlan(
     shipment: null,
     reference: { kind: "order", id: order.id },
   });
-  // Picking is internal. The delivery owner validates the actual carrier,
-  // packaging and transport context when dispatch is booked.
+  // Manual picking is internal. Shipping readiness also requires a known
+  // dispatch decision and has no carrier or packaging context at this stage.
   if (
+    forDispatch &&
+    assessment.decision === "incomplete" &&
+    assessment.issues.every(({ code }) => code === "TRANSPORT_CONTEXT_REQUIRED")
+  )
+    throw conflict("TRANSPORT_CONTEXT_REQUIRED");
+  if (
+    forDispatch ||
     assessment.decision === "blocked" ||
     assessment.issues.some(({ code }) => code !== "TRANSPORT_CONTEXT_REQUIRED")
   )
@@ -215,35 +227,13 @@ export async function previewSalesPickList(
   );
 }
 
-/**
- * A whole order can have one outstanding pick at each native stock milestone.
- * The native journal count changes after release and re-reservation at the
- * same quantity. Unrelated stock movements and metadata edits leave it stable.
- */
-async function orderProgressToken(tx: DbTx, scope: Scope, order: Order) {
-  const physical = order.lines.filter(physicalLine);
-  const positionIds = physical.flatMap((line) => {
-    const set = storedSetSnapshot(line);
-    if (set) return set.components.map(({ itemId }) => itemId);
-    return line.itemId ? [line.itemId] : [];
-  });
-  const movementCount = await salesPickStockProgress(
-    tx,
-    scope,
-    order.id,
-    positionIds,
-  );
-  return hash({
-    movementCount,
-    lines: physical
-      .map(({ id, reserved, delivered }) => ({ id, reserved, delivered }))
-      .filter(
-        ({ reserved, delivered }) =>
-          compareSalesQuantities(reserved, 0) > 0 ||
-          compareSalesQuantities(delivered, 0) > 0,
-      )
-      .sort((a, b) => a.id.localeCompare(b.id)),
-  });
+export function previewShippingReadyPick(
+  tx: DbTx,
+  scope: Scope,
+  order: Order,
+  lines: Selection,
+) {
+  return currentPlan(tx, scope, order, normalizeSelection(lines), true);
 }
 
 function receipt(row: {
@@ -254,7 +244,7 @@ function receipt(row: {
   return {
     id: row.id,
     createdAt: row.createdAt.toISOString(),
-    plan: salesPickListPreviewView.parse(row.payload),
+    plan: readConfirmedPickPlan(row.payload),
   };
 }
 
@@ -271,14 +261,67 @@ export async function confirmSalesPickList(
   const requestId = input.requestId.toLowerCase();
   const lines = normalizeSelection(input.lines);
   const { previewToken } = input;
-  const order = await orderView(tx, scope, orderId);
-  const where = tenant(scope);
   const requestHash = hash({
     orderId,
     actorId: scope.userId,
     previewToken,
     lines,
   });
+  return confirmPick(
+    tx,
+    scope,
+    orderId,
+    requestId,
+    requestHash,
+    async (order) => {
+      let plan: SalesPickListPreview;
+      try {
+        plan = await currentPlan(tx, scope, order, lines);
+      } catch (error) {
+        if (
+          error instanceof DomainError &&
+          [404, 409, 422].includes(error.status)
+        )
+          throw conflict("PICK_LIST_STALE");
+        throw error;
+      }
+      if (plan.previewToken !== previewToken) throw conflict("PICK_LIST_STALE");
+      return plan;
+    },
+  );
+}
+
+/** Use the native confirmation journal, with all shipping prerequisites
+ * rechecked inside the owning project-locked transaction for new claims. */
+export async function confirmPickWithShippingReadiness(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+  input: { requestId: string; readinessToken: string },
+  prepare: (order: Order) => Promise<SalesPickListPreview>,
+) {
+  await requireModule(tx, scope);
+  await assertSalesPickStockAccess(tx, scope);
+  const requestHash = hash({
+    orderId,
+    actorId: scope.userId,
+    readinessToken: input.readinessToken,
+  });
+  return confirmPick(tx, scope, orderId, input.requestId, requestHash, prepare);
+}
+
+async function confirmPick(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+  requestId: string,
+  requestHash: string,
+  prepare: (order: Order) => Promise<SalesPickListPreview>,
+) {
+  const order = await orderView(tx, scope, orderId, {
+    includeFollowupDocuments: false,
+  });
+  const where = tenant(scope);
   const previous = await tx.salesPickConfirmation.findFirst({
     where: { ...where, requestId },
   });
@@ -287,23 +330,15 @@ export async function confirmSalesPickList(
     return receipt(previous);
   }
 
-  let plan: SalesPickListPreview;
-  try {
-    plan = await currentPlan(tx, scope, order, lines);
-  } catch (error) {
-    if (error instanceof DomainError && [404, 409, 422].includes(error.status))
-      throw conflict("PICK_LIST_STALE");
-    throw error;
-  }
-  if (plan.previewToken !== previewToken) throw conflict("PICK_LIST_STALE");
-  const progressToken = await orderProgressToken(tx, scope, order);
-  if (
-    await tx.salesPickConfirmation.findFirst({
-      where: { ...where, orderId, progressToken },
-      select: { id: true },
-    })
-  )
+  const plan = await prepare(order);
+  const { previewToken } = plan;
+  if (await activeOrderPickLock(tx, scope, orderId))
     throw conflict("PICK_LIST_ALREADY_CONFIRMED");
+  const latest = await latestSalesPickConfirmation(tx, scope, orderId);
+  const progressToken = hash({
+    previousConfirmationId: latest?.id,
+    previewToken,
+  });
 
   const row = await tx.salesPickConfirmation.create({
     data: {
@@ -314,7 +349,8 @@ export async function confirmSalesPickList(
       requestHash,
       previewToken,
       progressToken,
-      payload: json(plan),
+      createdAt: nextSalesPickCreatedAt(latest?.createdAt),
+      payload: storeSalesPickPlan(plan, order.lines),
       confirmedBy: scope.userId,
     },
   });

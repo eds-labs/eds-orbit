@@ -13,6 +13,7 @@ import {
   requireProductOperationAllowed,
 } from "./regulatory-operations.ts";
 import { appendPhysicalStockMovement } from "./service.ts";
+import { allocateSalesForReceipt } from "./receipt-allocation.ts";
 import {
   MAX_STOCK_QUANTITY,
   readTrackingAvailability,
@@ -208,10 +209,11 @@ export async function commitManualMovement(
   const resultQuantities = quantities(input);
   const old = await tx.financeStockMovement.findFirst({
     where: { ...identity, externalKey },
-    select: { id: true, requestHash: true },
+    select: { id: true, itemId: true, kind: true, delta: true, requestHash: true },
   });
   if (old) {
     if (old.requestHash !== requestHash) return fail("RETRY_CONFLICT");
+    await allocateSalesForReceipt(tx, scope, old, "replay");
     const rows = await tx.inventoryStockTraceMovement.findMany({
       where: { ...identity, movementId: old.id },
       select: { traceId: true },

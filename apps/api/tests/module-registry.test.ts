@@ -52,7 +52,7 @@ function usedKinds() {
     files.flatMap((file) =>
       [
         ...readFileSync(file, "utf8").matchAll(
-          /\bexport const ([A-Z_]+) = "([a-z_]+)";/g,
+          /\bexport const ([A-Z_]+)\s*=\s*"([a-z_]+)";/g,
         ),
       ].map((m) => [m[1]!, m[2]!] as const),
     ),

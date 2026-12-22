@@ -431,7 +431,8 @@ export async function saveShippingMethod(
   return methodView(row);
 }
 
-/** Use only after the native Logistics action has authorized the same project. */
+/** Requires an authorized same-project Logistics action or trusted module
+ * projection which never returns this shipping snapshot directly. */
 export async function resolveShippingMethodForShipment(
   tx: DbTx,
   scope: Scope,

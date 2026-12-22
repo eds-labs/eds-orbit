@@ -15,7 +15,7 @@ import {
 } from "../../../packages/studio/src/sales-order-confirmation";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { openPdfPreview } from "./ap08-pdf-helpers";
-import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import { positionLine } from "./ap08-position-helpers";
 import {
   revealDraftBillingAddress,
   revealDraftPositions,
@@ -74,7 +74,7 @@ async function navigateDocuments(page: Page) {
     .click();
 }
 
-test("releases a saved order, issues its immutable PDF, and reserves it only on request", async ({
+test("releases and reserves a saved order in one action and issues its immutable PDF", async ({
   page,
 }) => {
   test.setTimeout(150_000);
@@ -82,6 +82,19 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   const base = `${api}/finance/sales`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
+  const articlePath = `${api}/inventory/articles`;
+  const carton = await body<{ id: string; version: number }>(
+    await page.request.get(`${articlePath}/lookup?code=AP08-CARTON`),
+  );
+  const classes = await body<{ items: { id: string; managedKind?: string | null }[] }>(
+    await page.request.get(`${api}/inventory/tax-classes`),
+  );
+  const taxClassId = classes.items.find(({ managedKind }) => managedKind === "standard")?.id;
+  expect(taxClassId).toBeTruthy();
+  await body(await page.request.patch(`${articlePath}/${carton.id}`, {
+    headers: headers(page),
+    data: { version: carton.version, master: { taxClassId } },
+  }));
   await page.goto(`${root}/orders`);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   const draft = page.getByTestId("sales-order-draft");
@@ -105,9 +118,8 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     .selectOption("carton");
   await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
-  await openPositionDetails(positionLine(draft));
-  await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
+  await expect(draft.getByTestId("sales-total-tax")).toHaveText("28.50 EUR");
   const writing = postResponse(page, `${base}/order-drafts`);
   await draft.getByRole("button", { name: "Save draft", exact: true }).click();
   const saved = await body<{
@@ -117,9 +129,12 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     lines: [{ id: string }];
   }>(await writing);
 
-  await draft
-    .getByRole("link", { name: "Review release", exact: true })
-    .click();
+  await expect(page).toHaveURL(new RegExp(`mode=edit.*id=${saved.id}`));
+  await page.evaluate(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", "review");
+    window.history.pushState(null, "", url);
+  });
   const rootOrder = orderRecord(page);
   await expect(rootOrder.getByRole("heading", { name: saved.draftReference, exact: true })).toBeVisible();
   const orderPath = `${base}/orders/${saved.id}`;
@@ -131,52 +146,29 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     ({ id }) => id === cartonItemId,
   )?.reserved;
   expect(reservedBeforeRelease).toEqual(expect.any(Number));
-  await rootOrder
-    .getByRole("button", { name: "Release order", exact: true })
-    .click();
-  const release = page.getByRole("dialog", {
-    name: "Release order",
-    exact: true,
-  });
-  await expect(release.getByText(`${saved.draftReference} · Revision ${saved.version}`)).toBeVisible();
-  const reviewing = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === `${orderPath}/release-preview` &&
-      new URL(response.url()).searchParams.get("destinationKind") ===
-        "delivery",
-  );
-  await release
-    .getByRole("combobox", { name: "Fulfillment", exact: true })
-    .selectOption("delivery");
-  const reviewed = await body<{ approvalHash: string }>(await reviewing);
-  expect(reviewed).toMatchObject({
-    expectedVersion: saved.version,
-    destination: { kind: "delivery", country: "DE" },
-    amounts: { totals: { net: "150.00", tax: "28.50", gross: "178.50" } },
-  });
-  const releasing = postResponse(page, `${orderPath}/release`);
-  await release
-    .getByRole("button", { name: "Confirm release", exact: true })
-    .click();
+  const releasing = postResponse(page, `${base}/order-drafts/save-and-release`);
+  await rootOrder.getByRole("button", { name: "Release order", exact: true }).click();
   const releaseResult = await releasing;
   expect(releaseResult.request().postDataJSON()).toMatchObject({
-    expectedVersion: saved.version,
-    approvalHash: reviewed.approvalHash,
-    confirmed: true,
+    draftId: saved.id,
+    patch: { expectedVersion: saved.version },
   });
+  expect(await body(releaseResult)).toEqual({ id: saved.id });
+  await expect(page.getByRole("dialog", { name: "Release order", exact: true })).toHaveCount(0);
   const released = await body<{
     id: string;
     releaseVersion: number;
     externalKey: string;
     lines: [{ id: string }];
-  }>(releaseResult);
+  }>(await page.request.get(orderPath));
   expect(released).toMatchObject({
     id: saved.id,
     offerId: null,
     status: "open",
     releaseVersion: saved.version + 1,
+    destination: { kind: "delivery", country: "DE" },
     lines: [
-      { sourceDraftLineId: saved.lines[0].id, quantity: "1.5", reserved: 0 },
+      { sourceDraftLineId: saved.lines[0].id, quantity: "1.5", reserved: "1.5" },
     ],
   });
   expect(released.externalKey).not.toBe(saved.draftReference);
@@ -189,7 +181,7 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   }>(await page.request.get(stockPath));
   expect(
     isolatedStock.items.find(({ id }) => id === cartonItemId)?.reserved,
-  ).toBe(reservedBeforeRelease);
+  ).toBe(reservedBeforeRelease! + 15);
   const listing = await body<{ items: unknown[] }>(
     await page.request.get(
       `${base}/orders?q=${encodeURIComponent(released.externalKey)}`,
@@ -264,7 +256,11 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
   expect(firstPdf.status()).toBe(200);
   expect(firstPdf.headers()["content-type"]).toContain("application/pdf");
   const bytes = await firstPdf.body();
-  expect(await preview.body()).toEqual(bytes);
+  expect(preview.status()).toBe(200);
+  expect(preview.headers()["content-type"]).toContain("application/pdf");
+  const previewFile = await page.request.get(preview.url());
+  expect(previewFile.status()).toBe(200);
+  expect(await previewFile.body()).toEqual(bytes);
   expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(
     archived.sha256,
@@ -290,16 +286,8 @@ test("releases a saved order, issues its immutable PDF, and reserves it only on 
     ).status(),
   ).toBe(404);
 
-  const reserved = await body<{ lines: unknown[] }>(
-    await page.request.post(`${orderPath}/reserve`, {
-      headers: headers(page),
-      data: {
-        externalKey: randomUUID(),
-        lines: [{ lineId: released.lines[0].id, quantity: "1.5" }],
-      },
-    }),
-  );
-  expect(reserved.lines[0]).toMatchObject({ reserved: "1.5" });
+  const unchanged = await body<{ lines: unknown[] }>(await page.request.get(orderPath));
+  expect(unchanged.lines[0]).toMatchObject({ reserved: "1.5" });
 });
 
 test("publishes and restores confirmation history and document presentation without issuing another version", async ({

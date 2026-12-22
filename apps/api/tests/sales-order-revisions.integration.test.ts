@@ -7,7 +7,8 @@ import {
   salesOrderRevisionView,
   type SalesOrderRevisionInput,
 } from "../../../packages/schemas/src/sales-order-revision.ts";
-import { moveStock } from "../src/modules/inventory/contract.ts";
+import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
+import { updateSalesDiscountRule } from "../src/modules/sales/discount-approvals.ts";
 import {
   acceptOffer,
   createOffer,
@@ -141,7 +142,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(result.json()).toMatchObject({ error: { code } });
     }
 
-    async function newOrder() {
+    async function newOrder(discountBasisPoints?: number) {
       const order = await fixture.run(async (tx, s) => {
         const initial = fixture.offerInput;
         const offer = await createOffer(tx, s, {
@@ -149,7 +150,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           externalKey: randomUUID(),
           snapshot: {
             ...initial.snapshot,
-            lines: [{ ...initial.snapshot.lines[0]!, quantity: 10 }],
+            lines: [{ ...initial.snapshot.lines[0]!, quantity: 10, discountBasisPoints }],
           },
         });
         await acceptOffer(tx, s, offer.id);
@@ -206,6 +207,362 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
+
+    async function nativeOrder() {
+      const { customerId, paymentMethodId } = await fixture.run(async (tx, s) => {
+        const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+        const company = await tx.crmCompany.findUniqueOrThrow({
+          where: { id: fixture.companies.customerA!.id },
+        });
+        const customer = await tx.salesCustomerProfile.upsert({
+          where: { projectId_partnerId: { projectId: s.projectId, partnerId: company.counterpartyId! } },
+          create: { ...scope, id: randomUUID(), partnerId: company.counterpartyId!, number: 881 },
+          update: {},
+        });
+        const method = await tx.financePaymentCondition.create({
+          data: { ...scope, id: randomUUID(), kind: "method", code: `REV-${randomUUID().slice(0, 8).toUpperCase()}`, name: "Synthetic transfer" },
+        });
+        return { customerId: customer.id, paymentMethodId: method.id };
+      });
+      const { id } = await okay<{ id: string }>(request("POST", "/order-drafts/save-and-release", {
+        requestId: randomUUID(),
+        draft: {
+          id: randomUUID(),
+          customerId,
+          currency: "EUR",
+          address: {
+            street: "Original Street 10",
+            postalCode: "10115",
+            city: "Berlin",
+            countryCode: "DE",
+          },
+          lines: [{
+            id: randomUUID(),
+            description: "Synthetic physical goods",
+            quantity: 10,
+            unit: "piece",
+            unitNet: "20.00",
+            itemId: fixture.itemId,
+            taxBasisPoints: 1900,
+          }],
+        },
+      }));
+      const path = `/orders/${id}`;
+      const order = await okay<{
+        version: number;
+        lines: { id: string; reserved: number }[];
+      }>(request("GET", path));
+      return { id, path, ...order, lineId: order.lines[0]!.id, paymentMethodId };
+    }
+
+    it("saves a released order in one step and reconciles totals, additions, removals and reservations", async () => {
+      const { id, path, lineId, version, paymentMethodId } = await nativeOrder();
+      const confirmation = await okay<{ id: string }>(request("POST", path + "/confirmations", {
+        expectedRevision: version, issuerReleaseId, confirmed: true,
+      }));
+      const pdf = () => request("GET", `/order-confirmations/${confirmation.id}/pdf`);
+      const originalPdf = await pdf();
+      expect(originalPdf.statusCode).toBe(200);
+      const starting = await stock();
+      const direct = {
+        expectedVersion: version,
+        externalKey: randomUUID(),
+        lines: [{ lineId, openQuantity: 12, unitNet: "25.00" }],
+        addedLines: [{
+          id: randomUUID(), description: "Synthetic additional service",
+          quantity: 2, unit: "hour", unitNet: "15.00", taxBasisPoints: 1900,
+        }],
+        shippingAddress: {
+          street: "Updated Dock 9", postalCode: "20095", city: "Hamburg", countryCode: "DE",
+        },
+        paymentMethodId,
+      };
+      await denied(request("POST", path + "/revisions/save", direct, { actor: "viewer" }), 403, "FORBIDDEN");
+      await denied(request("POST", path + "/revisions/save", direct, {
+        projectId: fixture.otherProjectId,
+      }), 404, "NOT_FOUND");
+      const [first, repeated] = await Promise.all([
+        okay(request("POST", path + "/revisions/save", direct)),
+        okay(request("POST", path + "/revisions/save", direct)),
+      ]);
+      expect(repeated).toEqual(first);
+      expect(first).toMatchObject({
+        afterTotals: { net: "330.00", tax: "62.70", gross: "392.70" },
+      });
+      const amended = await okay<{
+        version: number; status: string;
+        lines: { id: string; description: string; reserved: number }[];
+      }>(request("GET", path));
+      expect(amended.status).toBe("open");
+      expect(amended.lines[0]).toMatchObject({ id: lineId, reserved: 12 });
+      expect(await stock()).toEqual({ ...starting, reserved: starting.reserved + 2 });
+      expect(await okay(request("GET", `/records/order/${id}`))).toMatchObject({
+        state: "open",
+        paymentConditions: { method: { id: paymentMethodId } },
+        documentAddresses: { shipping: { city: "Hamburg" } },
+      });
+      expect((await pdf()).rawPayload.equals(originalPdf.rawPayload)).toBe(true);
+      const added = amended.lines.find(({ description }) => description === "Synthetic additional service");
+      expect(added).toBeDefined();
+      const reduction = {
+        expectedVersion: amended.version,
+        externalKey: randomUUID(),
+        lines: [{ lineId, openQuantity: 5 }, { lineId: added!.id, remove: true }],
+      };
+      expect(await okay(request("POST", path + "/revisions/save", reduction))).toMatchObject({
+        afterTotals: { net: "125.00", tax: "23.75", gross: "148.75" },
+      });
+      expect(await stock()).toEqual({ ...starting, reserved: starting.reserved - 5 });
+      expect(await history(path)).toMatchObject({ total: 2 });
+      expect(await okay(request("POST", path + "/revisions/save", direct))).toEqual(first);
+    });
+
+
+
+    it("recalculates freight on a shipping method change without reserving or duplicating the charge", async () => {
+      const { id, path, version } = await nativeOrder();
+      const methods = await fixture.run(async (tx, s) => {
+        const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+        const sender = await tx.logisticsSenderProfile.create({
+          data: {
+            ...scope, id: randomUUID(), code: "REVISION-WAREHOUSE", name: "Synthetic dispatch",
+            address: { name: "Synthetic dispatch", street: "1 Test Lane", postalCode: "10115", city: "Berlin", country: "DE" },
+          },
+        });
+        const carrier = await tx.logisticsCarrier.create({
+          data: { ...scope, id: randomUUID(), code: "REVISION-CARRIER", name: "Synthetic carrier" },
+        });
+        const account = await tx.logisticsCarrierAccount.create({
+          data: {
+            ...scope, id: randomUUID(), code: "REVISION-ACCOUNT", name: "Synthetic carrier account",
+            carrierId: carrier.id, environment: "manual", productCodes: ["standard"],
+          },
+        });
+        const methods = [];
+        for (const [index, baseAmount] of ["6.00", "12.00"].entries()) {
+          methods.push(await tx.logisticsShippingMethod.create({
+            data: {
+              ...scope, id: randomUUID(), code: `REVISION-${index}`, name: `Synthetic carrier ${index}`,
+              type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+              baseAmount, baseCurrency: "EUR",
+            },
+          }));
+        }
+        return methods;
+      });
+      const starting = await stock();
+      for (const [index, method] of methods.entries()) {
+        expect(await okay(request("POST", path + "/revisions/save", {
+          expectedVersion: version + index,
+          externalKey: randomUUID(),
+          lines: [],
+          shippingMethodId: method.id,
+        }))).toMatchObject({
+          afterTotals: index === 0
+            ? { net: "206.00", tax: "39.14", gross: "245.14" }
+            : { net: "212.00", tax: "40.28", gross: "252.28" },
+        });
+        const record = await okay<{ lines: { shippingCharge?: true; reserved?: number }[] }>(
+          request("GET", `/records/order/${id}`),
+        );
+        expect(record.lines.filter(({ shippingCharge }) => shippingCharge)).toEqual([
+          expect.objectContaining({ reserved: 0 }),
+        ]);
+      }
+      expect(await okay(request("POST", path + "/revisions/save", {
+        expectedVersion: version + 2,
+        externalKey: randomUUID(),
+        lines: [],
+        shippingMethodId: null,
+      }))).toMatchObject({ afterTotals: { net: "200.00", tax: "38.00", gross: "238.00" } });
+      expect(await stock()).toEqual(starting);
+      expect(await fixture.run((tx) =>
+        tx.financeSaleLine.findMany({ where: { orderId: id, itemId: null } }),
+      )).toMatchObject([{ canceled: expect.anything() }]);
+    });
+
+    it("locks the confirmed pick selection and shipping fields while keeping unrelated changes editable", async () => {
+      const { id, path, lineId, version, paymentMethodId } = await nativeOrder();
+      const lines = [{ lineId, quantity: 6 }];
+      const preview = await okay<{ previewToken: string }>(
+        request("POST", path + "/pick-list/preview", { lines }),
+      );
+      const { id: confirmationId } = await okay<{ id: string }>(
+        request("POST", path + "/pick-list/confirm", {
+          requestId: randomUUID(), previewToken: preview.previewToken, lines,
+        }),
+      );
+      const before = await stock();
+      const direct = { expectedVersion: version, externalKey: randomUUID() };
+      await denied(request("POST", path + "/revisions/save", {
+        ...direct, lines: [{ lineId, openQuantity: 5 }],
+      }), 409, "ORDER_PICK_LINE_LOCKED");
+      await denied(request("POST", path + "/revisions/save", {
+        ...direct, lines: [],
+        shippingAddress: {
+          street: "Different Dock 11", postalCode: "20095", city: "Hamburg", countryCode: "DE",
+        },
+      }), 409, "ORDER_PICK_HEADER_LOCKED");
+      expect(await stock()).toEqual(before);
+      expect(await history(path)).toMatchObject({ total: 0 });
+      expect(await okay(request("POST", path + "/revisions/save", {
+        ...direct, lines: [], paymentMethodId,
+      }))).toMatchObject({ afterConditions: { paymentConditions: { method: { id: paymentMethodId } } } });
+      expect(await okay(request("GET", path + "/pick-list/active"))).toMatchObject({
+        active: { id: confirmationId, lines: [{ lineId, quantity: 6 }] },
+      });
+      expect(await okay(request("POST", path + "/pick-list/cancel", { confirmationId })))
+        .toMatchObject({ active: null });
+      const current = await okay<{ version: number }>(request("GET", path));
+      expect(await okay(request("POST", path + "/revisions/save", {
+        expectedVersion: current.version,
+        externalKey: randomUUID(),
+        lines: [{ lineId, openQuantity: 5 }],
+      }))).toMatchObject({ afterTotals: { net: "100.00" } });
+      expect(await stock()).toEqual({ ...before, reserved: before.reserved - 5 });
+      expect(await okay(request("GET", `/records/order/${id}`))).toMatchObject({
+        state: "open", orderChangeAvailable: true,
+      });
+    });
+
+    it("keeps historical invoice inputs intact after a partial delivery", async () => {
+      const { path, lineId, version } = await nativeOrder();
+      const payload = {
+        externalKey: randomUUID(),
+        deliveredOn: "2026-12-12",
+        lines: [{ lineId, quantity: 6 }],
+      };
+      const booked = await okay<{ id: string; lines: unknown }>(request("POST", path + "/deliver", payload));
+      await denied(request("POST", path + "/revisions/save", {
+        expectedVersion: version,
+        externalKey: randomUUID(),
+        lines: [{ lineId, openQuantity: 5 }],
+      }), 409, "ORDER_VERSION_CONFLICT");
+      expect(await okay(request("POST", path + "/deliver", payload))).toEqual(booked);
+      const current = await okay<{ version: number }>(request("GET", path));
+      expect(current.version).toBe(version + 1);
+      const invoiceInput = {
+        issuerReleaseId, issueDate: "2026-12-12", dueDate: "2027-01-11", confirmed: true,
+      };
+      const direct = {
+        expectedVersion: current.version,
+        externalKey: randomUUID(),
+        lines: [{ lineId, unitNet: "25.00" }],
+      };
+      await denied(
+        request("POST", path + "/revisions/save", direct),
+        409,
+        "ORDER_CHANGE_PRICE_DELIVERED",
+      );
+      const invoice = await okay<{ snapshot: unknown }>(request(
+        "POST", `/deliveries/${booked.id}/issue`, invoiceInput,
+      ));
+      expect(invoice.snapshot).toMatchObject({
+        lines: [{ lineId, quantity: 6, unitNet: "20.00" }],
+        total: "142.80",
+      });
+      expect((await okay<{ lines: unknown[] }>(request("GET", path))).lines[0])
+        .toMatchObject({ id: lineId, delivered: 6, unitNet: "20.00" });
+    });
+
+    it("retaxes a separate open position after a destination change and preserves the booked position", async () => {
+      const { customer, item, method } = await fixture.run(async (tx, scope) => {
+        const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+        const company = await tx.crmCompany.findUniqueOrThrow({
+          where: { id: fixture.companies.customerA!.id },
+        });
+        const partnerId = company.counterpartyId!;
+        const customer = await tx.salesCustomerProfile.upsert({
+          where: { projectId_partnerId: { projectId: scope.projectId, partnerId } },
+          create: { ...tenant, id: randomUUID(), partnerId, number: 881 },
+          update: {},
+        });
+        const item = await createStockItem(tx, scope, {
+          sku: `REV-TAX-${randomUUID()}`, variant: "Synthetic jurisdiction item",
+          location: "Test warehouse", unit: "piece",
+        });
+        await moveStock(tx, scope, item.id, {
+          externalKey: randomUUID(), kind: "receipt", delta: 2,
+          reason: "Synthetic revision stock receipt",
+        });
+        const { id: taxClassId } = await tx.erpTaxClass.create({
+          data: { ...tenant, id: randomUUID(), code: "REVISION-VAT", name: "Synthetic VAT rates" },
+        });
+        await tx.erpTaxClassRate.createMany({ data: [
+          { ...tenant, id: randomUUID(), taxClassId, countryCode: "DE", basisPoints: 1900, effectiveFrom: new Date("2026-01-01") },
+          { ...tenant, id: randomUUID(), taxClassId, countryCode: "AT", basisPoints: 2000, effectiveFrom: new Date("2026-01-01") },
+        ] });
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: item.id },
+          select: { articleId: true },
+        });
+        await tx.inventoryArticle.update({ where: { id: articleId }, data: { taxClassId } });
+        const sender = await tx.logisticsSenderProfile.create({ data: {
+          ...tenant, id: randomUUID(), code: "REVISION-AT-SENDER", name: "Synthetic dispatch",
+          address: { name: "Synthetic dispatch", street: "1 Test Lane", postalCode: "1010", city: "Vienna", country: "AT" },
+        } });
+        const carrier = await tx.logisticsCarrier.create({ data: {
+          ...tenant, id: randomUUID(), code: "REVISION-AT-CARRIER", name: "Synthetic carrier",
+        } });
+        const account = await tx.logisticsCarrierAccount.create({ data: {
+          ...tenant, id: randomUUID(), code: "REVISION-AT-ACCOUNT", name: "Synthetic carrier account",
+          carrierId: carrier.id, environment: "manual", productCodes: ["standard"],
+        } });
+        const method = await tx.logisticsShippingMethod.create({ data: {
+          ...tenant, id: randomUUID(), code: "REVISION-AT-METHOD", name: "Synthetic standard",
+          type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+          baseAmount: "6.00", baseCurrency: "EUR",
+        } });
+        return { customer, item, method };
+      });
+
+
+      const address = { street: "Original Street", postalCode: "10115", city: "Berlin", countryCode: "DE" };
+      const { id } = await okay<{ id: string }>(request("POST", "/order-drafts/save-and-release", {
+        requestId: randomUUID(),
+        destinationKind: "delivery",
+        draft: {
+          id: randomUUID(), customerId: customer.id, currency: "EUR", address,
+          terms: { shippingAddress: "billing" },
+          taxContext: {
+            on: new Date().toISOString().slice(0, 10), automatic: true,
+            dispatchCountry: "DE", countryCode: "DE", treatment: "taxable",
+          },
+          lines: ["First position", "Second position"].map((description) => ({
+            id: randomUUID(), itemId: item.id, description, unit: "piece",
+            quantity: 1, unitNet: "20.00", taxBasisPoints: 1900,
+          })),
+        },
+      }));
+      const path = `/orders/${id}`;
+      const opened = await okay<{ version: number; lines: [{ id: string }, { id: string }] }>(request("GET", path));
+      const [first, second] = opened.lines;
+      const delivery = await okay<{ id: string }>(deliver(path, first.id, 1));
+      const deliveryPath = `/records/delivery/${delivery.id}`;
+      const historical = await okay(request("GET", deliveryPath));
+      expect(historical).toMatchObject({
+        deliveryDestination: { kind: "delivery", country: "DE" },
+        documentAddresses: { shipping: { countryCode: "DE" } },
+      });
+      expect(await okay(request("POST", path + "/revisions/save", {
+        expectedVersion: opened.version + 1, externalKey: randomUUID(),
+        lines: [], shippingMethodId: method.id,
+        shippingAddress: { street: "New Street", postalCode: "1010", city: "Vienna", countryCode: "AT" },
+      }))).toMatchObject({
+        beforeTotals: { net: "40.00", tax: "7.60", gross: "47.60" },
+        afterTotals: { net: "46.00", tax: "9.00", gross: "55.00" },
+      });
+      expect(await okay(request("GET", path))).toMatchObject({
+        destination: { kind: "delivery", country: "AT" },
+        lines: [
+          { id: first.id, delivered: 1, taxBasisPoints: 1900 },
+          { id: second.id, reserved: 1, taxBasisPoints: 2000 },
+          { taxBasisPoints: 2000, unitNet: "6.00" },
+        ],
+      });
+      expect(await okay(request("GET", deliveryPath))).toEqual(historical);
+    });
+
     it("cancels two of the four open units, keeps the six delivered units and replays its exact journal row", async () => {
       const { id, path, lineId, version } = await newOrder();
       const starting = await stock();
@@ -229,7 +586,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       const partial = {
         kind: "cancellation",
-        expectedVersion: version,
+        expectedVersion: version + 1,
         reason: "Synthetic reduction requested by customer",
         lines: [{ lineId, quantity: 2 }],
       } as const;
@@ -272,7 +629,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         lines: [...partial.lines],
       });
       expect(candidate).toMatchObject({
-        expectedVersion: version,
+        expectedVersion: version + 1,
         previousRevision: 1,
         revision: 2,
         reason: partial.reason,
@@ -381,7 +738,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await okay(request("GET", `/invoices/${invoice.id}`)),
       ).toMatchObject({ snapshot: invoice.snapshot });
       expect(await okay(request("GET", path))).toMatchObject({
-        version: version + 1,
+        version: version + 2,
         orderRevision: 2,
         status: "open",
         lines: [{ id: lineId, delivered: 6, canceled: 2, outstanding: 2 }],
@@ -395,7 +752,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await okay(deliver(path, lineId, 6));
       const change: SalesOrderRevisionInput = {
         kind: "cancellation",
-        expectedVersion: version,
+        expectedVersion: version + 1,
         reason: "Synthetic concurrent cancellation",
         lines: [{ lineId, quantity: 2 }],
       };
@@ -481,9 +838,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           confirmed: true,
         }),
         409,
-        "ORDER_REVISION_APPROVAL_CHANGED",
+        "ORDER_VERSION_CONFLICT",
       );
-      const refreshed = await preview(path, change);
+      const refreshed = await preview(path, { ...change, expectedVersion: version + 1 });
       expect(refreshed.approvalHash).not.toBe(reviewed.approvalHash);
       expect(refreshed.lines[0]).toMatchObject({
         before: { delivered: 1, open: 9, reserved: 9 },
@@ -501,6 +858,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ),
       ).toBe(0);
+    });
+
+    it("applies the same approval rule to additional quantities on discounted positions", async () => {
+      const { path, lineId, version } = await newOrder(1500);
+      const configured = await fixture.run((tx, scope) => updateSalesDiscountRule(tx, scope, {
+        expectedVersion: 0,
+        thresholdBasisPoints: 1000,
+      }));
+      try {
+        const amendment = {
+          expectedVersion: version,
+          lines: [{ lineId, openQuantity: 11 }],
+        };
+        await denied(request("POST", path + "/revisions/preview", {
+          ...amendment, kind: "amendment", reason: "Synthetic increase",
+        }), 409, "SALES_DISCOUNT_APPROVAL_REQUIRED");
+        await denied(request("POST", path + "/revisions/save", {
+          ...amendment, externalKey: randomUUID(),
+        }), 409, "SALES_DISCOUNT_APPROVAL_REQUIRED");
+        expect(await history(path)).toMatchObject({ total: 0 });
+        const reduced = await preview(path, {
+          kind: "amendment",
+          expectedVersion: version,
+          lines: [{ lineId, openQuantity: 9 }],
+          reason: "Synthetic reduction",
+        });
+        expect(reduced.lines[0]).toMatchObject({ after: { open: 9, unitNet: "17.00" } });
+      } finally {
+        await fixture.run((tx, scope) => updateSalesDiscountRule(tx, scope, {
+          expectedVersion: configured.version,
+          thresholdBasisPoints: null,
+        }));
+      }
     });
 
     it("normalizes the revision history of a legacy order with a localized stored price", async () => {
@@ -561,6 +951,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(saved).toMatchObject({ revision: 2, lines: [delta] });
       expect(await submit()).toEqual(saved);
       expect(await history(path)).toMatchObject({ total: 1, items: [saved] });
+      expect(await preview(path, {
+        ...change, expectedVersion: order.version + 1,
+        lines: [{ lineId: line.id, unitNet: "1250.00" }],
+      })).toMatchObject({
+        afterTotals: { net: "1250.00" },
+        lines: [{ lineId: line.id, after: { unitNet: "1250.00" } }],
+      });
 
       await okay(request("POST", path + "/cancel", { lineId: line.id }));
       expect(await history(path)).toMatchObject({

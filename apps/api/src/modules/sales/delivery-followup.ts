@@ -35,6 +35,7 @@ import {
 } from "./delivery-assistant.ts";
 import { requireModule } from "./gate.ts";
 import { readOrderSource } from "./operations-context.ts";
+import { orderShippingChargeLineId } from "./order-shipping-charge.ts";
 import { WRITE } from "./permissions.ts";
 import { orderView } from "./service.ts";
 import { physicalLine } from "./set-fulfilment.ts";
@@ -86,13 +87,28 @@ async function findFollowup(tx: DbTx, s: Scope, orderId: string) {
   });
 }
 
-async function unchangedPositions(tx: DbTx, s: Scope, orderId: string) {
+const releaseSource = z.object({
+  businessType: z.literal("B2B"),
+  saveAndRelease: z.object({ requestId: z.uuid() }).optional(),
+  amounts: z.object({ shipping: z.object({}).optional() }).optional(),
+});
+
+async function unfulfilledOrder(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  reservedOnRelease?: boolean,
+) {
+  if (reservedOnRelease === undefined) {
+    const { snapshot } = await readOrderSource(tx, s, orderId);
+    reservedOnRelease = Boolean(releaseSource.safeParse(snapshot).data?.saveAndRelease);
+  }
   const touched = await tx.financeSaleLine.findFirst({
     where: {
       ...tenant(s),
       orderId,
       OR: [
-        { reserved: { gt: 0 } },
+        ...(!reservedOnRelease ? [{ reserved: { gt: 0 } }] : []),
         { delivered: { gt: 0 } },
         { performed: { gt: 0 } },
         { canceled: { gt: 0 } },
@@ -108,22 +124,30 @@ async function unchangedPositions(tx: DbTx, s: Scope, orderId: string) {
 }
 
 async function eligibleSource(tx: DbTx, s: Scope, order: Order) {
-  const outstanding = order.lines.filter((line) => positive(line.outstanding));
   if (
     order.status !== "open" ||
     order.processProfile?.kind !== "b2b" ||
     order.destination?.kind !== "delivery" ||
     order.directFulfillment ||
     order.immediateSale ||
-    order.noChargeReplacement ||
-    !outstanding.length ||
-    outstanding.some((line) => !physicalLine(line)) ||
-    !(await unchangedPositions(tx, s, order.id))
+    order.noChargeReplacement
   )
     return false;
   const { snapshot } = await readOrderSource(tx, s, order.id);
-  return z.object({ businessType: z.literal("B2B") }).safeParse(snapshot)
-    .success;
+  const source = releaseSource.safeParse(snapshot);
+  if (!source.success) return false;
+
+  // A native release can carry a separate charge with no warehouse effect.
+  const freightLineId = source.data.saveAndRelease && source.data.amounts?.shipping
+    ? orderShippingChargeLineId(order.id)
+    : null;
+  const outstanding = order.lines.filter((line) =>
+    positive(line.outstanding) &&
+    (!freightLineId || line.sourceDraftLineId !== freightLineId),
+  );
+  return Boolean(outstanding.length) &&
+    outstanding.every(physicalLine) &&
+    await unfulfilledOrder(tx, s, order.id, Boolean(source.data.saveAndRelease));
 }
 
 async function enqueueAttempt(
@@ -310,7 +334,7 @@ async function projectView(
   if (
     row.ruleVersion !== ruleVersion ||
     row.orderVersion !== orderVersion ||
-    !(await unchangedPositions(tx, scope, row.orderId))
+    !(await unfulfilledOrder(tx, scope, row.orderId))
   ) {
     outcome = { status: "stale", errorCode: stale };
   } else {

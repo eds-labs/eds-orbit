@@ -8,7 +8,7 @@ import type {
   SalesLineTaxEvidence,
   SalesTaxContext,
 } from "../../../../../packages/schemas/src/sales-tax.ts";
-import { DomainError } from "../../shared.ts";
+import { DomainError, hash } from "../../shared.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
 import { resolveTaxClassRate } from "../inventory/contract.ts";
 
@@ -16,6 +16,11 @@ type ShippingTaxLine = {
   taxBasisPoints: number;
   taxEvidence?: SalesLineTaxEvidence | undefined;
 };
+
+export function orderShippingChargeLineId(orderId: string): string {
+  const source = hash({ orderId, purpose: "shipping_charge" });
+  return `${source.slice(0, 8)}-${source.slice(8, 12)}-4${source.slice(13, 16)}-8${source.slice(17, 20)}-${source.slice(20, 32)}`;
+}
 
 /** A customer-facing order charge calculated from a scoped method and the document VAT context. */
 export async function resolveOrderShippingCharge(

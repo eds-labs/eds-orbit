@@ -198,6 +198,7 @@ describe("module contributions", () => {
       "sales_milestone_billing_source",
       "sales_recurring_period",
       "sales_recurring_template",
+      "sales_shipping_readiness_policy",
       "sales_xrechnung",
     ];
     const privateWorkKind = "work_milestone_billing_acceptance";

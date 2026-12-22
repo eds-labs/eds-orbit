@@ -9,6 +9,7 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution, OrganicAnalyticsContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import type { CommerceSalesOrderImport } from "../../../../../packages/schemas/src/sales-commerce-order-import.ts";
 import type { WorkMilestoneBillingAcceptance } from "../../../../../packages/schemas/src/work-milestone-billing.ts";
 import type { SalesAdvanceRequestRef } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
@@ -131,6 +132,16 @@ export type ModuleContributions = {
     scope: Scope,
     channelIds: readonly string[],
   ) => Promise<ReadonlySet<string>>;
+  /** The Commerce owner checks module activation, entitlement and the
+   * project, actor, shop, channel and exact approved mappings. Read only. */
+  commerceSalesOrderImport?: (
+    tx: DbTx,
+    scope: Scope,
+    order: CommerceSalesOrderImport,
+  ) => Promise<{
+    autoRelease: boolean;
+    inventoryAuthority: "orbit" | "external";
+  } | null>;
   salesAdvanceRequest?: (
     tx: DbTx, scope: Scope, requestId: string,
   ) => Promise<SalesAdvanceRequestRef | null>;
@@ -188,6 +199,12 @@ export type ModuleContributions = {
   inventoryPlanningSales?: (
     tx: DbTx, scope: Scope, target: { articleId: string; warehouseId: string; from: Date; until: Date },
   ) => Promise<{ unreserved: number; sold: number; returned: number } | null>;
+  /** Allocate a positive, already recorded Inventory receipt inside its project transaction. */
+  salesReceiptAllocation?: (
+    tx: DbTx,
+    scope: Scope,
+    receipts: readonly { movementId: string; stockItemId: string; quantity: number }[],
+  ) => Promise<void>;
   /** Availability of a scoped native cost input. Contains no prices or valuation. */
   inventoryValuationReceiptEvidence?: (
     tx: DbTx, scope: Scope, articleId: string,
@@ -1684,6 +1701,11 @@ export function registeredCommerceSalesChannels() {
   return registered?.byModule.get("commerce")?.commerceSalesChannels;
 }
 
+export function registeredCommerceSalesOrderImport() {
+  if (!moduleAvailable("commerce")) return undefined;
+  return registered?.byModule.get("commerce")?.commerceSalesOrderImport;
+}
+
 export function registeredSalesMilestoneOrderReference() {
   return current().byModule.get("sales")?.salesMilestoneOrderReference;
 }
@@ -1726,6 +1748,10 @@ export function registeredInventoryPlanningPurchasing() {
 
 export function registeredInventoryPlanningSales() {
   return current().byModule.get("sales")?.inventoryPlanningSales;
+}
+
+export function registeredSalesReceiptAllocation() {
+  return current().byModule.get("sales")?.salesReceiptAllocation;
 }
 
 export function registeredInventoryValuationReceiptEvidence() {

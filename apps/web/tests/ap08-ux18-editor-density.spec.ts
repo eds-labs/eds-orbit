@@ -68,7 +68,10 @@ for (const kind of ["order", "offer"] as const) {
         await page.goto(`/p/${project}/sales/record?kind=${kind}&id=${id}&mode=${mode}`);
         await expect(main.getByRole("heading", { level: 1 })).toHaveCount(1);
         await expect(rows).toHaveCount(count);
-        await expect(main.getByRole("button", { name: "Save & close", exact: true }))
+        await expect(main.getByRole("button", {
+          name: kind === "order" ? "Save & release" : "Save & close",
+          exact: true,
+        }))
           .toBeInViewport({ ratio: 1 });
         await expect(main.getByRole("combobox", { name: "Payment method", exact: true }))
           .toBeInViewport({ ratio: 1 });

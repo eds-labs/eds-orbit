@@ -11,6 +11,7 @@ import {
 import { stockTraceCode } from "../../../../../packages/schemas/src/inventory-manual-movements.ts";
 import { DomainError, hash } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
+import { allocateSalesForReceipt } from "./receipt-allocation.ts";
 import { assertProductOperation } from "./regulatory-operations.ts";
 import {
   appendPhysicalStockMovement,
@@ -123,10 +124,11 @@ export async function postTrackedMovement(
   const requestHash = ledgerIdentity?.requestHash ?? hash({ itemId, ...input });
   const old = await tx.financeStockMovement.findFirst({
     where: { ...identity, externalKey },
-    select: { id: true, requestHash: true },
+    select: { id: true, itemId: true, kind: true, delta: true, requestHash: true },
   });
   if (old) {
     if (old.requestHash !== requestHash) fail("RETRY_CONFLICT");
+    await allocateSalesForReceipt(tx, scope, old, "replay");
     const rows = await tx.inventoryStockTraceMovement.findMany({
       where: { ...identity, movementId: old.id },
       select: { traceId: true },
@@ -332,6 +334,7 @@ export async function postTrackedMovement(
       },
     });
   }
+  await allocateSalesForReceipt(tx, scope, movement);
   return {
     movementId: movement.id,
     traceIds: portions.map(({ id }) => id).sort(),
