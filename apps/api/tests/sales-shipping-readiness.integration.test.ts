@@ -3,6 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
 import {
+  salesDeliveryAssistantView,
+  salesDeliveryPreviewView,
+} from "../../../packages/schemas/src/sales-delivery-assistant.ts";
+import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
+import {
   salesShippingReadinessQueueView,
   salesShippingReadinessView,
 } from "../../../packages/schemas/src/sales-shipping-readiness.ts";
@@ -19,6 +24,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
   let fixture: Awaited<ReturnType<typeof shippingFixture>>;
   let customerId: string;
   let shippingMethodId: string;
+  let pricedShippingMethodId: string;
   let issuerReleaseId: string;
   const actors = ["owner", "editor", "viewer", "outsider"] as const;
   const cookies = new Map<(typeof actors)[number], string>();
@@ -89,6 +95,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         data: {
           ...tenant, id: randomUUID(), code: "READINESS-STANDARD", name: "Synthetic standard",
           type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+        },
+      })).id;
+      pricedShippingMethodId = (await tx.logisticsShippingMethod.create({
+        data: {
+          ...tenant, id: randomUUID(), code: "READINESS-PRICED", name: "Synthetic priced shipping",
+          type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+          baseAmount: "5.00", baseCurrency: "EUR",
         },
       })).id;
     });
@@ -226,6 +239,65 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     } while (cursor);
     return items;
   }
+
+  it("reports reserved goods and prepares delivery when the order also has a shipping charge", async () => {
+    const draft = orderDraft(await stock(10));
+    const { id } = await okay<{ id: string }>(
+      request("POST", "/order-drafts/save-and-release", {
+        requestId: randomUUID(),
+        draft: {
+          ...draft,
+          terms: { ...draft.terms, shippingMethodId: pricedShippingMethodId },
+        },
+      }),
+    );
+    const orderPath = `/orders/${id}`;
+    const record = salesRecordView.parse(
+      await okay(request("GET", `/records/order/${id}`)),
+    );
+    const [goods, charge] = record.lines.map(({ id }) => id);
+    expect(record.lines[1]).toMatchObject({ shippingCharge: true, reserved: 0 });
+    expect(await read(orderPath + "/shipping-readiness")).toMatchObject({
+      state: "ready",
+      lines: [{ lineId: goods, ready: 10 }],
+    });
+    expect(record.availability).toBe("reserved");
+
+    const assistantPath = orderPath + "/delivery-assistant";
+    const assistant = salesDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
+    );
+    expect(assistant.lines).toMatchObject([
+      { lineId: goods, physical: true, recommended: 10 },
+      { lineId: charge, physical: false, recommended: 1 },
+    ]);
+    const input = {
+      deliveredOn: assistant.deliveredOn,
+      lines: assistant.lines.map(({ lineId, recommended }) => ({
+        lineId,
+        quantity: recommended,
+      })),
+    };
+    const preview = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", input)),
+    );
+    expect(Object.fromEntries(preview.lines.map((line) => [line.lineId, line]))).toMatchObject({
+      [goods!]: { quantity: 10, additionalReservation: 0 },
+      [charge!]: { quantity: 1, additionalReservation: 0 },
+    });
+    const booked = await okay<{ lines: { lineId: string; quantity: number }[] }>(
+      request("POST", assistantPath + "/book", {
+        ...input,
+        externalKey: randomUUID(),
+        approvalHash: preview.approvalHash,
+        confirmed: true,
+      }),
+    );
+    expect(Object.fromEntries(booked.lines.map(({ lineId, quantity }) => [lineId, quantity]))).toEqual({
+      [goods!]: 10,
+      [charge!]: 1,
+    });
+  });
 
   it("keeps the order released, projects reserved partial quantities only with consent and guards the native handoff", async () => {
     const { path, orderId, itemId } = await release(6);

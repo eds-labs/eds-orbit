@@ -53,6 +53,11 @@ also exposes blocked and picking orders with reason codes. The per-order
 `GET .../orders/{id}/shipping-readiness` provides the same view to Sales.
 Readiness reads leave orders, reservations and payment records intact.
 
+The order detail stock indicator excludes the generated shipping charge
+(SAL-001, SAL-006). The charge remains a commercial line in the delivery
+preview. The shipping readiness integration suite covers a released order
+with reserved goods and a priced shipping method.
+
 Dispatch and packing consumers can submit the current readiness token and a
 request ID to `POST .../orders/{id}/shipping-readiness/confirm-pick`.
 The claim rechecks current conditions and uses the existing pick journal.

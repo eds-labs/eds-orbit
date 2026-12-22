@@ -597,7 +597,9 @@ export async function readSalesRecord(
       const relatedDocuments = await orderDocuments(tx, s, id, lineIds);
       const deliveryIds = relatedDocuments.flatMap((doc) => doc.kind === "delivery" ? [doc.id] : []);
       const pendingGoods = positions.filter((line) =>
-        !proofOnly.has(line.id) && compareSalesQuantities(orderOutstanding(line), 0) > 0,
+        !proofOnly.has(line.id) &&
+        (!freightLineId || line.sourceDraftLineId !== freightLineId) &&
+        compareSalesQuantities(orderOutstanding(line), 0) > 0,
       );
       const warehouse = order.status === "open" && !order.directFulfillment &&
         !order.immediateSale && pendingGoods.length > 0;
