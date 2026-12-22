@@ -85,6 +85,7 @@ completion:
   allow_skipping_checks_when:
   - tooling unavailable
   - task explicitly docs-only
+  - low-risk local change under AGENTS.md with verification focused on the affected scope
   - reason is documented in the final answer
 communication:
   language: de
