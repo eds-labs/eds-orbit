@@ -210,19 +210,16 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
       .getByRole("button", { name: "Prepare delivery", exact: true })
       .click();
     const assistant = page.getByTestId("sales-delivery-assistant");
+    if (outstanding === 10) await screenshot("A2-partial-delivery-selection");
     const previewing = responseFor(page, assistantPath + "/preview", "POST");
+    const booking = responseFor(page, assistantPath + "/book", "POST");
     await assistant
-      .getByRole("button", { name: "Preview delivery", exact: true })
+      .getByRole("button", { name: "Book delivery", exact: true })
       .click();
     const preview = await body<SalesDeliveryPreview>(await previewing);
     expect(preview.lines).toMatchObject([
       { lineId, quantity, outstanding, remaining: outstanding - quantity },
     ]);
-    if (outstanding === 10) await screenshot("A2-partial-delivery-review");
-    const booking = responseFor(page, assistantPath + "/book", "POST");
-    await assistant
-      .getByRole("button", { name: "Book delivery", exact: true })
-      .click();
     const booked = await booking;
     const delivery = await body<SalesDeliveryBooking>(booked);
     expect(delivery.lines).toEqual([{ lineId, quantity }]);
@@ -235,7 +232,8 @@ test("A: sells from an accepted offer, delivers 6 plus 4, invoices once and rece
         ),
       ),
     ).toEqual(delivery);
-    await assistant
+    await page
+      .getByTestId("sales-delivery-booking-result")
       .getByRole("link", { name: "Open delivery note", exact: true })
       .click();
     await expect(

@@ -67,6 +67,16 @@ pick and its outstanding confirmed quantities. A booked or canceled pick
 can leave open order quantities eligible again. This slice provides the
 handoff contract and Sales controls. It requires no schema migration.
 
+## ERP single-order delivery confirmation (local)
+
+Sales prepares a warehouse delivery in one dialog (SAL-003, SAL-005, SAL-006).
+It displays the order's shipping method and lets the operator override it in
+the delivery details. One explicit booking action validates the selected
+positions through the existing preview endpoint and submits its approval hash.
+A failed preview leaves the dialog open before any booking request. An
+uncertain booking reuses the original request key. Success closes the dialog
+and shows the delivery note link in the order or list workspace.
+
 ## ERP automatic backlog allocation from receipts (local)
 
 Native positive receipts can allocate stock to open Sales backlog in the

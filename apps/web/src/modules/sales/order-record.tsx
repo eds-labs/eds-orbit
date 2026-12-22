@@ -129,7 +129,7 @@ import {
 import { OrderRevisionHistory } from "./order-revision-history";
 import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
-import { DeliveryAssistantAction } from "./delivery-assistant";
+import { DeliveryAssistantAction, OrderDeliveryBookingResult } from "./delivery-assistant";
 import {
   DeliveryFollowupActions,
   DeliveryFollowupStatus,
@@ -1690,6 +1690,7 @@ function OrderLayout({
           </>
         }
       />
+      <OrderDeliveryBookingResult record={record} />
       {canAmend && revisionEditor === record.id && record.orderVersion && (
         <OrderDirectRevision
           key={record.id}

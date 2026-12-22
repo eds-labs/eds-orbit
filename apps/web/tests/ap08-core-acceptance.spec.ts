@@ -273,6 +273,27 @@ test("shows shipping readiness separately and allows a partial shipment from the
   const quick = page.getByTestId("sales-order-quick");
   await expect(quick.getByRole("region", { name: "Shipping readiness", exact: true })
     .getByText("Picking in progress", { exact: true })).toBeVisible();
+
+  await page.goto(`${sales}/record?kind=order&id=${id}`);
+  await revealDocumentActions(record, "Prepare delivery");
+  await record.getByRole("button", { name: "Prepare delivery", exact: true }).click();
+  const assistant = page.getByTestId("sales-delivery-assistant");
+  await expect(assistant.getByText("Synthetic standard shipping", { exact: true })).toBeVisible();
+  await expect(assistant.getByRole("combobox", { name: "Shipping method" })).toHaveCount(0);
+  const flow = `${api}/orders/${id}/delivery-assistant`;
+  const previewing = responseFor(page, `${flow}/preview`, "POST");
+  const booking = responseFor(page, `${flow}/book`, "POST");
+  await assistant.getByRole("button", { name: "Book delivery", exact: true }).click();
+  const preview = await previewing;
+  expect(preview.request().postDataJSON()).toMatchObject({ shippingMethodId: method.id });
+  await body(preview);
+  const receipt = await booking;
+  expect(receipt.request().postDataJSON()).toMatchObject({ shippingMethodId: method.id });
+  expect(await body<SalesDeliveryBooking>(receipt)).toMatchObject({
+    lines: [{ lineId: state.lines[0]!.lineId, quantity: 6 }],
+  });
+  await expect(assistant).toHaveCount(0);
+  await expect(page.getByTestId("sales-delivery-booking-result")).toBeVisible();
 });
 
 test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through the native workspace", async ({
@@ -386,9 +407,16 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
       .getByRole("button", { name: "Prepare delivery", exact: true })
       .click();
     const assistant = page.getByTestId("sales-delivery-assistant");
+    if (mode === "studio" && quantity === 6) {
+      await assistant.screenshot({
+        path: testInfo.outputPath("f01-partial-delivery-selection.png"),
+        animations: "disabled",
+      });
+    }
     const previewing = responseFor(page, `${assistantPath}/preview`, "POST");
+    const booking = responseFor(page, `${assistantPath}/book`, "POST");
     await assistant
-      .getByRole("button", { name: "Preview delivery", exact: true })
+      .getByRole("button", { name: "Book delivery", exact: true })
       .click();
     const preview = await body<SalesDeliveryPreview>(await previewing);
     expect(preview.lines).toMatchObject([
@@ -401,16 +429,6 @@ test("A1–A3 F01: direct order, 6 + 4 delivered and 4 + 2 + 4 invoiced through 
         additionalReservation: quantity - reserved,
       },
     ]);
-    if (mode === "studio" && quantity === 6) {
-      await assistant.screenshot({
-        path: testInfo.outputPath("f01-partial-delivery-preview.png"),
-        animations: "disabled",
-      });
-    }
-    const booking = responseFor(page, `${assistantPath}/book`, "POST");
-    await assistant
-      .getByRole("button", { name: "Book delivery", exact: true })
-      .click();
     const response = await booking;
     const delivery = await body<SalesDeliveryBooking>(response);
     expect(delivery.lines).toEqual([{ lineId, quantity }]);

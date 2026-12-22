@@ -216,7 +216,7 @@ See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP
 
 | Requirement | Implementation evidence |
 | --- | --- |
-| SAL-003, SAL-005 and SAL-006 | Native delivery review and receipt show exact per-line units, revision, warehouse information and remaining quantities. Stock booking keeps the existing preview, confirmation and replay contract. |
+| SAL-003, SAL-005 and SAL-006 | The shipment dialog and inline receipt show exact per-line units, warehouse information and remaining quantities. One explicit confirmation runs the existing preview and revision-bound booking, and an uncertain result reuses the booking request key. |
 | SAL-008, SAL-009 and SAL-014 | Order, delivery and service proof entry points link existing invoice drafts and issued invoices through scoped source IDs. Delivery groups reuse the existing compatibility checks and exact source allocations. |
 | UX-015, UX-022 and ARC-005 | The existing role and module guards apply to the Quick and full record actions, the invoice list filters and the separate PDF and Finance operations. |
 

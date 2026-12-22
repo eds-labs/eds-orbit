@@ -36,7 +36,11 @@ import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sa
 import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
 import { OrderRecordContent } from "./order-record";
 import { orderListReference } from "./order-reference";
-import { DeliveryAssistantAction } from "./delivery-assistant";
+import {
+  DeliveryAssistantAction,
+  DeliveryBookingResult,
+  type DeliveryReceipt,
+} from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
 import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
@@ -529,6 +533,7 @@ function OrderWorklist({
   const { write } = useFinanceAccess();
   const params = useSearchParams();
   const pickLists = params.get("view") === "pick-lists";
+  const [deliveryReceipt, setDeliveryReceipt] = useState<DeliveryReceipt>();
   const [quickEditId, setQuickEditId] = useState<string | null>(() => {
     const id = salesOrderDraftParams.safeParse({
       id: params.get("quickDraft")?.toLowerCase(),
@@ -1410,6 +1415,7 @@ function OrderWorklist({
               eligible={canPrepareDelivery(deliveryTarget)}
               canWrite={write}
               table
+              onBooked={setDeliveryReceipt}
               onChange={resource.refresh}
             />
           )}
@@ -1426,6 +1432,7 @@ function OrderWorklist({
           </>
         )}
       </div>
+      {write && deliveryReceipt && <DeliveryBookingResult receipt={deliveryReceipt} />}
       <SalesQuickWorkspace
         kind="order"
         selection={
