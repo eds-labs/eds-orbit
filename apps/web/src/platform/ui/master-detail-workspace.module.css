@@ -38,6 +38,11 @@
   background: var(--surface);
 }
 
+.header,
+.detailActions {
+  padding: 12px;
+}
+
 .header {
   display: flex;
   align-items: center;
@@ -45,7 +50,7 @@
   flex-wrap: wrap;
   gap: var(--space-2, 8px);
   min-block-size: 46px;
-  padding: var(--space-1, 4px) var(--space-3, 12px);
+  padding-block: var(--space-1, 4px);
 }
 
 .title {

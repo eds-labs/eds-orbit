@@ -32,6 +32,7 @@ import { ApiError } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { useShell } from "@/platform/shell/shell-context";
 import { useWorkspaceTabPreference, type WorkspacePreferenceScope } from "@/platform/ui/master-detail-workspace";
+import workspaceStyles from "@/platform/ui/master-detail-workspace.module.css";
 import {
   StudioTableCell,
   StudioTableTools,
@@ -2443,25 +2444,27 @@ export function ArticleDetails({
     return (
       <div className={styles.stack}>
         {feedback}
-        <div className={styles.actions}>
-          {navigation?.action}
-          {editLayout}
-          {profileControls}
-          {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
-            setNativeWorkspace(detail.id);
-            setTab({ articleId: detail.id, tab: "pricing-overview" });
-          }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
-          {quickLayout ? (
-            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
-              {L("Standardbereiche öffnen", "Open standard sections")}
-            </Button>
-          ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
-            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
-              {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
-            </Button>
-          )}
+        <div className={`${styles.stack} ${workspaceStyles.detailActions}`}>
+          <div className={styles.actions}>
+            {navigation?.action}
+            {editLayout}
+            {profileControls}
+            {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
+              setNativeWorkspace(detail.id);
+              setTab({ articleId: detail.id, tab: "pricing-overview" });
+            }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
+            {quickLayout ? (
+              <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
+                {L("Standardbereiche öffnen", "Open standard sections")}
+              </Button>
+            ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
+              <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
+                {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
+              </Button>
+            )}
+          </div>
+          {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
         </div>
-        {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
         {studioBody}
         {studioLayout.loading && !activeStudioLayout ? (
           <Loading label={L("Schnellbearbeitungslayout wird geladen …", "Loading quick edit layout…")} />
