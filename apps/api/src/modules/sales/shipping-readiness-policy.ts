@@ -18,12 +18,16 @@ const storedPolicy = z.strictObject({
   partialDeliveryAllowed: z.boolean(),
 });
 
-function policyIdentity(s: Scope, orderId: string) {
-  const kind = SALES_SHIPPING_READINESS_POLICY_KIND;
+function policyKey(s: Scope, orderId: string) {
   const workspaceId = s.workspaceId.toLowerCase();
   const projectId = s.projectId.toLowerCase();
   const bytes = Buffer.from(
-    hash([kind, workspaceId, projectId, orderId]).slice(0, 32),
+    hash([
+      SALES_SHIPPING_READINESS_POLICY_KIND,
+      workspaceId,
+      projectId,
+      orderId,
+    ]).slice(0, 32),
     "hex",
   );
   bytes[6] = (bytes[6]! & 15) | 128;
@@ -32,10 +36,14 @@ function policyIdentity(s: Scope, orderId: string) {
   return {
     workspaceId,
     projectId,
-    kind,
     id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
   };
 }
+
+const policyIdentity = (s: Scope, orderId: string) => ({
+  ...policyKey(s, orderId),
+  kind: SALES_SHIPPING_READINESS_POLICY_KIND,
+});
 
 function policyView(
   row: { data: unknown; version: number } | null,
