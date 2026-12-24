@@ -344,6 +344,7 @@ export function SalesRecordView() {
             id={orderId}
             mode="detail"
             pickLists={pickLists}
+            navigationActions={backActions}
             showRead={visible}
             renderDraft={
               autoEdit

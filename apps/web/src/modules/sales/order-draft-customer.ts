@@ -42,7 +42,7 @@ export type DraftCustomerValues = {
 export type DraftCustomerField = keyof DraftCustomerValues;
 
 export function draftAddressValues(
-  address?: SalesOrderDraftAddress,
+  address?: Partial<Record<AddressKey, string | null>>,
 ): DraftAddressFields {
   return Object.fromEntries(
     draftAddressFields.map(([key]) => [key, address?.[key] ?? ""]),
