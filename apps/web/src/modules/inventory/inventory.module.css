@@ -16,10 +16,68 @@
   line-height: 1.3;
 }
 
-.moreFilters > div {
-  display: grid;
+/* Article list disclosures / Filter and pricing controls */
+.listDisclosure {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.listDisclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border-radius: 3px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.listDisclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.listDisclosure > summary:hover,
+.listDisclosure[open] > summary {
+  background: var(--muted);
+}
+
+.listDisclosure > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.listDisclosure[open] > summary {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.disclosureChevron {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  color: var(--muted-foreground);
+  transition: transform 160ms ease;
+}
+
+.listDisclosure[open] > summary > .disclosureChevron {
+  transform: rotate(180deg);
+}
+
+.disclosureBody {
+  display: none;
   gap: 8px;
-  margin-block-start: 8px;
+  min-inline-size: 0;
+  padding: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.listDisclosure[open] > .disclosureBody {
+  display: grid;
 }
 
 .filters {
@@ -98,7 +156,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  padding: 14px;
+  padding: 14px 8px;
 }
 
 .categoryHeader {

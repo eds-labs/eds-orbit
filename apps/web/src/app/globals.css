@@ -4,6 +4,7 @@
 /* Foundations / Design tokens and Tailwind theme */
 :root {
   --radius: 12px;
+  --control-radius: 4px;
   --page-gutter: 30px;
   /* The phone bottom bar (.mobile-nav): 1 px border, 9 px padding, 48 px
      entries and the bottom padding with the safe area. */
@@ -62,6 +63,22 @@ a {
 button {
   cursor: pointer;
 }
+/* Keep the control radius consistent across global and component styles. */
+:where(
+    button,
+    [role="button"],
+    input,
+    select,
+    textarea,
+    .button,
+    .input,
+    .textarea,
+    .media-upload,
+    [contenteditable]:not([contenteditable="false"])
+  ),
+input::file-selector-button {
+  border-radius: var(--control-radius) !important;
+}
 /* Native selects read as fields: border, background and a chevron. Scoped
    rules (.input, .project-control …) still override this element default. */
 select {
@@ -69,7 +86,6 @@ select {
   min-height: 36px;
   padding: 7px 34px 7px 11px;
   border: 1px solid light-dark(#c3d6e6, var(--dark-border-strong));
-  border-radius: 8px;
   background-color: var(--surface);
   background-image: var(--select-chevron);
   background-repeat: no-repeat;
@@ -616,7 +632,6 @@ pre {
   min-height: 44px;
   padding: 10px 18px;
   border: 1px solid transparent;
-  border-radius: 9px;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
@@ -1343,7 +1358,7 @@ pre {
 }
 .empty {
   min-height: 250px;
-  padding: 34px var(--panel-inset, 0px);
+  padding: 34px max(12px, var(--panel-inset, 0px));
   text-align: start;
   display: flex;
   align-items: flex-start;
@@ -1766,7 +1781,6 @@ td:first-child {
   min-height: 43px;
   padding: 10px 12px;
   border: 1px solid light-dark(#ccdeeb, var(--dark-border-strong));
-  border-radius: 8px;
   outline: none;
   background: light-dark(#ffffffed, var(--dark-surface));
   color: light-dark(#173149, var(--dark-text));

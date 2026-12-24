@@ -61,6 +61,7 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { quickArticleStudioViewKey } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { useInventoryAccess } from "./access";
+import { ArticleListDisclosure } from "./article-list-disclosure";
 import { articlePriceColumns, type ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import {
   ArticlePriceCell,
@@ -1411,10 +1412,9 @@ function ArticleWorkspace({
           </div>
           {!unavailable && primaryFilters.map(filterRegion)}
           {!unavailable && additionalFilters.length > 0 && (
-            <details className={styles.moreFilters}>
-              <summary>{L("Weitere Filter", "More filters")}</summary>
-              <div>{additionalFilters.map(filterRegion)}</div>
-            </details>
+            <ArticleListDisclosure title={L("Weitere Filter", "More filters")}>
+              {additionalFilters.map(filterRegion)}
+            </ArticleListDisclosure>
           )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

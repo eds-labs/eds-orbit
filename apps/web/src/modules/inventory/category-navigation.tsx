@@ -326,15 +326,8 @@ export function CategoryNavigation({
         aria-description={category?.categoryNumber}
         onClick={() => onSelect(id)}
       >
-        <span>
-          {name}
-          {category && (
-            <small className={categoryStyles.metadata}>
-              {[category.categoryNumber, info].filter(Boolean).join(" · ")}
-            </small>
-          )}
-        </span>
-        <span className={styles.count}>{countText(count)}</span>
+        <span>{name}</span>
+        {!category && <span className={styles.count}>{countText(count)}</span>}
       </button>
     );
   }
@@ -467,10 +460,9 @@ export function CategoryNavigation({
               {name} ({countText(count)})
             </option>
           ))}
-          {mobileOptions.map(({ id, label, count, effectiveActive }) => (
+          {mobileOptions.map(({ id, label }) => (
             <option key={id} value={id}>
-              {label} ({countText(count)})
-              {!effectiveActive ? ` · ${L("Inaktiv", "Inactive")}` : ""}
+              {label}
             </option>
           ))}
         </select>

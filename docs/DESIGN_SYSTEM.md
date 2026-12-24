@@ -27,7 +27,7 @@ The master authorizes implementation without a design approval stop. These are i
 | Warning                  | `#85651c` on `#fff4db`                       |
 | Error                    | `#ae3647` on a very pale rose surface        |
 | Panel radius             | 10–12 px                                     |
-| Control radius           | 8–9 px                                       |
+| Control radius           | 4 px                                         |
 | Modal radius             | 18 px desktop / 14 px mobile                 |
 
 The typography uses system Inter fallbacks, 0 tracking, fixed breakpoint-specific sizes and no downloaded font. Desktop titles are 36 px (31 px on smaller desktops), mobile 29 px. UI controls are 12–14 px; mobile form fields use 16 px to prevent iPhone focus zoom. Long reading surfaces are opaque and high contrast.
