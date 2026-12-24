@@ -246,7 +246,7 @@ function NavigationGroup({
     if (containsActive && disclosure.current) disclosure.current.open = true;
   }, [containsActive]);
   return (
-    <details ref={disclosure}>
+    <details data-disclosure-style="custom" ref={disclosure}>
       <summary className={styles.railHeading}>
         <ChevronDown size={14} aria-hidden="true" /> {title}
       </summary>

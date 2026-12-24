@@ -61,7 +61,9 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { quickArticleStudioViewKey } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { useInventoryAccess } from "./access";
-import { ArticleListDisclosure } from "./article-list-disclosure";
+import { ArticleGroupFilters } from "./article-group-filters";
+import { Disclosure } from "@/components/ui/disclosure";
+import { DisclosureTabs } from "@/components/ui/disclosure-tabs";
 import { articlePriceColumns, type ArticlePriceColumn } from "../../../../../packages/schemas/src/inventory-table-pricing.ts";
 import {
   ArticlePriceCell,
@@ -1066,15 +1068,12 @@ function ArticleWorkspace({
     switch (group) {
       case "identity":
         return (
-            <details open={shown}>
-              <summary>
-                {L(
-                  "Hersteller, Marke und HAN filtern",
-                  "Filter by manufacturer, brand and MPN",
-                )}
-              </summary>
+            <Disclosure
+              open={shown}
+              title={L("Hersteller, Marke und HAN filtern", "Filter by manufacturer, brand and MPN")}
+            >
               <div className={styles.filters}>
-                <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
+                <ArticleGroupFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
                 <ArticleMakerPicker key="manufacturerId"
                   base={base}
                   locale={locale}
@@ -1133,9 +1132,9 @@ function ArticleWorkspace({
                     {L("HAN filtern", "Filter by MPN")}
                   </Button>
                 </form>
-                </StudioNativeFilters>
+                </ArticleGroupFilters>
               </div>
-            </details>
+            </Disclosure>
         );
       case "taxonomy":
         return (
@@ -1165,10 +1164,9 @@ function ArticleWorkspace({
         );
       case "content":
         return (
-            <details open={shown}>
-              <summary>{L("Artikeltexte filtern", "Filter article text")}</summary>
+            <Disclosure open={shown} title={L("Artikeltexte filtern", "Filter article text")}>
               <div className={styles.filters}>
-                <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
+                <ArticleGroupFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
                 <Field key="contentLocale">
                   <FieldLabel htmlFor={contentLanguage}>{L("Sprache der Textprüfung", "Language for text checks")}</FieldLabel>
                   <select id={contentLanguage} className="input"
@@ -1197,9 +1195,9 @@ function ArticleWorkspace({
                     </Field>
                   );
                 })}
-                </StudioNativeFilters>
+                </ArticleGroupFilters>
               </div>
-            </details>
+            </Disclosure>
         );
       case "media":
         return (
@@ -1245,16 +1243,17 @@ function ArticleWorkspace({
             : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
         >
           <ErpPageStar />
-          {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
           {write && !unavailable && !stockOperation && (
             <div className={styles.pageActions}>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setUnitCatalogOpen(true)}
-              >
-                {L("Einheiten verwalten", "Manage units")}
-              </Button>
+              {!categoryOverview && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setUnitCatalogOpen(true)}
+                >
+                  {L("Einheiten verwalten", "Manage units")}
+                </Button>
+              )}
               <Button
                 type="button"
                 onClick={() => transition.run(() => setCreateOpen(true))}
@@ -1411,11 +1410,6 @@ function ArticleWorkspace({
             </StudioNativeFilters>
           </div>
           {!unavailable && primaryFilters.map(filterRegion)}
-          {!unavailable && additionalFilters.length > 0 && (
-            <ArticleListDisclosure title={L("Weitere Filter", "More filters")}>
-              {additionalFilters.map(filterRegion)}
-            </ArticleListDisclosure>
-          )}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
               {L(
@@ -1520,38 +1514,72 @@ function ArticleWorkspace({
               locale={locale}
             />
           )}
-          {studioActive && <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
-            guardViewChange={quickEnabled ? transition.run : undefined} />}
-          {studioLayout && priceColumns.length > 0 && (
-            <ArticlePriceContextControls
-              key={JSON.stringify([studio.profile?.profileId, studio.preferences.activeId, priceContext])}
-              projectId={projectId}
-              context={priceContext}
-              pricing={list.data?.pricing}
-              columns={priceColumns}
-              locale={locale}
-              busy={studio.pending || !studio.canSavePreferences}
-              readOnly={studio.profile?.policy.tableFilters === false}
-              onApply={(next) => {
-                transition.run(() => {
-                  void studio.saveLayout(changeArticleTablePriceContext(studioLayout, next)).catch(() => undefined);
-                });
-              }}
-            />
-          )}
-          {list.data?.pricing && priceColumns.length > 0 && (
-            <ArticlePriceComparisonControls
-              columns={priceColumns.flatMap((id) => {
-                const column = columns.find((column) => column.id === id);
-                return column ? [{ id, label: column.label }] : [];
-              })}
-              comparison={comparison}
-              onChange={(value) => setComparison({ scope: comparisonScope, value })}
-              rowsShown={visibleItems.length}
-              pageRows={pageItems.length}
-              locale={locale}
-            />
-          )}
+          <DisclosureTabs
+            label={L("Optionen für die Artikelliste", "Article list options")}
+            items={[
+              ...(!unavailable && additionalFilters.length > 0 ? [{
+                id: "filters",
+                label: L("Weitere Filter", "More filters"),
+                content: (
+                  <div className={styles.additionalFilterGroups}>
+                    {additionalFilters.map(filterRegion)}
+                  </div>
+                ),
+              }] : []),
+              ...(studioLayout && priceColumns.length > 0 ? [{
+                id: "price-context",
+                label: L("Preisbezug", "Price context"),
+                status: list.data?.pricing ? `${list.data.pricing.on} · ${list.data.pricing.currency}` : undefined,
+                content: (
+                  <ArticlePriceContextControls
+                    key={JSON.stringify([studio.profile?.profileId, studio.preferences.activeId, priceContext])}
+                    projectId={projectId}
+                    context={priceContext}
+                    pricing={list.data?.pricing}
+                    columns={priceColumns}
+                    locale={locale}
+                    busy={studio.pending || !studio.canSavePreferences}
+                    readOnly={studio.profile?.policy.tableFilters === false}
+                    onApply={(next) => {
+                      transition.run(() => {
+                        void studio.saveLayout(changeArticleTablePriceContext(studioLayout, next)).catch(() => undefined);
+                      });
+                    }}
+                  />
+                ),
+              }] : []),
+              ...(list.data?.pricing && priceColumns.length > 0 ? [{
+                id: "price-comparison",
+                label: L("Preisvergleich", "Price comparison"),
+                content: (
+                  <ArticlePriceComparisonControls
+                    columns={priceColumns.flatMap((id) => {
+                      const column = columns.find((column) => column.id === id);
+                      return column ? [{ id, label: column.label }] : [];
+                    })}
+                    comparison={comparison}
+                    onChange={(value) => setComparison({ scope: comparisonScope, value })}
+                    rowsShown={visibleItems.length}
+                    pageRows={pageItems.length}
+                    locale={locale}
+                  />
+                ),
+              }] : []),
+              ...(studioActive || features?.studioProfiles ? [{
+                id: "studio",
+                label: "Orbit Studio",
+                content: (
+                  <div className={styles.articleStudioTools}>
+                    {studioActive && (
+                      <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
+                        guardViewChange={quickEnabled ? transition.run : undefined} />
+                    )}
+                    {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
+                  </div>
+                ),
+              }] : []),
+            ]}
+          />
           <ConfigurableTable<ArticleRow, ArticleDisplayColumn>
             label={L("Artikel", "Articles")}
             rows={visibleItems}

@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -213,7 +214,7 @@ test("shares multilingual quick and full drafts, saves rich text and finds artic
     .fill("bouchon special");
   const row = page.getByRole("row").filter({ hasText: article.sku });
   await expect(row).toBeVisible();
-  await page.getByText("Filter article text", { exact: true }).click();
+  await openArticleFilterGroup(page, "Filter article text");
   await page
     .getByLabel("Language for text checks", { exact: true })
     .selectOption("fr");

@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -304,7 +305,7 @@ test("applies typed attribute filters with ordinary article pagination", async (
     });
   }
   await page.goto(inventory);
-  await page.getByText("Filter by attributes", { exact: true }).click();
+  await openArticleFilterGroup(page, "Filter by attributes");
   await page
     .getByLabel("Filter attribute", { exact: true })
     .selectOption(definition.id);

@@ -1710,38 +1710,97 @@ td:first-child {
   overflow-wrap: anywhere;
 }
 
+/* Shared UI / Native disclosures */
+:where(details:not(
+  [data-disclosure-style="custom"],
+  .user-menu,
+  .knowledge-more,
+  .module-nav-section,
+  .module-nav-disclosure,
+  .approval-lane
+)) {
+  > :where(summary:not([data-position-details-toggle])) {
+    position: relative;
+    display: block;
+    min-block-size: 44px;
+    padding: 10px 38px 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--control-radius);
+    background: var(--surface);
+    color: var(--foreground);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-end: 14px;
+      inline-size: 7px;
+      block-size: 7px;
+      border-inline-end: 1.5px solid var(--muted-foreground);
+      border-block-end: 1.5px solid var(--muted-foreground);
+      transform: translateY(-70%) rotate(45deg);
+      transition: transform 160ms ease;
+      pointer-events: none;
+    }
+
+    &:where(:hover) {
+      background: var(--muted);
+    }
+  }
+
+  &:where([open]) > :where(summary:not([data-position-details-toggle])) {
+    background: var(--muted);
+
+    &::after {
+      transform: translateY(-30%) rotate(225deg);
+    }
+  }
+}
+
 /* Shared UI / Tabs and filters */
 .tabs {
   display: flex;
-  gap: 21px;
+  gap: 4px;
   overflow: auto;
-  border-bottom: 1px solid var(--border);
-  margin: 0 0 21px;
-  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  margin: 0 0 16px;
+  padding: 4px;
   scrollbar-width: thin;
 }
 .tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 38px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
   background: transparent;
-  border: 0;
-  padding: 13px 8px 14px;
-  font-size: 14px;
-  color: light-dark(#5b7290, var(--dark-muted-text));
-  position: relative;
-  min-height: 44px;
+  color: var(--foreground);
+  font-size: 13px;
   white-space: nowrap;
 }
+.tab:hover,
 .tab-active {
+  background: var(--muted);
+}
+.tab-active {
+  border-color: var(--border);
   color: var(--primary);
   font-weight: 600;
 }
-.tab-active:after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--primary);
+.tab:focus-visible {
+  outline-offset: -3px;
 }
 .filter-bar {
   display: flex;
@@ -3608,14 +3667,8 @@ select.input {
   .filter-bar > select {
     flex: 1;
   }
-  .tabs {
-    gap: 9px;
-    margin-bottom: 18px;
-    padding: 0;
-  }
   .tab {
-    font-size: 12px;
-    padding: 12px 10px;
+    min-block-size: 44px;
   }
   .knowledge-grid {
     gap: 17px;
@@ -5843,25 +5896,6 @@ details.approval-lane > .panel-note {
 }
 .agent-activity-side h3 + * {
   margin-bottom: 18px;
-}
-.agent-run-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.agent-run-tabs button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  border-radius: 999px;
-  padding: 4px 11px;
-  font-size: 12px;
-  color: var(--muted-foreground);
-}
-.agent-run-tabs button.active {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: light-dark(#eef5ff, var(--dark-raised));
 }
 .agent-working {
   list-style: none;

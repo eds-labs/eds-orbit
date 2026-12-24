@@ -1,4 +1,5 @@
-import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { Disclosure } from "@/components/ui/disclosure";
+import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, useState } from "react";
 import type { Locale } from "@/lib/i18n";
@@ -44,16 +45,14 @@ export function ArticleClassificationFilter({
     ),
   );
   return (
-    <details
+    <Disclosure
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
+      title={L("Warengruppen und Tags filtern", "Filter by item group and tags")}
     >
-      <summary>
-        {L("Warengruppen und Tags filtern", "Filter by item group and tags")}
-      </summary>
       {open && (
         <div className={styles.filter}>
-          <StudioNativeFilters filters={studioFilters} groupClassName={styles.filter} locale={locale}>
+          <ArticleGroupFilters filters={studioFilters} groupClassName={styles.filter} locale={locale}>
             <ItemGroupPicker key="itemGroupId"
               base={base}
               locale={locale}
@@ -130,9 +129,9 @@ export function ArticleClassificationFilter({
               />
               {L("Ohne Tags", "Without tags")}
             </label>
-          </StudioNativeFilters>
+          </ArticleGroupFilters>
         </div>
       )}
-    </details>
+    </Disclosure>
   );
 }

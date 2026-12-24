@@ -155,6 +155,7 @@ function CategoryActionMenu({
   );
   return (
     <details
+      data-disclosure-style="custom"
       className={categoryStyles.actions}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !event.currentTarget.open) return;

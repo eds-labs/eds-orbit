@@ -1,3 +1,4 @@
+import { Disclosure } from "@/components/ui/disclosure";
 import { useId, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -101,14 +102,14 @@ export function ArticleAttributeFilter({
   const de = locale === "de";
   const [opened, setOpened] = useState(initiallyOpen ?? (value.length > 0));
   return (
-    <details
+    <Disclosure
       open={opened}
       onToggle={(event) => setOpened(event.currentTarget.open)}
+      title={
+        (de ? "Nach Merkmalen filtern" : "Filter by attributes") +
+        (value.length > 0 ? ` (${value.length})` : "")
+      }
     >
-      <summary>
-        {de ? "Nach Merkmalen filtern" : "Filter by attributes"}
-        {value.length > 0 && " (" + value.length + ")"}
-      </summary>
       {(opened || value.length > 0) && (
         <FilterForm
           key={JSON.stringify(value)}
@@ -118,7 +119,7 @@ export function ArticleAttributeFilter({
           onChange={onChange}
         />
       )}
-    </details>
+    </Disclosure>
   );
 }
 

@@ -1592,6 +1592,7 @@ function OrderDraftEditor({
           {integrated && releaseAction}
           {integrated ? (
             <details
+              data-disclosure-style="custom"
               className={styles.draftActionMenu}
               onKeyDown={(event) => {
                 if (

@@ -1,4 +1,5 @@
-import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { Disclosure } from "@/components/ui/disclosure";
+import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId } from "react";
 import { Field, FieldLabel } from "@/components/ui/primitives";
@@ -69,12 +70,12 @@ export function InventoryMediaFilter({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const id = useId();
   return (
-    <details open={initiallyOpen}>
-      <summary>
-        {L("Medien und Dokumente filtern", "Filter media and documents")}
-      </summary>
+    <Disclosure
+      open={initiallyOpen}
+      title={L("Medien und Dokumente filtern", "Filter media and documents")}
+    >
       <div className={styles.filters}>
-        <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
+        <ArticleGroupFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
         <Field key="contentLocale">
           <FieldLabel htmlFor={id + "-language"}>
             {L("Sprache für Alt-Texte", "Alt text language")}
@@ -165,8 +166,8 @@ export function InventoryMediaFilter({
             <option value="missing">{L("Fehlt", "Missing")}</option>
           </select>
         </Field>
-        </StudioNativeFilters>
+        </ArticleGroupFilters>
       </div>
-    </details>
+    </Disclosure>
   );
 }

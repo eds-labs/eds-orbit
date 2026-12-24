@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -281,7 +282,7 @@ test("shares the general ERP draft, reviews activation quality, and persists fil
     .getByRole("link", { name: "Back to article list", exact: true })
     .click();
   await expect(page).toHaveURL(path);
-  await page.getByText("Filter general master data", { exact: true }).click();
+  await openArticleFilterGroup(page, "Filter general master data");
   const filters = page.locator("form").filter({
     has: page.getByRole("button", {
       name: "Apply master data filters",

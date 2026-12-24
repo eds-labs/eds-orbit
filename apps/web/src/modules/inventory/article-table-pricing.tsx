@@ -17,7 +17,6 @@ import {
   studioTableFilterValues,
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table.ts";
-import { ArticleListDisclosure } from "./article-list-disclosure";
 import { parsePricingTax } from "./article-pricing-context";
 import styles from "./inventory.module.css";
 
@@ -118,9 +117,7 @@ export function ArticlePriceContextControls({
   }
 
   return (
-    <ArticleListDisclosure
-      title={`${L("Preisbezug", "Price context")}${pricing ? ` · ${pricing.on} · ${pricing.currency}` : ""}`}
-    >
+    <>
       {!readOnly && <form className={styles.filters} onSubmit={apply}>
         <div className={styles.searchField}>
           <label className="field-label" htmlFor={`${id}-day`}>{L("Preisstichtag", "Price effective on")}</label>
@@ -155,7 +152,7 @@ export function ArticlePriceContextControls({
         </div>
       </form>}
       {listUnavailable && <p role="status">{listUnavailable}</p>}
-    </ArticleListDisclosure>
+    </>
   );
 }
 
@@ -246,9 +243,7 @@ export function ArticlePriceComparisonControls({
     zero: L("Nullbetrag", "Zero amount"),
   } satisfies Record<PagePriceFilter, string>;
   return (
-    <ArticleListDisclosure
-      title={L("Preise dieser Seite vergleichen", "Compare prices on this page")}
-    >
+    <>
       <div className={styles.filters}>
         <div className={styles.searchField}>
           <label className="field-label" htmlFor={`${id}-column`}>{L("Preisspalte dieser Seite", "Price column on this page")}</label>
@@ -285,6 +280,6 @@ export function ArticlePriceComparisonControls({
       {column && comparison.filter !== "all" && (
         <p role="status">{L(`${rowsShown} von ${pageRows} auf dieser Seite`, `${rowsShown} of ${pageRows} on this page`)}</p>
       )}
-    </ArticleListDisclosure>
+    </>
   );
 }

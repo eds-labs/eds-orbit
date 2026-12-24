@@ -3,10 +3,11 @@ import type { Locale } from "@/lib/i18n";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table";
 
 /** Place existing, keyed domain controls without changing their form or query contracts. */
-export function StudioNativeFilters({ filters, locale, groupClassName, children }: {
+export function StudioNativeFilters({ filters, locale, groupClassName, renderAdditional, children }: {
   filters?: readonly StudioTableFilterState[];
   locale: Locale;
   groupClassName?: string;
+  renderAdditional?: (controls: ReactNode[], hasPrimary: boolean) => ReactNode;
   children: ReactNode;
 }) {
   if (!filters) return children;
@@ -25,15 +26,20 @@ export function StudioNativeFilters({ filters, locale, groupClassName, children 
     if (!control) continue;
     (visible ? primary : additional).push(control);
   }
-  return (
-    <>
-      {primary}
-      {additional.length > 0 && (
+  const additionalControls = additional.length === 0
+    ? null
+    : renderAdditional
+      ? renderAdditional(additional, primary.length > 0)
+      : (
         <details className="col-span-full min-w-0">
           <summary>{locale === "de" ? "Weitere Filter" : "More filters"}</summary>
           <div className={groupClassName}>{additional}</div>
         </details>
-      )}
+      );
+  return (
+    <>
+      {primary}
+      {additionalControls}
       {Children.toArray(rest)}
     </>
   );
