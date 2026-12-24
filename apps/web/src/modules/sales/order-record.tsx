@@ -253,6 +253,7 @@ type OrderRecordProps = {
   onEditQuick?: () => void;
   beforeOpenConfirmation?: () => string;
   openFull?: ReactNode;
+  navigationActions?: ReactNode;
   renderDraft?: (record: SalesRecord, refresh: () => void) => ReactNode;
   showRead?: boolean;
   pickLists?: boolean;
@@ -404,6 +405,7 @@ function OrderLayout({
   onEditQuick,
   beforeOpenConfirmation,
   openFull,
+  navigationActions,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
   financeRead: boolean;
@@ -1517,6 +1519,8 @@ function OrderLayout({
         key={record.id}
         record={{ ...record, orderVersion: record.orderVersion }}
         canWrite={write}
+        quick={!detail}
+        navigationActions={navigationActions}
         onClose={() => {
           setRevisionEditor(undefined);
           requestAnimationFrame(() => heading.current?.focus());

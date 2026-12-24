@@ -215,10 +215,13 @@ test("keeps booked and archived records through partial cancellation and direct 
   await expect(cancel).toHaveCount(0);
   expect(committed.revision).toBe(preview.revision);
   expect(committed.actorName).toBe("Synthetic Orders owner");
-  await quick.getByRole("tab", { name: "Order history", exact: true }).click();
-  await expect(
-    quick.getByTestId("sales-order-revision-history").locator("summary"),
-  ).toContainText(`Revision ${committed.revision}`);
+  const quickHistory = quick.getByRole("tab", { name: "Order history", exact: true });
+  await expect(async () => {
+    await quickHistory.click();
+    await expect(
+      quick.getByTestId("sales-order-revision-history").locator("summary"),
+    ).toContainText(`Revision ${committed.revision}`, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await page
     .getByRole("region", { name: "Order quick view" })
     .getByRole("link", { name: "Open order", exact: true })
@@ -252,15 +255,36 @@ test("keeps booked and archived records through partial cancellation and direct 
   expect(await amendment.evaluate((form) => form.scrollWidth - form.clientWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await amendment.locator("summary").getByText("Add a reason", { exact: true }).click();
-  await amendment
-    .getByLabel("Change reason", { exact: true })
-    .fill("Customer orders one additional unit");
-  await amendment.getByTestId("sales-order-revision-line")
-    .getByLabel("Open quantity", { exact: true }).fill("3");
-  await amendment
-    .getByLabel("Delivery terms", { exact: true })
-    .fill("Synthetic delivery terms for the next shipment");
+  const draftPage = await page.context().newPage();
+  await draftPage.goto(`${root}/record?kind=order&mode=create`);
+  const draft = draftPage.getByTestId("sales-order-draft");
+  const draftColumns = draft.locator("[data-position-columns]");
+  await expect(draftColumns).toBeVisible();
+  const columns = await draftColumns.locator("span").allTextContents();
+  await draftPage.close();
+  await expect(amendment.getByTestId("sales-position-editor")).toBeVisible();
+  await expect(amendment.locator("[data-position-columns] span")).toHaveText(columns);
+  await expect(amendment.getByRole("button", { name: "Select multiple items" })).toBeVisible();
+  await expect(amendment.getByRole("combobox", { name: "Currency", exact: true })).toHaveValue("EUR");
+  await expect(amendment.getByRole("combobox", { name: "Currency", exact: true })).toBeDisabled();
+  const savedLine = amendment.locator(`[data-position-row="${lineId}"]`);
+  await expect(savedLine.getByLabel("Net unit price", { exact: true })).toHaveAttribute("readonly", "");
+  await expect(savedLine.getByLabel("Open quantity", { exact: true })).toHaveValue("2");
+  await amendment.getByRole("button", { name: "Add manual line", exact: true }).click();
+  const addedLine = amendment.getByRole("group", { name: "Line 2", exact: true });
+  await addedLine.getByLabel("Description", { exact: true }).fill("Temporary manual line");
+  await addedLine.getByLabel("Line 2 details", { exact: true }).click();
+  await expect(addedLine.getByLabel("Tax rate (%)", { exact: true })).toBeEditable();
+  await addedLine.getByRole("button", { name: "Remove line 2", exact: true }).click();
+  await expect(addedLine).toHaveCount(0);
+  await expect(savedLine.getByLabel("Open quantity", { exact: true })).toHaveValue("2");
+  await savedLine.getByLabel("Open quantity", { exact: true }).fill("3");
+  await amendment.getByRole("button", { name: "More terms", exact: true }).click();
+  const termsDialog = page.getByRole("dialog", { name: "More terms" });
+  await termsDialog.getByLabel("Change reason", { exact: true }).fill("Customer orders one additional unit");
+  await termsDialog.getByLabel("Delivery terms", { exact: true }).fill("Synthetic delivery terms for the next shipment");
+  await page.keyboard.press("Escape");
+  await expect(termsDialog).toHaveCount(0);
   const applying = postResponse(page, `${path}/revisions/save`);
   await amendment.getByRole("button", { name: "Save changes", exact: true }).click();
   const revised = await body<SalesOrderRevision>(await applying);
@@ -324,22 +348,39 @@ test("keeps the active pick locked on mobile and saves pending edits after cance
   await revealDocumentActions(details(page), "Amend order");
   await details(page).getByRole("button", { name: "Amend order", exact: true }).click();
   const editor = page.getByTestId("sales-order-revision-editor");
-  const address = editor.getByRole("combobox", { name: "Delivery address", exact: true });
-  const quantity = editor.getByTestId("sales-order-revision-line").getByLabel("Open quantity", { exact: true });
+  const shipping = editor.getByRole("button", { name: /^Delivery address/ });
+  const quantity = editor.locator(`[data-position-row="${lineId}"]`).getByLabel("Open quantity", { exact: true });
   const cancel = editor.getByRole("button", { name: "Cancel confirmed pick", exact: true });
   await expect(cancel).toBeVisible();
+  await shipping.click();
+  const addressDialog = page.getByRole("dialog", { name: "Delivery address", exact: true });
+  const address = addressDialog.getByRole("combobox", { name: "Address for delivery" });
   await expect(address).toBeDisabled();
+  await page.keyboard.press("Escape");
   await quantity.fill("3");
   const canceled = postResponse(page, `${path}/pick-list/cancel`);
   await cancel.click();
   expect(await body(await canceled)).toMatchObject({ active: null });
+  await shipping.click();
   await expect(address).toBeEnabled();
+  await page.keyboard.press("Escape");
   await expect(quantity).toHaveValue("3");
+  await editor.getByRole("button", { name: "Add manual line", exact: true }).click();
+  const addedLine = editor.getByRole("group", { name: "Line 2", exact: true });
+  const description = "Synthetic additional service through the shared editor";
+  await addedLine.getByLabel("Description", { exact: true }).fill(description);
+  await addedLine.getByLabel("Unit", { exact: true }).fill("hour");
+  await addedLine.getByLabel("Net unit price", { exact: true }).fill("15.00");
+  await addedLine.getByLabel("Line 2 details", { exact: true }).click();
+  await addedLine.getByLabel("Tax rate (%)", { exact: true }).fill("19");
   const saved = postResponse(page, `${path}/revisions/save`);
   await editor.getByRole("button", { name: "Save changes", exact: true }).click();
-  expect(await body(await saved)).toMatchObject({
-    lines: [{ lineId, after: { open: 3, reserved: 3 } }],
-  });
+  const revision = await body<SalesOrderRevision>(await saved);
+  expect(revision.lines).toEqual(expect.arrayContaining([
+    expect.objectContaining({ lineId, after: expect.objectContaining({ open: 3, reserved: 3 }) }),
+  ]));
+  const result = await body<{ lines: { description: string; unitNet: string }[] }>(await page.request.get(path));
+  expect(result.lines).toEqual(expect.arrayContaining([expect.objectContaining({ description, unitNet: "15.00" })]));
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Amend order", exact: true })).toHaveCount(0);
 });

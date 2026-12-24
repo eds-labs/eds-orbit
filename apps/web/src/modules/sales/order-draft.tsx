@@ -5,35 +5,23 @@ import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./doc
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
 import { ShippingMethodChoice } from "./delivery-details";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
   Badge,
   Button,
-  Input,
   Loading,
 } from "@/components/ui/primitives";
 import { ApiError, api, patch, post, useResource } from "@/lib/api";
 import { AppLink } from "@/platform/ui/app-link";
 import { useShell } from "@/platform/shell/shell-context";
-import {
-  ErpStudioLayoutTools,
-  useErpStudioLayout,
-} from "@/platform/studio/erp-layout";
-import {
-  studioNodeReachable,
-  useStudioNavigation,
-  type StudioAccess,
-} from "@/platform/studio/layout-navigation";
-import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
+import { ErpStudioLayoutTools } from "@/platform/studio/erp-layout";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { MasterDetailControls } from "@/platform/ui/master-detail-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import type { OfferContext } from "../../../../../packages/schemas/src/sales-offer-context";
 import {
-  salesOrderDraftCurrency,
   salesOrderDraftInput,
   salesOrderDraftLine,
   salesOrderDraftView,
@@ -44,19 +32,20 @@ import {
 } from "../../../../../packages/schemas/src/sales-order-draft";
 import type { SalesProcessKind } from "../../../../../packages/schemas/src/sales-process-profiles";
 import {
-  canUseSalesOrderDraftStudioLayout,
-  salesOrderDetailStudioView,
-  salesOrderQuickDraftStandardLayout,
-  salesOrderQuickStudioView,
   salesOrderDraftAddressEditorId,
   salesOrderDraftCommercialTermsId,
   salesOrderDraftLineEditorId,
-  salesOrderDraftTotalsId,
-  salesOrderDraftStandardLayout,
   salesOrderDraftStudioFieldIds,
   salesOrderStudioFieldIds,
 } from "../../../../../packages/studio/src/sales-order-record";
-import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
+import {
+  draftFieldInputId,
+  OrderEntryFields,
+  OrderEntryHeader,
+  OrderEntryReferences,
+  OrderEntryWorkspace,
+  useOrderEntryLayout,
+} from "./order-entry-layout";
 import {
   financePath,
   orderDraftHref,
@@ -158,7 +147,6 @@ type Issue = {
   controlId?: string;
 };
 
-const draftFieldInputId = (key: string) => `sales-order-draft-${key}`;
 
 function formValues(saved: SalesOrderDraftView | null): DraftState {
   const header = { customerId: saved?.customerId ?? "", currency: saved?.currency ?? "EUR" } as const;
@@ -653,7 +641,7 @@ function OrderDraftEditor({
   onReleased?: () => void;
 }) {
   const { project, locale } = useWorkspace();
-  const { hrefOf, features } = useShell();
+  const { hrefOf } = useShell();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -661,10 +649,6 @@ function OrderDraftEditor({
   const visit = search.get(salesOrdersVisit);
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const work = useSalesWork();
-  const view = quick ? salesOrderQuickStudioView : salesOrderDetailStudioView;
-  const standardLayout = quick
-    ? salesOrderQuickDraftStandardLayout
-    : salesOrderDraftStandardLayout;
   const [saved, setSaved] = useWorkDraft(workKey, "saved", initialRecord);
   const [baseline, setBaseline] = useWorkDraft(workKey, "baseline", () => {
     const header = formValues(initialRecord);
@@ -1123,40 +1107,8 @@ function OrderDraftEditor({
     }
   }
 
-  const studio = useErpStudioLayout(
-    project.id,
-    canWrite && features?.studioSalesWorkspaces === true,
-    view,
-    locale,
-    standardLayout,
-  );
-  const fallback = useMemo(
-    () => standardLayout(locale),
-    [locale, standardLayout],
-  );
-  const publication =
-    studio.active?.source === "published" &&
-    studio.layout &&
-    canUseSalesOrderDraftStudioLayout(studio.layout, mode)
-      ? studio.layout
-      : null;
-  const layout = publication ?? fallback;
-  const integrated = !quick && !publication;
-  const access: StudioAccess = {
-    view,
-    mode,
-    canRead: (field) => canWrite && field.readPermission === "sales.read",
-    canReadComponent: (component) =>
-      canWrite && component.permission === "sales.write",
-  };
-  const navigation = useStudioNavigation({
-    layout,
-    locale,
-    viewKey: access.view.key,
-    conditionSources: view.conditionSources,
-    canOpen: (node) => studioNodeReachable(node, access),
-    syncUrl: false,
-  });
+  const { studio, view, layout, access, navigation, integrated, hasTermsPlacement } =
+    useOrderEntryLayout(quick, mode, canWrite);
 
   if (!canWrite) {
     return (
@@ -1233,8 +1185,6 @@ function OrderDraftEditor({
     ? customerChoice?.name ?? saved?.customerName
     : quick ? saved?.customerName : undefined;
   const customerId = draftFieldInputId("customerId");
-  const currencyId = draftFieldInputId("currency");
-  const promisedId = draftFieldInputId("promisedDeliveryOn");
   const shippingCountry = typeof values.shippingAddress === "object"
     ? values.shippingAddress?.countryCode || values.address.countryCode
     : values.address.countryCode;
@@ -1249,23 +1199,13 @@ function OrderDraftEditor({
   const customerTerms = (
     <>
     {!directSale && (
-      <div className={styles.fields}>
-        {([
-          ["yourReference", L("Ihr Zeichen", "Your reference")],
-          ["customerPurchaseOrderNumber", L("Bestellnummer des Bestellers", "Customer purchase order number")],
-        ] as const).map(([field, label]) => (
-          <label className={styles.field} key={field}>
-            {label}
-            <Input
-              id={draftFieldInputId(field)}
-              maxLength={160}
-              disabled={!canWrite || saving}
-              value={values[field]}
-              onChange={(event) => change({ [field]: event.currentTarget.value })}
-            />
-          </label>
-        ))}
-      </div>
+      <OrderEntryReferences
+        yourReference={values.yourReference}
+        customerPurchaseOrderNumber={values.customerPurchaseOrderNumber}
+        disabled={saving}
+        change={(field, value) => change({ [field]: value })}
+        L={L}
+      />
     )}
     {canReleaseDirectly && (
       <label className={styles.field} htmlFor={draftFieldInputId("releaseDestination")}>
@@ -1348,11 +1288,8 @@ function OrderDraftEditor({
     />
     </>
   );
-  const hasTermsPlacement = [...walkStudioNodes(layout.nodes)].some(({ node }) =>
-    node.kind === "registered" && node.componentId === salesOrderDraftCommercialTermsId,
-  );
   const runtime = (
-    <StudioLayoutRuntime
+    <OrderEntryFields
       {...access}
       layout={layout}
       locale={locale}
@@ -1361,128 +1298,72 @@ function OrderDraftEditor({
       errorComponentId={issue?.componentId}
       errorFocusId={issue?.controlId}
       canWrite={(field) => canWrite && field.writePermission === "sales.write"}
-      renderField={(node, field, editable) => {
-        const label = node.label ?? field.label[locale];
-        if (field.id === salesOrderStudioFieldIds.promisedDeliveryOn)
-          return (
-            <label className={styles.field} htmlFor={promisedId}>
-              {label}
-              <Input
-                id={promisedId}
-                type="date"
-                disabled={saving || !editable}
-                value={values.promisedDeliveryOn}
-                aria-invalid={issue?.controlId === promisedId || undefined}
-                onChange={(event) =>
-                  change({ promisedDeliveryOn: event.currentTarget.value })
-                }
-              />
-            </label>
-          );
-        const fieldId =
-          field.id === salesOrderDraftStudioFieldIds.customerId
-            ? customerId
-            : currencyId;
-        if (fieldId === customerId)
-          return (
-            <SalesCustomerPicker
-              base={editable ? base : null}
-              id={customerId}
-              label={label}
-              selected={customerChoice}
-              help={node.helpText}
-              disabled={saving || !editable}
-              invalid={issue?.controlId === customerId}
-              onSelect={selectDraftCustomer}
-              L={L}
-            />
-          );
-        return (
-          <label className={styles.field} htmlFor={currencyId}>
-            {label}
-            <select
-              className="input"
-              id={currencyId}
-              required
-              disabled={saving || !editable}
-              value={values.currency}
-              aria-invalid={issue?.controlId === currencyId || undefined}
-              onChange={(event) => {
-                const parsed = salesOrderDraftCurrency.safeParse(
-                  event.currentTarget.value,
-                );
-                if (parsed.success) changeCustomerField("currency", parsed.data);
-              }}
-            >
-              {salesOrderDraftCurrency.options.map((currency) => (
-                <option key={currency}>{currency}</option>
-              ))}
-            </select>
-            {node.helpText && (
-              <small className="field-hint">{node.helpText}</small>
-            )}
-          </label>
-        );
-      }}
-      renderComponent={(_node, component) => {
-        if (component.id === salesOrderDraftAddressEditorId)
-          return (
-            <OrderDraftCustomerAddresses
-              address={values.address}
-              shipping={values.shippingAddress}
-              compact={integrated}
-              invalidId={issue?.controlId}
-              disabled={saving}
-              L={L}
-              changeBilling={(address) => changeCustomerField("address", address)}
-              changeShipping={(address) => changeCustomerField("shippingAddress", address)}
-            />
-          );
-        if (component.id === salesOrderDraftCommercialTermsId) return customerTerms;
-        if (component.id === salesOrderDraftLineEditorId)
-          return (
-            <div
-              className={
-                integrated ? styles.orderJumpTarget : "work-stack min-w-0"
-              }
-              id={integrated ? "sales-order-lines" : undefined}
-            >
-              <SalesPositionQuantityError
-                code={calculation.current?.errorCode}
+      invalidId={issue?.controlId}
+      integrated={integrated}
+      disabled={saving}
+      currency={values.currency}
+      promisedDeliveryOn={values.promisedDeliveryOn}
+      onCurrencyChange={(currency) => changeCustomerField("currency", currency)}
+      onPromisedDeliveryChange={(promisedDeliveryOn) => change({ promisedDeliveryOn })}
+      customer={(label, editable, help) => (
+        <SalesCustomerPicker
+          base={editable ? base : null}
+          id={customerId}
+          label={label}
+          selected={customerChoice}
+          help={help}
+          disabled={saving || !editable}
+          invalid={issue?.controlId === customerId}
+          onSelect={selectDraftCustomer}
+          L={L}
+        />
+      )}
+      addresses={
+        <OrderDraftCustomerAddresses
+          address={values.address}
+          shipping={values.shippingAddress}
+          compact={integrated}
+          invalidId={issue?.controlId}
+          disabled={saving}
+          L={L}
+          changeBilling={(address) => changeCustomerField("address", address)}
+          changeShipping={(address) => changeCustomerField("shippingAddress", address)}
+        />
+      }
+      terms={customerTerms}
+      positions={
+        <>
+          <SalesPositionQuantityError
+            code={calculation.current?.errorCode}
+            locale={locale}
+          />
+          <OrderDraftLines
+            base={base}
+            pricingHeader={pricingHeader}
+            prices={prices}
+            canOverride={canOverridePrice}
+            decimals={currencyDecimals[values.currency]}
+            quote={calculation.quote}
+            totals={
+              <SalesPositionTotals
+                calculation={calculation}
                 locale={locale}
+                compact
+                primary={integrated}
               />
-              <OrderDraftLines
-                base={base}
-                pricingHeader={pricingHeader}
-                prices={prices}
-                canOverride={canOverridePrice}
-                decimals={currencyDecimals[values.currency]}
-                quote={calculation.quote}
-                totals={
-                  <SalesPositionTotals
-                    calculation={calculation}
-                    locale={locale}
-                    compact
-                    primary={integrated}
-                  />
-                }
-                locale={locale}
-                lines={values.lines}
-                catalog={catalog}
-                invalidId={issue?.controlId}
-                disabled={saving}
-                L={L}
-                directSale={directSale}
-                onChange={(lines) => change({ lines })}
-              />
-            </div>
-          );
-        if (component.id === salesOrderDraftTotalsId && !integrated)
-          return (
-            <SalesPositionTotals calculation={calculation} locale={locale} />
-          );
-        return null;
-      }}
+            }
+            locale={locale}
+            lines={values.lines}
+            catalog={catalog}
+            invalidId={issue?.controlId}
+            disabled={saving}
+            L={L}
+            directSale={directSale}
+            onChange={(lines) => change({ lines })}
+          />
+        </>
+      }
+      totals={<SalesPositionTotals calculation={calculation} locale={locale} />}
     />
   );
   const hasProcessOptions =
@@ -1615,7 +1496,6 @@ function OrderDraftEditor({
       {quick && <MasterDetailControls />}
     </div>
   );
-  const DraftHeading = integrated ? "h1" : "h2";
   return (
     <form
       className={integrated ? styles.integrated : "work-stack min-w-0"}
@@ -1642,35 +1522,26 @@ function OrderDraftEditor({
         void submit(button instanceof HTMLButtonElement ? button.value : "");
       }}
     >
-      <div
-        className={[
-          integrated ? styles.integratedActions : styles.actions,
-          !directSale && styles.entryActions,
-          !directSale && quick && styles.quickEntryActions,
-        ].filter(Boolean).join(" ")}
-      >
-        <div className={styles.draftIdentity}>
-          <DraftHeading
-            ref={heading}
-            tabIndex={-1}
-            className="font-semibold"
-            title={title}
-          >
-            {title}
-          </DraftHeading>
-          <Badge>{L("Entwurf", "Draft")}</Badge>
-          {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
-          {(integrated || quick) && headerCustomer && (
-            <span className={styles.draftCustomerName}>{headerCustomer}</span>
-          )}
-        </div>
-        {integrated && navigationActions && (
-          <nav className={styles.draftBack} aria-label={L("Zur Übersicht", "Return to list")}>
-            {navigationActions}
-          </nav>
-        )}
-        <div className={styles.draftTools}>
-          <div className={styles.saveTools}>
+      <OrderEntryHeader
+        title={title}
+        heading={heading}
+        primary={integrated}
+        integrated={integrated}
+        quick={quick}
+        directSale={directSale}
+        navigation={navigationActions}
+        L={L}
+        identity={
+          <>
+            <Badge>{L("Entwurf", "Draft")}</Badge>
+            {directSale && <Badge>{L("Direktverkauf", "Direct sale")}</Badge>}
+            {(integrated || quick) && headerCustomer && (
+              <span className={styles.draftCustomerName}>{headerCustomer}</span>
+            )}
+          </>
+        }
+        actions={
+          <>
             <Button
               ref={saveButton}
               type="submit"
@@ -1714,7 +1585,10 @@ function OrderDraftEditor({
                 </Button>
               </>
             )}
-          </div>
+          </>
+        }
+        secondary={
+          <>
           {integrated && releaseAction}
           {integrated ? (
             <details
@@ -1740,8 +1614,9 @@ function OrderDraftEditor({
               {secondaryTools}
             </details>
           ) : secondaryTools}
-        </div>
-      </div>
+          </>
+        }
+      />
       {!integrated && processOptions}
       {(issue || conflict) && (
         <div ref={summary} tabIndex={-1}>
@@ -1760,45 +1635,17 @@ function OrderDraftEditor({
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      {integrated ? (
-        <RecordWorkspace
-          collapseContextByDefault
-          navigation={
-            <nav
-              className={styles.orderContext}
-              aria-label={L("Auftragsbereiche", "Order sections")}
-            >
-              <a className="text-link" href="#sales-order-primary">
-                {L("Kunde und Auftragsdaten", "Customer and order details")}
-              </a>
-              <a className="text-link" href="#sales-order-lines">
-                {L("Positionen", "Line items")}
-              </a>
-            </nav>
-          }
-        >
-          <div className={styles.orderJumpTarget} id="sales-order-primary">
-            {runtime}
-          </div>
-          {hasProcessOptions && (
-            <details className={styles.processDisclosure}>
-              <summary>
-                {L(
-                  "Verkaufsprozess und Freigabeoptionen",
-                  "Sales process and release options",
-                )}
-              </summary>
-              <div className={styles.processDetails}>{processOptions}</div>
-            </details>
-          )}
-        </RecordWorkspace>
-      ) : quick || !navigation.rail ? (
-        runtime
-      ) : (
-        <RecordWorkspace navigation={navigation.rail}>
-          {runtime}
-        </RecordWorkspace>
-      )}
+      <OrderEntryWorkspace
+        integrated={integrated}
+        navigation={quick ? undefined : navigation.rail}
+        process={hasProcessOptions ? {
+          title: L("Verkaufsprozess und Freigabeoptionen", "Sales process and release options"),
+          content: processOptions,
+        } : undefined}
+        L={L}
+      >
+        {runtime}
+      </OrderEntryWorkspace>
       {!hasTermsPlacement && customerTerms}
       {transition.dialog}
     </form>
