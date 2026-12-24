@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./appearance.css";
+
+/* Foundations / Design tokens and Tailwind theme */
 :root {
   --radius: 12px;
   --page-gutter: 30px;
@@ -18,6 +20,8 @@
   --color-ring: var(--ring);
   --radius-lg: var(--radius);
 }
+
+/* Foundations / Reset, typography and native controls */
 * {
   box-sizing: border-box;
 }
@@ -168,6 +172,8 @@ pre {
 ::selection {
   background: light-dark(#bbdfff, var(--dark-accent-surface));
 }
+
+/* Foundations / Accessibility and visibility utilities */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -194,6 +200,8 @@ pre {
 .skip-link:focus {
   top: 12px;
 }
+
+/* Workspace / Sidebar, project selector and navigation */
 .orbit {
   min-height: 100vh;
   background:
@@ -454,6 +462,8 @@ pre {
   width: 14px;
   height: 14px;
 }
+
+/* Workspace / Top bar and page layout */
 .workspace {
   margin-left: 232px;
 }
@@ -595,6 +605,8 @@ pre {
   color: light-dark(#5d7489, var(--dark-muted-text));
   gap: 16px;
 }
+
+/* Shared UI / Buttons and links */
 .button {
   display: inline-flex;
   align-items: center;
@@ -676,6 +688,8 @@ pre {
   font-weight: 500;
   font-size: 13px;
 }
+
+/* Overview / Operating mode and metrics */
 .mode-band {
   display: flex;
   align-items: center;
@@ -1213,6 +1227,8 @@ pre {
     page-break-inside: avoid;
   }
 }
+
+/* Shared UI / Panels and empty states */
 .overview-columns {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
@@ -1369,6 +1385,8 @@ pre {
 .empty .button {
   margin-top: 7px;
 }
+
+/* Overview / Readiness and status badges */
 .readiness-list {
   padding: 2px 21px 8px;
 }
@@ -1431,6 +1449,8 @@ pre {
   background: light-dark(#e5f0ff, var(--dark-raised));
   color: light-dark(#1263c9, var(--dark-accent));
 }
+
+/* Overview / Activity panel */
 .activity-panel .empty {
   min-height: 172px;
   padding-block: 22px;
@@ -1450,6 +1470,8 @@ pre {
 .activity-panel .empty p {
   font-size: 12px;
 }
+
+/* Shared UI / Tables and data lists */
 .table-wrap {
   /* The containing block of absolutely positioned cell content (.sr-only
      headers): without it they escape the scroll box and widen the page
@@ -1672,6 +1694,8 @@ td:first-child {
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 }
+
+/* Shared UI / Tabs and filters */
 .tabs {
   display: flex;
   gap: 21px;
@@ -1735,6 +1759,8 @@ td:first-child {
 .search-field .input {
   padding-left: 37px;
 }
+
+/* Shared UI / Inputs and form layout */
 .input {
   width: 100%;
   min-height: 43px;
@@ -1829,6 +1855,8 @@ select.input {
   margin-top: 25px;
   flex-wrap: wrap;
 }
+
+/* Shared UI / Dialogs */
 .modal {
   padding: 0;
   border: 1px solid light-dark(#cbdfee, var(--dark-border));
@@ -1879,6 +1907,8 @@ select.input {
 .modal-body > .alert {
   margin-top: 16px;
 }
+
+/* Shared UI / Alerts and loading states */
 .alert {
   display: flex;
   gap: 12px;
@@ -1958,6 +1988,8 @@ select.input {
     background-position: -200% 0;
   }
 }
+
+/* Knowledge / Source browser and inspector */
 .knowledge-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -2091,6 +2123,8 @@ select.input {
   color: var(--muted-foreground);
   margin-top: 5px;
 }
+
+/* Knowledge / Source details, previews and evidence */
 .detail-summary {
   display: flex;
   flex-wrap: wrap;
@@ -2183,6 +2217,8 @@ select.input {
   font-size: 30px;
   margin-top: 18px;
 }
+
+/* Knowledge / Health, evidence inspection and history */
 .health-stats {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -2299,6 +2335,8 @@ select.input {
   font-size: 13px;
   white-space: pre-wrap;
 }
+
+/* Calendar / Event list */
 .calendar-list {
   padding: 0 20px;
 }
@@ -2337,6 +2375,8 @@ select.input {
   font-size: 12px;
   color: var(--muted-foreground);
 }
+
+/* Integrations / Connector cards */
 .connector-list {
   display: flex;
   flex-direction: column;
@@ -2417,6 +2457,8 @@ select.input {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Operations and settings / Summary, checklists and setup links */
 .operations-band {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -2849,6 +2891,8 @@ select.input {
   width: 17px;
   height: 17px;
 }
+
+/* Shared UI / Record details */
 .record-detail > div {
   border-bottom: 1px solid var(--border);
   padding: 14px 0;
@@ -2870,6 +2914,8 @@ select.input {
   padding: 12px;
   border-radius: 7px;
 }
+
+/* Authentication / Startup, sign-in and onboarding */
 .boot {
   min-height: 100vh;
   display: flex;
@@ -2961,12 +3007,16 @@ select.input {
   color: var(--muted-foreground);
   font-size: 16px;
 }
+
+/* Workspace / Mobile navigation defaults */
 .mobile-nav {
   display: none;
 }
 .nav-scrim {
   display: none;
 }
+
+/* Responsive layout / Wide desktop (1600px and up) */
 @media (min-width: 1600px) {
   :root {
     --page-gutter: 38px;
@@ -2981,6 +3031,8 @@ select.input {
     min-height: 290px;
   }
 }
+
+/* Responsive layout / Compact desktop (1200px and down) */
 @media (max-width: 1200px) {
   :root {
     --page-gutter: 22px;
@@ -3072,6 +3124,8 @@ select.input {
     grid-template-columns: 300px 1fr;
   }
 }
+
+/* Responsive layout / Tablet (960px and down) */
 @media (max-width: 960px) {
   .overview-columns {
     grid-template-columns: 1fr;
@@ -3190,7 +3244,10 @@ select.input {
     font-size: 39px;
   }
 }
+
+/* Responsive layout / Mobile (760px and down) */
 @media (max-width: 760px) {
+  /* Workspace navigation and page layout */
   .mobile-only {
     display: inline-flex !important;
   }
@@ -3321,6 +3378,8 @@ select.input {
     min-height: 44px;
     font-size: 12px;
   }
+
+  /* Overview cards and readiness */
   .mode-band {
     padding: 17px 16px;
     gap: 12px;
@@ -3450,6 +3509,8 @@ select.input {
   .activity-panel .empty {
     min-height: 170px;
   }
+
+  /* Footer and bottom navigation */
   .page-footer {
     font-size: 10px;
     line-height: 1.7;
@@ -3520,6 +3581,8 @@ select.input {
     background: var(--primary);
     border-radius: 2px;
   }
+
+  /* Filters, tabs and knowledge browser */
   .filter-bar {
     flex-wrap: wrap;
     gap: 9px;
@@ -3598,6 +3661,8 @@ select.input {
   .knowledge-principles > div {
     padding: 15px 10px;
   }
+
+  /* Dialogs and forms */
   .modal {
     width: calc(100vw - 20px);
     max-height: calc(100dvh - 24px);
@@ -3628,6 +3693,8 @@ select.input {
     flex: 1;
     padding: 10px 13px;
   }
+
+  /* Previews, record summaries and knowledge health */
   .content-preview {
     padding: 18px;
     font-size: 14px;
@@ -3666,6 +3733,8 @@ select.input {
     flex-wrap: wrap;
     padding: 16px;
   }
+
+  /* Connectors, operations and settings */
   .connector {
     padding: 20px 17px;
     gap: 13px;
@@ -3716,6 +3785,8 @@ select.input {
   .settings-grid .panel-head {
     flex-wrap: wrap;
   }
+
+  /* Calendar and record details */
   .calendar-entry {
     gap: 11px;
     flex-wrap: wrap;
@@ -3749,6 +3820,8 @@ select.input {
   .record-detail pre {
     font-size: 11px;
   }
+
+  /* Sign-in and onboarding */
   .auth-page {
     padding-block: 24px;
   }
@@ -3798,6 +3871,8 @@ select.input {
   .onboarding .input {
     font-size: 16px;
   }
+
+  /* Tables, alerts and top bar brand */
   table {
     font-size: 12px;
   }
@@ -3816,6 +3891,8 @@ select.input {
     display: none;
   }
 }
+
+/* Accessibility / Motion, transparency and system colors */
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,
@@ -3866,6 +3943,8 @@ select.input {
     color: LinkText;
   }
 }
+
+/* Administration and creative review / Confirmations, members and results */
 .review-confirm {
   display: flex;
   align-items: flex-start;
@@ -3931,9 +4010,13 @@ select.input {
     gap: 12px;
   }
 }
+
+/* Shared UI / Scroll lock while a dialog is open */
 body:has(dialog[open]) {
   overflow: hidden;
 }
+
+/* Creative / Brand approval and asset library */
 .brand-approval {
   padding: 8px 21px 23px;
   display: flex;
@@ -4013,6 +4096,8 @@ body:has(dialog[open]) {
     margin-left: 73px;
   }
 }
+
+/* Shared UI / File upload */
 .file-upload {
   padding: 16px;
   background: light-dark(#eef7ff, var(--dark-raised));
@@ -4036,6 +4121,8 @@ body:has(dialog[open]) {
   margin-top: 8px;
 }
 .mobile-brand,
+
+/* Workspace / Mobile project selector */
 .mobile-project {
   display: none;
 }
@@ -4112,6 +4199,7 @@ body:has(dialog[open]) {
 }
 
 
+/* Overview / Mobile operating mode banner */
 .mode-mobile-copy {
   display: none;
 }
@@ -4138,6 +4226,7 @@ body:has(dialog[open]) {
   }
 }
 
+/* Operations / Record content and capability readiness */
 /* Operator records keep hashes, evaluation data and bounded controls inside the viewport. */
 .break-anywhere {
   overflow-wrap: anywhere;
@@ -4317,6 +4406,8 @@ body:has(dialog[open]) {
     overflow-wrap: anywhere;
   }
 }
+
+/* Creative / Asset preview */
 .creative-preview {
   display: block;
   width: 100%;
@@ -4327,6 +4418,7 @@ body:has(dialog[open]) {
   background: light-dark(#eef5fa, var(--dark-raised));
 }
 
+/* Orbit Chat / Workspace, history, messages and composer */
 /* Orbit Chat uses the workspace glass palette and keeps content readable on small screens. */
 .chat-context {
   display: flex;
@@ -4413,6 +4505,8 @@ body:has(dialog[open]) {
     opacity: 1;
   }
 }
+
+/* Orbit Chat / Message layout and Markdown */
 .chat-main {
   display: flex;
   flex-direction: column;
@@ -4494,6 +4588,8 @@ body:has(dialog[open]) {
 .chat-markdown pre code {
   padding: 0;
 }
+
+/* Orbit Chat / Result cards, links and proposals */
 .chat-cards {
   display: flex;
   flex-wrap: wrap;
@@ -4698,6 +4794,8 @@ body:has(dialog[open]) {
 .telegram-token small {
   color: var(--muted-foreground);
 }
+
+/* Orbit Chat / Composer and Postiz assignment */
 .chat-compose {
   border-top: 1px solid var(--border);
   padding: 16px;
@@ -4734,6 +4832,8 @@ body:has(dialog[open]) {
 .chat-compose-actions {
   justify-content: flex-end;
 }
+
+/* Orbit Chat / Mobile layout */
 @media (max-width: 760px) {
   /* minmax(0, 1fr): the history row scrolls instead of widening the page. */
   .chat-shell {
@@ -4795,6 +4895,8 @@ body:has(dialog[open]) {
     grid-template-columns: 1fr;
   }
 }
+
+/* Orbit Chat / Reduced transparency */
 @media (prefers-reduced-transparency: reduce) {
   .chat-history,
   .chat-main {
@@ -5310,6 +5412,8 @@ body:has(dialog[open]) {
     background: Highlight;
   }
 }
+
+/* Operations / Action readiness */
 .action-readiness {
   border-top: 1px solid var(--border);
   padding: 6px 21px 14px;
@@ -5352,6 +5456,8 @@ body:has(dialog[open]) {
   flex-shrink: 0;
   font-size: 11px;
 }
+
+/* Postiz / Draft review */
 .postiz-draft {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -5371,6 +5477,7 @@ body:has(dialog[open]) {
   margin-top: 6px;
 }
 
+/* Shared UI / List toolbar and pagination */
 .list-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -11045,6 +11152,8 @@ button.drive-file-name {
 .orbit.erp-shell > .workspace {
   margin-inline-start: 0;
 }
+
+/* ERP workspace / Orbit project navigation and overlay backdrops */
 .erp-shell > .sidebar:not(.sidebar-open) {
   display: none;
 }
@@ -11069,6 +11178,8 @@ button.drive-file-name {
 .erp-shell > .erp-nav-scrim {
   inset-block-start: var(--erp-topbar-height);
 }
+
+/* ERP workspace / Fixed sidebar and desktop resize handle */
 .erp-sidebar {
   position: fixed;
   inset: var(--erp-topbar-height) auto 0 0;
@@ -11101,6 +11212,8 @@ button.drive-file-name {
     display: none;
   }
 }
+
+/* ERP workspace / Content offset and top bar controls */
 .erp-shell .main {
   margin-inline-start: var(--erp-sidebar-width);
 }
@@ -11126,6 +11239,8 @@ button.drive-file-name {
 .erp-topbar-start .erp-menu-toggle {
   display: none;
 }
+
+/* ERP workspace / Sidebar overlay at 900px and below */
 @media (max-width: 900px) {
   html:has(.erp-shell) {
     scrollbar-gutter: stable;
@@ -11145,6 +11260,8 @@ button.drive-file-name {
     display: inline-flex;
   }
 }
+
+/* ERP workspace / Phone layout, touch targets and safe area */
 @media (max-width: 760px) {
   .erp-shell {
     --erp-topbar-height: 63px;
@@ -11170,6 +11287,8 @@ button.drive-file-name {
     padding-block-end: calc(80px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* ERP workspace / Compact Orbit switch on narrow phones */
 @media (max-width: 350px) {
   .erp-topbar-start .erp-orbit-switch {
     min-inline-size: 44px;
@@ -11178,6 +11297,8 @@ button.drive-file-name {
     display: none;
   }
 }
+
+/* ERP workspace / Full-width print layout */
 @media print {
   .erp-sidebar {
     display: none !important;

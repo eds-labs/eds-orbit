@@ -1,3 +1,4 @@
+/* Navigation tree / Lists, section headings and keyboard focus */
 .tree,
 .branch {
   display: grid;
@@ -36,6 +37,8 @@
   border-inline-start: 1px solid var(--border);
   padding-inline-start: 4px;
 }
+
+/* Navigation rows / Current page and branch disclosure */
 .row {
   display: flex;
   align-items: center;
@@ -83,6 +86,8 @@
   inline-size: 30px;
   padding-inline: 0;
 }
+
+/* Workspace context / Local navigation and responsive frame */
 .contextToggle {
   margin-block-end: 10px;
 }
@@ -109,6 +114,8 @@
     inline-size: 44px;
   }
 }
+
+/* Workspace content / Dashboard widgets and filters */
 .dashboardWidgets {
   display: grid;
   gap: var(--page-gutter);
