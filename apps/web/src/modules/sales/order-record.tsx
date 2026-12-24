@@ -1511,6 +1511,23 @@ function OrderLayout({
         value: [...new Set(paymentStates)].join(" · "),
       });
   }
+  if (canAmend && revisionEditor === record.id && record.orderVersion) {
+    return (
+      <OrderDirectRevision
+        key={record.id}
+        record={{ ...record, orderVersion: record.orderVersion }}
+        canWrite={write}
+        onClose={() => {
+          setRevisionEditor(undefined);
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+        onUpdated={() => {
+          setRevisionEditor(undefined);
+          onUpdated?.();
+        }}
+      />
+    );
+  }
   return (
     <div className="work-stack min-w-0">
       <DocumentHeader
@@ -1691,21 +1708,6 @@ function OrderLayout({
         }
       />
       <OrderDeliveryBookingResult record={record} />
-      {canAmend && revisionEditor === record.id && record.orderVersion && (
-        <OrderDirectRevision
-          key={record.id}
-          record={{ ...record, orderVersion: record.orderVersion }}
-          canWrite={write}
-          onClose={() => {
-            setRevisionEditor(undefined);
-            requestAnimationFrame(() => heading.current?.focus());
-          }}
-          onUpdated={() => {
-            setRevisionEditor(undefined);
-            onUpdated?.();
-          }}
-        />
-      )}
       {releasedOrder && goodsFulfillment && (
         <OrderShippingReadiness record={record} canWrite={write} />
       )}

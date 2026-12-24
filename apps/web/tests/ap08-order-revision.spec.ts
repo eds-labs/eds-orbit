@@ -238,6 +238,20 @@ test("keeps booked and archived records through partial cancellation and direct 
     .getByRole("button", { name: "Amend order", exact: true })
     .click();
   const amendment = page.getByTestId("sales-order-revision-editor");
+  await expect(amendment.getByRole("heading", { name: "Amend order" })).toBeFocused();
+  await expect(page.getByRole("navigation", { name: "Layout sections" })).toHaveCount(0);
+  const parties = amendment.getByRole("group", { name: "Customer and address" });
+  const terms = amendment.getByRole("group", { name: "Order details" });
+  const positions = amendment.getByRole("group", { name: "Line items" });
+  const save = amendment.getByRole("button", { name: "Save changes" });
+  await expect(parties).toBeVisible();
+  expect((await terms.boundingBox())!.x).toBeGreaterThan((await parties.boundingBox())!.x);
+  expect((await positions.boundingBox())!.y).toBeGreaterThan((await save.boundingBox())!.y);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await terms.boundingBox())!.y).toBeGreaterThan((await parties.boundingBox())!.y);
+  expect(await amendment.evaluate((form) => form.scrollWidth - form.clientWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await amendment.locator("summary").getByText("Add a reason", { exact: true }).click();
   await amendment
     .getByLabel("Change reason", { exact: true })
