@@ -484,3 +484,88 @@
     justify-self: start;
   }
 }
+
+
+.revisionHeader,
+.revisionFields,
+.revisionPayment,
+.revisionPositions,
+.revisionLine,
+.revisionLineGrid,
+.revisionNewValues {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-1, 0.375rem);
+}
+
+.revisionHeader,
+.revisionLineGrid {
+  align-items: start;
+  gap: var(--gap-2, 0.625rem);
+}
+
+.revisionFields,
+.revisionPayment,
+.revisionPositions,
+.revisionLine {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.revisionFields > legend,
+.revisionPayment > legend,
+.revisionPositions > legend {
+  margin-block-end: 0.375rem;
+}
+
+.revisionLine {
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 0.75rem);
+  background: var(--surface);
+  padding: 0.5rem;
+}
+
+.revisionLineTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  align-items: start;
+}
+
+.revisionLineTools > details {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.revisionLineTools summary {
+  cursor: pointer;
+}
+
+.revisionPayment,
+.revisionNewValues {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 761px) {
+  .revisionHeader {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .revisionLineGrid {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 10rem));
+    align-items: end;
+  }
+
+  .revisionNewValues {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .revisionHeader :global(.input),
+  .revisionPositions :global(.input),
+  .revisionPositions button {
+    min-block-size: 44px;
+  }
+}

@@ -36,6 +36,8 @@ import {
   useOrderDraftPrices,
   type DraftPriceSelection,
 } from "./order-draft-price";
+import styles from "./order-draft.module.css";
+import { orderRecordReference } from "./order-reference";
 import { OrderDraftPriceControl } from "./order-draft-price-control";
 import { saleStockReferenceErrors, type Choice } from "./offer-draft";
 import { offerReference, type Localize } from "./offer-suggestions";
@@ -62,6 +64,20 @@ type ExistingEdit = {
 
 type AddedLine = DraftLineFields & { choice?: Choice };
 type AddressMode = "current" | "billing" | "custom";
+
+function addressSummary(
+  address: NonNullable<
+    NonNullable<SalesRecord["documentAddresses"]>["billing"]
+  >,
+) {
+  return [
+    [address.street, address.houseNumber].filter(Boolean).join(" "),
+    [address.postalCode, address.city].filter(Boolean).join(" "),
+    address.countryCode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 function newLineInput(line: AddedLine) {
   const pricing = line.selectedPrice;
@@ -449,15 +465,49 @@ export function OrderDirectRevision({
 
   return (
     <form
-      className="panel work-stack min-w-0"
+      className={styles.integrated}
       data-testid="sales-order-revision-editor"
       aria-labelledby={headingId}
       aria-busy={pending}
       onSubmit={submit}
     >
-      <h2 id={headingId} ref={heading} tabIndex={-1} className="font-semibold">
-        {L("Auftrag ändern", "Amend order")}
-      </h2>
+      <div className={`${styles.integratedActions} ${styles.entryActions}`}>
+        <div className={styles.draftIdentity}>
+          <h2
+            id={headingId}
+            ref={heading}
+            tabIndex={-1}
+            className="font-semibold"
+          >
+            {L("Auftrag ändern", "Amend order")}
+          </h2>
+          <span className="min-w-0 break-all text-sm">
+            {orderRecordReference(record)}
+          </span>
+        </div>
+        <div className={styles.actions}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={
+              !canWrite || pending || !hasChanges || stale || prices.pending
+            }
+          >
+            {saving
+              ? L("Änderungen werden gespeichert …", "Saving changes…")
+              : L("Änderungen speichern", "Save changes")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={onClose}
+          >
+            {L("Bearbeitung abbrechen", "Cancel editing")}
+          </Button>
+        </div>
+      </div>
       {error && (
         <div ref={errorSummary} tabIndex={-1}>
           <Alert kind="error">
@@ -499,10 +549,157 @@ export function OrderDirectRevision({
           )}
         </p>
       )}
-      <fieldset className="work-stack min-w-0" disabled={pending || !canWrite}>
+      <div className={styles.revisionHeader}>
+        <fieldset
+          className={styles.revisionFields}
+          disabled={pending || !canWrite}
+        >
+          <legend className="font-semibold">
+            {L("Kunde und Anschrift", "Customer and address")}
+          </legend>
+          {record.customerName && (
+            <p className="text-sm break-words">{record.customerName}</p>
+          )}
+          {record.documentAddresses?.billing && (
+            <div className="text-sm break-words">
+              <div className="font-medium">
+                {L("Rechnungsanschrift", "Billing address")}
+              </div>
+              {addressSummary(record.documentAddresses.billing)}
+            </div>
+          )}
+          <label>
+            {L("Lieferanschrift", "Delivery address")}
+            <select
+              className="input"
+              disabled={shippingLocked}
+              value={addressMode}
+              onChange={(event) =>
+                setAddressMode(event.currentTarget.value as AddressMode)
+              }
+            >
+              <option value="current">
+                {L("Bisherige Anschrift", "Current address")}
+              </option>
+              <option value="billing">
+                {L("Rechnungsanschrift übernehmen", "Use billing address")}
+              </option>
+              <option value="custom">
+                {L("Lieferanschrift bearbeiten", "Edit delivery address")}
+              </option>
+            </select>
+          </label>
+          {addressMode === "current" && activeAddress && (
+            <p className="text-sm break-words">
+              {addressSummary(activeAddress)}
+            </p>
+          )}
+          {addressMode === "custom" && (
+            <OrderDraftAddress
+              address={address}
+              disabled={pending || shippingLocked}
+              purpose="shipping"
+              onChange={setAddress}
+              L={L}
+            />
+          )}
+        </fieldset>
+        <div className={styles.revisionFields}>
+          <fieldset
+            className={styles.revisionFields}
+            disabled={pending || !canWrite}
+          >
+            <legend className="font-semibold">
+              {L("Auftragsdaten", "Order details")}
+            </legend>
+            <ShippingMethodChoice
+              projectId={project.id}
+              method={record.deliveryDetails?.shippingMethod}
+              value={
+                shippingMethod ??
+                record.deliveryDetails?.shippingMethod?.id ??
+                ""
+              }
+              disabled={shippingLocked}
+              onChange={setShippingMethod}
+              L={L}
+            />
+            <label>
+              {L("Lieferbedingungen", "Delivery terms")}
+              <Input
+                maxLength={500}
+                value={
+                  deliveryTerms ?? record.deliveryDetails?.deliveryTerms ?? ""
+                }
+                onChange={(event) =>
+                  setDeliveryTerms(event.currentTarget.value)
+                }
+              />
+            </label>
+          </fieldset>
+          <fieldset
+            className={styles.revisionPayment}
+            disabled={pending || !canWrite}
+          >
+            <legend className="font-semibold">{L("Zahlung", "Payment")}</legend>
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="method"
+              label={L("Zahlungsart", "Payment method")}
+              value={
+                paymentMethod ?? record.paymentConditions?.method?.id ?? ""
+              }
+              savedName={record.paymentConditions?.method?.name}
+              change={setPaymentMethod}
+              L={L}
+            />
+            <PaymentConditionChoice
+              projectId={project.id}
+              kind="term"
+              label={L("Zahlungsziel", "Payment term")}
+              value={paymentTerm ?? record.paymentConditions?.term?.id ?? ""}
+              savedName={record.paymentConditions?.term?.name}
+              change={setPaymentTerm}
+              L={L}
+            />
+          </fieldset>
+          <details className={styles.processDisclosure}>
+            <summary>{L("Änderungsgrund ergänzen", "Add a reason")}</summary>
+            <label className={styles.processDetails}>
+              {L("Änderungsgrund", "Change reason")}
+              <Input
+                value={reason}
+                maxLength={500}
+                disabled={pending}
+                onChange={(event) => setReason(event.currentTarget.value)}
+              />
+            </label>
+          </details>
+        </div>
+      </div>
+      <fieldset
+        className={styles.revisionPositions}
+        disabled={pending || !canWrite}
+      >
         <legend className="font-semibold">
           {L("Positionen", "Line items")}
         </legend>
+        <div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={eligible.length + added.length >= 100}
+            onClick={() =>
+              setAdded((current) => [
+                ...current,
+                { ...draftLineFields(), unit: "piece", taxRate: "" },
+              ])
+            }
+          >
+            {L("Position hinzufügen", "Add line")}
+          </Button>
+        </div>
         {eligible.map((line) => {
           const id = line.id!;
           const edit = edits[id];
@@ -538,107 +735,126 @@ export function OrderDirectRevision({
           return (
             <fieldset
               key={id}
-              className="grid min-w-0 gap-2 rounded border p-3"
+              className={styles.revisionLine}
               data-testid="sales-order-revision-line"
             >
-              <legend className="max-w-full break-words px-1 text-sm font-medium">
+              <legend className="sr-only">
                 {line.position && `${line.position}. `}
                 {line.articleName ?? line.description}
               </legend>
-              {edit?.remove ? (
-                <p>
-                  {L(
-                    "Der offene Rest wird beim Speichern entfernt.",
-                    "The remaining quantity will be removed when saved.",
+              <div className={styles.revisionLineGrid}>
+                <div className="min-w-0 break-words text-sm">
+                  {line.position && (
+                    <span className="me-2">{line.position}.</span>
                   )}
-                </p>
-              ) : (
-                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                  <label>
-                    {L("Offene Menge", "Open quantity")}
-                    <Input
-                      inputMode="decimal"
-                      maxLength={14}
-                      required
-                      value={quantity}
-                      aria-invalid={Boolean(belowPick) || undefined}
-                      onChange={(event) =>
-                        editLine(id, {
-                          quantity: event.currentTarget.value,
-                          pricing: undefined,
-                        })
-                      }
-                    />
-                  </label>
-                  <label>
-                    {L("Nettostückpreis", "Net unit price")}
-                    <Input
-                      inputMode="decimal"
-                      maxLength={21}
-                      required
-                      value={edit?.unitNet ?? line.unitNet ?? ""}
-                      disabled={priceLocked}
-                      onChange={(event) =>
-                        editLine(id, {
-                          unitNet: event.currentTarget.value,
-                          pricing: undefined,
-                        })
-                      }
-                    />
-                  </label>
+                  {line.articleName ?? line.description}
+                  {line.articleName &&
+                    line.description !== line.articleName && (
+                      <div className={styles.addressSummary}>
+                        {line.description}
+                      </div>
+                    )}
                 </div>
-              )}
-              {!edit?.remove &&
-                !priceLocked &&
-                source &&
-                record.orderCustomerId &&
-                currency.success && (
-                  <details>
-                    <summary>
-                      {L("Preisregel prüfen", "Review pricing rule")}
-                    </summary>
-                    <OrderDraftPriceControl
-                      base={base}
-                      header={pricingHeader}
-                      line={priceLine}
-                      disabled={pending}
-                      canOverride={sales.owner}
-                      apply={(pricing) =>
-                        editLine(id, {
-                          unitNet: pricing.quote.unitNet,
-                          pricing,
-                        })
-                      }
-                      L={L}
-                    />
-                  </details>
+                {edit?.remove ? (
+                  <p>
+                    {L(
+                      "Der offene Rest wird beim Speichern entfernt.",
+                      "The remaining quantity will be removed when saved.",
+                    )}
+                  </p>
+                ) : (
+                  <>
+                    <label>
+                      {L("Offene Menge", "Open quantity")}
+                      <Input
+                        inputMode="decimal"
+                        maxLength={14}
+                        required
+                        value={quantity}
+                        aria-invalid={Boolean(belowPick) || undefined}
+                        onChange={(event) =>
+                          editLine(id, {
+                            quantity: event.currentTarget.value,
+                            pricing: undefined,
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      {L("Nettostückpreis", "Net unit price")}
+                      <Input
+                        inputMode="decimal"
+                        maxLength={21}
+                        required
+                        value={edit?.unitNet ?? line.unitNet ?? ""}
+                        disabled={priceLocked}
+                        onChange={(event) =>
+                          editLine(id, {
+                            unitNet: event.currentTarget.value,
+                            pricing: undefined,
+                          })
+                        }
+                      />
+                    </label>
+                  </>
                 )}
-              {locked && (
-                <p className="text-sm">
-                  {L("Kommissioniert", "Confirmed pick")}:{" "}
-                  {displaySalesQuantity(locked.quantity, locale)}
-                </p>
-              )}
-              {priceLocked && (
-                <p className="text-sm">
-                  {L(
-                    "Gebuchte Menge bindet den Preis dieser Position.",
-                    "Posted quantities bind the price of this line.",
+              </div>
+              <div className={styles.revisionLineTools}>
+                {!edit?.remove &&
+                  !priceLocked &&
+                  source &&
+                  record.orderCustomerId &&
+                  currency.success && (
+                    <details>
+                      <summary>
+                        {L("Preisregel prüfen", "Review pricing rule")}
+                      </summary>
+                      <OrderDraftPriceControl
+                        base={base}
+                        header={pricingHeader}
+                        line={priceLine}
+                        disabled={pending}
+                        canOverride={sales.owner}
+                        apply={(pricing) =>
+                          editLine(id, {
+                            unitNet: pricing.quote.unitNet,
+                            pricing,
+                          })
+                        }
+                        L={L}
+                      />
+                    </details>
                   )}
-                </p>
-              )}
-              <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={Boolean(locked)}
-                  onClick={() => editLine(id, { remove: !edit?.remove })}
-                >
-                  {edit?.remove
-                    ? L("Position behalten", "Keep line")
-                    : L("Offenen Rest entfernen", "Remove remaining quantity")}
-                </Button>
+                {locked && (
+                  <p className="text-sm">
+                    {L("Kommissioniert", "Confirmed pick")}:{" "}
+                    {displaySalesQuantity(locked.quantity, locale)}
+                  </p>
+                )}
+                {priceLocked && (
+                  <p className="text-sm">
+                    {L(
+                      "Gebuchte Menge bindet den Preis dieser Position.",
+                      "Posted quantities bind the price of this line.",
+                    )}
+                  </p>
+                )}
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={Boolean(locked)}
+                    onClick={() => editLine(id, { remove: !edit?.remove })}
+                  >
+                    {edit?.remove
+                      ? L("Position behalten", "Keep line")
+                      : L(
+                          "Offenen Rest entfernen",
+                          "Remove remaining quantity",
+                        )}
+                  </Button>
+                </div>
               </div>
             </fieldset>
           );
@@ -658,137 +874,7 @@ export function OrderDirectRevision({
             }
           />
         ))}
-        <div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={eligible.length + added.length >= 100}
-            onClick={() =>
-              setAdded((current) => [
-                ...current,
-                { ...draftLineFields(), unit: "piece", taxRate: "" },
-              ])
-            }
-          >
-            {L("Position hinzufügen", "Add line")}
-          </Button>
-        </div>
       </fieldset>
-      <fieldset className="work-stack min-w-0" disabled={pending || !canWrite}>
-        <legend className="font-semibold">{L("Lieferung", "Delivery")}</legend>
-        <label>
-          {L("Lieferanschrift", "Delivery address")}
-          <select
-            className="input"
-            disabled={shippingLocked}
-            value={addressMode}
-            onChange={(event) =>
-              setAddressMode(event.currentTarget.value as AddressMode)
-            }
-          >
-            <option value="current">
-              {L("Bisherige Anschrift", "Current address")}
-            </option>
-            <option value="billing">
-              {L("Rechnungsanschrift übernehmen", "Use billing address")}
-            </option>
-            <option value="custom">
-              {L("Lieferanschrift bearbeiten", "Edit delivery address")}
-            </option>
-          </select>
-        </label>
-        {addressMode === "current" && activeAddress && (
-          <p className="text-sm break-words">
-            {activeAddress.street} {activeAddress.houseNumber},{" "}
-            {activeAddress.postalCode} {activeAddress.city},{" "}
-            {activeAddress.countryCode}
-          </p>
-        )}
-        {addressMode === "custom" && (
-          <OrderDraftAddress
-            address={address}
-            disabled={pending || shippingLocked}
-            purpose="shipping"
-            onChange={setAddress}
-            L={L}
-          />
-        )}
-        <ShippingMethodChoice
-          projectId={project.id}
-          method={record.deliveryDetails?.shippingMethod}
-          value={
-            shippingMethod ?? record.deliveryDetails?.shippingMethod?.id ?? ""
-          }
-          disabled={shippingLocked}
-          onChange={setShippingMethod}
-          L={L}
-        />
-        <label>
-          {L("Lieferbedingungen", "Delivery terms")}
-          <Input
-            maxLength={500}
-            value={deliveryTerms ?? record.deliveryDetails?.deliveryTerms ?? ""}
-            onChange={(event) => setDeliveryTerms(event.currentTarget.value)}
-          />
-        </label>
-      </fieldset>
-      <fieldset
-        className="grid min-w-0 gap-2 sm:grid-cols-2"
-        disabled={pending || !canWrite}
-      >
-        <legend className="font-semibold">{L("Zahlung", "Payment")}</legend>
-        <PaymentConditionChoice
-          projectId={project.id}
-          kind="method"
-          label={L("Zahlungsart", "Payment method")}
-          value={paymentMethod ?? record.paymentConditions?.method?.id ?? ""}
-          savedName={record.paymentConditions?.method?.name}
-          change={setPaymentMethod}
-          L={L}
-        />
-        <PaymentConditionChoice
-          projectId={project.id}
-          kind="term"
-          label={L("Zahlungsziel", "Payment term")}
-          value={paymentTerm ?? record.paymentConditions?.term?.id ?? ""}
-          savedName={record.paymentConditions?.term?.name}
-          change={setPaymentTerm}
-          L={L}
-        />
-      </fieldset>
-      <details>
-        <summary>{L("Änderungsgrund ergänzen", "Add a reason")}</summary>
-        <label>
-          {L("Änderungsgrund", "Change reason")}
-          <Input
-            value={reason}
-            maxLength={500}
-            disabled={pending}
-            onChange={(event) => setReason(event.currentTarget.value)}
-          />
-        </label>
-      </details>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          disabled={
-            !canWrite || pending || !hasChanges || stale || prices.pending
-          }
-        >
-          {saving
-            ? L("Änderungen werden gespeichert …", "Saving changes…")
-            : L("Änderungen speichern", "Save changes")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={onClose}
-        >
-          {L("Bearbeitung abbrechen", "Cancel editing")}
-        </Button>
-      </div>
       {transition.dialog}
     </form>
   );
@@ -843,7 +929,7 @@ function AddedPosition({
 
   return (
     <fieldset
-      className="work-stack min-w-0 rounded border p-3"
+      className={styles.revisionLine}
       data-testid="sales-order-revision-added-line"
     >
       <legend className="px-1 text-sm font-medium">
@@ -880,7 +966,7 @@ function AddedPosition({
           }
         />
       </label>
-      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+      <div className={styles.revisionNewValues}>
         <label>
           {L("Menge", "Quantity")}
           <Input
