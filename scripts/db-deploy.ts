@@ -175,6 +175,12 @@ try {
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${authTables.map(identifier).join(",")} TO orbit_auth`,
   );
+  await migrator.query(
+    'GRANT SELECT,DELETE ON "DeletedProjectObject" TO orbit_auth',
+  );
+  await migrator.query(
+    'GRANT UPDATE ("nextAttemptAt") ON "DeletedProjectObject" TO orbit_auth',
+  );
   const business = [
     "Entity",
     "EntityVersion",

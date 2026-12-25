@@ -149,6 +149,7 @@ export async function scopeFor(
   req: FastifyRequest,
   projectId: string,
   required: PermissionDef = PROJECT_READ,
+  options: { allowArchived?: boolean } = {},
 ): Promise<Scope> {
   const user = await userFor(auth, req);
   const membership = await projectMembership(projectId, user.id);
@@ -168,6 +169,12 @@ export async function scopeFor(
     (req as { orbitModule?: string }).orbitModule,
   );
   authorize(effective, required);
+  if (
+    membership.archivedAt &&
+    !options.allowArchived &&
+    !["GET", "HEAD", "OPTIONS"].includes(req.method)
+  )
+    throw new DomainError("PROJECT_ARCHIVED", 409);
   return effective;
 }
 export { fromNodeHeaders };

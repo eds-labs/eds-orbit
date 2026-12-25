@@ -377,6 +377,7 @@ const AUTH_ONLY_TABLES = [
   "oauthRefreshToken",
   "oauthResource",
   "SystemAuditEvent",
+  "DeletedProjectObject",
   "session",
   "user",
   "verification",

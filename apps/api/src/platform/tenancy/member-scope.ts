@@ -84,6 +84,7 @@ export async function projectMembership(projectId: string, userId: string) {
     : undefined;
   return {
     workspaceId: project.workspaceId,
+    archivedAt: project.archivedAt,
     role,
     ...(moduleRoles ? { moduleRoles } : {}),
   };
@@ -99,7 +100,7 @@ export async function actorScope(
   userId: string,
 ): Promise<Scope | null> {
   const membership = await projectMembership(projectId, userId);
-  if (!membership?.role || membership.workspaceId !== workspaceId) return null;
+  if (!membership?.role || membership.archivedAt || membership.workspaceId !== workspaceId) return null;
   return {
     workspaceId,
     projectId,

@@ -138,6 +138,11 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import { z } from "zod";
+import {
+  deleteProject,
+  projectLifecycle,
+  setProjectArchived,
+} from "./platform/governance/project-lifecycle.ts";
 import { authDb, scoped, jsonSafe } from "../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../packages/config/src/index.ts";
 import {
@@ -880,6 +885,22 @@ export async function buildServer(
           ? { setupPath: `/p/${project.id}/knowledge/import` }
           : {}),
       });
+  });
+  app.get("/api/projects/:projectId/lifecycle", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    return projectLifecycle(await scopeFor(auth, req, projectId, PROJECT_OWN));
+  });
+  app.post("/api/projects/:projectId/lifecycle", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN, { allowArchived: true });
+    const input = z.discriminatedUnion("action", [
+      z.object({ action: z.literal("archive") }).strict(),
+      z.object({ action: z.literal("restore") }).strict(),
+      z.object({ action: z.literal("delete"), confirmation: z.string().min(1).max(100) }).strict(),
+    ]).parse(req.body);
+    return input.action === "delete"
+      ? deleteProject(scope, input.confirmation)
+      : setProjectArchived(scope, input.action === "archive");
   });
   // Module activation per project (WP1.4): readable by every member,
   // switchable by owners while ORBIT_MODULES is on. Not yet enforced.

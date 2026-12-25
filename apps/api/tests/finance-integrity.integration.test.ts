@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   authDb,
   closeDatabase,
@@ -7,6 +7,14 @@ import {
   type DbTx,
 } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+
+import {
+  deleteProject,
+  projectLifecycle,
+  setProjectArchived,
+} from "../src/platform/governance/project-lifecycle.ts";
+
+import { purgeDeletedProjectObjects } from "../src/platform/files/deleted-project-objects.ts";
 
 const enabled = Boolean(
   process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL,
@@ -411,6 +419,124 @@ describe.skipIf(!enabled)("finance ledger integrity", () => {
         table,
         denied: true,
       });
+    }
+  });
+
+  it("preserves posted finance when an owner archives or tries to delete a project", async () => {
+    const target = await newProject();
+    expect(await projectLifecycle(target)).toEqual({
+      archivedAt: null,
+      deletionBlocker: null,
+    });
+    let entryId = "";
+    await run(async (tx) => {
+      const debit = await account(tx, target, "6000", "expense");
+      const credit = await account(tx, target, "1000", "asset", true);
+      const e = await entry(tx, target);
+      entryId = e.id;
+      await line(tx, target, e.id, debit.id, "debit", 1_000_000n);
+      await line(tx, target, e.id, credit.id, "credit", 1_000_000n);
+    }, target);
+
+    // The eligibility read above is stale; confirmation must check again.
+    await expect(
+      deleteProject(target, "Synthetic finance project"),
+    ).rejects.toThrow("PROJECT_HAS_POSTED_FINANCE");
+    expect(await setProjectArchived(target, true)).toEqual({
+      archivedAt: expect.any(Date),
+    });
+    expect(await projectLifecycle(target)).toEqual({
+      archivedAt: expect.any(Date),
+      deletionBlocker: "PROJECT_HAS_POSTED_FINANCE",
+    });
+    expect(
+      await authDb.project.findUnique({ where: { id: target.projectId } }),
+    ).toMatchObject({ paused: true });
+    expect(
+      await run(
+        (tx) => tx.financeJournalLine.count({ where: { entryId } }),
+        target,
+      ),
+    ).toBe(2);
+  });
+
+  it("cascades database-backed files, respects retention and retries external object cleanup", async () => {
+    const target = await newProject();
+    const id = randomUUID();
+    const key = `projects/${target.projectId}/support/${id}`;
+    const databaseFile = await run((tx) => storedFile(tx, target), target);
+    await run(
+      (tx) =>
+        tx.file.create({
+          data: {
+            id,
+            key,
+            workspaceId: target.workspaceId,
+            projectId: target.projectId,
+            moduleId: "support",
+            mime: "application/pdf",
+            size: 1,
+            sha256: "0".repeat(64),
+            encryption: "aes-256-gcm/v1",
+            createdBy: target.userId,
+            retainUntil: new Date(Date.now() + 60_000),
+          },
+        }),
+      target,
+    );
+    await expect(
+      deleteProject(target, "Synthetic finance project"),
+    ).rejects.toThrow("PROJECT_HAS_PROTECTED_FILES");
+    await run(
+      (tx) => tx.file.update({ where: { id }, data: { retainUntil: null } }),
+      target,
+    );
+    vi.stubEnv("FILES_S3_ENDPOINT", "https://files.example.invalid");
+    vi.stubEnv("FILES_S3_BUCKET", "synthetic-project-files");
+    vi.stubEnv("FILES_S3_ACCESS_KEY_ID", "synthetic-access-key");
+    vi.stubEnv("FILES_S3_SECRET_ACCESS_KEY", "synthetic-secret-key");
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    try {
+      expect(await deleteProject(target, "Synthetic finance project")).toEqual({
+        deleted: true,
+      });
+      expect(
+        await run(
+          (tx) => tx.file.findUnique({ where: { id: databaseFile } }),
+          target,
+        ),
+      ).toBeNull();
+      expect(await run((tx) => tx.fileBlob.count(), target)).toBe(0);
+      expect(
+        await authDb.deletedProjectObject.findMany({
+          where: { projectId: target.projectId },
+          select: { key: true },
+        }),
+      ).toEqual([{ key }]);
+      await purgeDeletedProjectObjects([target.workspaceId]);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(
+        await authDb.deletedProjectObject.findUnique({ where: { key } }),
+      ).not.toBeNull();
+      await authDb.deletedProjectObject.update({
+        where: { key },
+        data: { nextAttemptAt: new Date(0) },
+      });
+      await purgeDeletedProjectObjects([target.workspaceId]);
+      expect(fetch).toHaveBeenLastCalledWith(
+        `https://files.example.invalid/synthetic-project-files/${key}`,
+        expect.objectContaining({ method: "DELETE" }),
+      );
+      expect(
+        await authDb.deletedProjectObject.findUnique({ where: { key } }),
+      ).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
     }
   });
 

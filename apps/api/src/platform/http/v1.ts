@@ -93,6 +93,14 @@ export async function inV1<T>(
   requireApiScope(principal, scopeKey);
   const owner = registeredApiScopes().get(scopeKey)!.owner;
   return scoped(principal.workspaceId, principal.projectId, async (tx) => {
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+      (await tx.project.findFirst({
+        where: { id: principal.projectId, archivedAt: { not: null } },
+        select: { id: true },
+      }))
+    )
+      throw new DomainError("PROJECT_ARCHIVED", 409);
     await assertModuleEnabled(tx, principal.scope, owner);
     return work(tx, principal);
   });

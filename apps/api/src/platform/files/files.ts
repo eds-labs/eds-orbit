@@ -98,15 +98,10 @@ export function setObjectStoreForTests(
   else override = store;
 }
 
-/**
- * The configuration, or null while files are off or incomplete. The
- * database backend needs only the encryption key; S3 also needs its bucket.
- */
-export function filesConfig(): FilesConfig | null {
+/** The shared bucket for S3-backed files and Social video objects. */
+export function externalFileBucket() {
   const c = loadConfig();
-  if (c.ORBIT_FILES !== "true" || !c.FILES_ENCRYPTION_KEY) return null;
-  const bucket =
-    c.FILES_S3_ENDPOINT &&
+  return c.FILES_S3_ENDPOINT &&
     c.FILES_S3_BUCKET &&
     c.FILES_S3_ACCESS_KEY_ID &&
     c.FILES_S3_SECRET_ACCESS_KEY
@@ -118,6 +113,16 @@ export function filesConfig(): FilesConfig | null {
           secretAccessKey: c.FILES_S3_SECRET_ACCESS_KEY,
         }
       : null;
+}
+
+/**
+ * The configuration, or null while files are off or incomplete. The
+ * database backend needs only the encryption key; S3 also needs its bucket.
+ */
+export function filesConfig(): FilesConfig | null {
+  const c = loadConfig();
+  if (c.ORBIT_FILES !== "true" || !c.FILES_ENCRYPTION_KEY) return null;
+  const bucket = externalFileBucket();
   const defaultBucket = c.FILES_BACKEND === "s3" ? bucket : null;
   if (c.FILES_BACKEND === "s3" && !defaultBucket) return null;
   return {
