@@ -1075,7 +1075,7 @@ function OrbitSession({
     identity: me,
     locale,
     t,
-    canEdit,
+    canEdit: canEdit && !open.archivedAt,
     isOwner,
     revision,
     refresh: () => setRevision((n) => n + 1),
@@ -1334,14 +1334,14 @@ function OrbitSession({
               .filter((p) => p.workspaceId === w.id)
               .map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {p.name}{p.archivedAt ? (locale === "de" ? " (Archiviert)" : " (Archived)") : ""}
                 </option>
               ))}
           </optgroup>
         ))
       : me.projects.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.name}
+            {p.name}{p.archivedAt ? (locale === "de" ? " (Archiviert)" : " (Archived)") : ""}
           </option>
         ));
   const label = (r: Route) => r.nav?.label[locale] ?? r.key;
@@ -1648,7 +1648,9 @@ function OrbitSession({
                   </Button>
                 </div>
               )}
-              {!canEdit && route && <Alert>{t("viewer")}</Alert>}
+              {project.archivedAt ? (
+                <Alert>{locale === "de" ? "Dieses Projekt ist archiviert." : "This project is archived."}</Alert>
+              ) : !canEdit && route ? <Alert>{t("viewer")}</Alert> : null}
               {!route?.component ? (
                 // An old settings address has no page: the redirect decides it.
                 <NotFound t={t} homeHref={homeHref} />

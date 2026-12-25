@@ -151,6 +151,7 @@ model Project {
   personalLeftAt   DateTime?           @db.Timestamptz(3)
   personalUser     User?               @relation("PersonalSpaces", fields: [personalUserId], references: [id], onDelete: Cascade)
   paused           Boolean             @default(false)
+  archivedAt       DateTime?           @db.Timestamptz(3)
   generation       Int                 @default(1)
   /// Latest project resume or timezone change, whichever came last.
   scheduleResumedAt DateTime?          @db.Timestamptz(3)
@@ -472,6 +473,17 @@ model FileBlob {
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([workspaceId, projectId])
+}
+
+/// Object cleanup that remains after the owning project is deleted.
+model DeletedProjectObject {
+  key           String   @id
+  workspaceId   String   @db.Uuid
+  projectId     String   @db.Uuid
+  storageTarget String
+  nextAttemptAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([nextAttemptAt])
 }
 
 /// An in-app notice for one member (WP4.7); private to that member by RLS.

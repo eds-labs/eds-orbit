@@ -267,10 +267,10 @@ export function Operations() {
           <RefreshCw data-icon="inline-start" />
           {locale === "de" ? "Aktualisieren" : "Refresh"}
         </Button>
-        {isOwner && (
+        {isOwner && !project.archivedAt && (
           <Button
             variant="outline"
-            disabled={mutation.pending}
+            disabled={mutation.pending || !d}
             onClick={() =>
               mutation.run(() =>
                 action(project.id, "pause", { paused: !d?.project.paused }),

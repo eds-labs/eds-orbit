@@ -123,6 +123,20 @@ describe.skipIf(!enabled)("Work-due marker across one pump pass", () => {
     expect(await claimProject(auth, scope.projectId, lease())).toBeNull();
     expect(await marker()).toBe(next.valueOf());
   });
+  it("does not claim a project archived after the pump selected it", async () => {
+    await auth.project.update({
+      where: { id: scope.projectId },
+      data: { archivedAt: new Date(), paused: true },
+    });
+    try {
+      expect(await claimProject(auth, scope.projectId, lease())).toBeNull();
+    } finally {
+      await auth.project.update({
+        where: { id: scope.projectId },
+        data: { archivedAt: null, paused: false },
+      });
+    }
+  });
   it("retries a failed pass after the failure delay, not after the lease", async () => {
     const claimed = await claimProject(auth, scope.projectId, lease());
     const retryAt = new Date(Date.now() + 5_000);

@@ -1,7 +1,7 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { authorize, PROJECT_OWN } from "../tenancy/permissions.ts";
-import { list, data, audit } from "../shared.ts";
+import { list, data, audit, DomainError } from "../shared.ts";
 import { registeredHooks } from "../modules/contributions.ts";
 import { stopChatRunForPause } from "../../modules/chat.ts";
 
@@ -21,6 +21,14 @@ export async function pauseProject(
   options: { notify?: boolean } = {},
 ) {
   authorize(scope, PROJECT_OWN, "OWNER_REQUIRED");
+  if (
+    !paused &&
+    (await tx.project.findFirst({
+      where: { id: scope.projectId, archivedAt: { not: null } },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("PROJECT_ARCHIVED", 409);
   const result = await tx.project.update({
     where: { id: scope.projectId },
     data: { paused, generation: { increment: 1 } },

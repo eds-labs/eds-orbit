@@ -115,6 +115,28 @@ async function newProject(page: Page, name: string) {
   ).toBeVisible();
   return project.id as string;
 }
+test("project owners can archive, restore and confirm permanent deletion", async ({ page }) => {
+  await login(page);
+  const name = `Lifecycle ${randomUUID()}`;
+  const project = await checkedPost(page.request, "/api/projects", { name });
+  await page.goto(`/manage/p/${project.id}/profile`);
+  await page.getByRole("button", { name: "Archive project" }).click();
+  await page.getByRole("dialog", { name: "Archive project" }).getByRole("button", { name: "Archive project" }).click();
+  await expect(page.getByText("Archived", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Restore project" }).click();
+  await page.getByRole("dialog", { name: "Restore project" }).getByRole("button", { name: "Restore project" }).click();
+  await expect(page.getByRole("button", { name: "Archive project" })).toBeVisible();
+  await page.getByRole("button", { name: "Permanently delete project" }).click();
+  const dialog = page.getByRole("dialog", { name: "Permanently delete project" });
+  const confirm = dialog.getByRole("button", { name: "Permanently delete project" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("textbox", { name }).fill(name);
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page).toHaveURL(new RegExp(`/o/${project.workspaceId}$`));
+  await expect(page.getByRole("link", { name: new RegExp(name) })).toHaveCount(0);
+});
+
 // Pages by their old name; the shell serves them under /p/:projectId (WP1.7).
 const VIEW = {
   knowledge: "knowledge",
