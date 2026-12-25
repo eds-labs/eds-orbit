@@ -162,6 +162,55 @@ async function shippingPickPlan(
     : { reasons: [...new Set([...reasons, combined.reason])] };
 }
 
+/** Recheck the warehouse shipping header for a selected or overridden method. */
+export async function shippingPrerequisites(
+  tx: DbTx,
+  scope: Scope,
+  order: Order,
+  methodId: string | null | undefined,
+) {
+  const reasons: Reason[] = [];
+  const address = order.documentAddresses?.shipping;
+  if (
+    !order.destination ||
+    !address ||
+    ![address.name, address.street, address.postalCode, address.city].every(
+      (field) => field.trim(),
+    )
+  )
+    reasons.push("SHIPPING_ADDRESS_REQUIRED");
+  else if (address.countryCode !== order.destination.country)
+    reasons.push("SHIPPING_ADDRESS_MISMATCH");
+
+  const method = methodId
+    ? await readSalesShipmentMethodReadiness(tx, scope, methodId)
+    : null;
+  if (!methodId) reasons.push("SHIPPING_METHOD_REQUIRED");
+  else if (!method) reasons.push("SHIPPING_METHOD_UNAVAILABLE");
+  else if (order.destination) {
+    try {
+      await assertDeliveryShippingMethodTax(
+        tx,
+        scope,
+        order,
+        methodId,
+        order.destination,
+      );
+    } catch (error) {
+      if (!recoverableCheck(error)) throw error;
+      reasons.push("SHIPPING_TAX_REVIEW_REQUIRED");
+    }
+  }
+
+  try {
+    await assertOrderAdvanceDelivery(tx, scope, order, order.destination, true);
+  } catch (error) {
+    reasons.push(paymentReason(error));
+  }
+
+  return { method, reasons };
+}
+
 async function evaluateOpenOrder(
   tx: DbTx,
   scope: Scope,
@@ -236,44 +285,10 @@ async function evaluateOpenOrder(
   )
     reasons.push("PARTIAL_DELIVERY_DISABLED");
 
-  const address = order.documentAddresses?.shipping;
-  if (
-    !order.destination ||
-    !address ||
-    ![address.name, address.street, address.postalCode, address.city].every(
-      (field) => field.trim(),
-    )
-  )
-    reasons.push("SHIPPING_ADDRESS_REQUIRED");
-  else if (address.countryCode !== order.destination.country)
-    reasons.push("SHIPPING_ADDRESS_MISMATCH");
-
-  const methodId = order.deliveryDetails?.shippingMethod?.id;
-  const method = methodId
-    ? await readSalesShipmentMethodReadiness(tx, scope, methodId)
-    : null;
-  if (!methodId) reasons.push("SHIPPING_METHOD_REQUIRED");
-  else if (!method) reasons.push("SHIPPING_METHOD_UNAVAILABLE");
-  else if (order.destination) {
-    try {
-      await assertDeliveryShippingMethodTax(
-        tx,
-        scope,
-        order,
-        methodId,
-        order.destination,
-      );
-    } catch (error) {
-      if (!recoverableCheck(error)) throw error;
-      reasons.push("SHIPPING_TAX_REVIEW_REQUIRED");
-    }
-  }
-
-  try {
-    await assertOrderAdvanceDelivery(tx, scope, order, order.destination, true);
-  } catch (error) {
-    reasons.push(paymentReason(error));
-  }
+  const { method, reasons: prerequisites } = await shippingPrerequisites(
+    tx, scope, order, order.deliveryDetails?.shippingMethod?.id,
+  );
+  reasons.push(...prerequisites);
 
   if (reasons.length)
     return { view: { ...shipment, state: "blocked", reasons } };
@@ -379,6 +394,15 @@ async function evaluate(
       },
     };
   }
+}
+
+/** Reuse the readiness policy with an already authorized, scoped order. */
+export async function shippingReadinessForOrder(
+  tx: DbTx,
+  scope: Scope,
+  order: Order,
+) {
+  return (await evaluate(tx, scope, order, order)).view;
 }
 
 export async function readShippingReadiness(

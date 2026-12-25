@@ -67,6 +67,17 @@ pick and its outstanding confirmed quantities. A booked or canceled pick
 can leave open order quantities eligible again. This slice provides the
 handoff contract and Sales controls. It requires no schema migration.
 
+## ERP AP08-WF.03 dispatch workspace (local)
+
+ERP → Shipping offers a Studio workspace for warehouse dispatch. The
+project-scoped worklist combines reservation-backed readiness with confirmed
+picking, delivery documents and outbound parcel evidence. The native
+assistant serves single-order bookings, and batch selection performs a
+read-only eligibility check. Delivery notes use browser print, invoice drafts
+remain available to Finance, and parcel actions use the existing Logistics
+workflow. The workspace flag defaults to off and is independent of receipt
+allocation. See the [API, scope and pilot notes](erp/requirements/ap08-wf03-dispatch-workspace.md).
+
 ## ERP single-order delivery confirmation (local)
 
 Sales prepares a warehouse delivery in one dialog (SAL-003, SAL-005, SAL-006).

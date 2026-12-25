@@ -153,17 +153,19 @@ function dispatchError(error: unknown, L: Localize): never {
 export function PrepareManagedShipment({
   base,
   deliveries,
+  initialDeliveryId,
   onChanged,
   L,
 }: {
   base: string;
   deliveries: Delivery[];
+  initialDeliveryId?: string;
   onChanged: () => void;
   L: Localize;
 }) {
   const [open, setOpen] = useState(false);
   const [methodId, setMethodId] = useState("");
-  const selection = useParcelLines(base, open);
+  const selection = useParcelLines(base, open, initialDeliveryId);
   const [preview, setPreview] = useState<{
     fingerprint: string;
     result: ShippingTariffPreview;

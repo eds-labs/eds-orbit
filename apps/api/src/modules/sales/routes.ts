@@ -299,8 +299,11 @@ import {
 } from "../../../../../packages/schemas/src/sales-delivery-list.ts";
 import {
   bookDelivery,
+  bookDispatchDelivery,
   previewDelivery,
+  previewDispatchDelivery,
   readDeliveryAssistant,
+  readDispatchDeliveryAssistant,
 } from "./delivery-assistant.ts";
 import {
   salesDeliveryAssistantView,
@@ -308,7 +311,22 @@ import {
   salesDeliveryBookingView,
   salesDeliveryPreviewInput,
   salesDeliveryPreviewView,
+  salesDispatchDeliveryAssistantView,
+  salesDispatchDeliveryBookingInput,
+  salesDispatchDeliveryPreviewInput,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
+import {
+  salesDispatchDetail,
+  salesDispatchEligibility,
+  salesDispatchEligibilityInput,
+  salesDispatchPage,
+  salesDispatchQuery,
+} from "../../../../../packages/schemas/src/sales-dispatch-workspace.ts";
+import {
+  checkDispatchEligibility,
+  listDispatchWorkspace,
+  readDispatchWorkspaceOrder,
+} from "./dispatch-workspace.ts";
 import {
   salesDeliveryBatchBookInput,
   salesDeliveryBatchCreateInput,
@@ -1479,6 +1497,111 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
 
+  const dispatchWorkspace = b + "/sales/dispatch-workspace";
+  const dispatchRead = { openApiResponse: "declared", orbitReadOnlyModuleCheck: true } as const;
+  app.get(
+    dispatchWorkspace,
+    {
+      config: dispatchRead,
+      schema: {
+        querystring: salesContract(salesDispatchQuery, "input"),
+        response: { 200: salesContract(salesDispatchPage, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s) => listDispatchWorkspace(tx, s, req.query),
+        { readOnly: true },
+      );
+    },
+  );
+  app.get(
+    dispatchWorkspace + "/:id",
+    {
+      config: dispatchRead,
+      schema: {
+        params: readinessParams,
+        response: { 200: salesContract(salesDispatchDetail, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s, p) => readDispatchWorkspaceOrder(tx, s, z.uuid().toLowerCase().parse(id(p))),
+        { readOnly: true },
+      );
+    },
+  );
+  app.post(
+    dispatchWorkspace + "/eligibility",
+    {
+      config: dispatchRead,
+      schema: {
+        body: salesContract(salesDispatchEligibilityInput, "input"),
+        response: { 200: salesContract(salesDispatchEligibility, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_READ,
+        (tx, s) => checkDispatchEligibility(tx, s, req.body),
+        { readOnly: true },
+      );
+    },
+  );
+
+  const dispatchAssistant = b + "/sales/orders/:id/dispatch-delivery-assistant";
+  app.get(
+    dispatchAssistant,
+    {
+      config: dispatchRead,
+      schema: {
+        params: readinessParams,
+        response: { 200: salesContract(salesDispatchDeliveryAssistantView, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(
+        auth, req, FINANCE_WRITE,
+        (tx, s, p) => readDispatchDeliveryAssistant(tx, s, z.uuid().toLowerCase().parse(id(p))),
+        { readOnly: true },
+      );
+    },
+  );
+  for (const [action, input, output, handle] of [
+    ["preview", salesDispatchDeliveryPreviewInput, salesDeliveryPreviewView, previewDispatchDelivery],
+    ["book", salesDispatchDeliveryBookingInput, salesDeliveryBookingView, bookDispatchDelivery],
+  ] as const) {
+    app.post(
+      dispatchAssistant + "/" + action,
+      {
+        config: action === "preview" ? dispatchRead : declaredReadiness,
+        schema: {
+          params: readinessParams,
+          body: salesContract(input, "input"),
+          response: { 200: salesContract(output, "output") },
+        },
+        validatorCompiler: () => (value) => ({ value }),
+      },
+      (req, reply) => {
+        reply.header("Cache-Control", "private, no-store");
+        return inFinance<unknown>(
+          auth, req, FINANCE_WRITE,
+          (tx, s, p) => handle(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body),
+          action === "preview" ? { readOnly: true } : undefined,
+        );
+      },
+    );
+  }
   const pickList = b + "/sales/orders/:id/pick-list";
   app.get(
     pickList + "/active",

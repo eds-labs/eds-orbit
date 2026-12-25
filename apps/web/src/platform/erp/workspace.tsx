@@ -132,7 +132,7 @@ export function ErpSection({
   children: ReactNode;
 }) {
   const { project, identity, locale } = useWorkspace();
-  const { table, modules, hrefOf, projectCenterHref } = useShell();
+  const { table, modules, hrefOf, projectCenterHref, features } = useShell();
   const pathname = usePathname();
   const params = useSearchParams();
   const location = pathname + (params.size ? `?${params}` : "");
@@ -166,10 +166,11 @@ export function ErpSection({
         hrefOf,
         projectCenterHref,
         locale,
+        features,
         moduleShown: (id) =>
           modules.some((module) => module.id === id && module.enabled),
       }),
-    [table, hrefOf, projectCenterHref, locale, modules],
+    [table, hrefOf, projectCenterHref, locale, modules, features],
   );
   return (
     <ErpFavoritesProvider
