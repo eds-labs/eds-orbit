@@ -3,11 +3,17 @@
 // list with a status filter and cost, and the detail with origin, the
 // people it acts for, the step log, linked approvals, the result and
 // readable error texts. Retry and cancel for owners and editors.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { post, useResource, usd, when } from "@/lib/api";
+import { api, ApiError, post, useResource, usd, when } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
-import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Empty,
+  Loading,
+  Modal,
+} from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -21,7 +27,12 @@ import {
   WORK_ORDER_STATUSES,
   workStatusText,
 } from "./text";
-import type { WorkOrderPage, WorkOrderView } from "./types";
+import type {
+  AgentView,
+  ModelDiagnostic,
+  WorkOrderPage,
+  WorkOrderView,
+} from "./types";
 
 /** "$0.12 of $0.50", or the unclear note. */
 export function costText(
@@ -175,19 +186,68 @@ export function ExecutionDetail({
   workOrderId: string;
 }) {
   const { project, locale, canEdit } = useWorkspace();
-  const resource = useResource<WorkOrderView>(
-    agentPaths.workOrder(project.id, workOrderId),
-  );
-  if (resource.loading && !resource.data) return <Loading />;
-  if (resource.error || !resource.data)
-    return <AgentError code={errorCode(resource.error)} locale={locale} />;
+  const path = agentPaths.workOrder(project.id, workOrderId);
+  const [snapshot, setSnapshot] = useState<{
+    path: string;
+    item: WorkOrderView;
+  }>();
+  const [failure, setFailure] = useState<{ path: string; code: string }>();
+  const [revision, setRevision] = useState(0);
+  const item = snapshot?.path === path ? snapshot.item : undefined;
+  const code = failure?.path === path ? failure.code : undefined;
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 2000;
+    async function read() {
+      try {
+        const value = await api<WorkOrderView>(path, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        setSnapshot({ path, item: value });
+        setFailure(undefined);
+        delay = 2000;
+        const stopping =
+          value.status === "canceled" && value.startedAt && !value.finishedAt;
+        if (!OPEN_WORK.has(value.status) && !stopping) return;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setFailure({ path, code: errorCode(error) });
+        if (
+          error instanceof ApiError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          setSnapshot(undefined);
+          return;
+        }
+        delay = Math.min(delay * 2, 15_000);
+      }
+      timer = setTimeout(poll, delay);
+    }
+    function poll() {
+      if (document.visibilityState === "hidden")
+        timer = setTimeout(poll, delay);
+      else void read();
+    }
+    void read();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [path, revision]);
+  if (!item)
+    return code ? <AgentError code={code} locale={locale} /> : <Loading />;
   return (
-    <ExecutionView
-      item={resource.data}
-      agentId={agentId}
-      canRun={canEdit}
-      onChanged={resource.refresh}
-    />
+    <>
+      {code && <AgentError code={code} locale={locale} />}
+      <ExecutionView
+        item={item}
+        agentId={agentId}
+        canRun={canEdit}
+        onChanged={() => setRevision((n) => n + 1)}
+      />
+    </>
   );
 }
 
@@ -205,12 +265,23 @@ export function ExecutionView({
 }) {
   const { project, locale, identity } = useWorkspace();
   const shell = useShell();
-  const router = useRouter();
   const de = locale === "de";
   const base = shell.hrefOf("agents");
   const cancel = useAgentAction();
-  const retry = useAgentAction();
+  const [confirmRetry, setConfirmRetry] = useState(false);
   const open = OPEN_WORK.has(item.status);
+  const eligible =
+    item.retryable ??
+    (["failed", "blocked", "canceled"].includes(item.status) &&
+      !item.costUnknown);
+  const spend = item.progress?.spend;
+  const currentCost = spend
+    ? {
+        ...item,
+        spentMicros: Math.max(item.spentMicros, spend.settledMicros),
+        costUnknown: item.costUnknown || spend.unknownMicros > 0,
+      }
+    : item;
   const steps = item.steps ?? [];
   const requests = item.result?.actionRequestIds ?? [];
   const me = identity.user.id;
@@ -232,9 +303,10 @@ export function ExecutionView({
               {de ? "Ausführung" : "Execution"}{" "}
               {when(item.createdAt, locale, project.timezone)}
             </h2>
-            <p>
+            <p role="status">
               <WorkStatusBadge status={item.status} locale={locale} /> ·{" "}
               {originText(item.origin, locale)}
+              {item.mode === "test" && (de ? " · Testlauf" : " · Test run")}
               {item.agentVersion !== null &&
                 ` · ${de ? "Version" : "version"} ${item.agentVersion}`}
             </p>
@@ -258,22 +330,8 @@ export function ExecutionView({
                   {de ? "Abbrechen" : "Cancel"}
                 </Button>
               )}
-              {!open && (
-                <Button
-                  disabled={retry.pending}
-                  onClick={async () => {
-                    const next = await retry.run(() =>
-                      post<WorkOrderView>(
-                        `${agentPaths.workOrder(project.id, item.id)}/retry`,
-                        {
-                          requestId: requestId(),
-                        },
-                      ),
-                    );
-                    if (next)
-                      router.push(executionHref(base, agentId, next.id));
-                  }}
-                >
+              {!open && eligible && (
+                <Button onClick={() => setConfirmRetry(true)}>
                   {de ? "Erneut ausführen" : "Retry"}
                 </Button>
               )}
@@ -281,7 +339,7 @@ export function ExecutionView({
           )}
         </div>
         <div className="agents-section-body">
-          <AgentError code={cancel.code ?? retry.code} locale={locale} />
+          <AgentError code={cancel.code} locale={locale} />
           {item.errorCode && (
             <Alert kind={item.status === "canceled" ? "info" : "error"}>
               <p>{agentErrorText(item.errorCode, locale)}</p>
@@ -303,7 +361,19 @@ export function ExecutionView({
             </div>
             <div>
               <dt>{de ? "Kosten" : "Cost"}</dt>
-              <dd>{costText(item, locale)}</dd>
+              <dd>
+                {costText(currentCost, locale)}
+                {spend && spend.reservedMicros > 0 && (
+                  <small>
+                    {de ? "Reserviert" : "Reserved"} {usd(spend.reservedMicros)}
+                  </small>
+                )}
+                {spend && spend.unknownMicros > 0 && (
+                  <small>
+                    {de ? "Ungeklärt" : "Unknown"} {usd(spend.unknownMicros)}
+                  </small>
+                )}
+              </dd>
             </div>
             <div>
               <dt>{de ? "Gestartet / beendet" : "Started / finished"}</dt>
@@ -362,6 +432,17 @@ export function ExecutionView({
               {de ? "Kein Ergebnis." : "No result."}
             </p>
           )}
+          {item.mode === "test" &&
+            item.result?.testPreviews?.map((preview, index) => (
+              <details key={index}>
+                <summary>
+                  {de ? "Testvorschau" : "Test preview"} · {preview.title}
+                  {preview.locale && ` (${preview.locale})`}
+                </summary>
+                {preview.excerpt && <p>{preview.excerpt}</p>}
+                {preview.text && <p className="agents-prose">{preview.text}</p>}
+              </details>
+            ))}
           <h3 className="agents-subhead">{de ? "Freigaben" : "Approvals"}</h3>
           {requests.length ? (
             <ul className="agents-list">
@@ -402,13 +483,14 @@ export function ExecutionView({
                   <th scope="col">Tool</th>
                   <th scope="col">{de ? "Risiko" : "Risk"}</th>
                   <th scope="col">{de ? "Ergebnis" : "Outcome"}</th>
+                  <th scope="col">{de ? "Antwortgröße" : "Response size"}</th>
                   <th scope="col">Code</th>
                 </tr>
               </thead>
               <tbody>
                 {steps.map((step) => (
                   <tr key={step.index}>
-                    <td>{step.index + 1}</td>
+                    <td>{step.index}</td>
                     <td>
                       <code>{step.tool}</code>
                     </td>
@@ -421,6 +503,18 @@ export function ExecutionView({
                         : de
                           ? "Fehlgeschlagen"
                           : "Failed"}
+                    </td>
+                    <td>
+                      {step.outputBytes == null
+                        ? "—"
+                        : `${step.outputBytes.toLocaleString(locale)} B`}
+                      {step.rawOutputBytes != null &&
+                        step.rawOutputBytes !== step.outputBytes && (
+                          <small>
+                            {de ? "Ursprünglich" : "Original"}{" "}
+                            {step.rawOutputBytes.toLocaleString(locale)} B
+                          </small>
+                        )}
                     </td>
                     <td>
                       {step.code ? (
@@ -442,6 +536,228 @@ export function ExecutionView({
           </p>
         )}
       </section>
+      <ModelCalls calls={item.progress?.calls ?? []} locale={locale} />
+      {confirmRetry && (
+        <ConfirmRetry
+          item={item}
+          agentId={agentId}
+          onClose={() => setConfirmRetry(false)}
+        />
+      )}
     </div>
+  );
+}
+
+function ModelCalls({
+  calls,
+  locale,
+}: {
+  calls: ModelDiagnostic[];
+  locale: Locale;
+}) {
+  const de = locale === "de";
+  const number = (n: number | null) =>
+    n == null ? "—" : n.toLocaleString(locale);
+  const phases = de
+    ? {
+        preflight: "Gestartet",
+        succeeded: "Erfolgreich",
+        blocked: "Blockiert",
+        failed: "Fehlgeschlagen",
+        unknown: "Ungeklärt",
+      }
+    : {
+        preflight: "Started",
+        succeeded: "Succeeded",
+        blocked: "Blocked",
+        failed: "Failed",
+        unknown: "Unknown",
+      };
+  return (
+    <section className="panel" aria-labelledby="execution-model-title">
+      <div className="panel-head">
+        <h2 id="execution-model-title">
+          {de ? "Modellaufrufe und Kontext" : "Model calls and context"}
+        </h2>
+      </div>
+      {!calls.length ? (
+        <p className="agents-note agents-inset">
+          {de
+            ? "Keine Kontextmessungen vorhanden."
+            : "No context measurements available."}
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">{de ? "Modell / Status" : "Model / status"}</th>
+                <th scope="col">
+                  {de ? "Eingabetokens / Limit" : "Input tokens / limit"}
+                </th>
+                <th scope="col">
+                  {de ? "Ausgabetokens / Limit" : "Output tokens / limit"}
+                </th>
+                <th scope="col">
+                  {de ? "Werkzeugantworten" : "Tool responses"}
+                </th>
+                <th scope="col">{de ? "Komprimierung" : "Compaction"}</th>
+                <th scope="col">{de ? "Kosten" : "Cost"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {calls.map((call) => (
+                <tr key={call.attempt}>
+                  <td>{call.attempt}</td>
+                  <td>
+                    {call.model ?? "—"}{" "}
+                    <small>
+                      {phases[call.phase]}
+                      {call.durationMs != null &&
+                        ` · ${number(call.durationMs)} ms`}
+                    </small>
+                    {call.routeVersion != null && (
+                      <small>
+                        {call.provider} · {de ? "Route" : "Route"}{" "}
+                        {number(call.routeVersion)}
+                      </small>
+                    )}
+                    {call.errorCode && (
+                      <small title={agentErrorText(call.errorCode, locale)}>
+                        {call.errorCode}
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    {number(call.inputTokens ?? call.estimatedInputTokens)} /{" "}
+                    {number(call.inputLimitTokens)}
+                    <small>
+                      {number(call.inputBytes)} B ·{" "}
+                      {call.inputTokens == null
+                        ? de
+                          ? "geschätzt"
+                          : "estimated"
+                        : de
+                          ? "gemessen"
+                          : "measured"}
+                    </small>
+                    {call.cachedTokens != null && call.cachedTokens > 0 && (
+                      <small>Cache {number(call.cachedTokens)}</small>
+                    )}
+                    {call.contextWindowTokens != null && (
+                      <small>
+                        {de ? "Modellfenster" : "Model window"}{" "}
+                        {number(call.contextWindowTokens)}
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    {number(call.outputTokens)} / {number(call.maxOutputTokens)}
+                    {call.reasoningTokens != null && (
+                      <small>Reasoning {number(call.reasoningTokens)}</small>
+                    )}
+                  </td>
+                  <td>
+                    {number(call.toolOutputBytes)} B
+                    {call.rawToolOutputBytes !== call.toolOutputBytes && (
+                      <small>
+                        {de ? "Ursprünglich" : "Original"}{" "}
+                        {number(call.rawToolOutputBytes)} B
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    {number(call.compactedGroups)}
+                    {call.bytesBeforeCompaction > call.inputBytes && (
+                      <small>
+                        −{number(call.bytesBeforeCompaction - call.inputBytes)}{" "}
+                        B
+                      </small>
+                    )}
+                  </td>
+                  <td>
+                    {call.costMicros == null ? "—" : usd(call.costMicros)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ConfirmRetry({
+  item,
+  agentId,
+  onClose,
+}: {
+  item: WorkOrderView;
+  agentId: string;
+  onClose(): void;
+}) {
+  const { project, locale } = useWorkspace();
+  const router = useRouter();
+  const shell = useShell();
+  const agent = useResource<AgentView>(agentPaths.agent(project.id, agentId));
+  const [id] = useState(requestId);
+  const retry = useAgentAction();
+  const de = locale === "de";
+  const test = item.retryMode === "test" || item.mode === "test";
+  const version = agent.data?.activation?.version;
+  return (
+    <Modal
+      title={de ? "Ausführung erneut starten" : "Retry execution"}
+      onClose={onClose}
+      description={
+        test
+          ? de
+            ? "Die Ausführung wird als Test wiederholt."
+            : "This execution will be retried in test mode."
+          : undefined
+      }
+    >
+      {agent.loading && <Loading />}
+      {agent.error && (
+        <AgentError code={errorCode(agent.error)} locale={locale} />
+      )}
+      {version && (
+        <p>
+          {de ? "Aktive Version" : "Active version"} {version} ·{" "}
+          {usd(agent.data?.active?.budget.runCeilingMicros)}
+        </p>
+      )}
+      <AgentError code={retry.code} locale={locale} />
+      <div className="agents-actions">
+        <Button
+          disabled={
+            retry.pending || !version || agent.data?.status !== "active"
+          }
+          onClick={async () => {
+            const next = await retry.run(() =>
+              post<WorkOrderView>(
+                `${agentPaths.workOrder(project.id, item.id)}/retry`,
+                {
+                  requestId: id,
+                  expectedActivationVersion: version,
+                  ...(test ? { mode: "test" } : {}),
+                },
+              ),
+            );
+            if (next)
+              router.push(
+                executionHref(shell.hrefOf("agents"), agentId, next.id),
+              );
+          }}
+        >
+          {de ? "Erneut ausführen" : "Retry"}
+        </Button>
+        <Button variant="outline" onClick={onClose}>
+          {de ? "Abbrechen" : "Cancel"}
+        </Button>
+      </div>
+    </Modal>
   );
 }

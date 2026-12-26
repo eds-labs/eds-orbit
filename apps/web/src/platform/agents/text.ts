@@ -30,8 +30,8 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
     de: "Der Agent ist nicht aktiv. Aktiviere ihn oder setze ihn zuerst fort.",
   },
   AGENT_VERSION_CHANGED: {
-    en: "The agent changed since you opened it. Reload and review the current draft before activating.",
-    de: "Der Agent wurde geändert, seit du ihn geöffnet hast. Lade neu und prüfe den aktuellen Entwurf vor der Aktivierung.",
+    en: "The agent changed since you opened it. Reload and review the current version.",
+    de: "Der Agent wurde geändert, seit du ihn geöffnet hast. Lade neu und prüfe die aktuelle Version.",
   },
   AGENT_CONFIG_INVALID: {
     en: "The configuration is incomplete or invalid. Check names, modules, tools, triggers, limits and budget.",
@@ -80,6 +80,26 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
   AGENT_RUN_CEILING: {
     en: "The execution reached its cost ceiling and stopped.",
     de: "Die Ausführung hat ihre Kostenobergrenze erreicht und wurde gestoppt.",
+  },
+  AGENT_CONTEXT_LIMIT: {
+    en: "The next model call exceeds the context budget. Check the call's context and tool response sizes.",
+    de: "Der nächste Modellaufruf überschreitet das Kontextbudget. Prüfe Kontext und Werkzeugantworten beim Aufruf.",
+  },
+  AGENT_TOOL_RESULT_TOO_LARGE: {
+    en: "The tool response exceeds the size limit. Narrow the request or load a smaller page.",
+    de: "Die Werkzeugantwort überschreitet das Größenlimit. Grenze die Abfrage ein oder lade eine kleinere Seite.",
+  },
+  AGENT_TEST_ACTION_SIMULATED: {
+    en: "The action was simulated in test mode.",
+    de: "Die Aktion wurde im Testmodus simuliert.",
+  },
+  AGENT_TEST_TOOL_UNAVAILABLE: {
+    en: "This tool is unavailable in test mode.",
+    de: "Dieses Werkzeug steht im Testmodus nicht zur Verfügung.",
+  },
+  AGENT_WORK_ORDER_NOT_RETRYABLE: {
+    en: "This execution cannot be retried in its current state.",
+    de: "Diese Ausführung kann im aktuellen Zustand nicht wiederholt werden.",
   },
   AGENT_CONCURRENCY_LIMIT: {
     en: "Too many executions are running at once. It waits for a free slot.",

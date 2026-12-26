@@ -8,7 +8,8 @@ jobs:
   isolated-acceptance:
     name: Orbit acceptance (${{ matrix.check }})
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The serial full browser matrix can hit the 60-minute job limit after the build and smoke suites.
+    timeout-minutes: ${{ matrix.shard && 60 || 75 }}
     strategy:
       fail-fast: false
       matrix:

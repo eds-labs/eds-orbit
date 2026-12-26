@@ -28,16 +28,15 @@ const REPRESENTATIVES_TABLES = ["RepresentativeAssignmentRevision", "Representat
 const ADVANCE_TABLES = ["SalesAdvanceRequest", "FinanceAdvanceReceipt", "FinanceAdvanceAction", "FinanceAdvanceApplication"];
 const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessAssignment", "SalesDiscountApprovalRule"];
 const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
-const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
-// Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
-const SHIPPING_AND_REVIEW_TABLES = [
-  "LogisticsShipmentBatch",
+const SHIPMENT_BATCH_TABLE = "LogisticsShipmentBatch";
+const SALES_ORDER_REVIEW_TABLES = [
   "SalesOrderReview",
   "SalesOrderReviewDecision",
   "SalesOrderReviewHold",
   "SalesOrderReviewRule",
 ];
-
+const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, SHIPMENT_BATCH_TABLE, ...SALES_ORDER_REVIEW_TABLES, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+// Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
   "FinancePaymentCondition", "FinancePartyNumber", "FinancePartyNumberCounter",
@@ -3052,7 +3051,6 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
-      ...SHIPPING_AND_REVIEW_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
@@ -3068,7 +3066,6 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
-      ...SHIPPING_AND_REVIEW_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
@@ -3131,8 +3128,46 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(auth?.access).toBe(false);
   });
 
-  it("uses explicit column grants or append-only access for protected ERP records", () => {
-    for (const name of [...AP02_TABLES, ...SHIPPING_AND_REVIEW_TABLES]) {
+  it("limits shipment batch and Sales order review grants to read, append and explicit column updates", async () => {
+    for (const name of [SHIPMENT_BATCH_TABLE, ...SALES_ORDER_REVIEW_TABLES]) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect({ name, grants: [table.select, table.insert, table.update, table.delete] })
+        .toEqual({ name, grants: [true, true, false, false] });
+      const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+        SELECT has_table_privilege(current_user, ${'"' + name + '"'}::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      `;
+      expect(auth?.access, name).toBe(false);
+    }
+    const [columns] = await db.$queryRaw<{
+      batchEntries: boolean; batchActor: boolean; reviewStatus: boolean; reviewSourceKey: boolean;
+      decisionAny: boolean; holdActive: boolean; holdSubject: boolean; ruleState: boolean; ruleVersion: boolean;
+    }[]>`
+      SELECT
+        has_column_privilege(current_user, '"LogisticsShipmentBatch"', 'entries', 'UPDATE') AS "batchEntries",
+        has_column_privilege(current_user, '"LogisticsShipmentBatch"', 'actorId', 'UPDATE') AS "batchActor",
+        has_column_privilege(current_user, '"SalesOrderReview"', 'status', 'UPDATE') AS "reviewStatus",
+        has_column_privilege(current_user, '"SalesOrderReview"', 'sourceKey', 'UPDATE') AS "reviewSourceKey",
+        has_any_column_privilege(current_user, '"SalesOrderReviewDecision"', 'UPDATE') AS "decisionAny",
+        has_column_privilege(current_user, '"SalesOrderReviewHold"', 'active', 'UPDATE') AS "holdActive",
+        has_column_privilege(current_user, '"SalesOrderReviewHold"', 'subjectId', 'UPDATE') AS "holdSubject",
+        has_column_privilege(current_user, '"SalesOrderReviewRule"', 'state', 'UPDATE') AS "ruleState",
+        has_column_privilege(current_user, '"SalesOrderReviewRule"', 'version', 'UPDATE') AS "ruleVersion"
+    `;
+    expect(columns).toEqual({
+      batchEntries: true,
+      batchActor: false,
+      reviewStatus: true,
+      reviewSourceKey: false,
+      decisionAny: false,
+      holdActive: true,
+      holdSubject: false,
+      ruleState: true,
+      ruleVersion: false,
+    });
+  });
+
+  it("uses explicit column grants or append-only access for AP02 records", () => {
+    for (const name of AP02_TABLES) {
       const t = tables.find((row) => row.relname === name)!;
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });

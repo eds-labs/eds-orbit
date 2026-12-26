@@ -34,8 +34,11 @@ import {
   modePermits,
   type AgentPrincipal,
 } from "../src/platform/agents/principal.ts";
-import { agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
+import { agentTestWorkJob, agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
 import { startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
+import { workOrderProgressView } from "../src/platform/agents/work-orders/progress.ts";
+import { createTask } from "../src/modules/work/tasks.ts";
+import { userActor } from "../src/modules/work/common.ts";
 import {
   cmsDraftCreateTool,
   cmsDraftUpdateTool,
@@ -51,11 +54,14 @@ import { data, update } from "../src/shared.ts";
 const mock = vi.hoisted(() => ({
   replies: [] as unknown[][],
   requests: [] as any[],
+  beforeRespond: undefined as undefined | ((request: any) => Promise<void>),
+  legacyContext: false,
 }));
 vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
   ...(await original<typeof import("../../../packages/ai/src/index.ts")>()),
   respond: vi.fn(async (request: any) => {
     mock.requests.push(request);
+    await mock.beforeRespond?.(request);
     const output = mock.replies.shift();
     if (!output) throw new Error("UNEXPECTED_MODEL_CALL");
     return {
@@ -74,6 +80,14 @@ vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
     };
   }),
 }));
+vi.mock("../src/platform/agents/structured-run.ts", async (original) => {
+  const actual = await original<typeof import("../src/platform/agents/structured-run.ts")>();
+  return {
+    ...actual,
+    runStructured: (scope: Parameters<typeof actual.runStructured>[0], spec: Parameters<typeof actual.runStructured>[1]) =>
+      actual.runStructured(scope, mock.legacyContext ? { ...spec, workContext: false } : spec),
+  };
+});
 registerModules();
 const template = cmsAgentTemplates[0]!;
 const params = (siteId: string, locales = ["en", "de"]) => ({
@@ -257,12 +271,13 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
   const previous: Record<string, string | undefined> = {};
   const flags = {
     ORBIT_CMS: "true",
+    ORBIT_WORK: "true",
     ORBIT_MODULES: "true",
     ORBIT_AGENT_PLATFORM: "true",
     ORBIT_AGENT_AUTOMATION: "true",
   };
   async function enableModules(project: Project) {
-    for (const moduleId of ["cms", "knowledge"])
+    for (const moduleId of ["cms", "knowledge", "work"])
       await project.run((tx) =>
         tx.projectModule.upsert({
           where: {
@@ -384,10 +399,12 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
         }),
       )
     ).site.id;
-  }, 60_000);
+  }, 120_000);
   beforeEach(() => {
     mock.replies.length = 0;
     mock.requests.length = 0;
+    mock.legacyContext = false;
+    mock.beforeRespond = undefined;
   });
   afterAll(async () => {
     for (const [k, value] of Object.entries(previous))
@@ -762,6 +779,37 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       else process.env.ORBIT_MODULE_ROLES = prior;
     }
   });
+  it("reuses exact draft and pending publication receipts across configured-agent attempts", async () => {
+    const who = await agent(p, siteId, {
+      parameters: { ...params(siteId), proposePublication: true },
+    });
+    const input = draft(siteId, "Retry-safe editorial draft");
+    const created = await op(who, "cms_draft_create", input);
+    const proposalInput = { entryId: created.entryId, draftVersion: created.draftVersion };
+    const proposal = await op(who, "cms_publish_propose", proposalInput);
+    const retry = {
+      ...who,
+      principal: {
+        ...who.principal,
+        workOrderId: randomUUID(),
+        retryOfWorkOrderId: who.principal.workOrderId,
+        retryRootWorkOrderId: who.principal.workOrderId,
+      },
+    };
+
+    await expect(op(retry, "cms_draft_create", { ...input, idempotencyKey: randomUUID() }))
+      .resolves.toMatchObject({ entryId: created.entryId, draftVersion: created.draftVersion, deduplicated: true });
+    await expect(op(retry, "cms_draft_create", { ...input, title: "Different generated title", idempotencyKey: randomUUID() }))
+      .rejects.toMatchObject({ code: "CMS_AGENT_DRAFT_RETRY_CONFLICT" });
+    await expect(op(retry, "cms_publish_propose", proposalInput))
+      .resolves.toMatchObject({ actionRequestId: proposal.actionRequestId, status: "pending_approval", deduplicated: true });
+    await expect(op(retry, "cms_publish_propose", { ...proposalInput, changeNote: "Changed approval" }))
+      .rejects.toMatchObject({ code: "CMS_AGENT_APPROVAL_RETRY_CONFLICT" });
+    const current = await op(retry, "cms_entry_get", { entryId: created.entryId });
+    expect(current.pendingRequest.id).toBe(proposal.actionRequestId);
+    expect(current.entry.publishedRevisionId).toBeNull();
+  });
+
   it("runs the real work-order handler with a scripted provider and bounded article output", async () => {
     const who = await agent();
     const order = await p.run((tx) =>
@@ -808,6 +856,128 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       ]),
     );
   });
+  const blogSchedule = [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }];
+  const blogTools = [...template.defaults.tools!, "work_search_tasks", "work_get_task", "work_propose_comment", "work_propose_tasks"];
+
+  async function blogWorkflow() {
+    const who = await agent(p, siteId, {
+      name: "Synthetic household blog",
+      modules: [...template.defaults.modules!, "work"],
+      tools: blogTools,
+      budget: { runCeilingMicros: 1_000_000, monthlyCeilingMicros: 1_000_000 },
+      triggers: blogSchedule,
+    });
+    const editorialTopic = `Household checklist ${randomUUID()}`;
+    const related = await op(who, "cms_draft_create", {
+      ...draft(siteId, `Existing guide ${randomUUID()}`),
+      text: Array.from({ length: 60 }, (_, i) => `Paragraph ${i} — ${"家族の予定と共同の家事。".repeat(34)}`).join("\n\n"),
+    });
+    const task = await p.run((tx) => createTask(tx, p.owner, {
+      title: editorialTopic,
+      description: Array.from({ length: 30 }, (_, i) => `Brief section ${i} · ${"Plan, review and cite useful sources. ".repeat(27)}`).join("\n"),
+    }, userActor(p.owner)));
+    const reads = [
+      functionCall("cms_editorial_context", {}),
+      functionCall("cms_entries", { siteId, limit: 5 }),
+      functionCall("work_search_tasks", { query: editorialTopic, openOnly: true }),
+      functionCall("work_get_task", { number: task.number }),
+      functionCall("cms_entry_get", { entryId: related.entryId, includeBody: false }),
+    ];
+    return { who, editorialTopic, reads };
+  }
+
+  it.each([4, 5])("reproduces the historical context block after %i paid read turns", async (rounds) => {
+    const { who, editorialTopic, reads } = await blogWorkflow();
+    mock.legacyContext = true;
+    const steps: unknown[][] = rounds === 4 ? [...reads.slice(0, 3), reads[2]!] : reads;
+    // Simulated historic replay inflation. The old byte check counted even
+    // provider-only historical items, alongside the full schemas and reads.
+    steps[steps.length - 1] = [
+      { type: "reasoning", summary: [], encrypted_content: "s".repeat(64_001) },
+      ...steps.at(-1)!,
+    ];
+    mock.replies.push(...steps, done);
+    const order = await p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      requestId: randomUUID(), mode: "test", goal: editorialTopic,
+      expectedActivationVersion: who.principal.agentVersion,
+    }));
+    await agentTestWorkJob.handler({
+      scope: { ...p.owner, userId: "worker" }, jobId: randomUUID(),
+      job: { resourceId: order.id }, executionMode: "test",
+    });
+    const result = await p.run((tx) => tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } }));
+    expect(result).toMatchObject({ status: "blocked", errorCode: "AGENT_CONTEXT_LIMIT" });
+    expect(mock.requests).toHaveLength(rounds);
+    expect(Number(result.spentMicros)).toBe(rounds * 7);
+    expect((result.result as { actionRequestIds: string[] }).actionRequestIds).toEqual([]);
+  });
+
+  it("manually runs a schedule-only blog in test mode and exposes live context without product writes", async () => {
+    const { who, editorialTopic, reads } = await blogWorkflow();
+    const before = await p.run((tx) => Promise.all([
+      tx.cmsEntry.count({ where: { projectId: p.owner.projectId } }),
+      tx.entity.count({ where: { kind: "action_requests", projectId: p.owner.projectId } }),
+      tx.agentScheduleCursor.findMany({ where: { agentId: who.active.id } }),
+      tx.agentScheduleSlot.findMany({ where: { agentId: who.active.id } }),
+    ]));
+    const input = {
+      requestId: randomUUID(),
+      mode: "test",
+      goal: editorialTopic,
+      expectedActivationVersion: who.principal.agentVersion,
+    };
+    const start = () => p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, input));
+    const [order, duplicate] = await Promise.all([start(), start()]);
+    expect(duplicate.id).toBe(order.id);
+    await expect(p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      ...input, requestId: randomUUID(),
+    }))).rejects.toMatchObject({ code: "AGENT_CONCURRENCY_LIMIT" });
+
+    mock.replies.push(...reads, functionCall("cms_draft_create", draft(siteId, editorialTopic)), done);
+    let observedProgress: Awaited<ReturnType<typeof workOrderProgressView>> | undefined;
+    let liveStatus: string | undefined;
+    let liveSteps: unknown;
+    mock.beforeRespond = async () => {
+      if (mock.requests.length !== 2) return;
+      await vi.waitFor(async () => {
+        const snapshot = await p.run(async (tx) => {
+          const row = await tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } });
+          return { row, progress: await workOrderProgressView(tx, p.owner, row) };
+        });
+        expect(snapshot.progress.calls.some(({ attempt }) => attempt === 2)).toBe(true);
+        observedProgress = snapshot.progress;
+        liveStatus = snapshot.row.status;
+        liveSteps = snapshot.row.steps;
+      }, { timeout: 5000 });
+    };
+    await agentTestWorkJob.handler({
+      scope: { ...p.owner, userId: "worker" }, jobId: randomUUID(),
+      job: { resourceId: order.id }, executionMode: "test",
+    });
+    const result = await p.run((tx) => tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } }));
+    expect(result.status, result.errorCode ?? "").toBe("succeeded");
+    expect(liveStatus).toBe("running");
+    expect(liveSteps).toEqual([expect.objectContaining({ tool: "cms_editorial_context" })]);
+    expect(observedProgress?.spend.settledMicros).toBe(7);
+    expect(JSON.stringify(observedProgress?.calls)).not.toContain(editorialTopic);
+    expect(observedProgress?.calls).toEqual(expect.arrayContaining([
+      expect.objectContaining({ attempt: 1, inputTokens: 100, phase: "succeeded" }),
+      expect.objectContaining({ attempt: 2, inputBytes: expect.any(Number), inputLimitTokens: expect.any(Number) }),
+    ]));
+    expect(mock.requests).toHaveLength(7);
+    expect(result.result).toMatchObject({ actionRequestIds: [], testPreviews: [{ title: editorialTopic }] });
+    const after = await p.run((tx) => Promise.all([
+      tx.cmsEntry.count({ where: { projectId: p.owner.projectId } }),
+      tx.entity.count({ where: { kind: "action_requests", projectId: p.owner.projectId } }),
+      tx.agentScheduleCursor.findMany({ where: { agentId: who.active.id } }),
+      tx.agentScheduleSlot.findMany({ where: { agentId: who.active.id } }),
+    ]));
+    expect(after).toEqual(before);
+    expect(await p.run((tx) => tx.domainEvent.count({
+      where: { projectId: p.owner.projectId, subjectType: "platform.agent_work_order", subjectId: order.id },
+    }))).toBe(0);
+  });
+
   it("keeps disabled modules and insufficient roles unavailable in the catalogue", async () => {
     const viewer = await p.run((tx) => agentToolCatalog(tx, p.viewer));
     expect(viewer.find((t) => t.name === "cms_draft_create")).toMatchObject({

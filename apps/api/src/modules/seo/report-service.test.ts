@@ -588,6 +588,14 @@ describe("SEO bounded sort and cursors", () => {
       paginateSeoRows(rows, seoReportInput.parse({}), {}).rows[0]?.clicks,
     ).toBe(3);
   });
+  it("supports smaller model-facing pages while keeping exact rows and continuation", () => {
+    const input = seoReportInput.parse({ limit: 3, sortOrder: "asc" });
+    const first = paginateSeoRows(rows, input, {}, () => 2048, 3200);
+    expect(first.rows).toEqual([rows[1]]);
+    const second = paginateSeoRows(rows, { ...input, cursor: first.pagination.nextCursor! }, {}, () => 2048, 3200);
+    expect(second.rows).toEqual([rows[2]]);
+    expect(second.pagination.retrievedRows).toBe(3);
+  });
   it("limits serialized row data and advances cursor by actual returned count", () => {
     const many = Array.from({ length: 100 }, (_, i) => ({
       ...rows[0]!,

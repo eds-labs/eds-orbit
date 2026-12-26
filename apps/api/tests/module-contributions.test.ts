@@ -111,6 +111,7 @@ describe("module contributions", () => {
       [
         "agent",
         "agent_work",
+        "agent_work_test",
         "analytics",
         "matomo_sync",
         "analytics_config_sync",
@@ -170,6 +171,7 @@ describe("module contributions", () => {
     expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
     expect(registeredJobOwner("sales_order_review")).toBe("sales");
+    expect(registeredJobOwner("agent_work_test")).toBe("platform");
     expect(jobs.get("sales_delivery_followup")).toMatchObject({
       finalizeOnlyCurrentClaim: true,
       onBlockedByPause: expect.any(Function),
