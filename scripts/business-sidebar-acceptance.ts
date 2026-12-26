@@ -7,6 +7,15 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadWorktreeTestEnv, testUrlKeys } from "./test-database.ts";
 const root = process.cwd();
+const odsMode = process.env.ODS04_MODE;
+const odsOff = process.env.ODS04_STUDIO === "off";
+const odsLabel = odsOff ? "ods04-off" : "ods04";
+const isolatedParity = process.env.ODS02_PARITY_ISOLATED === "1";
+const webPort = odsMode ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : 4320;
+const apiPort = webPort + 1;
+const webOrigin = `http://localhost:${webPort}`;
+const apiOrigin = `http://127.0.0.1:${apiPort}`;
+
 const parityMode = process.env.E2E_ODS02_PARITY;
 const parityBrowser = process.env.PLAYWRIGHT_BROWSER === "webkit" ? "webkit" : "chromium";
 if (parityMode !== undefined && parityMode !== "record" && parityMode !== "compare")
@@ -26,7 +35,7 @@ if (!existsSync(config) || !existsSync(".runtime/test.env"))
     "Set ORBIT_CONFIG_FILE to a local runtime file and prepare this worktree's test database first.",
   );
 mkdirSync(".runtime", { recursive: true });
-for (const port of [4320, 4321]) {
+for (const port of [webPort, apiPort]) {
   const probe = createServer();
   await new Promise<void>((done, reject) => {
     probe.once("error", () =>
@@ -132,11 +141,11 @@ const fullStudio = studioMode === "full" || tables;
 const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
   ...process.env,
-  ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
-  PLAYWRIGHT_BASE_URL: "http://localhost:4320",
+  ORBIT_API_ORIGIN: apiOrigin,
+  PLAYWRIGHT_BASE_URL: webOrigin,
   E2E_SEED: partnerStudio
     ? resolve(studio07Fixture, "browser-user.json")
-    : resolve(".runtime/business-sidebar-e2e-user.json"),
+    : resolve(odsMode ? `.runtime/${odsLabel}-e2e-user.json` : isolatedParity ? ".runtime/ods02-parity-e2e-user.json" : ".runtime/business-sidebar-e2e-user.json"),
   ...(nativePartners ? { E2E_AP02: "1" } : {}),
   ...(fullNativePartners
     ? {
@@ -310,9 +319,9 @@ try {
           "scripts/business-sidebar-browser.ts",
         ],
         root,
-        ".runtime/sidebar-api.log",
+        odsMode ? `.runtime/${odsLabel}-api.log` : isolatedParity ? ".runtime/ods02-parity-api.log" : ".runtime/sidebar-api.log",
       );
-  await ready(api, "http://127.0.0.1:4321/api/setup");
+  await ready(api, `${apiOrigin}/api/setup`);
   const web = start(
     [
       resolve(webApp, "node_modules/next/dist/bin/next"),
@@ -320,14 +329,17 @@ try {
       "--hostname",
       "127.0.0.1",
       "--port",
-      "4320",
+      String(webPort),
     ],
     webApp,
-    ".runtime/sidebar-web.log",
+    odsMode ? `.runtime/${odsLabel}-web.log` : isolatedParity ? ".runtime/ods02-parity-web.log" : ".runtime/sidebar-web.log",
   );
-  await ready(web, "http://localhost:4320");
+  await ready(web, webOrigin);
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-  if (parityMode) {
+  if (odsMode) {
+    const { runOdsProjects } = await import("./ods04-projects.ts");
+    await runOdsProjects(odsMode, studioMode === "off", run);
+  } else if (parityMode) {
     await run([
       spec("ods02-computed-parity"),
       spec("appearance"),

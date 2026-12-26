@@ -77,6 +77,35 @@ Record the actual dates and report artifacts outside the generated inventory so 
 
 Enable blocking in a separate approved change after all five days. Copy the reviewed `proposedBaseline` from the final preview into `scripts/design-check/baseline.json` and set the blocking policy with the same calibration commit and its approval reference. The reporting policy must already exist in the trusted main history. Before a local delivery run, integrate current `origin/main`. CI uses the pre-push commit for a main push and the PR base commit for a pull request. The active gate checks counts against that trusted Git snapshot. Run `pnpm design:check --prune` to remove resolved entries. The prune command uses the trusted allowance and cannot add or increase counts.
 
+### Visual and accessibility verification
+
+Run the ODS browser checks for shared shell, ERP article lists, settings, and Studio. These checks cover named scenes in Light and Dark, German and English, mobile, tablet, desktop, both navigation densities, and Studio enabled or disabled. Layout assertions exercise the generated viewport and container roles separately. The normal Playwright suite continues to cover product workflows.
+
+Prepare the local test database and production web build. The runner reuses the already built application and starts isolated fixture services. For screenshots and WebKit, it opens a browser in the pinned Linux/amd64 Playwright image. The test runner records the image, Playwright version and fallback fonts. Docker with Linux/amd64 support is required for the canonical run. Set `ORBIT_CONFIG_FILE` when the test setup lives outside `.runtime/local.env`.
+
+```sh
+pnpm local:setup
+node scripts/test-db-for-worktree.ts
+pnpm build
+pnpm test:design:quick
+```
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm test:design:quick` | Targeted layout and accessibility assertions before delivering a UI, token or visual-fixture change. |
+| `pnpm test:design:visual` | Compare committed PNGs in Chromium with snapshots read-only. |
+| `pnpm test:design:a11y` | Chromium geometry, automated WCAG rules, media preferences and keyboard/focus. |
+| `pnpm test:design:webkit` | Selected Safari-sensitive layout and interaction checks in Playwright WebKit. |
+| `pnpm test:design:release` | Chromium, visual and WebKit gates together. Use for shared shell/Studio changes and image updates. |
+
+The visual browser uses software rendering with an sRGB color profile to stabilize gradients across hosts. It records the canonical Linux fonts, browser flags and environment in `.runtime/ods04/browser-environment.json`. Fixture dates, labels and preferences are synthetic. CI uploads visual and accessibility evidence from the results directories. Browser credentials and authentication state stay local.
+
+Review a reference change with `pnpm test:design:review <checkpoint>`. Use the screenshot basename without `.png` and add `--studio-off` for the Studio-disabled checkpoint. The command compares first, keeps the expected/actual/diff artifacts under `.runtime/ods04/review-diff-*`, and writes candidate images under `.runtime/ods04/review-<checkpoint>-*`. Review the affected PNG and diff, copy the approved candidate to `apps/web/tests/ods/snapshots/`, and re-run `pnpm test:design:visual`. Record the checkpoint and reason with the delivery evidence. CI fails on a missing or changed reference. Updating the capture image requires reviewing every changed reference. The tablet Appearance snapshot hides only the generated synthetic sign-in address in `.user-menu-who > small`, preserving its space and the complete menu controls. The expanded Shell reference hides the synthetic avatar initial at capture time because the Chromium glyph raster varies. It still checks the accessible account-menu name, avatar shape and placement. Its color threshold of 0.008 covers measured rounding of up to two RGB levels on the avatar border. Other Shell scenes retain the initial. The two Settings references use a per-pixel color threshold of 0.012 for measured gradient rounding of up to three RGB levels. The category dialog permits two pixels for measured input-corner rasterization. The German article-list reference permits five pixels for measured right-edge filter-surface rasterization. All other references retain zero tolerance. These rendering allowances do not affect accessibility or layout assertions.
+
+On the article list, an initial pending response can display the empty message while the results region has `aria-busy="true"`. The loading test asserts that observed behavior and captures the visible loading indicator from Studio Quick Edit. The separate empty and error references exercise completed responses.
+
+Record confirmed accessibility debt by scene, rule and exact target in `apps/web/tests/ods/known-a11y-findings.json`. Include evidence, ownership and the WCAG criterion. A new or worsened result requires a fix or a separately reviewed debt entry. Review incomplete contrast results on the actual themed backdrop. Include manual browser zoom and VoiceOver sampling for affected surfaces. Playwright WebKit covers its engine behavior, while native Safari checks record browser and OS behavior directly. The ODS 03 five-day design inventory calibration remains independent.
+
 ### Disclosures and tabs
 
 Use native details and summary for independently expandable content. Give the summary a full-width click target, a subtle border, a visible open state and a trailing chevron. Use the shared Disclosure component when the expanded content needs its own inset. Icon-only action menus and navigation trees keep their own controls.

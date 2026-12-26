@@ -31,6 +31,12 @@
     "test:unit": "vitest run --exclude '**/*.integration.test.ts'",
     "test:integration": "vitest run integration",
     "test:e2e": "playwright test",
+    "test:design:quick": "tsx scripts/ods04.ts quick",
+    "test:design:visual": "tsx scripts/ods04.ts visual",
+    "test:design:a11y": "tsx scripts/ods04.ts a11y",
+    "test:design:webkit": "tsx scripts/ods04.ts webkit",
+    "test:design:review": "tsx scripts/ods04.ts review",
+    "test:design:release": "tsx scripts/ods04.ts release",
     "test:e2e:sidebar": "tsx scripts/business-sidebar-acceptance.ts",
     "test:webmail": "bash infra/webmail/test/run.sh",
     "test:migration-profile": "tsx scripts/test-marketing-profile-migration.ts",
@@ -83,6 +89,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
     "@types/fontkit": "2.0.9",
     "@types/node": "22.20.3",

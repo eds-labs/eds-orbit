@@ -1,0 +1,18 @@
+{
+  "image": "mcr.microsoft.com/playwright@sha256:bc6ab0d6d44ff4826e4cb8c1e6d801e185bfc42bb0753f8e2a30efc70db054c7",
+  "platform": "linux/amd64",
+  "playwright": "1.63.0",
+  "node": "v24.18.0",
+  "browserServerNode": "v24.20.0",
+  "fonts": [
+    "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144  /usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582  /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "395fa5ab8d40c8eba390ced528744ea75a7f69aabf3e68b6f925ca0e39a27370  /usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf"
+  ],
+  "screenshotBrowserArgs": [
+    "--disable-gpu",
+    "--disable-gpu-compositing",
+    "--disable-gpu-rasterization",
+    "--force-color-profile=srgb"
+  ]
+}

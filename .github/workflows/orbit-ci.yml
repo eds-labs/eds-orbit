@@ -45,7 +45,8 @@ jobs:
         env:
           VITEST_SHARD: ${{ matrix.shard }}
         run: pnpm test --shard="$VITEST_SHARD"
-      - if: matrix.shard == ''
+      - id: web-build
+        if: matrix.shard == ''
         env:
           NODE_OPTIONS: --max-old-space-size=6144
           ORBIT_DESIGN_REPORT: '1'
@@ -90,6 +91,11 @@ jobs:
           pnpm dev > .runtime/ci-services.log 2>&1 &
           for i in $(seq 1 60); do curl --fail --silent http://localhost:4310/ > /dev/null && break; sleep 1; done
           pnpm test:e2e
+      - name: Orbit design visual and accessibility acceptance
+        if: ${{ !cancelled() && matrix.shard == '' && steps.web-build.outcome == 'success' }}
+        run: |
+          node scripts/test-db-for-worktree.ts
+          pnpm test:design:release
       - name: Preserve non-secret acceptance artifacts
         if: ${{ always() && matrix.shard == '' }}
         uses: actions/upload-artifact@v6
@@ -98,6 +104,9 @@ jobs:
           path: |
             docs/evidence/
             .runtime/design-report.json
+            .runtime/ods04/browser-environment.json
+            .runtime/ods04/results-*/**/*.png
+            .runtime/ods04/results-*/**/*.json
             .runtime/playwright-results/**/*.png
             .runtime/business-sidebar-playwright/**/*.png
           retention-days: 14

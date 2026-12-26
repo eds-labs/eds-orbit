@@ -189,6 +189,7 @@ Mindestens zu prüfen sind `.agentic/quality-gates/definition-of-done.md`, `.age
 
 ### Verification and parallel worktrees
 
+- Use the [visual and accessibility gate](docs/DESIGN_SYSTEM.md#visual-and-accessibility-verification) for affected web UI and screenshot updates.
 - Use pnpm and the repository's runtime pins. Standard code checks are `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build`; use `pnpm test:e2e` for affected browser flows. Documentation-only changes may use path/reference checks and `git diff --check` with the reason for skipping runtime checks stated.
 - Integration tests in a worktree use its own local test database: run `node scripts/test-db-for-worktree.ts` before the suite and after pulling migrations (README, "Parallel worktrees"). It also isolates Redis queue namespaces. Never redeploy or reset the shared `orbit_test` for another branch; follow the README for local environment loading without printing credentials.
 - Preserve the safety nets: `apps/api/tests/rls-matrix.integration.test.ts`, `apps/api/tests/access-matrix.integration.test.ts` and `apps/worker/tests/queue-dispatch.integration.test.ts`. Review intended access-matrix fixture changes as security changes, not mechanical test updates.
