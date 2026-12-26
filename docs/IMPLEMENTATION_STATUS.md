@@ -539,6 +539,10 @@ Configured agents have a durable, project-scoped slot decision and bounded recov
 
 The [incident and rollout runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) records the verified automation flag block for the FamilyPlan slot on 15 December, along with isolated acceptance and production approval requirements. The [agent platform reference](AGENT_PLATFORM.md#scheduling-status-and-recovery) describes the policies and slot states.
 
+## Native Analytics browser visitor and session quality (local, 2026-12-26)
+
+The local AP01 follow-up implements opt-in browser continuity, durable v2 observation handling and explicit v1/v2 traffic reports. FamilyPlan uses a separate 30-day recognition choice and measures the existing website-to-app entry event within the same eligible origin. Existing browser-only, server and provider contracts retain their defaults. The v2 pilot activation and live parallel window are separate release steps. [Metrics and compatibility](ANALYTICS.md#browser-visitor-and-session-quality-v2).
+
 ## Native Analytics production activation (2026-12-16)
 
 AP01–AP04 are deployed on the current Hostinger infrastructure. The FamilyPlan project module and consent-required native site are active alongside Matomo. Real Chromium/WebKit checks and scoped native reports confirm capture, goals and withdrawal; queues/quarantine are empty. No primary-provider switch; seven complete comparison days remain pending. [Production release](plans/orbit-analytics/PRODUCTION_RELEASE.md), [independent infrastructure](plans/orbit-analytics/PRODUCTION_INFRA.md). Earlier local entries below are historical.

@@ -32,6 +32,14 @@ Take PostgreSQL custom-format backups (`pg_dump -Fc`) on an operator-controlled 
 
 Rollback stops the new collector/worker, preserves its volume and uses existing Matomo. Do not drop data or shut down Matomo. Provider switching is per site and explicitly approved only after AP04's seven complete comparison days. A code rollback must remain compatible with the additive schema; use a forward fix otherwise.
 
+## v2 browser capture rollout
+
+Promote the compatible collector, analytics worker and report readers before enabling v2 on a publisher. v2 adds optional sanitized JSON fields. There is no independent or Core SQL migration for this change. Check the browser path with synthetic traffic and exact allowed origins; retain the existing Matomo configuration for the parallel pilot. Compare expected fixture events, committed unique events, processed events and the authorized report. Review `received`, new accepted events, duplicates, permanent rejections and the existing queue, quarantine and lag alarms separately. Use the same site, timezone and closed dates in the seven-day pilot comparison. Matomo deltas do not constitute a completeness or provider-switch gate.
+
+Local query-plan verification used the actual report role with FORCE RLS and 72,000 synthetic events across two sites. The 28-day source report’s totals and row queries took about 1.8 s and 1.6 s respectively. The selected session set is computed once per query. Check production latency against site volume and retention during acceptance.
+
+For rollback, disable v2 at the publisher and select v1 reports. Retain the compatible worker until queued v2 facts have drained; keep the data and backup history. Previously released workers with strict legacy payload validation cannot safely process queued v2 observations. Verify a restore in an isolated database and confirm approved off-host backup expiration before a production rollout.
+
 ## Optional country and region enrichment
 
 Authenticated `POST /v1/server-events` events may include `geography: {"country":"DE","region":"DE-BW"}` only with explicit consent. Country must be an assigned ISO 3166-1 alpha-2 code; optional region must use the matching country prefix and an ISO 3166-2-shaped subdivision code. The originating backend is responsible for a reliable, permitted source and an actual assigned subdivision. Collector stamps `source:"server"`; browser geography, raw IP addresses, coordinates and arbitrary location strings are rejected. No geographic provider is configured or enabled automatically. Reports retain unknown rows for mixed coverage and display an unavailable reason if no geographic facts exist. Locale/language is never used to infer residence.

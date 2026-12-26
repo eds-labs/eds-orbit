@@ -86,6 +86,25 @@ Rows contain dimension key/label, pageviews, events and nullable session/visitor
 
 A numeric zero for observed pageviews/events, an unavailable `null`, an empty result and a processing/configuration error are separate states. Clients must preserve these distinctions. A report query failure returns a safe HTTP 503; it must not be rendered as zero traffic. HTTP 409 indicates missing or changed configuration convergence; HTTP 403/404 reflect authorization or unavailable site/module scope.
 
+## Browser visitor and session quality (v2)
+
+Requests to `/report` and `/realtime` accept the optional `metricDefinition=orbit-native-v2` parameter. The default remains `orbit-native-v1`. v2 uses explicitly marked browser observations only. v1 remains available for retained history. v2 comparisons use the same definition for both periods, and legacy observations in a v2 range are flagged. The selection is available in the native dashboard, reports and realtime. Existing conversion reports and provider selection keep their established contracts.
+
+A publisher can enable SDK v2 capture independently of optional browser recognition. The recognition option requires a fresh, readable publisher consent, plus the publisher’s existing statistics and Orbit capture consent. Random browser identifiers are kept in one origin-local IndexedDB record per tracking site. Visitor recognition expires 30 days after creation. Session activity resets after 30 minutes of inactivity. Tabs use a shared transaction. With eligible capture and unavailable recognition, events carry no identity. A revoked or unreadable capture grant blocks new collection, and the SDK discards pending observations from the previous consent generation. Identifiers for v2 are scoped to workspace, project, site and exact validated browser origin before durable storage. The payload retains neither the client values directly nor the publisher’s consent token.
+
+v2 reports resolve sessions over all retained v2 observations of the selected sessions. The selected event period is half-open and uses the configured timezone. A session represented in multiple days counts once in the full interval. Earliest event time determines acquisition; the session sequence settles equal timestamps. A late observation may correct the source, entry or exit and observed duration. Event-only sessions count as sessions, with no entry or exit page. Bounce rate includes only sessions with at least one pageview and counts a bounce when the sole observed event was a pageview.
+
+| Additional field | v2 definition |
+| --- | --- |
+| `pageviewsPerSession` | Selected pageviews divided by selected sessions with complete session identity coverage. A zero denominator yields `null`. |
+| `sessionsWithPageviews` | Selected sessions with at least one retained pageview. |
+| `eventOnlySessions` | Selected sessions with retained events and no retained pageview. |
+| `averageLastPageDwellSeconds` | `null`. The engine measures the observed span between session events. It has no measurement of the time spent after the last observation on a page. |
+
+Incomplete or conflicting identity makes the affected totals unavailable. `identifiedSessions` and `identifiedVisitors` report the usable identified subset. Event counts remain available. `OBSERVATION_COVERAGE_UNKNOWN` also applies to v2.
+
+The independent database stores the optional marker and sequence in the existing sanitized JSONB payload. This change uses the existing retention, scope and indexes and requires no schema migration or historical rewrite. Deploy a v2-compatible collector and worker before enabling a v2 publisher. [Operations and rollback](../infra/analytics/OPERATIONS.md#v2-browser-capture-rollout).
+
 ## Reporting credentials and authorization
 
 Core uses `ANALYTICS_PROVISION_DATABASE_URL` only for configuration convergence and `ANALYTICS_REPORT_DATABASE_URL` for reporting. Reporting has no fallback to a more privileged credential. Both point to the independent analytics database; leave them unset when the optional module is unused. Public setup URLs are `ANALYTICS_PUBLIC_COLLECTOR_URL` and `ANALYTICS_PUBLIC_SDK_URL`.

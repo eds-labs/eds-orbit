@@ -1771,6 +1771,16 @@ competitive research, topic grouping, inventory and recommendations to the
 | Analytics engine/integrations/migration | AP02–AP04 | [plan](plans/orbit-analytics/README.md) | NEXT |
 
 
+## Native Analytics visitor and session quality (AP01 follow-up)
+
+| Requirement | Owning implementation | Local verification |
+|---|---|---|
+| Consented continuity, session timeout, reload and multiple tabs | Browser SDK and FamilyPlan pilot | Real Chromium/WebKit IndexedDB and FamilyPlan static-export probes |
+| Durable ingestion, stable retries and exact origin/site isolation | Browser collector and separate Analytics store | Collector contracts, real-role PostgreSQL reports, process restart and isolated restore |
+| Consistent versioned reports and preserved history | Report store, native REST and MCP reads, Analytics workspace | Shared metric fixture, boundary cases across days, real OAuth and browser-rendered reports |
+
+Production activation and further parallel measurement require their own approval. [Versioned metrics and compatibility](ANALYTICS.md#browser-visitor-and-session-quality-v2).
+
 ## Native Analytics AP02 (local, 2026-12-16)
 
 | Requirement | Implementation | Evidence | Status |

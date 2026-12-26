@@ -13,7 +13,7 @@ async function session(c: PoolClient, s: AnalyticsScope, id: string) {
   await c.query(
     `INSERT INTO analytics.sessions(workspace_id,project_id,site_id,session_id,visitor_id,started_at,last_seen_at,entry_url,exit_url,event_count,pageviews)
  SELECT $1,$2,$3,$4::uuid,(CASE WHEN count(DISTINCT payload->>'visitorId')=1 AND count(*) FILTER(WHERE payload ? 'visitorId')=count(*) THEN min(payload->>'visitorId') ELSE NULL END)::uuid,min(occurred_at),max(occurred_at),
- (array_agg(payload->>'url' ORDER BY occurred_at,event_id) FILTER(WHERE payload->>'type'='pageview'))[1],(array_agg(payload->>'url' ORDER BY occurred_at DESC,event_id DESC) FILTER(WHERE payload->>'type'='pageview'))[1],count(*),count(*) FILTER(WHERE payload->>'type'='pageview')
+ (array_agg(payload->>'url' ORDER BY occurred_at,(payload->>'sessionSequence')::bigint,event_id) FILTER(WHERE payload->>'type'='pageview'))[1],(array_agg(payload->>'url' ORDER BY occurred_at DESC,(payload->>'sessionSequence')::bigint DESC,event_id DESC) FILTER(WHERE payload->>'type'='pageview'))[1],count(*),count(*) FILTER(WHERE payload->>'type'='pageview')
  FROM analytics.events WHERE payload->>'sessionId'=$4::uuid::text HAVING count(*)>0
  ON CONFLICT(workspace_id,project_id,site_id,session_id) DO UPDATE SET visitor_id=excluded.visitor_id,started_at=excluded.started_at,last_seen_at=excluded.last_seen_at,entry_url=excluded.entry_url,exit_url=excluded.exit_url,event_count=excluded.event_count,pageviews=excluded.pageviews`,
     [...ids(s), id],

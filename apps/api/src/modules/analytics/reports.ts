@@ -6,7 +6,11 @@ import { requireAnalyticsAccess } from "./gate.ts";
 import { ANALYTICS_READ } from "./permissions.ts";
 import { SITE_KIND } from "./service.ts";
 import { siteInput } from "./contract.ts";
-import { analyticsReportQuery, reportPeriod } from "./report-contract.ts";
+import {
+  analyticsReportQuery,
+  nativeAnalyticsReportQuery,
+  reportPeriod,
+} from "./report-contract.ts";
 import { analyticsReportStore } from "./store.ts";
 
 async function authorizedSite(scope: Scope, id: string) {
@@ -149,14 +153,19 @@ export async function readAnalyticsReport(
   input: unknown,
   realtime = false,
 ) {
-  const query = analyticsReportQuery.parse(input);
+  const query = nativeAnalyticsReportQuery.parse(input);
   const { result, site, remote } = await withAuthorizedAnalyticsStore(
     scope,
     id,
     (store, tenant, site) =>
       realtime
-        ? store.readRealtime(tenant)
-        : store.readReport(tenant, analyticsStoreInput(query, site.timezone)),
+        ? store.readRealtime(tenant, query.metricDefinition)
+        : store.readReport(tenant, {
+            ...analyticsStoreInput(query, site.timezone),
+            ...(query.metricDefinition && {
+              metricDefinition: query.metricDefinition,
+            }),
+          }),
   );
   return { ...analyticsConfigurationQuality(result, remote), site };
 }

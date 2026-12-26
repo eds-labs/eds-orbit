@@ -19,13 +19,14 @@ import {
   StandardDashboardGrid,
 } from "@/platform/dashboard/runtime";
 import { useResource } from "@/lib/api";
-import { analyticsPath, sitePath, type AnalyticsSites } from "./api";
+import { analyticsPath, type AnalyticsSites } from "./api";
 import {
   defaultPeriod,
   dimensions,
   filterNames,
   metricNumber,
   reportPath,
+  realtimePath,
   validReportRange,
   type AnalyticsReport,
   type Comparison,
@@ -98,6 +99,10 @@ function ReportWorkspace({ view }: { view: ReportView }) {
       ? (search!.get("compare") as Comparison)
       : "previous",
     filter: search?.get("filter") ?? "",
+    metricDefinition:
+      search?.get("metricDefinition") === "orbit-native-v2"
+        ? "orbit-native-v2"
+        : undefined,
   }));
   const [draft, setDraft] = useState(selection);
   const [dimension, setDimension] = useState<Dimension>(viewDimensions[view]);
@@ -123,12 +128,13 @@ function ReportWorkspace({ view }: { view: ReportView }) {
     [selection, chosenId],
   );
   const rangeValid = validReportRange(effective.startDate, effective.endDate);
+  const conversionView = view === "conversions" || view === "funnels";
   const path =
     !["dashboard", "conversions", "funnels"].includes(view) &&
     chosen &&
     (rangeValid || view === "realtime")
       ? view === "realtime"
-        ? sitePath(project.id, chosen.id, "/realtime")
+        ? realtimePath(project.id, effective)
         : reportPath(project.id, effective, dimension, offset)
       : null;
   const resource = useResource<AnalyticsReport>(path);
@@ -161,6 +167,8 @@ function ReportWorkspace({ view }: { view: ReportView }) {
       compare: next.compare,
     });
     if (next.filter) params.set("filter", next.filter);
+    if (!conversionView && next.metricDefinition)
+      params.set("metricDefinition", next.metricDefinition);
     router.replace(`${pathname}?${params}`, { scroll: false });
   }
   const selectableDimensions =
@@ -219,6 +227,29 @@ function ReportWorkspace({ view }: { view: ReportView }) {
               ))}
             </select>
           </Field>
+          {!conversionView && (
+            <Field>
+              <FieldLabel htmlFor="report-definition">
+                {t.metricDefinition}
+              </FieldLabel>
+              <select
+                id="report-definition"
+                value={draft.metricDefinition ?? "orbit-native-v1"}
+                onChange={(event) =>
+                  setDraft((value) => ({
+                    ...value,
+                    metricDefinition:
+                      event.target.value === "orbit-native-v2"
+                        ? "orbit-native-v2"
+                        : undefined,
+                  }))
+                }
+              >
+                <option value="orbit-native-v1">{t.standardMetrics}</option>
+                <option value="orbit-native-v2">{t.browserMetrics}</option>
+              </select>
+            </Field>
+          )}
           {view !== "realtime" && (
             <>
               <Field>
@@ -402,7 +433,7 @@ function ReportWorkspace({ view }: { view: ReportView }) {
                 locale={locale}
                 projectId={project.id}
                 studioEnabled={features?.studioTables === true}
-                returnTo={`${pathname}?${new URLSearchParams({ site: effective.siteId, startDate: effective.startDate, endDate: effective.endDate, compare: effective.compare })}`}
+                returnTo={`${pathname}?${new URLSearchParams({ site: effective.siteId, startDate: effective.startDate, endDate: effective.endDate, compare: effective.compare, ...(effective.metricDefinition && { metricDefinition: effective.metricDefinition }) })}`}
               />
               {report.totalRows > 50 && (
                 <div className={`panel-body ${styles.actions}`}>

@@ -71416,7 +71416,10 @@ export interface operations {
     };
     GET__api_projects__projectId_analytics_sites__siteId_report: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Choose v2 browser observations explicitly. The default is orbit-native-v1. */
+                metricDefinition?: "orbit-native-v1" | "orbit-native-v2";
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -71433,6 +71436,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Choose v2 browser observations explicitly. The default is orbit-native-v1.
+                         * @enum {string}
+                         */
+                        metricDefinition: "orbit-native-v1" | "orbit-native-v2";
+                        metrics: {
+                            pageviewsPerSession?: number | null;
+                            sessionsWithPageviews?: number | null;
+                            eventOnlySessions?: number | null;
+                            /** @description Always null. Terminal page dwell is not measured. */
+                            averageLastPageDwellSeconds?: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -71444,6 +71462,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Choose v2 browser observations explicitly. The default is orbit-native-v1.
+                         * @enum {string}
+                         */
+                        metricDefinition: "orbit-native-v1" | "orbit-native-v2";
+                        metrics: {
+                            pageviewsPerSession?: number | null;
+                            sessionsWithPageviews?: number | null;
+                            eventOnlySessions?: number | null;
+                            /** @description Always null. Terminal page dwell is not measured. */
+                            averageLastPageDwellSeconds?: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -71536,7 +71569,10 @@ export interface operations {
     };
     GET__api_projects__projectId_analytics_sites__siteId_realtime: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Choose v2 browser observations explicitly. The default is orbit-native-v1. */
+                metricDefinition?: "orbit-native-v1" | "orbit-native-v2";
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -71553,6 +71589,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Choose v2 browser observations explicitly. The default is orbit-native-v1.
+                         * @enum {string}
+                         */
+                        metricDefinition: "orbit-native-v1" | "orbit-native-v2";
+                        metrics: {
+                            pageviewsPerSession?: number | null;
+                            sessionsWithPageviews?: number | null;
+                            eventOnlySessions?: number | null;
+                            /** @description Always null. Terminal page dwell is not measured. */
+                            averageLastPageDwellSeconds?: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -71564,6 +71615,21 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /**
+                         * @description Choose v2 browser observations explicitly. The default is orbit-native-v1.
+                         * @enum {string}
+                         */
+                        metricDefinition: "orbit-native-v1" | "orbit-native-v2";
+                        metrics: {
+                            pageviewsPerSession?: number | null;
+                            sessionsWithPageviews?: number | null;
+                            eventOnlySessions?: number | null;
+                            /** @description Always null. Terminal page dwell is not measured. */
+                            averageLastPageDwellSeconds?: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };

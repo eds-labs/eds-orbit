@@ -11,6 +11,7 @@ import type { Locale } from "@/lib/i18n";
 import { dateLabel } from "./api";
 import {
   metricNumber,
+  sessionQualityMetrics,
   type AnalyticsReport,
   type ReportMetric,
 } from "./report-api";
@@ -25,6 +26,10 @@ export const metricLabels = {
   identifiedVisitors: "visitorsMetric",
   averageDurationSeconds: "duration",
   bounceRate: "bounce",
+  pageviewsPerSession: "pageviewsPerSession",
+  sessionsWithPageviews: "sessionsWithPageviews",
+  eventOnlySessions: "eventOnlySessions",
+  averageLastPageDwellSeconds: "averageLastPageDwellSeconds",
   conversions: "conversions",
 } as const;
 export const overviewMetrics: ReportMetric[] = [
@@ -64,7 +69,10 @@ export function MetricsTable({
           </tr>
         </thead>
         <tbody>
-          {overviewMetrics.map((metric) => {
+          {(report.metricDefinition === "orbit-native-v2"
+            ? [...overviewMetrics, ...sessionQualityMetrics]
+            : overviewMetrics
+          ).map((metric) => {
             const current = report.metrics[metric];
             const previous = report.comparison?.metrics[metric];
             return (
@@ -112,6 +120,9 @@ export function Quality({
     <div className={styles.quality}>
       <div>
         <Badge>{t[report.quality.status]}</Badge> <span>{t.sourceName}</span>
+        <p className="field-hint">
+          {t.metricDefinition}: {report.metricDefinition}
+        </p>
       </div>
       <p className="field-hint">
         {t.dataThrough}: {dateLabel(report.dataThrough, locale)}

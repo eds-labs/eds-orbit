@@ -21,16 +21,17 @@ import {
 } from "../../platform/entitlements/entitlements.ts";
 import { createSite, SITE_KIND } from "./service.ts";
 import { entity, data, update } from "../../shared.ts";
+import { sessionQualityFixtureMetrics } from "../../../../../tests/fixtures/native-analytics-session-quality.ts";
 const fake = vi.hoisted(() => ({
   sites: new Map<string, any>(),
   reportCalls: [] as any[],
   hook: null as null | (() => Promise<void>),
   failure: false,
 }));
-function result() {
+function result(metricDefinition = "orbit-native-v1") {
   return {
     source: "orbit-native",
-    metricDefinition: "orbit-native-v1",
+    metricDefinition,
     period: {
       start: "2026-12-01T00:00:00Z",
       end: "2026-12-02T00:00:00Z",
@@ -38,17 +39,20 @@ function result() {
       startDate: "2026-12-01",
       endDate: "2026-12-01",
     },
-    metrics: {
-      pageviews: 3,
-      events: 1,
-      sessions: null,
-      visitors: null,
-      identifiedSessions: 0,
-      identifiedVisitors: 0,
-      averageDurationSeconds: null,
-      bounceRate: null,
-      conversions: null,
-    },
+    metrics:
+      metricDefinition === "orbit-native-v2"
+        ? sessionQualityFixtureMetrics
+        : {
+            pageviews: 3,
+            events: 1,
+            sessions: null,
+            visitors: null,
+            identifiedSessions: 0,
+            identifiedVisitors: 0,
+            averageDurationSeconds: null,
+            bounceRate: null,
+            conversions: null,
+          },
     rows: [],
     totalRows: 0,
     dataThrough: "2026-12-01T12:00:00Z",
@@ -68,11 +72,14 @@ vi.mock("./store.ts", () => ({
   analyticsReportStore: () => ({
     getSite: async (scope: { siteId: string }) =>
       fake.sites.get(scope.siteId) ?? null,
-    readReport: async (scope: unknown, input: unknown) => {
+    readReport: async (
+      scope: unknown,
+      input: { metricDefinition?: string },
+    ) => {
       fake.reportCalls.push({ scope, input });
       if (fake.hook) await fake.hook();
       if (fake.failure) throw new Error("postgres password=private");
-      return result();
+      return result(input.metricDefinition);
     },
     readConversions: async (scope: unknown, input: unknown) => {
       fake.reportCalls.push({ scope, input, kind: "conversions" });
@@ -97,10 +104,14 @@ vi.mock("./store.ts", () => ({
         funnels: [],
       };
     },
-    readRealtime: async (scope: unknown) => {
-      fake.reportCalls.push({ scope, realtime: true });
+    readRealtime: async (scope: unknown, metricDefinition?: string) => {
+      fake.reportCalls.push({
+        scope,
+        realtime: true,
+        ...(metricDefinition && { metricDefinition }),
+      });
       return {
-        ...result(),
+        ...result(metricDefinition),
         period: {
           start: "2026-12-01T12:00:00Z",
           end: "2026-12-01T12:05:00Z",
@@ -219,6 +230,36 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           },
         },
       });
+    });
+    it("selects v2 for reports and realtime without loosening query controls", async () => {
+      const metricDefinition = "orbit-native-v2";
+      for (const path of ["report", "realtime"]) {
+        const response = await project.call(
+          "viewer",
+          "GET",
+          `/analytics/sites/${siteId}/${path}?metricDefinition=${metricDefinition}`,
+        );
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toMatchObject({
+          metricDefinition,
+          metrics: sessionQualityFixtureMetrics,
+        });
+      }
+      expect(fake.reportCalls[0].input.metricDefinition).toBe(metricDefinition);
+      expect(fake.reportCalls[1].metricDefinition).toBe(metricDefinition);
+      for (const path of [
+        "report?metricDefinition=unknown",
+        `realtime?metricDefinition=${metricDefinition}&limit=2`,
+        `conversions?metricDefinition=${metricDefinition}`,
+      ]) {
+        const response = await project.call(
+          "viewer",
+          "GET",
+          `/analytics/sites/${siteId}/${path}`,
+        );
+        expect(response.statusCode).toBe(400);
+      }
+      expect(fake.reportCalls).toHaveLength(2);
     });
     it("rejects unknown and cross-project site bindings before analytics access", async () => {
       const foreign = await other.run((tx) =>

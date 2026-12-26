@@ -100,6 +100,11 @@
   .filters > div {
     flex-basis: 100%;
   }
+  .filters > div:first-child {
+    /* Keep a long native select option from expanding the page in WebKit. */
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
   .filters input,
   .filters select {
     min-height: 44px;

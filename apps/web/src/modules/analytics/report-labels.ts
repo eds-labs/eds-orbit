@@ -45,6 +45,13 @@ const en = {
   noRows: "No measured rows for this selection.",
   source: "Source",
   sourceName: "Orbit Native Analytics",
+  metricDefinition: "Measurement version",
+  standardMetrics: "Standard (v1)",
+  browserMetrics: "Browser activity (v2)",
+  pageviewsPerSession: "Pageviews per session",
+  sessionsWithPageviews: "Sessions with pageviews",
+  eventOnlySessions: "Event-only sessions",
+  averageLastPageDwellSeconds: "Time on the last page",
   dataThrough: "Last observed event",
   timezone: "Reporting timezone",
   observed: "Observed data",
@@ -143,6 +150,13 @@ const de: typeof en = {
   noRows: "Keine gemessenen Zeilen für diese Auswahl.",
   source: "Quelle",
   sourceName: "Orbit Native Analytics",
+  metricDefinition: "Messversion",
+  standardMetrics: "Standard (v1)",
+  browserMetrics: "Browser-Aktivität (v2)",
+  pageviewsPerSession: "Seitenaufrufe je Sitzung",
+  sessionsWithPageviews: "Sitzungen mit Seitenaufrufen",
+  eventOnlySessions: "Sitzungen nur mit Ereignissen",
+  averageLastPageDwellSeconds: "Aufenthaltsdauer auf der letzten Seite",
   dataThrough: "Letztes beobachtetes Ereignis",
   timezone: "Berichtszeitzone",
   observed: "Beobachtete Daten",
@@ -196,6 +210,14 @@ const de: typeof en = {
 };
 export const reportText = (locale: "en" | "de") => (locale === "de" ? de : en);
 const reasons: Record<string, [string, string]> = {
+  SESSION_IDENTITY_CONFLICT: [
+    "Conflicting visitor identifiers were observed within a session.",
+    "Innerhalb einer Sitzung wurden widersprüchliche Besucherkennungen erfasst.",
+  ],
+  LEGACY_OBSERVATIONS_EXCLUDED: [
+    "This measurement version includes only v2 browser observations.",
+    "Diese Messversion umfasst ausschließlich v2-Browserbeobachtungen.",
+  ],
   OPEN_CALENDAR_DAY: [
     "This calendar day is not yet closed.",
     "Dieser Kalendertag ist noch nicht abgeschlossen.",

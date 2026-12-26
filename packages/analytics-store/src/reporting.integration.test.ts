@@ -116,6 +116,183 @@ describe.skipIf(!enabled)(
       ...extra,
     });
     const range = { startDate: "2024-03-31", endDate: "2024-03-31" };
+    const v2Report = {
+      startDate: "2024-03-30",
+      endDate: "2024-03-31",
+      metricDefinition: "orbit-native-v2",
+    } as const;
+
+    function observedV2(
+      occurredAt: string,
+      sessionId: string,
+      visitorId: string,
+      sessionSequence: number,
+      overrides: Partial<SanitizedEvent> = {},
+    ) {
+      return makeEvent(occurredAt, {
+        observationVersion: 2,
+        sessionId,
+        visitorId,
+        sessionSequence,
+        ...overrides,
+      });
+    }
+
+    it("reports distinct v2 IDs, event-only visits, duration, and bounce across local midnight and DST", async () => {
+      const sessionA = randomUUID(),
+        sessionB = randomUUID(),
+        sessionC = randomUUID(),
+        visitorA = randomUUID(),
+        visitorB = randomUUID();
+      const toolEvent = { type: "event", name: "tool_started" } as const;
+      const events = [
+        observedV2("2024-03-30T22:59:50Z", sessionA, visitorA, 1, {
+          referrer: "https://www.google.de/",
+        }),
+        observedV2("2024-03-30T23:00:00Z", sessionA, visitorA, 2, {
+          url: "https://example.test/pricing",
+        }),
+        observedV2("2024-03-30T23:00:05Z", sessionA, visitorA, 3, toolEvent),
+        observedV2("2024-03-30T23:30:05Z", sessionB, visitorA, 1),
+        observedV2("2024-03-31T21:59:45Z", sessionC, visitorB, 1, toolEvent),
+        observedV2("2024-03-31T21:59:50Z", sessionC, visitorB, 2, toolEvent),
+      ];
+      await seed([
+        ...events,
+        events[0],
+        makeEvent("2024-03-30T12:00:00Z"),
+        makeEvent("2024-03-30T13:00:00Z", { source: "server" }),
+      ]);
+      const result = await report.readReport(scope, {
+        ...v2Report,
+        comparison: "previous",
+      });
+      expect(result.metricDefinition).toBe("orbit-native-v2");
+      expect(result.period.start).toBe("2024-03-29T23:00:00.000Z");
+      expect(result.period.end).toBe("2024-03-31T22:00:00.000Z");
+      expect(result.metrics).toEqual({
+        pageviews: 3,
+        events: 3,
+        sessions: 3,
+        visitors: 2,
+        identifiedSessions: 3,
+        identifiedVisitors: 2,
+        pageviewsPerSession: 1,
+        averageDurationSeconds: 20 / 3,
+        averageLastPageDwellSeconds: null,
+        bounceRate: 0.5,
+        sessionsWithPageviews: 2,
+        eventOnlySessions: 1,
+        conversions: null,
+      });
+      expect(result.comparison?.metrics).toMatchObject({
+        sessions: null,
+        pageviews: 0,
+        eventOnlySessions: null,
+        bounceRate: null,
+      });
+      expect(result.quality.reasons).toContain("LEGACY_OBSERVATIONS_EXCLUDED");
+      expect(result.quality.missingDays).toEqual([]);
+      expect(
+        result.rows.map((row) => [row.key, row.sessions, row.visitors]),
+      ).toEqual([
+        ["2024-03-30", 1, 1],
+        ["2024-03-31", 3, 2],
+      ]);
+      expect(
+        await report.readReport(scope, {
+          ...v2Report,
+          metricDefinition: "orbit-native-v1",
+        }),
+      ).toMatchObject({
+        metricDefinition: "orbit-native-v1",
+        metrics: { pageviews: 5 },
+      });
+      await expect(
+        report.readReport(
+          {
+            ...scope,
+            workspaceId: randomUUID(),
+            projectId: randomUUID(),
+          },
+          v2Report,
+        ),
+      ).rejects.toThrow("ANALYTICS_SITE_NOT_FOUND");
+    });
+
+    it("uses v2 session sequence at equal times and applies earlier accepted facts to acquisition", async () => {
+      const sessionId = randomUUID(),
+        visitorId = randomUUID();
+      const occurrence = "2024-03-31T11:00:00Z";
+      const secondPage = observedV2(occurrence, sessionId, visitorId, 2, {
+        id: "00000000-0000-4000-8000-000000000001",
+        url: "https://example.test/second",
+        referrer: "https://referral.test/",
+      });
+      const firstPage = observedV2(occurrence, sessionId, visitorId, 1, {
+        id: "00000000-0000-4000-8000-000000000002",
+        referrer: "https://www.google.de/",
+      });
+      await seed([secondPage, firstPage]);
+      expect(
+        (await report.readReport(scope, { ...v2Report, dimension: "source" }))
+          .rows,
+      ).toMatchObject([{ key: "organic_search", pageviews: 2, sessions: 1 }]);
+      expect(
+        (await report.readReport(scope, { ...v2Report, dimension: "entry" }))
+          .rows,
+      ).toMatchObject([{ key: "https://example.test/" }]);
+      expect(
+        (await report.readReport(scope, { ...v2Report, dimension: "exit" }))
+          .rows,
+      ).toMatchObject([{ key: secondPage.url }]);
+      await seed([observedV2("2024-03-31T10:59:59Z", sessionId, visitorId, 3)]);
+      expect(
+        (await report.readReport(scope, { ...v2Report, dimension: "source" }))
+          .rows,
+      ).toMatchObject([{ key: "direct", pageviews: 3, sessions: 1 }]);
+      expect(
+        (
+          await report.readReport(scope, {
+            ...v2Report,
+            filters: { source: "organic_search" },
+          })
+        ).metrics,
+      ).toMatchObject({ pageviews: 0, sessions: null });
+    });
+
+    it("keeps activity counts and the known subset when v2 identities are missing or conflicting", async () => {
+      const conflicting = randomUUID();
+      await seed([
+        observedV2("2024-03-31T10:00:00Z", conflicting, randomUUID(), 1),
+        observedV2("2024-03-31T10:00:01Z", conflicting, randomUUID(), 2),
+        observedV2("2024-03-31T11:00:00Z", randomUUID(), randomUUID(), 1),
+        makeEvent("2024-03-31T12:00:00Z", { observationVersion: 2 }),
+      ]);
+      const result = await report.readReport(scope, v2Report);
+      expect(result.metrics).toMatchObject({
+        pageviews: 4,
+        sessions: null,
+        visitors: null,
+        identifiedSessions: 1,
+        identifiedVisitors: 1,
+        pageviewsPerSession: null,
+        sessionsWithPageviews: null,
+        eventOnlySessions: null,
+        averageDurationSeconds: null,
+        bounceRate: null,
+      });
+      expect(result.quality.status).toBe("partial");
+      expect(result.quality.reasons).toEqual(
+        expect.arrayContaining([
+          "SESSION_IDENTITY_CONFLICT",
+          "SESSION_IDENTIFIERS_INCOMPLETE",
+          "VISITOR_IDENTIFIERS_INCOMPLETE",
+        ]),
+      );
+      expect(result.rows[0]).toMatchObject({ sessions: null, visitors: null });
+    });
+
     async function fixture() {
       const a = randomUUID(),
         b = randomUUID(),

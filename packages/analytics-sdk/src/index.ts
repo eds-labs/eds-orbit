@@ -6,11 +6,13 @@ export const browserStandardEvents = [
   "cart_abandoned",
 ] as const;
 export type BrowserStandardEvent = (typeof browserStandardEvents)[number];
-/** Browser-only, dependency-free native analytics client. Never persists browser data. */
+/** Browser-only, dependency-free native analytics client. */
 export type AnalyticsEvent = {
   id: string;
   type: "pageview" | "event" | "outbound";
   timestamp: string;
+  observationVersion?: 2;
+  sessionSequence?: number;
   url: string;
   referrer?: string;
   name?: string;
@@ -29,6 +31,12 @@ export type AnalyticsOptions = {
   referrerPolicy?: "origin" | "url";
   endpoint: string;
   trackingId: string;
+  /** Mark new browser observations for versioned reporting. Disabled by default. */
+  observationVersion?: 2;
+  /** A live, opaque publisher consent-generation token. Never sent to the collector. */
+  identityConsent?: () => string | null;
+  /** Accept and canonicalize an approved pathname. Returning null excludes it. */
+  normalizePathname?: (pathname: string) => string | null;
   /** Consent is required by default, including in cookieless mode. */
   consentRequired?: boolean;
   /** Enable random, memory-only sessions after consent; defaults to false. */
@@ -108,6 +116,93 @@ const MAX_BATCH_BYTES = 60_000;
 const MAX_QUEUE = 100;
 const MAX_ATTEMPTS = 4;
 const SESSION_IDLE_MS = 30 * 60 * 1000;
+const VISITOR_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const IDENTITY_DB = "orbit-analytics";
+const IDENTITY_STORE = "identities";
+const IDENTITY_WAIT_MS = 300;
+
+type BrowserIdentity = {
+  consentGeneration: string;
+  expiresAt: number;
+  lastActivityAt: number;
+  visitorId: string;
+  sessionId: string;
+  sessionSequence: number;
+};
+
+/** A read and its replacement run in the same origin-local transaction across tabs. */
+function updateIdentity(
+  browser: Window,
+  key: string,
+  create: boolean,
+  update: (previous: BrowserIdentity | undefined) => BrowserIdentity | null | undefined,
+): Promise<BrowserIdentity | undefined> {
+  return new Promise((resolve) => {
+    let request: IDBOpenDBRequest;
+    try {
+      if (!browser.indexedDB) { resolve(undefined); return; }
+      request = browser.indexedDB.open(IDENTITY_DB, 1);
+    } catch {
+      resolve(undefined);
+      return;
+    }
+    let transaction: IDBTransaction | undefined;
+    let finished = false;
+    const finish = (result?: BrowserIdentity) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      resolve(result);
+    };
+    const timeout = setTimeout(() => {
+      try { transaction?.abort(); } catch { /* The transaction already ended. */ }
+      finish();
+    }, IDENTITY_WAIT_MS);
+    request.onerror = () => finish();
+    request.onblocked = () => finish();
+    request.onupgradeneeded = () => {
+      if (!create || finished) request.transaction?.abort();
+      else request.result.createObjectStore(IDENTITY_STORE);
+    };
+    request.onsuccess = () => {
+      const database = request.result;
+      if (finished) { database.close(); return; }
+      try {
+        transaction = database.transaction(IDENTITY_STORE, "readwrite");
+        const store = transaction.objectStore(IDENTITY_STORE);
+        let result: BrowserIdentity | null | undefined;
+        const read = store.get(key);
+        read.onsuccess = () => {
+          try {
+            result = update(read.result);
+            if (result === null) store.delete(key);
+            else if (result) store.put(result, key);
+          } catch {
+            transaction?.abort();
+          }
+        };
+        transaction.oncomplete = () => { database.close(); finish(result ?? undefined); };
+        transaction.onabort = () => { database.close(); finish(); };
+      } catch {
+        database.close();
+        finish();
+      }
+    };
+  });
+}
+
+function retryAfterMs(header: string | null, now: number): number {
+  if (!header) return 0;
+  const delay = /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now;
+  return Number.isNaN(delay) ? 0 : Math.min(30_000, Math.max(0, delay));
+}
+
+const isolatableErrors = new Set([
+  "INVALID_BATCH",
+  "TIMESTAMP_OUT_OF_RANGE",
+  "EVENT_NAME_REQUIRED",
+  "URL_INVALID",
+]);
 
 /** Instantiate once per page. Call destroy before replacing the client. */
 export function createAnalytics(
@@ -126,17 +221,28 @@ export function createAnalytics(
   if (!/^[a-zA-Z0-9_-]{16,128}$/.test(options.trackingId))
     throw new Error("Invalid tracking ID");
   const sendUrl = new URL("/v1/events", endpoint).href;
+  const identityKey = JSON.stringify([endpoint.origin, options.trackingId]);
   let granted = false;
   let revoked = false;
   let destroyed = false;
   let queue: Pending[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active: AbortController | undefined;
+  let activeBatchSize = 0;
   let sessionId: string | undefined;
   let visitorId: string | undefined;
   let sessionLastSeen = 0;
   let lastPage: string | undefined;
+  let lastPageEventId: string | undefined;
+  let lastPageSent = false;
   let generation = 0;
+  let consentGeneration: string | null = null;
+  let preparing = Promise.resolve();
+  let preparingCount = 0;
+  let latestRoute: string | undefined;
+  let deferredPage = false;
+  let retryNotBefore = 0;
+  const versionTwo = options.observationVersion === 2;
   const publisherAllowed = () => {
     try { return options.captureAllowed?.() !== false; } catch { return false; }
   };
@@ -148,12 +254,33 @@ export function createAnalytics(
     typeof browser.crypto?.randomUUID === "function" &&
     (granted || options.consentRequired === false);
   const uuid = () => browser.crypto.randomUUID();
+  const hasSpace = () => queue.length + preparingCount + activeBatchSize < MAX_QUEUE;
+  const publisherIdentityToken = () => {
+    try {
+      const token = versionTwo && publisherAllowed() ? options.identityConsent?.() : null;
+      return typeof token === "string" && token.length > 0 && token.length <= 128 ? token : null;
+    } catch { return null; }
+  };
+  const identityToken = () => granted && allowed() ? publisherIdentityToken() : null;
+  function resetIdentity(force = true, revokedGeneration?: string | null) {
+    if (!versionTwo) return;
+    const current = identityToken();
+    if (!force && current === consentGeneration) return;
+    consentGeneration = current;
+    clear(granted && allowed() && lastPageSent);
+    void updateIdentity(browser, identityKey, false, (previous) =>
+      previous && (previous.consentGeneration !== publisherIdentityToken() ||
+        previous.consentGeneration === revokedGeneration)
+        ? null
+        : undefined,
+    );
+  }
   function schedule(delay = 1000) {
     if (!timer && !active && queue.length && allowed())
       timer = setTimeout(() => {
         timer = undefined;
         void flush();
-      }, delay);
+      }, Math.max(delay, retryNotBefore - Date.now()));
   }
   function pageUrl() {
     const url = new URL(browser.location.href);
@@ -161,6 +288,11 @@ export function createAnalytics(
       const route = new URL(url.hash.slice(1), url.origin);
       if (route.origin !== url.origin) return undefined;
       url.pathname = url.pathname.replace(/\/$/, "") + route.pathname;
+    }
+    if (options.normalizePathname) {
+      const pathname = options.normalizePathname(url.pathname);
+      if (!pathname || !pathname.startsWith("/") || /^\/[/\\]/.test(pathname)) return undefined;
+      url.pathname = pathname;
     }
     const clean = sanitizedUrl(url.href);
     if (
@@ -171,92 +303,160 @@ export function createAnalytics(
       return undefined;
     return clean;
   }
-  function capture(type: AnalyticsEvent["type"], name?: string) {
+  const documentEntry = versionTwo ? pageUrl() : undefined;
+  const navigation = browser.performance?.getEntriesByType("navigation")[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  let entryAvailable =
+    versionTwo && documentEntry !== undefined &&
+    navigation?.type !== "reload" && navigation?.type !== "back_forward";
+
+  function capture(type: AnalyticsEvent["type"], name?: string, url = pageUrl()): string | undefined {
+    resetIdentity(false);
     if (
       !allowed() ||
-      (type === "event" &&
-        options.eventAllowlist &&
-        !options.eventAllowlist.includes(name ?? ""))
-    )
-      return;
-    const url = pageUrl();
-    if (
+      (type === "event" && options.eventAllowlist && !options.eventAllowlist.includes(name ?? "")) ||
       !url ||
       (name !== undefined &&
         (!name.trim() ||
           name.length > 100 ||
-          !/^[\p{L}\p{N} _.-]+$/u.test(name)))
+          !/^[\p{L}\p{N} _.-]+$/u.test(name))) ||
+      !hasSpace()
     )
-      return;
-    if (queue.length >= MAX_QUEUE) return;
+      return undefined;
     const now = Date.now();
-    if (options.sessions && granted) {
-      if (!sessionId || now - sessionLastSeen >= SESSION_IDLE_MS)
-        sessionId = uuid();
-      sessionLastSeen = now;
-    }
-    if (options.visitors && granted && !visitorId) visitorId = uuid();
-    const params = new URL(browser.location.href).searchParams;
+    const entry = !versionTwo || (entryAvailable && url === documentEntry);
+    entryAvailable = false;
     const campaign: NonNullable<AnalyticsEvent["campaign"]> = {};
-    for (const [key, parameter] of [
-      ["source", "utm_source"],
-      ["medium", "utm_medium"],
-      ["name", "utm_campaign"],
-    ] as const) {
-      const value = params.get(parameter);
-      if (
-        value &&
-        value.length <= 100 &&
-        /^[a-zA-Z0-9._-]+$/.test(value) &&
-        options.campaignAllowlist?.[key]?.includes(value)
-      )
-        campaign[key] = value;
+    if (entry) {
+      const params = new URL(browser.location.href).searchParams;
+      for (const [key, parameter] of [
+        ["source", "utm_source"],
+        ["medium", "utm_medium"],
+        ["name", "utm_campaign"],
+      ] as const) {
+        const value = params.get(parameter);
+        if (
+          value &&
+          value.length <= 100 &&
+          /^[a-zA-Z0-9._-]+$/.test(value) &&
+          options.campaignAllowlist?.[key]?.includes(value)
+        )
+          campaign[key] = value;
+      }
     }
-    const cleanReferrer = sanitizedUrl(browser.document.referrer);
+    const cleanReferrer = entry ? sanitizedUrl(browser.document.referrer) : undefined;
     const referrer = cleanReferrer && options.referrerPolicy === "origin"
       ? new URL(cleanReferrer).origin + "/" : cleanReferrer;
-    queue.push({
-      attempts: 0,
-      event: {
-        id: uuid(),
-        type,
-        timestamp: new Date(now).toISOString(),
-        url,
-        ...(referrer ? { referrer } : {}),
-        ...(Object.keys(campaign).length ? { campaign } : {}),
-        ...(name ? { name: name.trim() } : {}),
-        ...(sessionId && granted ? { sessionId } : {}),
-        ...(visitorId && granted ? { visitorId } : {}),
-        device: classifyDevice(browser.navigator?.userAgent),
-      },
-    });
+    const event: AnalyticsEvent = {
+      id: uuid(),
+      type,
+      timestamp: new Date(now).toISOString(),
+      url,
+      ...(referrer ? { referrer } : {}),
+      ...(Object.keys(campaign).length ? { campaign } : {}),
+      ...(name ? { name: name.trim() } : {}),
+      device: classifyDevice(browser.navigator?.userAgent),
+    };
+    if (versionTwo) {
+      event.observationVersion = 2;
+      const token = consentGeneration;
+      if (token) {
+        const currentGeneration = generation;
+        preparingCount++;
+        preparing = preparing.then(async () => {
+          const current = () => currentGeneration === generation && allowed() && identityToken() === token;
+          if (!current()) return;
+          const identity = await updateIdentity(browser, identityKey, true, (previous) => {
+            if (!current()) return undefined;
+            const visitor =
+              previous?.consentGeneration === token &&
+              previous.expiresAt > now &&
+              previous.expiresAt <= now + VISITOR_TTL_MS + 300_000
+                ? previous
+                : undefined;
+            const session = visitor && now - visitor.lastActivityAt < SESSION_IDLE_MS ? visitor : undefined;
+            return {
+              consentGeneration: token,
+              expiresAt: visitor?.expiresAt ?? now + VISITOR_TTL_MS,
+              lastActivityAt: Math.max(now, session?.lastActivityAt ?? now),
+              visitorId: visitor?.visitorId ?? uuid(),
+              sessionId: session?.sessionId ?? uuid(),
+              sessionSequence: (session?.sessionSequence ?? 0) + 1,
+            };
+          });
+          if (!current()) return;
+          if (identity) {
+            event.visitorId = identity.visitorId;
+            event.sessionId = identity.sessionId;
+            event.sessionSequence = identity.sessionSequence;
+          }
+          queue.push({ attempts: 0, event });
+          schedule();
+        }).finally(() => {
+          if (currentGeneration === generation) preparingCount--;
+        });
+        return event.id;
+      }
+    } else {
+      if (options.sessions && granted) {
+        if (!sessionId || now - sessionLastSeen >= SESSION_IDLE_MS) sessionId = uuid();
+        sessionLastSeen = now;
+        event.sessionId = sessionId;
+      }
+      if (options.visitors && granted) {
+        visitorId ??= uuid();
+        event.visitorId = visitorId;
+      }
+    }
+    queue.push({ attempts: 0, event });
     schedule();
+    return event.id;
   }
   function pageview() {
+    if (versionTwo) {
+      resetIdentity(false);
+      const url = pageUrl();
+      if (url !== documentEntry) entryAvailable = false;
+      if (latestRoute !== url) {
+        latestRoute = url;
+        lastPage = undefined;
+        lastPageEventId = undefined;
+        lastPageSent = false;
+        deferredPage = false;
+      }
+      if (!url || !allowed() || url === lastPage) return;
+      const captured = capture("pageview", undefined, url);
+      if (captured) {
+        lastPage = url;
+        lastPageEventId = captured;
+      }
+      deferredPage = !captured;
+      return;
+    }
     if (!allowed()) return;
     const url = pageUrl();
     if (!url || url === lastPage) return;
     lastPage = url;
-    capture("pageview");
+    capture("pageview", undefined, url);
   }
   async function flush(): Promise<void> {
-    if (!allowed() || active || !queue.length) return;
+    resetIdentity(false);
+    if (versionTwo && preparingCount) await preparing;
+    if (!allowed() || active || !queue.length || retryNotBefore > Date.now()) return;
     if (timer) {
       clearTimeout(timer);
       timer = undefined;
     }
     const batch: Pending[] = [];
-    // The collector caps bytes as well as event count. Long valid URLs must
-    // split into additional batches instead of losing the entire request.
+    const bodyFor = (items: Pending[]) => JSON.stringify({
+      trackingId: options.trackingId,
+      consent: granted,
+      events: items.map((item) => item.event),
+    });
+    // The collector caps bytes as well as event count.
     while (queue.length && batch.length < BATCH_SIZE) {
-      const events = [...batch, queue[0]].map((item) => item.event);
-      const size = new TextEncoder().encode(
-        JSON.stringify({
-          trackingId: options.trackingId,
-          consent: granted,
-          events,
-        }),
-      ).byteLength;
+      const size = new TextEncoder().encode(bodyFor([...batch, queue[0]])).byteLength;
       if (size > MAX_BATCH_BYTES) break;
       batch.push(queue.shift()!);
     }
@@ -267,44 +467,74 @@ export function createAnalytics(
     }
     const controller = new AbortController();
     const currentGeneration = generation;
+    const current = () =>
+      currentGeneration === generation && allowed() && (!versionTwo || identityToken() === consentGeneration);
     active = controller;
-    let retry = false;
+    activeBatchSize = versionTwo ? batch.length : 0;
+    let retryDelay = 0;
+    let transportPaused = false;
+    async function send(items: Pending[]): Promise<Pending[]> {
+      if (!current()) return [];
+      if (controller.signal.aborted || transportPaused) return items;
+      try {
+        if (items.some(({ event }) => event.id === lastPageEventId)) lastPageSent = true;
+        const response = await browser.fetch(sendUrl, {
+          method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+          headers: { "Content-Type": "application/json" },
+          ...(versionTwo && { keepalive: true }),
+          signal: controller.signal,
+          body: bodyFor(items),
+        });
+        if (response.status === 408 || response.status === 429 || response.status >= 500) {
+          transportPaused = true;
+          if (versionTwo) retryDelay = Math.max(retryDelay, retryAfterMs(response.headers?.get("retry-after"), Date.now()));
+          return items.filter((item) => ++item.attempts < MAX_ATTEMPTS);
+        }
+        // Permanent per-item failures can reject the whole batch. Bisect only the
+        // recognized responses, stopping at one item without consuming transient retries.
+        const error = versionTwo && items.length > 1 && response.status === 400
+          ? (await response.json?.().catch(() => undefined))?.error
+          : undefined;
+        if (versionTwo && current() && items.length > 1 && (
+          response.status === 413 || isolatableErrors.has(error)
+        )) {
+          const middle = Math.floor(items.length / 2);
+          const left = await send(items.slice(0, middle));
+          const right = await send(items.slice(middle));
+          return [...left, ...right];
+        }
+        return [];
+      } catch {
+        transportPaused = true;
+        return items.filter((item) => ++item.attempts < MAX_ATTEMPTS);
+      }
+    }
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await browser.fetch(sendUrl, {
-        method: "POST",
-        mode: "cors",
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          trackingId: options.trackingId,
-          consent: granted,
-          events: batch.map((item) => item.event),
-        }),
-      });
-      retry =
-        response.status === 408 ||
-        response.status === 429 ||
-        response.status >= 500;
-    } catch {
-      retry = true;
+      const retries = await send(batch);
+      if (!current()) return;
+      const delay = transportPaused
+        ? Math.max(retryDelay, Math.min(30000, 1000 * 2 ** (retries[0]?.attempts || 1)))
+        : 1000;
+      if (versionTwo && transportPaused) retryNotBefore = Date.now() + delay;
+      queue = [...retries, ...queue].slice(0, MAX_QUEUE);
+      active = undefined;
+      activeBatchSize = 0;
+      if (deferredPage && hasSpace()) pageview();
+      schedule(delay);
     } finally {
       clearTimeout(timeout);
-      if (active === controller) active = undefined;
-      if (currentGeneration === generation && allowed()) {
-        if (retry)
-          queue = [
-            ...batch.filter((item) => ++item.attempts < MAX_ATTEMPTS),
-            ...queue,
-          ].slice(0, MAX_QUEUE);
-        schedule(
-          retry ? Math.min(30000, 1000 * 2 ** (batch[0]?.attempts ?? 1)) : 1000,
-        );
+      if (active === controller) {
+        active = undefined;
+        activeBatchSize = 0;
       }
     }
   }
+  const pagehide = () => { void flush(); };
+  if (versionTwo) browser.addEventListener("pagehide", pagehide);
   const originalPush = browser.history.pushState;
   const originalReplace = browser.history.replaceState;
   const push: History["pushState"] = function (data, unused, url) {
@@ -343,16 +573,26 @@ export function createAnalytics(
     }
   };
   if (options.automaticOutbound !== false) browser.document.addEventListener("click", click);
-  function clear() {
+  function clear(preservePageview = false) {
     generation++;
     queue = [];
+    preparing = Promise.resolve();
+    preparingCount = 0;
+    retryNotBefore = 0;
+    deferredPage = false;
     if (timer) clearTimeout(timer);
     timer = undefined;
     active?.abort();
     active = undefined;
+    activeBatchSize = 0;
     sessionId = undefined;
     visitorId = undefined;
-    lastPage = undefined;
+    if (!preservePageview) {
+      latestRoute = undefined;
+      lastPage = undefined;
+      lastPageEventId = undefined;
+      lastPageSent = false;
+    }
   }
   if (options.automaticPageviews !== false) pageview();
   return {
@@ -360,13 +600,17 @@ export function createAnalytics(
       if (destroyed || (granted && !revoked)) return;
       granted = true;
       revoked = false;
+      resetIdentity(false);
       if (options.automaticPageviews !== false) pageview();
     },
     revokeConsent() {
+      const previous = consentGeneration;
       granted = false;
       revoked = true;
-      clear();
+      if (versionTwo) resetIdentity(true, previous);
+      else clear();
     },
+    resetIdentity() { resetIdentity(); },
     standardEvent(name: BrowserStandardEvent) {
       if (!browserStandardEvents.includes(name))
         throw new Error("BACKEND_OR_UNKNOWN_STANDARD_EVENT");
@@ -380,6 +624,7 @@ export function createAnalytics(
     destroy() {
       destroyed = true;
       clear();
+      browser.removeEventListener("pagehide", pagehide);
       browser.removeEventListener("popstate", pageview);
       browser.removeEventListener("hashchange", pageview);
       browser.document.removeEventListener("click", click);

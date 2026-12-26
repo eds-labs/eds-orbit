@@ -22,3 +22,30 @@ describe("analytics persistence minimization", () => {
   it("accepts minimized records without visitor identity", () =>
     expect(sanitizedEventSchema.parse(event)).toEqual(event));
 });
+
+it("validates browser-v2 provenance and requires paired scoped IDs with a sequence", () => {
+  const id = "11111111-1111-8111-8111-111111111111";
+  const anonymous = { ...event, id, observationVersion: 2, source: "browser" };
+  const identified = {
+    ...anonymous,
+    sessionId: id,
+    visitorId: id,
+    sessionSequence: 1,
+  };
+  expect(sanitizedEventSchema.parse(anonymous)).toEqual(anonymous);
+  expect(sanitizedEventSchema.parse(identified)).toEqual(identified);
+  for (const extra of [
+    { source: "server" },
+    { sessionId: undefined },
+    { visitorId: undefined },
+    { visitorId: event.id },
+    { id: event.id },
+    { sessionSequence: undefined },
+    { sessionSequence: -1 },
+    { observationVersion: undefined },
+  ]) {
+    expect(
+      sanitizedEventSchema.safeParse({ ...identified, ...extra }).success,
+    ).toBe(false);
+  }
+});

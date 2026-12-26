@@ -15,6 +15,13 @@ import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { analyticsImports } from "./import-history.ts";
 import { analyticsReporting } from "./reporting.ts";
 import {
+  AnalyticsEventTimeError,
+  observationVersion,
+  sessionSequence,
+  validBrowserObservation,
+  withinAnalyticsEventWindow,
+} from "./browser-observation.ts";
+import {
   stageDerived,
   refreshDerived,
   retryDerived,
@@ -62,6 +69,7 @@ const cleanUrl = z
       return false;
     }
   });
+const scopedBrowserId = z.uuid({ version: "v8" });
 const label = z
   .string()
   .max(100)
@@ -108,6 +116,8 @@ export const sanitizedEventSchema = z
       .uuid()
       .transform((v) => v.toLowerCase())
       .optional(),
+    observationVersion,
+    sessionSequence,
     campaign: z
       .strictObject({
         source: label.optional(),
@@ -116,6 +126,16 @@ export const sanitizedEventSchema = z
       })
       .optional(),
   })
+  .refine(
+    (v) =>
+      validBrowserObservation(v) &&
+      (v.observationVersion !== 2 ||
+        (v.source === "browser" &&
+          scopedBrowserId.safeParse(v.id).success &&
+          (!v.sessionId || scopedBrowserId.safeParse(v.sessionId).success) &&
+          (!v.visitorId || scopedBrowserId.safeParse(v.visitorId).success))),
+    "BROWSER_OBSERVATION_INVALID",
+  )
   .refine(
     (v) => !v.geography || v.source === "server",
     "GEOGRAPHY_REQUIRES_AUTHENTICATED_SERVER",
@@ -404,11 +424,12 @@ export function createAnalyticsStore(connectionString: string) {
     async enqueue(site: AnalyticsSite, raw: SanitizedEvent[]) {
       const events = batchSchema.parse(raw);
       const now = Date.now();
-      for (const event of events) {
-        const at = Date.parse(event.occurredAt);
-        if (at < now - 7 * 86400000 || at > now + 5 * 60000)
-          throw new Error("ANALYTICS_EVENT_TIME_INVALID");
-      }
+      if (
+        events.some(
+          (event) => !withinAnalyticsEventWindow(event.occurredAt, now),
+        )
+      )
+        throw new AnalyticsEventTimeError();
       const scope = {
         workspaceId: site.workspaceId,
         projectId: site.projectId,
@@ -723,8 +744,13 @@ export {
   maintainAnalyticsPartitions,
 } from "./maintenance.ts";
 
-export { reportInputSchema, comparisonPeriod } from "./reporting.ts";
+export {
+  reportInputSchema,
+  comparisonPeriod,
+  analyticsMetricDefinitions,
+} from "./reporting.ts";
 export type {
+  AnalyticsMetricDefinition,
   AnalyticsReportInput,
   AnalyticsReportResult,
   AnalyticsReportRow,

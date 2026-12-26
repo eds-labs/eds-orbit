@@ -18,20 +18,24 @@ import {
 import { createSite } from "../src/modules/analytics/service.ts";
 import { analyticsTools } from "../src/modules/analytics/tools.ts";
 import { lacksModuleConsent } from "../src/platform/mcp/scopes.ts";
+import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality.ts";
 const remote = vi.hoisted(() => ({ sites: new Map<string, any>(), reads: 0 }));
-function facts() {
+function facts(metricDefinition = "orbit-native-v1") {
   return {
     source: "orbit-native",
-    metricDefinition: "orbit-native-v1",
+    metricDefinition,
     period: { startDate: "2026-12-01", endDate: "2026-12-02", timezone: "UTC" },
     dataThrough: "2026-12-02T12:00:00Z",
-    metrics: {
-      pageviews: 3,
-      events: 1,
-      visitors: null,
-      sessions: null,
-      conversions: 0,
-    },
+    metrics:
+      metricDefinition === "orbit-native-v2"
+        ? sessionQualityFixtureMetrics
+        : {
+            pageviews: 3,
+            events: 1,
+            visitors: null,
+            sessions: null,
+            conversions: 0,
+          },
     rows: [],
     totalRows: 0,
     quality: {
@@ -49,11 +53,15 @@ function facts() {
 vi.mock("../src/modules/analytics/store.ts", () => ({
   analyticsReportStore: () => ({
     getSite: async ({ siteId }: { siteId: string }) => remote.sites.get(siteId),
-    readReport: async () => {
+    readReport: async (
+      _scope: unknown,
+      input: { metricDefinition?: string },
+    ) => {
       remote.reads++;
-      return facts();
+      return facts(input.metricDefinition);
     },
-    readRealtime: async () => facts(),
+    readRealtime: async (_scope: unknown, metricDefinition?: string) =>
+      facts(metricDefinition),
     readGoals: async () => ({
       goals: [],
       funnels: [],
@@ -294,6 +302,31 @@ describe.skipIf(
         tx.entity.count({ where: { kind: "action_requests" } }),
       ),
     ).toBe(before);
+  });
+  it("returns the same v2 facts through REST and MCP", async () => {
+    const metricDefinition = "orbit-native-v2";
+    for (const [name, path] of [
+      ["analytics_overview", "report"],
+      ["analytics_realtime", "realtime"],
+    ] as const) {
+      const response = await project.call(
+        "viewer",
+        "GET",
+        `/analytics/sites/${siteId}/${path}?metricDefinition=${metricDefinition}`,
+      );
+      expect(response.statusCode).toBe(200);
+      const output = (await call(name, { siteId, metricDefinition })).result
+        .structuredContent.result;
+      expect(output).toEqual(response.json());
+      expect(output).toMatchObject({
+        metricDefinition,
+        metrics: sessionQualityFixtureMetrics,
+      });
+    }
+    const report = (
+      await call("analytics_data_quality", { siteId, metricDefinition })
+    ).result.structuredContent.result;
+    expect(report.metricDefinition).toBe(metricDefinition);
   });
   it("refuses missing consent, foreign site and extra tenant arguments before report reads", async () => {
     const reads = remote.reads;

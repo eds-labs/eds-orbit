@@ -120612,6 +120612,19 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "orbit-native-v1",
+                "orbit-native-v2"
+              ]
+            },
+            "in": "query",
+            "name": "metricDefinition",
+            "required": false,
+            "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "in": "path",
@@ -120634,7 +120647,44 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "metricDefinition",
+                    "metrics"
+                  ],
+                  "additionalProperties": true,
+                  "properties": {
+                    "metricDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-native-v1",
+                        "orbit-native-v2"
+                      ],
+                      "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "pageviewsPerSession": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "sessionsWithPageviews": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "eventOnlySessions": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "averageLastPageDwellSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Always null. Terminal page dwell is not measured."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -120645,7 +120695,44 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "metricDefinition",
+                    "metrics"
+                  ],
+                  "additionalProperties": true,
+                  "properties": {
+                    "metricDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-native-v1",
+                        "orbit-native-v2"
+                      ],
+                      "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "pageviewsPerSession": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "sessionsWithPageviews": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "eventOnlySessions": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "averageLastPageDwellSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Always null. Terminal page dwell is not measured."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -120841,6 +120928,19 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "orbit-native-v1",
+                "orbit-native-v2"
+              ]
+            },
+            "in": "query",
+            "name": "metricDefinition",
+            "required": false,
+            "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "in": "path",
@@ -120863,7 +120963,44 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "metricDefinition",
+                    "metrics"
+                  ],
+                  "additionalProperties": true,
+                  "properties": {
+                    "metricDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-native-v1",
+                        "orbit-native-v2"
+                      ],
+                      "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "pageviewsPerSession": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "sessionsWithPageviews": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "eventOnlySessions": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "averageLastPageDwellSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Always null. Terminal page dwell is not measured."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -120874,7 +121011,44 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "required": [
+                    "metricDefinition",
+                    "metrics"
+                  ],
+                  "additionalProperties": true,
+                  "properties": {
+                    "metricDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-native-v1",
+                        "orbit-native-v2"
+                      ],
+                      "description": "Choose v2 browser observations explicitly. The default is orbit-native-v1."
+                    },
+                    "metrics": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "pageviewsPerSession": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "sessionsWithPageviews": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "eventOnlySessions": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "averageLastPageDwellSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Always null. Terminal page dwell is not measured."
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

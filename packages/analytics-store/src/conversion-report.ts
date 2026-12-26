@@ -18,7 +18,10 @@ export type ConversionsReport = AnalyticsReportResult & {
   totals: ConversionTotals;
   goals: GoalConversionRow[];
 };
-export type ConversionReportInput = AnalyticsReportInput & {
+export type ConversionReportInput = Omit<
+  AnalyticsReportInput,
+  "metricDefinition"
+> & {
   goalId?: string;
   goalRevision?: number;
 };

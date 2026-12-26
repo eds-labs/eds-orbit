@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classifyDevice, createAnalytics, sanitizedUrl } from "./index";
+import { classifyDevice, createAnalytics, sanitizedUrl, type AnalyticsEvent } from "./index";
 
 function fixture() {
   const target = new EventTarget();
@@ -328,4 +328,161 @@ it("rechecks a live publisher policy before retry transport",async()=>{
  vi.useFakeTimers();let allowed=true;const state=fixture();state.fetch.mockResolvedValue({status:503});
  const {client,fetch}=make({captureAllowed:()=>allowed},state);client.grantConsent();await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
  allowed=false;await vi.advanceTimersByTimeAsync(5000);await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+describe("versioned browser observations", () => {
+  it("uses the publisher pathname allowlist, including returning from excluded routes", async () => {
+    const { client, fetch, history } = make({
+      observationVersion: 2,
+      normalizePathname: (path: string) => path === "/" ? path : path.replace(/\/$/, "") + "/",
+      pathAllowlist: ["/start/", "/next/"],
+      campaignAllowlist: { source: ["newsletter"] },
+    });
+    client.grantConsent();
+    history.pushState(null, "", "/private");
+    history.pushState(null, "", "/start/?utm_source=newsletter");
+    history.replaceState(null, "", "/start?secret=ignored");
+    history.pushState(null, "", "/next");
+    await client.flush();
+    const events = payload(fetch).events;
+    expect(events.map((event: AnalyticsEvent) => event.url)).toEqual([
+      "https://site.test/start/",
+      "https://site.test/start/",
+      "https://site.test/next/",
+    ]);
+    expect(events[0]).toMatchObject({
+      observationVersion: 2,
+      referrer: "https://ref.test/path",
+      campaign: { source: "newsletter" },
+    });
+    expect(events[1].referrer).toBeUndefined();
+    expect(events[1].campaign).toBeUndefined();
+    expect(events[2].referrer).toBeUndefined();
+    expect(events.every((event: AnalyticsEvent) => !event.sessionId && !event.visitorId)).toBe(true);
+    expect(fetch.mock.calls[0][1].keepalive).toBe(true);
+  });
+
+  it("records the current route when a full queue finally has space", async () => {
+    vi.useFakeTimers();
+    const { client, fetch, history } = make({
+      observationVersion: 2,
+      automaticPageviews: false,
+    });
+    client.grantConsent();
+    for (let i = 0; i < 100; i++) client.event("action");
+    history.pushState(null, "", "/next");
+    client.pageview();
+    await vi.runAllTimersAsync();
+    const events = fetch.mock.calls.flatMap((_, index) => payload(fetch, index).events);
+    expect(events).toHaveLength(101);
+    expect(events.filter((event: AnalyticsEvent) => event.type === "pageview")).toMatchObject([
+      { url: "https://site.test/next" },
+    ]);
+  });
+
+  it("isolates rejected events within a batch while keeping IDs and never retrying origin failures", async () => {
+    const { client, fetch } = make({ observationVersion: 2, automaticPageviews: false });
+    fetch.mockImplementation(async (_url, init) => {
+      const events: AnalyticsEvent[] = JSON.parse(init.body).events;
+      if (events.some((event) => event.name === "invalid")) {
+        return Response.json({ error: "TIMESTAMP_OUT_OF_RANGE" }, { status: 400 });
+      }
+      return Response.json({}, { status: events[0].name === "blocked" ? 403 : 202 });
+    });
+    client.grantConsent();
+    client.event("first");
+    client.event("invalid");
+    client.event("blocked");
+    client.event("last");
+    await client.flush();
+
+    const eventsByRequest = fetch.mock.calls.map((_, index) => payload(fetch, index).events);
+    expect(eventsByRequest.map((events: AnalyticsEvent[]) => events.map((event) => event.name))).toEqual([
+      ["first", "invalid", "blocked", "last"],
+      ["first", "invalid"],
+      ["first"],
+      ["invalid"],
+      ["blocked", "last"],
+    ]);
+    for (const events of eventsByRequest) {
+      for (const event of events) expect(eventsByRequest[0]).toContainEqual(event);
+    }
+  });
+
+  it("honors Retry-After even when the publisher calls flush again", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({ observationVersion: 2 });
+    fetch.mockResolvedValueOnce(Response.json({}, { status: 429, headers: { "Retry-After": "5" } }));
+    client.grantConsent();
+    await client.flush();
+    await client.flush();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(payload(fetch, 1).events).toEqual(payload(fetch).events);
+  });
+
+  it("emits no identifiers when separately authorized storage is unavailable", async () => {
+    let identity = "publisher-choice-generation";
+    const { client, fetch } = make({ observationVersion: 2, identityConsent: () => identity });
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toMatchObject({ observationVersion: 2 });
+    expect(JSON.stringify(payload(fetch))).not.toContain(identity);
+    expect(payload(fetch).events[0].visitorId).toBeUndefined();
+    expect(payload(fetch).events[0].sessionId).toBeUndefined();
+    expect(payload(fetch).events[0].sessionSequence).toBeUndefined();
+
+    client.event("discard_on_identity_change");
+    identity = "a-later-decision";
+    client.resetIdentity();
+    await client.flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("pauses the rest of a split v2 batch on a transient response without consuming attempts", async () => {
+  vi.useFakeTimers();
+  const { client, fetch } = make({ observationVersion: 2, automaticPageviews: false });
+  fetch
+    .mockResolvedValueOnce(Response.json({ error: "INVALID_BATCH" }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 429, headers: { "Retry-After": "5" } }))
+    .mockImplementation(async () => Response.json({}, { status: 503 }));
+  client.grantConsent();
+  for (const name of ["first", "second", "third", "fourth"]) client.event(name);
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(payload(fetch, 1).events).toEqual(payload(fetch).events.slice(0, 2));
+  await vi.advanceTimersByTimeAsync(4999);
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(payload(fetch, 2).events).toEqual(payload(fetch).events);
+  await vi.runAllTimersAsync();
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(payload(fetch, 5).events).toEqual(payload(fetch).events.slice(2));
+});
+
+it("preserves an already sent pageview across identity-only consent changes", async () => {
+  let preference: string | null = null;
+  const { client, fetch, history } = make({
+    observationVersion: 2,
+    identityConsent: () => preference,
+  });
+  client.grantConsent();
+  await client.flush();
+  preference = "new-grant";
+  client.resetIdentity();
+  client.pageview();
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  history.pushState(null, "", "/next");
+  preference = null;
+  client.resetIdentity();
+  client.pageview();
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(payload(fetch, 1).events).toMatchObject([{ url: "https://site.test/next" }]);
 });

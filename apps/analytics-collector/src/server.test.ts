@@ -57,6 +57,7 @@ describe("independent analytics collector", () => {
       },
     });
     expect(response.statusCode).toBe(202);
+    expect(response.json()).toEqual({ status: "accepted", received: 1 });
     expect(store.enqueue).toHaveBeenCalledWith(site, [
       {
         id: event.id,
@@ -215,6 +216,9 @@ describe("independent analytics collector", () => {
     });
     expect(response.statusCode).toBe(503);
     expect(response.headers["retry-after"]).toBe("5");
+    expect(response.headers["access-control-expose-headers"]).toBe(
+      "retry-after",
+    );
     expect(response.body).not.toContain("private");
   });
   it("enforces bounded requests and per-process IP rate limits", async () => {
@@ -511,5 +515,135 @@ describe("authenticated conversion metadata", () => {
         .statusCode,
     ).toBe(400);
     expect((await send({}, false)).statusCode).toBe(403);
+  });
+});
+
+describe("browser observation v2", () => {
+  it("uses the authorized site and exact origin as identity namespaces and shows durable receipts", async () => {
+    const { app, store } = await fixture();
+    const originA = headers.origin;
+    const originB = "https://app.example.test";
+    const boundSite = { ...site, allowedOrigins: [originA, originB] };
+    vi.mocked(store.lookupSite).mockResolvedValue(boundSite);
+    const rawId = "00000000-0000-4000-8000-000000000033";
+    const post = (origin: string) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/events",
+        headers: { ...headers, origin },
+        payload: {
+          ...batch,
+          events: [
+            {
+              ...event,
+              url: origin + "/page",
+              observationVersion: 2,
+              sessionId: rawId,
+              visitorId: rawId,
+              sessionSequence: 1,
+            },
+          ],
+        },
+      });
+    const first = await post(originA);
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 1,
+      duplicates: 0,
+    });
+    const normalized = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(normalized).toMatchObject({
+      observationVersion: 2,
+      sessionSequence: 1,
+      source: "browser",
+    });
+    expect(normalized.sessionId).not.toBe(rawId);
+    expect(normalized.visitorId).not.toBe(rawId);
+    expect(normalized.sessionId).not.toBe(normalized.visitorId);
+    vi.mocked(store.enqueue).mockResolvedValueOnce({
+      accepted: 0,
+      duplicates: 1,
+    });
+    expect((await post(originA)).json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 0,
+      duplicates: 1,
+    });
+    expect(vi.mocked(store.enqueue).mock.calls[1][1][0]).toEqual(normalized);
+    expect((await post(originB)).statusCode).toBe(202);
+    const otherOrigin = vi.mocked(store.enqueue).mock.calls[2][1][0];
+    expect(otherOrigin.id).not.toBe(normalized.id);
+    expect(otherOrigin.sessionId).not.toBe(normalized.sessionId);
+    expect(otherOrigin.visitorId).not.toBe(normalized.visitorId);
+    vi.mocked(store.lookupSite).mockResolvedValue({
+      ...boundSite,
+      workspaceId: "00000000-0000-4000-8000-000000000022",
+      projectId: "00000000-0000-4000-8000-000000000023",
+      id: "00000000-0000-4000-8000-000000000024",
+    });
+    expect((await post(originA)).statusCode).toBe(202);
+    const otherSite = vi.mocked(store.enqueue).mock.calls[3][1][0];
+    expect(otherSite.sessionId).not.toBe(normalized.sessionId);
+    expect(otherSite.visitorId).not.toBe(normalized.visitorId);
+  });
+
+  it("validates identity pairs and sequencing, and refuses v2 on authenticated server ingestion", async () => {
+    const store: CollectorStore = {
+      lookupSite: async () => site,
+      authenticateServer: async () => site,
+      enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      health: async () => true,
+    };
+    const { app } = await fixture({ store });
+    const v2 = { ...event, observationVersion: 2 };
+    const post = (events: unknown[], url = "/v1/events") =>
+      app.inject({
+        method: "POST",
+        url,
+        headers: { ...headers, authorization: "Bearer " + "x".repeat(43) },
+        payload: { ...batch, events },
+      });
+    expect((await post([v2], "/v1/server-events")).statusCode).toBe(400);
+    expect(
+      (await post([event, { ...v2, sessionId: event.id }])).statusCode,
+    ).toBe(400);
+    expect((await post([v2, { ...v2, sessionSequence: 1 }])).statusCode).toBe(
+      400,
+    );
+    expect(
+      (
+        await post([
+          {
+            ...v2,
+            sessionId: event.id,
+            visitorId: event.id,
+            sessionSequence: 0,
+          },
+        ])
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post([
+          v2,
+          {
+            ...v2,
+            timestamp: new Date(+now - 7 * 86_400_000 - 1).toISOString(),
+          },
+        ])
+      ).json(),
+    ).toEqual({ error: "TIMESTAMP_OUT_OF_RANGE" });
+    expect(store.enqueue).not.toHaveBeenCalled();
+    expect((await post([v2])).statusCode).toBe(202);
+    const [persisted] = vi.mocked(store.enqueue).mock.lastCall![1];
+    expect(persisted).toMatchObject({
+      observationVersion: 2,
+      source: "browser",
+    });
+    expect(persisted).not.toHaveProperty("visitorId");
+    expect(persisted).not.toHaveProperty("sessionId");
   });
 });

@@ -14,16 +14,12 @@ import {
   getDashboardWidget,
   type DashboardWidgetDefinition,
 } from "../../../../../packages/studio/src/dashboard";
-import {
-  analyticsPath,
-  sitePath,
-  type AnalyticsSite,
-  type AnalyticsSites,
-} from "./api";
+import { analyticsPath, type AnalyticsSite, type AnalyticsSites } from "./api";
 import {
   defaultPeriod,
   metricNumber,
   reportPath,
+  realtimePath,
   validReportRange,
   type AnalyticsReport,
   type Dimension,
@@ -143,6 +139,10 @@ function SiteWidget({
     endDate: period === "custom" ? (filters.endDate ?? "") : range.endDate,
     compare: "previous",
     filter: "",
+    metricDefinition:
+      definition.id === "analytics.conversions"
+        ? undefined
+        : scope?.selection.metricDefinition,
   };
   const baseSelection =
     scope && widget.instance.config.filterMode !== "own"
@@ -173,9 +173,9 @@ function SiteWidget({
   const dimension = dimensionFor[definition.id] ?? "date";
   // Shared parameter order lets identical KPI reads share the same bounded loader request.
   const path = realtime
-    ? sitePath(projectId, site.id, "/realtime")
+    ? realtimePath(projectId, selection)
     : reportPath(projectId, selection, dimension, 0, 200);
-  const target = `${href}?${new URLSearchParams({ site: site.id, startDate: selection.startDate, endDate: selection.endDate, compare: selection.compare })}`;
+  const target = `${href}?${new URLSearchParams({ site: site.id, startDate: selection.startDate, endDate: selection.endDate, compare: selection.compare, ...(selection.metricDefinition && { metricDefinition: selection.metricDefinition }) })}`;
   return (
     <WidgetResource<AnalyticsReport>
       id={definition.id}

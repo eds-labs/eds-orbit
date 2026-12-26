@@ -35,12 +35,23 @@ export const reportDimensions = [
   "country",
   "region",
 ] as const;
+export const analyticsMetricDefinitions = [
+  "orbit-native-v1",
+  "orbit-native-v2",
+] as const;
+export type AnalyticsMetricDefinition =
+  (typeof analyticsMetricDefinitions)[number];
+const browserV2Predicate = `payload @> '{"source":"browser","observationVersion":2}'::jsonb`;
+
 export const reportInputSchema = z
   .strictObject({
     startDate: date,
     endDate: date,
     timezone: z.string().max(100).optional(),
     dimension: z.enum(reportDimensions).default("date"),
+    metricDefinition: z
+      .enum(analyticsMetricDefinitions)
+      .default("orbit-native-v1"),
     filters: z
       .strictObject({
         page: z.string().max(2048).optional(),
@@ -83,6 +94,10 @@ export type AnalyticsMetrics = {
   identifiedVisitors: number;
   averageDurationSeconds: number | null;
   bounceRate: number | null;
+  pageviewsPerSession?: number | null;
+  sessionsWithPageviews?: number | null;
+  eventOnlySessions?: number | null;
+  averageLastPageDwellSeconds?: null;
   conversions: number | null;
   conversionRate?: number | null;
   convertedSessions?: number;
@@ -101,7 +116,7 @@ export type AnalyticsReportResult = {
   rows: AnalyticsReportRow[];
   totalRows: number;
   source: "orbit-native";
-  metricDefinition: "orbit-native-v1";
+  metricDefinition: AnalyticsMetricDefinition;
   dataThrough: string | null;
   period: {
     start: string;
@@ -168,6 +183,7 @@ export function comparisonPeriod(
 export function reportCte(
   filters: Record<string, string | undefined>,
   params: unknown[],
+  browserV2 = false,
 ) {
   const predicates: string[] = [];
   const fields: Record<string, string> = {
@@ -192,26 +208,55 @@ export function reportCte(
       predicates.push(`${fields[key]}=$${params.length}`);
     }
   }
-  return `WITH window_events AS MATERIALIZED (SELECT * FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2 AND $3::text IS NOT NULL),
+  const scopedEvents = browserV2 ? ` AND ${browserV2Predicate}` : "";
+  // Under FORCE RLS the planner may use only the site prefix of the JSON expression
+  // index. Build the selected-ID set once so retained events are scanned at most once.
+  const relatedEvents = browserV2
+    ? `SELECT e.* FROM analytics.events e
+        WHERE e.payload ? 'sessionId' AND e.${browserV2Predicate}
+          AND (SELECT jsonb_object_agg(sid, true) FROM ids) ? (e.payload->>'sessionId')`
+    : "SELECT e.* FROM analytics.events e JOIN ids ON e.payload->>'sessionId'=ids.sid";
+  const sequence = browserV2 ? " (payload->>'sessionSequence')::bigint," : "";
+  const reverseSequence = browserV2
+    ? " (payload->>'sessionSequence')::bigint DESC,"
+    : "";
+  const conflictingIdentity = browserV2
+    ? ", count(DISTINCT payload->>'visitorId')<>1 OR count(*) FILTER(WHERE payload ? 'visitorId')<>count(*) identity_conflict"
+    : "";
+  const validatedIdentities = browserV2
+    ? `, coalesce(s.identity_conflict,false) identity_conflict,
+      CASE WHEN NOT s.identity_conflict THEN w.payload->>'sessionId' END report_session_id,
+      CASE WHEN NOT s.identity_conflict THEN w.payload->>'visitorId' END report_visitor_id`
+    : "";
+  const identityJoin = browserV2
+    ? " LEFT JOIN session_stats s ON w.payload->>'sessionId'=s.sid"
+    : "";
+  const useSessionSource = browserV2 ? " AND NOT s.identity_conflict" : "";
+  return `WITH window_events AS MATERIALIZED (SELECT * FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2 AND $3::text IS NOT NULL${scopedEvents}),
  ids AS (SELECT DISTINCT payload->>'sessionId' sid FROM window_events WHERE payload ? 'sessionId'),
- session_events AS MATERIALIZED (SELECT e.* FROM analytics.events e JOIN ids ON e.payload->>'sessionId'=ids.sid),
- firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events ORDER BY payload->>'sessionId',occurred_at,event_id),
- lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events ORDER BY payload->>'sessionId',occurred_at DESC,event_id DESC),
- page_firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at,event_id),
- page_lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at DESC,event_id DESC),
- session_stats AS (SELECT payload->>'sessionId' sid,min(occurred_at) first_at,max(occurred_at) last_at,count(*) event_count,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews FROM session_events GROUP BY 1),
- attributed AS (SELECT w.*,coalesce(f.first_payload,w.payload) acquisition FROM window_events w LEFT JOIN firsts f ON w.payload->>'sessionId'=f.sid),
+ session_events AS MATERIALIZED (${relatedEvents}),
+ firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events ORDER BY payload->>'sessionId',occurred_at,${sequence}event_id),
+ lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events ORDER BY payload->>'sessionId',occurred_at DESC,${reverseSequence}event_id DESC),
+ page_firsts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload first_payload,occurred_at first_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at,${sequence}event_id),
+ page_lasts AS (SELECT DISTINCT ON (payload->>'sessionId') payload->>'sessionId' sid,payload last_payload,occurred_at last_at FROM session_events WHERE payload->>'type'='pageview' ORDER BY payload->>'sessionId',occurred_at DESC,${reverseSequence}event_id DESC),
+ session_stats AS (SELECT payload->>'sessionId' sid,min(occurred_at) first_at,max(occurred_at) last_at,count(*) event_count,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews${conflictingIdentity} FROM session_events GROUP BY 1),
+ attributed AS (SELECT w.*,coalesce(f.first_payload,w.payload) acquisition${validatedIdentities} FROM window_events w${identityJoin} LEFT JOIN firsts f ON w.payload->>'sessionId'=f.sid${useSessionSource}),
  classified AS (SELECT a.*,analytics.acquisition_source(acquisition) source,analytics.search_engine(acquisition) search_engine,analytics.social_network(acquisition) social_network FROM attributed a),
  filtered AS MATERIALIZED (SELECT * FROM classified ${predicates.length ? "WHERE " + predicates.join(" AND ") : ""})`;
 }
-function metricsFrom(r: Record<string, unknown>): AnalyticsMetrics {
+function metricsFrom(
+  r: Record<string, unknown>,
+  browserV2: boolean,
+): AnalyticsMetrics {
   const all = number(r.total),
     sessionIdentified = number(r.session_identified),
     visitorIdentified = number(r.visitor_identified);
+  const sessions =
+    all > 0 && sessionIdentified === all ? number(r.sessions) : null;
   return {
     pageviews: number(r.pageviews),
     events: number(r.custom_events),
-    sessions: all > 0 && sessionIdentified === all ? number(r.sessions) : null,
+    sessions,
     visitors: all > 0 && visitorIdentified === all ? number(r.visitors) : null,
     identifiedSessions: number(r.sessions),
     identifiedVisitors: number(r.visitors),
@@ -223,6 +268,16 @@ function metricsFrom(r: Record<string, unknown>): AnalyticsMetrics {
       all > 0 && sessionIdentified === all && r.bounce !== null
         ? number(r.bounce)
         : null,
+    ...(browserV2
+      ? {
+          pageviewsPerSession: sessions ? number(r.pageviews) / sessions : null,
+          sessionsWithPageviews:
+            sessions === null ? null : number(r.sessions_with_pageviews),
+          eventOnlySessions:
+            sessions === null ? null : number(r.event_only_sessions),
+          averageLastPageDwellSeconds: null,
+        }
+      : {}),
     conversions: null,
   };
 }
@@ -269,12 +324,39 @@ export function analyticsReporting(scoped: Scoped) {
         )
       ).rows[0];
     const params: unknown[] = [dates.start, dates.end, timezone];
-    const cte = reportCte(input.filters, params);
+    const browserV2 = input.metricDefinition === "orbit-native-v2";
+    const cte = reportCte(input.filters, params, browserV2);
+    const sessionId = browserV2 ? "report_session_id" : "payload->>'sessionId'";
+    const visitorId = browserV2 ? "report_visitor_id" : "payload->>'visitorId'";
+    const sessionPresent = browserV2
+      ? "report_session_id IS NOT NULL"
+      : "payload ? 'sessionId'";
+    const visitorPresent = browserV2
+      ? "report_visitor_id IS NOT NULL"
+      : "payload ? 'visitorId'";
+    const identityCounts = `count(*) FILTER(WHERE ${sessionPresent}) session_identified,count(*) FILTER(WHERE ${visitorPresent}) visitor_identified,count(DISTINCT ${sessionId}) sessions,count(DISTINCT ${visitorId}) visitors`;
+    const sessionCohort = `s.sid IN (SELECT ${sessionId} FROM filtered)`;
+    const totalsCte = browserV2
+      ? `${cte}, cohort_stats AS MATERIALIZED (
+           SELECT s.* FROM session_stats s WHERE (
+             SELECT jsonb_object_agg(report_session_id, true)
+             FROM filtered WHERE report_session_id IS NOT NULL
+           ) ? s.sid
+         )`
+      : cte;
+    const scopedStats = browserV2
+      ? "FROM cohort_stats s WHERE true"
+      : `FROM session_stats s WHERE ${sessionCohort}`;
+    const browserTotals = browserV2
+      ? `, count(*) FILTER(WHERE identity_conflict) conflicts,
+           (SELECT count(*) FROM cohort_stats WHERE pageviews>0) sessions_with_pageviews,
+           (SELECT count(*) FROM cohort_stats WHERE pageviews=0) event_only_sessions`
+      : "";
     const totals = (
       await c.query(
-        `${cte} SELECT count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,count(*) FILTER(WHERE payload ? 'sessionId') session_identified,count(*) FILTER(WHERE payload ? 'visitorId') visitor_identified,count(DISTINCT payload->>'sessionId') sessions,count(DISTINCT payload->>'visitorId') visitors,max(received_at) data_through,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,country}' IS NOT NULL) country_identified,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,region}' IS NOT NULL) region_identified,
-  (SELECT avg(extract(epoch FROM s.last_at-s.first_at)) FROM session_stats s WHERE s.sid IN (SELECT payload->>'sessionId' FROM filtered)) duration,
-  (SELECT avg((s.event_count=1 AND s.pageviews=1)::integer)::double precision FROM session_stats s WHERE s.sid IN (SELECT payload->>'sessionId' FROM filtered) AND s.pageviews>0) bounce FROM filtered`,
+        `${totalsCte} SELECT count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,${identityCounts},max(received_at) data_through,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,country}' IS NOT NULL) country_identified,count(*) FILTER(WHERE payload->>'source'='server' AND payload#>>'{geography,source}'='server' AND payload#>>'{geography,region}' IS NOT NULL) region_identified,
+  (SELECT avg(extract(epoch FROM s.last_at-s.first_at)) ${scopedStats}) duration,
+  (SELECT avg((s.event_count=1 AND s.pageviews=1)::integer)::double precision ${scopedStats} AND s.pageviews>0) bounce${browserTotals} FROM filtered`,
         params,
       )
     ).rows[0];
@@ -293,7 +375,7 @@ export function analyticsReporting(scoped: Scoped) {
         const table = entry ? "page_firsts" : "page_lasts";
         const payload = entry ? "first_payload" : "last_payload";
         const at = entry ? "first_at" : "last_at";
-        groups = `SELECT endpoints.*,coalesce(p.pageviews,0)::bigint pageviews FROM (SELECT f.${payload}->>'url' key,count(*)::bigint total,0::bigint custom_events,count(*)::bigint session_identified,count(*) FILTER(WHERE f.${payload} ? 'visitorId') visitor_identified,count(*)::bigint sessions,count(DISTINCT f.${payload}->>'visitorId') visitors FROM ${table} f WHERE f.${at}>=$1 AND f.${at}<$2 AND f.sid IN (SELECT payload->>'sessionId' FROM filtered) GROUP BY 1) endpoints LEFT JOIN (SELECT payload->>'url' key,count(*) pageviews FROM filtered WHERE payload->>'type'='pageview' GROUP BY 1) p USING(key)`;
+        groups = `SELECT endpoints.*,coalesce(p.pageviews,0)::bigint pageviews FROM (SELECT f.${payload}->>'url' key,count(*)::bigint total,0::bigint custom_events,count(*)::bigint session_identified,count(*) FILTER(WHERE f.${payload} ? 'visitorId') visitor_identified,count(*)::bigint sessions,count(DISTINCT f.${payload}->>'visitorId') visitors FROM ${table} f WHERE f.${at}>=$1 AND f.${at}<$2 AND f.sid IN (SELECT ${sessionId} FROM filtered) GROUP BY 1) endpoints LEFT JOIN (SELECT payload->>'url' key,count(*) pageviews FROM filtered WHERE payload->>'type'='pageview' GROUP BY 1) p USING(key)`;
       } else {
         const extra =
           input.dimension === "event"
@@ -303,7 +385,7 @@ export function analyticsReporting(scoped: Scoped) {
               : input.dimension === "social"
                 ? "WHERE social_network<>'unknown'"
                 : "";
-        groups = `SELECT ${dimensions[input.dimension]} key,count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,count(*) FILTER(WHERE payload ? 'sessionId') session_identified,count(*) FILTER(WHERE payload ? 'visitorId') visitor_identified,count(DISTINCT payload->>'sessionId') sessions,count(DISTINCT payload->>'visitorId') visitors FROM filtered ${extra} GROUP BY 1`;
+        groups = `SELECT ${dimensions[input.dimension]} key,count(*) total,count(*) FILTER(WHERE payload->>'type'='pageview') pageviews,count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')) custom_events,${identityCounts} FROM filtered ${extra} GROUP BY 1`;
       }
       const result = await c.query(
         `${cte},groups AS (${groups}) SELECT *,count(*) OVER() total_rows FROM groups ORDER BY ${input.dimension === "date" ? "key ASC" : "pageviews DESC,total DESC,key ASC"} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -338,11 +420,15 @@ export function analyticsReporting(scoped: Scoped) {
       .rows[0];
     const observed = (
       await c.query(
-        `SELECT DISTINCT to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD') AS day_label FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2`,
+        `SELECT DISTINCT to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD') AS day_label${browserV2 ? `, (${browserV2Predicate}) AS browser_v2` : ""} FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2`,
         [dates.start, dates.end, timezone],
       )
-    ).rows.map((r) => r.day_label);
-    const observedDays = new Set(observed);
+    ).rows;
+    const observedDays = new Set(
+      observed
+        .filter((r) => !browserV2 || r.browser_v2)
+        .map((r) => r.day_label),
+    );
     const missingDays: string[] = [];
     if (!range)
       for (
@@ -354,6 +440,9 @@ export function analyticsReporting(scoped: Scoped) {
         if (!observedDays.has(day)) missingDays.push(day);
       }
     const reasons = ["OBSERVATION_COVERAGE_UNKNOWN"];
+    if (browserV2 && observed.some((r) => !r.browser_v2))
+      reasons.push("LEGACY_OBSERVATIONS_EXCLUDED");
+    if (number(totals.conflicts)) reasons.push("SESSION_IDENTITY_CONFLICT");
     if (number(totals.total) === 0) reasons.push("NO_OBSERVATIONS");
     if (number(totals.session_identified) < number(totals.total))
       reasons.push("SESSION_IDENTIFIERS_INCOMPLETE");
@@ -374,11 +463,11 @@ export function analyticsReporting(scoped: Scoped) {
         reasons.push("GEOGRAPHY_PARTIAL");
     }
     const result: AnalyticsReportResult = {
-      metrics: metricsFrom(totals),
+      metrics: metricsFrom(totals, browserV2),
       rows,
       totalRows,
       source: "orbit-native",
-      metricDefinition: "orbit-native-v1",
+      metricDefinition: input.metricDefinition,
       dataThrough: iso(totals.data_through),
       period: {
         start: new Date(dates.start).toISOString(),
@@ -390,15 +479,22 @@ export function analyticsReporting(scoped: Scoped) {
         status:
           number(totals.total) === 0
             ? "empty"
-            : reasons.some((r) =>
-                  [
-                    "PENDING_EVENTS",
-                    "AGGREGATES_PENDING",
-                    "QUARANTINED_EVENTS",
-                    "RETENTION_LIMIT",
-                    "TRACKING_DISABLED",
-                    "CONFIGURATION_STALE",
-                  ].includes(r),
+            : reasons.some(
+                  (r) =>
+                    [
+                      "PENDING_EVENTS",
+                      "AGGREGATES_PENDING",
+                      "QUARANTINED_EVENTS",
+                      "RETENTION_LIMIT",
+                      "TRACKING_DISABLED",
+                      "CONFIGURATION_STALE",
+                    ].includes(r) ||
+                    (browserV2 &&
+                      [
+                        "SESSION_IDENTIFIERS_INCOMPLETE",
+                        "VISITOR_IDENTIFIERS_INCOMPLETE",
+                        "SESSION_IDENTITY_CONFLICT",
+                      ].includes(r)),
                 )
               ? "partial"
               : "observed",
@@ -413,6 +509,7 @@ export function analyticsReporting(scoped: Scoped) {
         },
       },
     };
+    if (browserV2) return result;
     const conversions = await readConversionTotals(
       c,
       cte,
@@ -482,6 +579,8 @@ export function analyticsReporting(scoped: Scoped) {
       const { funnelId, ...rest } = raw;
       const id = z.uuid().optional().parse(funnelId);
       const input = reportInputSchema.parse(rest);
+      if (input.metricDefinition !== "orbit-native-v1")
+        throw new Error("CONVERSION_REPORT_METRIC_DEFINITION_UNSUPPORTED");
       return scoped(scope, async (c) => {
         const base = await query(c, input);
         const params: unknown[] = [
@@ -505,6 +604,8 @@ export function analyticsReporting(scoped: Scoped) {
         })
         .parse({ goalId, goalRevision });
       const input = reportInputSchema.parse(rest);
+      if (input.metricDefinition !== "orbit-native-v1")
+        throw new Error("CONVERSION_REPORT_METRIC_DEFINITION_UNSUPPORTED");
       return scoped(scope, async (c) => {
         const base = await query(c, input, undefined, selection);
         const params: unknown[] = [
@@ -579,7 +680,10 @@ export function analyticsReporting(scoped: Scoped) {
         return result;
       });
     },
-    async readRealtime(scope: AnalyticsScope) {
+    async readRealtime(
+      scope: AnalyticsScope,
+      metricDefinition?: AnalyticsMetricDefinition,
+    ) {
       const end = new Date();
       const start = new Date(+end - 5 * 60000);
       return scoped(scope, (c) =>
@@ -589,6 +693,7 @@ export function analyticsReporting(scoped: Scoped) {
             startDate: start.toISOString().slice(0, 10),
             endDate: end.toISOString().slice(0, 10),
             dimension: "page",
+            metricDefinition,
           }),
           { start, end },
         ),

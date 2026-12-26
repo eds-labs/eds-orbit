@@ -5,6 +5,8 @@ import {
 } from "../../../packages/studio/src/dashboard";
 import { analyticsReportTable } from "../../../packages/studio/src/table-references";
 
+import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality";
+
 // Real shell, native module, Studio runtime and widgets; scoped API facts are synthetic.
 const projectId = "11111111-1111-4111-8111-111111111111";
 const siteId = "33333333-3333-4333-8333-333333333333";
@@ -159,6 +161,7 @@ async function fixture(
       const currentSite = sites.find((site) => path.includes(site.id));
       if (!currentSite) return json({ error: { code: "NOT_FOUND" } }, 404);
       const realtime = path.endsWith("/realtime");
+      const v2 = url.searchParams.get("metricDefinition") === "orbit-native-v2";
       const dimension = url.searchParams.get("dimension") ?? "page";
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -188,17 +191,19 @@ async function fixture(
           visitors: null,
         }),
       );
-      const metrics = {
-        pageviews: currentSite.id === otherId ? 5 : 0,
-        events: 0,
-        sessions: null,
-        visitors: null,
-        identifiedSessions: 0,
-        identifiedVisitors: 0,
-        averageDurationSeconds: null,
-        bounceRate: null,
-        conversions: null,
-      };
+      const metrics = v2
+        ? sessionQualityFixtureMetrics
+        : {
+            pageviews: currentSite.id === otherId ? 5 : 0,
+            events: 0,
+            sessions: null,
+            visitors: null,
+            identifiedSessions: 0,
+            identifiedVisitors: 0,
+            averageDurationSeconds: null,
+            bounceRate: null,
+            conversions: null,
+          };
       return json({
         site: {
           id: currentSite.id,
@@ -219,7 +224,7 @@ async function fixture(
         rows,
         totalRows,
         source: "orbit-native",
-        metricDefinition: "orbit-native-v1",
+        metricDefinition: v2 ? "orbit-native-v2" : "orbit-native-v1",
         dataThrough: "2026-12-16T12:00:00Z",
         quality: {
           status: "partial",
@@ -334,6 +339,63 @@ test("renders native reports, exact server filters and nullable period compariso
       requests.some((url) => url.searchParams.get("compare") === "previous"),
     )
     .toBe(true);
+});
+
+test("selects and renders identical v2 facts in the report, dashboard and realtime", async ({
+  page,
+}) => {
+  const requests = await fixture(page);
+  const range = `site=${siteId}&startDate=2026-12-01&endDate=2026-12-02&compare=none`;
+  await page.goto(`${routePrefix}/pages?${range}`);
+  await page
+    .getByLabel("Messversion", { exact: true })
+    .selectOption("orbit-native-v2");
+  await page
+    .getByRole("button", { name: "Filter anwenden", exact: true })
+    .click();
+  const metrics = page.getByRole("region", {
+    name: "Besucherübersicht",
+    exact: true,
+  });
+  for (const [name, value] of [
+    ["Eindeutige Besucherkennungen", "2"],
+    ["Absprungrate", "50"],
+    ["Seitenaufrufe je Sitzung", "1"],
+    ["Sitzungen nur mit Ereignissen", "1"],
+    ["Aufenthaltsdauer auf der letzten Seite", "—"],
+  ]) {
+    await expect(
+      metrics
+        .getByRole("rowheader", { name, exact: true })
+        .locator("..")
+        .getByRole("cell"),
+    ).toContainText(value);
+  }
+  await expect(
+    page.getByText("Messversion: orbit-native-v2", { exact: true }),
+  ).toBeVisible();
+  await page.goto(`${routePrefix}?${range}&metricDefinition=orbit-native-v2`);
+  const visitors = page.locator('[data-widget-id="analytics.visitors"]');
+  await expect(
+    visitors.getByText("Messversion: orbit-native-v2", { exact: true }),
+  ).toBeVisible();
+  await expect(visitors.getByText("2", { exact: true })).toBeVisible();
+  await expect
+    .poll(() =>
+      requests.some(
+        (url) =>
+          url.pathname.endsWith("/realtime") &&
+          url.searchParams.get("metricDefinition") === "orbit-native-v2",
+      ),
+    )
+    .toBe(true);
+  await page.goto(
+    `${routePrefix}/realtime?${range}&metricDefinition=orbit-native-v2`,
+  );
+  await expect(
+    page.getByText("Messversion: orbit-native-v2", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Messversion")).toHaveValue("orbit-native-v2");
 });
 
 test("uses native and Studio dashboards while respecting configured site and table layouts", async ({
