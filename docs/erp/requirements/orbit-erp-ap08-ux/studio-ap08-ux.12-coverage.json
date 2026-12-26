@@ -38,6 +38,11 @@
       "reason": "Quick selection and full opening use the authorized record identity and the list session. The actor-scoped visit restores list controls and focus independently of Studio preferences."
     },
     {
+      "id": "orderReviewControls",
+      "status": "protected",
+      "reason": "Submission for review, the current assessment, and an order release hold remain accessible through the native draft editor. Their shared versioned write path is independent of the effective Studio layout."
+    },
+    {
       "id": "orderDraftAddressDisclosure",
       "status": "native",
       "reason": "The registered address component keeps its existing field contract. Its compact disclosure exposes the native validation controls and maintains focus during error recovery."

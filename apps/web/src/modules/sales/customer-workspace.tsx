@@ -1,5 +1,6 @@
 "use client";
 
+import { OrderReviewHold } from "./order-review-hold";
 import { customerGroupsRequested } from "@/platform/erp/navigation";
 import { ErpPageStar } from "@/platform/erp/workspace";
 import {
@@ -820,6 +821,7 @@ function ScopedCustomers() {
       <Loading />
     ) : selected ? (
       <div ref={recordContent} className="space-y-4">
+        {section === "general" && <OrderReviewHold kind="customer" id={selected.id} />}
         {!studio.layout && section === "general" && PartnerOverview && (
           <PartnerOverview partnerId={selected.partnerId} />
         )}

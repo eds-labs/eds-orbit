@@ -13,6 +13,12 @@ connects Sales delivery booking (SAL-005 and SAL-006) to Logistics parcel
 allocation, carrier labels, tracking and batch actions. It records acceptance
 checks, migration verification and the boundary for future consumers.
 
+## ERP AP08-WF.05 order review (local)
+
+The [order review contract](erp/requirements/ap08-wf05-order-review.md) connects
+the SAL-019 Commerce intake, SAL-004 commercial release and BST-026 reservation
+rules to a scoped review queue, rule simulation and auditable decisions.
+
 ## ERP AP08-WF.03 dispatch workspace (local)
 
 The [dispatch workspace contract](erp/requirements/ap08-wf03-dispatch-workspace.md)

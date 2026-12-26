@@ -5,6 +5,14 @@ covered by a single order lifecycle, supported by focused regression and
 browser checks. See the [acceptance record](erp/requirements/sales-order-workflow-acceptance.md)
 for the six criteria, fixes, verification results and pilot boundaries.
 
+## ERP AP08-WF.05 order review (local)
+
+Sales can review new warehouse-order drafts and retain imported exceptions.
+Versioned rules in ERP Administration govern source-specific automatic
+release. Existing Sales checks, reservations and shipping readiness own the
+released order. The Commerce adapter boundary and the independent default-off
+switch are documented in the [order review contract](erp/requirements/ap08-wf05-order-review.md).
+
 ## ERP automatic release of imported Commerce orders (local)
 
 The Sales contract `autoReleaseImportedCommerceOrder` accepts a normalized
