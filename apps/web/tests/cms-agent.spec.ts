@@ -379,12 +379,18 @@ test("starts a test from a schedule-only agent and polls its execution", async (
   const base = `/p/${projectId}/agents`;
   await page.goto(base);
   await expect(page.getByRole("button", { name: "Jetzt ausführen" })).toBeVisible();
-  await page.getByRole("link", { name: "Blog- und SEO-Agent für Familienorganisation" }).click();
-  await page.getByRole("button", { name: "Jetzt ausführen" }).click();
-  await expect(page.getByLabel("Testmodus")).toBeChecked();
+  const agentName = "Blog- und SEO-Agent für Familienorganisation";
+  await page.getByRole("link", { name: agentName }).click();
+  await expect(page).toHaveURL(`${base}/saved-agent`);
+  const heading = page.getByRole("heading", { name: agentName, exact: true });
+  await expect(heading).toBeVisible();
+  await page.locator(".page-head").filter({ has: heading })
+    .getByRole("button", { name: "Jetzt ausführen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Agent jetzt ausführen" });
+  await expect(dialog.getByLabel("Testmodus")).toBeChecked();
   const goal = "Eine Vorschau zur Ferienplanung erstellen";
-  await page.getByRole("textbox", { name: "Aufgabenanweisung (optional)" }).fill(goal);
-  await page.getByRole("button", { name: "Test starten" }).click();
+  await dialog.getByRole("textbox", { name: "Aufgabenanweisung (optional)" }).fill(goal);
+  await dialog.getByRole("button", { name: "Test starten" }).click();
   await expect(page).toHaveURL(`${base}/saved-agent/executions/local-test-order`);
   await expect(page.getByRole("status").filter({ hasText: "Testlauf" })).toBeVisible();
   await expect(page.getByText("cms_editorial_context", { exact: true })).toBeVisible();
