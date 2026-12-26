@@ -859,11 +859,12 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
   const blogSchedule = [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }];
   const blogTools = [...template.defaults.tools!, "work_search_tasks", "work_get_task", "work_propose_comment", "work_propose_tasks"];
 
-  async function blogWorkflow() {
+  async function blogWorkflow(maxModelCalls = 8) {
     const who = await agent(p, siteId, {
       name: "Synthetic household blog",
       modules: [...template.defaults.modules!, "work"],
       tools: blogTools,
+      limits: { ...template.defaults.limits!, maxModelCalls },
       budget: { runCeilingMicros: 1_000_000, monthlyCeilingMicros: 1_000_000 },
       triggers: blogSchedule,
     });
@@ -883,7 +884,7 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       functionCall("work_get_task", { number: task.number }),
       functionCall("cms_entry_get", { entryId: related.entryId, includeBody: false }),
     ];
-    return { who, editorialTopic, reads };
+    return { who, editorialTopic, reads, related };
   }
 
   it.each([4, 5])("reproduces the historical context block after %i paid read turns", async (rounds) => {
@@ -912,8 +913,8 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     expect((result.result as { actionRequestIds: string[] }).actionRequestIds).toEqual([]);
   });
 
-  it("manually runs a schedule-only blog in test mode and exposes live context without product writes", async () => {
-    const { who, editorialTopic, reads } = await blogWorkflow();
+  it("completes a manual schedule-only blog test beyond eight model calls without product writes", async () => {
+    const { who, editorialTopic, reads, related } = await blogWorkflow(12);
     const before = await p.run((tx) => Promise.all([
       tx.cmsEntry.count({ where: { projectId: p.owner.projectId } }),
       tx.entity.count({ where: { kind: "action_requests", projectId: p.owner.projectId } }),
@@ -933,7 +934,17 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       ...input, requestId: randomUUID(),
     }))).rejects.toMatchObject({ code: "AGENT_CONCURRENCY_LIMIT" });
 
-    mock.replies.push(...reads, functionCall("cms_draft_create", draft(siteId, editorialTopic)), done);
+    mock.replies.push(
+      reads[0]!,
+      reads[2]!,
+      reads[3]!,
+      functionCall("cms_editorial_context", { q: "checklist" }),
+      reads[1]!,
+      reads[4]!,
+      functionCall("cms_entry_get", { entryId: related.entryId, includeBody: false, draftVersion: related.draftVersion }),
+      functionCall("cms_draft_create", draft(siteId, editorialTopic)),
+      done,
+    );
     let observedProgress: Awaited<ReturnType<typeof workOrderProgressView>> | undefined;
     let liveStatus: string | undefined;
     let liveSteps: unknown;
@@ -964,7 +975,8 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       expect.objectContaining({ attempt: 1, inputTokens: 100, phase: "succeeded" }),
       expect.objectContaining({ attempt: 2, inputBytes: expect.any(Number), inputLimitTokens: expect.any(Number) }),
     ]));
-    expect(mock.requests).toHaveLength(7);
+    expect(mock.requests).toHaveLength(9);
+    expect(Number(result.spentMicros)).toBe(63);
     expect(result.result).toMatchObject({ actionRequestIds: [], testPreviews: [{ title: editorialTopic }] });
     const after = await p.run((tx) => Promise.all([
       tx.cmsEntry.count({ where: { projectId: p.owner.projectId } }),

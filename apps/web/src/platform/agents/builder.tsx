@@ -13,6 +13,7 @@ import { useShell, type ShellContextValue } from "@/platform/shell/shell-context
 import { moduleLabel } from "@/platform/shell/approval-presentation";
 import { AppLink } from "@/platform/ui/app-link";
 import type { AgentSetup } from "@/platform/shell/types";
+import { MAX_AGENT_MODEL_CALLS } from "../../../../../packages/schemas/src/agent-limits";
 import { agentPaths, errorCode, useAgentAction } from "./api";
 import {
   activationBody,
@@ -547,7 +548,7 @@ function BuilderForm({
                     : "Model calls per execution"
                 }
                 min={1}
-                max={8}
+                max={MAX_AGENT_MODEL_CALLS}
                 value={config.limits.maxModelCalls}
                 onChange={(n) =>
                   update({
