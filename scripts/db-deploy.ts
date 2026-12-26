@@ -320,7 +320,7 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT UPDATE ("deliveryId","shipmentId","releaseHash","dispatchHash","cancelHash",state,version,quote) ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');
-  await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt") ON "FinanceShipment" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt",parcel,lines,"workflowVersion","cancellationState",cancellation,"handedOverAt","workflowTrackingCheckedAt") ON "FinanceShipment" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"receivedAt") ON "FinanceReturnCase" TO orbit_app');
   await migrator.query(
     'GRANT SELECT,INSERT ON "LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnReplacement" TO orbit_app',
@@ -361,6 +361,8 @@ try {
   await migrator.query('GRANT SELECT ON "SalesInvoiceSourceFinding" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "SalesInvoiceDraft" TO orbit_app');
   await migrator.query('GRANT UPDATE (version,status,snapshot,"updatedAt","issuedInvoiceId","issueRequestId","issueRequestHash") ON "SalesInvoiceDraft" TO orbit_app');
+  await migrator.query('GRANT SELECT,INSERT ON "LogisticsShipmentBatch" TO orbit_app');
+  await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "LogisticsShipmentBatch" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');

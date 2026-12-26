@@ -11,6 +11,7 @@ import type {
   HomeWidget,
   Label,
   PartnerHistoryPanels,
+  DeliveryShipmentProps,
   DispatchWorkspaceProps,
   SalesArticleCreationProps,
   SalesOrderQuickProps,
@@ -71,6 +72,7 @@ export type ShellContextValue = {
   partnerHistories?: PartnerHistoryPanels;
   salesOrderQuick?: ComponentType<SalesOrderQuickProps>;
   dispatchWorkspace?: ComponentType<DispatchWorkspaceProps>;
+  deliveryShipmentWorkflow?: ComponentType<DeliveryShipmentProps>;
   salesArticleCreation?: ComponentType<SalesArticleCreationProps>;
   /** The URL of a page in the open project. */
   hrefOf: (key: string) => string;

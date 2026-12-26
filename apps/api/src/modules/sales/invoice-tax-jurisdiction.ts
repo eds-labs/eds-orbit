@@ -72,6 +72,7 @@ export async function readShipmentTaxRoute(
       projectId: scope.projectId,
       deliveryId: delivery.id,
       bookingState: "booked",
+      cancellationState: { not: "cancelled" },
       originShipmentId: null,
     },
     select: { parcel: true },

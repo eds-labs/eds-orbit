@@ -229,10 +229,14 @@ export async function fulfilmentReference(tx: DbTx, s: Scope, id: string) {
   );
   const sources = await readDeliverySourceGroups(tx, s, [delivery]);
   const [physical] = await physicalPositions(tx, s, [delivery], sources);
+  const knownRecipient = storedRecipient.safeParse(source.snapshot);
   return {
     delivery,
     order,
     companyId: source.companyId,
+    defaultRecipient: knownRecipient.success
+      ? consolidatedRecipient(knownRecipient.data)
+      : null,
     recipient: sources.has(delivery.id) || order.noChargeReplacement
       ? consolidatedRecipient(source.snapshot)
       : null,

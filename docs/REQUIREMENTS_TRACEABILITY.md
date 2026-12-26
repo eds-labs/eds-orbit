@@ -6,6 +6,13 @@ The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptanc
 ties the native order flow to SAL-002, SAL-004–006, SAL-008, SAL-011, SAL-016,
 SAL-019 and BST-026. Broader requirement status remains in the ERP catalog.
 
+## ERP AP08-WF.04 shipment workflow (local)
+
+The [shipment workflow contract](erp/requirements/ap08-wf04-shipment-workflow.md)
+connects Sales delivery booking (SAL-005 and SAL-006) to Logistics parcel
+allocation, carrier labels, tracking and batch actions. It records acceptance
+checks, migration verification and the boundary for future consumers.
+
 ## ERP AP08-WF.03 dispatch workspace (local)
 
 The [dispatch workspace contract](erp/requirements/ap08-wf03-dispatch-workspace.md)

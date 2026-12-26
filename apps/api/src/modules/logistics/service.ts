@@ -41,7 +41,10 @@ import {
 
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import { assessShipmentArticleLogistics } from "./shipment-article-logistics.ts";
-import { assignedParcelQuantities, requireParcelIsolation } from "./parcel-lines.ts";
+import {
+  assignedParcelQuantities,
+  requireParcelIsolation,
+} from "./parcel-lines.ts";
 import { storedParcelPositions } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
 import {
   managedDispatched,
@@ -62,7 +65,7 @@ const conflict = (code: string): never => {
 async function shipmentRecord(tx: DbTx, s: Scope, id: string) {
   return (
     (await tx.financeShipment.findFirst({
-      where: { projectId: s.projectId, id },
+      where: { workspaceId: s.workspaceId, projectId: s.projectId, id },
     })) ?? missing()
   );
 }
@@ -135,6 +138,7 @@ export async function validateOutboundShipment(
   s: Scope,
   i: Pick<ShipmentInput, "deliveryId" | "lines" | "parcel">,
   pickupCountry?: string,
+  excludedShipmentId?: string,
 ) {
   const reference = await fulfilmentReference(tx, s, i.deliveryId);
   const { delivery, shippable, recipient } = reference;
@@ -147,11 +151,20 @@ export async function validateOutboundShipment(
   const positions = shipmentPositions.parse(i.lines);
   if (new Set(positions.map(({ lineId }) => lineId)).size !== positions.length)
     throw new DomainError("SHIPMENT_DUPLICATE_POSITIONS", 422);
-  const assigned = await assignedParcelQuantities(tx, s, delivery.id);
+  const assigned = await assignedParcelQuantities(
+    tx,
+    s,
+    delivery.id,
+    excludedShipmentId,
+  );
   for (const { lineId, quantity } of positions) {
-    const capacity = shippable.find((position) => position.lineId === lineId)?.quantity;
-    if (capacity === undefined) throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
-    if (quantity + (assigned.get(lineId) ?? 0) > capacity) conflict("SHIPMENT_QUANTITY_EXCEEDED");
+    const capacity = shippable.find(
+      (position) => position.lineId === lineId,
+    )?.quantity;
+    if (capacity === undefined)
+      throw new DomainError("SHIPMENT_LINE_NOT_PHYSICAL", 409);
+    if (quantity + (assigned.get(lineId) ?? 0) > capacity)
+      conflict("SHIPMENT_QUANTITY_EXCEEDED");
   }
   await requireParcelIsolation(tx, s, delivery.id, positions);
   return reference.companyId;
@@ -161,7 +174,11 @@ export function createConfiguredShipment(
   tx: DbTx,
   scope: Scope,
   input: ShipmentInput,
-  configuration: { bookingState: string; creationKey: string },
+  configuration: {
+    bookingState: string;
+    creationKey: string;
+    replacesShipmentId?: string;
+  },
 ) {
   return insertShipment(tx, scope, input, null, configuration);
 }
@@ -171,7 +188,11 @@ async function insertShipment(
   s: Scope,
   i: ShipmentInput,
   originShipmentId: string | null,
-  configuration?: { bookingState: string; creationKey: string },
+  configuration?: {
+    bookingState: string;
+    creationKey: string;
+    replacesShipmentId?: string;
+  },
 ) {
   const requestHash = configuration
     ? hash({ managedShipment: configuration.creationKey })
@@ -223,7 +244,10 @@ async function insertShipment(
       companyId,
       requestHash,
       originShipmentId,
-      ...(configuration && { bookingState: configuration.bookingState }),
+      ...(configuration && {
+        bookingState: configuration.bookingState,
+        workflowReplacesId: configuration.replacesShipmentId,
+      }),
       providerReference: `orbit:${s.projectId}:${id}`,
     },
   });
@@ -286,14 +310,24 @@ async function shipmentOperation(
   return { operation, shipmentItems };
 }
 
-export async function assessShipment(tx: DbTx, scope: Scope, row: BookingRecord) {
-  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row);
+export async function assessShipment(
+  tx: DbTx,
+  scope: Scope,
+  row: BookingRecord,
+  dispatch = false,
+) {
+  const { operation, shipmentItems } = await shipmentOperation(tx, scope, row, dispatch);
   const assessment = await assessProductOperation(tx, scope, operation);
   return assessShipmentArticleLogistics(tx, scope, assessment, shipmentItems);
 }
 
-export async function previewShipmentOperation(tx: DbTx, s: Scope, id: string) {
-  return assessShipment(tx, s, await shipment(tx, s, id));
+export async function previewShipmentOperation(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  dispatch = false,
+) {
+  return assessShipment(tx, s, await shipment(tx, s, id), dispatch);
 }
 
 export async function assertShipmentHandoff(
@@ -302,6 +336,7 @@ export async function assertShipmentHandoff(
   row: BookingRecord,
   dispatch = false,
 ) {
+  assertShipmentActive(row);
   const { operation, shipmentItems } = await shipmentOperation(
     tx,
     scope,
@@ -339,6 +374,7 @@ async function requirePackagingNotReturned(
 export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   const row = await shipment(tx, s, id);
   if (row.bookingState === SUPPLIER_DISPATCHED) return missing();
+  assertShipmentActive(row);
   if (!row.labelFileId) return row;
   // A label in use or delivered remains a historical document. A prepared
   // label for a yet-to-be-dispatched parcel requires a fresh decision.
@@ -349,7 +385,13 @@ export async function shipmentLabel(tx: DbTx, s: Scope, id: string) {
   return row;
 }
 
+export function assertShipmentActive(row: BookingRecord) {
+  if (row.cancellationState !== "active")
+    conflict("SHIPMENT_CANCELLED_OR_PENDING");
+}
+
 function assertCarrierShipment(row: BookingRecord) {
+  assertShipmentActive(row);
   if (row.bookingState === SUPPLIER_DISPATCHED)
     conflict("SUPPLIER_DISPATCH_EXTERNAL");
   if (manualShipment(row.bookingState))
@@ -379,7 +421,10 @@ async function requireConfiguredCarrierMode(
   ) {
     conflict("SHIPPING_TEST_ACCOUNT_DISABLED");
   }
-  if (forLabelBooking && (snapshot.labelFormat !== "pdf" || !snapshot.capabilities.pdfLabel)) {
+  if (
+    forLabelBooking &&
+    (snapshot.labelFormat !== "pdf" || !snapshot.capabilities.pdfLabel)
+  ) {
     conflict("SHIPPING_LABEL_FORMAT_UNSUPPORTED");
   }
 }
@@ -401,21 +446,38 @@ function validBooking(b: CarrierBooking, reference: string) {
   return b;
 }
 /** Durable intent commits before any provider IO; retry always starts with lookup. */
-export async function bookShipment(s: Scope, id: string) {
+export async function bookShipment(
+  s: Scope,
+  id: string,
+  workflow?: {
+    expectedVersion: number;
+    validate: (tx: DbTx, row: BookingRecord, phase?: "provider") => Promise<void>;
+  },
+) {
   const run = <T>(fn: (tx: DbTx) => Promise<T>) =>
     scoped(s.workspaceId, s.projectId, fn);
   const prepared = await run(async (tx) => {
     await requireFinance(tx, s);
     const row = await shipment(tx, s, id);
     assertCarrierShipment(row);
-    if (
-      row.bookingState === "booked" ||
-      (row.leaseUntil && row.leaseUntil > new Date())
-    )
+    if (workflow) await workflow.validate(tx, row);
+    if (row.bookingState === "booked") return { row, token: null };
+    if (workflow) {
+      if (row.bookingState !== "pending")
+        conflict("CARRIER_RECONCILIATION_REQUIRED");
+      if (row.workflowVersion !== workflow.expectedVersion)
+        conflict("SHIPMENT_VERSION_CONFLICT");
+    }
+    if (row.leaseUntil && row.leaseUntil > new Date())
       return { row, token: null };
     if (row.bookingState === "pending")
       await requirePackagingNotReturned(tx, s, id);
-    await requireConfiguredCarrierMode(tx, s, row, row.bookingState === "pending");
+    await requireConfiguredCarrierMode(
+      tx,
+      s,
+      row,
+      row.bookingState === "pending",
+    );
     const carrier = shippingCarrier(row.carrier);
     if (!carrier || !carrier.idempotentBooking)
       throw new DomainError("CARRIER_NOT_CONFIGURED", 503);
@@ -427,6 +489,7 @@ export async function bookShipment(s: Scope, id: string) {
       where: { id },
       data: {
         bookingState: "booking",
+        workflowVersion: { increment: 1 },
         leaseToken: token,
         leaseUntil: new Date(Date.now() + 120000),
       },
@@ -444,7 +507,7 @@ export async function bookShipment(s: Scope, id: string) {
     const booked =
       lookup.status === "found"
         ? lookup.booking
-        : await beginBooking(run, s, row, token, carrier);
+        : await beginBooking(run, s, row, token, carrier, workflow?.validate);
     if (!booked) return run((tx) => shipmentRecord(tx, s, id));
     const booking = validBooking(booked, row.providerReference);
     return await run((tx) =>
@@ -486,15 +549,18 @@ async function beginBooking(
   row: BookingRecord,
   token: string,
   carrier: NonNullable<ReturnType<typeof shippingCarrier>>,
+  checkWorkflow?: (tx: DbTx, row: BookingRecord, phase: "provider") => Promise<void>,
 ) {
   const prepared = await run(async (tx) => {
     const current = await shipmentRecord(tx, scope, row.id);
     if (current.leaseToken !== token || current.bookingState === "booked")
       return null;
     try {
+      assertShipmentActive(current);
       await requireFinance(tx, scope);
       await requirePackagingNotReturned(tx, scope, current.id);
       await requireConfiguredCarrierMode(tx, scope, current, true);
+      if (checkWorkflow) await checkWorkflow(tx, current, "provider");
       const assessment = await assertShipmentHandoff(tx, scope, current);
       if (
         assessment.articleLogistics.articles.some(
@@ -577,6 +643,7 @@ export async function appendTrackingEvent(
   i: Pick<z.infer<typeof trackingInput>, "state" | "externalKey">,
   occurredAt: Date,
 ) {
+  assertShipmentActive(row);
   if (occurredAt.getTime() > Date.now() + 300000)
     conflict("TRACKING_TIME_INVALID");
   const { id } = row;
@@ -611,7 +678,11 @@ export async function appendTrackingEvent(
   if (advance) {
     await tx.financeShipment.update({
       where: { id },
-      data: { status: i.state, lastEventAt: occurredAt },
+      data: {
+        status: i.state,
+        lastEventAt: occurredAt,
+        workflowVersion: { increment: 1 },
+      },
     });
     await audit(tx, s, "shipping.tracking_advanced", id, { state: i.state });
   }
@@ -632,6 +703,16 @@ export async function syncTracking(s: Scope, id: string) {
   if (events.length > 500) conflict("CARRIER_RESPONSE_INVALID");
   return scoped(s.workspaceId, s.projectId, async (tx) => {
     await requireFinance(tx, s);
+    const current = await shipment(tx, s, id);
+    assertCarrierShipment(current);
+    await requireConfiguredCarrierMode(tx, s, current);
+    if (
+      current.bookingState !== "booked" ||
+      current.bookingId !== row.bookingId ||
+      current.carrier !== row.carrier ||
+      current.providerReference !== row.providerReference
+    )
+      conflict("SHIPMENT_NOT_BOOKED");
     for (const event of events) await recordTracking(tx, s, id, event);
     return shipment(tx, s, id);
   });
@@ -815,6 +896,7 @@ async function settleBooking(
   reconciled: boolean,
 ) {
   const current = await shipmentRecord(tx, s, id);
+  assertShipmentActive(current);
   if (current.bookingState === "booked" || current.leaseToken !== token)
     return current;
   const label = await storeGeneratedPdf(tx, s, {
@@ -843,7 +925,13 @@ async function settleBooking(
   return booked;
 }
 /** Lookup-only recovery: never authorizes a new booking or repeats an external write. */
-export async function reconcileShipment(s: Scope, id: string) {
+export async function reconcileShipment(
+  s: Scope,
+  id: string,
+  workflow?: {
+    validate: (tx: DbTx, row: BookingRecord) => Promise<void>;
+  },
+) {
   const run = <T>(fn: (tx: DbTx) => Promise<T>) =>
     scoped(s.workspaceId, s.projectId, fn);
   const prepared = await run((tx) =>
@@ -858,6 +946,8 @@ export async function reconcileShipment(s: Scope, id: string) {
       },
       async () => {
         const row = await shipmentRecord(tx, s, id);
+        assertShipmentActive(row);
+        if (workflow) await workflow.validate(tx, row);
         if (row.bookingState === "booked") return { row, token: null };
         if (!["booking", "uncertain"].includes(row.bookingState))
           throw new DomainError("RECONCILIATION_NOT_APPLICABLE", 409);
@@ -887,6 +977,24 @@ export async function reconcileShipment(s: Scope, id: string) {
     const lookup = await shippingCarrier(row.carrier)!.lookup(
       row.providerReference,
     );
+    if (lookup.status === "absent" && workflow) {
+      // A definitive lookup reopens preparation. It never submits a booking.
+      return run(async (tx) => {
+        const current = await shipmentRecord(tx, s, id);
+        assertShipmentActive(current);
+        if (current.leaseToken !== token) return current;
+        await audit(tx, s, "shipping.booking_confirmed_absent", id, {});
+        return tx.financeShipment.update({
+          where: { id },
+          data: {
+            bookingState: "pending",
+            leaseToken: null,
+            leaseUntil: null,
+            workflowVersion: { increment: 1 },
+          },
+        });
+      });
+    }
     if (lookup.status !== "found")
       throw new DomainError("CARRIER_RECONCILIATION_REQUIRED", 409);
     const booking = validBooking(lookup.booking, row.providerReference);

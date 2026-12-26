@@ -5917,6 +5917,21 @@ model LogisticsShipmentMethod {
   @@unique([workspaceId, projectId, shipmentId, methodId], map: "logistics_shipment_method_exact_key")
 }
 
+/// Actor-private shipment action results, durable across HTTP retries.
+model LogisticsShipmentBatch {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  id          String   @db.Uuid
+  actorId     String
+  action      String
+  requestHash String
+  entries     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, id])
+}
+
 model FinanceShipment {
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -5942,6 +5957,12 @@ costMinor Int?
 currency String?
 status String @default("pending")
 lastEventAt DateTime? @db.Timestamptz(3)
+workflowVersion Int @default(1)
+cancellationState String @default("active")
+cancellation Json?
+handedOverAt DateTime? @db.Timestamptz(3)
+workflowTrackingCheckedAt DateTime? @db.Timestamptz(3)
+workflowReplacesId String? @db.Uuid
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
 @@unique([projectId, providerReference])

@@ -67,6 +67,15 @@ pick and its outstanding confirmed quantities. A booked or canceled pick
 can leave open order quantities eligible again. This slice provides the
 handoff contract and Sales controls. It requires no schema migration.
 
+## ERP AP08-WF.04 shipment workflow (local)
+
+Dispatch and Sales delivery records share the Logistics parcel panel. The
+workflow groups parcels by booked delivery and supports label import and
+reprint, separate handover, controlled cancellation and individual batch
+results. The automatic carrier path uses a test fixture. The migration and
+independent default-off feature flag are described in the
+[shipment workflow contract](erp/requirements/ap08-wf04-shipment-workflow.md).
+
 ## ERP AP08-WF.03 dispatch workspace (local)
 
 ERP → Shipping offers a Studio workspace for warehouse dispatch. The
