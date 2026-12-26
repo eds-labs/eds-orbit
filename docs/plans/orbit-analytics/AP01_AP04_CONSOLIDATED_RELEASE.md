@@ -11,12 +11,14 @@ This release combines consented site-local sessions (AP01), confirmed business o
 
 ## Verification
 
-- Release-source commit `d26e9f3ca08bf7ff8075005096cb11a12a703299` and image tag `analytics-d26e9f3ca08b` were built together on the separate AMD64 builder. The observed Core schema fingerprint matches the previous production approval. Chromium passed 18 Analytics browser tests and WebKit passed four AP04 tests.
+- Merged Core release-source commit `bbf0e9aee59f86b52549dc42b4236bd39964c006` and image tag `analytics-bbf0e9aee59f` were built together on the separate AMD64 builder. The independent Analytics image `analytics-d26e9f3ca08b` retains the same verified build inputs and passed the isolated packaged integration smoke. The observed Core schema fingerprint matches the previous production approval. Chromium passed 18 Analytics browser tests and WebKit passed four AP04 tests.
 
 - Orbit's combined Analytics run passed 157 tests with real isolated PostgreSQL and capture, outage, load and dump/restore drills. Combined API, REST/MCP, access and Marketing regressions passed 42 tests. The queue and public-schema RLS registry checks passed 58 tests. Core Compose and schema promotion checks passed.
 - The current previous Analytics ledger was verified through version 006 on the production database. The isolated rehearsals covered populated 004 to 009, populated 006 through dump/restore to 009, and restoration of 009. All 8,704 seeded events, stored Matomo revisions and the import checkpoint survived unchanged. Existing roles, forced RLS, new monitor-role isolation, checksums and reapplication were checked.
 - The previous Collector stays ready on 006 and 009. The release Collector is unready on 006 and ready on 009. Old-format receipts were accepted and handled across the mixed Collector and worker versions.
 - FamilyPlan’s 226 unit tests, 62-page static export, bundle budgets, Edge Function checks, synthetic PostgreSQL upgrade and Chromium/WebKit tests covered the enabled feature path and the legacy-pilot-only production configuration. The production enablement remains separate.
+
+The release owner approved proceeding without waiting for another GitHub CI run after the base branch advanced. The standard main-branch automation is retained. The final merged source uses the verified AMD64 build and the local release checks.
 
 ## Production order
 
