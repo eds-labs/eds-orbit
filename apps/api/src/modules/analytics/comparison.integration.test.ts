@@ -27,6 +27,13 @@ const fake = vi.hoisted(() => ({
   sourceAllowed: true,
   hook: null as null | (() => void),
   grant: true,
+  supersededAcceptance: false,
+  acceptance: null as null | {
+    siteVersion: number;
+    fingerprint: string;
+    startDate: string;
+    endDate: string;
+  },
 }));
 vi.mock("./imports.ts", async (original) => ({
   ...(await original<any>()),
@@ -96,13 +103,29 @@ vi.mock("./store.ts", () => ({
   analyticsProvisionStore: () => ({}),
   analyticsImportStore: () => ({}),
 }));
+vi.mock("./production-acceptance.ts", async (original) => ({
+  ...(await original<any>()),
+  assertCurrentProductionAcceptance: async () => {
+    if (fake.supersededAcceptance)
+      throw new DomainError("ANALYTICS_AP05_EVIDENCE_CHANGED", 409);
+  },
+  verifyProductionAcceptance: async () => {
+    if (!fake.acceptance)
+      throw new DomainError("ANALYTICS_PRODUCTION_ACCEPTANCE_CHANGED", 409);
+    return fake.acceptance;
+  },
+}));
 vi.mock("../../platform/analytics/providers.ts", async (original) => ({
   ...(await original<any>()),
   canReadWebsiteAnalytics: async () => fake.sourceAllowed,
-  readWebsiteAnalytics: async (_scope: any, binding: any) => ({
+  readWebsiteAnalytics: async (_scope: any, binding: any, request: any) => ({
     source: binding.provider === "native" ? "orbit-native" : "matomo",
     binding,
-    metricDefinition: "fixture",
+    metricDefinition:
+      request.conversionDefinition === "orbit-conversions-v2"
+        ? "orbit-native-v2"
+        : "fixture",
+    conversionDefinition: request.conversionDefinition,
     dataThrough: null,
     quality: { status: "partial", reasons: ["OBSERVATION_COVERAGE_UNKNOWN"] },
   }),
@@ -171,6 +194,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       fake.sourceAllowed = true;
       fake.hook = null;
       fake.sourceVersion = 1;
+      fake.acceptance = null;
+      fake.supersededAcceptance = false;
+      vi.stubEnv("ANALYTICS_AP05_REQUIRED_SITE_ID", undefined);
     });
     afterAll(async () => {
       await p?.cleanup();
@@ -341,6 +367,154 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           )
         ).json().source,
       ).toBe("matomo");
+    });
+    it("requires current AP05 evidence for a protected site while preserving the explicit rollback", async () => {
+      vi.stubEnv("ANALYTICS_AP05_REQUIRED_SITE_ID", siteId.toUpperCase());
+      const state = (
+        await p.call("owner", "GET", path("provider-selection"))
+      ).json();
+      expect(state.acceptanceRequired).toBe(true);
+      const legacy = (
+        await p.call("owner", "GET", path("comparison") + query)
+      ).json();
+      const request = {
+        version: state.version,
+        selection: { provider: "native", siteId },
+      };
+      const rejected = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        {
+          ...request,
+          review: {
+            importId: fake.spec.id,
+            startDate: "2026-12-01",
+            endDate: "2026-12-07",
+            fingerprint: legacy.fingerprint,
+            acknowledged: true,
+          },
+        },
+      );
+      expect(rejected.statusCode).toBe(409);
+      expect(rejected.body).toContain(
+        "ANALYTICS_PRODUCTION_ACCEPTANCE_REQUIRED",
+      );
+
+      const fingerprint = "a".repeat(64);
+      const approval = {
+        ...request,
+        productionAcceptance: { fingerprint, acknowledged: true },
+      };
+      const missing = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        approval,
+      );
+      expect(missing.statusCode).toBe(409);
+      fake.acceptance = {
+        siteVersion: state.version - 1,
+        fingerprint,
+        startDate: "2026-12-10",
+        endDate: "2026-12-23",
+      };
+      const stale = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        approval,
+      );
+      expect(stale.statusCode).toBe(409);
+      expect(stale.body).toContain("ANALYTICS_PRODUCTION_ACCEPTANCE_CHANGED");
+
+      fake.acceptance.siteVersion = state.version;
+      fake.acceptance.fingerprint = "b".repeat(64);
+      const revised = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        approval,
+      );
+      expect(revised.statusCode).toBe(409);
+      fake.acceptance.fingerprint = fingerprint;
+      fake.supersededAcceptance = true;
+      const superseded = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        approval,
+      );
+      expect(superseded.statusCode).toBe(409);
+      expect(superseded.body).toContain("ANALYTICS_AP05_EVIDENCE_CHANGED");
+      fake.supersededAcceptance = false;
+      const selected = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        approval,
+      );
+      expect(selected.statusCode).toBe(200);
+      expect(selected.json()).toMatchObject({
+        selection: request.selection,
+        review: {
+          kind: "production-acceptance",
+          metricDefinition: "orbit-native-v2",
+          conversionDefinition: "orbit-conversions-v2",
+          fingerprint,
+        },
+      });
+      const report = await p.call(
+        "viewer",
+        "GET",
+        path("primary-report") + "?startDate=2026-12-10&endDate=2026-12-23",
+      );
+      expect(report.statusCode).toBe(200);
+      expect(report.json()).toMatchObject({
+        source: "orbit-native",
+        metricDefinition: "orbit-native-v2",
+        conversionDefinition: "orbit-conversions-v2",
+      });
+      const rollback = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        {
+          version: selected.json().version,
+          selection: null,
+        },
+      );
+      expect(rollback.statusCode).toBe(200);
+      expect(rollback.json()).toMatchObject({ selection: null, review: null });
+    });
+    it("rejects a legacy decision when the site becomes protected during the review", async () => {
+      const current = (
+        await p.call("owner", "GET", path("provider-selection"))
+      ).json();
+      const comparison = (
+        await p.call("owner", "GET", path("comparison") + query)
+      ).json();
+      fake.hook = () => vi.stubEnv("ANALYTICS_AP05_REQUIRED_SITE_ID", siteId);
+      const response = await p.call(
+        "owner",
+        "PUT",
+        path("provider-selection"),
+        {
+          version: current.version,
+          selection: { provider: "native", siteId },
+          review: {
+            importId: fake.spec.id,
+            startDate: "2026-12-01",
+            endDate: "2026-12-07",
+            fingerprint: comparison.fingerprint,
+            acknowledged: true,
+          },
+        },
+      );
+      expect(response.statusCode).toBe(409);
+      expect(response.body).toContain(
+        "ANALYTICS_PRODUCTION_ACCEPTANCE_REQUIRED",
+      );
     });
     it("withholds changed source bindings and revoked entitlements during independent reads", async () => {
       fake.hook = () => {

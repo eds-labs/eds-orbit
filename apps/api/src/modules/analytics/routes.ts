@@ -2,6 +2,7 @@ import { analyticsAttributionRoutes } from "./attribution.ts";
 import { analyticsCampaignRoutes } from "./campaign-routes.ts";
 import { analyticsAssessmentRoutes } from "./assessment-routes.ts";
 import { analyticsComparisonRoutes } from "./comparison-routes.ts";
+import { analyticsProductionAcceptanceRoutes } from "./production-acceptance-routes.ts";
 import { analyticsImportRoutes } from "./import-routes.ts";
 import { analyticsConversionRoutes } from "./conversion-routes.ts";
 import { siteTrafficSelection } from "./contract.ts";
@@ -35,6 +36,7 @@ export const analyticsRoutes: RoutesContribution = (context) => {
   analyticsCampaignRoutes(context);
   analyticsAttributionRoutes(context);
   analyticsComparisonRoutes(context);
+  analyticsProductionAcceptanceRoutes(context);
   analyticsReportRoutes(context);
   analyticsAssessmentRoutes(context);
   analyticsConversionRoutes(context);

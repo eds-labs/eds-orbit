@@ -20,7 +20,18 @@ type Selection = {
   version: number;
   selection: AnalyticsBinding | null;
   canManage: boolean;
+  acceptanceRequired?: boolean;
   review: unknown;
+};
+type ProductionAcceptance = {
+  version: number;
+  pilot: { active: boolean } | null;
+  latest: {
+    ready: boolean;
+    fingerprint: string;
+    startDate: string;
+    endDate: string;
+  } | null;
 };
 export function PrimaryProviderSelection({
   projectId,
@@ -77,10 +88,33 @@ function SelectionEditor({
   );
   const [acknowledged, setAcknowledged] = useState(false);
   const mutation = useMutation();
+  const acceptance = useResource<ProductionAcceptance>(
+    initial.acceptanceRequired
+      ? sitePath(projectId, initial.siteId, "/production-acceptance")
+      : null,
+  );
+  const acceptedRun =
+    !acceptance.loading &&
+    !acceptance.error &&
+    acceptance.data?.version === initial.version &&
+    acceptance.data.pilot?.active &&
+    acceptance.data.latest?.ready
+      ? acceptance.data.latest
+      : null;
   const dirty = JSON.stringify(selection) !== JSON.stringify(initial.selection);
-  const nativeAllowed =
-    review?.gate.minimumWindowMet === true && review.gate.consecutiveDays >= 7;
-  useEffect(() => setAcknowledged(false), [review?.fingerprint]);
+  const nativeAllowed = initial.acceptanceRequired
+    ? acceptedRun !== null
+    : review?.gate.minimumWindowMet === true &&
+      review.gate.consecutiveDays >= 7;
+  const nativePending = initial.acceptanceRequired
+    ? locale === "de"
+      ? "Die AP05-Produktionsabnahme steht aus."
+      : "AP05 production acceptance is pending."
+    : t.gatePending;
+  useEffect(
+    () => setAcknowledged(false),
+    [acceptedRun?.fingerprint, review?.fingerprint],
+  );
   const transition = useRecordTransition({
     dirty,
     saving: mutation.pending,
@@ -89,7 +123,7 @@ function SelectionEditor({
     locale,
     saveBlockReason:
       selection?.provider === "native" && (!nativeAllowed || !acknowledged)
-        ? t.gatePending
+        ? nativePending
         : undefined,
   });
   async function saveSelection() {
@@ -111,7 +145,19 @@ function SelectionEditor({
         {
           version: initial.version,
           selection,
-          ...(selection?.provider === "native" && review
+          ...(selection?.provider === "native" &&
+          initial.acceptanceRequired &&
+          acceptedRun
+            ? {
+                productionAcceptance: {
+                  fingerprint: acceptedRun.fingerprint,
+                  acknowledged: true,
+                },
+              }
+            : {}),
+          ...(selection?.provider === "native" &&
+          !initial.acceptanceRequired &&
+          review
             ? {
                 review: {
                   importId: review.importId,
@@ -221,7 +267,21 @@ function SelectionEditor({
               </select>
             </Field>
           )}
-          {!nativeAllowed && <p className="field-hint">{t.gatePending}</p>}
+          {initial.acceptanceRequired && (
+            <ResourceError
+              error={acceptance.error}
+              retry={acceptance.refresh}
+            />
+          )}
+          {!nativeAllowed && <p className="field-hint">{nativePending}</p>}
+          {acceptedRun && (
+            <p className="field-hint">
+              {locale === "de"
+                ? "AP05-Abnahme bestanden"
+                : "AP05 acceptance passed"}{" "}
+              ({acceptedRun.startDate} – {acceptedRun.endDate})
+            </p>
+          )}
           {selection?.provider === "native" && dirty && (
             <label>
               <input
@@ -233,9 +293,13 @@ function SelectionEditor({
                 }
                 onChange={(event) => setAcknowledged(event.target.checked)}
               />
-              {locale === "de"
-                ? "Ich habe den angezeigten Vergleich und die methodischen Unterschiede geprüft und bestätige diese Auswahl ausdrücklich."
-                : "I have reviewed the displayed comparison and methodological differences and explicitly confirm this selection."}
+              {initial.acceptanceRequired
+                ? locale === "de"
+                  ? "Ich habe die AP05-Abnahme geprüft und bestätige die Provider-Auswahl ausdrücklich."
+                  : "I have reviewed AP05 acceptance and explicitly confirm the provider selection."
+                : locale === "de"
+                  ? "Ich habe den angezeigten Vergleich und die methodischen Unterschiede geprüft und bestätige diese Auswahl ausdrücklich."
+                  : "I have reviewed the displayed comparison and methodological differences and explicitly confirm this selection."}
             </label>
           )}
           {initial.canManage && (
@@ -257,7 +321,12 @@ function SelectionEditor({
                 type="button"
                 variant="outline"
                 disabled={mutation.pending}
-                onClick={() => transition.run(reload)}
+                onClick={() =>
+                  transition.run(() => {
+                    reload();
+                    if (initial.acceptanceRequired) acceptance.refresh();
+                  })
+                }
               >
                 {t.refresh}
               </Button>

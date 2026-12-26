@@ -6,6 +6,8 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- Analytics AP05 records daily Orbit and saved Matomo comparisons, checks coverage and confirmed business outcomes, and requires current site-scoped acceptance evidence for a protected Native provider selection.
+
 - Native Analytics AP01–AP04 adds consented site-local session measurement, confirmed business conversions, stored Matomo comparisons, data-quality diagnostics, a shared UTM catalogue, and versioned attribution in the UI, API and MCP. Existing provider bindings remain available.
 
 - AP08-WF.04 shares parcel, label, tracking and handover actions between Dispatch and delivery notes. Carrier automation uses the test adapter.

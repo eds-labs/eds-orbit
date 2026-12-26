@@ -325,6 +325,9 @@ const baseConfigSchema = z.object({
   ORBIT_ANALYTICS: z.enum(["false", "true"]).default("false"),
   ANALYTICS_IMPORT_DATABASE_URL: unset(z.string().url().optional()),
   ANALYTICS_REPORT_DATABASE_URL: unset(z.string().url().optional()),
+  ANALYTICS_AP05_REQUIRED_SITE_ID: unset(
+    z.uuid().transform((value) => value.toLowerCase()).optional(),
+  ),
   ANALYTICS_PROVISION_DATABASE_URL: unset(z.string().url().optional()),
   ANALYTICS_PUBLIC_COLLECTOR_URL: unset(z.string().url().optional()),
   ANALYTICS_PUBLIC_SDK_URL: unset(z.string().url().optional()),

@@ -1,12 +1,13 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { it, expect } from "vitest";
-it("signals healthy, backlog/quarantine and unreachable monitoring without leaking credentials", async () => {
+it("signals HTTP and durable probe failures without leaking credentials", async () => {
   let queue: unknown = {
     pending: "0",
     quarantined: "0",
     oldestPendingAgeSeconds: null,
     expiredSites: "0",
+    coverageTelemetryVersion: 1,
   };
   const token = "synthetic-monitor-token-000000000000000000";
   const server = createServer((req, res) => {
@@ -16,7 +17,7 @@ it("signals healthy, backlog/quarantine and unreachable monitoring without leaki
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/metrics`;
-  const run = () =>
+  const run = (databaseUrl?: string) =>
     new Promise<{ code: number | null; output: string }>((resolve, reject) => {
       const child = spawn(
         process.execPath,
@@ -26,6 +27,9 @@ it("signals healthy, backlog/quarantine and unreachable monitoring without leaki
             PATH: process.env.PATH,
             ANALYTICS_MONITOR_URL: url,
             ANALYTICS_METRICS_TOKEN: token,
+            ...(databaseUrl
+              ? { ANALYTICS_MONITOR_DATABASE_URL: databaseUrl }
+              : {}),
           },
         },
       );
@@ -37,6 +41,19 @@ it("signals healthy, backlog/quarantine and unreachable monitoring without leaki
     });
   try {
     expect((await run()).code).toBe(0);
+    // The local HTTP listener cannot accept a PostgreSQL connection.
+    const syntheticPassword = "synthetic-monitor-database-password";
+    const databaseUrl = new URL(url);
+    const durableFailure = await run(
+      `postgres://synthetic_monitor:${syntheticPassword}@${databaseUrl.host}/orbit_test_monitor`,
+    );
+    expect(durableFailure).toMatchObject({
+      code: 1,
+      output: expect.stringContaining(
+        "Analytics monitoring history unavailable.",
+      ),
+    });
+    expect(durableFailure.output).not.toContain(syntheticPassword);
     queue = {
       pending: "2",
       quarantined: "1",

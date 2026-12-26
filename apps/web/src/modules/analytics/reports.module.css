@@ -137,6 +137,11 @@
 }
 
 @media (max-width: 760px) {
+  .workspace > div:has(> select) {
+    /* Keep long native select options within their fields in WebKit. */
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
   .workspace select {
     min-height: 44px;
     font-size: 16px;
