@@ -50,6 +50,33 @@ E2E_STUDIO_PRODUCTION=1 E2E_ODS02_PARITY=compare pnpm test:e2e:sidebar
 
 Record creates a local reference under `.runtime`. Compare reads that reference without replacing it. Use a fresh `ODS02_BASELINE_FILE` for another reference, and set `PLAYWRIGHT_BROWSER=webkit` on both commands for WebKit. The browser-specific defaults keep the two engines' references separate.
 
+### Design inventory and local gate
+
+Run `pnpm design:check` for the Orbit-owned production web inventory. The same checker runs during `pnpm lint`. It reads CSS, CSS Modules, statically evaluable JSX classes and styles, and literal responsive queries. Use ODS-backed classes in governed Tailwind families, including spacing, size, radius, color and typography. Structural classes such as `w-full` remain available. Register responsive conditions by role and keep their media or container kind and inclusive or exclusive operators. The generated token freshness check owns the five registered outputs. Review any future generated or vendored assets by exact path before excluding them from this inventory.
+
+```sh
+pnpm design:check --format json --output .runtime/design-report.json
+pnpm design:check --preview-block --format json --output .runtime/design-preview.json
+```
+
+The versioned policy starts in report mode. Its fixed calibration commit contains the ODS 02 foundation. Each report measures the current checkout and replays the same rules against that revision. The JSON includes known, new, exception and review findings, removal counts, module and rule priorities, and exact locations and suggestions. It also contains `proposedBaseline` for a later activation review. Text mode shows new findings and an overview by module and rule. Use `--all` for every location. Report findings exit with status 0. Blocking findings exit with status 1. Configuration, parsing and Git failures exit with status 2.
+
+Studio continues to own personal widths and pinning, user-resized panels, and widget geometry through the existing typed presentation paths. Static CSS and class values in the same files are in scope. An exception in `scripts/design-check/exceptions.json` records the report's exact finding key, a technical reason, the responsible owner and the decision reference. One exception covers one occurrence. Review exception changes in the normal delivery diff.
+
+#### Five working days of calibration
+
+| Workday | Evidence to record |
+| --- | --- |
+| 1 | Run the report on the fixed checkout and current work. Record both revisions, totals per rule and the initial differences. |
+| 2 | Review the largest sources of findings and compare reported additions with real UI changes. |
+| 3 | Verify responsive and Studio cases, including legitimate dynamic dimensions and saved column widths. |
+| 4 | Recheck rule precision and the effect of formatting, duplicates, and approved exceptions. |
+| 5 | Freeze the rules. Re-run the report and blocking preview on the final candidate and attach the rule, revision, and exception summaries to the approval record. |
+
+Record the actual dates and report artifacts outside the generated inventory so repeated scans remain reproducible. The report references the same starting Git tree each day. Proposed baseline counts cover findings from that tree that still exist in the candidate. Additions during calibration remain visible for correction or a scoped exception.
+
+Enable blocking in a separate approved change after all five days. Copy the reviewed `proposedBaseline` from the final preview into `scripts/design-check/baseline.json` and set the blocking policy with the same calibration commit and its approval reference. The reporting policy must already exist in the trusted main history. Before a local delivery run, integrate current `origin/main`. CI uses the pre-push commit for a main push and the PR base commit for a pull request. The active gate checks counts against that trusted Git snapshot. Run `pnpm design:check --prune` to remove resolved entries. The prune command uses the trusted allowance and cannot add or increase counts.
+
 ### Disclosures and tabs
 
 Use native details and summary for independently expandable content. Give the summary a full-width click target, a subtle border, a visible open state and a trailing chevron. Use the shared Disclosure component when the expanded content needs its own inset. Icon-only action menus and navigation trees keep their own controls.

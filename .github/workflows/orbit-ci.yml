@@ -25,6 +25,9 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The design ratchet reads the prior commit and fixed calibration tree.
+          fetch-depth: ${{ matrix.shard == '' && '0' || '1' }}
       - uses: actions/setup-node@v6
         with: {node-version: '24.18.0'}
       - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
@@ -45,6 +48,7 @@ jobs:
       - if: matrix.shard == ''
         env:
           NODE_OPTIONS: --max-old-space-size=6144
+          ORBIT_DESIGN_REPORT: '1'
         run: pnpm lint && pnpm typecheck && pnpm build
       - if: matrix.shard == ''
         run: pnpm test:migration-profile
@@ -93,6 +97,7 @@ jobs:
           name: orbit-acceptance
           path: |
             docs/evidence/
+            .runtime/design-report.json
             .runtime/playwright-results/**/*.png
             .runtime/business-sidebar-playwright/**/*.png
           retention-days: 14

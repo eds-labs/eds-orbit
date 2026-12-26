@@ -39,6 +39,8 @@ Respect server permissions, independent module activation and licensing, and dec
 
 ## Abschlusskriterien
 
+Run the shared `pnpm design:check` [design gate](../../../docs/DESIGN_SYSTEM.md#design-inventory-and-local-gate). Keep user-resized columns and panels in their existing typed geometry paths. Inspect new findings from static styles separately.
+
 For product changes, verify list-to-editor return state, keyboard and phone interactions, and independent category and location filters where applicable. Cover role and module access, hidden-field preservation, failed saves and, when booking is in scope, request replay and ambiguous outcomes.
 
 For Studio-enabled detail views, keep one domain-owned draft across the tree and tabs.
