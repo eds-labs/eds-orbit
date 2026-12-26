@@ -4,9 +4,11 @@ import { useId, type ReactNode } from "react";
 import type { CustomField } from "@puckeditor/core";
 import {
   Button,
+  Checkbox,
   Field,
   FieldLabel,
   Input,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
@@ -43,9 +45,8 @@ export function choiceField<T extends string | number>(
       return (
         <Property label={label}>
           {(id) => (
-            <select
+            <Select
               id={id}
-              className="input"
               value={value ?? choices[0]?.value}
               disabled={readOnly}
               onChange={(event) => {
@@ -60,7 +61,7 @@ export function choiceField<T extends string | number>(
                   {choice.label}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </Property>
       );
@@ -103,9 +104,8 @@ export function checkboxField(label: string): CustomField<boolean> {
       return (
         <Property label={label}>
           {(id) => (
-            <input
+            <Checkbox
               id={id}
-              type="checkbox"
               className="checkbox"
               checked={!!value}
               onChange={(event) => onChange(event.target.checked)}
@@ -170,9 +170,8 @@ function RuleEditor({
         </legend>
         <Property label={de ? "Verknüpfung" : "Match"}>
           {(id) => (
-            <select
+            <Select
               id={id}
-              className="input"
               value={rule.op}
               onChange={(event) =>
                 onChange({
@@ -187,7 +186,7 @@ function RuleEditor({
               <option value="or">
                 {de ? "Mindestens eine Bedingung" : "Any condition"}
               </option>
-            </select>
+            </Select>
           )}
         </Property>
         {rule.rules.map((child, index) => (
@@ -248,9 +247,8 @@ function RuleEditor({
     <>
       <Property label={de ? "Datenquelle" : "Condition source"}>
         {(id) => (
-          <select
+          <Select
             id={id}
-            className="input"
             value={rule.sourceId}
             onChange={(event) => {
               const selected = sources.find(
@@ -269,16 +267,15 @@ function RuleEditor({
                 {current.label[locale]}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </Property>
       {source && (
         <>
           <Property label={de ? "Vergleich" : "Operator"}>
             {(id) => (
-              <select
+              <Select
                 id={id}
-                className="input"
                 value={rule.op}
                 onChange={(event) => {
                   const selected = conditionOperatorsForSource(source).find(
@@ -292,16 +289,15 @@ function RuleEditor({
                     {operationLabels[op][locale]}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Property>
           {!["empty", "notEmpty"].includes(rule.op) && (
             <Property label={operandLabel}>
               {(id) =>
                 source.values ? (
-                  <select
+                  <Select
                     id={id}
-                    className="input"
                     value={String(rule.value ?? "")}
                     onChange={(event) =>
                       onChange({ ...rule, value: event.target.value })
@@ -312,11 +308,10 @@ function RuleEditor({
                         {value}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ) : source.type === "boolean" ? (
-                  <select
+                  <Select
                     id={id}
-                    className="input"
                     value={String(rule.value)}
                     onChange={(event) =>
                       onChange({
@@ -327,7 +322,7 @@ function RuleEditor({
                   >
                     <option value="true">{de ? "Ja" : "Yes"}</option>
                     <option value="false">{de ? "Nein" : "No"}</option>
-                  </select>
+                  </Select>
                 ) : (
                   <Input
                     id={id}

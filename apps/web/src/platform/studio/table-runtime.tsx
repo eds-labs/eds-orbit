@@ -4,7 +4,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useId, useMemo, useRef, useState } from "react";
 import { Columns3, LayoutTemplate, ListFilter } from "lucide-react";
-import { Alert, Button, Loading, Modal } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Input,
+  Loading,
+  Modal,
+  Select,
+} from "@/components/ui/primitives";
 import { ApiError, put, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type {
@@ -397,8 +404,7 @@ function PersonalStudioViews({
     >
       <div className={styles.fields}>
         <label htmlFor={selectId}>{de ? "Ansicht" : "View"}</label>
-        <select
-          className="input"
+        <Select
           id={selectId}
           value={picked}
           disabled={disabled}
@@ -423,10 +429,9 @@ function PersonalStudioViews({
                 : ""}
             </option>
           ))}
-        </select>
+        </Select>
         <label htmlFor={nameId}>{de ? "Name" : "Name"}</label>
-        <input
-          className="input"
+        <Input
           id={nameId}
           maxLength={80}
           value={name}

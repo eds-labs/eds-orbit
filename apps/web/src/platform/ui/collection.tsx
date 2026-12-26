@@ -1,7 +1,7 @@
 "use client";
 // Shared view helpers of the web platform (WP1.7). Module views import these
 // instead of each other, so no module UI depends on another module's files.
-import { createContext, useContext } from "react";
+import { createContext, useContext, type Key, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import {
   collectionPath,
@@ -10,9 +10,10 @@ import {
   when,
   type Entity,
 } from "@/lib/api";
-import { Alert, Button, Status } from "@/components/ui/primitives";
+import { Button, Empty, ErrorState, Status } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { fieldLabel } from "@/lib/field-text";
+import styles from "./layout-patterns.module.css";
 export function useCollection(name: string) {
   const { project, revision } = useWorkspace();
   return useResource<{ items: Entity[] }>(
@@ -29,14 +30,16 @@ export function PageHead({
   title,
   description,
   children,
+  actions,
   eyebrow,
   as,
 }: {
   title: string;
-  description: string;
+  description?: string;
   /** A small line above the title, such as "Module" on a module's overview. */
   eyebrow?: string;
-  children?: React.ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
   /** "h2" when the page is a section of another page, such as the home. */
   as?: "h1" | "h2";
 }) {
@@ -47,9 +50,11 @@ export function PageHead({
       <div>
         {eyebrow && <p className="page-eyebrow">{eyebrow}</p>}
         <Heading>{title}</Heading>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
-      {children && <div className="page-actions">{children}</div>}
+      {(actions || children) && (
+        <div className="page-actions">{actions ?? children}</div>
+      )}
     </div>
   );
 }
@@ -61,13 +66,29 @@ export function ResourceError({
   retry: () => void;
 }) {
   return error ? (
-    <Alert kind="error">
-      <p>{error.message}</p>
-      <Button variant="outline" size="sm" onClick={retry}>
-        Try again
-      </Button>
-    </Alert>
+    <ErrorState title={error.message} retry={retry} retryLabel="Try again" />
   ) : null;
+}
+export function DataList<Item>({
+  items,
+  render,
+  getKey,
+  empty = "No entries yet.",
+}: {
+  items: readonly Item[];
+  render: (item: Item, index: number) => ReactNode;
+  getKey?: (item: Item) => Key;
+  empty?: string;
+}) {
+  return items.length ? (
+    <ul className={styles.dataList} role="list">
+      {items.map((item, index) => (
+        <li key={getKey?.(item) ?? index}>{render(item, index)}</li>
+      ))}
+    </ul>
+  ) : (
+    <Empty title={empty} />
+  );
 }
 const stackedFieldClass: Record<string, string> = {
   status: "stacked-table-status",

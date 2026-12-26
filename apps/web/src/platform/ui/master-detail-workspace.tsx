@@ -159,7 +159,8 @@ export function MasterDetailWorkspace({
   mobileDefaultHeight,
   controlsInDetail = false,
 }: {
-  scope: WorkspacePreferenceScope;
+  /** Use null for an ephemeral workspace without preference storage. */
+  scope: WorkspacePreferenceScope | null;
   locale: Locale;
   master: ReactNode;
   masterLabel?: string;

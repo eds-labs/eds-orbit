@@ -13,6 +13,14 @@ type ClassAlternatives = ClassToken[][];
 type JsxTag = ts.JsxOpeningElement | ts.JsxSelfClosingElement;
 
 const designTokenModule = "@/platform/design-tokens/tokens.generated";
+const textareaClasses = new Set(["textarea"]);
+const badgeTones = new Set([
+  "badge-neutral",
+  "badge-success",
+  "badge-warning",
+  "badge-danger",
+  "badge-blue",
+]);
 const buttonVariants = new Set([
   "button-primary",
   "button-outline",
@@ -809,6 +817,59 @@ export function scanTypeScript(
     );
   }
 
+  function cooccurringClasses(
+    alternatives: ClassAlternatives,
+    base: string,
+    variants: ReadonlySet<string>,
+  ) {
+    return [
+      ...new Set(
+        alternatives.flatMap((parts) =>
+          parts
+            .filter(
+              (variant) =>
+                variants.has(variant.name) &&
+                parts.some(
+                  (token) =>
+                    token.name === base &&
+                    (!token.guard ||
+                      !variant.guard ||
+                      token.guard === variant.guard),
+                ),
+            )
+            .map(({ name }) => name),
+        ),
+      ),
+    ].sort();
+  }
+
+  function nativeControlCopy(
+    node: JsxTag,
+    tag: string,
+    alternatives: ClassAlternatives,
+  ) {
+    if (path === "apps/web/src/components/ui/primitives.tsx") return;
+    if (
+      tag === "textarea" &&
+      cooccurringClasses(alternatives, "input", textareaClasses).length
+    )
+      return { subject: "Textarea", value: "input + textarea" };
+
+    if (
+      tag !== "input" ||
+      !alternatives.some((parts) => parts.some(({ name }) => name === "switch"))
+    )
+      return;
+    const type = node.attributes.properties.find(
+      (attribute): attribute is ts.JsxAttribute =>
+        ts.isJsxAttribute(attribute) && attribute.name.getText(file) === "type",
+    )?.initializer;
+    const typeExpression =
+      type && (ts.isJsxExpression(type) ? type.expression : type);
+    if (typeExpression && scalar(typeExpression)?.value === "checkbox")
+      return { subject: "Switch", value: "checkbox + switch" };
+  }
+
   function checkJsx(node: JsxTag) {
     const tag = node.tagName.getText(file).replace(/\s+/g, "");
     for (const property of node.attributes.properties) {
@@ -827,33 +888,39 @@ export function scanTypeScript(
         findings.push(...inspectUtility(location, token.name, registry));
       }
       if (nativeButtonTag(node)) {
-        const copiedVariants = new Set(
-          alternatives
-            .flatMap((parts) =>
-              parts.filter(
-                (variant) =>
-                  buttonVariants.has(variant.name) &&
-                  parts.some(
-                    (base) =>
-                      base.name === "button" &&
-                      (!base.guard ||
-                        !variant.guard ||
-                        base.guard === variant.guard),
-                  ),
-              ),
-            )
-            .map(({ name }) => name),
+        const copiedVariants = cooccurringClasses(
+          alternatives,
+          "button",
+          buttonVariants,
         );
-        if (copiedVariants.size)
+        if (copiedVariants.length)
           findings.push({
             ...location,
             rule: "standard-component-copy",
             subject: "Button",
-            value: ["button", ...[...copiedVariants].sort()].join(" + "),
+            value: ["button", ...copiedVariants].join(" + "),
             severity: "violation",
             suggestion: "Use Button with its variant and asChild for a link.",
           });
       }
+      const control = nativeControlCopy(node, tag, alternatives);
+      const tones =
+        tag === "span" && path !== "apps/web/src/components/ui/primitives.tsx"
+          ? cooccurringClasses(alternatives, "badge", badgeTones)
+          : [];
+      const copy =
+        control ??
+        (tones.length
+          ? { subject: "Badge", value: ["badge", ...tones].join(" + ") }
+          : undefined);
+      if (copy)
+        findings.push({
+          ...location,
+          ...copy,
+          rule: "standard-component-copy",
+          severity: "violation",
+          suggestion: `Use the shared ${copy.subject} primitive with the same native semantics.`,
+        });
       if (
         tag === "div" &&
         ts.isJsxElement(node.parent) &&

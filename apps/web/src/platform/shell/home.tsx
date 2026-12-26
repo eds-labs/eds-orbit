@@ -10,6 +10,7 @@ import { labels, modeLabel, type Locale } from "@/lib/i18n";
 import { Button, Empty, Input, Skeleton } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ResourceError } from "@/platform/ui/collection";
+import { DashboardGrid } from "@/platform/ui/layout-patterns";
 import { storeAssistantDraft } from "./assistant-draft";
 import { useAssistantPanel } from "@/platform/assistant/assistant-context";
 import { useAttention } from "./attention";
@@ -154,7 +155,7 @@ export function ProjectHome() {
       ) : widgets ? (
         <HomeWidgets key={`${identity.user.id}:${project.id}`} widgets={widgets} />
       ) : (
-        <div className="home-cards">
+        <DashboardGrid>
           {shell.homeSections.map(({ moduleId, component: Section }) => (
             <div key={moduleId} className="home-section" data-module={moduleId}>
               <Section />
@@ -163,7 +164,7 @@ export function ProjectHome() {
           <div className="home-section" data-module="platform">
             <SystemStatusCard />
           </div>
-        </div>
+        </DashboardGrid>
       )}
     </div>
   );

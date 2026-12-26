@@ -7,6 +7,7 @@ import {
   FieldLabel,
   Input,
   Modal,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
@@ -52,9 +53,8 @@ export function DashboardSelect<T extends string | number>({
   return (
     <div className={styles.field}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <select
+      <Select
         id={id}
-        className="input"
         value={value === undefined ? "" : String(value)}
         disabled={disabled}
         onChange={(event) =>
@@ -69,7 +69,7 @@ export function DashboardSelect<T extends string | number>({
             {optionLabel?.(option) ?? option}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 }

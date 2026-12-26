@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Input, Textarea } from "@/components/ui/primitives";
+import { Alert, Button, Checkbox, Input, Select, Textarea } from "@/components/ui/primitives";
 export type ActionField = {
   name: string;
   label: string;
@@ -42,7 +42,8 @@ export function ActionForm({
   const submitButton = (
     <Button
       type="submit"
-      disabled={pending || submitDisabled}
+      disabled={submitDisabled}
+      loading={pending}
       aria-keyshortcuts={submitKeyShortcuts}
     >
       {submit}
@@ -99,8 +100,7 @@ export function ActionForm({
         >
           {f.type === "checkbox" ? (
             <>
-              <input
-                type="checkbox"
+              <Checkbox
                 name={f.name}
                 required={f.required !== false}
               />
@@ -110,8 +110,7 @@ export function ActionForm({
             <>
               {f.label}
               {f.options ? (
-                <select
-                  className="input"
+                <Select
                   name={f.name}
                   defaultValue={f.value}
                   required={f.required !== false}
@@ -121,7 +120,7 @@ export function ActionForm({
                       {o.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : f.type === "textarea" ? (
                 <Textarea
                   name={f.name}

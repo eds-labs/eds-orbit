@@ -159,4 +159,36 @@ describe("Orbit TypeScript design checks", () => {
       ["standard-component-copy", "PageHead"],
     ]);
   });
+
+  it("reports exact textarea, switch and badge copies while leaving native controls and local styles available", () => {
+    const source = `
+      import { cn } from '@/lib/utils';
+      import styles from './sample.module.css';
+      const fixedType = 'checkbox';
+      export const View = ({ compact }) => <>
+        <textarea className={cn("input", "textarea", compact && styles.compact)} />
+        <input type={fixedType} className="switch" />
+        <span className="badge badge-success">Ready</span>
+        <textarea className="input" />
+        <textarea className={compact ? "input" : "textarea"} />
+        <input type="checkbox" className={styles.switch} />
+        <input type="button" className="switch" />
+        <select className="input" />
+        <span className="badge">Chip</span>
+        <Badge className="badge badge-success">Ready</Badge>
+        <details data-disclosure-style="custom"><summary>More</summary></details>
+        <div style={{ inlineSize: layout.columnWidth }}>Preview</div>
+      </>;
+    `;
+    expect(
+      scan(source).map(({ rule, subject, value }) => [rule, subject, value]),
+    ).toEqual([
+      ["standard-component-copy", "Textarea", "input + textarea"],
+      ["standard-component-copy", "Switch", "checkbox + switch"],
+      ["standard-component-copy", "Badge", "badge + badge-success"],
+    ]);
+    expect(scan(source, "apps/web/src/components/ui/primitives.tsx")).toEqual(
+      [],
+    );
+  });
 });

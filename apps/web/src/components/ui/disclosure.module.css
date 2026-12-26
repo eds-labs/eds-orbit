@@ -1,22 +1,22 @@
 /* Disclosure cards */
 .disclosure {
   min-inline-size: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-control);
+  background: var(--ods-color-surface);
 }
 
 .disclosure > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-block-size: 44px;
-  padding: 8px 12px;
-  border-radius: 3px;
+  gap: var(--ods-space-12);
+  min-block-size: var(--ods-mobile-touch-target);
+  padding: var(--ods-space-8) var(--ods-space-12);
+  border-radius: var(--ods-length-3);
   list-style: none;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--ods-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -26,11 +26,11 @@
 
 .disclosure > summary:hover,
 .disclosure[open] > summary {
-  background: var(--muted);
+  background: var(--ods-color-muted-surface);
 }
 
 .disclosure > summary:focus-visible {
-  outline-offset: -3px;
+  outline-offset: calc(-1 * var(--ods-focus-outline-offset));
 }
 
 .disclosure[open] > summary {
@@ -39,11 +39,11 @@
 }
 
 .disclosureChevron {
-  inline-size: 16px;
-  block-size: 16px;
+  inline-size: var(--ods-tab-icon-size);
+  block-size: var(--ods-tab-icon-size);
   flex: none;
-  color: var(--muted-foreground);
-  transition: transform 160ms ease;
+  color: var(--ods-color-muted-text);
+  transition: transform var(--ods-duration-disclosure) ease;
 }
 
 .disclosure[open] > summary > .disclosureChevron {
@@ -52,10 +52,10 @@
 
 .disclosureBody {
   display: none;
-  gap: 8px;
+  gap: var(--ods-space-8);
   min-inline-size: 0;
-  padding: 12px;
-  border-block-start: 1px solid var(--border);
+  padding: var(--ods-space-12);
+  border-block-start: 1px solid var(--ods-color-border-default);
 }
 
 .disclosure[open] > .disclosureBody {
@@ -65,16 +65,16 @@
 /* Disclosure toolbar / One expandable panel below the controls */
 .listOptions {
   min-inline-size: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-control);
+  background: var(--ods-color-surface);
 }
 
 .listOptionButtons {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
+  gap: var(--ods-space-4);
+  padding: var(--ods-space-4);
 }
 
 .listOptionButton {
@@ -82,27 +82,27 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--ods-space-4) var(--ods-space-8);
   min-inline-size: 0;
-  min-block-size: 38px;
-  padding: 6px 10px;
+  min-block-size: var(--ods-tab-minimum-height);
+  padding: var(--ods-length-6) var(--ods-length-10);
   border: 1px solid transparent;
   background: transparent;
-  color: var(--foreground);
-  font-size: 13px;
-  font-weight: 600;
+  color: var(--ods-color-text);
+  font-size: var(--ods-font-size-label);
+  font-weight: var(--ods-weight-semibold);
   text-align: start;
   overflow-wrap: anywhere;
 }
 
 .listOptionButton:hover,
 .listOptionButton[aria-expanded="true"] {
-  background: var(--muted);
+  background: var(--ods-color-muted-surface);
 }
 
 .listOptionButton[aria-expanded="true"] {
-  border-color: var(--border);
-  color: var(--primary);
+  border-color: var(--ods-color-border-default);
+  color: var(--ods-tab-selected-text);
 }
 
 .listOptionButton[aria-expanded="true"] > .disclosureChevron {
@@ -110,22 +110,28 @@
 }
 
 .listOptionStatus {
-  color: var(--muted-foreground);
-  font-size: 11px;
-  font-weight: 500;
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-11);
+  font-weight: var(--ods-weight-medium);
 }
 
 .listOptionPanel:not([hidden]) {
   display: grid;
-  gap: 8px;
+  gap: var(--ods-space-8);
   min-inline-size: 0;
-  padding: 12px;
-  border-block-start: 1px solid var(--border);
+  padding: var(--ods-space-12);
+  border-block-start: 1px solid var(--ods-color-border-default);
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .listOptionButton {
-    flex: 1 1 calc(50% - 4px);
-    min-block-size: 44px;
+    flex: 1 1 calc(50% - var(--ods-space-4));
+    min-block-size: var(--ods-mobile-touch-target);
+  }
+}
+
+@media (--orbit-touch-target) {
+  .listOptionButton {
+    min-block-size: var(--ods-mobile-touch-target);
   }
 }

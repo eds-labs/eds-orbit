@@ -50,12 +50,17 @@ function selectMode(mode: AppearanceMode) {
   window.dispatchEvent(new Event(changed));
 }
 
-export function AppearanceOptions({ t }: { t: Text }) {
+export function useAppearance() {
   const mode = useSyncExternalStore(
     subscribe,
     readMode,
     () => "system" as const,
   );
+  return { mode, selectMode };
+}
+
+export function AppearanceOptions({ t }: { t: Text }) {
+  const { mode, selectMode } = useAppearance();
   return (
     <div
       className="appearance-options"

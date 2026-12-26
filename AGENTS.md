@@ -30,6 +30,8 @@ Address the user as Mario. Read this file when greeted with “Hallo”. Write p
 
 ## Completion
 
+For new or changed Orbit UI, use the [canonical primitives and patterns](docs/DESIGN_SYSTEM.md#canonical-primitives-and-patterns). Extend shared components for reusable variants. Keep business behavior in the owning module and configurable presentation in Studio.
+
 For Orbit web changes, run the [design inventory](docs/DESIGN_SYSTEM.md#design-inventory-and-local-gate) and the [visual and accessibility checks](docs/DESIGN_SYSTEM.md#visual-and-accessibility-verification) that cover the affected surfaces. Review scoped exceptions and screenshot diffs with the delivery.
 
 Let GitHub Actions run in the background. Report the latest known CI status and finish without polling or waiting unless the user asks to monitor CI or the next authorized step requires a passing result. Run the relevant local checks before finishing.

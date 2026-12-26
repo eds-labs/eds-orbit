@@ -55,7 +55,7 @@ export default defineConfig({
   projects: [
     {
       name: "visual",
-      testMatch: "**/visual.spec.ts",
+      testMatch: ["**/visual.spec.ts", "**/catalog-visual.spec.ts"],
       use: {
         ...devices["Desktop Chrome"],
         launchOptions: { args: screenshotBrowserArgs },
@@ -64,7 +64,11 @@ export default defineConfig({
     },
     {
       name: "chromium",
-      testMatch: ["**/layout.spec.ts", "**/a11y.spec.ts"],
+      testMatch: [
+        "**/layout.spec.ts",
+        "**/a11y.spec.ts",
+        "**/catalog-a11y.spec.ts",
+      ],
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -72,7 +76,7 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testMatch: "**/webkit.spec.ts",
+      testMatch: ["**/webkit.spec.ts", "**/catalog-webkit.spec.ts"],
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1440, height: 900 },

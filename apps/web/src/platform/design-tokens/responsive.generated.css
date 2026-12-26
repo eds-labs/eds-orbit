@@ -6,6 +6,12 @@
   }
 }
 
+@custom-variant orbit-touch-target {
+  @media (max-width: 760px), (pointer: coarse) {
+    @slot;
+  }
+}
+
 @custom-variant orbit-shell-desktop {
   @media (min-width: 761px) {
     @slot;

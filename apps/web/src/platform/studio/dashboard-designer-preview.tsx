@@ -12,6 +12,7 @@ import {
   type DashboardWidgetDefinition,
   type DashboardWidgetInstance,
 } from "../../../../../packages/studio/src/dashboard";
+import { Badge } from "@/components/ui/primitives";
 import type { DashboardDesignerText } from "./dashboard-designer-text";
 import styles from "./dashboard-designer.module.css";
 import type { CSSProperties } from "react";
@@ -118,7 +119,7 @@ export function DashboardSample({
       return (
         <ul className={styles.sampleList}>
           <li>
-            <span className={styles.sampleStatus}>{words.ready}</span>
+            <Badge tone="success">{words.ready}</Badge>
           </li>
           <li>{words.review}</li>
         </ul>

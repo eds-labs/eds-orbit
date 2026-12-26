@@ -219,7 +219,8 @@ test("configures columns and publishes a revision without changes to article dat
   await page.setViewportSize({ width: 2560, height: 1100 });
   await page.goto(fixture.list);
   const wideTable = page.getByRole("table", { name: "Articles" });
-  await expect(wideTable.getByRole("columnheader")).toHaveCount(43);
+  const visibleColumns = wideLayout.columns.length;
+  await expect(wideTable.getByRole("columnheader")).toHaveCount(visibleColumns);
   const wideListReadyMs = Math.round(performance.now() - wideStart);
   await expect(wideTable.locator('th[data-studio-pin="left"]')).toHaveCount(2);
   await expect(wideTable.locator('th[data-studio-pin="right"]')).toHaveCount(1);
@@ -251,7 +252,7 @@ test("configures columns and publishes a revision without changes to article dat
         articleRequestsOnLoad: articleRequests.slice(0, callsBeforeResize),
         articleRequestsAfterResize,
         wideListReadyMs,
-        visibleColumns: 43,
+        visibleColumns,
       },
       null,
       2,

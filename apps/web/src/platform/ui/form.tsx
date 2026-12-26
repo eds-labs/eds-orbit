@@ -1,16 +1,19 @@
 "use client";
 import { Fragment, useState, type FormEvent } from "react";
-import { LoaderCircle } from "lucide-react";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
   FieldGroup,
+  FieldHint,
   FieldLabel,
   Input,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import type { Text } from "@/lib/i18n";
+import { FormActions } from "./layout-patterns";
 export type FormField = {
   name: string;
   label: string;
@@ -110,6 +113,7 @@ export function DataForm({
   );
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (pending) return;
     setInvalid(false);
     const values = formValues(e.currentTarget, fields);
     if (canSubmit && !canSubmit(values)) return;
@@ -149,6 +153,7 @@ export function DataForm({
                 {field.type === "textarea" ? (
                   <Textarea
                     id={`form-${field.name}`}
+                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultValue={String(field.value ?? "")}
                     required={field.required}
@@ -157,9 +162,9 @@ export function DataForm({
                     maxLength={field.max}
                   />
                 ) : field.type === "select" ? (
-                  <select
-                    className="input"
+                  <Select
                     id={`form-${field.name}`}
+                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultValue={String(field.value ?? "")}
                     required={field.required}
@@ -181,11 +186,11 @@ export function DataForm({
                         {o.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 ) : field.type === "checkbox" ? (
-                  <Input
+                  <Checkbox
                     id={`form-${field.name}`}
-                    type="checkbox"
+                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultChecked={Boolean(field.value)}
                     required={field.required}
@@ -193,6 +198,7 @@ export function DataForm({
                 ) : (
                   <Input
                     id={`form-${field.name}`}
+                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
                     type={field.type || "text"}
                     name={field.name}
                     defaultValue={
@@ -226,25 +232,22 @@ export function DataForm({
                     {field.copyLabel}
                   </Button>
                 )}
-                {field.hint && <p className="field-hint">{field.hint}</p>}
+                {field.hint && <FieldHint id={`form-${field.name}-hint`}>{field.hint}</FieldHint>}
               </Field>
             </Fragment>
           ))}
       </FieldGroup>
       {error && <Alert kind="error">{error}</Alert>}
-      <div className="form-actions">
+      <FormActions>
         {onCancel && (
           <Button variant="outline" type="button" onClick={onCancel}>
             {cancelLabel || t?.("cancel") || "Cancel"}
           </Button>
         )}
-        <Button type="submit" disabled={pending || !ready}>
-          {pending && (
-            <LoaderCircle className="spin" data-icon="inline-start" />
-          )}
+        <Button type="submit" disabled={!ready} loading={pending}>
           {submitLabel}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

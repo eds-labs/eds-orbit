@@ -87,7 +87,9 @@ describe("scopeOptions", () => {
     );
     const id = /<label for="([^"]+)" class="field-label">Applies to<\/label>/.exec(html)?.[1];
     expect(id).toBeTruthy();
-    expect(html).toContain(`<select class="input" id="${id}"`);
+    const select = /<select\b[^>]+>/.exec(html)?.[0];
+    expect(select).toContain(`id="${id}"`);
+    expect(select).toContain('class="input"');
     expect(html).toContain('<optgroup label="Organizations">');
     expect(html).toContain('<option value="o:w1" selected="">Acme</option>');
     expect(html).toContain('<option value="system">Whole system</option>');

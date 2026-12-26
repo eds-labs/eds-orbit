@@ -23,6 +23,7 @@ import {
   FieldLabel,
   Input,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
@@ -231,9 +232,8 @@ export function StudioStructureControl({
           <FieldLabel htmlFor={id}>
             {de ? "Layouttyp" : "Layout type"}
           </FieldLabel>
-          <select
+          <Select
             id={id}
-            className="input"
             value={current ?? "legacy"}
             onChange={(event) => {
               const type = supported.find(
@@ -271,7 +271,7 @@ export function StudioStructureControl({
                 {types[type][locale]}
               </option>
             ))}
-          </select>
+          </Select>
           {unavailable && (
             <Modal
               title={de ? "Struktur beibehalten" : "Keep existing structure"}
@@ -508,9 +508,8 @@ export function StudioPuckLibrary({
           <FieldLabel htmlFor={categoryId}>
             {de ? "Kategorie" : "Category"}
           </FieldLabel>
-          <select
+          <Select
             id={categoryId}
-            className="input"
             value={category}
             onChange={(event) => setCategory(event.target.value)}
           >
@@ -522,7 +521,7 @@ export function StudioPuckLibrary({
                 {label[locale]}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       {layoutType && (
@@ -531,9 +530,8 @@ export function StudioPuckLibrary({
             <FieldLabel htmlFor={placementId}>
               {de ? "Platzierung" : "Placement status"}
             </FieldLabel>
-            <select
+            <Select
               id={placementId}
-              className="input"
               value={placement}
               onChange={(event) => setPlacement(event.target.value)}
             >
@@ -546,16 +544,15 @@ export function StudioPuckLibrary({
               <option value="unused">
                 {de ? "Noch nicht platziert" : "Not yet placed"}
               </option>
-            </select>
+            </Select>
           </div>
           {(category === "fields" || !category) && (
             <div>
               <FieldLabel htmlFor={fieldTypeId}>
                 {de ? "Feldtyp" : "Field type"}
               </FieldLabel>
-              <select
+              <Select
                 id={fieldTypeId}
-                className="input"
                 value={fieldType}
                 onChange={(event) => setFieldType(event.target.value)}
               >
@@ -567,7 +564,7 @@ export function StudioPuckLibrary({
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           )}
         </>
@@ -911,9 +908,8 @@ export function StudioPuckInspector({
           (destinations.length > 0 || current.parents.length > 0) && (
             <div className={styles.moveGroup}>
               <FieldLabel htmlFor={selectId}>{moveLabel}</FieldLabel>
-              <select
+              <Select
                 id={selectId}
-                className="input"
                 value={value}
                 onChange={(event) => setDestination(event.target.value)}
               >
@@ -932,7 +928,7 @@ export function StudioPuckInspector({
                       (de ? " (nicht zulässig)" : " (unavailable)")}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button
                 type="button"
                 size="sm"
@@ -1219,9 +1215,8 @@ export function StudioPuckOutline({
               ? "Komponente in der Struktur auswählen"
               : "Select outline component"}
           </FieldLabel>
-          <select
+          <Select
             id={id}
-            className="input"
             value={selected ?? ""}
             onChange={(event) => select(event.target.value)}
           >
@@ -1233,7 +1228,7 @@ export function StudioPuckOutline({
                 {`${"— ".repeat(placement.depth - 1)}${placement.label || config.components[placement.type]?.label || placement.type}`}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       {children}

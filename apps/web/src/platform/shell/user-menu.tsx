@@ -1,13 +1,10 @@
 "use client";
-import {
-  useEffect,
-  useRef,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { LogOut, Settings } from "lucide-react";
 import type { Identity } from "@/lib/api";
 import type { Text } from "@/lib/i18n";
+import { moveMenuFocus } from "@/components/ui/menu-focus";
 import { AppearanceOptions } from "@/platform/appearance/appearance-options";
 
 /**
@@ -17,31 +14,6 @@ import { AppearanceOptions } from "@/platform/appearance/appearance-options";
  * What a member sees in the center follows their capabilities.
  */
 const MANAGE_HREF = "/manage";
-
-function moveMenuFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
-  const { key } = event;
-  if (
-    key !== "ArrowDown" &&
-    key !== "ArrowUp" &&
-    key !== "Home" &&
-    key !== "End"
-  )
-    return;
-  const items = Array.from(
-    event.currentTarget.querySelectorAll<HTMLElement>(
-      '[role="menuitem"]:not(:disabled), [role="menuitemradio"]',
-    ),
-  );
-  const current = items.indexOf(document.activeElement as HTMLElement);
-  if (current < 0) return;
-  event.preventDefault();
-  if (key === "Home") items[0]?.focus();
-  else if (key === "End") items.at(-1)?.focus();
-  else {
-    const offset = key === "ArrowDown" ? 1 : -1;
-    items[(current + offset + items.length) % items.length]?.focus();
-  }
-}
 
 export function UserMenu({
   identity,
@@ -88,11 +60,7 @@ export function UserMenu({
       >
         {name.charAt(0).toUpperCase()}
       </summary>
-      <div
-        className="user-menu-panel"
-        role="menu"
-        onKeyDown={moveMenuFocus}
-      >
+      <div className="user-menu-panel" role="menu" onKeyDown={moveMenuFocus}>
         <div className="user-menu-who">
           <strong>{name}</strong>
           <small>{identity.user.email}</small>

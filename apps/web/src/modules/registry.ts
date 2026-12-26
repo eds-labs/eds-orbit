@@ -73,6 +73,10 @@ import { seoWeb } from "./seo/manifest";
 import { AdsDataDeletionView } from "./ads/data-deletion";
 import { DataDeletionView } from "./social/data-deletion";
 
+const DesignCatalog = dynamic(
+  () => import("@/platform/design-catalog/design-catalog").then((module) => module.DesignCatalog),
+);
+
 // Composition root of the web app (ADR 0009 AD-13): the only place that knows
 // both the platform pages and every module, like apps/api/src/modules/registry.ts
 // on the server. The shell receives this registry and imports no module.
@@ -388,6 +392,13 @@ export const webRegistry: WebRegistry = {
   // The OAuth authorization of MCP clients (Track M, WP-M1): Better Auth sends
   // the browser here; the pages sit outside every project.
   standalone: [
+    {
+      key: "design-system",
+      path: "design-system",
+      component: DesignCatalog,
+      title: { en: "Orbit Design System", de: "Orbit Design System" },
+      session: "required",
+    },
     {
       key: "connect",
       path: "connect",

@@ -46,6 +46,7 @@ import {
   StudioStructureControl,
 } from "./puck-controls";
 import { StudioLayoutRuntime } from "./layout-runtime";
+import { StudioFieldSample } from "./field-sample";
 import styles from "./studio.module.css";
 
 const germanDictionary = {
@@ -358,20 +359,12 @@ export function StudioPuckPreview({
       canWrite={() => false}
       canReadComponent={() => true}
       renderField={(node, field) => (
-        <div className={styles.sampleField}>
-          <span className="field-label">
-            {node.label ?? field.label[locale]}
-            {field.requiredIn.includes(mode) ? " *" : ""}
-          </span>
-          <span className={`input ${styles.sampleValue}`}>
-            {String(sample?.values[field.id] ?? field.sample) || "—"}
-          </span>
-          {(node.helpText ?? field.helpText?.[locale]) && (
-            <small className={styles.sampleHelp}>
-              {node.helpText ?? field.helpText?.[locale]}
-            </small>
-          )}
-        </div>
+        <StudioFieldSample
+          label={node.label ?? field.label[locale]}
+          value={String(sample?.values[field.id] ?? field.sample) || "—"}
+          required={field.requiredIn.includes(mode)}
+          helpText={node.helpText ?? field.helpText?.[locale]}
+        />
       )}
       renderComponent={(_node, component) => (
         <section className={styles.sampleField}>

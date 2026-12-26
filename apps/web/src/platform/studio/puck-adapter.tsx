@@ -40,6 +40,7 @@ import {
   textField,
 } from "./puck-properties";
 import { StudioNodeIcon } from "./layout-navigation";
+import { StudioFieldSample } from "./field-sample";
 import grid from "./layout-grid.module.css";
 import styles from "./studio.module.css";
 
@@ -212,22 +213,15 @@ export function studioPuckConfig(
         const title = label?.trim() || field.label[locale];
         const description = helpText?.trim() || field.helpText?.[locale];
         return (
-          <div
-            className={`${grid.item} ${styles.sampleField}`}
-            data-span={span}
+          <StudioFieldSample
+            className={grid.item}
+            span={span}
             ref={puck.dragRef}
-          >
-            <span className="field-label">
-              {title}
-              {field.requiredIn.includes(mode) ? " *" : ""}
-            </span>
-            <span className={`input ${styles.sampleValue}`}>
-              {field.sample}
-            </span>
-            {description && (
-              <span className={styles.sampleHelp}>{description}</span>
-            )}
-          </div>
+            label={title}
+            value={field.sample}
+            required={field.requiredIn.includes(mode)}
+            helpText={description}
+          />
         );
       },
     };
@@ -338,17 +332,8 @@ export function studioPuckConfig(
               <Slot
                 className={grid.grid}
                 minEmptyHeight={48}
-                style={
-                  appearance?.gap
-                    ? {
-                        gap: {
-                          small: "0.5rem",
-                          medium: "0.875rem",
-                          large: "1.25rem",
-                        }[appearance.gap as "small" | "medium" | "large"],
-                      }
-                    : undefined
-                }
+                data-studio-grid="puck"
+                data-gap={appearance?.gap}
               />
             </div>
           );
@@ -358,6 +343,7 @@ export function studioPuckConfig(
                 ref={puck.dragRef}
                 className={`${grid.item} ${grid.group}`}
                 data-span={span}
+                data-border={appearance?.border === false ? "none" : undefined}
               >
                 {(renderedTitle || puck.isEditing) && (
                   <legend>{renderedTitle || label}</legend>
@@ -372,6 +358,7 @@ export function studioPuckConfig(
               ref={puck.dragRef}
               className={`${grid.item} ${component.kind === "section" || appearance?.border ? grid.section : ""}`}
               data-span={span}
+              data-border={appearance?.border === false ? "none" : undefined}
               data-studio-canvas-kind={structural ? component.kind : undefined}
             >
               {(renderedTitle ||

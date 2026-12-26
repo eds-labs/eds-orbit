@@ -3,6 +3,7 @@
 module.exports = Object.freeze({
   media: Object.freeze({
     "orbit-shell-mobile": "(max-width: 760px)",
+    "orbit-touch-target": "(max-width: 760px), (pointer: coarse)",
     "orbit-shell-desktop": "(min-width: 761px)",
     "orbit-shell-wide": "(min-width: 1600px)",
     "orbit-shell-compact": "(max-width: 1200px)",

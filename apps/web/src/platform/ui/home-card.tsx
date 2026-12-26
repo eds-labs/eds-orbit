@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { cn } from "@/lib/utils";
 import { useDashboardWidget } from "@/platform/dashboard/widget-context";
 import { AppLink } from "./app-link";
+import { Panel } from "./layout-patterns";
 
 export function HomeCard({
   id,
@@ -30,18 +31,20 @@ export function HomeCard({
   const placement = useDashboardWidget()?.instance;
   const heading = placement ? `dashboard-widget-${placement.id}` : id;
   return (
-    <section className={cn("panel home-card", className)} aria-labelledby={heading}>
-      <div className="panel-head">
-        <h2 id={heading}>{placement?.config.title || title}</h2>
+    <Panel
+      className={cn("home-card", className)}
+      headingId={heading}
+      title={placement?.config.title || title}
+      bodyClassName="home-card-body"
+      actions={
         <AppLink className="text-link home-card-link" href={href}>
           {linkLabel ?? t("toOverview")}
           <ArrowRight aria-hidden />
         </AppLink>
-      </div>
-      <div className="home-card-body">
-        {placement?.config.description && <p className="muted">{placement.config.description}</p>}
-        {children}
-      </div>
-    </section>
+      }
+    >
+      {placement?.config.description && <p className="muted">{placement.config.description}</p>}
+      {children}
+    </Panel>
   );
 }

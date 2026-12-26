@@ -8,7 +8,7 @@ import {
   type PointerEvent,
 } from "react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { Button } from "@/components/ui/primitives";
+import { Button, Checkbox, Input, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type {
   StudioTableDefinition,
@@ -191,8 +191,7 @@ export function StudioColumnList({
                 <GripVertical size={17} />
               </span>
               <label className={styles.columnCheck}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={column.visible}
                   disabled={
                     metadata.protected ||
@@ -216,9 +215,8 @@ export function StudioColumnList({
               </label>
               <label htmlFor={widthId} className={styles.compactField}>
                 {de ? "Breite" : "Width"}
-                <input
+                <Input
                   key={column.width}
-                  className="input"
                   id={widthId}
                   type="number"
                   min={metadata.minWidth}
@@ -248,8 +246,7 @@ export function StudioColumnList({
               {metadata.fixable && (
                 <label htmlFor={pinId} className={styles.compactField}>
                   {de ? "Fixierung" : "Pinning"}
-                  <select
-                    className="input"
+                  <Select
                     id={pinId}
                     aria-label={`${label} · ${de ? "Fixierung" : "Pinning"}`}
                     value={column.pin ?? ""}
@@ -272,7 +269,7 @@ export function StudioColumnList({
                     <option value="">{de ? "Keine" : "None"}</option>
                     <option value="left">{de ? "Links" : "Left"}</option>
                     <option value="right">{de ? "Rechts" : "Right"}</option>
-                  </select>
+                  </Select>
                 </label>
               )}
               <span className={styles.moveButtons}>

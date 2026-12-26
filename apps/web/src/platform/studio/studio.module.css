@@ -9,7 +9,7 @@
 
 .designer {
   display: grid;
-  gap: var(--gap-3, 0.875rem);
+  gap: var(--ods-studio-grid-gap-medium);
 }
 
 .designer > :global(.page-head) {
@@ -19,9 +19,9 @@
 .toolbar,
 .preview,
 .viewList {
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
-  background: var(--panel);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-color-panel);
 }
 
 .toolbar {
@@ -65,31 +65,31 @@
 .puckFrame {
   min-width: 0;
   overflow: clip;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
 
-  --puck-color-surface: var(--surface);
-  --puck-color-surface-muted: var(--muted);
-  --puck-color-surface-subtle: var(--background);
-  --puck-color-border: var(--border);
-  --puck-color-border-muted: var(--border);
-  --puck-color-border-hover: var(--muted-foreground);
-  --puck-color-text: var(--foreground);
-  --puck-color-text-secondary: var(--muted-foreground);
-  --puck-color-text-muted: var(--muted-foreground);
-  --puck-color-interactive: var(--primary);
-  --puck-color-selection-border: var(--primary);
+  --puck-color-surface: var(--ods-color-surface);
+  --puck-color-surface-muted: var(--ods-color-muted-surface);
+  --puck-color-surface-subtle: var(--ods-color-canvas);
+  --puck-color-border: var(--ods-color-border-default);
+  --puck-color-border-muted: var(--ods-color-border-default);
+  --puck-color-border-hover: var(--ods-color-muted-text);
+  --puck-color-text: var(--ods-color-text);
+  --puck-color-text-secondary: var(--ods-color-muted-text);
+  --puck-color-text-muted: var(--ods-color-muted-text);
+  --puck-color-interactive: var(--ods-color-action);
+  --puck-color-selection-border: var(--ods-color-action);
   --puck-color-selection-bg: color-mix(
     in srgb,
-    var(--primary) 12%,
+    var(--ods-color-action) 12%,
     transparent
   );
   --puck-font-family: inherit;
 }
 
 .canvas {
-  color: var(--foreground);
-  background: var(--surface);
+  color: var(--ods-color-text);
+  background: var(--ods-color-surface);
   box-sizing: border-box;
   padding: clamp(0.75rem, 3cqi, 1.25rem);
 }
@@ -120,7 +120,7 @@
 .placed,
 .sampleHelp,
 .inspectorHint {
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
 }
 
 .previewHeader p,
@@ -131,7 +131,7 @@
 
 .sampleField {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--ods-studio-grid-gap-small);
   padding: 0.125rem;
 }
 
@@ -187,7 +187,7 @@
 }
 
 .inspector {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--ods-color-border-default);
 }
 
 .inspectorHint {
@@ -200,7 +200,7 @@
 }
 
 .inspector dt {
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
 }
 
 .inspector dd {
@@ -238,7 +238,7 @@
 }
 
 .viewList li + li {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--ods-color-border-default);
 }
 
 .viewList li > div {
@@ -247,7 +247,7 @@
 }
 
 .viewList small {
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
 }
 
 @media (--orbit-shell-mobile) {
@@ -290,15 +290,15 @@
     [data-studio-canvas-kind="tabs"],
     [data-studio-canvas-kind="collapse"]
   ) {
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
-  background: var(--panel);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-color-panel);
   padding: 0.75rem;
 }
 
 .canvas
   :is([data-studio-canvas-kind="navItem"], [data-studio-canvas-kind="tab"]) {
-  border-inline-start: 2px solid var(--primary);
+  border-inline-start: 2px solid var(--ods-color-action);
   padding: 0.625rem 0.75rem;
 }
 
@@ -309,14 +309,14 @@
 }
 
 .canvasDefault {
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
   font-weight: normal;
 }
 
 .canvasSpacer {
   min-height: 2rem;
-  color: var(--muted-foreground);
-  border-block: 1px dashed var(--border);
+  color: var(--ods-color-muted-text);
+  border-block: 1px dashed var(--ods-color-border-default);
 }
 
 .canvasSpacer[data-size="small"] {
@@ -332,7 +332,7 @@
 
 .libraryHint {
   display: block;
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
   overflow-wrap: anywhere;
 }
 

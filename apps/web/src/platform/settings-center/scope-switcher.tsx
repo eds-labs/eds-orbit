@@ -1,6 +1,6 @@
 "use client";
 import type { Locale } from "@/lib/i18n";
-import { Field, FieldLabel } from "@/components/ui/primitives";
+import { Field, FieldLabel, Select } from "@/components/ui/primitives";
 import { manageHref, scopeKey } from "./routes";
 import { centerText } from "./texts";
 import type { ManageScope, ManagementCapabilities } from "./types";
@@ -76,8 +76,7 @@ export function ScopeSwitcher({
       <FieldLabel htmlFor="manage-scope">
         {centerText(locale)("scopeLabel")}
       </FieldLabel>
-      <select
-        className="input"
+      <Select
         id="manage-scope"
         value={scopeKey(current)}
         onChange={(e) => {
@@ -94,7 +93,7 @@ export function ScopeSwitcher({
             </optgroup>
           ),
         )}
-      </select>
+      </Select>
     </Field>
   );
 }

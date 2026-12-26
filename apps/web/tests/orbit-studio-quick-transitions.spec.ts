@@ -34,6 +34,35 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   });
   expect(created.status(), await created.text()).toBe(200);
   const article = (await created.json()) as { id: string };
+  const warehouseResponse = await page.request.get(api + "/warehouses");
+  expect(warehouseResponse.ok(), await warehouseResponse.text()).toBe(true);
+  const { warehouses } = (await warehouseResponse.json()) as {
+    warehouses: Array<{ id: string; active: boolean }>;
+  };
+  const warehouse = warehouses.find(({ active }) => active);
+  if (!warehouse) throw new Error("The stock draft fixture requires an active warehouse.");
+  const uncommittedLocation = randomUUID();
+  const addedLocation = await page.request.post(
+    `${api}/warehouses/${warehouse.id}/locations`,
+    {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        id: uncommittedLocation,
+        code: key,
+        name: "Uncommitted test bin",
+        parentId: null,
+        zone: "storage",
+        barcode: null,
+        volumeLitres: null,
+        maxWeightKg: null,
+        active: true,
+        saleEnabled: true,
+        reservationEnabled: true,
+      },
+    },
+  );
+  expect(addedLocation.ok(), await addedLocation.text()).toBe(true);
+
   const writes: string[] = [];
   page.on("request", (request) => {
     if (
@@ -86,15 +115,15 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   await quick.getByRole("button", { name: "Open standard sections", exact: true }).click();
   await quick.getByRole("tab", { name: "Stock", exact: true }).click();
   await quick.getByText("Add stock position", { exact: true }).click();
-  const location = quick.getByLabel("Location", { exact: true });
-  await location.fill("Uncommitted test bin");
+  const location = quick.getByRole("combobox", { name: "Location", exact: true });
+  await location.selectOption(uncommittedLocation);
   await quick.getByRole("tab", { name: "Overview", exact: true }).click();
   await quick.getByRole("tab", { name: "Stock", exact: true }).click();
-  await expect(location).toHaveValue("Uncommitted test bin");
+  await expect(location).toHaveValue(uncommittedLocation);
   await quick.getByRole("link", { name: "Open article details", exact: true }).click();
   await expect(leaveDialog.getByRole("button", { name: "Save and continue", exact: true })).toBeDisabled();
   await leaveDialog.getByRole("button", { name: "Keep editing", exact: true }).click();
-  await expect(location).toHaveValue("Uncommitted test bin");
+  await expect(location).toHaveValue(uncommittedLocation);
   expect(writes).toEqual([]);
 
   await quick.getByRole("link", { name: "Open article details", exact: true }).click();

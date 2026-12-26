@@ -29,18 +29,18 @@
 }
 
 .workspace[data-mode="stacked"] {
-  gap: var(--space-3, 12px);
+  gap: var(--ods-space-12);
 }
 
 .detail {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-color-surface);
 }
 
 .header,
 .detailActions {
-  padding: 12px;
+  padding: var(--ods-space-12);
 }
 
 .header {
@@ -48,26 +48,26 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--ods-space-8);
   min-block-size: 46px;
-  padding-block: var(--space-1, 4px);
+  padding-block: var(--ods-space-4);
 }
 
 .title {
   overflow-wrap: anywhere;
-  font-weight: 600;
+  font-weight: var(--ods-weight-semibold);
 }
 
 .controls {
   display: flex;
   align-items: center;
-  gap: var(--space-1, 4px);
+  gap: var(--ods-space-4);
   margin-inline-start: auto;
 }
 
 .detailBody {
-  border-block-start: 1px solid var(--border);
-  border-radius: 0 0 12px 12px;
+  border-block-start: 1px solid var(--ods-color-border-default);
+  border-radius: 0 0 var(--ods-radius-panel) var(--ods-radius-panel);
 }
 
 .workspace[data-mode="split"] .detailBody,
@@ -87,7 +87,7 @@
 
 @media (--orbit-shell-mobile) {
   .workspace[data-mode="split"] {
-    gap: var(--space-3, 12px);
+    gap: var(--ods-space-12);
   }
 
   .workspace[data-mode="split"] > .master,
@@ -105,7 +105,7 @@
 
   .workspace[data-mobile-resize][data-mode="split"] > [role="separator"] {
     display: flex;
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 
   .workspace[data-mobile-resize][data-mode="split"] .detailBody {
@@ -114,8 +114,8 @@
   }
 
   .controls > button {
-    min-block-size: 44px;
-    min-inline-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
+    min-inline-size: var(--ods-mobile-touch-target);
   }
 }
 
@@ -126,5 +126,5 @@
 
 .detail:has(.detailBody [data-detail-controls]) > .detailBody {
   border-block-start: 0;
-  border-radius: 12px;
+  border-radius: var(--ods-radius-panel);
 }

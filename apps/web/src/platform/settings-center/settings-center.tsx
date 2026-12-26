@@ -6,6 +6,7 @@ import type { Identity } from "@/lib/api";
 import { labels, type Locale } from "@/lib/i18n";
 import { Empty, Field, FieldLabel, Input } from "@/components/ui/primitives";
 import { PageHead, PageHeadLevel } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { SettingsNav, type SettingsGroup } from "@/platform/shell/settings-nav";
 import { settingsGroupIcon } from "@/platform/shell/navigation-icons";
 import type { Label } from "@/platform/shell/types";
@@ -196,55 +197,55 @@ export function SettingsCenterView({
       <Link className="back-link" href={backHref} onClick={endSearch}>
         ← {backLabel}
       </Link>
-      <div className="page-head">
-        <div>
-          <p className="page-eyebrow">{labels[locale].manageTitle}</p>
-          <h1>{scopeName}</h1>
-        </div>
-      </div>
-      <div className="manage-toolbar">
-        <ScopeSwitcher
-          caps={caps}
-          current={scope}
-          locale={locale}
-          onSelect={go}
-        />
-        <div className="manage-search">
-          <Field>
-            <FieldLabel htmlFor="manage-search">{t("searchLabel")}</FieldLabel>
-            <div className="search-field">
-              <Search aria-hidden="true" />
-              <Input
-                id="manage-search"
-                type="search"
-                aria-controls="manage-search-results"
-                value={search.at === at ? search.query : ""}
-                onChange={(e) => setSearch({ query: e.target.value, at })}
-              />
+      <PageHead as="h1" title={scopeName} eyebrow={labels[locale].manageTitle} />
+      <Toolbar
+        className="manage-toolbar"
+        filters={
+          <ScopeSwitcher
+            caps={caps}
+            current={scope}
+            locale={locale}
+            onSelect={go}
+          />
+        }
+        search={
+          <div className="manage-search">
+            <Field>
+              <FieldLabel htmlFor="manage-search">{t("searchLabel")}</FieldLabel>
+              <div className="search-field">
+                <Search aria-hidden="true" />
+                <Input
+                  id="manage-search"
+                  type="search"
+                  aria-controls="manage-search-results"
+                  value={search.at === at ? search.query : ""}
+                  onChange={(e) => setSearch({ query: e.target.value, at })}
+                />
+              </div>
+            </Field>
+            <div id="manage-search-results">
+              <p className={query && !hits.length ? "field-hint" : "sr-only"} role="status">
+                {query && (hits.length
+                  ? t(hits.length === 1 ? "searchOneMatch" : "searchMatches")
+                      .replace("{count}", String(hits.length))
+                  : t("searchEmpty"))}
+              </p>
+              {!!hits.length && (
+                <ul className="manage-hits">
+                  {hits.map((section) => (
+                    <li key={keyOf(section)}>
+                      <Link href={hrefOf(keyOf(section))} onClick={endSearch}>
+                        <strong>{section.label[locale]}</strong>
+                        <span>{section.description[locale]}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          </Field>
-          <div id="manage-search-results">
-            <p className={query && !hits.length ? "field-hint" : "sr-only"} role="status">
-              {query && (hits.length
-                ? t(hits.length === 1 ? "searchOneMatch" : "searchMatches")
-                    .replace("{count}", String(hits.length))
-                : t("searchEmpty"))}
-            </p>
-            {!!hits.length && (
-              <ul className="manage-hits">
-                {hits.map((section) => (
-                  <li key={keyOf(section)}>
-                    <Link href={hrefOf(keyOf(section))} onClick={endSearch}>
-                      <strong>{section.label[locale]}</strong>
-                      <span>{section.description[locale]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-        </div>
-      </div>
+        }
+      />
       <div className="admin-layout">
         <SettingsNav
           groups={navList}

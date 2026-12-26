@@ -7,8 +7,10 @@ import { History, Redo2, Undo2 } from "lucide-react";
 import {
   Alert,
   Button,
+  Input,
   Loading,
   Modal,
+  Select,
   Tabs,
 } from "@/components/ui/primitives";
 import { ApiError, api, post, put } from "@/lib/api";
@@ -281,19 +283,17 @@ function ColumnLibrary({
         <label htmlFor="studio-table-search">
           {de ? "Spalten suchen" : "Search columns"}
         </label>
-        <input
+        <Input
           id="studio-table-search"
           type="search"
-          className="input"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
         <label htmlFor="studio-table-category">
           {de ? "Kategorie" : "Category"}
         </label>
-        <select
+        <Select
           id="studio-table-category"
-          className="input"
           value={category}
           onChange={(event) => setCategory(event.target.value)}
         >
@@ -303,7 +303,7 @@ function ColumnLibrary({
               {type}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
       {results.length === 0 ? (
         <p>{de ? "Keine passenden Spalten." : "No matching columns."}</p>
@@ -384,15 +384,14 @@ export function StudioTableWorkbench({
           <h2>{de ? "Tabellenvorschau" : "Table preview"}</h2>
           <label>
             {de ? "Ansichtsgröße" : "Viewport"}
-            <select
-              className="input"
+            <Select
               value={width}
               onChange={(event) => setWidth(event.target.value as PreviewWidth)}
             >
               <option value="desktop">Desktop</option>
               <option value="tablet">Tablet</option>
               <option value="mobile">{de ? "Mobil" : "Mobile"}</option>
-            </select>
+            </Select>
           </label>
           <small className={styles.context}>
             {de ? "Synthetische Daten" : "Synthetic data"}
@@ -687,8 +686,7 @@ export function StudioTableDesigner({
       >
         <label>
           {de ? "Layoutname" : "Layout name"}
-          <input
-            className="input"
+          <Input
             value={name}
             maxLength={120}
             readOnly={!permissions.edit || pending}

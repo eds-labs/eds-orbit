@@ -36,7 +36,13 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { Badge, Button, FieldLabel, Input } from "@/components/ui/primitives";
+import {
+  Badge,
+  Button,
+  Checkbox,
+  FieldLabel,
+  Input,
+} from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
   createDashboardInstance,
@@ -276,8 +282,7 @@ function SectionActions({
         />
       </div>
       <label className={styles.check}>
-        <input
-          type="checkbox"
+        <Checkbox
           checked={section.collapsible}
           onChange={(event) => onEdit({ collapsible: event.target.checked })}
         />

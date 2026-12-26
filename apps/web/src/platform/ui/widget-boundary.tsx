@@ -2,6 +2,7 @@
 
 import { Component, type ReactNode } from "react";
 import { Alert, Button } from "@/components/ui/primitives";
+import { Panel } from "./layout-patterns";
 
 export class WidgetBoundary extends Component<
   { children: ReactNode; text: { unavailable: string; retry: string } },
@@ -15,17 +16,15 @@ export class WidgetBoundary extends Component<
     const { text, children } = this.props;
     if (!this.state.failed) return children;
     return (
-      <div className="panel">
-        <div className="home-card-body">
-          <Alert kind="error">{text.unavailable}</Alert>
-          <Button
-            variant="outline"
-            onClick={() => this.setState({ failed: false })}
-          >
-            {text.retry}
-          </Button>
-        </div>
-      </div>
+      <Panel bodyClassName="home-card-body">
+        <Alert kind="error">{text.unavailable}</Alert>
+        <Button
+          variant="outline"
+          onClick={() => this.setState({ failed: false })}
+        >
+          {text.retry}
+        </Button>
+      </Panel>
     );
   }
 }

@@ -44,7 +44,7 @@
   align-items: center;
   min-width: 0;
   gap: 0.55rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ods-color-border-default);
   padding: 0.35rem 0;
 }
 
@@ -57,7 +57,7 @@
 }
 .columnCheck small {
   display: block;
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
 }
 .compactField {
   display: grid;
@@ -72,7 +72,7 @@
 .drag {
   display: inline-flex;
   cursor: grab;
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
   touch-action: none;
 }
 .moveButtons {
@@ -82,9 +82,9 @@
 
 .readingSurface {
   padding: 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
-  background: var(--surface);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-color-surface);
   min-width: 0;
 }
 
@@ -126,7 +126,7 @@
   overflow: auto;
 }
 .library li {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ods-color-border-default);
 }
 .library button {
   display: grid;
@@ -140,12 +140,12 @@
   cursor: pointer;
 }
 .library button[aria-pressed="true"] {
-  background: var(--muted);
-  box-shadow: inset 3px 0 var(--primary);
+  background: var(--ods-color-muted-surface);
+  box-shadow: inset 3px 0 var(--ods-color-action);
 }
 .library small,
 .context {
-  color: var(--muted-foreground);
+  color: var(--ods-color-muted-text);
   font-size: 0.8rem;
 }
 .library code,
@@ -157,7 +157,7 @@
   max-width: 100%;
   overflow: auto;
   isolation: isolate;
-  border: 1px solid var(--border);
+  border: 1px solid var(--ods-color-border-default);
   border-radius: 0.55rem;
 }
 .preview {
@@ -172,11 +172,11 @@
   vertical-align: middle;
   text-align: start;
   padding: 0.65rem;
-  background-color: var(--surface);
+  background-color: var(--ods-color-surface);
 }
 .preview th {
   padding-inline-end: 1.15rem;
-  background: var(--muted);
+  background: var(--ods-color-muted-surface);
 }
 .preview th > button:not(.resize) {
   margin: 0;
@@ -191,7 +191,7 @@
   overflow-wrap: anywhere;
 }
 .preview th[data-selected="true"] {
-  box-shadow: inset 0 -3px var(--primary);
+  box-shadow: inset 0 -3px var(--ods-color-action);
 }
 .preview th[style*="sticky"] {
   z-index: 3 !important;
@@ -204,15 +204,15 @@
   inset-inline-end: 0;
   background: transparent;
   border: 0;
-  border-inline-end: 1px solid var(--border);
+  border-inline-end: 1px solid var(--ods-color-border-default);
   cursor: ew-resize;
   padding: 0;
   touch-action: none;
 }
 .resize:hover,
 .resize:focus-visible {
-  background: var(--muted);
-  border-inline-end-color: var(--primary);
+  background: var(--ods-color-muted-surface);
+  border-inline-end-color: var(--ods-color-action);
 }
 .table.compact td {
   padding-block: 0.28rem;
@@ -224,29 +224,29 @@
   padding-block: 0.95rem;
 }
 .table.striped tr:nth-child(even) td {
-  background: var(--muted);
+  background: var(--ods-color-muted-surface);
 }
 .table.gridLines td {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ods-color-border-default);
 }
 .table.stickyHeader th {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: var(--surface);
+  background: var(--ods-color-surface);
 }
 .table th[data-studio-pin] {
-  background: var(--surface);
+  background: var(--ods-color-surface);
   z-index: 3 !important;
 }
 .table td[data-studio-pin] {
-  background: var(--surface);
+  background: var(--ods-color-surface);
 }
 .table [data-studio-pin="left"] {
-  border-inline-end: 1px solid var(--border);
+  border-inline-end: 1px solid var(--ods-color-border-default);
 }
 .table [data-studio-pin="right"] {
-  border-inline-start: 1px solid var(--border);
+  border-inline-start: 1px solid var(--ods-color-border-default);
 }
 .ellipsis {
   overflow: hidden;
@@ -261,7 +261,7 @@
 .valueBadge,
 .tags > span {
   display: inline-flex;
-  background: var(--muted);
+  background: var(--ods-color-muted-surface);
   padding: 0.15rem 0.45rem;
   border-radius: 0.35rem;
 }
@@ -278,7 +278,7 @@
   gap: 0.55rem;
 }
 .ruleList > li {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ods-color-border-default);
   padding-block: 0.4rem;
   display: grid;
   gap: 0.5rem;
@@ -307,7 +307,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--ods-color-border-default);
   padding-block: 0.4rem;
 }
 

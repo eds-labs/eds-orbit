@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/primitives";
 import {
   useCallback,
   useEffect,
@@ -496,8 +497,7 @@ export function useStudioNavigation({
       </div>
       <label className={styles.railMobile}>
         {label}
-        <select
-          className="input"
+        <Select
           value={active ? (selection ?? "") : ""}
           onChange={(event) => selectEntry(event.target.value)}
         >
@@ -511,7 +511,7 @@ export function useStudioNavigation({
               {studioPlacementTitle(viewKey, item, locale)}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </nav>
   ) : null;

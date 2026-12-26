@@ -15,8 +15,9 @@ const rasterNoise: Record<
   string,
   { threshold?: number; maxDiffPixels?: number }
 > = {
-  // Software captures varied by at most two RGB levels on the avatar border.
-  "shell-expanded-light-en": { threshold: 0.008 },
+  // Software captures vary at the avatar border and at two measured
+  // antialiased pixels on the layout-profile icon.
+  "shell-expanded-light-en": { threshold: 0.008, maxDiffPixels: 2 },
   // Repeated software captures varied by at most three RGB levels on these gradients.
   "settings-profile-light-en": { threshold: 0.012 },
   "settings-appearance-dark-de": { threshold: 0.012 },
@@ -189,7 +190,12 @@ test(
     // geometry while excluding this unrelated synthetic identity value.
     await expect(menu.locator(".user-menu-who > small")).toHaveCount(1);
     await page.addStyleTag({
-      content: ".user-menu-who > small { visibility: hidden !important; }",
+      content: `
+        .user-menu-who > small { visibility: hidden !important; }
+        /* Anchor the decorative gradients to the captured viewport. The
+           document below it can settle at a different height as sections load. */
+        .standalone-page { background-size: 100% 100vh; background-repeat: no-repeat; }
+      `,
     });
     await screenshot(page, "settings-appearance-dark-de");
   },
@@ -312,6 +318,11 @@ test(
     await page.keyboard.press("Shift+Tab");
     await expect(field).toBeFocused();
     await expect(field).toBeInViewport();
+    // Keyboard focus is already in view. Center it for repeatable framing
+    // because Chromium can choose different valid scroll offsets on focus.
+    await field.evaluate((element) =>
+      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }),
+    );
     await screenshot(page, "studio-quick-mobile-dark-de");
   },
 );

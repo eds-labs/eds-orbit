@@ -19,7 +19,9 @@ import {
   puckHierarchyValid,
 } from "./puck-layout-data";
 import { fromPuckData, studioPuckConfig, toPuckData } from "./puck-adapter";
+import type { StudioDetail } from "./api";
 import { studioReturnHref, studioViewHref } from "./paths";
+import { StudioPuckPreview } from "./puck-surface";
 
 const fields = articleStudioView.fields;
 const detail = { fields, components: studioComponents };
@@ -93,6 +95,105 @@ describe("Studio V2 Puck integration", () => {
     definition: view,
   };
   const names = new Set(view.fields.map((field) => field.id));
+
+  it("shares passive samples with legacy previews and preserves saved spacing in each renderer", () => {
+    const field = view.fields.find(({ id }) => id === "erp.article.name")!;
+    const node = {
+      id: "sample-name",
+      kind: "field",
+      fieldId: field.id,
+      span: 8,
+      label: "Preview name",
+      helpText: "Synthetic help",
+    } as const;
+    const group = {
+      id: "sample-group",
+      kind: "group",
+      span: 12,
+      title: "Sample group",
+    } as const;
+    const legacy = {
+      schemaVersion: 1,
+      nodes: [{ ...group, children: [node] }],
+    } satisfies StudioLayout;
+    const modern = {
+      schemaVersion: 2,
+      layoutType: "form",
+      nodes: [
+        {
+          ...group,
+          children: [node],
+          appearance: { gap: "large", border: false },
+        },
+      ],
+    } satisfies StudioLayout;
+    const previewDetail: StudioDetail = {
+      ...detail,
+      view: {
+        key: view.key,
+        module: view.module,
+        entity: view.entity,
+        label: view.label,
+        permissions: {
+          view: true,
+          edit: false,
+          publish: false,
+          restore: false,
+          admin: false,
+        },
+      },
+      standardLayout: legacy,
+      layoutId: null,
+      published: null,
+      draft: null,
+      revision: 0,
+    };
+    const sample = {
+      id: "preview",
+      label: { en: "Preview", de: "Vorschau" },
+      values: { [field.id]: "Synthetic item" },
+    };
+    const preview = (layout: StudioLayout) =>
+      renderToStaticMarkup(
+        <StudioPuckPreview
+          detail={previewDetail}
+          layout={layout}
+          mode="edit"
+          locale="en"
+          sample={sample}
+        />,
+      );
+
+    const runtimePreview = preview(modern);
+    for (const html of [preview(legacy), runtimePreview]) {
+      expect(html).toContain('data-studio-field-sample=""');
+      expect(html).toContain('data-span="8"');
+      expect(html).toContain("Preview name");
+      expect(html).toContain("Synthetic help");
+      expect(html).not.toMatch(/<(input|select|textarea)\b/);
+    }
+    expect(runtimePreview).toContain("Synthetic item");
+    expect(runtimePreview).toContain('data-gap="large"');
+    expect(runtimePreview).toContain('data-border="none"');
+    expect(runtimePreview).not.toContain('data-studio-grid="puck"');
+
+    const data = toPuckData(modern);
+    const canvas = renderToStaticMarkup(
+      <Render
+        config={studioPuckConfig(fields, studioComponents, "en", "edit", {
+          viewKey: view.key,
+          definition: view,
+          version: 2,
+          layoutType: "form",
+        })}
+        data={data}
+      />,
+    );
+    expect(canvas).toContain('data-studio-grid="puck"');
+    expect(canvas).toContain('data-gap="large"');
+    expect(canvas).toContain('data-border="none"');
+    expect(fromPuckData(data, detail)).toEqual(modern);
+  });
 
   it("round-trips an upgraded hybrid hierarchy without replacing existing field IDs", () => {
     const layout = changeStudioLayoutType(view.standardLayout, "hybrid", "de")!;

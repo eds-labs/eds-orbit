@@ -597,9 +597,10 @@ test("revoked Inventory permission cannot save a previously open quick draft", a
 }) => {
   test.skip(profile !== "quick");
   const { api, inventory, list } = await fixture(page);
-  const seed = JSON.parse(
-    await readFile(resolve(".runtime/business-sidebar-browser.json"), "utf8"),
-  ) as {
+  const fixtureMetadata = process.env.ODS02_PARITY_ISOLATED === "1"
+    ? ".runtime/ods02-parity-browser.json"
+    : ".runtime/business-sidebar-browser.json";
+  const seed = JSON.parse(await readFile(resolve(fixtureMetadata), "utf8")) as {
     viewer: { userId: string; email: string; password: string };
     independentProjectId: string;
   };

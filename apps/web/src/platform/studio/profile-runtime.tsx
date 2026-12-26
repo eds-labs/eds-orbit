@@ -9,6 +9,7 @@ import {
   FieldLabel,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { put, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -197,9 +198,8 @@ export function StudioProfilePicker({
               <FieldLabel htmlFor={selectId}>
                 {de ? "Freigegebene Profile" : "Available profiles"}
               </FieldLabel>
-              <select
+              <Select
                 id={selectId}
-                className="input"
                 value={selected}
                 disabled={pending}
                 onChange={(change) => setDraft(change.currentTarget.value)}
@@ -214,7 +214,7 @@ export function StudioProfilePicker({
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button
                 type="button"
                 disabled={pending || selected === (state.selected ?? "")}

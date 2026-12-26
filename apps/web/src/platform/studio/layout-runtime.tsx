@@ -5,6 +5,7 @@ import { RecordTabs } from "@/platform/ui/record-workspace";
 import type { Locale } from "@/lib/i18n";
 import {
   studioFieldVisible,
+  type StudioAppearance,
   type StudioComplexComponent,
   type StudioField,
   type StudioFieldNode,
@@ -81,15 +82,14 @@ function VisitedStudioPanel({
 function nodeGrid(
   nodes: readonly StudioNode[],
   options: RenderOptions,
-  appearance?: unknown,
+  appearance?: StudioAppearance,
 ) {
-  const visual = appearance as { gap?: string; align?: string } | undefined;
   return (
     <div className={grid.container}>
       <div
         className={grid.grid}
-        data-gap={visual?.gap}
-        data-align={visual?.align}
+        data-gap={appearance?.gap}
+        data-align={appearance?.align}
       >
         {renderNodes(nodes, options)}
       </div>

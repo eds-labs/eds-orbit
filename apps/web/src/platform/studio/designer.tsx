@@ -19,6 +19,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { api, ApiError, post, put, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -853,9 +854,8 @@ export function StudioDesigner({
                   <FieldLabel htmlFor={sampleId}>
                     {t("Beispieldatensatz", "Sample record")}
                   </FieldLabel>
-                  <select
+                  <Select
                     id={sampleId}
-                    className="input"
                     value={selectedSample?.id}
                     onChange={(event) => {
                       const sample = examples.find(
@@ -872,7 +872,7 @@ export function StudioDesigner({
                         {sample.label[locale]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               )}
               {advanced && (
@@ -880,25 +880,23 @@ export function StudioDesigner({
                   <FieldLabel htmlFor={deviceId}>
                     {t("Vorschaugerät", "Preview device")}
                   </FieldLabel>
-                  <select
+                  <Select
                     id={deviceId}
-                    className="input"
                     value={previewDevice}
                     onChange={(event) => setPreviewDevice(event.target.value)}
                   >
                     <option value="desktop">Desktop</option>
                     <option value="tablet">Tablet</option>
                     <option value="phone">{t("Smartphone", "Phone")}</option>
-                  </select>
+                  </Select>
                 </div>
               )}
               <div>
                 <FieldLabel htmlFor={modeId}>
                   {t("Formularmodus", "Form mode")}
                 </FieldLabel>
-                <select
+                <Select
                   id={modeId}
-                  className="input"
                   value={activeMode}
                   onChange={(event) => {
                     const value = modes.find(
@@ -912,7 +910,7 @@ export function StudioDesigner({
                       {modeLabels[mode]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </div>

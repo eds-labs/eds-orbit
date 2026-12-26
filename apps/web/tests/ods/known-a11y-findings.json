@@ -16,32 +16,6 @@
       "issue": "ODS 04 known finding: selected language text contrast"
     },
     {
-      "scene": "inventory-category-dialog-close",
-      "browser": "chromium",
-      "rule": "dialog-focus-return",
-      "impact": "serious",
-      "target": ["role=button[name=\"Create category\"]", "body"],
-      "count": 1,
-      "criterion": "WCAG 2.2 2.4.3",
-      "observed": "Escape dismisses the category dialog and leaves DOM focus on body instead of the Create category button.",
-      "reproduction": "From the article list, open Workspace context. Open Create category with Enter, focus Category name, then press Escape.",
-      "owner": "Orbit ERP Inventory",
-      "issue": "ODS 04 known finding: category dialog keyboard focus restoration"
-    },
-    {
-      "scene": "inventory-category-dialog-close",
-      "browser": "webkit",
-      "rule": "dialog-focus-return",
-      "impact": "serious",
-      "target": ["role=button[name=\"Create category\"]", "body"],
-      "count": 1,
-      "criterion": "WCAG 2.2 2.4.3",
-      "observed": "Pinned Linux and native macOS WebKit dismiss the category dialog with Escape and leave DOM focus on body instead of the Create category button.",
-      "reproduction": "From the article list, open Workspace context. Open Create category with Enter, focus Category name, then press Escape.",
-      "owner": "Orbit ERP Inventory",
-      "issue": "ODS 04 known finding: category dialog keyboard focus restoration"
-    },
-    {
       "scene": "inventory-studio-quick",
       "browser": "chromium",
       "rule": "color-contrast",
@@ -125,23 +99,6 @@
       "reproduction": "Open the seeded article in Light Quick Edit, leave the lists sorted by SKU ascending with the saved columns, and scan the visible Available sort button.",
       "owner": "Orbit ERP Inventory",
       "issue": "ODS 04 known finding: Quick Edit article column sort contrast"
-    },
-    {
-      "scene": "inventory-studio-quick",
-      "browser": "chromium",
-      "rule": "color-contrast",
-      "impact": "serious",
-      "target": [
-        "section[aria-label=\"Article quick details\"]",
-        "role=tab[name=\"Master data\"]"
-      ],
-      "count": 1,
-      "minimumContrast": 4.2,
-      "criterion": "WCAG 2.2 1.4.3",
-      "observed": "The Master data tab measures 4.20:1 (#0969ff on #eaf4fb). Its 13px text requires 4.5:1.",
-      "reproduction": "Open the seeded article in Light Quick Edit, return to Master data by keyboard, and scan the visible Master data tab.",
-      "owner": "Orbit ERP Inventory",
-      "issue": "ODS 04 known finding: Quick Edit selected tab contrast"
     }
   ]
 }

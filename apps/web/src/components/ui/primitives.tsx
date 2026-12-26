@@ -5,12 +5,14 @@ import {
   useId,
   useRef,
   type ReactNode,
+  type RefObject,
   type ComponentProps,
 } from "react";
-import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
 import { AlertCircle, Check, LoaderCircle, X, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button, IconButton } from "./button";
+import { focusReturn } from "./sheet";
+import { keepTabFocus } from "./focus-trap";
 import type { Locale } from "@/lib/i18n";
 import { statusLabel } from "@/lib/status-text";
 import { WorkspaceContext } from "@/components/workspace-context";
@@ -21,60 +23,138 @@ import {
   tabBarId,
   takeTabFocus,
 } from "./tab-focus";
-const buttonVariants = cva("button", {
-  variants: {
-    variant: {
-      default: "button-primary",
-      outline: "button-outline",
-      ghost: "button-ghost",
-      destructive: "button-danger",
-    },
-    size: { default: "", sm: "button-sm", icon: "button-icon" },
-  },
-  defaultVariants: { variant: "default", size: "default" },
-});
-export function Button({
+export { Button, IconButton } from "./button";
+export { DropdownMenu } from "./dropdown-menu";
+export { Tooltip } from "./tooltip";
+
+export type FieldDensity = "default" | "compact";
+
+type WithDensity = { density?: FieldDensity };
+
+export function Input({
+  density = "default",
   className,
-  variant,
-  size,
-  asChild = false,
   ...props
-}: ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : "button";
+}: ComponentProps<"input"> & WithDensity) {
   return (
-    <Comp
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+    <input
       {...props}
+      data-slot="input"
+      data-density={density}
+      className={cn("input", className)}
     />
   );
 }
-export function Input(props: ComponentProps<"input">) {
-  return <input {...props} className={cn("input", props.className)} />;
-}
-export function Textarea(props: ComponentProps<"textarea">) {
+
+export function Textarea({
+  density = "default",
+  className,
+  ...props
+}: ComponentProps<"textarea"> & WithDensity) {
   return (
-    <textarea {...props} className={cn("input textarea", props.className)} />
+    <textarea
+      {...props}
+      data-slot="textarea"
+      data-density={density}
+      className={cn("input textarea", className)}
+    />
   );
 }
-export function FieldGroup({ children }: { children: ReactNode }) {
+
+export function Select({
+  density = "default",
+  className,
+  ...props
+}: ComponentProps<"select"> & WithDensity) {
   return (
-    <div data-slot="field-group" className="field-group">
-      {children}
-    </div>
+    <select
+      {...props}
+      data-slot="select"
+      data-density={density}
+      className={cn("input", className)}
+    />
   );
 }
-export function Field({ children, ...props }: ComponentProps<"div">) {
+
+type ChoiceProps = Omit<ComponentProps<"input">, "type"> & WithDensity;
+
+export function Checkbox({
+  density = "default",
+  className,
+  ...props
+}: ChoiceProps) {
   return (
-    <div {...props} data-slot="field" className={cn("field", props.className)}>
-      {children}
-    </div>
+    <input
+      {...props}
+      type="checkbox"
+      className={cn("choice", className)}
+      data-slot="checkbox"
+      data-density={density}
+    />
   );
 }
-export function FieldLabel(props: ComponentProps<"label">) {
-  return <label {...props} className="field-label" />;
+
+export function Radio({
+  density = "default",
+  className,
+  ...props
+}: ChoiceProps) {
+  return (
+    <input
+      {...props}
+      type="radio"
+      className={cn("choice", className)}
+      data-slot="radio"
+      data-density={density}
+    />
+  );
 }
+
+export function Switch({
+  density = "default",
+  className,
+  ...props
+}: ChoiceProps) {
+  return (
+    <input
+      {...props}
+      type="checkbox"
+      role="switch"
+      className={cn("switch", className)}
+      data-slot="switch"
+      data-density={density}
+    />
+  );
+}
+
+export function FieldGroup({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      {...props}
+      data-slot="field-group"
+      className={cn("field-group", className)}
+    />
+  );
+}
+
+export function Field({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div {...props} data-slot="field" className={cn("field", className)} />
+  );
+}
+
+export function FieldLabel({ className, ...props }: ComponentProps<"label">) {
+  return <label {...props} className={cn("field-label", className)} />;
+}
+
+export function FieldHint({ className, ...props }: ComponentProps<"p">) {
+  return <p {...props} className={cn("field-hint", className)} />;
+}
+
+export function FieldError({ className, ...props }: ComponentProps<"p">) {
+  return <p {...props} className={cn("field-error", className)} />;
+}
+
 export function Alert({
   children,
   kind = "info",
@@ -177,6 +257,34 @@ export function Empty({
     </div>
   );
 }
+export function ErrorState({
+  title,
+  description,
+  retry,
+  retryLabel,
+  children,
+}: {
+  title: string;
+  description?: string;
+  retry?: () => void;
+  retryLabel?: string;
+  children?: ReactNode;
+}) {
+  const locale = useUiLocale();
+  return (
+    <Alert kind="error">
+      <p>{title}</p>
+      {description && <p>{description}</p>}
+      {children}
+      {retry && (
+        <Button type="button" variant="secondary" size="sm" onClick={retry}>
+          {retryLabel ?? (locale === "de" ? "Erneut versuchen" : "Try again")}
+        </Button>
+      )}
+    </Alert>
+  );
+}
+
 export function Modal({
   title,
   description,
@@ -184,6 +292,8 @@ export function Modal({
   onClose,
   closeLabel = "Close dialog",
   wide = false,
+  initialFocus,
+  returnFocus,
 }: {
   title: string;
   description?: string;
@@ -191,19 +301,44 @@ export function Modal({
   onClose: () => void;
   closeLabel?: string;
   wide?: boolean;
+  initialFocus?: RefObject<HTMLElement | null>;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
+  const titleId = useId();
+  const descriptionId = useId();
   useEffect(() => {
-    ref.current?.showModal();
-    const el = ref.current;
-    return () => el?.close();
-  }, []);
+    const dialog = ref.current;
+    if (!dialog) return;
+    const previous = document.activeElement;
+    const restore = focusReturn(
+      previous instanceof HTMLElement && previous !== document.body
+        ? previous
+        : null,
+      () => returnFocus?.current,
+    );
+    dialog.showModal();
+    const requested = initialFocus?.current;
+    if (
+      requested &&
+      dialog.contains(requested) &&
+      !requested.matches(":disabled")
+    )
+      requested.focus({ preventScroll: true });
+    return () => {
+      const active = document.activeElement;
+      dialog.close();
+      if (!active || active === document.body || dialog.contains(active))
+        restore();
+    };
+  }, [initialFocus, returnFocus]);
   return (
     <dialog
       ref={ref}
       className={cn("modal", wide && "modal-wide")}
-      aria-labelledby={id}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      onKeyDown={keepTabFocus}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -214,18 +349,12 @@ export function Modal({
     >
       <div className="modal-head">
         <div>
-          <h2 id={id}>{title}</h2>
-          {description && <p>{description}</p>}
+          <h2 id={titleId}>{title}</h2>
+          {description && <p id={descriptionId}>{description}</p>}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={closeLabel}
-          onClick={onClose}
-        >
-          <X />
-        </Button>
+        <IconButton variant="ghost" aria-label={closeLabel} onClick={onClose}>
+          <X aria-hidden="true" />
+        </IconButton>
       </div>
       <div className="modal-body">{children}</div>
     </dialog>
@@ -284,8 +413,12 @@ export function Tabs({
           onClick={() => change(tab.key)}
           onKeyDown={(e) => {
             let j: number | undefined;
-            if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
-            if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+            const step =
+              getComputedStyle(e.currentTarget).direction === "rtl" ? -1 : 1;
+            if (e.key === "ArrowRight")
+              j = (i + step + tabs.length) % tabs.length;
+            if (e.key === "ArrowLeft")
+              j = (i - step + tabs.length) % tabs.length;
             if (e.key === "Home") j = 0;
             if (e.key === "End") j = tabs.length - 1;
             if (j !== undefined) {
@@ -300,20 +433,5 @@ export function Tabs({
         </button>
       ))}
     </div>
-  );
-}
-export function DataList({
-  items,
-  render,
-  empty = "No entries yet.",
-}: {
-  items: unknown[];
-  render: (item: unknown, i: number) => ReactNode;
-  empty?: string;
-}) {
-  return items.length ? (
-    <div className="data-list">{items.map(render)}</div>
-  ) : (
-    <Empty title={empty} />
   );
 }

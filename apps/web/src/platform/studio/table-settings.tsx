@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { Button } from "@/components/ui/primitives";
+import { Button, Checkbox, Input, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type {
   StudioTableDefinition,
@@ -87,8 +87,7 @@ function ColumnSettings({
       ) : (
         <>
           <label>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={column.visible}
               disabled={metadata.protected}
               onChange={(event) => set({ visible: event.target.checked })}
@@ -102,9 +101,8 @@ function ColumnSettings({
                 : "Column visible"}
           </label>
           <label htmlFor={`${id}-label`}>{de ? "Bezeichnung" : "Label"}</label>
-          <input
+          <Input
             id={`${id}-label`}
-            className="input"
             key={`${selectedId}-${column.label ?? ""}`}
             defaultValue={column.label ?? ""}
             placeholder={metadata.label[locale]}
@@ -117,9 +115,8 @@ function ColumnSettings({
           <label htmlFor={`${id}-width`}>
             {de ? "Spaltenbreite" : "Column width"}
           </label>
-          <input
+          <Input
             id={`${id}-width`}
-            className="input"
             type="number"
             key={`${selectedId}-${column.width}`}
             defaultValue={column.width}
@@ -140,8 +137,7 @@ function ColumnSettings({
           <label htmlFor={`${id}-align`}>
             {de ? "Ausrichtung" : "Alignment"}
           </label>
-          <select
-            className="input"
+          <Select
             id={`${id}-align`}
             value={column.align ?? ""}
             onChange={(event) =>
@@ -154,12 +150,11 @@ function ColumnSettings({
             <option value="left">{de ? "Links" : "Left"}</option>
             <option value="center">{de ? "Mitte" : "Center"}</option>
             <option value="right">{de ? "Rechts" : "Right"}</option>
-          </select>
+          </Select>
           {metadata.formats.length > 1 && (
             <>
               <label htmlFor={`${id}-format`}>{de ? "Format" : "Format"}</label>
-              <select
-                className="input"
+              <Select
                 id={`${id}-format`}
                 value={column.format ?? "default"}
                 onChange={(event) =>
@@ -171,7 +166,7 @@ function ColumnSettings({
                     {formats[format]?.[de ? 0 : 1] ?? format}
                   </option>
                 ))}
-              </select>
+              </Select>
             </>
           )}
           {metadata.fixable && definition.features.pinning && (
@@ -179,9 +174,8 @@ function ColumnSettings({
               <label htmlFor={`${id}-pin`}>
                 {de ? "Fixierung" : "Pinning"}
               </label>
-              <select
+              <Select
                 id={`${id}-pin`}
-                className="input"
                 value={column.pin ?? ""}
                 onChange={(event) =>
                   set({
@@ -192,13 +186,12 @@ function ColumnSettings({
                 <option value="">{de ? "Keine" : "None"}</option>
                 <option value="left">{de ? "Links" : "Left"}</option>
                 <option value="right">{de ? "Rechts" : "Right"}</option>
-              </select>
+              </Select>
             </>
           )}
           {metadata.sortable && (
             <label>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={column.sortable !== false}
                 disabled={layout.sorting.some(
                   ({ id: sortId }) => sortId === column.id,
@@ -322,8 +315,7 @@ function FilterValue({
       {filter.operators.length > 1 && (
         <label htmlFor={`${id}-operator`}>
           {de ? "Operator" : "Operator"}
-          <select
-            className="input"
+          <Select
             id={`${id}-operator`}
             value={operator}
             onChange={(event) => {
@@ -337,15 +329,14 @@ function FilterValue({
                 {operators[candidate][de ? 0 : 1]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <label htmlFor={`${id}-value`}>
         {de ? "Standardwert" : "Default value"}
         {filter.dataType === "boolean" || (filter.values && !structured) ? (
-          <select
+          <Select
             id={`${id}-value`}
-            className="input"
             aria-label={`${label} · ${de ? "Standardwert" : "Default value"}`}
             value={value === undefined ? "" : String(value.value)}
             onChange={(event) => {
@@ -376,11 +367,10 @@ function FilterValue({
                 </option>
               ))
             )}
-          </select>
+          </Select>
         ) : (
-          <input
+          <Input
             id={`${id}-value`}
-            className="input"
             aria-label={`${label} · ${de ? "Standardwert" : "Default value"}`}
             type={
               structured
@@ -454,9 +444,8 @@ function QuerySettings({ definition, layout, locale, onChange }: Props) {
               <div className={styles.ruleValue} key={sort.id}>
                 <label>
                   {de ? "Sortierschlüssel" : "Sort key"}
-                  <select
+                  <Select
                     aria-label={de ? "Sortierschlüssel" : "Sort key"}
-                    className="input"
                     value={sort.id}
                     onChange={(event) => {
                       const item = sortOptions.find(
@@ -484,13 +473,12 @@ function QuerySettings({ definition, layout, locale, onChange }: Props) {
                           {label[locale]}
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   {de ? "Richtung" : "Direction"}
-                  <select
+                  <Select
                     aria-label={de ? "Richtung" : "Direction"}
-                    className="input"
                     value={sort.direction}
                     onChange={(event) =>
                       onChange({
@@ -522,7 +510,7 @@ function QuerySettings({ definition, layout, locale, onChange }: Props) {
                         </option>
                       ),
                     )}
-                  </select>
+                  </Select>
                 </label>
                 {definition.features.multipleSort && (
                   <>
@@ -619,8 +607,7 @@ function QuerySettings({ definition, layout, locale, onChange }: Props) {
               <li key={item.id}>
                 <div className={styles.ruleMeta}>
                   <label>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={filter.visible}
                       disabled={item.protected}
                       onChange={(event) =>
@@ -690,8 +677,7 @@ function AppearanceSettings({ layout, definition, locale, onChange }: Props) {
     <div className={styles.fields}>
       <label>
         {de ? "Tabellendichte" : "Table density"}
-        <select
-          className="input"
+        <Select
           value={layout.options.density}
           onChange={(event) =>
             change({
@@ -705,12 +691,11 @@ function AppearanceSettings({ layout, definition, locale, onChange }: Props) {
               {densities[density]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         {de ? "Zeilenhöhe" : "Row height"}
-        <select
-          className="input"
+        <Select
           value={layout.options.rowHeight ?? "normal"}
           onChange={(event) =>
             change({
@@ -722,12 +707,11 @@ function AppearanceSettings({ layout, definition, locale, onChange }: Props) {
           <option value="short">{de ? "Niedrig" : "Short"}</option>
           <option value="normal">Normal</option>
           <option value="tall">{de ? "Hoch" : "Tall"}</option>
-        </select>
+        </Select>
       </label>
       {options.map(({ id, label }) => (
         <label key={id}>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={layout.options[id]}
             onChange={(event) => change({ [id]: event.target.checked })}
           />{" "}

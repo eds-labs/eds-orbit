@@ -23,6 +23,7 @@ Apply [`orbit-ui-ux`](../orbit-ui-ux/SKILL.md) first for shared layout, personal
 
 ## Vorgehen
 
+- New ERP UI uses the [canonical primitives and workspace patterns](../../../docs/DESIGN_SYSTEM.md#canonical-primitives-and-patterns). Use `PageHead` and `Toolbar` above the list, `ConfigurableTable` for configurable columns and the existing Record Workspace and Master–Detail components for quick and full detail. Check the synthetic example in the signed-in `/design-system` catalog. Keep drafts, permission checks, confirmation policy and saving in the owning module.
 - Read [Article workspace](references/article-workspace.md) for the approved Inventory list, quick details and full editor.
 - Read [Data contracts](references/data-contracts.md) for identity, categories, identifiers, quantities, bookings and module boundaries.
 - Identify the supporting contract and authorized role for each field, filter and action. Offer functional sections when those contracts exist. When adapting the pattern, use the owning module's record identity, meaningful navigation and lifecycle operations.
