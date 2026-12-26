@@ -8,23 +8,34 @@ import {
   type ConversionTotals,
   type GoalConversionRow,
 } from "./conversion-contract.ts";
+import type {
+  ConversionSelection,
+  ConversionV2Breakdown,
+  ConversionV2GoalFields,
+  conversionV2,
+} from "./conversion-report-v2.ts";
 function count(v: unknown) {
   const n = Number(v ?? 0);
   if (!Number.isSafeInteger(n))
     throw new Error("ANALYTICS_AMOUNT_RANGE_EXCEEDED");
   return n;
 }
+export type ConversionGoalReportRow = GoalConversionRow &
+  Partial<ConversionV2GoalFields> & {
+    browserObservedConversions?: number | null;
+    serverRequired?: boolean;
+  };
 export type ConversionsReport = AnalyticsReportResult & {
   totals: ConversionTotals;
-  goals: GoalConversionRow[];
+  goals: ConversionGoalReportRow[];
+  conversionDefinition?: typeof conversionV2;
+  conversionBreakdown?: ConversionV2Breakdown;
 };
 export type ConversionReportInput = Omit<
   AnalyticsReportInput,
   "metricDefinition"
-> & {
-  goalId?: string;
-  goalRevision?: number;
-};
+> &
+  ConversionSelection;
 export async function readConversionTotals(
   c: PoolClient,
   cte: string,
@@ -33,7 +44,7 @@ export async function readConversionTotals(
   selection: { goalId?: string; goalRevision?: number } = {},
 ): Promise<{
   totals: ConversionTotals;
-  goals: GoalConversionRow[];
+  goals: ConversionGoalReportRow[];
   available: boolean;
   pending: boolean;
 }> {
@@ -47,10 +58,12 @@ export async function readConversionTotals(
     params.push(selection.goalRevision);
     where += ` AND cf.goal_revision=$${params.length}`;
   }
-  const facts = `${cte}, matched AS (SELECT cf.* FROM analytics.conversion_facts cf JOIN filtered e ON cf.event_id=e.event_id WHERE true${where})`;
+  const facts = `${cte}, matched AS (SELECT cf.* FROM analytics.conversion_facts cf JOIN filtered e ON cf.event_id=e.event_id WHERE cf.business_version IS NULL${where})`;
   const active = (
     await c.query(
-      "SELECT count(*) n FROM analytics.goal_windows WHERE starts_at<$2 AND(ends_at IS NULL OR ends_at>$1)",
+      `SELECT count(*) n FROM analytics.goal_windows w
+       JOIN analytics.goal_definitions d USING(workspace_id,project_id,site_id,goal_id,revision)
+       WHERE w.starts_at<$2 AND(w.ends_at IS NULL OR w.ends_at>$1) AND d.definition->>'kind'<>'business'`,
       [base.period.start, base.period.end],
     )
   ).rows[0];
@@ -96,7 +109,7 @@ export async function readConversionTotals(
   };
   const grouped = (
     await c.query(
-      `${facts} SELECT goal_id,goal_revision,count(*) conversions,count(DISTINCT session_id) converted_sessions,count(*) FILTER(WHERE value_minor IS NULL) unvalued,count(*) FILTER(WHERE currency_mismatch) mismatch FROM matched GROUP BY goal_id,goal_revision`,
+      `${facts} SELECT goal_id,goal_revision,count(*) conversions,count(*) FILTER(WHERE source='browser') browser_observations,count(DISTINCT session_id) converted_sessions,count(*) FILTER(WHERE value_minor IS NULL) unvalued,count(*) FILTER(WHERE currency_mismatch) mismatch FROM matched GROUP BY goal_id,goal_revision`,
       params,
     )
   ).rows;
@@ -108,11 +121,11 @@ export async function readConversionTotals(
   ).rows;
   const definitions = (
     await c.query(
-      "SELECT DISTINCT d.goal_id,d.revision,d.definition FROM analytics.goal_definitions d JOIN analytics.goal_windows w USING(workspace_id,project_id,site_id,goal_id,revision) WHERE w.starts_at<$2 AND(w.ends_at IS NULL OR w.ends_at>$1) ORDER BY d.goal_id,d.revision",
+      "SELECT DISTINCT d.goal_id,d.revision,d.definition FROM analytics.goal_definitions d JOIN analytics.goal_windows w USING(workspace_id,project_id,site_id,goal_id,revision) WHERE w.starts_at<$2 AND(w.ends_at IS NULL OR w.ends_at>$1) AND d.definition->>'kind'<>'business' ORDER BY d.goal_id,d.revision",
       [base.period.start, base.period.end],
     )
   ).rows;
-  const goals: GoalConversionRow[] = definitions
+  const goals: ConversionGoalReportRow[] = definitions
     .filter(
       (d) =>
         (!selection.goalId || d.goal_id === selection.goalId) &&
@@ -129,6 +142,10 @@ export async function readConversionTotals(
         goalRevision: d.revision,
         name: d.definition.name,
         category: d.definition.category,
+        browserObservedConversions: pending
+          ? null
+          : count(r?.browser_observations),
+        serverRequired: d.definition.requireServer,
         conversions: pending ? null : count(r?.conversions),
         convertedSessions,
         conversionRate:

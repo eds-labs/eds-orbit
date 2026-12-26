@@ -14,7 +14,15 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
 try {
   while (!stopped) {
     try {
-      await store.processPending(100);
+      const { unmappedBusinessConversions } = await store.processPending(100);
+      if (unmappedBusinessConversions)
+        process.stderr.write(
+          JSON.stringify({
+            level: "warn",
+            code: "ANALYTICS_BUSINESS_GOAL_UNMAPPED",
+            count: unmappedBusinessConversions,
+          }) + "\n",
+        );
       if (Date.now() - retainedAt >= 60_000) {
         await store.runRetention(20, 1000);
         retainedAt = Date.now();

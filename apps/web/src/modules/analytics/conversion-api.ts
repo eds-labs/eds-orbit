@@ -1,18 +1,43 @@
 import type { AnalyticsSite } from "./api";
-export const goalCategories = [
-  "custom",
-  "registration",
-  "download",
-  "store_click",
-  "purchase",
-  "subscription",
-] as const;
-export type GoalCategory = (typeof goalCategories)[number];
+import {
+  type ConversionV2Breakdown,
+  type ConversionV2GoalFields,
+  type BusinessOutcomeKind,
+} from "../../../../../packages/module-contracts/src/analytics-conversions";
+export {
+  businessOutcomeKinds,
+  conversionClasses,
+  conversionSources,
+  type BusinessOutcomeKind,
+  type ConversionV2Counts,
+  type ExactConversionValue,
+} from "../../../../../packages/module-contracts/src/analytics-conversions";
+export {
+  conversionDefinitionV2,
+  exactCurrencyValue,
+} from "@/platform/analytics/conversions";
+import type { conversionDefinitionV2 } from "@/platform/analytics/conversions";
+export const businessOutcomeCategory: Record<
+  BusinessOutcomeKind,
+  GoalCategory
+> = {
+  registration_completed: "registration",
+  order_completed: "purchase",
+  payment_completed: "purchase",
+  subscription_activated: "subscription",
+};
+
+export {
+  conversionGoalCategories as goalCategories,
+  type ConversionGoalCategory as GoalCategory,
+} from "../../../../../packages/module-contracts/src/analytics-conversions";
+import type { ConversionGoalCategory as GoalCategory } from "../../../../../packages/module-contracts/src/analytics-conversions";
 export type GoalDefinition = {
   id: string;
   revision: number;
   name: string;
-  kind: "url" | "event";
+  kind: "url" | "event" | "business";
+  classification?: "micro" | "macro";
   match: string;
   category: GoalCategory;
   enabled: boolean;
@@ -84,12 +109,14 @@ export type ConversionTotals = {
 };
 export type ConversionReport = import("./report-api").AnalyticsReport & {
   totals: ConversionTotals;
+  conversionDefinition?: typeof conversionDefinitionV2;
+  conversionBreakdown?: ConversionV2Breakdown;
   goals: (ConversionTotals & {
     goalId: string;
     goalRevision: number;
     name: string;
     category: GoalCategory;
-  })[];
+  } & Partial<ConversionV2GoalFields>)[];
 };
 export type FunnelReport = Pick<
   import("./report-api").AnalyticsReport,

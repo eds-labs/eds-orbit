@@ -35,7 +35,7 @@ The schema provides sites, private credentials, inbox, dedupe, partitioned event
 
 `maintainAnalyticsPartitions(adminUrl,{month?:'YYYY-MM',batchSize?:number})` creates one UTC monthly partition. Default month is current UTC month +2; bootstrap covers previous/current/next two months. Parent reads retain every event throughout maintenance. A fallback month with at most batchSize rows is moved and attached atomically. If more rows exist, returns `{moved:0,attached:false,requiresMaintenanceWindow:true}` without moving data; alert and perform an approved larger maintenance window. Maximum batch is 10,000, statement timeout 10 seconds, lock timeout 2 seconds. A default partition prevents capture loss if maintenance is delayed. Runtime roles receive no direct child grants.
 
-`metrics()` returns numeric pending/quarantined/stale-active-site counts (`expiredSites` retains its compatibility field name) and nullable oldest-pending age seconds. `health()` requires migration 005’s conversion facts and migration 004’s reporting/dirty-work schema and migration 003’s suspension projection and checks required schema and effective runtime access. Monitoring endpoint authentication, scheduling and alarms are owned by the independent service deployment.
+`metrics()` returns numeric pending/quarantined/stale-active-site counts (`expiredSites` retains its compatibility field name) and nullable oldest-pending age seconds. `health()` checks the business conversion columns from migration 007 alongside the existing reporting, import, availability and runtime-access requirements. Monitoring endpoint authentication, scheduling and alarms are owned by the independent service deployment.
 
 ## Validation
 
@@ -63,6 +63,14 @@ Authenticated server publishers may supply optional coarse `geography` with assi
 ## Conversion reports and definitions
 
 `provisionSite` atomically accepts optional `goals`/`funnels` under the same config version and scoped credential transaction. Shared strict schemas and `assertConversionConfigRevision` are exported for Core validation. `readGoals`, `readConversions(scope,input)` and `readFunnels(scope,input)` use the report role and tenant snapshot. Conversion input extends ordinary report filters with optional goalId/goalRevision; funnel input adds optional funnelId. Money is grouped by currency with an explicit minor-unit exponent. Unknown/pending counts and incomplete value coverage are explicit. Definitions, ordering, retention, dedupe horizon and attribution are documented in `docs/plans/orbit-analytics/METRICS.md`.
+
+### Confirmed business outcomes
+
+Migration 007 adds nullable outcome version, kind and currency exponent to conversion facts and an optional immutable payload fingerprint to conversion keys. It preserves existing definitions and facts and needs no backfill. Apply schema before starting the compatible collector and worker. If reverting code, drain or stop the versioned producers first and retain the additive schema and facts for forward recovery.
+
+Each active `kind: "business"` goal must use an exact supported business outcome, `classification: "macro"` and `requireServer: true`. Existing definitions have no classification. Explicit micro and macro classification changes require a revision, and facts retain the matching revision snapshot. Provision the business goals before enabling a publisher so its outcomes are materialized under the intended revisions. The worker emits `ANALYTICS_BUSINESS_GOAL_UNMAPPED` with an aggregate count when a durable business event finds no exact active goal revision. It leaves the raw event retained and emits no payload or identifiers. The same outcome can match distinct business goals and remains one entry in the site's key ledger.
+
+V2 business keys use the existing site-scoped ledger and are immutable for the ledger retention horizon. Matching repeats are acknowledged without overwriting the first accepted event or its attribution context. Business events do not populate native traffic sessions, visitors or hourly/daily traffic just by being received. For an eligible same-origin AP01 reference the worker resolves canonical visitor and session IDs into matching conversion facts. When an accepted browser observation is still pending, the business materializer retries for up to one hour. Unknown, invalid, removed or late context eventually materializes without linked browser IDs. Existing scoped worker and report grants suffice.
 
 ## AP04 separate Matomo history
 

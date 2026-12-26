@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
+import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions";
 import {
   analyticsConversionsTable,
   analyticsFunnelsTable,
@@ -194,8 +195,15 @@ async function fixture(
       }
       return json({ site, goals, funnels, canManage: !viewer });
     }
+    if (p === `${prefix}/analytics/sites/${siteId}/goals`)
+      return json({ goals });
     if (p === `${prefix}/analytics/sites/${siteId}/conversions`)
       return json({
+        ...(url.searchParams.get("conversionDefinition") ===
+          "orbit-conversions-v2" && {
+          conversionDefinition: "orbit-conversions-v2",
+          conversionBreakdown: conversionBreakdownFixture,
+        }),
         site,
         period: {
           startDate: "2026-12-01",
@@ -526,6 +534,45 @@ test("reports conversion values independently by currency and ordered funnel cou
   await expect(page.getByRole("row", { name: /2 Registriert/ })).toContainText(
     "—",
   );
+});
+test("renders confirmed and observed outcomes separately and forwards the selected conversion scope", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const { requests } = await fixture(page, { studio: true, locale: "en" });
+  await page.goto(`${path}/analytics/conversions?site=${siteId}`);
+  await page
+    .getByLabel("Conversion definition")
+    .selectOption("orbit-conversions-v2");
+  await expect(
+    page.getByRole("heading", { name: "Macro-conversions" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Micro-conversions" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Conversion rate: 50%.*Eligible sessions: 2/),
+  ).toBeVisible();
+  await expect(page.getByText("€90,071,992,547,409.93")).toBeVisible();
+  await expect(page.getByText("¥880", { exact: true })).toBeVisible();
+  await expect(page.getByText("€11.50", { exact: true })).toBeVisible();
+  await page.getByLabel("Conversion class").selectOption("macro");
+  await page.getByLabel("Evidence").selectOption("server_confirmed");
+  await page
+    .getByLabel("Business outcome", { exact: true })
+    .selectOption("payment_completed");
+  await page.getByLabel("Goals", { exact: true }).selectOption(goalId);
+  await expect
+    .poll(() =>
+      requests.some(
+        ({ url }) =>
+          url.searchParams.get("conversionClass") === "macro" &&
+          url.searchParams.get("conversionSource") === "server_confirmed" &&
+          url.searchParams.get("outcomeKind") === "payment_completed" &&
+          url.searchParams.get("goalId") === goalId,
+      ),
+    )
+    .toBe(true);
 });
 test("loads native campaign facts inside Marketing, Social and Ads and canonical article facts inside the CMS editor", async ({
   page,

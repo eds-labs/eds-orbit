@@ -71962,7 +71962,14 @@ export interface operations {
     };
     GET__api_projects__projectId_analytics_sites__siteId_conversions: {
         parameters: {
-            query?: never;
+            query?: {
+                conversionDefinition?: "orbit-conversions-v2";
+                conversionClass?: "micro" | "macro" | "legacy";
+                conversionSource?: "browser_observed" | "server_observed" | "server_confirmed";
+                outcomeKind?: "registration_completed" | "order_completed" | "payment_completed" | "subscription_activated";
+                goalId?: string;
+                goalRevision?: number;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -71979,6 +71986,238 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        conversionDefinition?: "orbit-conversions-v2";
+                        conversionBreakdown?: {
+                            outcomes?: number | null;
+                            goalMatches?: number | null;
+                            unattributedConfirmedOutcomes?: number | null;
+                            outsideCohortConfirmedOutcomes?: number | null;
+                            byClass?: {
+                                micro?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                                macro?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                                legacy?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                            };
+                            byCategory?: {
+                                custom?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                registration?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                download?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                store_click?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                purchase?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                subscription?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                            };
+                            confirmedAttributionComplete?: boolean;
+                            bySource?: {
+                                browser_observed?: number | null;
+                                server_observed?: number | null;
+                                server_confirmed?: number | null;
+                            };
+                            grossPaidByCurrency?: {
+                                currency: string;
+                                amountMinor: string;
+                                minorUnitExponent: number;
+                            }[];
+                            orderValueByCurrency?: {
+                                currency: string;
+                                amountMinor: string;
+                                minorUnitExponent: number;
+                            }[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -71990,6 +72229,238 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        conversionDefinition?: "orbit-conversions-v2";
+                        conversionBreakdown?: {
+                            outcomes?: number | null;
+                            goalMatches?: number | null;
+                            unattributedConfirmedOutcomes?: number | null;
+                            outsideCohortConfirmedOutcomes?: number | null;
+                            byClass?: {
+                                micro?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                                macro?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                                legacy?: {
+                                    outcomes?: number | null;
+                                    goalMatches?: number | null;
+                                    convertedSessions?: number | null;
+                                    eligibleSessions?: number | null;
+                                    conversionRate?: number | null;
+                                    unattributedConfirmedOutcomes?: number | null;
+                                    outsideCohortConfirmedOutcomes?: number | null;
+                                };
+                            };
+                            byCategory?: {
+                                custom?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                registration?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                download?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                store_click?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                purchase?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                                subscription?: {
+                                    micro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    macro?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                    legacy?: {
+                                        outcomes?: number | null;
+                                        goalMatches?: number | null;
+                                        convertedSessions?: number | null;
+                                        eligibleSessions?: number | null;
+                                        conversionRate?: number | null;
+                                        unattributedConfirmedOutcomes?: number | null;
+                                        outsideCohortConfirmedOutcomes?: number | null;
+                                    };
+                                };
+                            };
+                            confirmedAttributionComplete?: boolean;
+                            bySource?: {
+                                browser_observed?: number | null;
+                                server_observed?: number | null;
+                                server_confirmed?: number | null;
+                            };
+                            grossPaidByCurrency?: {
+                                currency: string;
+                                amountMinor: string;
+                                minorUnitExponent: number;
+                            }[];
+                            orderValueByCurrency?: {
+                                currency: string;
+                                amountMinor: string;
+                                minorUnitExponent: number;
+                            }[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
                         [key: string]: unknown;
                     };
                 };

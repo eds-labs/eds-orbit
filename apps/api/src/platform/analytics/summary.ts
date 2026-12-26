@@ -116,7 +116,12 @@ export async function getSeoMatomoSummary(
 
 export type OrganicAnalyticsBinding =
   | { provider?: "matomo"; connectionId: string; siteId: string }
-  | { provider: "native"; siteId: string; connectionId?: never };
+  | {
+      provider: "native";
+      siteId: string;
+      connectionId?: never;
+      conversionDefinition?: "orbit-conversions-v2";
+    };
 export type OrganicAnalyticsCoverage = {
   expectedDays: number;
   importedDays: number;

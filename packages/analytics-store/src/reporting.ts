@@ -9,6 +9,12 @@ import {
   type ConversionReportInput,
   type ConversionsReport,
 } from "./conversion-report.ts";
+import {
+  conversionSelectionSchema,
+  conversionV2,
+  readConversionV2,
+  type ConversionV2Breakdown,
+} from "./conversion-report-v2.ts";
 import type { PoolClient } from "pg";
 import type { AnalyticsScope } from "./index.ts";
 const date = z
@@ -41,6 +47,7 @@ export const analyticsMetricDefinitions = [
 ] as const;
 export type AnalyticsMetricDefinition =
   (typeof analyticsMetricDefinitions)[number];
+const businessPredicate = `payload @> '{"businessVersion":2}'::jsonb`;
 const browserV2Predicate = `payload @> '{"source":"browser","observationVersion":2}'::jsonb`;
 
 export const reportInputSchema = z
@@ -143,6 +150,7 @@ export type AnalyticsReportResult = {
     metrics: AnalyticsMetrics;
     quality: AnalyticsReportResult["quality"];
     dataThrough: string | null;
+    conversionBreakdown?: ConversionV2Breakdown;
   };
 };
 type Scoped = <T>(
@@ -208,14 +216,16 @@ export function reportCte(
       predicates.push(`${fields[key]}=$${params.length}`);
     }
   }
-  const scopedEvents = browserV2 ? ` AND ${browserV2Predicate}` : "";
+  const scopedEvents = browserV2
+    ? ` AND ${browserV2Predicate}`
+    : ` AND NOT (${businessPredicate})`;
   // Under FORCE RLS the planner may use only the site prefix of the JSON expression
   // index. Build the selected-ID set once so retained events are scanned at most once.
   const relatedEvents = browserV2
     ? `SELECT e.* FROM analytics.events e
         WHERE e.payload ? 'sessionId' AND e.${browserV2Predicate}
           AND (SELECT jsonb_object_agg(sid, true) FROM ids) ? (e.payload->>'sessionId')`
-    : "SELECT e.* FROM analytics.events e JOIN ids ON e.payload->>'sessionId'=ids.sid";
+    : `SELECT e.* FROM analytics.events e JOIN ids ON e.payload->>'sessionId'=ids.sid WHERE NOT (e.${businessPredicate})`;
   const sequence = browserV2 ? " (payload->>'sessionSequence')::bigint," : "";
   const reverseSequence = browserV2
     ? " (payload->>'sessionSequence')::bigint DESC,"
@@ -420,7 +430,7 @@ export function analyticsReporting(scoped: Scoped) {
       .rows[0];
     const observed = (
       await c.query(
-        `SELECT DISTINCT to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD') AS day_label${browserV2 ? `, (${browserV2Predicate}) AS browser_v2` : ""} FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2`,
+        `SELECT DISTINCT to_char(occurred_at AT TIME ZONE $3,'YYYY-MM-DD') AS day_label${browserV2 ? `, (${browserV2Predicate}) AS browser_v2` : ""} FROM analytics.events WHERE occurred_at>=$1 AND occurred_at<$2 AND NOT (${businessPredicate})`,
         [dates.start, dates.end, timezone],
       )
     ).rows;
@@ -556,7 +566,7 @@ export function analyticsReporting(scoped: Scoped) {
       }
       const groups = (
         await c.query(
-          `${cte} SELECT ${grouping} key,count(cf.event_id) conversions FROM filtered f JOIN analytics.conversion_facts cf ON cf.event_id=f.event_id WHERE true${goalFilter} GROUP BY 1`,
+          `${cte} SELECT ${grouping} key,count(cf.event_id) conversions FROM filtered f JOIN analytics.conversion_facts cf ON cf.event_id=f.event_id WHERE cf.business_version IS NULL${goalFilter} GROUP BY 1`,
           groupParams,
         )
       ).rows;
@@ -596,14 +606,57 @@ export function analyticsReporting(scoped: Scoped) {
       scope: AnalyticsScope,
       raw: ConversionReportInput,
     ): Promise<ConversionsReport> {
-      const { goalId, goalRevision, ...rest } = raw;
-      const selection = z
-        .strictObject({
-          goalId: z.uuid().optional(),
-          goalRevision: z.number().int().positive().optional(),
-        })
-        .parse({ goalId, goalRevision });
+      const {
+        goalId,
+        goalRevision,
+        conversionDefinition,
+        conversionClass,
+        conversionSource,
+        outcomeKind,
+        ...rest
+      } = raw;
+      const selection = conversionSelectionSchema.parse({
+        goalId,
+        goalRevision,
+        conversionDefinition,
+        conversionClass,
+        conversionSource,
+        outcomeKind,
+      });
       const input = reportInputSchema.parse(rest);
+      if (selection.conversionDefinition === conversionV2) {
+        return scoped(scope, async (c) => {
+          async function run(period: typeof input): Promise<ConversionsReport> {
+            const browser = {
+              ...period,
+              metricDefinition: "orbit-native-v2" as const,
+            };
+            return readConversionV2(
+              c,
+              await query(c, browser),
+              browser,
+              selection,
+            );
+          }
+          const report = await run(input);
+          if (input.comparison) {
+            const period = comparisonPeriod(input);
+            const previous = await run({
+              ...input,
+              ...period,
+              comparison: undefined,
+            });
+            report.comparison = {
+              ...period,
+              metrics: previous.metrics,
+              dataThrough: previous.dataThrough,
+              quality: previous.quality,
+              conversionBreakdown: previous.conversionBreakdown,
+            };
+          }
+          return report;
+        });
+      }
       if (input.metricDefinition !== "orbit-native-v1")
         throw new Error("CONVERSION_REPORT_METRIC_DEFINITION_UNSUPPORTED");
       return scoped(scope, async (c) => {

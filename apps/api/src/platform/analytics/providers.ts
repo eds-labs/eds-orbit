@@ -3,12 +3,19 @@ import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { registeredWebsiteAnalytics } from "../modules/contributions.ts";
 import { DomainError } from "../../shared.ts";
+import {
+  conversionFilters,
+  conversionV2,
+  type ConversionSelection,
+  type ConversionV2Breakdown,
+} from "../../../../../packages/analytics-store/src/conversion-report-v2.ts";
 
 /** A public native site identity never substitutes for a Matomo connection grant. */
 export const websiteAnalyticsBinding = z.discriminatedUnion("provider", [
   z.strictObject({
     provider: z.literal("native"),
     siteId: z.uuid().transform((v) => v.toLowerCase()),
+    conversionDefinition: z.literal(conversionV2).optional(),
   }),
   z.strictObject({
     provider: z.literal("matomo"),
@@ -30,6 +37,9 @@ export const websiteAnalyticsQuery = z
     startDate: z.iso.date(),
     endDate: z.iso.date(),
     campaign: label.optional(),
+    ...conversionFilters,
+    goalId: z.uuid().optional(),
+    goalRevision: z.coerce.number().int().positive().optional(),
     page: z.string().url().max(2048).optional(),
     dimension: z
       .enum(["date", "page", "entry", "source", "campaign", "event"])
@@ -46,6 +56,23 @@ export const websiteAnalyticsQuery = z
     });
     if (!b.success)
       ctx.addIssue({ code: "custom", message: "ANALYTICS_BINDING_INVALID" });
+    if (v.provider === "matomo" && v.conversionDefinition)
+      ctx.addIssue({
+        code: "custom",
+        message: "NATIVE_CONVERSION_DEFINITION_REQUIRED",
+      });
+    if (
+      !v.conversionDefinition &&
+      (v.conversionClass ||
+        v.conversionSource ||
+        v.outcomeKind ||
+        v.goalId ||
+        v.goalRevision)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "CONVERSION_DEFINITION_REQUIRED",
+      });
     if (v.page) {
       const u = new URL(v.page);
       if (
@@ -61,7 +88,7 @@ export const websiteAnalyticsQuery = z
         });
     }
   });
-export type WebsiteAnalyticsRequest = {
+export type WebsiteAnalyticsRequest = ConversionSelection & {
   startDate: string;
   endDate: string;
   campaign?: string;
@@ -72,6 +99,15 @@ export type WebsiteAnalyticsRequest = {
 export type WebsiteAnalyticsResult = {
   source: "orbit-native" | "matomo";
   metricDefinition: string;
+  conversionDefinition?: typeof conversionV2;
+  conversionBreakdown?: ConversionV2Breakdown;
+  conversionSelection?: {
+    goalId?: string;
+    goalRevision?: number;
+    kind?: ConversionSelection["outcomeKind"];
+    classification?: ConversionSelection["conversionClass"];
+    attributionComplete: boolean;
+  };
   binding: WebsiteAnalyticsBinding;
   period: {
     startDate: string;
@@ -143,7 +179,11 @@ export async function readWebsiteAnalytics(
     ))
   )
     throw new DomainError("ANALYTICS_PROVIDER_ACCESS_DENIED", 403);
-  const result = await provider.read(scope, parsed, request);
+  const selection =
+    parsed.provider === "native" && parsed.conversionDefinition
+      ? { ...request, conversionDefinition: parsed.conversionDefinition }
+      : request;
+  const result = await provider.read(scope, parsed, selection);
   if (
     !(await scoped(scope.workspaceId, scope.projectId, (tx) =>
       provider.canRead(tx, scope, parsed),
@@ -157,6 +197,9 @@ export function queryBinding(q: z.output<typeof websiteAnalyticsQuery>) {
     provider: q.provider,
     siteId: q.siteId,
     ...(q.connectionId ? { connectionId: q.connectionId } : {}),
+    ...(q.conversionDefinition
+      ? { conversionDefinition: q.conversionDefinition }
+      : {}),
   });
 }
 /** Extension vocabulary only: owning domains decide whether and when their event occurs. */

@@ -26,6 +26,11 @@ import {
   type ReportMetric,
   type ReportSelection,
 } from "./report-api";
+import {
+  conversionDefinitionV2,
+  type ConversionReport,
+} from "./conversion-api";
+import { conversionText } from "./conversion-labels";
 import { reportText } from "./report-labels";
 import { Quality } from "./report-ui";
 import styles from "./reports.module.css";
@@ -164,6 +169,15 @@ function SiteWidget({
       : baseSelection;
   const t = reportText(locale);
   const realtime = definition.id === "analytics.active";
+  const conversionClass =
+    definition.id === "analytics.conversions"
+      ? filters.metric === "observedMicroConversions"
+        ? "micro"
+        : filters.metric === "confirmedConversions" ||
+            scope?.selection.metricDefinition === "orbit-native-v2"
+          ? "macro"
+          : undefined
+      : undefined;
   if (!realtime && !validReportRange(selection.startDate, selection.endDate))
     return (
       <HomeCard id={definition.id} title={definition.title[locale]} href={href}>
@@ -174,10 +188,12 @@ function SiteWidget({
   // Shared parameter order lets identical KPI reads share the same bounded loader request.
   const path = realtime
     ? realtimePath(projectId, selection)
-    : reportPath(projectId, selection, dimension, 0, 200);
-  const target = `${href}?${new URLSearchParams({ site: site.id, startDate: selection.startDate, endDate: selection.endDate, compare: selection.compare, ...(selection.metricDefinition && { metricDefinition: selection.metricDefinition }) })}`;
+    : conversionClass
+      ? `${reportPath(projectId, selection, "campaign", 0, 200).replace("/report?", "/conversions?")}&conversionDefinition=${conversionDefinitionV2}&conversionClass=${conversionClass}`
+      : reportPath(projectId, selection, dimension, 0, 200);
+  const target = `${href}?${new URLSearchParams({ site: site.id, startDate: selection.startDate, endDate: selection.endDate, compare: selection.compare, ...(selection.metricDefinition && { metricDefinition: selection.metricDefinition }), ...(conversionClass && { conversionDefinition: conversionDefinitionV2, conversionClass }) })}`;
   return (
-    <WidgetResource<AnalyticsReport>
+    <WidgetResource<AnalyticsReport | ConversionReport>
       id={definition.id}
       title={definition.title[locale]}
       href={target}
@@ -194,7 +210,11 @@ function SiteWidget({
         const max = Math.max(1, ...rows.map((row) => row.visitors ?? 0));
         return (
           <>
-            <p className="field-hint">{site.name}</p>
+            <p className="field-hint">
+              {site.name}
+              {conversionClass &&
+                ` · ${conversionText(locale)[conversionClass]}`}
+            </p>
             {metric && (
               <>
                 <p className={styles.metric}>

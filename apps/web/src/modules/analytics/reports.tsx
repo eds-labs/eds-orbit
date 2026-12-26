@@ -36,6 +36,7 @@ import {
 import { reportText } from "./report-labels";
 import { MetricsTable, Quality, ReportRows } from "./report-ui";
 import { AnalyticsDashboardSelection, analyticsWidgetIds } from "./widgets";
+import { conversionDefinitionV2 } from "./conversion-api";
 import { ConversionResults } from "./conversion-results";
 import styles from "./reports.module.css";
 
@@ -109,6 +110,15 @@ function ReportWorkspace({ view }: { view: ReportView }) {
   const [offset, setOffset] = useState(0);
   const [invalid, setInvalid] = useState(false);
   const [conversionRefresh, setConversionRefresh] = useState(0);
+  const [versionedConversions] = useState(
+    search?.get("conversionDefinition") === conversionDefinitionV2,
+  );
+  const [initialConversionClass] = useState(() => {
+    const value = search?.get("conversionClass");
+    return value === "micro" || value === "macro" || value === "legacy"
+      ? value
+      : "";
+  });
   // Only an absent selection may default. A denied/unknown explicit site must never silently become another site's data.
   const chosen =
     sites.data?.sites.find((site) => site.id === selection.siteId) ??
@@ -383,7 +393,9 @@ function ReportWorkspace({ view }: { view: ReportView }) {
         rangeValid &&
         (view === "conversions" || view === "funnels") && (
           <ConversionResults
-            key={conversionRefresh}
+            key={`${chosen.id}:${conversionRefresh}`}
+            initialVersioned={versionedConversions}
+            initialClass={initialConversionClass}
             projectId={project.id}
             site={chosen}
             selection={effective}

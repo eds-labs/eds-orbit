@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCollector, type CollectorStore } from "./server.ts";
 import { collectorConfig } from "./config.ts";
+import { AnalyticsBusinessConflict } from "../../../packages/analytics-store/src/business-observation.ts";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const site = {
@@ -645,5 +646,156 @@ describe("browser observation v2", () => {
     });
     expect(persisted).not.toHaveProperty("visitorId");
     expect(persisted).not.toHaveProperty("sessionId");
+  });
+});
+
+describe("confirmed business ingestion", () => {
+  const serverHeaders = {
+    "content-type": "application/json",
+    authorization: "Bearer " + "x".repeat(43),
+  };
+  const payment = {
+    ...event,
+    type: "event",
+    name: "payment_completed",
+    conversion: { key: event.id, amountMinor: 1299, currency: "EUR" },
+    browserContext: {
+      eventId: event.id,
+      origin: headers.origin,
+      boundAt: now.toISOString(),
+    },
+  };
+  const business = {
+    ...batch,
+    businessVersion: 2,
+    consentPurpose: "business-conversion-v2",
+    events: [payment],
+  };
+  async function securedCollector() {
+    const store: CollectorStore = {
+      lookupSite: vi.fn(async () => site),
+      authenticateServer: vi.fn(async () => site),
+      enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      health: vi.fn(async () => true),
+    };
+    const { app } = await fixture({ store });
+    return {
+      store,
+      post: (
+        payload: unknown,
+        url = "/v1/server-events",
+        options = serverHeaders,
+      ) =>
+        app.inject({
+          method: "POST",
+          url,
+          headers: options,
+          payload: JSON.stringify(payload),
+        }),
+    };
+  }
+  it("acknowledges confirmed facts separately and scopes accepted browser references", async () => {
+    const { post, store } = await securedCollector();
+    const browser = {
+      ...event,
+      observationVersion: 2,
+      sessionId: event.id,
+      visitorId: event.id,
+      sessionSequence: 1,
+      conversionEligible: true,
+    };
+    expect(
+      (
+        await post({ ...batch, events: [browser] }, "/v1/events", {
+          ...serverHeaders,
+          ...headers,
+        })
+      ).statusCode,
+    ).toBe(202);
+    const captured = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(captured.conversionEligible).toBe(true);
+    const response = await post(business);
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 1,
+      duplicates: 0,
+    });
+    const persisted = vi.mocked(store.enqueue).mock.calls[1][1][0];
+    expect(persisted).toMatchObject({
+      name: "payment_completed",
+      businessVersion: 2,
+      source: "server",
+      url: "https://example.test/",
+      conversion: payment.conversion,
+      browserContext: {
+        eventId: captured.id,
+        origin: headers.origin,
+        boundAt: now.toISOString(),
+      },
+    });
+    expect(persisted).not.toHaveProperty("visitorId");
+    expect(persisted).not.toHaveProperty("sessionId");
+    vi.mocked(store.enqueue).mockRejectedValueOnce(
+      new AnalyticsBusinessConflict(),
+    );
+    const conflict = await post(business);
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toEqual({ error: "ANALYTICS_BUSINESS_CONFLICT" });
+  });
+  it("rejects browser proof, missing purpose, direct attribution and invalid amounts", async () => {
+    const { post, store } = await securedCollector();
+    expect(
+      (await post(business, "/v1/events", { ...serverHeaders, ...headers }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post(business, "/v1/server-events", {
+          ...serverHeaders,
+          authorization: "",
+        })
+      ).statusCode,
+    ).toBe(401);
+    for (const payload of [
+      { ...business, consent: false },
+      { ...business, consentPurpose: undefined },
+      { ...business, events: [{ ...payment, sessionId: event.id }] },
+      { ...business, events: [{ ...payment, campaign: { name: "private" } }] },
+      { ...business, events: [{ ...payment, name: "registration_completed" }] },
+      { ...business, events: [{ ...payment, conversion: { key: event.id } }] },
+      {
+        ...business,
+        events: [
+          { ...payment, conversion: { ...payment.conversion, amountMinor: 0 } },
+        ],
+      },
+      { ...business, events: [{ ...payment, name: "purchase" }] },
+    ])
+      expect((await post(payload)).statusCode).toBe(400);
+    expect(store.enqueue).not.toHaveBeenCalled();
+  });
+  it("accepts a confirmed amount without untrusted or expired context", async () => {
+    const { post, store } = await securedCollector();
+    for (const context of [
+      { ...payment.browserContext, origin: "https://other.example.test" },
+      {
+        ...payment.browserContext,
+        boundAt: new Date(+now - 86_400_001).toISOString(),
+      },
+    ]) {
+      expect(
+        (
+          await post({
+            ...business,
+            events: [{ ...payment, browserContext: context }],
+          })
+        ).statusCode,
+      ).toBe(202);
+      expect(vi.mocked(store.enqueue).mock.lastCall?.[1][0]).not.toHaveProperty(
+        "browserContext",
+      );
+    }
   });
 });

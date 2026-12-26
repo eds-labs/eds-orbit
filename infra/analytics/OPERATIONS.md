@@ -54,3 +54,11 @@ Historical imports copy already-authorized Core Matomo aggregate records. Popula
 The local acceptance suite restores both native events and imported aggregate correction/checkpoint history. Production backup retention, encryption, off-host delivery, restore credentials and alarm receivers must be configured and verified during the separately approved deployment. The local1000-event test is not a production capacity SLA.
 
 Use the [AP04 release plan](../../docs/plans/orbit-analytics/RELEASE_PLAN.md) for staging, seven completed pilot days, explicit source comparison and rollback. A primary selection is a versioned owner choice for `/primary-report`; existing explicit SEO/consumer bindings and both capture systems remain unchanged. Provider activation is a separate approval after reviewing the comparison; never infer it from a successful import or minimum-day counter.
+
+## Confirmed business conversion rollout
+
+1. Rehearse analytics migration `007_business_conversions.sql` against an isolated restore of the preceding schema. Check the existing goal/fact ledgers and retention before and after the migration. Confirm the new readiness version in both collector and worker.
+2. Provision and synchronize the scoped publisher site, single-purpose credential and immutable macro goal revisions. Verify that each expected business outcome has at least one active exact goal. Use synthetic consent and sandbox evidence during verification.
+3. Reconcile accepted deliveries, replays, materialized outcomes and goal matches. An `ANALYTICS_BUSINESS_GOAL_UNMAPPED` count identifies accepted v2 observations lacking a matching active goal. Investigate without exposing event content or identifiers. Monitor collector 409 responses, retry backlog, worker queue lag and unattributed outcomes.
+4. Enable eligible publishers only after the release owner approves the exact builds, migration, scope and pilot window. Keep the existing provider bindings and Matomo comparison active.
+5. Roll back by disabling the v2 publisher and pausing its dispatcher. Keep a compatible collector and worker for authorized work already accepted. Preserve versioned goals, historical statistics and applied migrations. Review the rollback with a synthetic delivery and a read through REST and MCP.

@@ -5,6 +5,7 @@ import {
 } from "../../../packages/studio/src/dashboard";
 import { analyticsReportTable } from "../../../packages/studio/src/table-references";
 
+import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions";
 import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality";
 
 // Real shell, native module, Studio runtime and widgets; scoped API facts are synthetic.
@@ -21,6 +22,7 @@ async function fixture(
     deniedWidget = false,
     ownWidget = false,
     knownGeography = false,
+    conversionWidget = false,
   } = {},
 ) {
   const requests: URL[] = [];
@@ -103,6 +105,13 @@ async function fixture(
       return json({ sites, canManage: false, collectorUrl: null });
     if (path === `${prefix}/studio/dashboards/analytics.overview/active`) {
       const layout = standardDashboardLayout("analytics.overview");
+      if (conversionWidget) {
+        const widget = layout.sections
+          .flatMap((section) => section.widgets)
+          .find((entry) => entry.widgetId === "analytics.conversions");
+        if (!widget) throw new Error("Missing Analytics conversion widget");
+        widget.config.metric = "confirmedConversions";
+      }
       if (deniedWidget)
         layout.sections[0].widgets[0].config.siteId =
           "99999999-9999-4999-8999-999999999999";
@@ -156,12 +165,18 @@ async function fixture(
           views: [],
         },
       });
-    if (/\/analytics\/sites\/[^/]+\/(report|realtime)$/.test(path)) {
+    if (
+      /\/analytics\/sites\/[^/]+\/(report|realtime|conversions)$/.test(path)
+    ) {
       requests.push(url);
       const currentSite = sites.find((site) => path.includes(site.id));
       if (!currentSite) return json({ error: { code: "NOT_FOUND" } }, 404);
       const realtime = path.endsWith("/realtime");
-      const v2 = url.searchParams.get("metricDefinition") === "orbit-native-v2";
+      const versionedConversions =
+        url.searchParams.get("conversionDefinition") === "orbit-conversions-v2";
+      const v2 =
+        url.searchParams.get("metricDefinition") === "orbit-native-v2" ||
+        versionedConversions;
       const dimension = url.searchParams.get("dimension") ?? "page";
       const offset = Number(url.searchParams.get("offset") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -220,9 +235,20 @@ async function fixture(
               startDate: url.searchParams.get("startDate"),
               endDate: url.searchParams.get("endDate"),
             },
-        metrics,
+        metrics: versionedConversions
+          ? {
+              ...metrics,
+              conversions: conversionBreakdownFixture.byClass.macro.outcomes,
+            }
+          : metrics,
         rows,
         totalRows,
+        ...(versionedConversions && {
+          conversionDefinition: "orbit-conversions-v2",
+          conversionBreakdown: conversionBreakdownFixture,
+          totals: {},
+          goals: [],
+        }),
         source: "orbit-native",
         metricDefinition: v2 ? "orbit-native-v2" : "orbit-native-v1",
         dataThrough: "2026-12-16T12:00:00Z",
@@ -396,6 +422,37 @@ test("selects and renders identical v2 facts in the report, dashboard and realti
     page.getByText("Messversion: orbit-native-v2", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Messversion")).toHaveValue("orbit-native-v2");
+});
+
+test("versioned Studio conversion KPI opens the matching macro-conversion report", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1900 });
+  const requests = await fixture(page, {
+    studio: true,
+    conversionWidget: true,
+  });
+  const range = `site=${siteId}&startDate=2026-12-01&endDate=2026-12-02&compare=none`;
+  await page.goto(`${routePrefix}?${range}`);
+  const conversions = page.locator('[data-widget-id="analytics.conversions"]');
+  await conversions.scrollIntoViewIfNeeded();
+  await expect(conversions.getByText(/Macro-Conversions/)).toBeVisible();
+  await expect(conversions.getByText("2", { exact: true })).toBeVisible();
+  await expect(conversions.getByRole("link")).toHaveAttribute(
+    "href",
+    /analytics\/conversions\?.*conversionDefinition=orbit-conversions-v2.*conversionClass=macro/,
+  );
+  expect(
+    requests.some(
+      (url) =>
+        url.pathname.endsWith("/conversions") &&
+        url.searchParams.get("conversionClass") === "macro",
+    ),
+  ).toBe(true);
+  await conversions.getByRole("link").click();
+  await expect(
+    page.getByLabel("Conversion-Klasse", { exact: true }),
+  ).toHaveValue("macro");
 });
 
 test("uses native and Studio dashboards while respecting configured site and table layouts", async ({

@@ -66,11 +66,29 @@ export const conversionText = (locale: string) =>
         conversions: "Conversions",
         revenue: "Erfasster Wert nach Währung",
         unavailable: "Nicht messbar",
+        reportDefinition: "Conversion-Definition",
+        currentDefinition: "Browser- und Geschäftsereignisse (v2)",
+        legacyDefinition: "Historische Version",
+        macro: "Macro-Conversions",
+        micro: "Micro-Conversions",
+        rate: "Conversion-Rate",
+        grossPaid: "Bezahlte Bruttobeträge",
+        orderValue: "Erfasster Bestellwert",
+        allGoals: "Alle Ziele",
       }
     : {
         conversions: "Conversions",
         revenue: "Recorded value by currency",
         unavailable: "Not measurable",
+        reportDefinition: "Conversion definition",
+        currentDefinition: "Versioned browser and business outcomes",
+        legacyDefinition: "Historical version",
+        macro: "Macro-conversions",
+        micro: "Micro-conversions",
+        rate: "Conversion rate",
+        grossPaid: "Gross payments received",
+        orderValue: "Recorded order value",
+        allGoals: "All goals",
       };
 export function defaultPeriod(timezone: string, days = 28, now = new Date()) {
   let date: string;
@@ -120,6 +138,22 @@ export function metricNumber(
   );
 }
 const reasons: Record<string, [string, string]> = {
+  CONVERSION_ELIGIBLE_SESSIONS_UNAVAILABLE: [
+    "No eligible browser sessions were observed.",
+    "Es wurden keine auswertbaren Browsersitzungen beobachtet.",
+  ],
+  CONFIRMED_CONVERSIONS_UNATTRIBUTED: [
+    "Some confirmed outcomes have no verified browser attribution.",
+    "Für einige bestätigte Ergebnisse fehlt eine verifizierte Browserzuordnung.",
+  ],
+  CPA_MACRO_GOAL_REQUIRED: [
+    "Select an individual macro-conversion goal to calculate CPA.",
+    "Wähle ein einzelnes Macro-Conversion-Ziel für den CPA.",
+  ],
+  CONFIRMED_ATTRIBUTION_INCOMPLETE: [
+    "The confirmed outcomes cannot all be matched to the campaign and period.",
+    "Die bestätigten Ergebnisse lassen sich nicht vollständig der Kampagne und dem Zeitraum zuordnen.",
+  ],
   CONVERSIONS_PENDING: [
     "Conversion processing is catching up. Counts and values are not yet available.",
     "Conversions werden noch verarbeitet. Anzahl und Werte sind noch nicht verfügbar.",

@@ -18,6 +18,7 @@ import {
 import { createSite } from "../src/modules/analytics/service.ts";
 import { analyticsTools } from "../src/modules/analytics/tools.ts";
 import { lacksModuleConsent } from "../src/platform/mcp/scopes.ts";
+import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions.ts";
 import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality.ts";
 const remote = vi.hoisted(() => ({ sites: new Map<string, any>(), reads: 0 }));
 function facts(metricDefinition = "orbit-native-v1") {
@@ -68,8 +69,15 @@ vi.mock("../src/modules/analytics/store.ts", () => ({
       source: "orbit-native",
       metricDefinition: "orbit-native-v1",
     }),
-    readConversions: async () => ({
-      ...facts(),
+    readConversions: async (
+      _scope: unknown,
+      input: { conversionDefinition?: string },
+    ) => ({
+      ...facts(input.conversionDefinition ? "orbit-native-v2" : undefined),
+      ...(input.conversionDefinition && {
+        conversionDefinition: input.conversionDefinition,
+        conversionBreakdown: conversionBreakdownFixture,
+      }),
       totals: {
         conversions: 0,
         convertedSessions: 0,
@@ -327,6 +335,50 @@ describe.skipIf(
       await call("analytics_data_quality", { siteId, metricDefinition })
     ).result.structuredContent.result;
     expect(report.metricDefinition).toBe(metricDefinition);
+  });
+  it("keeps exact currency values, evidence and cohort metrics identical in REST and MCP", async () => {
+    const selection = {
+      conversionDefinition: "orbit-conversions-v2",
+      conversionClass: "macro",
+      conversionSource: "server_confirmed",
+      outcomeKind: "payment_completed",
+      goalId: randomUUID(),
+    };
+    const path = `/analytics/sites/${siteId}/conversions`;
+    const response = await project.call(
+      "viewer",
+      "GET",
+      `${path}?${new URLSearchParams(selection)}`,
+    );
+    expect(response.statusCode).toBe(200);
+    const tool = await call("analytics_conversions", { siteId, ...selection });
+    expect(tool.result.isError).not.toBe(true);
+    expect(tool.result.structuredContent.result).toEqual(response.json());
+    expect(response.json()).toMatchObject({
+      conversionDefinition: selection.conversionDefinition,
+      conversionBreakdown: conversionBreakdownFixture,
+    });
+    expect(
+      (await project.call("viewer", "GET", `${path}?conversionClass=macro`))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await call("analytics_conversions", {
+          siteId,
+          conversionClass: "macro",
+        })
+      ).result.isError,
+    ).toBe(true);
+    expect(
+      (
+        await call(
+          "analytics_conversions",
+          { siteId, ...selection },
+          limitedToken,
+        )
+      ).result.structuredContent.code,
+    ).toBe("INSUFFICIENT_SCOPE");
   });
   it("refuses missing consent, foreign site and extra tenant arguments before report reads", async () => {
     const reads = remote.reads;

@@ -32,6 +32,16 @@ export type ComparisonDay = {
     dataThrough: string | null;
     metricDefinition: string;
   };
+  goalComparisons?: {
+    externalGoalId: string;
+    nativeGoalId: string;
+    nativeGoalRevision: number;
+    nativeGoalName: string | null;
+    definition: "mapped-browser-goal-observations-v1";
+    native: number | null;
+    matomo: number | null;
+    delta: { absolute: number; relative: number | null } | null;
+  }[];
   delta: Record<
     ComparisonMetric,
     { absolute: number; relative: number | null } | null

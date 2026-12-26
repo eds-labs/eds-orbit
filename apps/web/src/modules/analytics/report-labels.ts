@@ -210,6 +210,14 @@ const de: typeof en = {
 };
 export const reportText = (locale: "en" | "de") => (locale === "de" ? de : en);
 const reasons: Record<string, [string, string]> = {
+  CONVERSION_ELIGIBLE_SESSIONS_UNAVAILABLE: [
+    "No eligible browser sessions were observed.",
+    "Es wurden keine auswertbaren Browsersitzungen beobachtet.",
+  ],
+  CONFIRMED_CONVERSIONS_UNATTRIBUTED: [
+    "Some confirmed outcomes have no verified browser attribution.",
+    "Für einige bestätigte Ergebnisse fehlt eine verifizierte Browserzuordnung.",
+  ],
   SESSION_IDENTITY_CONFLICT: [
     "Conflicting visitor identifiers were observed within a session.",
     "Innerhalb einer Sitzung wurden widersprüchliche Besucherkennungen erfasst.",

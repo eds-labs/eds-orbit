@@ -3,6 +3,7 @@ import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 import {
   conversionConfigSchema,
+  currencyMinorUnitExponent,
   serverConversionSchema,
   type GoalDefinition,
   type FunnelDefinition,
@@ -21,6 +22,14 @@ import {
   validBrowserObservation,
   withinAnalyticsEventWindow,
 } from "./browser-observation.ts";
+import {
+  AnalyticsBusinessConflict,
+  businessBoundInWindow,
+  businessVersion,
+  canonicalBusinessFingerprint,
+  scopedBusinessBrowserContextSchema,
+  validBusinessMeasurement,
+} from "./business-observation.ts";
 import {
   stageDerived,
   refreshDerived,
@@ -118,6 +127,9 @@ export const sanitizedEventSchema = z
       .optional(),
     observationVersion,
     sessionSequence,
+    conversionEligible: z.literal(true).optional(),
+    businessVersion,
+    browserContext: scopedBusinessBrowserContextSchema.optional(),
     campaign: z
       .strictObject({
         source: label.optional(),
@@ -136,6 +148,33 @@ export const sanitizedEventSchema = z
           (!v.visitorId || scopedBrowserId.safeParse(v.visitorId).success))),
     "BROWSER_OBSERVATION_INVALID",
   )
+  .refine((v) => {
+    if (v.businessVersion !== 2) return !v.browserContext;
+    if (
+      v.source !== "server" ||
+      v.type !== "event" ||
+      v.sessionId ||
+      v.visitorId ||
+      v.observationVersion ||
+      v.campaign ||
+      v.referrer ||
+      v.device ||
+      v.geography ||
+      !validBusinessMeasurement(v.name, v.conversion)
+    )
+      return false;
+    try {
+      const origin = new URL(v.url).origin;
+      return (
+        v.url === origin + "/" &&
+        (!v.browserContext ||
+          (v.browserContext.origin === origin &&
+            businessBoundInWindow(v.browserContext.boundAt, v.occurredAt)))
+      );
+    } catch {
+      return false;
+    }
+  }, "BUSINESS_OBSERVATION_INVALID")
   .refine(
     (v) => !v.geography || v.source === "server",
     "GEOGRAPHY_REQUIRES_AUTHENTICATED_SERVER",
@@ -153,6 +192,14 @@ export const sanitizedEventSchema = z
     "PURCHASE_CONVERSION_KEY_REQUIRED",
   );
 export type SanitizedEvent = z.infer<typeof sanitizedEventSchema>;
+const storedEventSchema = sanitizedEventSchema
+  .safeExtend({ conversionCurrencyExponent: z.int().min(0).max(4).optional() })
+  .refine(
+    (event) =>
+      (event.businessVersion === 2 && Boolean(event.conversion?.currency)) ===
+      (event.conversionCurrencyExponent !== undefined),
+    "BUSINESS_CURRENCY_EXPONENT_REQUIRED",
+  );
 const scopeSchema = z.strictObject({
   workspaceId: z.uuid(),
   projectId: z.uuid(),
@@ -348,7 +395,7 @@ export function createAnalyticsStore(connectionString: string) {
       failed = 0;
     for (const row of rows) {
       try {
-        const event = sanitizedEventSchema.parse(row.payload);
+        const event = storedEventSchema.parse(row.payload);
         if (event.id !== String(row.event_id).toLowerCase())
           throw new InvalidEventIdentity("ANALYTICS_EVENT_ID_MISMATCH");
         const committed = await scoped(scope, async (c) => {
@@ -395,12 +442,19 @@ export function createAnalyticsStore(connectionString: string) {
       }
     }
     // Derived failures are retryable independently and never roll back/quarantine accepted raw events.
+    let unmappedBusinessConversions = 0;
     try {
-      await scoped(scope, (c) => refreshDerived(c, scope));
+      ({ unmappedBusinessConversions } = await scoped(scope, (c) =>
+        refreshDerived(c, scope),
+      ));
     } catch {
       await scoped(scope, (c) => retryDerived(c));
     }
-    return { processed, failed };
+    return {
+      processed,
+      failed,
+      ...(unmappedBusinessConversions ? { unmappedBusinessConversions } : {}),
+    };
   }
   return {
     scoped,
@@ -422,7 +476,16 @@ export function createAnalyticsStore(connectionString: string) {
       return result.rows[0] ? siteFromRow(result.rows[0]) : null;
     },
     async enqueue(site: AnalyticsSite, raw: SanitizedEvent[]) {
-      const events = batchSchema.parse(raw);
+      const events = batchSchema.parse(raw).map((event) =>
+        event.businessVersion === 2 && event.conversion?.currency
+          ? {
+              ...event,
+              conversionCurrencyExponent: currencyMinorUnitExponent(
+                event.conversion.currency,
+              ),
+            }
+          : event,
+      );
       const now = Date.now();
       if (
         events.some(
@@ -444,20 +507,49 @@ export function createAnalyticsStore(connectionString: string) {
           throw new Error("ANALYTICS_SITE_UNAVAILABLE");
         let accepted = 0;
         for (const event of events) {
-          if (event.conversion) await c.query("SAVEPOINT conversion_event");
+          const business = event.businessVersion === 2 && event.conversion;
+          const legacyConversion = !business && event.conversion;
+          if (business) {
+            if (!site.allowedOrigins.includes(new URL(event.url).origin))
+              throw new Error("ANALYTICS_SITE_UNAVAILABLE");
+            // A stable business key is authoritative even when a publisher retries with a new transport UUID.
+            const fingerprint = canonicalBusinessFingerprint({
+              ...event,
+              conversion: business,
+            });
+            const key = await c.query(
+              "INSERT INTO analytics.conversion_keys(workspace_id,project_id,site_id,business_key,event_id,payload_fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING business_key",
+              [...scopeValues(scope), business.key, event.id, fingerprint],
+            );
+            if (!key.rowCount) {
+              const existing = (
+                await c.query(
+                  "SELECT payload_fingerprint FROM analytics.conversion_keys WHERE business_key=$1",
+                  [business.key],
+                )
+              ).rows[0];
+              if (existing?.payload_fingerprint !== fingerprint)
+                throw new AnalyticsBusinessConflict();
+              continue;
+            }
+          } else if (legacyConversion) {
+            await c.query("SAVEPOINT conversion_event");
+          }
           const ledger = await c.query(
             `INSERT INTO analytics.dedupe(workspace_id,project_id,site_id,event_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING event_id`,
             [...scopeValues(scope), event.id],
           );
           if (!ledger.rowCount) {
-            if (event.conversion)
+            // A new business key must not silently borrow a transport UUID used by a different fact.
+            if (business) throw new AnalyticsBusinessConflict();
+            if (legacyConversion)
               await c.query("RELEASE SAVEPOINT conversion_event");
             continue;
           }
-          if (event.conversion) {
+          if (legacyConversion) {
             const key = await c.query(
               "INSERT INTO analytics.conversion_keys(workspace_id,project_id,site_id,business_key,event_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING business_key",
-              [...scopeValues(scope), event.conversion.key, event.id],
+              [...scopeValues(scope), legacyConversion.key, event.id],
             );
             if (!key.rowCount) {
               await c.query("ROLLBACK TO SAVEPOINT conversion_event");
@@ -469,7 +561,7 @@ export function createAnalyticsStore(connectionString: string) {
             `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload) VALUES($1,$2,$3,$4,$5)`,
             [...scopeValues(scope), event.id, event],
           );
-          if (event.conversion)
+          if (legacyConversion)
             await c.query("RELEASE SAVEPOINT conversion_event");
           accepted++;
         }
@@ -483,7 +575,8 @@ export function createAnalyticsStore(connectionString: string) {
         [limit],
       );
       let processed = 0,
-        failed = 0;
+        failed = 0,
+        unmappedBusinessConversions = 0;
       for (const row of rows.rows) {
         const r = await processBatch(
           {
@@ -495,8 +588,13 @@ export function createAnalyticsStore(connectionString: string) {
         );
         processed += r.processed;
         failed += r.failed;
+        unmappedBusinessConversions += r.unmappedBusinessConversions ?? 0;
       }
-      return { processed, failed };
+      return {
+        processed,
+        failed,
+        ...(unmappedBusinessConversions ? { unmappedBusinessConversions } : {}),
+      };
     },
     retain,
     async runRetention(limitSites = 20, batchSize = 1000) {
@@ -728,7 +826,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND to_regclass('analytics.conversion_facts') IS NOT NULL AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
+          "SELECT to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_facts') AND attname='business_version' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_keys') AND attname='payload_fingerprint' AND NOT attisdropped) AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -762,10 +860,12 @@ export {
   funnelDefinitionSchema,
   conversionConfigSchema,
   assertConversionConfigRevision,
+  businessOutcomeKinds,
   currencyMinorUnitExponent,
   serverConversionSchema,
 } from "./conversion-contract.ts";
 export type {
+  BusinessOutcomeKind,
   GoalDefinition,
   FunnelDefinition,
   ConversionConfig,

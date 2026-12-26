@@ -102,7 +102,8 @@ async function preview(
       !site.goals.some(
         (g) =>
           g.id === mapping.nativeGoalId &&
-          g.revision === mapping.nativeGoalRevision,
+          g.revision === mapping.nativeGoalRevision &&
+          g.kind !== "business",
       )
     )
       throw new DomainError("ANALYTICS_IMPORT_TARGET_GOAL_UNAVAILABLE", 409);

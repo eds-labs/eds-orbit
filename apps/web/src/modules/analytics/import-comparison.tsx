@@ -203,6 +203,20 @@ export function ImportComparison({
                   /{" "}
                   {metricNumber(day.matomo.conversions, "conversions", locale)}
                 </p>
+                {day.goalComparisons?.length ? (
+                  <ul>
+                    {day.goalComparisons.map((goal) => (
+                      <li
+                        key={`${goal.nativeGoalId}:${goal.nativeGoalRevision}`}
+                      >
+                        {goal.nativeGoalName ?? t.conversions} · v
+                        {goal.nativeGoalRevision} / Matomo {goal.externalGoalId}
+                        : {metricNumber(goal.native, "conversions", locale)} /{" "}
+                        {metricNumber(goal.matomo, "conversions", locale)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <ul>
                   {[
                     ...new Set([...day.reasons, ...day.native.quality.reasons]),

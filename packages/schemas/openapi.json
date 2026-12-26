@@ -121700,6 +121700,75 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "orbit-conversions-v2"
+              ]
+            },
+            "in": "query",
+            "name": "conversionDefinition",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "micro",
+                "macro",
+                "legacy"
+              ]
+            },
+            "in": "query",
+            "name": "conversionClass",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "browser_observed",
+                "server_observed",
+                "server_confirmed"
+              ]
+            },
+            "in": "query",
+            "name": "conversionSource",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "registration_completed",
+                "order_completed",
+                "payment_completed",
+                "subscription_activated"
+              ]
+            },
+            "in": "query",
+            "name": "outcomeKind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "goalId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "in": "query",
+            "name": "goalRevision",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "in": "path",
@@ -121722,7 +121791,836 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "properties": {
+                    "conversionDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-conversions-v2"
+                      ]
+                    },
+                    "conversionBreakdown": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "outcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "goalMatches": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "unattributedConfirmedOutcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "outsideCohortConfirmedOutcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "byClass": {
+                          "type": "object",
+                          "properties": {
+                            "micro": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "macro": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "legacy": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "byCategory": {
+                          "type": "object",
+                          "properties": {
+                            "custom": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "registration": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "download": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "store_click": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "purchase": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "subscription": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "confirmedAttributionComplete": {
+                          "type": "boolean"
+                        },
+                        "bySource": {
+                          "type": "object",
+                          "properties": {
+                            "browser_observed": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "server_observed": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "server_confirmed": {
+                              "type": "integer",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "grossPaidByCurrency": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "currency",
+                              "amountMinor",
+                              "minorUnitExponent"
+                            ],
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "minorUnitExponent": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "orderValueByCurrency": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "currency",
+                              "amountMinor",
+                              "minorUnitExponent"
+                            ],
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "minorUnitExponent": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -121733,7 +122631,836 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "additionalProperties": true,
+                  "properties": {
+                    "conversionDefinition": {
+                      "type": "string",
+                      "enum": [
+                        "orbit-conversions-v2"
+                      ]
+                    },
+                    "conversionBreakdown": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "outcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "goalMatches": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "unattributedConfirmedOutcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "outsideCohortConfirmedOutcomes": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "byClass": {
+                          "type": "object",
+                          "properties": {
+                            "micro": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "macro": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            },
+                            "legacy": {
+                              "type": "object",
+                              "properties": {
+                                "outcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "goalMatches": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "convertedSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "eligibleSessions": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "conversionRate": {
+                                  "type": "number",
+                                  "nullable": true
+                                },
+                                "unattributedConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                },
+                                "outsideCohortConfirmedOutcomes": {
+                                  "type": "integer",
+                                  "nullable": true
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "byCategory": {
+                          "type": "object",
+                          "properties": {
+                            "custom": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "registration": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "download": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "store_click": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "purchase": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "subscription": {
+                              "type": "object",
+                              "properties": {
+                                "micro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "macro": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                },
+                                "legacy": {
+                                  "type": "object",
+                                  "properties": {
+                                    "outcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "goalMatches": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "convertedSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "eligibleSessions": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "conversionRate": {
+                                      "type": "number",
+                                      "nullable": true
+                                    },
+                                    "unattributedConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    },
+                                    "outsideCohortConfirmedOutcomes": {
+                                      "type": "integer",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "confirmedAttributionComplete": {
+                          "type": "boolean"
+                        },
+                        "bySource": {
+                          "type": "object",
+                          "properties": {
+                            "browser_observed": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "server_observed": {
+                              "type": "integer",
+                              "nullable": true
+                            },
+                            "server_confirmed": {
+                              "type": "integer",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "grossPaidByCurrency": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "currency",
+                              "amountMinor",
+                              "minorUnitExponent"
+                            ],
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "minorUnitExponent": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        },
+                        "orderValueByCurrency": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "currency",
+                              "amountMinor",
+                              "minorUnitExponent"
+                            ],
+                            "properties": {
+                              "currency": {
+                                "type": "string"
+                              },
+                              "amountMinor": {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                              },
+                              "minorUnitExponent": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

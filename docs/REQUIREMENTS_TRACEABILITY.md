@@ -1781,6 +1781,16 @@ competitive research, topic grouping, inventory and recommendations to the
 
 Production activation and further parallel measurement require their own approval. [Versioned metrics and compatibility](ANALYTICS.md#browser-visitor-and-session-quality-v2).
 
+## Native Analytics confirmed business conversions (AP02 follow-up)
+
+| Requirement | Local contract and verification |
+| --- | --- |
+| Site-specific micro and macro goals and historical compatibility | Forward-effective goal revisions, distinct legacy classification, and independent traffic and conversion definition switches. Scoped PostgreSQL report tests cover deduplication, historical reads, and comparison. |
+| Exactly-once authenticated business evidence | Typed collector envelope, stable publisher business keys, atomic replay conflicts and separate AP01 browser context. Collector, worker and store tests cover durability, unmatched goals and site boundaries. |
+| Exact monetary reporting | Integer minor units by currency and separate gross paid and order value. Same-scope costs are required for cost-derived metrics. |
+| Shared report semantics and publisher consent | The native REST and MCP conversion reads use the same report. FamilyPlan exercises signup consent and withdrawal in Chromium and WebKit. Stripe baseline and activation verification are release gates. |
+
+
 ## Native Analytics AP02 (local, 2026-12-16)
 
 | Requirement | Implementation | Evidence | Status |

@@ -13,6 +13,7 @@ export type AnalyticsEvent = {
   timestamp: string;
   observationVersion?: 2;
   sessionSequence?: number;
+  conversionEligible?: true;
   url: string;
   referrer?: string;
   name?: string;
@@ -35,6 +36,8 @@ export type AnalyticsOptions = {
   observationVersion?: 2;
   /** A live, opaque publisher consent-generation token. Never sent to the collector. */
   identityConsent?: () => string | null;
+  /** Optional live grant for AP02. Never sent to the collector. */
+  conversionConsent?: () => string | null;
   /** Accept and canonicalize an approved pathname. Returning null excludes it. */
   normalizePathname?: (pathname: string) => string | null;
   /** Consent is required by default, including in cookieless mode. */
@@ -110,7 +113,14 @@ export function classifyDevice(agent = ""): DeviceClassification {
   return { kind, browser, os };
 }
 
-type Pending = { event: AnalyticsEvent; attempts: number };
+export type AnalyticsBrowserContext = { eventId: string; origin: string };
+type Pending = {
+  event: AnalyticsEvent;
+  attempts: number;
+  conversionGrant?: string;
+  contextRequest?: true;
+};
+const CONVERSION_RECEIPT_WAIT_MS = 750;
 const BATCH_SIZE = 20;
 const MAX_BATCH_BYTES = 60_000;
 const MAX_QUEUE = 100;
@@ -242,6 +252,7 @@ export function createAnalytics(
   let latestRoute: string | undefined;
   let deferredPage = false;
   let retryNotBefore = 0;
+  const conversionReceipts = new Map<string, (receipt: AnalyticsBrowserContext | null) => void>();
   const versionTwo = options.observationVersion === 2;
   const publisherAllowed = () => {
     try { return options.captureAllowed?.() !== false; } catch { return false; }
@@ -262,6 +273,13 @@ export function createAnalytics(
     } catch { return null; }
   };
   const identityToken = () => granted && allowed() ? publisherIdentityToken() : null;
+  function conversionToken(): string | null {
+    if (!identityToken()) return null;
+    try {
+      const token = options.conversionConsent?.();
+      return typeof token === "string" && token.length > 0 && token.length <= 128 ? token : null;
+    } catch { return null; }
+  }
   function resetIdentity(force = true, revokedGeneration?: string | null) {
     if (!versionTwo) return;
     const current = identityToken();
@@ -311,10 +329,11 @@ export function createAnalytics(
     versionTwo && documentEntry !== undefined &&
     navigation?.type !== "reload" && navigation?.type !== "back_forward";
 
-  function capture(type: AnalyticsEvent["type"], name?: string, url = pageUrl()): string | undefined {
+  function capture(type: AnalyticsEvent["type"], name?: string, url = pageUrl(), conversionGrant?: string): string | undefined {
     resetIdentity(false);
     if (
       !allowed() ||
+      (conversionGrant !== undefined && conversionGrant !== conversionToken()) ||
       (type === "event" && options.eventAllowlist && !options.eventAllowlist.includes(name ?? "")) ||
       !url ||
       (name !== undefined &&
@@ -362,6 +381,7 @@ export function createAnalytics(
       event.observationVersion = 2;
       const token = consentGeneration;
       if (token) {
+        const eligibility = conversionGrant ?? conversionToken();
         const currentGeneration = generation;
         preparingCount++;
         preparing = preparing.then(async () => {
@@ -385,13 +405,21 @@ export function createAnalytics(
               sessionSequence: (session?.sessionSequence ?? 0) + 1,
             };
           });
-          if (!current()) return;
+          if (!current() || (conversionGrant && (!identity || conversionToken() !== conversionGrant))) return;
           if (identity) {
             event.visitorId = identity.visitorId;
             event.sessionId = identity.sessionId;
             event.sessionSequence = identity.sessionSequence;
           }
-          queue.push({ attempts: 0, event });
+          if (identity && eligibility && conversionToken() === eligibility) {
+            event.conversionEligible = true;
+          }
+          queue.push({
+            attempts: 0,
+            event,
+            ...(event.conversionEligible && { conversionGrant: eligibility! }),
+            ...(conversionGrant && { contextRequest: true }),
+          });
           schedule();
         }).finally(() => {
           if (currentGeneration === generation) preparingCount--;
@@ -475,6 +503,12 @@ export function createAnalytics(
     let transportPaused = false;
     async function send(items: Pending[]): Promise<Pending[]> {
       if (!current()) return [];
+      const grant = conversionToken();
+      items = items.filter(({ contextRequest, conversionGrant }) => !contextRequest || conversionGrant === grant);
+      for (const item of items) {
+        if (item.conversionGrant !== grant) delete item.event.conversionEligible;
+      }
+      if (!items.length) return [];
       if (controller.signal.aborted || transportPaused) return items;
       try {
         if (items.some(({ event }) => event.id === lastPageEventId)) lastPageSent = true;
@@ -488,6 +522,14 @@ export function createAnalytics(
           signal: controller.signal,
           body: bodyFor(items),
         });
+        if (response.status === 202 && current()) {
+          const activeGrant = conversionToken();
+          for (const { contextRequest, conversionGrant, event } of items) {
+            if (contextRequest && conversionGrant === activeGrant) {
+              conversionReceipts.get(event.id)?.({ eventId: event.id, origin: new URL(event.url).origin });
+            }
+          }
+        }
         if (response.status === 408 || response.status === 429 || response.status >= 500) {
           transportPaused = true;
           if (versionTwo) retryDelay = Math.max(retryDelay, retryAfterMs(response.headers?.get("retry-after"), Date.now()));
@@ -524,7 +566,8 @@ export function createAnalytics(
       active = undefined;
       activeBatchSize = 0;
       if (deferredPage && hasSpace()) pageview();
-      schedule(delay);
+      const awaitingContext = queue.some(({ event }) => conversionReceipts.has(event.id));
+      schedule(awaitingContext && !transportPaused ? 0 : delay);
     } finally {
       clearTimeout(timeout);
       if (active === controller) {
@@ -579,6 +622,7 @@ export function createAnalytics(
     preparing = Promise.resolve();
     preparingCount = 0;
     retryNotBefore = 0;
+    for (const resolve of conversionReceipts.values()) resolve(null);
     deferredPage = false;
     if (timer) clearTimeout(timer);
     timer = undefined;
@@ -620,6 +664,23 @@ export function createAnalytics(
       capture("event", name);
     },
     pageview,
+    async captureConversionContext(name: string): Promise<AnalyticsBrowserContext | null> {
+      const grant = conversionToken();
+      if (!grant) return null;
+      const eventId = capture("event", name, pageUrl(), grant);
+      if (!eventId) return null;
+      const receipt = await new Promise<AnalyticsBrowserContext | null>((resolve) => {
+        const finish = (result: AnalyticsBrowserContext | null) => {
+          clearTimeout(timeout);
+          conversionReceipts.delete(eventId);
+          resolve(result);
+        };
+        const timeout = setTimeout(() => finish(null), CONVERSION_RECEIPT_WAIT_MS);
+        conversionReceipts.set(eventId, finish);
+        void flush().catch(() => finish(null));
+      });
+      return conversionToken() === grant ? receipt : null;
+    },
     flush,
     destroy() {
       destroyed = true;

@@ -214,5 +214,27 @@ describe("provider-discriminated measured website facts", () => {
         cost,
       ).cpaMicros,
     ).toBeNull();
+    const confirmed: WebsiteAnalyticsResult = {
+      ...report,
+      conversionDefinition: "orbit-conversions-v2",
+      conversionSelection: {
+        goalId: id,
+        classification: "macro",
+        kind: "payment_completed",
+        attributionComplete: true,
+      },
+    };
+    expect(campaignPerformance(confirmed, scope, "spring", cost)).toMatchObject({
+      cpaMicros: 1_000_000,
+      roas: 4,
+    });
+    for (const selection of [
+      { goalId: id, classification: "micro", attributionComplete: true },
+      { ...confirmed.conversionSelection, attributionComplete: false },
+    ] as NonNullable<WebsiteAnalyticsResult["conversionSelection"]>[]) {
+      expect(
+        campaignPerformance({ ...confirmed, conversionSelection: selection }, scope, "spring", cost),
+      ).toMatchObject({ cpaMicros: null, roas: null });
+    }
   });
 });

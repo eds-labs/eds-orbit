@@ -13,6 +13,13 @@ import {
   validBrowserObservation,
   withinAnalyticsEventWindow,
 } from "../../../packages/analytics-store/src/browser-observation.ts";
+import {
+  AnalyticsBusinessConflict,
+  businessBoundInWindow,
+  businessConsentPurpose,
+  businessServerEventSchema,
+  scopedBrowserId,
+} from "../../../packages/analytics-store/src/business-observation.ts";
 import type {
   AnalyticsSite,
   SanitizedEvent,
@@ -49,6 +56,7 @@ const inputEvent = z
     visitorId: z.uuid().optional(),
     observationVersion,
     sessionSequence,
+    conversionEligible: z.literal(true).optional(),
     conversion: serverConversionSchema.optional(),
     geography: z
       .strictObject({
@@ -85,6 +93,15 @@ const batchInput = z.strictObject({
   events: z.array(inputEvent).min(1).max(50),
 });
 
+const businessBatchInput = z.strictObject({
+  trackingId: batchInput.shape.trackingId,
+  businessVersion: z.literal(2),
+  consentPurpose: z.literal(businessConsentPurpose),
+  consent: z.literal(true),
+  events: z.array(businessServerEventSchema).min(1).max(50),
+});
+const serverBatchInput = z.union([businessBatchInput, batchInput]);
+
 function sanitizedUrl(input: string): string {
   const url = new URL(input);
   if (!["http:", "https:"].includes(url.protocol))
@@ -112,32 +129,6 @@ function secretMatches(value: string | undefined, expected: string): boolean {
   const a = Buffer.from(value ?? "");
   const b = Buffer.from(`Bearer ${expected}`);
   return a.length === b.length && timingSafeEqual(a, b);
-}
-
-// IDs have independent namespaces by kind and authorized origin within a site.
-function scopedBrowserId(
-  site: AnalyticsSite,
-  origin: string,
-  kind: "event" | "session" | "visitor",
-  id: string,
-) {
-  const digest = createHash("sha256")
-    .update(
-      JSON.stringify([
-        "orbit-browser-observation-v2",
-        site.workspaceId,
-        site.projectId,
-        site.id,
-        origin,
-        kind,
-        id.toLowerCase(),
-      ]),
-    )
-    .digest();
-  digest[6] = (digest[6] & 0x0f) | 0x80;
-  digest[8] = (digest[8] & 0x3f) | 0x80;
-  const hex = digest.subarray(0, 16).toString("hex");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** No Orbit Core imports or calls. Only sanitized facts cross the durable boundary. */
@@ -276,7 +267,9 @@ export async function buildCollector(options: {
           )
         )
           return reject(403, "TRAFFIC_EXCLUDED");
-        const parsed = batchInput.safeParse(req.body);
+        const parsed = (server ? serverBatchInput : batchInput).safeParse(
+          req.body,
+        );
         if (!parsed.success) return reject(400, "INVALID_BATCH");
         let site: AnalyticsSite | null;
         try {
@@ -313,78 +306,125 @@ export async function buildCollector(options: {
           return reject(403, "CONSENT_REQUIRED");
         const events: SanitizedEvent[] = [];
         const receivedAt = now().getTime();
+        const scope = {
+          workspaceId: site.workspaceId,
+          projectId: site.projectId,
+          siteId: site.id,
+        };
+        const businessBatch = "businessVersion" in parsed.data;
         try {
-          for (const event of parsed.data.events) {
-            if (server && event.observationVersion === 2)
-              return reject(400, "INVALID_BATCH");
-            if (!withinAnalyticsEventWindow(event.timestamp, receivedAt))
-              return reject(400, "TIMESTAMP_OUT_OF_RANGE");
-            if (
-              server
-                ? !site.allowedOrigins.includes(new URL(event.url).origin)
-                : new URL(event.url).origin !== origin
-            )
-              return reject(403, "EVENT_ORIGIN_REJECTED");
-            if (event.type === "event" && !event.name)
-              return reject(400, "EVENT_NAME_REQUIRED");
-            if (event.conversion && !server)
-              return reject(403, "SERVER_CONVERSION_REQUIRED");
-            if (
-              server &&
-              ["purchase", "subscription"].includes(event.name ?? "") &&
-              !event.conversion
-            )
-              return reject(400, "CONVERSION_KEY_REQUIRED");
-            if (event.conversion && !parsed.data.consent)
-              return reject(403, "CONVERSION_CONSENT_REQUIRED");
-            if (event.geography && !server)
-              return reject(403, "SERVER_GEOGRAPHY_REQUIRED");
-            if (event.geography && !parsed.data.consent)
-              return reject(403, "GEOGRAPHY_CONSENT_REQUIRED");
-            // Identifier storage always requires explicit consent, including sites
-            // that permit anonymous cookieless page/event counts.
-            if ((event.sessionId || event.visitorId) && !parsed.data.consent)
-              return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
-            const v2 = event.observationVersion === 2;
-            const sessionId =
-              v2 && event.sessionId && origin
-                ? scopedBrowserId(site, origin, "session", event.sessionId)
-                : event.sessionId;
-            const visitorId =
-              v2 && event.visitorId && origin
-                ? scopedBrowserId(site, origin, "visitor", event.visitorId)
-                : event.visitorId;
-            events.push({
-              id:
-                v2 && origin
-                  ? scopedBrowserId(site, origin, "event", event.id)
-                  : event.id,
-              type: event.type,
-              occurredAt: new Date(event.timestamp).toISOString(),
-              url: sanitizedUrl(event.url),
-              ...(event.referrer
-                ? { referrer: sanitizedUrl(event.referrer) }
-                : {}),
-              ...(event.campaign ? { campaign: event.campaign } : {}),
-              ...(event.conversion ? { conversion: event.conversion } : {}),
-              ...(event.name ? { name: event.name } : {}),
-              ...(sessionId ? { sessionId } : {}),
-              ...(visitorId ? { visitorId } : {}),
-              ...(v2 ? { observationVersion: event.observationVersion } : {}),
-              ...(event.sessionSequence !== undefined
-                ? { sessionSequence: event.sessionSequence }
-                : {}),
-              ...(event.device ? { device: event.device } : {}),
-              ...(event.geography
-                ? {
-                    geography: {
-                      ...event.geography,
-                      source: "server" as const,
-                    },
-                  }
-                : {}),
-              source: server ? "server" : "browser",
-            });
+          if ("businessVersion" in parsed.data) {
+            for (const event of parsed.data.events) {
+              if (!withinAnalyticsEventWindow(event.timestamp, receivedAt))
+                return reject(400, "TIMESTAMP_OUT_OF_RANGE");
+              const eventOrigin = new URL(event.url).origin;
+              if (!site.allowedOrigins.includes(eventOrigin))
+                return reject(403, "EVENT_ORIGIN_REJECTED");
+              const context = event.browserContext;
+              const occurredAt = new Date(event.timestamp).toISOString();
+              events.push({
+                id: event.id,
+                type: "event",
+                name: event.name,
+                occurredAt,
+                url: eventOrigin + "/",
+                source: "server",
+                conversion: event.conversion,
+                businessVersion: 2,
+                ...(context &&
+                context.origin === eventOrigin &&
+                businessBoundInWindow(context.boundAt, occurredAt)
+                  ? {
+                      browserContext: {
+                        eventId: scopedBrowserId(
+                          scope,
+                          context.origin,
+                          "event",
+                          context.eventId,
+                        ),
+                        origin: context.origin,
+                        boundAt: new Date(context.boundAt).toISOString(),
+                      },
+                    }
+                  : {}),
+              });
+            }
+          } else {
+            for (const event of parsed.data.events) {
+              if (server && event.observationVersion === 2)
+                return reject(400, "INVALID_BATCH");
+              if (!withinAnalyticsEventWindow(event.timestamp, receivedAt))
+                return reject(400, "TIMESTAMP_OUT_OF_RANGE");
+              if (
+                server
+                  ? !site.allowedOrigins.includes(new URL(event.url).origin)
+                  : new URL(event.url).origin !== origin
+              )
+                return reject(403, "EVENT_ORIGIN_REJECTED");
+              if (event.type === "event" && !event.name)
+                return reject(400, "EVENT_NAME_REQUIRED");
+              if (event.conversion && !server)
+                return reject(403, "SERVER_CONVERSION_REQUIRED");
+              if (
+                server &&
+                ["purchase", "subscription"].includes(event.name ?? "") &&
+                !event.conversion
+              )
+                return reject(400, "CONVERSION_KEY_REQUIRED");
+              if (event.conversion && !parsed.data.consent)
+                return reject(403, "CONVERSION_CONSENT_REQUIRED");
+              if (event.geography && !server)
+                return reject(403, "SERVER_GEOGRAPHY_REQUIRED");
+              if (event.geography && !parsed.data.consent)
+                return reject(403, "GEOGRAPHY_CONSENT_REQUIRED");
+              // Identifier storage always requires explicit consent, including sites
+              // that permit anonymous cookieless page/event counts.
+              if ((event.sessionId || event.visitorId) && !parsed.data.consent)
+                return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
+              const v2 = event.observationVersion === 2;
+              const sessionId =
+                v2 && event.sessionId && origin
+                  ? scopedBrowserId(scope, origin, "session", event.sessionId)
+                  : event.sessionId;
+              const visitorId =
+                v2 && event.visitorId && origin
+                  ? scopedBrowserId(scope, origin, "visitor", event.visitorId)
+                  : event.visitorId;
+              events.push({
+                id:
+                  v2 && origin
+                    ? scopedBrowserId(scope, origin, "event", event.id)
+                    : event.id,
+                type: event.type,
+                occurredAt: new Date(event.timestamp).toISOString(),
+                url: sanitizedUrl(event.url),
+                ...(event.referrer
+                  ? { referrer: sanitizedUrl(event.referrer) }
+                  : {}),
+                ...(event.campaign ? { campaign: event.campaign } : {}),
+                ...(event.conversion ? { conversion: event.conversion } : {}),
+                ...(event.name ? { name: event.name } : {}),
+                ...(sessionId ? { sessionId } : {}),
+                ...(visitorId ? { visitorId } : {}),
+                ...(v2 ? { observationVersion: event.observationVersion } : {}),
+                ...(event.conversionEligible
+                  ? { conversionEligible: true as const }
+                  : {}),
+                ...(event.sessionSequence !== undefined
+                  ? { sessionSequence: event.sessionSequence }
+                  : {}),
+                ...(event.device ? { device: event.device } : {}),
+                ...(event.geography
+                  ? {
+                      geography: {
+                        ...event.geography,
+                        source: "server" as const,
+                      },
+                    }
+                  : {}),
+                source: server ? "server" : "browser",
+              });
+            }
           }
         } catch {
           return reject(400, "URL_INVALID");
@@ -393,6 +433,8 @@ export async function buildCollector(options: {
         try {
           receipt = await options.store.enqueue(site, events);
         } catch (error) {
+          if (error instanceof AnalyticsBusinessConflict)
+            return reject(409, "ANALYTICS_BUSINESS_CONFLICT");
           if (error instanceof AnalyticsEventTimeError)
             return reject(400, "TIMESTAMP_OUT_OF_RANGE");
           counts.unavailable++;
@@ -408,8 +450,9 @@ export async function buildCollector(options: {
         return reply.code(202).send({
           status: "accepted",
           received: events.length,
-          ...(!server &&
-          events.every((event) => event.observationVersion === 2) &&
+          ...((businessBatch ||
+            (!server &&
+              events.every((event) => event.observationVersion === 2))) &&
           receipt?.accepted !== undefined
             ? { accepted: receipt.accepted, duplicates: receipt.duplicates }
             : {}),

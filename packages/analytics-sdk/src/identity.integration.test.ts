@@ -49,6 +49,7 @@ async function fixture() {
         observationVersion: 2,
         automaticPageviews: false,
         identityConsent: choice,
+        conversionConsent: () => localStorage.getItem("conversion-choice"),
         captureAllowed: () => localStorage.getItem("test-base") !== "no"
       });
       window.setChoice = (value) => {
@@ -158,6 +159,41 @@ for (const engine of [chromium, webkit]) {
       } finally {
         await browser.close();
         await Promise.all([website.close(), differentOrigin.close()]);
+      }
+    },
+    30_000,
+  );
+  it.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
+    `returns a conversion reference only for a durable eligible ${engine.name()} observation`,
+    async () => {
+      const website = await fixture();
+      const browser = await engine.launch({ headless: true });
+      try {
+        const page = await browser.newPage();
+        await page.goto(website.url);
+        const capture = () => page.evaluate(() => (window as unknown as FixtureWindow).analytics.captureConversionContext("registration_intent"));
+        await page.evaluate(() => localStorage.setItem("conversion-choice", "private-conversion-grant"));
+        expect(await capture()).toBeNull();
+        expect(website.events).toHaveLength(0);
+        await page.evaluate(() => (window as unknown as FixtureWindow).setChoice("private-identity-grant"));
+        const reference = await capture();
+        expect(reference).toEqual({ eventId: website.events[0].id, origin: new URL(website.url).origin });
+        expect(website.events[0]).toMatchObject({ observationVersion: 2, conversionEligible: true });
+        expect(website.events[0].sessionId).toBeTruthy();
+        expect(JSON.stringify(website.events)).not.toContain("private-conversion-grant");
+        const concurrent = await page.evaluate(async () => {
+          const analytics = (window as unknown as FixtureWindow).analytics;
+          return Promise.all(["registration_intent", "subscription_intent"].map((name) => analytics.captureConversionContext(name)));
+        });
+        expect(concurrent.map((item) => item?.eventId)).toEqual(website.events.slice(-2).map((event) => event.id));
+        await page.evaluate(() => localStorage.removeItem("conversion-choice"));
+        expect(await capture()).toBeNull();
+        await emit(page, "ordinary_event");
+        expect(website.events.at(-1)).toMatchObject({ name: "ordinary_event" });
+        expect(website.events.at(-1)?.conversionEligible).toBeUndefined();
+      } finally {
+        await browser.close();
+        await website.close();
       }
     },
     30_000,

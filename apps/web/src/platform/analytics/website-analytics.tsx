@@ -24,9 +24,18 @@ import {
   reasonText,
   type AnalyticsSites,
 } from "./presentation";
+import {
+  conversionDefinitionV2,
+  exactCurrencyValue,
+  type ConversionV2Breakdown,
+} from "./conversions";
 import styles from "./website-analytics.module.css";
 export type AnalyticsBinding =
-  | { provider: "native"; siteId: string }
+  | {
+      provider: "native";
+      siteId: string;
+      conversionDefinition?: typeof conversionDefinitionV2;
+    }
   | { provider: "matomo"; connectionId: string; siteId: string };
 export const providerText = (locale: string) =>
   locale === "de"
@@ -149,6 +158,34 @@ export function AnalyticsBindingFields({
             </select>
           </Field>
         )}
+        {value?.provider === "native" && (
+          <Field>
+            <FieldLabel htmlFor={`${id}-conversion-definition`}>
+              {conversionText(locale).reportDefinition}
+            </FieldLabel>
+            <select
+              id={`${id}-conversion-definition`}
+              disabled={disabled}
+              value={value.conversionDefinition ?? ""}
+              onChange={(event) =>
+                onChange({
+                  provider: "native",
+                  siteId: value.siteId,
+                  ...(event.target.value && {
+                    conversionDefinition: conversionDefinitionV2,
+                  }),
+                })
+              }
+            >
+              <option value="">
+                {conversionText(locale).legacyDefinition}
+              </option>
+              <option value={conversionDefinitionV2}>
+                {conversionText(locale).currentDefinition}
+              </option>
+            </select>
+          </Field>
+        )}
         {value?.provider === "matomo" && (
           <>
             <Field>
@@ -217,6 +254,8 @@ export function AnalyticsBindingFields({
 export type WebsiteAnalyticsResult = {
   source: "orbit-native" | "matomo";
   metricDefinition: string;
+  conversionDefinition?: typeof conversionDefinitionV2;
+  conversionBreakdown?: ConversionV2Breakdown;
   binding: AnalyticsBinding;
   period: { startDate: string; endDate: string; timezone: string | null };
   dataThrough: string | null;
@@ -259,6 +298,8 @@ export function WebsiteAnalyticsFacts({
 }) {
   const t = reportText(locale);
   const ct = conversionText(locale);
+  const vt = conversionText(locale);
+  const conversion = report.conversionBreakdown;
   return (
     <>
       <Badge>
@@ -268,7 +309,9 @@ export function WebsiteAnalyticsFacts({
       </Badge>
       <p className="field-hint">
         {report.source === "orbit-native" ? t.sourceName : "Matomo"} ·{" "}
-        {report.metricDefinition} · {report.period.startDate} –{" "}
+        {report.metricDefinition}
+        {report.conversionDefinition &&
+          ` · ${report.conversionDefinition}`} · {report.period.startDate} –{" "}
         {report.period.endDate} · {report.period.timezone ?? "—"}
       </p>
       <p className="field-hint">
@@ -306,23 +349,80 @@ export function WebsiteAnalyticsFacts({
           </tbody>
         </table>
       </div>
-      <div>
-        <h3>{ct.revenue}</h3>
-        {report.metrics.revenue?.length ? (
-          <ul>
-            {report.metrics.revenue.map((value) => (
-              <li key={value.currency}>
-                {new Intl.NumberFormat(locale, {
-                  style: "currency",
-                  currency: value.currency,
-                }).format(value.revenueMicros / 1000000)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>—</p>
-        )}
-      </div>
+      {conversion ? (
+        <div>
+          <p>
+            {vt.macro}:{" "}
+            {metricNumber(
+              conversion.byClass.macro.outcomes,
+              "conversions",
+              locale,
+            )}{" "}
+            · {vt.rate}:{" "}
+            {metricNumber(
+              conversion.byClass.macro.conversionRate,
+              "bounceRate",
+              locale,
+            )}
+          </p>
+          <p>
+            {vt.micro}:{" "}
+            {metricNumber(
+              conversion.byClass.micro.outcomes,
+              "conversions",
+              locale,
+            )}{" "}
+            · {vt.rate}:{" "}
+            {metricNumber(
+              conversion.byClass.micro.conversionRate,
+              "bounceRate",
+              locale,
+            )}
+          </p>
+          <h3>{vt.grossPaid}</h3>
+          {conversion.grossPaidByCurrency.length ? (
+            <ul>
+              {conversion.grossPaidByCurrency.map((value) => (
+                <li key={`${value.currency}:${value.minorUnitExponent}`}>
+                  {exactCurrencyValue(value, locale)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>—</p>
+          )}
+          {!!conversion.orderValueByCurrency.length && (
+            <>
+              <h3>{vt.orderValue}</h3>
+              <ul>
+                {conversion.orderValueByCurrency.map((value) => (
+                  <li key={`${value.currency}:${value.minorUnitExponent}`}>
+                    {exactCurrencyValue(value, locale)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : (
+        <div>
+          <h3>{ct.revenue}</h3>
+          {report.metrics.revenue?.length ? (
+            <ul>
+              {report.metrics.revenue.map((value) => (
+                <li key={value.currency}>
+                  {new Intl.NumberFormat(locale, {
+                    style: "currency",
+                    currency: value.currency,
+                  }).format(value.revenueMicros / 1000000)}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>—</p>
+          )}
+        </div>
+      )}
       {!!report.quality.reasons.length && (
         <details>
           <summary>{t.limitations}</summary>
@@ -419,6 +519,20 @@ export function WebsiteAnalyticsPanel({
   const [binding, setBinding] = useState<AnalyticsBinding | null>(null);
   const [dates, setDates] = useState(() => defaultPeriod(project.timezone));
   const [campaign, setCampaign] = useState("");
+  const [goalId, setGoalId] = useState("");
+  const goals = useResource<{
+    goals: { id: string; name: string; classification?: string }[];
+  }>(
+    module === "ads" &&
+      binding?.provider === "native" &&
+      binding.conversionDefinition &&
+      binding.siteId
+      ? analyticsPath(
+          project.id,
+          `/sites/${encodeURIComponent(binding.siteId)}/goals`,
+        )
+      : null,
+  );
   const [cmsSiteId, setCmsSiteId] = useState("");
   const [path, setPath] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
@@ -449,6 +563,12 @@ export function WebsiteAnalyticsPanel({
               ...dates,
               dimension: module === "cms" ? "page" : "campaign",
               ...(campaign ? { campaign } : {}),
+              ...(module === "ads" &&
+              binding.provider === "native" &&
+              binding.conversionDefinition &&
+              goalId
+                ? { goalId, conversionClass: "macro" }
+                : {}),
               ...(module === "cms" && cmsSiteId ? { cmsSiteId } : {}),
             });
             setPath(
@@ -460,10 +580,34 @@ export function WebsiteAnalyticsPanel({
             value={binding}
             onChange={(value) => {
               setBinding(value);
+              setGoalId("");
               setPath(null);
             }}
           />
           <div className={styles.filters}>
+            {module === "ads" &&
+              binding?.provider === "native" &&
+              binding.conversionDefinition && (
+                <Field>
+                  <FieldLabel htmlFor={`${id}-goal`}>
+                    {conversionText(locale).macro} · {t.cpa}
+                  </FieldLabel>
+                  <select
+                    id={`${id}-goal`}
+                    value={goalId}
+                    onChange={(event) => setGoalId(event.target.value)}
+                  >
+                    <option value="">{conversionText(locale).allGoals}</option>
+                    {goals.data?.goals
+                      .filter((goal) => goal.classification === "macro")
+                      .map((goal) => (
+                        <option key={goal.id} value={goal.id}>
+                          {goal.name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              )}
             {module === "cms" && cmsSites.length > 1 && (
               <Field>
                 <FieldLabel htmlFor={`${id}-cms`}>CMS · {rt.site}</FieldLabel>

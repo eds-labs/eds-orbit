@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { businessOutcomeKinds } from "../../module-contracts/src/analytics-conversions.ts";
+export {
+  businessOutcomeKinds,
+  type BusinessOutcomeKind,
+} from "../../module-contracts/src/analytics-conversions.ts";
+
 const uuid = z.uuid().transform((v) => v.toLowerCase());
 export const goalCategories = [
   "custom",
@@ -36,7 +42,8 @@ export const goalDefinitionSchema = z
     id: uuid,
     revision: z.number().int().min(1).max(2147483647),
     name: z.string().trim().min(1).max(120),
-    kind: z.enum(["url", "event"]),
+    kind: z.enum(["url", "event", "business"]),
+    classification: z.enum(["micro", "macro"]).optional(),
     match: z.string().min(1).max(2048),
     category: z.enum(goalCategories).default("custom"),
     enabled: z.boolean().default(true),
@@ -44,6 +51,17 @@ export const goalDefinitionSchema = z
     currency: currencySchema.optional(),
   })
   .superRefine((v, c) => {
+    if (
+      (v.classification === "macro" || v.kind === "business") &&
+      (v.classification !== "macro" ||
+        v.kind !== "business" ||
+        !v.requireServer ||
+        !businessOutcomeKinds.some((kind) => kind === v.match))
+    )
+      c.addIssue({
+        code: "custom",
+        message: "MACRO_GOAL_REQUIRES_BUSINESS_OUTCOME",
+      });
     if (["purchase", "subscription"].includes(v.category) && !v.requireServer)
       c.addIssue({ code: "custom", message: "PURCHASE_GOALS_REQUIRE_SERVER" });
     if (v.kind === "url") {
@@ -98,13 +116,21 @@ export const conversionConfigSchema = z
         message: "DUPLICATE_CONVERSION_DEFINITION_ID",
       });
     const goals = new Map(v.goals.map((g) => [g.id, g]));
-    for (const f of v.funnels)
-      for (const step of f.steps)
-        if (goals.get(step.goalId)?.revision !== step.goalRevision)
+    for (const funnel of v.funnels) {
+      for (const step of funnel.steps) {
+        const goal = goals.get(step.goalId);
+        if (goal?.revision !== step.goalRevision)
           c.addIssue({
             code: "custom",
             message: "FUNNEL_GOAL_REVISION_MISSING",
           });
+        else if (goal.kind === "business")
+          c.addIssue({
+            code: "custom",
+            message: "FUNNEL_BUSINESS_GOAL_UNSUPPORTED",
+          });
+      }
+    }
   });
 export type GoalDefinition = z.infer<typeof goalDefinitionSchema>;
 export type FunnelDefinition = z.infer<typeof funnelDefinitionSchema>;
@@ -132,6 +158,7 @@ export function goalSemantics(g: GoalDefinition) {
     g.category,
     g.requireServer,
     g.currency ?? null,
+    g.classification ?? null,
   ]);
 }
 export function funnelSemantics(f: FunnelDefinition) {

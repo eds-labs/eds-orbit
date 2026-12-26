@@ -6,7 +6,7 @@ This document describes the native module implemented in the local AP01/AP02 wor
 
 Analytics manages websites and apps within an Orbit project. The module is opt-in and requires the `ORBIT_ANALYTICS` feature flag, an allowed entitlement, organization availability and project activation. Existing project membership and module roles apply. `analytics.read` permits owner/editor/viewer reads; `analytics.manage` permits owner administration. A public tracking ID does not authorize report access.
 
-The native navigation provides Dashboard, Realtime, Visitors, Countries, Devices, Pages, Entry pages, Exit pages, Events, Sources, Search engines, Referrers, Social, Campaigns, Conversions, Reports and Administration. Conversion measurements are explicitly unavailable in AP02; the navigation does not imply a goal or funnel engine. Website/app, tracking and privacy/retention screens share the same underlying site configuration.
+The native navigation provides Dashboard, Realtime, Visitors, Countries, Devices, Pages, Entry pages, Exit pages, Events, Sources, Search engines, Referrers, Social, Campaigns, Conversions, Reports and Administration. The conversion view provides versioned goals and funnel reports. The business-conversion follow-up adds the optional v2 reporting contract described below. Website/app, tracking and privacy/retention screens share the same underlying site configuration.
 
 Administration supports up to 100 sites per project. A site has a name, website/app kind, exact allowed HTTP(S) origins (at most 20), IANA timezone, consent requirement, retention period (1–730 days), and enabled state. New sites default to disabled, consent required, UTC and 90-day retention. Origins have no path, wildcard, query or fragment. A successful configuration write creates durable synchronization intent; it does not claim that collection already uses that revision.
 
@@ -88,7 +88,7 @@ A numeric zero for observed pageviews/events, an unavailable `null`, an empty re
 
 ## Browser visitor and session quality (v2)
 
-Requests to `/report` and `/realtime` accept the optional `metricDefinition=orbit-native-v2` parameter. The default remains `orbit-native-v1`. v2 uses explicitly marked browser observations only. v1 remains available for retained history. v2 comparisons use the same definition for both periods, and legacy observations in a v2 range are flagged. The selection is available in the native dashboard, reports and realtime. Existing conversion reports and provider selection keep their established contracts.
+Requests to `/report` and `/realtime` accept the optional `metricDefinition=orbit-native-v2` parameter. The default remains `orbit-native-v1`. v2 uses explicitly marked browser observations only. v1 remains available for retained history. v2 comparisons use the same definition for both periods, and legacy observations in a v2 range are flagged. The selection is available in the native dashboard, reports and realtime. Traffic and conversion definitions can be selected independently. Provider selection retains its established contract.
 
 A publisher can enable SDK v2 capture independently of optional browser recognition. The recognition option requires a fresh, readable publisher consent, plus the publisher’s existing statistics and Orbit capture consent. Random browser identifiers are kept in one origin-local IndexedDB record per tracking site. Visitor recognition expires 30 days after creation. Session activity resets after 30 minutes of inactivity. Tabs use a shared transaction. With eligible capture and unavailable recognition, events carry no identity. A revoked or unreadable capture grant blocks new collection, and the SDK discards pending observations from the previous consent generation. Identifiers for v2 are scoped to workspace, project, site and exact validated browser origin before durable storage. The payload retains neither the client values directly nor the publisher’s consent token.
 
@@ -104,6 +104,33 @@ v2 reports resolve sessions over all retained v2 observations of the selected se
 Incomplete or conflicting identity makes the affected totals unavailable. `identifiedSessions` and `identifiedVisitors` report the usable identified subset. Event counts remain available. `OBSERVATION_COVERAGE_UNKNOWN` also applies to v2.
 
 The independent database stores the optional marker and sequence in the existing sanitized JSONB payload. This change uses the existing retention, scope and indexes and requires no schema migration or historical rewrite. Deploy a v2-compatible collector and worker before enabling a v2 publisher. [Operations and rollback](../infra/analytics/OPERATIONS.md#v2-browser-capture-rollout).
+
+## Confirmed business conversions
+
+A website or app can create independent, versioned goals. A micro goal measures an interaction. A macro goal matches a typed outcome attested by that site's authenticated backend integration. Existing goal revisions remain legacy. Editing the classification or match creates a new revision and applies forward from its effective time. Provision and synchronize the intended goal revisions before enabling a sender. An otherwise accepted outcome without a matching goal is retained as a raw observation, is excluded from reported outcomes and produces the worker warning `ANALYTICS_BUSINESS_GOAL_UNMAPPED`.
+
+| Goal classification | Evidence |
+| --- | --- |
+| `micro` | Allowlisted page, outbound link or event rule |
+| `macro` | Exact typed business outcome from the authenticated v2 server path |
+| `legacy` | Existing goal semantics with original evidence and revision |
+
+### Server capture
+
+Send `POST /v1/server-events` with the site's credential in `Authorization: Bearer …`. The v2 envelope requires `businessVersion: 2`, `consent: true`, `consentPurpose: "business-conversion-v2"`, the site's `trackingId` and an `events` array. Use the business operation's verified completion timestamp. The authenticated sender enforces permitted use and current consent. Use an allowlisted URL. Orbit persists its origin root. Keep customer, family, invoice and provider identifiers out of payloads. Derive a stable opaque event ID and a stable opaque `conversion.key` from the business outcome at the publisher. A consistent replay returns HTTP 202 and increments `duplicates`. Conflicting immutable evidence returns HTTP 409 `ANALYTICS_BUSINESS_CONFLICT` and rolls back that request's batch.
+
+The event uses `type: "event"` and one of `registration_completed`, `order_completed`, `payment_completed` or `subscription_activated` in `name`. A payment requires a positive integer `amountMinor` and an uppercase supported currency. An order may carry a value using the same paired fields. Registration and subscription activation carry no monetary value. Gross paid amount and order value are reported separately. Values sum within each currency in exact minor units. Existing unversioned delivery and historical facts retain their original semantics.
+
+A publisher can optionally obtain a receipt for a consented, identified AP01 v2 observation and submit `browserContext: {eventId, origin, boundAt}` from its server. The collector and worker verify scope, exact origin, eligibility, time bounds and the retained observation. Assignment inherits the existing AP01 session acquisition. Outcomes without usable evidence stay unattributed. Visitors, sessions and campaigns come from existing AP01 observations. The outcome timestamp governs outcome counts even when attribution points to an earlier session. Details and limits are in the [collector contract](../apps/analytics-collector/README.md).
+
+### Reports and consumers
+
+Use `GET /sites/:siteId/conversions?conversionDefinition=orbit-conversions-v2` or the matching MCP read. Optional `conversionClass`, `conversionSource`, `outcomeKind`, `goalId` and `goalRevision` narrow the result. `conversionSource` accepts `browser_observed`, `server_observed` and `server_confirmed`. The legacy shape and defaults remain available. Comparison uses the same version and selectors on both periods.
+
+- `conversionBreakdown` distinguishes deduplicated outcomes from goal matches. The same outcome can match multiple configured goals. Category breakdowns preserve the exact scope of the immutable goal category and class.
+- The macro session rate divides eligible AP01 sessions with at least one linked confirmed outcome in the selected cohort by all eligible AP01 sessions in that cohort. Empty or unavailable denominators return null. Unattributed and outside-cohort confirmed outcomes remain visible separately. Micro interactions have their own rates and counts.
+- `grossPaidByCurrency` and `orderValueByCurrency` carry the exact amount as a decimal string in minor units together with its exponent. Currency labels accompany totals throughout the UI, API and MCP.
+- A Matomo comparison requires explicit equivalent goal semantics, scope, revision and period. The current parallel provider configuration is retained. Cost per conversion and ROAS require trustworthy matching cost evidence. Unavailable costs and ratios remain null.
 
 ## Reporting credentials and authorization
 

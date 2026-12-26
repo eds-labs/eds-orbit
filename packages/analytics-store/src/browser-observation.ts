@@ -8,12 +8,19 @@ export function validBrowserObservation({
   sessionSequence,
   visitorId,
   sessionId,
+  conversionEligible,
 }: {
   observationVersion?: 2;
   sessionSequence?: number;
   visitorId?: string;
   sessionId?: string;
+  conversionEligible?: true;
 }) {
+  if (
+    conversionEligible &&
+    (observationVersion !== 2 || !sessionId || !visitorId)
+  )
+    return false;
   if (observationVersion !== 2) return sessionSequence === undefined;
   return sessionId && visitorId
     ? sessionSequence !== undefined

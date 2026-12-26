@@ -54,3 +54,17 @@ In manual route mode, call `pageview()` for each committed pathname, including e
 Version 2 sends bounded credentialless `keepalive` requests and tries a flush on `pagehide`. Delivery at unload remains best effort. A transient retry reuses event IDs and respects a bounded `Retry-After` delay. Only recognized per-item validation and size failures split a batch to isolate bad entries. Policy rejections are final. The browser queue remains bounded and memory-only.
 
 To exercise browser storage across real Chromium and WebKit contexts, run `ORBIT_ANALYTICS_ACCEPTANCE=1 pnpm exec vitest run --config packages/analytics-sdk/vitest.config.ts` with both Playwright browsers installed.
+
+## Browser context for confirmed outcomes
+
+A publisher that enables server-confirmed conversion measurement can pass a live
+`conversionConsent: () => string | null` callback. Use a fresh opaque generation for each
+grant and return null on withdrawal. The generation stays in memory. An identified
+v2 observation may carry `conversionEligible: true` under that grant.
+
+`captureConversionContext(name)` captures one approved interaction and waits up to 750 ms
+for collector acknowledgement. The receipt contains its random event ID and browser
+origin. Hand it only to the same publisher's authorized backend with a valid purpose.
+If the receipt is absent, unavailable, or no longer permitted, continue the product
+flow without attribution. A receipt carries no order, payment, account or campaign data
+and does not authorize or confirm a business outcome.

@@ -54,7 +54,8 @@ async function buckets(
  SELECT $1,$2,$3,${expression},'${grain}','all','','orbit-native',1,count(*) FILTER(WHERE payload->>'type'='pageview'),count(*) FILTER(WHERE payload->>'type' IN ('event','outbound')),
  CASE WHEN count(*) FILTER(WHERE payload ? 'sessionId')=count(*) THEN count(DISTINCT payload->>'sessionId') ELSE NULL END,
  CASE WHEN count(*) FILTER(WHERE payload ? 'visitorId')=count(*) THEN count(DISTINCT payload->>'visitorId') ELSE NULL END,max(received_at),false,${grain === "hour" ? "'UTC'" : "$6"}
- FROM analytics.events WHERE occurred_at>=$4 AND occurred_at<$5 AND $6::text IS NOT NULL GROUP BY 4
+ FROM analytics.events WHERE occurred_at>=$4 AND occurred_at<$5 AND $6::text IS NOT NULL
+ AND NOT (payload @> '{"businessVersion":2}'::jsonb) GROUP BY 4
  ON CONFLICT(workspace_id,project_id,site_id,period_start,granularity,dimension,dimension_value,source,definition_version,timezone) DO UPDATE SET pageviews=excluded.pageviews,events=excluded.events,sessions=excluded.sessions,unique_visitors=excluded.unique_visitors,watermark=excluded.watermark,complete=false`,
       [...ids(s), bucketStart, bucketEnd, timezone],
     );
@@ -99,10 +100,8 @@ export async function stageDerived(
   if (event.campaign)
     await saveCampaign(c, s, event.campaign, event.occurredAt);
   // Keep the UTC event instant, not a local date that a later timezone edit could invalidate.
-  const tasks: [string, string][] = [
-    ["day", event.occurredAt],
-    ["conversion", event.id],
-  ];
+  const tasks: [string, string][] = [["conversion", event.id]];
+  if (event.businessVersion !== 2) tasks.push(["day", event.occurredAt]);
   if (event.sessionId) tasks.push(["session", event.sessionId]);
   if (event.visitorId) tasks.push(["visitor", event.visitorId]);
   for (const [kind, key] of tasks)
@@ -124,11 +123,16 @@ export async function refreshDerived(
       [Math.min(1000, Math.max(1, limit)), site.timezone],
     )
   ).rows;
-  if (!tasks.length) return { tasks: 0 };
+  if (!tasks.length) return { tasks: 0, unmappedBusinessConversions: 0 };
   const unique = new Map(tasks.map((t) => [t.kind + ":" + t.item_key, t]));
+  const deferredConversions = new Set<string>();
+  let unmappedBusinessConversions = 0;
   for (const t of unique.values()) {
-    if (t.kind === "conversion") await materializeConversion(c, t.item_key);
-    else if (t.kind === "session") await session(c, s, t.item_key);
+    if (t.kind === "conversion") {
+      const conversion = await materializeConversion(c, t.item_key);
+      if (!conversion.complete) deferredConversions.add(t.item_key);
+      if (conversion.unmapped) unmappedBusinessConversions++;
+    } else if (t.kind === "session") await session(c, s, t.item_key);
     else if (t.kind === "visitor") await visitor(c, s, t.item_key);
     else {
       const day = (
@@ -140,12 +144,29 @@ export async function refreshDerived(
       await buckets(c, s, day.start, day.end, site.timezone);
     }
   }
+  if (deferredConversions.size)
+    await c.query(
+      "UPDATE analytics.derived_dirty SET available_at=now()+interval '10 seconds' WHERE kind='conversion' AND event_id=ANY($1::uuid[])",
+      [[...deferredConversions]],
+    );
   for (const kind of ["day", "session", "visitor", "conversion"])
     await c.query(
       "DELETE FROM analytics.derived_dirty WHERE kind=$1 AND event_id=ANY($2::uuid[])",
-      [kind, tasks.filter((t) => t.kind === kind).map((t) => t.event_id)],
+      [
+        kind,
+        tasks
+          .filter(
+            (t) =>
+              t.kind === kind &&
+              (kind !== "conversion" || !deferredConversions.has(t.item_key)),
+          )
+          .map((t) => t.event_id),
+      ],
     );
-  return { tasks: tasks.length };
+  return {
+    tasks: tasks.length - deferredConversions.size,
+    unmappedBusinessConversions,
+  };
 }
 export async function retryDerived(c: PoolClient) {
   await c.query(

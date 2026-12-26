@@ -12,6 +12,7 @@ import { ANALYTICS_READ_SCOPE } from "../../platform/mcp/scopes.ts";
 import { ANALYTICS_READ } from "./permissions.ts";
 import { readSites } from "./service.ts";
 import { readAnalyticsReport } from "./reports.ts";
+import { conversionFilters } from "../../../../../packages/analytics-store/src/conversion-report-v2.ts";
 import { analyticsRealtimeQuery } from "./report-contract.ts";
 import {
   readAnalyticsConversions,
@@ -144,10 +145,11 @@ export const analyticsTools = [
   tool(
     "analytics_conversions",
     { en: "Read conversions", de: "Conversions lesen" },
-    "Read versioned goal conversions, reliable session rates and separate currency totals. Revenue is never summed across currencies. Missing values and currency mismatches remain explicit.",
+    "Read goal conversions, session rates and separate currency totals. Select orbit-conversions-v2 to filter by classification, evidence source and confirmed outcome. V2 gross payment and order values are exact decimal strings in minor units.",
     reportInput.extend({
       goalId: z.uuid().optional(),
       goalRevision: z.int().positive().optional(),
+      ...conversionFilters,
     }),
     (ctx, { siteId, ...input }) =>
       readAnalyticsConversions(ctx.scope, siteId, input),

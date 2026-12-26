@@ -15,6 +15,9 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import { analyticsPath, sitePath, type AnalyticsSites } from "./api";
 import {
   configurationPayload,
+  businessOutcomeKinds,
+  businessOutcomeCategory,
+  type BusinessOutcomeKind,
   goalCategories,
   type ConversionConfiguration,
   type GoalDefinition,
@@ -237,6 +240,7 @@ function ConfigurationEditor({
                       kind: "event",
                       match: "",
                       category: "custom",
+                      classification: "micro",
                       enabled: false,
                       requireServer: false,
                     },
@@ -271,12 +275,59 @@ function ConfigurationEditor({
                       />
                     </Field>
                     <Field>
+                      <FieldLabel htmlFor={`goal-classification-${goal.id}`}>
+                        {t.classification}
+                      </FieldLabel>
+                      <select
+                        id={`goal-classification-${goal.id}`}
+                        value={goal.classification ?? "legacy"}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value === "macro") {
+                            const match = businessOutcomeKinds[0];
+                            updateGoal(goal.id, {
+                              classification: "macro",
+                              kind: "business",
+                              match,
+                              category: businessOutcomeCategory[match],
+                              requireServer: true,
+                            });
+                          } else {
+                            updateGoal(goal.id, {
+                              classification:
+                                value === "micro" ? "micro" : undefined,
+                              ...(goal.kind === "business" && {
+                                kind: "event",
+                                match: "",
+                                category: "custom",
+                                requireServer: false,
+                              }),
+                            });
+                          }
+                        }}
+                      >
+                        <option value="legacy">{t.legacy}</option>
+                        <option value="micro">{t.micro}</option>
+                        <option
+                          value="macro"
+                          disabled={funnels.some((funnel) =>
+                            funnel.steps.some(
+                              (step) => step.goalId === goal.id,
+                            ),
+                          )}
+                        >
+                          {t.macro}
+                        </option>
+                      </select>
+                    </Field>
+                    <Field>
                       <FieldLabel htmlFor={`goal-kind-${goal.id}`}>
                         {t.kind}
                       </FieldLabel>
                       <select
                         id={`goal-kind-${goal.id}`}
                         value={goal.kind}
+                        disabled={goal.classification === "macro"}
                         onChange={(event) =>
                           updateGoal(goal.id, {
                             kind: event.target.value as GoalDefinition["kind"],
@@ -285,22 +336,46 @@ function ConfigurationEditor({
                       >
                         <option value="url">{t.url}</option>
                         <option value="event">{t.event}</option>
+                        {goal.kind === "business" && (
+                          <option value="business">{t.business}</option>
+                        )}
                       </select>
                     </Field>
                     <Field>
                       <FieldLabel htmlFor={`goal-match-${goal.id}`}>
                         {t.match}
                       </FieldLabel>
-                      <Input
-                        id={`goal-match-${goal.id}`}
-                        type={goal.kind === "url" ? "url" : "text"}
-                        required
-                        maxLength={goal.kind === "url" ? 2048 : 100}
-                        value={goal.match}
-                        onChange={(event) =>
-                          updateGoal(goal.id, { match: event.target.value })
-                        }
-                      />
+                      {goal.kind === "business" ? (
+                        <select
+                          id={`goal-match-${goal.id}`}
+                          value={goal.match}
+                          onChange={(event) => {
+                            const match = event.target
+                              .value as BusinessOutcomeKind;
+                            updateGoal(goal.id, {
+                              match,
+                              category: businessOutcomeCategory[match],
+                            });
+                          }}
+                        >
+                          {businessOutcomeKinds.map((kind) => (
+                            <option key={kind} value={kind}>
+                              {t[kind]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Input
+                          id={`goal-match-${goal.id}`}
+                          type={goal.kind === "url" ? "url" : "text"}
+                          required
+                          maxLength={goal.kind === "url" ? 2048 : 100}
+                          value={goal.match}
+                          onChange={(event) =>
+                            updateGoal(goal.id, { match: event.target.value })
+                          }
+                        />
+                      )}
                     </Field>
                     <Field>
                       <FieldLabel htmlFor={`goal-category-${goal.id}`}>
@@ -309,6 +384,7 @@ function ConfigurationEditor({
                       <select
                         id={`goal-category-${goal.id}`}
                         value={goal.category}
+                        disabled={goal.kind === "business"}
                         onChange={(event) => {
                           const category = event.target
                             .value as GoalDefinition["category"];
@@ -360,9 +436,10 @@ function ConfigurationEditor({
                       <input
                         type="checkbox"
                         checked={goal.requireServer}
-                        disabled={["purchase", "subscription"].includes(
-                          goal.category,
-                        )}
+                        disabled={
+                          goal.kind === "business" ||
+                          ["purchase", "subscription"].includes(goal.category)
+                        }
                         onChange={(event) =>
                           updateGoal(goal.id, {
                             requireServer: event.target.checked,
@@ -492,11 +569,13 @@ function ConfigurationEditor({
                             }
                           >
                             <option value="">{t.choose}</option>
-                            {goals.map((goal) => (
-                              <option key={goal.id} value={goal.id}>
-                                {goal.name} · v{goal.revision}
-                              </option>
-                            ))}
+                            {goals
+                              .filter((goal) => goal.kind !== "business")
+                              .map((goal) => (
+                                <option key={goal.id} value={goal.id}>
+                                  {goal.name} · v{goal.revision}
+                                </option>
+                              ))}
                           </select>
                         </Field>
                         <Button
