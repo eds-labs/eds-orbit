@@ -147,6 +147,7 @@ describe("module contributions", () => {
         "reconciliation",
         "reindex",
         "sales_delivery_followup",
+        "sales_order_review",
         "slack_notification",
         "seo_intelligence",
         "seo_keyword_research",
@@ -168,6 +169,7 @@ describe("module contributions", () => {
     const jobs = registeredJobs();
     expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
+    expect(registeredJobOwner("sales_order_review")).toBe("sales");
     expect(jobs.get("sales_delivery_followup")).toMatchObject({
       finalizeOnlyCurrentClaim: true,
       onBlockedByPause: expect.any(Function),

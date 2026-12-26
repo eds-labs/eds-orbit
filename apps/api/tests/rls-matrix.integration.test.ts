@@ -30,6 +30,14 @@ const SALES_PROCESS_TABLES = ["SalesProcessProfileRevision", "SalesOrderProcessA
 const SALES_FOLLOWUP_TABLE = "SalesDeliveryFollowup";
 const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
+const SHIPPING_AND_REVIEW_TABLES = [
+  "LogisticsShipmentBatch",
+  "SalesOrderReview",
+  "SalesOrderReviewDecision",
+  "SalesOrderReviewHold",
+  "SalesOrderReviewRule",
+];
+
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
   "FinancePaymentCondition", "FinancePartyNumber", "FinancePartyNumberCounter",
@@ -3044,6 +3052,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...SHIPPING_AND_REVIEW_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
@@ -3059,6 +3068,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...SHIPPING_AND_REVIEW_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
@@ -3121,8 +3131,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     expect(auth?.access).toBe(false);
   });
 
-  it("uses explicit column grants or append-only access for AP02 records", () => {
-    for (const name of AP02_TABLES) {
+  it("uses explicit column grants or append-only access for protected ERP records", () => {
+    for (const name of [...AP02_TABLES, ...SHIPPING_AND_REVIEW_TABLES]) {
       const t = tables.find((row) => row.relname === name)!;
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });
