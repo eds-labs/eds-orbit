@@ -58,6 +58,15 @@ it("signals healthy, backlog/quarantine and unreachable monitoring without leaki
     const derived = await run();
     expect(derived.code).toBe(2);
     expect(derived.output).toContain("AGGREGATION_LAG");
+    queue = {
+      pending: 0,
+      quarantined: 0,
+      expiredSites: 0,
+      worker: { state: "unavailable" },
+    };
+    const stoppedWorker = await run();
+    expect(stoppedWorker.code).toBe(2);
+    expect(stoppedWorker.output).toContain("WORKER_HEARTBEAT_STALE");
     queue = {};
     expect((await run()).code).toBe(1);
     queue = null;

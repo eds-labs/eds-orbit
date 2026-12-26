@@ -107,7 +107,7 @@ export function siteToday(timezone: string, now = new Date()) {
   return `${p("year")}-${p("month")}-${p("day")}`;
 }
 export function reportPeriod(
-  query: AnalyticsReportQuery,
+  query: Pick<AnalyticsReportQuery, "startDate" | "endDate">,
   timezone: string,
   now = new Date(),
 ) {

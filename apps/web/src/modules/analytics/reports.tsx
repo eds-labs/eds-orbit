@@ -19,7 +19,7 @@ import {
   StandardDashboardGrid,
 } from "@/platform/dashboard/runtime";
 import { useResource } from "@/lib/api";
-import { analyticsPath, type AnalyticsSites } from "./api";
+import { analyticsPath, analyticsSiteLabel, measurementSite, type AnalyticsSites } from "./api";
 import {
   defaultPeriod,
   dimensions,
@@ -89,7 +89,7 @@ function ReportWorkspace({ view }: { view: ReportView }) {
   const router = useRouter();
   const t = reportText(locale);
   const sites = useResource<AnalyticsSites>(
-    analyticsPath(project.id, "/sites"),
+    analyticsPath(project.id, "/sites?trafficClass=all"),
   );
   const initialDates = defaultPeriod(project.timezone);
   const [selection, setSelection] = useState<ReportSelection>(() => ({
@@ -122,7 +122,7 @@ function ReportWorkspace({ view }: { view: ReportView }) {
   // Only an absent selection may default. A denied/unknown explicit site must never silently become another site's data.
   const chosen =
     sites.data?.sites.find((site) => site.id === selection.siteId) ??
-    (!selection.siteId ? sites.data?.sites[0] : undefined);
+    (!selection.siteId ? measurementSite(sites.data?.sites) : undefined);
   const chosenId = chosen?.id;
   const datesInitialized = useRef(false);
   useEffect(() => {
@@ -230,9 +230,10 @@ function ReportWorkspace({ view }: { view: ReportView }) {
                 !sites.data.sites.some((site) => site.id === draft.siteId) && (
                   <option value={draft.siteId}>{t.unavailableSite}</option>
                 )}
+              {!draft.siteId && !chosen && <option value="">{t.unavailableSite}</option>}
               {sites.data.sites.map((site) => (
                 <option key={site.id} value={site.id}>
-                  {site.name}
+                  {analyticsSiteLabel(site, locale)}
                 </option>
               ))}
             </select>

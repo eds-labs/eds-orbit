@@ -18,6 +18,7 @@ import {
 } from "../../platform/analytics/providers.ts";
 import { requireAnalyticsAccess } from "./gate.ts";
 import { ANALYTICS_MANAGE, ANALYTICS_READ } from "./permissions.ts";
+import { siteInput } from "./contract.ts";
 import { SITE_KIND } from "./service.ts";
 import { comparisonQuery } from "./comparison-contract.ts";
 import { readAnalyticsComparison } from "./comparison.ts";
@@ -108,6 +109,8 @@ export async function changeProviderSelection(
   live = await current(scope, true);
   await scoped(scope.workspaceId, scope.projectId, async (tx) => {
     const row = await entity(tx, live, SITE_KIND, siteId);
+    if (siteInput.parse(data(row).config).trafficClass === "test")
+      throw new DomainError("ANALYTICS_TEST_SITE_REPORT_ONLY", 409);
     if (row.version !== parsed.version)
       throw new DomainError("VERSION_CONFLICT", 409);
     if (

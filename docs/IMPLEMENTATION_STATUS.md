@@ -556,6 +556,8 @@ The local AP01 follow-up implements opt-in browser continuity, durable v2 observ
 
 The local AP02 business-conversion follow-up adds versioned micro and macro goals, typed authenticated outcomes, exact currency totals and report versions shared by REST and MCP. The default-off FamilyPlan pilot uses purpose-specific consent, the first committed family, and a Stripe checkout and verified-invoice integration patch. The FamilyPlan Stripe baseline and production acceptance require a separate release review. [Conversion contract](ANALYTICS.md#confirmed-business-conversions), [operations](../infra/analytics/OPERATIONS.md#confirmed-business-conversion-rollout).
 
+The local AP03 data-quality and comparison follow-up adds durable, site-scoped operational evidence, test sites and stored Matomo reads. Provider comparison v2 reports separate scope and coverage per metric without participating in provider selection. [Contract and release notes](plans/orbit-analytics/AP03_DATA_QUALITY_COMPARISON.md).
+
 ## Native Analytics production activation (2026-12-16)
 
 AP01–AP04 are deployed on the current Hostinger infrastructure. The FamilyPlan project module and consent-required native site are active alongside Matomo. Real Chromium/WebKit checks and scoped native reports confirm capture, goals and withdrawal; queues/quarantine are empty. No primary-provider switch; seven complete comparison days remain pending. [Production release](plans/orbit-analytics/PRODUCTION_RELEASE.md), [independent infrastructure](plans/orbit-analytics/PRODUCTION_INFRA.md). Earlier local entries below are historical.

@@ -100,8 +100,8 @@
   .filters > div {
     flex-basis: 100%;
   }
-  .filters > div:first-child {
-    /* Keep a long native select option from expanding the page in WebKit. */
+  .filters > div:has(select) {
+    /* Keep long native select options within their fields in WebKit. */
     overflow: clip;
     overflow-clip-margin: 4px;
   }
@@ -147,4 +147,41 @@
     gap: 8px;
     min-height: 44px;
   }
+}
+
+.providerEvidence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+}
+.providerEvidence > div {
+  padding: 16px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.providerEvidence h3 {
+  margin: 0;
+}
+.trendCell {
+  min-width: 110px;
+}
+.trendTrack {
+  display: block;
+  margin-top: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--border);
+}
+.trendNative,
+.trendMatomo {
+  display: block;
+  height: 6px;
+}
+.trendNative {
+  background: var(--primary);
+}
+.trendMatomo {
+  background: var(--muted-foreground);
 }

@@ -7,6 +7,13 @@ if (!databaseUrl || !/^postgres(?:ql)?:\/\//.test(databaseUrl))
 const store = createAnalyticsStore(databaseUrl);
 let stopped = false;
 let retainedAt = 0;
+let heartbeatAt = -Infinity;
+async function recordProgress() {
+  const now = performance.now();
+  if (now - heartbeatAt < 20_000) return;
+  await store.recordWorkerHeartbeat();
+  heartbeatAt = now;
+}
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, () => {
     stopped = true;
@@ -14,7 +21,11 @@ for (const signal of ["SIGTERM", "SIGINT"] as const)
 try {
   while (!stopped) {
     try {
-      const { unmappedBusinessConversions } = await store.processPending(100);
+      const { unmappedBusinessConversions } = await store.processPending(
+        100,
+        recordProgress,
+      );
+      await recordProgress();
       if (unmappedBusinessConversions)
         process.stderr.write(
           JSON.stringify({

@@ -68,6 +68,7 @@ function AnalyticsWidget({
     <AuthorizedWidget
       definition={definition}
       requestedSiteId={widget.instance.config.siteId ?? scope?.site.id}
+      includeTest={scope?.site.trafficClass === "test"}
       projectId={project.id}
       locale={locale}
       href={hrefOf(definition.routeKey)}
@@ -77,18 +78,20 @@ function AnalyticsWidget({
 function AuthorizedWidget({
   definition,
   requestedSiteId,
+  includeTest,
   projectId,
   locale,
   href,
 }: {
   definition: DashboardWidgetDefinition;
   requestedSiteId?: string;
+  includeTest: boolean;
   projectId: string;
   locale: "en" | "de";
   href: string;
 }) {
   const sites = useDashboardWidgetResource<AnalyticsSites>(
-    analyticsPath(projectId, "/sites"),
+    analyticsPath(projectId, includeTest ? "/sites?trafficClass=all" : "/sites"),
   );
   const site = requestedSiteId
     ? sites.data?.sites.find((site) => site.id === requestedSiteId)

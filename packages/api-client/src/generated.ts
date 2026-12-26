@@ -4365,6 +4365,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/data-quality */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_data_quality"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/analytics/sites/{siteId}/report": {
         parameters: {
             query?: never;
@@ -4391,6 +4408,57 @@ export interface paths {
         };
         /** /api/projects/:projectId/analytics/sites/:siteId/realtime */
         get: operations["GET__api_projects__projectId_analytics_sites__siteId_realtime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/matomo-reports/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/matomo-reports/datasets */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_matomo_reports_datasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/matomo-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/matomo-reports */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_matomo_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/provider-comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/provider-comparison */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_provider_comparison"];
         put?: never;
         post?: never;
         delete?: never;
@@ -71516,6 +71584,322 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_analytics_sites__siteId_data_quality: {
+        parameters: {
+            query?: {
+                startDate?: string;
+                endDate?: string;
+                metricDefinition?: "orbit-native-v1" | "orbit-native-v2";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        qualityDefinition: string;
+                        site: {
+                            id: string;
+                            name: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            start: string;
+                            end: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        dataThrough: string | null;
+                        quality: {
+                            status: string;
+                            reasons: string[];
+                            missingDays: string[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        days: ({
+                            date: string;
+                            status: string;
+                            reasons: string[];
+                            observedEvents: number | null;
+                            acceptedEvents: number | null;
+                            processedEvents: number | null;
+                            rejectedRequests: number | null;
+                            duplicateEvents: number | null;
+                            quarantinedEvents: number | null;
+                            retryAttempts: number | null;
+                            unmappedBusinessConversions: number | null;
+                            pendingEvents: number;
+                            periodQuarantinedEvents: number;
+                            derivedPending: number;
+                            missingSessionIdentity: number;
+                            missingVisitorIdentity: number;
+                            collectorMinutesChecked: number;
+                            workerMinutesChecked: number;
+                            expectedMinutes: number;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        queue: {
+                            pending: number;
+                            quarantined: number;
+                            derivedPending: number;
+                            oldestPendingAgeSeconds: number | null;
+                            derivedOldestAgeSeconds: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        collector: {
+                            state: string;
+                            checkedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        worker: {
+                            state: string;
+                            checkedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        watermarks: {
+                            occurredAt: string | null;
+                            receivedAt: string | null;
+                            processedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        diagnostics: {
+                            missingSessionIdentity: number;
+                            missingVisitorIdentity: number;
+                            unattributedBusinessConversions: number;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        trafficClass: string;
+                        configuration: {
+                            stale: boolean;
+                            disabled: boolean;
+                            validUntil: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        testKind?: string;
+                        measurementSiteId?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        qualityDefinition: string;
+                        site: {
+                            id: string;
+                            name: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            start: string;
+                            end: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        dataThrough: string | null;
+                        quality: {
+                            status: string;
+                            reasons: string[];
+                            missingDays: string[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        days: ({
+                            date: string;
+                            status: string;
+                            reasons: string[];
+                            observedEvents: number | null;
+                            acceptedEvents: number | null;
+                            processedEvents: number | null;
+                            rejectedRequests: number | null;
+                            duplicateEvents: number | null;
+                            quarantinedEvents: number | null;
+                            retryAttempts: number | null;
+                            unmappedBusinessConversions: number | null;
+                            pendingEvents: number;
+                            periodQuarantinedEvents: number;
+                            derivedPending: number;
+                            missingSessionIdentity: number;
+                            missingVisitorIdentity: number;
+                            collectorMinutesChecked: number;
+                            workerMinutesChecked: number;
+                            expectedMinutes: number;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        queue: {
+                            pending: number;
+                            quarantined: number;
+                            derivedPending: number;
+                            oldestPendingAgeSeconds: number | null;
+                            derivedOldestAgeSeconds: number | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        collector: {
+                            state: string;
+                            checkedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        worker: {
+                            state: string;
+                            checkedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        watermarks: {
+                            occurredAt: string | null;
+                            receivedAt: string | null;
+                            processedAt: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        diagnostics: {
+                            missingSessionIdentity: number;
+                            missingVisitorIdentity: number;
+                            unattributedBusinessConversions: number;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        trafficClass: string;
+                        configuration: {
+                            stale: boolean;
+                            disabled: boolean;
+                            validUntil: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        testKind?: string;
+                        measurementSiteId?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_analytics_sites__siteId_report: {
         parameters: {
             query?: {
@@ -71731,6 +72115,792 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         };
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_analytics_sites__siteId_matomo_reports_datasets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        datasets: ({
+                            /** @enum {string} */
+                            kind: "transfer" | "marketing";
+                            id: string;
+                            label: string;
+                            timezone: string;
+                            externalSiteId: string;
+                            metricDefinition: string;
+                            connectionId?: string;
+                            startDate?: string;
+                            endDate?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        datasets: ({
+                            /** @enum {string} */
+                            kind: "transfer" | "marketing";
+                            id: string;
+                            label: string;
+                            timezone: string;
+                            externalSiteId: string;
+                            metricDefinition: string;
+                            connectionId?: string;
+                            startDate?: string;
+                            endDate?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_analytics_sites__siteId_matomo_reports: {
+        parameters: {
+            query?: {
+                datasetKind?: "transfer" | "marketing";
+                importId?: string;
+                connectionId?: string;
+                externalSiteId?: string;
+                timezone?: string;
+                startDate?: string;
+                endDate?: string;
+                segment?: "all" | "organic_search";
+                reportMethod?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        dataset: {
+                            /** @enum {string} */
+                            kind: "transfer" | "marketing";
+                            id: string;
+                            label: string;
+                            timezone: string;
+                            externalSiteId: string;
+                            metricDefinition: string;
+                            connectionId?: string;
+                            startDate?: string;
+                            endDate?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        quality: {
+                            status: string;
+                            reasons: string[];
+                            missingDays: string[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        segment: string;
+                        rows: ({
+                            id: string;
+                            date: string;
+                            reportMethod: string;
+                            label: string;
+                            metrics: {
+                                [key: string]: number | null;
+                            };
+                            complete: boolean;
+                            limitations: string[];
+                            sourceUpdatedAt: string | null;
+                            sourceReceivedAt: string;
+                            correctionVersion: number;
+                            deleted: boolean;
+                            externalGoalId?: string;
+                            currency?: string;
+                            nativeGoal?: {
+                                id: string;
+                                revision: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        totalRows: number;
+                        limit: number;
+                        offset: number;
+                        dataThrough: string | null;
+                        lastCheckedAt: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        dataset: {
+                            /** @enum {string} */
+                            kind: "transfer" | "marketing";
+                            id: string;
+                            label: string;
+                            timezone: string;
+                            externalSiteId: string;
+                            metricDefinition: string;
+                            connectionId?: string;
+                            startDate?: string;
+                            endDate?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        quality: {
+                            status: string;
+                            reasons: string[];
+                            missingDays: string[];
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        segment: string;
+                        rows: ({
+                            id: string;
+                            date: string;
+                            reportMethod: string;
+                            label: string;
+                            metrics: {
+                                [key: string]: number | null;
+                            };
+                            complete: boolean;
+                            limitations: string[];
+                            sourceUpdatedAt: string | null;
+                            sourceReceivedAt: string;
+                            correctionVersion: number;
+                            deleted: boolean;
+                            externalGoalId?: string;
+                            currency?: string;
+                            nativeGoal?: {
+                                id: string;
+                                revision: number;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        totalRows: number;
+                        limit: number;
+                        offset: number;
+                        dataThrough: string | null;
+                        lastCheckedAt: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_analytics_sites__siteId_provider_comparison: {
+        parameters: {
+            query?: {
+                datasetKind?: "transfer" | "marketing";
+                importId?: string;
+                connectionId?: string;
+                externalSiteId?: string;
+                timezone?: string;
+                startDate?: string;
+                endDate?: string;
+                segment?: "all" | "organic_search";
+                metricDefinition?: "orbit-native-v1" | "orbit-native-v2";
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        site: {
+                            id: string;
+                            name: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        segment: string;
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            nativeTimezone: string;
+                            matomoTimezone: string;
+                            nativeStart: string;
+                            nativeEnd: string;
+                            matomoStart: string;
+                            matomoEnd: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        native: {
+                            metricDefinition: string;
+                            dataThrough: string | null;
+                            quality: {
+                                status: string;
+                                reasons: string[];
+                                missingDays: string[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        matomo: {
+                            dataset: {
+                                /** @enum {string} */
+                                kind: "transfer" | "marketing";
+                                id: string;
+                                label: string;
+                                timezone: string;
+                                externalSiteId: string;
+                                metricDefinition: string;
+                                connectionId?: string;
+                                startDate?: string;
+                                endDate?: string;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            dataThrough: string | null;
+                            lastCheckedAt: string | null;
+                            quality: {
+                                status: string;
+                                reasons: string[];
+                                missingDays: string[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        rows: ({
+                            key: string;
+                            label: string;
+                            dimension: string;
+                            unit?: string;
+                            native: number | null;
+                            matomo: number | null;
+                            status: string;
+                            reasons: string[];
+                            delta: ({
+                                absolute: number;
+                                relative: number | null;
+                                percentagePoints?: number;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        timeSeries: ({
+                            date: string;
+                            pageviews: {
+                                key: string;
+                                label: string;
+                                dimension: string;
+                                unit?: string;
+                                native: number | null;
+                                matomo: number | null;
+                                status: string;
+                                reasons: string[];
+                                delta: ({
+                                    absolute: number;
+                                    relative: number | null;
+                                    percentagePoints?: number;
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            sessions: {
+                                key: string;
+                                label: string;
+                                dimension: string;
+                                unit?: string;
+                                native: number | null;
+                                matomo: number | null;
+                                status: string;
+                                reasons: string[];
+                                delta: ({
+                                    absolute: number;
+                                    relative: number | null;
+                                    percentagePoints?: number;
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        metricDefinition: string;
+                        site: {
+                            id: string;
+                            name: string;
+                            timezone: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        segment: string;
+                        period: {
+                            startDate: string;
+                            endDate: string;
+                            nativeTimezone: string;
+                            matomoTimezone: string;
+                            nativeStart: string;
+                            nativeEnd: string;
+                            matomoStart: string;
+                            matomoEnd: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        native: {
+                            metricDefinition: string;
+                            dataThrough: string | null;
+                            quality: {
+                                status: string;
+                                reasons: string[];
+                                missingDays: string[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        matomo: {
+                            dataset: {
+                                /** @enum {string} */
+                                kind: "transfer" | "marketing";
+                                id: string;
+                                label: string;
+                                timezone: string;
+                                externalSiteId: string;
+                                metricDefinition: string;
+                                connectionId?: string;
+                                startDate?: string;
+                                endDate?: string;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            dataThrough: string | null;
+                            lastCheckedAt: string | null;
+                            quality: {
+                                status: string;
+                                reasons: string[];
+                                missingDays: string[];
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        rows: ({
+                            key: string;
+                            label: string;
+                            dimension: string;
+                            unit?: string;
+                            native: number | null;
+                            matomo: number | null;
+                            status: string;
+                            reasons: string[];
+                            delta: ({
+                                absolute: number;
+                                relative: number | null;
+                                percentagePoints?: number;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        timeSeries: ({
+                            date: string;
+                            pageviews: {
+                                key: string;
+                                label: string;
+                                dimension: string;
+                                unit?: string;
+                                native: number | null;
+                                matomo: number | null;
+                                status: string;
+                                reasons: string[];
+                                delta: ({
+                                    absolute: number;
+                                    relative: number | null;
+                                    percentagePoints?: number;
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                            sessions: {
+                                key: string;
+                                label: string;
+                                dimension: string;
+                                unit?: string;
+                                native: number | null;
+                                matomo: number | null;
+                                status: string;
+                                reasons: string[];
+                                delta: ({
+                                    absolute: number;
+                                    relative: number | null;
+                                    percentagePoints?: number;
+                                } & {
+                                    [key: string]: unknown;
+                                }) | null;
+                            } & {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        })[];
                     } & {
                         [key: string]: unknown;
                     };
@@ -72895,7 +74065,9 @@ export interface operations {
     };
     GET__api_projects__projectId_analytics_sites: {
         parameters: {
-            query?: never;
+            query?: {
+                trafficClass?: "measurement" | "test" | "all";
+            };
             header?: never;
             path: {
                 projectId: string;

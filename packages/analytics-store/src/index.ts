@@ -16,6 +16,11 @@ import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { analyticsImports } from "./import-history.ts";
 import { analyticsReporting } from "./reporting.ts";
 import {
+  analyticsDataQuality,
+  readQualityServiceStatus,
+  recordQualityCount,
+} from "./data-quality.ts";
+import {
   AnalyticsEventTimeError,
   observationVersion,
   sessionSequence,
@@ -343,6 +348,7 @@ export function createAnalyticsStore(connectionString: string) {
       for (const [table, column] of [
         ["events", "received_at"],
         ["inbox", "received_at"],
+        ["quality_counts", "bucket"],
         ["derived_dirty", "dirty_at"],
         ["sessions", "last_seen_at"],
         ["visitors", "last_seen_at"],
@@ -404,7 +410,7 @@ export function createAnalyticsStore(connectionString: string) {
             [event.id, token],
           );
           if (!owned.rowCount) return false;
-          await c.query(
+          const inserted = await c.query(
             `INSERT INTO analytics.events(workspace_id,project_id,site_id,event_id,occurred_at,received_at,payload)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
             [
@@ -416,6 +422,8 @@ export function createAnalyticsStore(connectionString: string) {
             ],
           );
           await stageDerived(c, scope, event);
+          if (inserted.rowCount)
+            await recordQualityCount(c, scope, "processed");
           await c.query(
             "DELETE FROM analytics.inbox WHERE event_id=$1 AND lease_token=$2",
             [event.id, token],
@@ -425,30 +433,48 @@ export function createAnalyticsStore(connectionString: string) {
         if (committed) processed++;
       } catch (error) {
         failed++;
-        await scoped(scope, (c) =>
-          c.query(
-            `UPDATE analytics.inbox SET lease_until=NULL,lease_token=NULL,
-          available_at=now()+make_interval(secs=>least(3600,power(2,least(attempts,11))::integer)),
-          state=CASE WHEN $3 OR attempts>=10 THEN 'quarantined' ELSE 'pending' END
-          WHERE event_id=$1 AND lease_token=$2`,
-            [
-              row.event_id,
-              token,
-              error instanceof z.ZodError ||
-                error instanceof InvalidEventIdentity,
-            ],
-          ),
-        );
+        await scoped(scope, async (c) => {
+          const transition = (
+            await c.query<{ state: "pending" | "quarantined" }>(
+              `UPDATE analytics.inbox SET lease_until=NULL,lease_token=NULL,
+            available_at=now()+make_interval(secs=>least(3600,power(2,least(attempts,11))::integer)),
+            state=CASE WHEN $3 OR attempts>=10 THEN 'quarantined' ELSE 'pending' END
+            WHERE event_id=$1 AND lease_token=$2 RETURNING state`,
+              [
+                row.event_id,
+                token,
+                error instanceof z.ZodError ||
+                  error instanceof InvalidEventIdentity,
+              ],
+            )
+          ).rows[0];
+          if (transition)
+            await recordQualityCount(
+              c,
+              scope,
+              transition.state === "quarantined" ? "quarantined" : "retry",
+            );
+        });
       }
     }
     // Derived failures are retryable independently and never roll back/quarantine accepted raw events.
     let unmappedBusinessConversions = 0;
     try {
-      ({ unmappedBusinessConversions } = await scoped(scope, (c) =>
-        refreshDerived(c, scope),
-      ));
+      ({ unmappedBusinessConversions } = await scoped(scope, async (c) => {
+        const result = await refreshDerived(c, scope);
+        await recordQualityCount(
+          c,
+          scope,
+          "unmapped_business",
+          result.unmappedBusinessConversions,
+        );
+        return result;
+      }));
     } catch {
-      await scoped(scope, (c) => retryDerived(c));
+      await scoped(scope, async (c) => {
+        const attempts = await retryDerived(c);
+        await recordQualityCount(c, scope, "retry", attempts);
+      });
     }
     return {
       processed,
@@ -459,6 +485,7 @@ export function createAnalyticsStore(connectionString: string) {
   return {
     scoped,
     ...analyticsReporting(reportScoped),
+    ...analyticsDataQuality(reportScoped),
     ...analyticsImports(scoped, reportScoped),
     async rebuildAggregates(
       scope: AnalyticsScope,
@@ -558,18 +585,44 @@ export function createAnalyticsStore(connectionString: string) {
             }
           }
           await c.query(
-            `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload) VALUES($1,$2,$3,$4,$5)`,
-            [...scopeValues(scope), event.id, event],
+            `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload,quality_occurred_at) VALUES($1,$2,$3,$4,$5,$6)`,
+            [...scopeValues(scope), event.id, event, event.occurredAt],
           );
           if (legacyConversion)
             await c.query("RELEASE SAVEPOINT conversion_event");
           accepted++;
         }
-        return { accepted, duplicates: events.length - accepted };
+        const duplicates = events.length - accepted;
+        await recordQualityCount(c, scope, "accepted", accepted);
+        await recordQualityCount(c, scope, "duplicate", duplicates);
+        return { accepted, duplicates };
       });
     },
+    async recordRejectedRequest(site: AnalyticsSite) {
+      const scope = {
+        workspaceId: site.workspaceId,
+        projectId: site.projectId,
+        siteId: site.id,
+      };
+      await scoped(scope, async (c) => {
+        const locked = await c.query(
+          "SELECT analytics.lock_site($1) AS allowed",
+          [site.configVersion],
+        );
+        if (locked.rows[0]?.allowed)
+          await recordQualityCount(c, scope, "rejected");
+      });
+    },
+    async recordWorkerHeartbeat() {
+      await pool.query("SELECT analytics.record_worker_quality_heartbeat()");
+    },
+    async recordCollectorProbe(available: boolean) {
+      await pool.query("SELECT analytics.record_collector_quality_probe($1)", [
+        available,
+      ]);
+    },
     processBatch,
-    async processPending(limit = 100) {
+    async processPending(limit = 100, onProgress?: () => Promise<void>) {
       const rows = await pool.query(
         "SELECT * FROM analytics.pending_scopes($1)",
         [limit],
@@ -589,6 +642,7 @@ export function createAnalyticsStore(connectionString: string) {
         processed += r.processed;
         failed += r.failed;
         unmappedBusinessConversions += r.unmappedBusinessConversions ?? 0;
+        await onProgress?.();
       }
       return {
         processed,
@@ -612,6 +666,7 @@ export function createAnalyticsStore(connectionString: string) {
           },
           batchSize,
         );
+      await pool.query("SELECT analytics.retain_quality_service_checks()");
       return { sites: rows.rowCount ?? 0, deleted };
     },
     async metrics() {
@@ -627,6 +682,8 @@ export function createAnalyticsStore(connectionString: string) {
         expiredSites: Number(r.expiredSites),
         derivedPending: Number(derived.pending),
         derivedOldestAgeSeconds: derived.oldestAgeSeconds as number | null,
+        coverageTelemetryVersion: 1,
+        ...(await readQualityServiceStatus(pool)),
       };
     },
     async listSites(project: { workspaceId: string; projectId: string }) {
@@ -826,7 +883,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_facts') AND attname='business_version' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_keys') AND attname='payload_fingerprint' AND NOT attisdropped) AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
+          "SELECT to_regclass('analytics.quality_counts') IS NOT NULL AND to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_facts') AND attname='business_version' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_keys') AND attname='payload_fingerprint' AND NOT attisdropped) AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {

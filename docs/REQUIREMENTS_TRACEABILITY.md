@@ -1798,6 +1798,17 @@ Production activation and further parallel measurement require their own approva
 | Shared report semantics and publisher consent | The native REST and MCP conversion reads use the same report. FamilyPlan exercises signup consent and withdrawal in Chromium and WebKit. Stripe baseline and activation verification are release gates. |
 
 
+## Native Analytics data quality and provider comparison (AP03 follow-up)
+
+| Requirement | Local contract and verification |
+| --- | --- |
+| Transparent event processing and coverage | Migration 008, real-role populated 007 upgrade and restart tests, heartbeat/probe evidence and explicit monitored-zero state. |
+| Read existing Matomo archives | Transfer and Marketing adapters, scoped local reads, segment and method selection, correction and freshness provenance, no provider requests. |
+| Guarded comparison | Per-metric evidence and definitions, matching site and local period, exact guarded absolute and relative deltas, independently authorized REST and MCP. |
+| Separately inspect test traffic | Immutable test sites with separate origins, credentials and scoped identities. Measurement reports exclude test sites by default. |
+| Usable report surfaces | Shared Analytics components, accessible period/segment/site controls, stored report inspection and localized missing-data states. |
+
+
 ## Native Analytics AP02 (local, 2026-12-16)
 
 | Requirement | Implementation | Evidence | Status |

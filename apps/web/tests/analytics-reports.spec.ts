@@ -12,6 +12,7 @@ import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-ana
 const projectId = "11111111-1111-4111-8111-111111111111";
 const siteId = "33333333-3333-4333-8333-333333333333";
 const otherId = "44444444-4444-4444-8444-444444444444";
+const testSiteId = "55555555-5555-4555-8555-555555555555";
 const prefix = `/api/projects/${projectId}`;
 const routePrefix = `/p/${projectId}/analytics`;
 async function fixture(
@@ -23,6 +24,7 @@ async function fixture(
     ownWidget = false,
     knownGeography = false,
     conversionWidget = false,
+    qualityFixture = false,
   } = {},
 ) {
   const requests: URL[] = [];
@@ -102,7 +104,86 @@ async function fixture(
         projects: [],
       });
     if (path === `${prefix}/analytics/sites`)
-      return json({ sites, canManage: false, collectorUrl: null });
+      return json({
+        sites: qualityFixture && url.searchParams.get("trafficClass") === "all" ? [
+          { ...sites[0], id: testSiteId, name: "QA-Staging", trafficClass: "test", testKind: "internal", measurementSiteId: siteId },
+          ...sites,
+        ] : sites,
+        canManage: false,
+        collectorUrl: null,
+      });
+    if (qualityFixture && path.endsWith("/data-quality")) {
+      requests.push(url);
+      const site = path.includes(testSiteId) ? { ...sites[0], id: testSiteId, name: "QA-Staging" } : sites[0];
+      const counts = {
+        acceptedEvents: 0, rejectedRequests: 0, duplicateEvents: 0,
+        processedEvents: 0, quarantinedEvents: 0, retryAttempts: 0,
+        unmappedBusinessConversions: 0,
+      };
+      return json({
+        source: "orbit-native",
+        site,
+        metricDefinition: "orbit-native-v2",
+        qualityDefinition: "orbit-data-quality-v1",
+        period: { startDate: "2026-12-01", endDate: "2026-12-02", timezone: "Europe/Berlin" },
+        quality: { status: "partial", reasons: ["OBSERVATION_COVERAGE_UNKNOWN"], missingDays: ["2026-12-02"] },
+        dataThrough: null,
+        days: [
+          { date: "2026-12-01", status: "observed_zero", reasons: [], ...counts },
+          { date: "2026-12-02", status: "unknown", reasons: [], ...counts },
+        ],
+        queue: { pending: 2, quarantined: 0, derivedPending: 1, oldestPendingAgeSeconds: 100, derivedOldestAgeSeconds: 60 },
+        collector: { state: "healthy", checkedAt: "2026-12-03T11:00:00Z" },
+        worker: { state: "unavailable", checkedAt: "2026-12-03T11:00:00Z" },
+        watermarks: { occurredAt: null, receivedAt: null, processedAt: null },
+        diagnostics: { missingSessionIdentity: 0, missingVisitorIdentity: 0, unattributedBusinessConversions: 0 },
+      });
+    }
+    const dataset = {
+      kind: "marketing", id: otherId, connectionId: otherId, externalSiteId: "2",
+      label: "Matomo FamilyPlan", timezone: "Europe/Berlin",
+      metricDefinition: "matomo-stored-v1",
+    };
+    if (qualityFixture && path.endsWith("/matomo-reports/datasets"))
+      return json({ datasets: [dataset] });
+    if (qualityFixture && path.endsWith("/provider-comparison")) {
+      requests.push(url);
+      const sessions = {
+        key: "sessions", label: "Sessions", dimension: "metric",
+        native: 19, matomo: 15, status: "comparable", reasons: [],
+        delta: { absolute: 4, relative: 4 / 15 },
+      };
+      const pageviews = {
+        key: "pageviews", label: "Pageviews", dimension: "metric",
+        native: 19, matomo: null, status: "missing", reasons: [], delta: null,
+      };
+      return json({
+        site: sites[0],
+        source: "orbit-native-vs-matomo",
+        metricDefinition: "orbit-provider-comparison-v2",
+        segment: url.searchParams.get("segment"),
+        period: { startDate: "2026-12-01", endDate: "2026-12-02", nativeTimezone: "Europe/Berlin", matomoTimezone: "Europe/Berlin" },
+        native: { metricDefinition: "orbit-native-v2", dataThrough: null, quality: { status: "observed", reasons: [] } },
+        matomo: { dataset, dataThrough: null, lastCheckedAt: null, quality: { status: "partial", reasons: [] } },
+        rows: [sessions, pageviews],
+        timeSeries: [{ date: "2026-12-01", pageviews, sessions }],
+      });
+    }
+    if (qualityFixture && path.endsWith("/matomo-reports")) {
+      requests.push(url);
+      return json({
+        dataset, source: "matomo-marketing", metricDefinition: dataset.metricDefinition,
+        period: { startDate: "2026-12-01", endDate: "2026-12-02", timezone: dataset.timezone },
+        segment: url.searchParams.get("segment"),
+        rows: [{
+          id: "synthetic-row", date: "2026-12-01", reportMethod: "Actions.getEntryPageUrls",
+          label: "/familienkalender", metrics: { entryVisits: 15, sessions: null }, complete: true, limitations: [],
+          sourceUpdatedAt: "2026-12-03T11:00:00Z", sourceReceivedAt: "2026-12-03T11:01:00Z", correctionVersion: 2, deleted: false,
+        }],
+        totalRows: 1, limit: 25, offset: 0, dataThrough: null, lastCheckedAt: null,
+        quality: { status: "partial", reasons: [], missingDays: ["2026-12-02"] },
+      });
+    }
     if (path === `${prefix}/studio/dashboards/analytics.overview/active`) {
       const layout = standardDashboardLayout("analytics.overview");
       if (conversionWidget) {
@@ -590,4 +671,43 @@ test("isolates widget own filters, rejects hidden configured sites and renders o
       { exact: true },
     ),
   ).toHaveCount(0);
+});
+
+
+test("shows monitored zero and unknown days separately and reads test traffic on explicit selection", async ({ page }) => {
+  const requests = await fixture(page, { qualityFixture: true });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`${routePrefix}/data-quality?startDate=2026-12-01&endDate=2026-12-02`);
+  await expect(page.getByRole("heading", { name: "Datenqualität", exact: true })).toBeVisible();
+  const days = page.getByRole("region", { name: "Tagesabdeckung und Verarbeitung", exact: true }).last();
+  await expect(days.getByRole("row", { name: /2026-12-01/ })).toContainText("Überwacht, null Events");
+  await expect(days.getByRole("row", { name: /2026-12-02/ })).toContainText("Ohne Nachweis");
+  await expect(days.getByRole("row", { name: /2026-12-02/ })).toContainText("Nicht gemessen");
+  await expect(page.getByRole("region", { name: "Erfassung und Verarbeitung" })).toContainText("Nicht verfügbar");
+  expect(requests.some((url) => url.pathname.endsWith(`/sites/${testSiteId}/data-quality`))).toBe(false);
+  await page.getByLabel("Website oder App", { exact: true }).selectOption(testSiteId);
+  await page.getByRole("button", { name: "Filter anwenden" }).click();
+  await expect.poll(() => requests.some((url) => url.pathname.endsWith(`/sites/${testSiteId}/data-quality`))).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+});
+
+test("compares the selected stored organic dataset and opens its archived detail rows", async ({ page }) => {
+  const requests = await fixture(page, { qualityFixture: true });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`${routePrefix}/provider-comparison?startDate=2026-12-01&endDate=2026-12-02`);
+  await page.getByLabel("Matomo-Datenbestand", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Traffic-Segment", { exact: true }).selectOption("organic_search");
+  await page.getByRole("button", { name: "Filter anwenden" }).click();
+  const metrics = page.getByRole("region", { name: "Kennzahl", exact: true }).last();
+  await expect(metrics.getByRole("row", { name: /Sitzungen/ })).toContainText(/\+26,67/);
+  await expect(metrics.getByRole("row", { name: /Seitenaufrufe/ })).toContainText("Nicht gemessen");
+  expect(requests.find((url) => url.pathname.endsWith("/provider-comparison"))?.searchParams.get("segment")).toBe("organic_search");
+  expect(requests.find((url) => url.pathname.endsWith("/provider-comparison"))?.searchParams.get("externalSiteId")).toBe("2");
+  await page.getByRole("button", { name: "Gespeicherte Matomo-Berichte" }).click();
+  await expect(page.getByRole("region", { name: "Gespeicherte Matomo-Berichte", exact: true }).last()).toContainText("/familienkalender");
+  await page.getByLabel("Berichtsmethode").fill("Actions.getEntryPageUrls");
+  await page.getByRole("region", { name: "Gespeicherte Matomo-Berichte" }).first()
+    .getByRole("button", { name: "Filter anwenden" }).click();
+  await expect.poll(() => requests.some((url) => url.pathname.endsWith("/matomo-reports") && url.searchParams.get("reportMethod") === "Actions.getEntryPageUrls")).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
 });

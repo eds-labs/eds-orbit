@@ -12,7 +12,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { api, put, useMutation, useResource } from "@/lib/api";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { useRecordTransition } from "@/platform/ui/record-transition";
-import { analyticsPath, sitePath, type AnalyticsSites } from "./api";
+import { analyticsPath, analyticsSiteLabel, measurementSite, sitePath, type AnalyticsSites } from "./api";
 import {
   configurationPayload,
   businessOutcomeKinds,
@@ -30,12 +30,12 @@ import styles from "./reports.module.css";
 export function AnalyticsConversionConfiguration() {
   const { project, locale } = useWorkspace();
   const sites = useResource<AnalyticsSites>(
-    analyticsPath(project.id, "/sites"),
+    analyticsPath(project.id, "/sites?trafficClass=all"),
   );
   const [siteId, setSiteId] = useState("");
   const selected = siteId
     ? sites.data?.sites.find((site) => site.id === siteId)
-    : sites.data?.sites[0];
+    : measurementSite(sites.data?.sites);
   const config = useResource<ConversionConfiguration>(
     selected ? sitePath(project.id, selected.id, "/conversion-config") : null,
   );
@@ -199,7 +199,7 @@ function ConfigurationEditor({
         >
           {sites.sites.map((site) => (
             <option key={site.id} value={site.id}>
-              {site.name}
+              {analyticsSiteLabel(site, locale)}
             </option>
           ))}
         </select>

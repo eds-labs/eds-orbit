@@ -13,7 +13,7 @@ import {
 } from "./report-contract.ts";
 import { analyticsReportStore } from "./store.ts";
 
-async function authorizedSite(scope: Scope, id: string) {
+export async function authorizedSite(scope: Scope, id: string) {
   // Preserve any narrowed caller module role before resolving current membership.
   await scoped(scope.workspaceId, scope.projectId, (tx) =>
     requireAnalyticsAccess(tx, scope, ANALYTICS_READ),

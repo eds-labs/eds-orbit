@@ -59,9 +59,12 @@ async function target(tx: DbTx, scope: Scope, siteId: string, manage = false) {
   );
   const row = await entity(tx, current, SITE_KIND, siteId),
     state = data(row);
+  const config = siteInput.parse(state.config);
+  if (manage && config.trafficClass === "test")
+    throw new DomainError("ANALYTICS_TEST_SITE_REPORT_ONLY", 409);
   return {
     id: row.id,
-    ...siteInput.parse(state.config),
+    ...config,
     configVersion: state.configVersion as number,
     goals: conversionConfigSchema.parse(state.conversionConfig ?? {}).goals,
   };

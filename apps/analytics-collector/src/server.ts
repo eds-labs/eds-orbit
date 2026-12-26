@@ -37,6 +37,7 @@ export interface CollectorStore {
   ): Promise<Partial<{ accepted: number; duplicates: number }> | void>;
   health(): Promise<boolean>;
   metrics?(): Promise<unknown>;
+  recordRejectedRequest?(site: AnalyticsSite): Promise<void>;
 }
 
 const label = z
@@ -246,8 +247,15 @@ export async function buildCollector(options: {
     app.post(
       server ? "/v1/server-events" : "/v1/events",
       async (req, reply) => {
-        const reject = (status: number, error: string) => {
+        let verifiedSite: AnalyticsSite | undefined;
+        const reject = async (status: number, error: string) => {
           counts.rejected++;
+          if (verifiedSite && options.store.recordRejectedRequest)
+            try {
+              await options.store.recordRejectedRequest(verifiedSite);
+            } catch {
+              // Best-effort rejection metrics must not change the original response.
+            }
           return reply.code(status).send({ error });
         };
         if (
@@ -304,6 +312,7 @@ export async function buildCollector(options: {
             .header("vary", "Origin");
         if (site.consentRequired && !parsed.data.consent)
           return reject(403, "CONSENT_REQUIRED");
+        if (server) verifiedSite = site;
         const events: SanitizedEvent[] = [];
         const receivedAt = now().getTime();
         const scope = {

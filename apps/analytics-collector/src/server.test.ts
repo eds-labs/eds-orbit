@@ -676,6 +676,7 @@ describe("confirmed business ingestion", () => {
       lookupSite: vi.fn(async () => site),
       authenticateServer: vi.fn(async () => site),
       enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      recordRejectedRequest: vi.fn(async () => undefined),
       health: vi.fn(async () => true),
     };
     const { app } = await fixture({ store });
@@ -744,6 +745,34 @@ describe("confirmed business ingestion", () => {
     expect(conflict.statusCode).toBe(409);
     expect(conflict.json()).toEqual({ error: "ANALYTICS_BUSINESS_CONFLICT" });
   });
+  it("records scoped rejections only after server authentication and consent", async () => {
+    const { post, store } = await securedCollector();
+    const expired = { ...event, timestamp: "2026-11-01T00:00:00Z" };
+    expect(
+      (
+        await post({ ...batch, events: [expired] }, "/v1/events", {
+          ...serverHeaders,
+          ...headers,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post({ ...batch, events: [expired] }, "/v1/server-events", {
+          ...serverHeaders,
+          authorization: "",
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (await post({ ...batch, consent: false, events: [expired] })).statusCode,
+    ).toBe(403);
+    expect(store.recordRejectedRequest).not.toHaveBeenCalled();
+    expect((await post({ ...batch, events: [expired] })).statusCode).toBe(400);
+    expect(store.recordRejectedRequest).toHaveBeenCalledExactlyOnceWith(site);
+    expect(store.enqueue).not.toHaveBeenCalled();
+  });
+
   it("rejects browser proof, missing purpose, direct attribution and invalid amounts", async () => {
     const { post, store } = await securedCollector();
     expect(

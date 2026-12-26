@@ -1,8 +1,16 @@
+import type { Locale } from "@/lib/i18n";
+import { analyticsText } from "./labels";
+
+export type AnalyticsTestKind = "development" | "test" | "internal";
+
 export type AnalyticsSite = {
   id: string;
   name: string;
   kind: "website" | "app";
   trackingId: string;
+  trafficClass?: "measurement" | "test";
+  testKind?: AnalyticsTestKind;
+  measurementSiteId?: string;
   allowedOrigins: string[];
   timezone: string;
   enabled: boolean;
@@ -23,6 +31,13 @@ export type AnalyticsSites = {
   canManage: boolean;
   collectorUrl: string | null;
 };
+export function measurementSite(sites: AnalyticsSite[] | undefined) {
+  return sites?.find((site) => site.trafficClass !== "test");
+}
+export function analyticsSiteLabel(site: AnalyticsSite, locale: Locale) {
+  if (site.trafficClass !== "test") return site.name;
+  return `${site.name} · ${analyticsText(locale).testKinds[site.testKind ?? "test"]}`;
+}
 export type TrackingCode = {
   trackingId: string;
   collectorUrl: string | null;

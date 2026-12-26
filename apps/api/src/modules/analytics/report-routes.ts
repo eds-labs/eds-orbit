@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { ANALYTICS_READ } from "./permissions.ts";
+import { dataQualityQuery, readAnalyticsDataQuality } from "./data-quality.ts";
+import { dataQualityResponseSchema } from "./assessment-schema.ts";
 import { readAnalyticsReport } from "./reports.ts";
 import {
   analyticsMetricDefinition,
@@ -43,6 +45,28 @@ const reportSchema = {
   },
 };
 export const analyticsReportRoutes: RoutesContribution = ({ app, auth }) => {
+  app.get(
+    `${BASE}/data-quality`,
+    {
+      config: {
+        rateLimit: { max: 60, timeWindow: "1 minute" },
+        openApiResponse: "declared",
+      },
+      schema: {
+        querystring: z.toJSONSchema(dataQualityQuery, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: { 200: dataQualityResponseSchema },
+      },
+    },
+    async (req, reply) => {
+      const { projectId, siteId } = params.parse(req.params);
+      const scope = await scopeFor(auth, req, projectId, ANALYTICS_READ);
+      reply.header("cache-control", "no-store");
+      return readAnalyticsDataQuality(scope, siteId, req.query);
+    },
+  );
   app.get(
     `${BASE}/report`,
     {

@@ -120604,6 +120604,991 @@
         }
       }
     },
+    "/api/projects/{projectId}/analytics/sites/{siteId}/data-quality": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_analytics_sites__siteId_data_quality",
+        "summary": "/api/projects/:projectId/analytics/sites/:siteId/data-quality",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "startDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "query",
+            "name": "endDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "orbit-native-v1",
+                "orbit-native-v2"
+              ]
+            },
+            "in": "query",
+            "name": "metricDefinition",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "siteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "qualityDefinition": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "start": {
+                          "type": "string"
+                        },
+                        "end": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "start",
+                        "end",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "dataThrough": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "quality": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reasons",
+                        "missingDays"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "observedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "acceptedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "processedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "rejectedRequests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "duplicateEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "quarantinedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "retryAttempts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "unmappedBusinessConversions": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "pendingEvents": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "periodQuarantinedEvents": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "derivedPending": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "missingSessionIdentity": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "missingVisitorIdentity": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "collectorMinutesChecked": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "workerMinutesChecked": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "expectedMinutes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "status",
+                          "reasons",
+                          "observedEvents",
+                          "acceptedEvents",
+                          "processedEvents",
+                          "rejectedRequests",
+                          "duplicateEvents",
+                          "quarantinedEvents",
+                          "retryAttempts",
+                          "unmappedBusinessConversions",
+                          "pendingEvents",
+                          "periodQuarantinedEvents",
+                          "derivedPending",
+                          "missingSessionIdentity",
+                          "missingVisitorIdentity",
+                          "collectorMinutesChecked",
+                          "workerMinutesChecked",
+                          "expectedMinutes"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "quarantined": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "derivedPending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "oldestPendingAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "derivedOldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "quarantined",
+                        "derivedPending",
+                        "oldestPendingAgeSeconds",
+                        "derivedOldestAgeSeconds"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "collector": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "checkedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "worker": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "checkedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "watermarks": {
+                      "type": "object",
+                      "properties": {
+                        "occurredAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "processedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "occurredAt",
+                        "receivedAt",
+                        "processedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "diagnostics": {
+                      "type": "object",
+                      "properties": {
+                        "missingSessionIdentity": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "missingVisitorIdentity": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unattributedBusinessConversions": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "missingSessionIdentity",
+                        "missingVisitorIdentity",
+                        "unattributedBusinessConversions"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "trafficClass": {
+                      "type": "string"
+                    },
+                    "configuration": {
+                      "type": "object",
+                      "properties": {
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "disabled": {
+                          "type": "boolean"
+                        },
+                        "validUntil": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "stale",
+                        "disabled",
+                        "validUntil"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "testKind": {
+                      "type": "string"
+                    },
+                    "measurementSiteId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "qualityDefinition",
+                    "site",
+                    "period",
+                    "dataThrough",
+                    "quality",
+                    "days",
+                    "queue",
+                    "collector",
+                    "worker",
+                    "watermarks",
+                    "diagnostics",
+                    "trafficClass",
+                    "configuration"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "qualityDefinition": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "start": {
+                          "type": "string"
+                        },
+                        "end": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "start",
+                        "end",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "dataThrough": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "quality": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reasons",
+                        "missingDays"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "observedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "acceptedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "processedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "rejectedRequests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "duplicateEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "quarantinedEvents": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "retryAttempts": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "unmappedBusinessConversions": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "nullable": true
+                          },
+                          "pendingEvents": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "periodQuarantinedEvents": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "derivedPending": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "missingSessionIdentity": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "missingVisitorIdentity": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "collectorMinutesChecked": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "workerMinutesChecked": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "expectedMinutes": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "status",
+                          "reasons",
+                          "observedEvents",
+                          "acceptedEvents",
+                          "processedEvents",
+                          "rejectedRequests",
+                          "duplicateEvents",
+                          "quarantinedEvents",
+                          "retryAttempts",
+                          "unmappedBusinessConversions",
+                          "pendingEvents",
+                          "periodQuarantinedEvents",
+                          "derivedPending",
+                          "missingSessionIdentity",
+                          "missingVisitorIdentity",
+                          "collectorMinutesChecked",
+                          "workerMinutesChecked",
+                          "expectedMinutes"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "quarantined": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "derivedPending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "oldestPendingAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "derivedOldestAgeSeconds": {
+                          "type": "number",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "quarantined",
+                        "derivedPending",
+                        "oldestPendingAgeSeconds",
+                        "derivedOldestAgeSeconds"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "collector": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "checkedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "worker": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "checkedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "checkedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "watermarks": {
+                      "type": "object",
+                      "properties": {
+                        "occurredAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "receivedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "processedAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "occurredAt",
+                        "receivedAt",
+                        "processedAt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "diagnostics": {
+                      "type": "object",
+                      "properties": {
+                        "missingSessionIdentity": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "missingVisitorIdentity": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "unattributedBusinessConversions": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "missingSessionIdentity",
+                        "missingVisitorIdentity",
+                        "unattributedBusinessConversions"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "trafficClass": {
+                      "type": "string"
+                    },
+                    "configuration": {
+                      "type": "object",
+                      "properties": {
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "disabled": {
+                          "type": "boolean"
+                        },
+                        "validUntil": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "stale",
+                        "disabled",
+                        "validUntil"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "testKind": {
+                      "type": "string"
+                    },
+                    "measurementSiteId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "qualityDefinition",
+                    "site",
+                    "period",
+                    "dataThrough",
+                    "quality",
+                    "days",
+                    "queue",
+                    "collector",
+                    "worker",
+                    "watermarks",
+                    "diagnostics",
+                    "trafficClass",
+                    "configuration"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{projectId}/analytics/sites/{siteId}/report": {
       "get": {
         "operationId": "GET__api_projects__projectId_analytics_sites__siteId_report",
@@ -121049,6 +122034,2306 @@
                       }
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/analytics/sites/{siteId}/matomo-reports/datasets": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_analytics_sites__siteId_matomo_reports_datasets",
+        "summary": "/api/projects/:projectId/analytics/sites/:siteId/matomo-reports/datasets",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "siteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "datasets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "transfer",
+                              "marketing"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "timezone": {
+                            "type": "string"
+                          },
+                          "externalSiteId": {
+                            "type": "string"
+                          },
+                          "metricDefinition": {
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "type": "string"
+                          },
+                          "startDate": {
+                            "type": "string"
+                          },
+                          "endDate": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "timezone",
+                          "externalSiteId",
+                          "metricDefinition"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "datasets"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "datasets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "transfer",
+                              "marketing"
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "timezone": {
+                            "type": "string"
+                          },
+                          "externalSiteId": {
+                            "type": "string"
+                          },
+                          "metricDefinition": {
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "type": "string"
+                          },
+                          "startDate": {
+                            "type": "string"
+                          },
+                          "endDate": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "timezone",
+                          "externalSiteId",
+                          "metricDefinition"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "datasets"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/analytics/sites/{siteId}/matomo-reports": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_analytics_sites__siteId_matomo_reports",
+        "summary": "/api/projects/:projectId/analytics/sites/:siteId/matomo-reports",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "transfer",
+                "marketing"
+              ]
+            },
+            "in": "query",
+            "name": "datasetKind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "importId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "externalSiteId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "timezone",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "startDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "endDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "organic_search"
+              ]
+            },
+            "in": "query",
+            "name": "segment",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "reportMethod",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "siteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "dataset": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "transfer",
+                            "marketing"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "externalSiteId": {
+                          "type": "string"
+                        },
+                        "metricDefinition": {
+                          "type": "string"
+                        },
+                        "connectionId": {
+                          "type": "string"
+                        },
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "label",
+                        "timezone",
+                        "externalSiteId",
+                        "metricDefinition"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "quality": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reasons",
+                        "missingDays"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "segment": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "reportMethod": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number",
+                              "nullable": true
+                            }
+                          },
+                          "complete": {
+                            "type": "boolean"
+                          },
+                          "limitations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "sourceUpdatedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "sourceReceivedAt": {
+                            "type": "string"
+                          },
+                          "correctionVersion": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "deleted": {
+                            "type": "boolean"
+                          },
+                          "externalGoalId": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "nativeGoal": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "revision"
+                            ],
+                            "additionalProperties": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "date",
+                          "reportMethod",
+                          "label",
+                          "metrics",
+                          "complete",
+                          "limitations",
+                          "sourceUpdatedAt",
+                          "sourceReceivedAt",
+                          "correctionVersion",
+                          "deleted"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "totalRows": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "dataThrough": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "dataset",
+                    "quality",
+                    "period",
+                    "segment",
+                    "rows",
+                    "totalRows",
+                    "limit",
+                    "offset",
+                    "dataThrough",
+                    "lastCheckedAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "dataset": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "transfer",
+                            "marketing"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "externalSiteId": {
+                          "type": "string"
+                        },
+                        "metricDefinition": {
+                          "type": "string"
+                        },
+                        "connectionId": {
+                          "type": "string"
+                        },
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "label",
+                        "timezone",
+                        "externalSiteId",
+                        "metricDefinition"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "quality": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "missingDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "reasons",
+                        "missingDays"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "segment": {
+                      "type": "string"
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "reportMethod": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number",
+                              "nullable": true
+                            }
+                          },
+                          "complete": {
+                            "type": "boolean"
+                          },
+                          "limitations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "sourceUpdatedAt": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "sourceReceivedAt": {
+                            "type": "string"
+                          },
+                          "correctionVersion": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "deleted": {
+                            "type": "boolean"
+                          },
+                          "externalGoalId": {
+                            "type": "string"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "nativeGoal": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "revision": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "revision"
+                            ],
+                            "additionalProperties": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "date",
+                          "reportMethod",
+                          "label",
+                          "metrics",
+                          "complete",
+                          "limitations",
+                          "sourceUpdatedAt",
+                          "sourceReceivedAt",
+                          "correctionVersion",
+                          "deleted"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "totalRows": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "dataThrough": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "lastCheckedAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "dataset",
+                    "quality",
+                    "period",
+                    "segment",
+                    "rows",
+                    "totalRows",
+                    "limit",
+                    "offset",
+                    "dataThrough",
+                    "lastCheckedAt"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/analytics/sites/{siteId}/provider-comparison": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_analytics_sites__siteId_provider_comparison",
+        "summary": "/api/projects/:projectId/analytics/sites/:siteId/provider-comparison",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "transfer",
+                "marketing"
+              ]
+            },
+            "in": "query",
+            "name": "datasetKind",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "importId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "connectionId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "externalSiteId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "timezone",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "startDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "endDate",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "organic_search"
+              ]
+            },
+            "in": "query",
+            "name": "segment",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "orbit-native-v1",
+                "orbit-native-v2"
+              ]
+            },
+            "in": "query",
+            "name": "metricDefinition",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "siteId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "segment": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "nativeTimezone": {
+                          "type": "string"
+                        },
+                        "matomoTimezone": {
+                          "type": "string"
+                        },
+                        "nativeStart": {
+                          "type": "string"
+                        },
+                        "nativeEnd": {
+                          "type": "string"
+                        },
+                        "matomoStart": {
+                          "type": "string"
+                        },
+                        "matomoEnd": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "nativeTimezone",
+                        "matomoTimezone",
+                        "nativeStart",
+                        "nativeEnd",
+                        "matomoStart",
+                        "matomoEnd"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "native": {
+                      "type": "object",
+                      "properties": {
+                        "metricDefinition": {
+                          "type": "string"
+                        },
+                        "dataThrough": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "quality": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "missingDays": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasons",
+                            "missingDays"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "metricDefinition",
+                        "dataThrough",
+                        "quality"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "matomo": {
+                      "type": "object",
+                      "properties": {
+                        "dataset": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "transfer",
+                                "marketing"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "timezone": {
+                              "type": "string"
+                            },
+                            "externalSiteId": {
+                              "type": "string"
+                            },
+                            "metricDefinition": {
+                              "type": "string"
+                            },
+                            "connectionId": {
+                              "type": "string"
+                            },
+                            "startDate": {
+                              "type": "string"
+                            },
+                            "endDate": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "label",
+                            "timezone",
+                            "externalSiteId",
+                            "metricDefinition"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "dataThrough": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "lastCheckedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "quality": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "missingDays": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasons",
+                            "missingDays"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "dataset",
+                        "dataThrough",
+                        "lastCheckedAt",
+                        "quality"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "dimension": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "native": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "matomo": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "delta": {
+                            "type": "object",
+                            "properties": {
+                              "absolute": {
+                                "type": "number"
+                              },
+                              "relative": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "percentagePoints": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "absolute",
+                              "relative"
+                            ],
+                            "additionalProperties": true,
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "dimension",
+                          "native",
+                          "matomo",
+                          "status",
+                          "reasons",
+                          "delta"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "timeSeries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "pageviews": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "native": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "matomo": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "reasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "delta": {
+                                "type": "object",
+                                "properties": {
+                                  "absolute": {
+                                    "type": "number"
+                                  },
+                                  "relative": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percentagePoints": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "absolute",
+                                  "relative"
+                                ],
+                                "additionalProperties": true,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "dimension",
+                              "native",
+                              "matomo",
+                              "status",
+                              "reasons",
+                              "delta"
+                            ],
+                            "additionalProperties": true
+                          },
+                          "sessions": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "native": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "matomo": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "reasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "delta": {
+                                "type": "object",
+                                "properties": {
+                                  "absolute": {
+                                    "type": "number"
+                                  },
+                                  "relative": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percentagePoints": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "absolute",
+                                  "relative"
+                                ],
+                                "additionalProperties": true,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "dimension",
+                              "native",
+                              "matomo",
+                              "status",
+                              "reasons",
+                              "delta"
+                            ],
+                            "additionalProperties": true
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "pageviews",
+                          "sessions"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "site",
+                    "segment",
+                    "period",
+                    "native",
+                    "matomo",
+                    "rows",
+                    "timeSeries"
+                  ],
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "metricDefinition": {
+                      "type": "string"
+                    },
+                    "site": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "segment": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "type": "object",
+                      "properties": {
+                        "startDate": {
+                          "type": "string"
+                        },
+                        "endDate": {
+                          "type": "string"
+                        },
+                        "nativeTimezone": {
+                          "type": "string"
+                        },
+                        "matomoTimezone": {
+                          "type": "string"
+                        },
+                        "nativeStart": {
+                          "type": "string"
+                        },
+                        "nativeEnd": {
+                          "type": "string"
+                        },
+                        "matomoStart": {
+                          "type": "string"
+                        },
+                        "matomoEnd": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "startDate",
+                        "endDate",
+                        "nativeTimezone",
+                        "matomoTimezone",
+                        "nativeStart",
+                        "nativeEnd",
+                        "matomoStart",
+                        "matomoEnd"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "native": {
+                      "type": "object",
+                      "properties": {
+                        "metricDefinition": {
+                          "type": "string"
+                        },
+                        "dataThrough": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "quality": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "missingDays": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasons",
+                            "missingDays"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "metricDefinition",
+                        "dataThrough",
+                        "quality"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "matomo": {
+                      "type": "object",
+                      "properties": {
+                        "dataset": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "transfer",
+                                "marketing"
+                              ]
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "timezone": {
+                              "type": "string"
+                            },
+                            "externalSiteId": {
+                              "type": "string"
+                            },
+                            "metricDefinition": {
+                              "type": "string"
+                            },
+                            "connectionId": {
+                              "type": "string"
+                            },
+                            "startDate": {
+                              "type": "string"
+                            },
+                            "endDate": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "label",
+                            "timezone",
+                            "externalSiteId",
+                            "metricDefinition"
+                          ],
+                          "additionalProperties": true
+                        },
+                        "dataThrough": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "lastCheckedAt": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "quality": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string"
+                            },
+                            "reasons": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "missingDays": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasons",
+                            "missingDays"
+                          ],
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "dataset",
+                        "dataThrough",
+                        "lastCheckedAt",
+                        "quality"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "dimension": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "native": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "matomo": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "reasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "delta": {
+                            "type": "object",
+                            "properties": {
+                              "absolute": {
+                                "type": "number"
+                              },
+                              "relative": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "percentagePoints": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "absolute",
+                              "relative"
+                            ],
+                            "additionalProperties": true,
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "dimension",
+                          "native",
+                          "matomo",
+                          "status",
+                          "reasons",
+                          "delta"
+                        ],
+                        "additionalProperties": true
+                      }
+                    },
+                    "timeSeries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "pageviews": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "native": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "matomo": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "reasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "delta": {
+                                "type": "object",
+                                "properties": {
+                                  "absolute": {
+                                    "type": "number"
+                                  },
+                                  "relative": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percentagePoints": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "absolute",
+                                  "relative"
+                                ],
+                                "additionalProperties": true,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "dimension",
+                              "native",
+                              "matomo",
+                              "status",
+                              "reasons",
+                              "delta"
+                            ],
+                            "additionalProperties": true
+                          },
+                          "sessions": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "native": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "matomo": {
+                                "type": "number",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "reasons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "delta": {
+                                "type": "object",
+                                "properties": {
+                                  "absolute": {
+                                    "type": "number"
+                                  },
+                                  "relative": {
+                                    "type": "number",
+                                    "nullable": true
+                                  },
+                                  "percentagePoints": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "absolute",
+                                  "relative"
+                                ],
+                                "additionalProperties": true,
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "dimension",
+                              "native",
+                              "matomo",
+                              "status",
+                              "reasons",
+                              "delta"
+                            ],
+                            "additionalProperties": true
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "pageviews",
+                          "sessions"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "metricDefinition",
+                    "site",
+                    "segment",
+                    "period",
+                    "native",
+                    "matomo",
+                    "rows",
+                    "timeSeries"
+                  ],
+                  "additionalProperties": true
                 }
               }
             }
@@ -124111,6 +127396,19 @@
         "operationId": "GET__api_projects__projectId_analytics_sites",
         "summary": "/api/projects/:projectId/analytics/sites",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "measurement",
+                "test",
+                "all"
+              ]
+            },
+            "in": "query",
+            "name": "trafficClass",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",

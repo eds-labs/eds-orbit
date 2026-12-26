@@ -21,19 +21,35 @@ const timezone = z
       return false;
     }
   });
-export const siteInput = z.strictObject({
-  name: z.string().trim().min(1).max(120),
-  kind: z.enum(["website", "app"]).default("website"),
-  allowedOrigins: z
-    .array(origin)
-    .min(1)
-    .max(20)
-    .transform((v) => [...new Set(v)]),
-  timezone: timezone.default("UTC"),
-  consentRequired: z.boolean().default(true),
-  retentionDays: z.int().min(1).max(730).default(90),
-  enabled: z.boolean().default(false),
-});
+export const siteTrafficClass = z.enum(["measurement", "test"]);
+export const siteTrafficSelection = z.enum(["measurement", "test", "all"]);
+export const siteInput = z
+  .strictObject({
+    name: z.string().trim().min(1).max(120),
+    kind: z.enum(["website", "app"]).default("website"),
+    allowedOrigins: z
+      .array(origin)
+      .min(1)
+      .max(20)
+      .transform((v) => [...new Set(v)]),
+    timezone: timezone.default("UTC"),
+    consentRequired: z.boolean().default(true),
+    retentionDays: z.int().min(1).max(730).default(90),
+    enabled: z.boolean().default(false),
+    trafficClass: siteTrafficClass.default("measurement"),
+    testKind: z.enum(["development", "test", "internal"]).optional(),
+    measurementSiteId: z
+      .uuid()
+      .transform((id) => id.toLowerCase())
+      .optional(),
+  })
+  .refine(
+    ({ trafficClass, testKind, measurementSiteId, consentRequired }) =>
+      trafficClass === "test"
+        ? !!testKind && !!measurementSiteId && consentRequired
+        : !testKind && !measurementSiteId,
+    "ANALYTICS_TEST_SITE_POLICY_REQUIRED",
+  );
 export const sitePatch = z
   .strictObject({
     name: z.string().trim().min(1).max(120),

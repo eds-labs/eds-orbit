@@ -36,11 +36,14 @@ async function nativeState(tx: DbTx, scope: Scope, id: string) {
   await requireAnalyticsAccess(tx, current, ANALYTICS_READ);
   const row = await entity(tx, current, SITE_KIND, id),
     state = data(row);
+  const config = siteInput.parse(state.config);
+  if (config.trafficClass === "test")
+    throw new DomainError("ANALYTICS_TEST_SITE_REPORT_ONLY", 409);
   return {
     id: row.id,
     configVersion: state.configVersion,
     trackingId: state.trackingId,
-    ...siteInput.parse(state.config),
+    ...config,
     conversionConfig: conversionConfigSchema.parse(
       state.conversionConfig ?? {},
     ),

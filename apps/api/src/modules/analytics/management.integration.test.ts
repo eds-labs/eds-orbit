@@ -103,7 +103,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       }));
       app = await buildServer();
       project = await createAdsProject({ app, enabled: false });
-      other = await createAdsProject({ enabled: false });
+      other = await createAdsProject({ app, enabled: false });
       for (const p of [project, other])
         await p.run((tx) =>
           tx.projectModule.create({
@@ -538,6 +538,97 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           tx.entity.count({ where: { kind: SITE_KIND } }),
         ),
       ).toBe(before);
+    });
+    it("isolates immutable test sites from measurement defaults and foreign projects", async () => {
+      const measurementOrigin = "https://measurement.example.test";
+      const measurement = await project.call(
+        "owner",
+        "POST",
+        "/analytics/sites",
+        {
+          name: "Measurement site",
+          allowedOrigins: [measurementOrigin],
+        },
+      );
+      expect(measurement.statusCode).toBe(201);
+      const measurementSiteId = measurement.json().id;
+      const body = {
+        name: "Internal QA",
+        allowedOrigins: ["https://internal.example.test"],
+        trafficClass: "test",
+        testKind: "internal",
+        measurementSiteId,
+      };
+      expect(
+        (await other.call("owner", "POST", "/analytics/sites", body))
+          .statusCode,
+      ).toBe(404);
+      expect(
+        (await project.call("viewer", "POST", "/analytics/sites", body))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await project.call("owner", "POST", "/analytics/sites", {
+            ...body,
+            allowedOrigins: [measurementOrigin],
+          })
+        ).statusCode,
+      ).toBe(409);
+      const response = await project.call(
+        "owner",
+        "POST",
+        "/analytics/sites",
+        body,
+      );
+      expect(response.statusCode).toBe(201);
+      const qa = response.json();
+      expect(qa).toMatchObject({
+        trafficClass: "test",
+        testKind: "internal",
+        measurementSiteId,
+      });
+      expect(qa.trackingId).not.toBe(measurement.json().trackingId);
+      const defaultSites = await project.call(
+        "viewer",
+        "GET",
+        "/analytics/sites",
+      );
+      expect(
+        defaultSites
+          .json()
+          .sites.some((site: { id: string }) => site.id === qa.id),
+      ).toBe(false);
+      const testSites = await project.call(
+        "viewer",
+        "GET",
+        "/analytics/sites?trafficClass=test",
+      );
+      expect(
+        testSites.json().sites.map((site: { id: string }) => site.id),
+      ).toEqual([qa.id]);
+
+      expect(
+        (
+          await project.call("owner", "PATCH", `/analytics/sites/${qa.id}`, {
+            version: qa.version,
+            trafficClass: "measurement",
+          })
+        ).statusCode,
+      ).toBe(400);
+      expect(
+        (
+          await project.call(
+            "owner",
+            "PATCH",
+            `/analytics/sites/${measurementSiteId}`,
+            {
+              version: measurement.json().version,
+              allowedOrigins: body.allowedOrigins,
+            },
+          )
+        ).statusCode,
+      ).toBe(409);
     });
   },
 );

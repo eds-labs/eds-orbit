@@ -143,6 +143,8 @@ describe("native analytics report presentation", () => {
       "tracking",
       "privacy",
       "retention",
+      "data-quality",
+      "provider-comparison",
     ])
       expect(keys).toContain(`analytics-${key}`);
     expect(keys).not.toContain("analytics");

@@ -169,9 +169,10 @@ export async function refreshDerived(
   };
 }
 export async function retryDerived(c: PoolClient) {
-  await c.query(
+  const result = await c.query(
     "WITH due AS(SELECT event_id,kind FROM analytics.derived_dirty WHERE available_at<=now() ORDER BY dirty_at LIMIT 300) UPDATE analytics.derived_dirty d SET attempts=attempts+1,available_at=now()+make_interval(secs=>least(300,power(2,least(d.attempts+1,8))::integer)) FROM due WHERE d.event_id=due.event_id AND d.kind=due.kind",
   );
+  return result.rowCount ?? 0;
 }
 
 export async function rebuildDerived(

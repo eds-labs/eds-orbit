@@ -95,7 +95,7 @@ export function analyticsImports(scoped: Scoped, readScoped: Scoped) {
       }
       const summary = (
         await c.query(
-          `SELECT count(*) n,max(source_received_at) through,count(DISTINCT timezone) timezones,count(DISTINCT metric_definition) definitions,count(*) FILTER(WHERE NOT (payload->>'complete')::boolean) incomplete,count(*) FILTER(WHERE jsonb_array_length(payload->'limitations')>0) limited FROM analytics.historical_rows WHERE ${where}`,
+          `SELECT count(*) n,max(source_received_at) through,max((payload->>'sourceUpdatedAt')::timestamptz) source_through,count(DISTINCT timezone) timezones,count(DISTINCT metric_definition) definitions,count(*) FILTER(WHERE NOT (payload->>'complete')::boolean) incomplete,count(*) FILTER(WHERE jsonb_array_length(payload->'limitations')>0) limited FROM analytics.historical_rows WHERE ${where}`,
           params,
         )
       ).rows[0];
@@ -149,6 +149,9 @@ export function analyticsImports(scoped: Scoped, readScoped: Scoped) {
         totalRows: Number(summary.n),
         dataThrough: summary.through
           ? new Date(summary.through).toISOString()
+          : null,
+        sourceDataThrough: summary.source_through
+          ? new Date(summary.source_through).toISOString()
           : null,
         quality: {
           status: !Number(summary.n)

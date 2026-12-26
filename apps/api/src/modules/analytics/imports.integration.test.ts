@@ -29,6 +29,7 @@ import {
   authorizedImportBinding,
 } from "./imports.ts";
 import {
+  importMatomoSnapshot,
   normalizeMatomoReport,
   type MatomoImportInput,
   type MatomoSnapshot,
@@ -253,6 +254,63 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       await p?.cleanup();
       await closeDatabase();
       vi.unstubAllEnvs();
+    });
+    it("reads captured organic Matomo evidence, including zero and the import receipt", async () => {
+      const fixtureInput: MatomoImportInput = {
+        connectorId: connectionId,
+        siteId: 17,
+        date: "2026-12-03",
+        siteTimezone: "UTC",
+        currency: "EUR",
+        method: "VisitsSummary.get",
+        segment: "organic_search",
+      };
+      await p.run((tx) => importMatomoSnapshot(tx, p.owner, fixtureInput, {
+        source: "matomo",
+        siteId: 17,
+        method: fixtureInput.method,
+        period: "day",
+        date: fixtureInput.date,
+        siteTimezone: "UTC",
+        segment: "organic_search",
+        fetchedAt: "2026-12-04T00:01:00Z",
+        data: { nb_visits: 0, nb_pageviews: 0, bounce_count: 0, sum_visit_length: 0 },
+        complete: false,
+        limit: 1_000,
+        goalsConfigured: null,
+      }));
+      const query = new URLSearchParams({
+        datasetKind: "marketing",
+        connectionId,
+        externalSiteId: "17",
+        timezone: "UTC",
+        startDate: "2026-12-03",
+        endDate: "2026-12-04",
+        segment: "organic_search",
+        reportMethod: "VisitsSummary.get",
+        limit: "1",
+      });
+      const response = await p.call("owner", "GET", base() + "/matomo-reports?" + query);
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.json()).toMatchObject({
+        source: "matomo-marketing",
+        dataset: { kind: "marketing", connectionId, externalSiteId: "17" },
+        segment: "organic_search",
+        rows: [{ date: fixtureInput.date, complete: false,
+          metrics: { sessions: 0, pageviews: 0, bounceCount: 0, visitDurationSeconds: 0 },
+        }],
+        totalRows: 1,
+        lastCheckedAt: expect.any(String),
+        quality: { missingDays: ["2026-12-04"] },
+      });
+      expect(response.body).not.toContain("synthetic-history-token");
+      query.set("segment", "all");
+      const total = await p.call("owner", "GET", base() + "/matomo-reports?" + query);
+      expect(total.statusCode, total.body).toBe(200);
+      expect(total.json()).toMatchObject({ rows: [], totalRows: 0, quality: { status: "empty" } });
+      query.set("connectionId", randomUUID());
+      expect((await p.call("owner", "GET", base() + "/matomo-reports?" + query)).statusCode).toBe(403);
+      expect(remote.calls).toHaveLength(0);
     });
     it("previews verified stored observations without remote writes or external calls, and denies viewer mutation", async () => {
       expect(

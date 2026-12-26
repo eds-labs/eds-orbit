@@ -31,6 +31,7 @@ import { requireAnalyticsAccess } from "./gate.ts";
 import {
   siteInput,
   sitePatch,
+  siteTrafficSelection,
   versionInput,
   CONFIG_LEASE_MS,
 } from "./contract.ts";
@@ -54,9 +55,36 @@ export function publicSite(row: SiteRow) {
     },
   };
 }
-export async function readSites(tx: DbTx, scope: Scope) {
+export async function readSites(
+  tx: DbTx,
+  scope: Scope,
+  trafficClass: z.infer<typeof siteTrafficSelection> = "measurement",
+) {
   await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
-  return (await list(tx, scope, SITE_KIND)).map(publicSite);
+  const sites = (await list(tx, scope, SITE_KIND)).map(publicSite);
+  return trafficClass === "all"
+    ? sites
+    : sites.filter((site) => site.trafficClass === trafficClass);
+}
+async function lockSiteConfiguration(tx: DbTx, scope: Scope) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.workspaceId + ":" + scope.projectId + ":analytics-sites"}, 0))`;
+}
+function assertIsolatedOrigins(
+  config: z.output<typeof siteInput>,
+  others: ReturnType<typeof publicSite>[],
+  id?: string,
+) {
+  if (
+    others.some(
+      (site) =>
+        site.id !== id &&
+        site.trafficClass !== config.trafficClass &&
+        site.allowedOrigins.some((origin) =>
+          config.allowedOrigins.includes(origin),
+        ),
+    )
+  )
+    throw new DomainError("ANALYTICS_TEST_ORIGIN_OVERLAP", 409);
 }
 async function queue(tx: DbTx, scope: Scope, row: SiteRow) {
   await enqueue(
@@ -70,18 +98,20 @@ async function queue(tx: DbTx, scope: Scope, row: SiteRow) {
 export async function createSite(tx: DbTx, scope: Scope, input: unknown) {
   await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
   const config = siteInput.parse(input);
-  // Enforce the renewal batch bound even for concurrent owner creates.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.workspaceId + ":" + scope.projectId + ":analytics-sites"}, 0))`;
+  // Serialize configuration edits which share origin and renewal constraints.
+  await lockSiteConfiguration(tx, scope);
+  const sites = (await list(tx, scope, SITE_KIND)).map(publicSite);
+  if (sites.length >= 100) throw new DomainError("ANALYTICS_SITE_LIMIT", 409);
   if (
-    (await tx.entity.count({
-      where: {
-        workspaceId: scope.workspaceId,
-        projectId: scope.projectId,
-        kind: SITE_KIND,
-      },
-    })) >= 100
+    config.measurementSiteId &&
+    !sites.some(
+      (site) =>
+        site.id === config.measurementSiteId &&
+        site.trafficClass === "measurement",
+    )
   )
-    throw new DomainError("ANALYTICS_SITE_LIMIT", 409);
+    throw new DomainError("ANALYTICS_MEASUREMENT_SITE_NOT_FOUND", 404);
+  assertIsolatedOrigins(config, sites);
   const row = await create(tx, scope, SITE_KIND, {
     config,
     trackingId: randomBytes(24).toString("base64url"),
@@ -102,10 +132,17 @@ export async function changeSite(
 ) {
   await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
   const { version, ...patch } = sitePatch.parse(input);
+  await lockSiteConfiguration(tx, scope);
   const row = await entity(tx, scope, SITE_KIND, id);
   if (row.version !== version) throw new DomainError("VERSION_CONFLICT", 409);
   const d = data(row);
   const config = siteInput.parse({ ...d.config, ...patch });
+  if (patch.allowedOrigins)
+    assertIsolatedOrigins(
+      config,
+      (await list(tx, scope, SITE_KIND)).map(publicSite),
+      id,
+    );
   const changed = await update(tx, scope, row, {
     ...d,
     config,
@@ -164,7 +201,12 @@ export async function syncSite(scope: Scope, id: string, at = new Date()) {
       const row = await entity(tx, scope, SITE_KIND, id);
       const d = data(row);
       attemptedVersion = d.configVersion;
-      const config = siteInput.parse(d.config);
+      const {
+        trafficClass: _trafficClass,
+        testKind: _testKind,
+        measurementSiteId: _measurementSiteId,
+        ...config
+      } = siteInput.parse(d.config);
       const validUntil = new Date(at.getTime() + CONFIG_LEASE_MS);
       const site: AnalyticsSite = {
         id,

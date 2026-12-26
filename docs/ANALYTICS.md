@@ -132,6 +132,10 @@ Use `GET /sites/:siteId/conversions?conversionDefinition=orbit-conversions-v2` o
 - `grossPaidByCurrency` and `orderValueByCurrency` carry the exact amount as a decimal string in minor units together with its exponent. Currency labels accompany totals throughout the UI, API and MCP.
 - A Matomo comparison requires explicit equivalent goal semantics, scope, revision and period. The current parallel provider configuration is retained. Cost per conversion and ROAS require trustworthy matching cost evidence. Unavailable costs and ratios remain null.
 
+## Data quality and provider comparison
+
+Use the [AP03 contract](plans/orbit-analytics/AP03_DATA_QUALITY_COMPARISON.md) for site-level collection evidence, test sites, saved Matomo datasets and metric-specific comparisons.
+
 ## Reporting credentials and authorization
 
 Core uses `ANALYTICS_PROVISION_DATABASE_URL` only for configuration convergence and `ANALYTICS_REPORT_DATABASE_URL` for reporting. Reporting has no fallback to a more privileged credential. Both point to the independent analytics database; leave them unset when the optional module is unused. Public setup URLs are `ANALYTICS_PUBLIC_COLLECTOR_URL` and `ANALYTICS_PUBLIC_SDK_URL`.

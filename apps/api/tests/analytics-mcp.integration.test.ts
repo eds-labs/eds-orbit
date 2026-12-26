@@ -17,15 +17,26 @@ import {
 } from "./mcp-oauth-flow-helpers.ts";
 import { createSite } from "../src/modules/analytics/service.ts";
 import { analyticsTools } from "../src/modules/analytics/tools.ts";
+import type { AnalyticsDataQuality } from "../../../packages/analytics-store/src/data-quality.ts";
 import { lacksModuleConsent } from "../src/platform/mcp/scopes.ts";
 import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions.ts";
 import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality.ts";
-const remote = vi.hoisted(() => ({ sites: new Map<string, any>(), reads: 0 }));
+const remote = vi.hoisted(() => ({
+  sites: new Map<string, any>(),
+  reads: 0,
+  matomoConnector: "90000000-0000-4000-8000-000000000001",
+}));
 function facts(metricDefinition = "orbit-native-v1") {
   return {
     source: "orbit-native",
     metricDefinition,
-    period: { startDate: "2026-12-01", endDate: "2026-12-02", timezone: "UTC" },
+    period: {
+      startDate: "2026-12-01",
+      endDate: "2026-12-02",
+      timezone: "UTC",
+      start: "2026-12-01T00:00:00Z",
+      end: "2026-12-03T00:00:00Z",
+    },
     dataThrough: "2026-12-02T12:00:00Z",
     metrics:
       metricDefinition === "orbit-native-v2"
@@ -61,6 +72,61 @@ vi.mock("../src/modules/analytics/store.ts", () => ({
       remote.reads++;
       return facts(input.metricDefinition);
     },
+    readDataQuality: async (
+      _scope: unknown,
+      input: { metricDefinition?: AnalyticsDataQuality["metricDefinition"] },
+    ): Promise<AnalyticsDataQuality> => ({
+      source: "orbit-native",
+      metricDefinition: input.metricDefinition ?? "orbit-native-v1",
+      qualityDefinition: "orbit-data-quality-v1",
+      period: {
+        startDate: "2026-12-01",
+        endDate: "2026-12-01",
+        timezone: "UTC",
+        start: "2026-12-01T00:00:00Z",
+        end: "2026-12-02T00:00:00Z",
+      },
+      dataThrough: null,
+      quality: { status: "observed", reasons: [], missingDays: [] },
+      collector: { state: "healthy", checkedAt: "2026-12-02T12:00:00Z" },
+      worker: { state: "healthy", checkedAt: "2026-12-02T12:00:00Z" },
+      queue: {
+        pending: 0,
+        quarantined: 0,
+        derivedPending: 0,
+        oldestPendingAgeSeconds: null,
+        derivedOldestAgeSeconds: null,
+      },
+      watermarks: { occurredAt: null, receivedAt: null, processedAt: null },
+      diagnostics: {
+        missingSessionIdentity: 0,
+        missingVisitorIdentity: 0,
+        unattributedBusinessConversions: 0,
+      },
+      days: [
+        {
+          date: "2026-12-01",
+          status: "observed_zero",
+          reasons: [],
+          observedEvents: 0,
+          acceptedEvents: 0,
+          rejectedRequests: 0,
+          duplicateEvents: 0,
+          processedEvents: 0,
+          quarantinedEvents: 0,
+          retryAttempts: 0,
+          unmappedBusinessConversions: 0,
+          pendingEvents: 0,
+          periodQuarantinedEvents: 0,
+          derivedPending: 0,
+          missingSessionIdentity: 0,
+          missingVisitorIdentity: 0,
+          collectorMinutesChecked: 1440,
+          workerMinutesChecked: 1440,
+          expectedMinutes: 1440,
+        },
+      ],
+    }),
     readRealtime: async (_scope: unknown, metricDefinition?: string) =>
       facts(metricDefinition),
     readGoals: async () => ({
@@ -95,6 +161,79 @@ vi.mock("../src/modules/analytics/store.ts", () => ({
     throw new Error("REPORT_MUST_NOT_PROVISION");
   },
 }));
+vi.mock("../src/platform/modules/contributions.ts", async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import("../src/platform/modules/contributions.ts")
+    >();
+  const binding = { connectionId: remote.matomoConnector, siteId: "2" };
+  const description = {
+    binding,
+    label: "Fixture Matomo",
+    version: 1,
+    timezones: ["UTC"],
+    goals: [],
+    warnings: [],
+  };
+  return {
+    ...actual,
+    registeredAnalyticsHistorySource: (source: string) =>
+      source === "matomo"
+        ? {
+            list: async () => [description],
+            describe: async () => description,
+            savedPage: async (
+              _tx: unknown,
+              _scope: unknown,
+              _binding: unknown,
+              request: {
+                reportMethod?: string;
+                startDate: string;
+                endDate: string;
+              },
+            ) => {
+              const method = request.reportMethod ?? "VisitsSummary.get";
+              const rows =
+                method === "VisitsSummary.get"
+                  ? [
+                      {
+                        id: "fixture-summary",
+                        date: request.startDate,
+                        label: "Matomo daily",
+                        reportMethod: method,
+                        metrics: {
+                          sessions: 15,
+                          pageviews: 21,
+                          visitDurationSeconds: 100,
+                        },
+                        complete: true,
+                        limitations: [],
+                        sourceUpdatedAt: "2026-12-03T02:00:00Z",
+                        sourceReceivedAt: "2026-12-03T02:00:00Z",
+                        correctionVersion: 1,
+                        deleted: false,
+                      },
+                    ]
+                  : [];
+              return {
+                rows,
+                totalRows: rows.length,
+                dataThrough: rows[0]?.sourceUpdatedAt ?? null,
+                lastCheckedAt: rows[0]?.sourceUpdatedAt ?? null,
+                observations: [],
+                missingDays: rows.length ? [] : [request.startDate],
+              };
+            },
+          }
+        : actual.registeredAnalyticsHistorySource(source),
+  };
+});
+const storedReads = [
+  "analytics_matomo_datasets",
+  "analytics_matomo_reports",
+  "analytics_provider_comparison",
+];
+
 const required = [
   "analytics_sites_list",
   "analytics_overview",
@@ -262,11 +401,11 @@ describe.skipIf(
     vi.unstubAllEnvs();
     await closeDatabase();
   });
-  it("advertises14 read-only tools with explicit initially ungranted content scope", async () => {
+  it("advertises read-only tools with explicit initially ungranted content scope", async () => {
     const result = await rpc("tools/list", {});
     const tools = result.result.tools as Json[];
-    expect(analyticsTools).toHaveLength(14);
-    for (const name of required) {
+    expect(analyticsTools).toHaveLength(required.length + storedReads.length);
+    for (const name of [...required, ...storedReads]) {
       const tool = tools.find((t) => t.name === name);
       expect(tool, name).toBeDefined();
       expect(tool!.annotations.readOnlyHint).toBe(true);
@@ -331,10 +470,71 @@ describe.skipIf(
         metrics: sessionQualityFixtureMetrics,
       });
     }
+    const quality = await project.call(
+      "viewer",
+      "GET",
+      `/analytics/sites/${siteId}/data-quality?metricDefinition=${metricDefinition}`,
+    );
+    expect(quality.statusCode).toBe(200);
     const report = (
       await call("analytics_data_quality", { siteId, metricDefinition })
     ).result.structuredContent.result;
-    expect(report.metricDefinition).toBe(metricDefinition);
+    expect(report).toEqual(quality.json());
+    expect(report).toMatchObject({
+      metricDefinition,
+      qualityDefinition: "orbit-data-quality-v1",
+      days: [{ date: "2026-12-01", status: "observed_zero" }],
+    });
+  });
+  it("returns saved Matomo facts and guarded comparison consistently in REST and MCP", async () => {
+    const dataset = {
+      datasetKind: "marketing",
+      connectionId: remote.matomoConnector,
+      externalSiteId: "2",
+      timezone: "UTC",
+      startDate: "2026-12-01",
+      endDate: "2026-12-01",
+      segment: "organic_search",
+    };
+    for (const [tool, suffix, args] of [
+      ["analytics_matomo_datasets", "matomo-reports/datasets", {}],
+      ["analytics_matomo_reports", "matomo-reports", dataset],
+      ["analytics_provider_comparison", "provider-comparison", dataset],
+    ] as const) {
+      const http = await project.call(
+        "viewer",
+        "GET",
+        `/analytics/sites/${siteId}/${suffix}?${new URLSearchParams(args)}`,
+      );
+      expect(http.statusCode, suffix + " " + http.body).toBe(200);
+      const mcp = (await call(tool, { siteId, ...args })).result;
+      expect(mcp.isError, JSON.stringify(mcp)).not.toBe(true);
+      expect(mcp.structuredContent.result).toEqual(http.json());
+      if (tool === "analytics_matomo_reports")
+        expect(http.json()).toMatchObject({
+          segment: "organic_search",
+          rows: [{ metrics: { pageviews: 21 } }],
+        });
+      if (tool === "analytics_provider_comparison")
+        expect(http.json()).toMatchObject({
+          metricDefinition: "orbit-provider-comparison-v2",
+          segment: "organic_search",
+        });
+    }
+    const denied = await call(
+      "analytics_matomo_datasets",
+      { siteId },
+      limitedToken,
+    );
+    expect(denied.result.structuredContent.code).toBe("INSUFFICIENT_SCOPE");
+    expect(
+      (
+        await call("analytics_provider_comparison", {
+          siteId: foreignId,
+          ...dataset,
+        })
+      ).result.isError,
+    ).toBe(true);
   });
   it("keeps exact currency values, evidence and cohort metrics identical in REST and MCP", async () => {
     const selection = {

@@ -1,3 +1,7 @@
+import type {
+  MatomoSegment,
+  SavedMatomoRow,
+} from "../../../../../packages/module-contracts/src/analytics-provider-comparison.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { ImportedRow } from "../../../../../packages/analytics-store/src/import-contract.ts";
@@ -25,7 +29,31 @@ export type HistorySourcePage = {
   totalRows: number;
   missingDays: string[];
 };
+export type SavedHistorySourceRequest = {
+  startDate: string;
+  endDate: string;
+  timezone: string;
+  segment: MatomoSegment;
+  reportMethod?: string;
+  limit: number;
+  offset: number;
+};
+export type SavedHistorySourcePage = {
+  rows: SavedMatomoRow[];
+  totalRows: number;
+  dataThrough: string | null;
+  lastCheckedAt: string | null;
+  storedCoverageConfirmed?: boolean;
+  missingDays: string[];
+};
 export type AnalyticsHistorySource = {
+  savedPage?(
+    tx: DbTx,
+    scope: Scope,
+    binding: HistorySourceBinding,
+    request: SavedHistorySourceRequest,
+  ): Promise<SavedHistorySourcePage>;
+
   list(tx: DbTx, scope: Scope): Promise<HistorySourceDescription[]>;
   describe(
     tx: DbTx,
