@@ -176,7 +176,23 @@ describe("ERP targets on the project route table", () => {
       erpTargets.filter(({ area }) => area === "administration").map(({ id }) => id),
     ).toEqual(expect.arrayContaining(ids));
     expect(erpTargets.filter(({ area }) => area === "shipping").map(({ id }) => id))
-      .toEqual(["shipments", "supplier-dispatch"]);
+      .toEqual(["dispatch-workspace", "shipments", "supplier-dispatch"]);
+  });
+
+  it("exposes dispatch only with the pilot flag and both owning modules", () => {
+    const targetsFor = (moduleIds: string[], enabled: boolean) =>
+      erpNavigationTargets({
+        table,
+        projectCenterHref,
+        hrefOf: (key) => projectHref("p-1", routeFor(key)),
+        locale: "de",
+        moduleShown: (id) => moduleIds.includes(id),
+        features: { dispatchWorkspace: enabled },
+      }).map(({ id }) => id);
+    expect(targetsFor(["sales", "logistics"], true)).toContain("dispatch-workspace");
+    expect(targetsFor(["sales", "logistics"], false)).not.toContain("dispatch-workspace");
+    expect(targetsFor(["logistics"], true)).not.toContain("dispatch-workspace");
+    expect(targetsFor(["logistics"], true)).toContain("shipments");
   });
 
   it("keeps stock and shipping workspaces favoritable and resolves bookmarks to the same target", () => {
@@ -203,6 +219,7 @@ describe("ERP targets on the project route table", () => {
     expect(active("sales-record", "kind=order&view=pick-lists")?.id).toBe("pick-lists");
     expect(active("sales-record", "kind=order")?.id).toBe("sales-orders");
     expect(active("logistics", "shipment=legacy")?.id).toBe("shipments");
+    expect(active("logistics", "view=dispatch")?.id).toBe("dispatch-workspace");
     expect(active("logistics", "view=returns")?.id).toBe("customer-returns");
   });
 

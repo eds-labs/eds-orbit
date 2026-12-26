@@ -38,7 +38,7 @@ const stateLabels = {
   }
 >;
 
-const reasonLabels = {
+export const shippingReadinessReasonLabels = {
   ORDER_NOT_RELEASED: ["Auftrag freigeben.", "Release the order."],
   ORDER_CLOSED: ["Der Auftrag ist geschlossen.", "The order is closed."],
   NOT_WAREHOUSE_SHIPMENT: [
@@ -117,6 +117,12 @@ const reasonLabels = {
   SalesShippingReadiness["reasons"][number],
   readonly [string, string]
 >;
+
+export function shippingReadinessReasonLabel(code: string, locale: "de" | "en") {
+  return Object.hasOwn(shippingReadinessReasonLabels, code)
+    ? shippingReadinessReasonLabels[code as keyof typeof shippingReadinessReasonLabels][locale === "de" ? 0 : 1]
+    : undefined;
+}
 
 type Problem = "permission" | "conflict" | "unavailable" | "request";
 
@@ -332,7 +338,7 @@ export function OrderShippingReadiness({
         <ul className="list-disc space-y-1 pl-5 text-sm">
           {snapshot.reasons.map((reason) => (
             <li key={reason}>
-              {reasonLabels[reason][locale === "de" ? 0 : 1]}
+              {shippingReadinessReasonLabels[reason][locale === "de" ? 0 : 1]}
             </li>
           ))}
         </ul>

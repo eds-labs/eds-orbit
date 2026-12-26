@@ -21,6 +21,7 @@ import {
   quickArticleStandardLayout,
   quickArticleStudioView,
 } from "./inventory-quick.ts";
+import { dispatchQuickStandardLayout, dispatchQuickStudioView } from "./logistics-dispatch.ts";
 import {
   logisticsReturnDetailStandardLayout,
   logisticsReturnDetailStudioView,
@@ -87,6 +88,7 @@ type Standard = (locale: Locale) => StudioLayout;
 // Index the same shipped layouts used by records and by profile starters.
 const standards = new Map<string, readonly Standard[]>([
   [fullArticleStudioView.key, [fullArticleStandardLayout]],
+  [dispatchQuickStudioView.key, [dispatchQuickStandardLayout]],
   [quickArticleStudioView.key, [quickArticleStandardLayout]],
   [
     partnerContactStudioView.key,

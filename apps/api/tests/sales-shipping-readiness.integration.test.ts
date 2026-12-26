@@ -5,7 +5,9 @@ import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regu
 import {
   salesDeliveryAssistantView,
   salesDeliveryPreviewView,
+  salesDispatchDeliveryAssistantView,
 } from "../../../packages/schemas/src/sales-delivery-assistant.ts";
+import { salesDispatchDetail, salesDispatchEligibility } from "../../../packages/schemas/src/sales-dispatch-workspace.ts";
 import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
 import {
   salesShippingReadinessQueueView,
@@ -39,6 +41,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       ORBIT_LOGISTICS: "true",
       ORBIT_ENTITLEMENT_MODE: "internal",
       ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "false",
+      ORBIT_SALES_DISPATCH_WORKSPACE: "true",
       EXECUTION_MODE: "test",
       ENABLE_EXTERNAL_WRITES: "false",
     })) vi.stubEnv(key, value);
@@ -240,63 +243,259 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     return items;
   }
 
-  it("reports reserved goods and prepares delivery when the order also has a shipping charge", async () => {
-    const draft = orderDraft(await stock(10));
-    const { id } = await okay<{ id: string }>(
-      request("POST", "/order-drafts/save-and-release", {
-        requestId: randomUUID(),
-        draft: {
-          ...draft,
-          terms: { ...draft.terms, shippingMethodId: pricedShippingMethodId },
-        },
-      }),
-    );
-    const orderPath = `/orders/${id}`;
-    const record = salesRecordView.parse(
-      await okay(request("GET", `/records/order/${id}`)),
-    );
-    const [goods, charge] = record.lines.map(({ id }) => id);
-    expect(record.lines[1]).toMatchObject({ shippingCharge: true, reserved: 0 });
-    expect(await read(orderPath + "/shipping-readiness")).toMatchObject({
-      state: "ready",
-      lines: [{ lineId: goods, ready: 10 }],
-    });
-    expect(record.availability).toBe("reserved");
+  it.each(["delivery-assistant", "dispatch-delivery-assistant"])(
+    "%s prepares reserved goods and the existing commercial shipping charge",
+    async (endpoint) => {
+      const draft = orderDraft(await stock(10));
+      const { id } = await okay<{ id: string }>(
+        request("POST", "/order-drafts/save-and-release", {
+          requestId: randomUUID(),
+          draft: {
+            ...draft,
+            terms: { ...draft.terms, shippingMethodId: pricedShippingMethodId },
+          },
+        }),
+      );
+      const orderPath = `/orders/${id}`;
+      const record = salesRecordView.parse(
+        await okay(request("GET", `/records/order/${id}`)),
+      );
+      const [goods, charge] = record.lines.map(({ id }) => id);
+      expect(record.lines[1]).toMatchObject({
+        shippingCharge: true,
+        reserved: 0,
+      });
+      expect(await read(orderPath + "/shipping-readiness")).toMatchObject({
+        state: "ready",
+        lines: [{ lineId: goods, ready: 10 }],
+      });
+      expect(record.availability).toBe("reserved");
 
-    const assistantPath = orderPath + "/delivery-assistant";
-    const assistant = salesDeliveryAssistantView.parse(
+      const assistantPath = orderPath + "/" + endpoint;
+      const assistantSchema =
+        endpoint === "dispatch-delivery-assistant"
+          ? salesDispatchDeliveryAssistantView
+          : salesDeliveryAssistantView;
+      const assistant = assistantSchema.parse(
+        await okay(request("GET", assistantPath)),
+      );
+      expect(assistant.lines).toMatchObject([
+        { lineId: goods, physical: true, recommended: 10 },
+        { lineId: charge, physical: false, recommended: 1 },
+      ]);
+      const input = {
+        deliveredOn: assistant.deliveredOn,
+        ...("dispatchToken" in assistant && {
+          dispatchToken: assistant.dispatchToken,
+        }),
+        lines: assistant.lines.map(({ lineId, recommended }) => ({
+          lineId,
+          quantity: recommended,
+        })),
+      };
+      const preview = salesDeliveryPreviewView.parse(
+        await okay(request("POST", assistantPath + "/preview", input)),
+      );
+      expect(
+        Object.fromEntries(preview.lines.map((line) => [line.lineId, line])),
+      ).toMatchObject({
+        [goods!]: { quantity: 10, additionalReservation: 0 },
+        [charge!]: { quantity: 1, additionalReservation: 0 },
+      });
+      const booked = await okay<{
+        lines: { lineId: string; quantity: number }[];
+      }>(
+        request("POST", assistantPath + "/book", {
+          ...input,
+          externalKey: randomUUID(),
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+        }),
+      );
+      expect(
+        Object.fromEntries(
+          booked.lines.map(({ lineId, quantity }) => [lineId, quantity]),
+        ),
+      ).toEqual({
+        [goods!]: 10,
+        [charge!]: 1,
+      });
+    },
+  );
+
+  it("limits the dispatch assistant to reserved quantities and resumes only the active pick", async () => {
+    const { path, orderId, itemId } = await release(6);
+    const assistantPath = `/orders/${orderId}/dispatch-delivery-assistant`;
+    const detail = async () => salesDispatchDetail.parse(
+      await okay(request("GET", `/dispatch-workspace/${orderId}`)),
+    );
+    expect((await detail()).row.status).toBe("blocked");
+    const blocked = await request("GET", assistantPath);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({
+      error: { code: "PARTIAL_DELIVERY_DISABLED" },
+    });
+    await okay(policy(path, 0, true));
+    await postReceipt(itemId, 4);
+
+    const legacy = salesDeliveryAssistantView.parse(
+      await okay(request("GET", `/orders/${orderId}/delivery-assistant`)),
+    );
+    expect(legacy.lines[0]).toMatchObject({ recommended: 10 });
+    const dispatch = salesDispatchDeliveryAssistantView.parse(
       await okay(request("GET", assistantPath)),
     );
-    expect(assistant.lines).toMatchObject([
-      { lineId: goods, physical: true, recommended: 10 },
-      { lineId: charge, physical: false, recommended: 1 },
-    ]);
+    expect(dispatch.lines[0]).toMatchObject({ recommended: 6 });
+    expect(await detail()).toMatchObject({
+      canBookDelivery: true,
+      row: { status: "partial", readiness: "partial" },
+      lines: [{ outstanding: 10, reserved: 6, ready: 6 }],
+    });
+    const { lineId } = dispatch.lines[0]!;
     const input = {
-      deliveredOn: assistant.deliveredOn,
-      lines: assistant.lines.map(({ lineId, recommended }) => ({
-        lineId,
-        quantity: recommended,
-      })),
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 6 }],
     };
+    const excess = await request("POST", assistantPath + "/preview", {
+      ...input,
+      lines: [{ lineId, quantity: 7 }],
+    });
+    expect(excess.statusCode).toBe(409);
+    expect(excess.json()).toMatchObject({
+      error: { code: "DISPATCH_SELECTION_INVALID" },
+    });
     const preview = salesDeliveryPreviewView.parse(
       await okay(request("POST", assistantPath + "/preview", input)),
     );
-    expect(Object.fromEntries(preview.lines.map((line) => [line.lineId, line]))).toMatchObject({
-      [goods!]: { quantity: 10, additionalReservation: 0 },
-      [charge!]: { quantity: 1, additionalReservation: 0 },
+    await okay(claim(path, (await read(path)).readinessToken!));
+
+    const outdated = await request("POST", assistantPath + "/book", {
+      ...input,
+      approvalHash: preview.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
     });
-    const booked = await okay<{ lines: { lineId: string; quantity: number }[] }>(
-      request("POST", assistantPath + "/book", {
-        ...input,
-        externalKey: randomUUID(),
-        approvalHash: preview.approvalHash,
-        confirmed: true,
-      }),
+    expect(outdated.statusCode).toBe(409);
+    expect(outdated.json()).toMatchObject({
+      error: { code: "SHIPPING_READINESS_STALE" },
+    });
+
+    const picked = salesDispatchDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
     );
-    expect(Object.fromEntries(booked.lines.map(({ lineId, quantity }) => [lineId, quantity]))).toEqual({
-      [goods!]: 10,
-      [charge!]: 1,
+    expect(picked.activePick).toBe(true);
+    expect(await detail()).toMatchObject({
+      pickId: expect.any(String),
+      canBookDelivery: true,
+      row: { status: "processing", activePick: true },
+      lines: [{ picked: 6 }],
     });
+    const batch = salesDispatchEligibility.parse(await okay(request(
+      "POST", "/dispatch-workspace/eligibility", { orderIds: [orderId] },
+    )));
+    expect(batch.items).toMatchObject([{ orderId, action: "continue-pick" }]);
+    expect(picked.lines[0]).toMatchObject({ lineId, recommended: 6 });
+    const pickedInput = { ...input, dispatchToken: picked.dispatchToken };
+    const reduced = await request("POST", assistantPath + "/preview", {
+      ...pickedInput,
+      lines: [{ lineId, quantity: 5 }],
+    });
+    expect(reduced.statusCode).toBe(409);
+    expect(reduced.json()).toMatchObject({
+      error: { code: "ORDER_PICK_DELIVERY_MISMATCH" },
+    });
+    const methodOverride = await request("POST", assistantPath + "/preview", {
+      ...pickedInput,
+      shippingMethodId: pricedShippingMethodId,
+    });
+    expect(methodOverride.statusCode).toBe(409);
+    expect(methodOverride.json()).toMatchObject({
+      error: { code: "ORDER_PICK_HEADER_LOCKED" },
+    });
+
+    const ready = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", pickedInput)),
+    );
+    const booking = {
+      ...pickedInput,
+      approvalHash: ready.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
+    };
+    const receipts = await Promise.all([
+      okay(request("POST", assistantPath + "/book", booking)),
+      okay(request("POST", assistantPath + "/book", booking)),
+    ]);
+    expect(receipts[0]).toEqual(receipts[1]);
+    expect(receipts[0]).toMatchObject({ lines: [{ lineId, quantity: 6 }] });
+    expect(await read(path)).toMatchObject({
+      state: "blocked",
+      lines: [{ outstanding: 4, reserved: 0, ready: 0 }],
+    });
+    expect(await detail()).toMatchObject({
+      row: { status: "processing", readiness: "blocked", shipmentState: "pending" },
+      lines: [{ outstanding: 4, delivered: 6, shipped: 0 }],
+    });
+    await fixture.run(async (tx) => {
+      expect(await tx.financeDelivery.count({ where: { orderId } })).toBe(1);
+      expect(
+        await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }),
+      ).toMatchObject({ onHand: 4, reserved: 0 });
+    });
+  });
+
+  it("requires a complete dispatch selection when the order disallows partial deliveries", async () => {
+    const { orderId } = await release(10);
+    const assistantPath = `/orders/${orderId}/dispatch-delivery-assistant`;
+    const dispatch = salesDispatchDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
+    );
+    const { lineId } = dispatch.lines[0]!;
+    const result = await request("POST", assistantPath + "/preview", {
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 9 }],
+    });
+    expect(result.statusCode).toBe(409);
+    expect(result.json()).toMatchObject({
+      error: { code: "PARTIAL_DELIVERY_DISABLED" },
+    });
+    const full = {
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 10 }],
+    };
+    const unavailableMethod = await request(
+      "POST",
+      assistantPath + "/preview",
+      {
+        ...full,
+        shippingMethodId: randomUUID(),
+      },
+    );
+    expect(unavailableMethod.statusCode).toBe(409);
+    expect(unavailableMethod.json()).toMatchObject({
+      error: { code: "SHIPPING_METHOD_UNAVAILABLE" },
+    });
+    const override = { ...full, shippingMethodId: pricedShippingMethodId };
+    const preview = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", override)),
+    );
+    expect(preview.shippingMethod?.id).toBe(pricedShippingMethodId);
+    const changed = await request("POST", assistantPath + "/book", {
+      ...full,
+      approvalHash: preview.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
+    });
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({
+      error: { code: "DELIVERY_PREVIEW_CHANGED" },
+    });
+    expect(
+      (await request("GET", assistantPath, undefined, "viewer")).statusCode,
+    ).toBe(403);
   });
 
   it("keeps the order released, projects reserved partial quantities only with consent and guards the native handoff", async () => {

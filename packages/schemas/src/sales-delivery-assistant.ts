@@ -65,6 +65,23 @@ export const salesDeliveryAssistantView = z.strictObject({
   lines: z.array(assistantLine).max(100),
 });
 
+export const salesDispatchDeliveryAssistantView =
+  salesDeliveryAssistantView.extend({
+    dispatchToken: approvalHash,
+    activePick: z.boolean(),
+    partialDeliveryAllowed: z.boolean(),
+  });
+
+export const salesDispatchDeliveryPreviewInput =
+  salesDeliveryPreviewInput.extend({
+    dispatchToken: approvalHash,
+  });
+
+export const salesDispatchDeliveryBookingInput =
+  salesDeliveryBookingInput.extend({
+    dispatchToken: approvalHash,
+  });
+
 export const salesDeliveryPreviewView = salesDeliveryAssistantView.extend({
   approvalHash,
   orderRevision: z.int().positive().optional(),
@@ -91,6 +108,9 @@ export const salesDeliveryBookingView = z.strictObject({
 
 export type SalesDeliveryAssistant = z.output<
   typeof salesDeliveryAssistantView
+>;
+export type SalesDispatchDeliveryAssistant = z.output<
+  typeof salesDispatchDeliveryAssistantView
 >;
 export type SalesDeliveryPreviewInput = z.output<
   typeof salesDeliveryPreviewInput
