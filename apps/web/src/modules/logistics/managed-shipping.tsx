@@ -22,6 +22,8 @@ import {
   actualCostFields,
   actualCostFromForm,
 } from "./shipment-operational-facts";
+import type { ShipmentInput } from "../../../../../packages/schemas/src/customer-shipping";
+import type { ShipmentWorkflowParcel } from "../../../../../packages/schemas/src/logistics-shipment-workflow";
 import type { ManagedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment";
 import type { ShippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master";
 
@@ -150,21 +152,62 @@ function dispatchError(error: unknown, L: Localize): never {
   throw error;
 }
 
+export function parcelMeasureFields(
+  L: Localize,
+  values?: ShipmentInput["parcel"],
+): ActionField[] {
+  return [
+    { name: "weightGrams", label: L("Gewicht (g)", "Weight (g)"), max: 70_000 },
+    { name: "lengthMm", label: L("Länge (mm)", "Length (mm)"), max: 3_000 },
+    { name: "widthMm", label: L("Breite (mm)", "Width (mm)"), max: 3_000 },
+    { name: "heightMm", label: L("Höhe (mm)", "Height (mm)"), max: 3_000 },
+  ].map(({ name, label, max }) => ({
+    name,
+    label,
+    max,
+    min: 1,
+    type: "number",
+    step: "1",
+    value: values ? String(values[name as keyof typeof values]) : undefined,
+  }));
+}
+
+export function parcelMeasuresFromForm(data: FormData) {
+  return {
+    weightGrams: n(data, "weightGrams"),
+    lengthMm: n(data, "lengthMm"),
+    widthMm: n(data, "widthMm"),
+    heightMm: n(data, "heightMm"),
+  };
+}
+
 export function PrepareManagedShipment({
   base,
   deliveries,
   initialDeliveryId,
+  defaults,
+  replacement,
   onChanged,
   L,
 }: {
   base: string;
   deliveries: Delivery[];
   initialDeliveryId?: string;
-  onChanged: () => void;
+  defaults?: {
+    methodId: string | null;
+    recipient: ShipmentInput["parcel"]["recipient"] | null;
+  };
+  replacement?: Pick<
+    ShipmentWorkflowParcel,
+    "id" | "lines" | "parcel" | "method"
+  >;
+  onChanged?: () => void;
   L: Localize;
 }) {
-  const [open, setOpen] = useState(false);
-  const [methodId, setMethodId] = useState("");
+  const [open, setOpen] = useState(Boolean(replacement));
+  const [methodId, setMethodId] = useState(
+    replacement?.method?.methodId ?? defaults?.methodId ?? "",
+  );
   const selection = useParcelLines(base, open, initialDeliveryId);
   const [preview, setPreview] = useState<{
     fingerprint: string;
@@ -182,38 +225,12 @@ export function PrepareManagedShipment({
     ["postalCode", L("Empfänger-Postleitzahl", "Recipient postal code")],
     ["city", L("Empfängerort", "Recipient city")],
     ["country", L("Empfänger-Ländercode", "Recipient country code")],
-  ];
+  ] as const;
+  const recipient = defaults?.recipient ?? replacement?.parcel.recipient;
   const fields: ActionField[] = [
-    ...address.map(([name, label]) => ({ name: name!, label: label! })),
-    ...(pickup ? [] : transportFields(L)),
-    {
-      name: "weightGrams",
-      label: L("Gewicht (g)", "Weight (g)"),
-      type: "number",
-      min: 1,
-      max: 70_000,
-    },
-    {
-      name: "lengthMm",
-      label: L("Länge (mm)", "Length (mm)"),
-      type: "number",
-      min: 1,
-      max: 3_000,
-    },
-    {
-      name: "widthMm",
-      label: L("Breite (mm)", "Width (mm)"),
-      type: "number",
-      min: 1,
-      max: 3_000,
-    },
-    {
-      name: "heightMm",
-      label: L("Höhe (mm)", "Height (mm)"),
-      type: "number",
-      min: 1,
-      max: 3_000,
-    },
+    ...(recipient ? [] : address.map(([name, label]) => ({ name, label }))),
+    ...(pickup ? [] : transportFields(L, replacement?.parcel.transport)),
+    ...parcelMeasureFields(L, replacement?.parcel),
   ];
   return (
     <details
@@ -222,10 +239,14 @@ export function PrepareManagedShipment({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
-        {L(
-          "Sendung mit Versandart vorbereiten",
-          "Prepare shipment with a shipping method",
-        )}
+        {replacement
+          ? L("Ersatzpaket vorbereiten", "Prepare replacement parcel")
+          : defaults
+            ? L("Paket hinzufügen", "Add parcel")
+            : L(
+                "Sendung mit Versandart vorbereiten",
+                "Prepare shipment with a shipping method",
+              )}
       </summary>
       {open && methods.loading && <Loading />}
       {methods.error && (
@@ -249,7 +270,7 @@ export function PrepareManagedShipment({
           {L("Versandart", "Shipping method")}
           <select
             className="input"
-            value={methodId}
+            value={method?.methodId ?? ""}
             onChange={(event) => setMethodId(event.currentTarget.value)}
           >
             <option value="">
@@ -259,35 +280,51 @@ export function PrepareManagedShipment({
               <option key={item.methodId} value={item.methodId}>
                 {item.methodName}
                 {item.carrierName ? ` · ${item.carrierName}` : ""}
+                {defaults && item.productCode ? ` · ${item.productCode}` : ""}
                 {item.environment === "test" ? " · Test" : ""}
               </option>
             ))}
           </select>
         </label>
       )}
+      {open && recipient && (
+        <div>
+          <strong>
+            {L("Lieferadresse des Lieferscheins", "Delivery note address")}
+          </strong>
+          <p className="[overflow-wrap:anywhere]">
+            {recipient.name} · {recipient.street} · {recipient.postalCode}{" "}
+            {recipient.city} · {recipient.country}
+          </p>
+        </div>
+      )}
       {open && items.length > 0 && (
         <ActionForm
           title={L("Sendung vorbereiten", "Prepare shipment")}
-          submit={L("Sendung speichern", "Save shipment")}
+          submit={
+            defaults
+              ? L("Paket speichern", "Save parcel")
+              : L("Sendung speichern", "Save shipment")
+          }
+          submitDisabled={Boolean(defaults && !method)}
           fields={fields}
           onSubmit={async (data, key, _requestedAt, submitter) => {
             const draft = {
               deliveryId: selection.deliveryId,
               lines: readParcelLines(data, selection, L),
               parcel: {
-                recipient: Object.fromEntries(
-                  address.map(([name]) => [
-                    name,
-                    name === "country"
-                      ? t(data, name).trim().toUpperCase()
-                      : t(data, name!),
-                  ]),
-                ),
+                recipient:
+                  recipient ??
+                  Object.fromEntries(
+                    address.map(([name]) => [
+                      name,
+                      name === "country"
+                        ? t(data, name).trim().toUpperCase()
+                        : t(data, name),
+                    ]),
+                  ),
                 transport: pickup ? undefined : transportFromForm(data),
-                weightGrams: n(data, "weightGrams"),
-                lengthMm: n(data, "lengthMm"),
-                widthMm: n(data, "widthMm"),
-                heightMm: n(data, "heightMm"),
+                ...parcelMeasuresFromForm(data),
               },
             };
             const fingerprint = JSON.stringify(draft);
@@ -325,10 +362,11 @@ export function PrepareManagedShipment({
                 methodId: method.methodId,
                 methodVersion: method.methodVersion,
                 tariffDecisionKey: option?.decisionKey ?? undefined,
+                replacesShipmentId: replacement?.id,
               });
               setPreview(null);
               setOpen(false);
-              onChanged();
+              onChanged?.();
             } catch (error) {
               if (error instanceof ApiError && error.code.includes("TARIFF")) {
                 throw new Error(
@@ -353,7 +391,22 @@ export function PrepareManagedShipment({
             }
           }}
         >
-          <ParcelLines deliveries={deliveries} selection={selection} L={L} />
+          <ParcelLines
+            deliveries={deliveries}
+            selection={selection}
+            fixedDelivery={Boolean(defaults)}
+            previous={
+              replacement
+                ? new Map(
+                    replacement.lines.map(({ lineId, quantity }) => [
+                      lineId,
+                      quantity,
+                    ]),
+                  )
+                : undefined
+            }
+            L={L}
+          />
           <Button type="submit" data-action="preview-tariff">
             {L("Tarif prüfen", "Preview tariff")}
           </Button>
@@ -586,9 +639,10 @@ export function ManagedShipmentDetails({
                     externalKey: key,
                     confirmed: form.has("confirmed"),
                     trackingNumber: t(form, "trackingNumber") || undefined,
-                    actualCost: pickup || !owner
-                      ? undefined
-                      : actualCostFromForm(form, L),
+                    actualCost:
+                      pickup || !owner
+                        ? undefined
+                        : actualCostFromForm(form, L),
                   });
                   record.refresh();
                   onChanged();

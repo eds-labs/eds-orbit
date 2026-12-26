@@ -758,6 +758,7 @@ function OrbitSession({
       partnerHistories: registry.partnerHistories,
       salesOrderQuick: registry.salesOrderQuick,
       dispatchWorkspace: registry.dispatchWorkspace,
+      deliveryShipmentWorkflow: registry.deliveryShipmentWorkflow,
       salesArticleCreation: registry.salesArticleCreation,
       homeWidgets:
         features.homeWidgets === true

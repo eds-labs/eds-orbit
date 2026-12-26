@@ -162,11 +162,11 @@ async function shippingPickPlan(
     : { reasons: [...new Set([...reasons, combined.reason])] };
 }
 
-/** Recheck the warehouse shipping header for a selected or overridden method. */
-export async function shippingPrerequisites(
+/** Shared address and method checks for both draft assessment and warehouse delivery. */
+export async function shippingHeaderPrerequisites(
   tx: DbTx,
   scope: Scope,
-  order: Order,
+  order: Pick<Order, "documentAddresses" | "destination">,
   methodId: string | null | undefined,
 ) {
   const reasons: Reason[] = [];
@@ -187,7 +187,18 @@ export async function shippingPrerequisites(
     : null;
   if (!methodId) reasons.push("SHIPPING_METHOD_REQUIRED");
   else if (!method) reasons.push("SHIPPING_METHOD_UNAVAILABLE");
-  else if (order.destination) {
+  return { method, reasons };
+}
+
+/** Recheck the warehouse shipping header for a selected or overridden method. */
+export async function shippingPrerequisites(
+  tx: DbTx,
+  scope: Scope,
+  order: Order,
+  methodId: string | null | undefined,
+) {
+  const { method, reasons } = await shippingHeaderPrerequisites(tx, scope, order, methodId);
+  if (methodId && method && order.destination) {
     try {
       await assertDeliveryShippingMethodTax(
         tx,

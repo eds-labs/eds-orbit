@@ -12,6 +12,8 @@ import * as sales from "../../src/modules/finance/sales/service.ts";
 import type {
   ShippingCarrier,
   CarrierBooking,
+  CarrierVoidRequest,
+  CarrierVoidResult,
 } from "../../src/modules/finance/shipping/carrier.ts";
 import type { ShipmentInput } from "../../../../packages/schemas/src/customer-shipping.ts";
 
@@ -45,6 +47,8 @@ export class FixtureCarrier implements ShippingCarrier {
   idempotentBooking = true as const;
   loseNextResponse = false;
   unknownLookup = false;
+  loseNextVoidResponse = false;
+  unknownVoidLookup = false;
   constructor(readonly ledger: string) {
     if (!existsSync(ledger))
       writeFileSync(ledger, JSON.stringify({ attempts: 0, records: {} }), {
@@ -54,6 +58,7 @@ export class FixtureCarrier implements ShippingCarrier {
   data(): {
     attempts: number;
     records: Record<string, Omit<CarrierBooking, "labelPdf"> & { pdf: string }>;
+    voids?: Record<string, CarrierVoidRequest>;
   } {
     return JSON.parse(readFileSync(this.ledger, "utf8"));
   }
@@ -93,7 +98,42 @@ export class FixtureCarrier implements ShippingCarrier {
     }
     return this.booking(d.records[reference]!);
   }
-  async track(_id: string) {
+  async void(request: CarrierVoidRequest): Promise<CarrierVoidResult> {
+    const ledger = this.data();
+    const booking = ledger.records[request.providerReference];
+    if (booking?.bookingId !== request.bookingId) return { status: "unknown" };
+    const voids = (ledger.voids ??= {});
+    const previous = voids[request.bookingId];
+    if (previous) {
+      return {
+        status:
+          previous.requestId === request.requestId ? "confirmed" : "unknown",
+      };
+    }
+    voids[request.bookingId] = request;
+    writeFileSync(this.ledger, JSON.stringify(ledger), { mode: 0o600 });
+    if (this.loseNextVoidResponse) {
+      this.loseNextVoidResponse = false;
+      throw new Error("Synthetic response lost after void");
+    }
+    return { status: "confirmed" };
+  }
+
+  async lookupVoid(request: CarrierVoidRequest): Promise<CarrierVoidResult> {
+    if (this.unknownVoidLookup) return { status: "unknown" };
+    const { records, voids } = this.data();
+    if (records[request.providerReference]?.bookingId !== request.bookingId)
+      return { status: "unknown" };
+    const previous = voids?.[request.bookingId];
+    if (!previous) return { status: "absent" };
+    return {
+      status:
+        previous.requestId === request.requestId ? "confirmed" : "unknown",
+    };
+  }
+
+  async track(id: string) {
+    if (this.data().voids?.[id]) return [];
     const t = "2026-11-29T12:00:00.000Z";
     return [
       { externalKey: "transit-1", state: "in_transit" as const, occurredAt: t },

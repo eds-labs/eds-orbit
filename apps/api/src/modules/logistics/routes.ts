@@ -2,6 +2,8 @@ import { shipmentViewForOperator } from "./shipping-cost-access.ts";
 import { shipmentParcelLines } from "../../../../../packages/schemas/src/logistics-parcel-lines.ts";
 import { parcelLinesForDelivery } from "./parcel-lines.ts";
 import { managedShipmentRoutes } from "./managed-shipment-routes.ts";
+import { shipmentWorkflowRoutes } from "./workflow-routes.ts";
+import { shipmentWorkflowBatchRoutes } from "./workflow-batch-routes.ts";
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import {
@@ -115,6 +117,8 @@ function returnOptions(
 export const routes: RoutesContribution = (context) => {
   const { app, auth } = context;
   managedShipmentRoutes(context);
+  shipmentWorkflowRoutes(context);
+  shipmentWorkflowBatchRoutes(context);
   const b = "/api/projects/:projectId/finance";
   const id = (params: { id?: string }) => z.uuid().parse(params.id);
   const projectId = (req: FastifyRequest) =>
@@ -199,6 +203,10 @@ export const routes: RoutesContribution = (context) => {
       return ship.shipmentLabel(tx, s, id(req.params as { id: string }));
     });
     if (!row.labelFileId) throw new DomainError("NOT_FOUND", 404);
+    const expected = z.object({ labelFileId: z.uuid().toLowerCase().optional() })
+      .parse(req.query).labelFileId;
+    if (expected && row.labelFileId !== expected)
+      throw new DomainError("SHIPPING_LABEL_CHANGED", 409);
     const file = await readFile(s, row.labelFileId);
     return reply
       .type("application/pdf")

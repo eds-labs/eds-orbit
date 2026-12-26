@@ -178,6 +178,10 @@ export const webRegistry: WebRegistry = {
     () => import("./sales/dispatch-workspace").then(({ DispatchWorkspace }) => DispatchWorkspace),
     { loading: () => createElement(Loading) },
   ),
+  deliveryShipmentWorkflow: dynamic(
+    () => import("./logistics/delivery-shipment-workflow").then(({ DeliveryShipmentWorkflow }) => DeliveryShipmentWorkflow),
+    { loading: () => createElement(Loading) },
+  ),
   salesOrderQuick: dynamic(
     () => import("./sales/order-record").then(({ OrderRecordContent }) => OrderRecordContent),
     { loading: () => createElement(Loading) },

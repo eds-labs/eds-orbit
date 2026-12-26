@@ -30,6 +30,7 @@ import {
   type CommerceSalesOrderImportReceipt,
 } from "../../../../../packages/schemas/src/sales-commerce-order-import.ts";
 import { frozenSalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-representative-reference.ts";
+import { authorize } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import {
   offerCompanyForPartner,
@@ -89,6 +90,9 @@ import {
   physicalLine,
 } from "./set-fulfilment.ts";
 import { availableWithin, stockPositionIds } from "./stock-availability.ts";
+import { assertOrderReviewReleaseAllowed } from "./order-review-access.ts";
+import { updateShippingReadinessPolicy } from "./shipping-readiness-policy.ts";
+import { WRITE } from "./permissions.ts";
 
 export { salesOrderReleaseInput as releaseOrderInput };
 
@@ -125,6 +129,7 @@ const orderReleaseSelect = {
   releaseVersion: true,
   immediateSale: true,
   noChargeReplacement: true,
+  directFulfillment: true,
 } satisfies Prisma.FinanceSaleOrderSelect;
 type ReleaseOrder = Prisma.FinanceSaleOrderGetPayload<{
   select: typeof orderReleaseSelect;
@@ -446,6 +451,7 @@ async function prepareOrderRelease(
     amounts,
     processProfile,
     assignedStock,
+    draftLines: draft.lines,
   };
 }
 
@@ -702,12 +708,72 @@ export async function saveAndReleaseOrderDraft(
   return { id: order.id };
 }
 
+/** Read the same draft, tax, document, discount and order constraints as release. */
+export async function prepareReviewedRelease(tx: DbTx, s: Scope, id: string) {
+  await requireModule(tx, s);
+  const order = await findOrder(tx, s, id);
+  requireReleaseLane(order, false);
+  if (order.status !== "draft")
+    throw new DomainError("ORDER_ALREADY_RELEASED", 409);
+  const prepared = await prepareOrderRelease(tx, s, order, "delivery", new Date());
+  const discountApproval = await readSalesDiscountApproval(
+    tx, s, releaseDiscountBinding(s, order, prepared, {}),
+  );
+  const regulatoryOperation = await draftRegulatoryOperation(tx, s, id, prepared);
+  return {
+    ...prepared,
+    expectedVersion: order.version,
+    discountApproval,
+    regulatoryDecision: regulatoryOperation
+      ? (await assessProductOperation(tx, s, regulatoryOperation)).decision
+      : "allowed",
+  };
+}
+
+/** Internal commit used by the reviewed lane inside the project transaction. */
+export async function releaseReviewedOrder(
+  tx: DbTx,
+  s: Scope,
+  id: string,
+  input: {
+    reviewId: string;
+    expectedVersion: number;
+    approvalHash: string;
+    requestId: string;
+    partialDeliveryAllowed: boolean;
+    commerceImport?: CommerceSalesOrderImportReceipt;
+  },
+) {
+  await requireModule(tx, s);
+  authorize(s, WRITE);
+  const order = await findOrder(tx, s, id);
+  requireReleaseLane(order, false);
+  if (order.directFulfillment) throw new DomainError("ORDER_REVIEW_INELIGIBLE", 409);
+  const requestHash = hash({ actorId: s.userId, orderId: id, ...input });
+  const result = await commitOrderRelease(tx, s, order, {
+    expectedVersion: input.expectedVersion,
+    approvalHash: input.approvalHash,
+    destinationKind: "delivery",
+    saveAndRelease: { requestId: input.requestId, requestHash },
+    commerceImport: input.commerceImport,
+    reviewId: input.reviewId,
+  }, {});
+  if (input.partialDeliveryAllowed) {
+    await updateShippingReadinessPolicy(tx, s, id, {
+      expectedPolicyVersion: 0,
+      partialDeliveryAllowed: true,
+    });
+  }
+  return result;
+}
+
 type OrderReleaseCommit = {
   expectedVersion: number;
   destinationKind?: z.infer<typeof saleDestination>["kind"];
   approvalHash?: string;
   saveAndRelease?: z.infer<typeof saveAndReleaseReceipt>;
   commerceImport?: CommerceSalesOrderImportReceipt;
+  reviewId?: string;
 };
 
 async function commitOrderRelease(
@@ -732,6 +798,13 @@ async function commitOrderRelease(
   );
   const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
     prepared;
+  await assertOrderReviewReleaseAllowed(tx, s, {
+    orderId: order.id,
+    customerId: snapshot.customerId,
+    reviewId: input.reviewId,
+    warehouse: snapshot.destination.kind === "delivery" &&
+      !order.immediateSale && !order.noChargeReplacement && !order.directFulfillment,
+  });
   if (input.approvalHash !== undefined && input.approvalHash !== approvalHash)
     throw new DomainError("ORDER_RELEASE_APPROVAL_CHANGED", 409);
   await requireSalesDiscountApproval(
@@ -779,6 +852,15 @@ async function commitOrderRelease(
     },
   });
   if (count !== 1) throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  await tx.salesOrderReview.updateMany({
+    where: { ...scope, orderId: order.id, submitted: false, status: "draft" },
+    data: {
+      status: "released",
+      orderVersion: releaseVersion,
+      version: { increment: 1 },
+      result: Prisma.DbNull,
+    },
+  });
   if (quantityLines.some(({ setSnapshot }) => setSnapshot))
     await enableSetSalesWrites(tx);
   await tx.financeSaleLine.createMany({
@@ -807,7 +889,7 @@ async function commitOrderRelease(
   let released = await orderView(tx, s, order.id);
   if (
     input.saveAndRelease &&
-    (!processProfile || processProfile.kind === "b2b") &&
+    (input.reviewId || !processProfile || processProfile.kind === "b2b") &&
     await reserveAvailableOrderLines(tx, s, released, {
       prefix: `release-reservation:${order.id}:`,
       requestHash: input.saveAndRelease.requestHash,
@@ -827,29 +909,39 @@ export async function reserveAvailableOrderLines(
   operation: { prefix: string; requestHash: string },
   eligibleLineIds?: ReadonlySet<string>,
 ) {
-  const physical = order.lines.filter((line) => physicalLine(line) &&
-    (!eligibleLineIds || eligibleLineIds.has(line.id)) &&
-    compareSalesQuantities(line.outstanding, line.reserved) > 0,
-  );
-  if (!physical.length) return false;
-  const { positions } = await reservationStockPositions(
+  const { changes } = await planAvailableOrderReservations(
     tx,
     s,
-    physical.flatMap(stockPositionIds),
-    true,
+    order.lines.filter(({ id }) => !eligibleLineIds || eligibleLineIds.has(id)),
   );
-  const remaining = new Map(positions.map(({ id, available }) => [id, available]));
-  const changes = [];
-  for (const line of physical) {
-    const quantity = availableWithin(line, remaining, subtractSalesQuantities(line.outstanding, line.reserved));
-    if (compareSalesQuantities(quantity, 0) <= 0) continue;
-    const change = planOrderReservation(line, quantity);
-    for (const { itemId, quantity: consumed } of change.components) {
-      remaining.set(itemId, remaining.get(itemId)! - consumed);
-    }
-    changes.push(change);
-  }
   if (!changes.length) return false;
   await bookOrderReservations(tx, s, order, changes, operation);
   return true;
+}
+
+/** Assess competing positions and kits using the same balances as native booking. */
+export async function planAvailableOrderReservations(
+  tx: DbTx,
+  s: Scope,
+  lines: readonly Parameters<typeof planOrderReservation>[0][],
+) {
+  const physical = lines.filter((line) => physicalLine(line) &&
+    compareSalesQuantities(line.outstanding, line.reserved) > 0,
+  );
+  const positionIds = [...new Set(physical.flatMap(stockPositionIds))];
+  const changes = [];
+  if (physical.length) {
+    const { positions } = await reservationStockPositions(tx, s, positionIds, true);
+    const remaining = new Map(positions.map(({ id, available }) => [id, available]));
+    for (const line of physical) {
+      const quantity = availableWithin(line, remaining, subtractSalesQuantities(line.outstanding, line.reserved));
+      if (compareSalesQuantities(quantity, 0) <= 0) continue;
+      const change = planOrderReservation(line, quantity);
+      for (const { itemId, quantity: consumed } of change.components) {
+        remaining.set(itemId, remaining.get(itemId)! - consumed);
+      }
+      changes.push(change);
+    }
+  }
+  return { physical, changes, positionIds };
 }

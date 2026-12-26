@@ -5208,6 +5208,81 @@ model SalesDeliverySource {
 }
 
 /// Actor-private Sales batch previews and retained delivery outcomes.
+/// Sales rule versions are retained with the decisions they governed.
+model SalesOrderReviewRule {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  scopeKey    String
+  scope       Json
+  conditions  Json
+  version     Int
+  state       String
+  createdBy   String
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, scopeKey, version])
+}
+
+/// A source order receives one work item even before its native draft exists.
+model SalesOrderReview {
+  id              String    @id @db.Uuid
+  workspaceId     String    @db.Uuid
+  projectId       String    @db.Uuid
+  orderId         String?   @db.Uuid
+  orderVersion    Int?
+  actorId         String
+  sourceKey       String?
+  sourceRevision  String?
+  payloadHash     String?
+  source          Json
+  normalizedInput Json?
+  paymentEvidence Json?
+  submitted       Boolean   @default(true)
+  status          String
+  version         Int       @default(1)
+  result          Json?
+  jobId           String?   @db.Uuid
+  stockItemIds    String[]  @default([]) @db.Uuid
+  retryAt         DateTime? @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([projectId, id])
+  @@unique([projectId, orderId])
+  @@unique([projectId, sourceKey])
+  @@index([projectId, status, updatedAt(sort: Desc), id])
+}
+
+/// Append-only evidence for automatic and human decisions on a work item.
+model SalesOrderReviewDecision {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  reviewId    String   @db.Uuid
+  actorId     String
+  kind        String
+  status      String
+  details     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([projectId, reviewId, createdAt, id])
+}
+
+model SalesOrderReviewHold {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  kind        String
+  subjectId   String   @db.Uuid
+  version     Int
+  active      Boolean
+  reason      String
+  updatedBy   String
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, kind, subjectId])
+}
+
 model FinanceDeliveryBatch {
   id          String   @db.Uuid
   workspaceId String   @db.Uuid
@@ -5917,6 +5992,21 @@ model LogisticsShipmentMethod {
   @@unique([workspaceId, projectId, shipmentId, methodId], map: "logistics_shipment_method_exact_key")
 }
 
+/// Actor-private shipment action results, durable across HTTP retries.
+model LogisticsShipmentBatch {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  id          String   @db.Uuid
+  actorId     String
+  action      String
+  requestHash String
+  entries     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, id])
+}
+
 model FinanceShipment {
 id String @id @db.Uuid
 workspaceId String @db.Uuid
@@ -5942,6 +6032,12 @@ costMinor Int?
 currency String?
 status String @default("pending")
 lastEventAt DateTime? @db.Timestamptz(3)
+workflowVersion Int @default(1)
+cancellationState String @default("active")
+cancellation Json?
+handedOverAt DateTime? @db.Timestamptz(3)
+workflowTrackingCheckedAt DateTime? @db.Timestamptz(3)
+workflowReplacesId String? @db.Uuid
 @@unique([projectId, id])
 @@unique([projectId, externalKey])
 @@unique([projectId, providerReference])

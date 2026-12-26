@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
+import type { OrderReviewPolicy } from "../../../packages/schemas/src/sales-order-review.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
 import {
   salesDeliveryAssistantView,
@@ -15,6 +16,8 @@ import {
 } from "../../../packages/schemas/src/sales-shipping-readiness.ts";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft.ts";
 import { autoReleaseImportedCommerceOrder } from "../src/modules/sales/contract.ts";
+import { saveOrderReviewHold } from "../src/modules/sales/order-review-access.ts";
+import { evaluateOrderReview } from "../src/modules/sales/order-review-evaluation.ts";
 import * as contributions from "../src/platform/modules/contributions.ts";
 import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
 import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
@@ -242,6 +245,78 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     } while (cursor);
     return items;
   }
+
+  it("simulates trusted payment evidence and competing stock positions without writing, and enforces a hold in native release", async () => {
+    const paymentMethodId = await fixture.run(async (tx, scope) => {
+      const row = await tx.financePaymentCondition.create({ data: {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        id: randomUUID(),
+        kind: "method",
+        code: "REVIEW-ONLINE",
+        name: "Synthetic approved online payment",
+      } });
+      return row.id;
+    });
+    const itemId = await stock(12);
+    const draft = orderDraft(itemId);
+    const { id } = await okay<SalesOrderDraftView>(request("POST", "/order-drafts", {
+      ...draft,
+      terms: { ...draft.terms, paymentMethodId },
+      lines: [draft.lines[0], { ...draft.lines[0], id: randomUUID() }],
+    }));
+    const scope = fixture.scope();
+    const policy = {
+      mode: "automatic",
+      stock: "full",
+      partialDelivery: false,
+      payments: [{ methodId: paymentMethodId, kind: "prepaid" }],
+    } satisfies OrderReviewPolicy;
+    const evidence = {
+      state: "paid",
+      reference: "Synthetic verified payment",
+      verifiedAt: new Date().toISOString(),
+      currency: "EUR",
+      amount: "714.00",
+    } as const;
+
+    const pending = await scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+      evaluateOrderReview(tx, scope, id, policy),
+    );
+    expect(pending.reasons).toContainEqual({ code: "ORDER_REVIEW_PAYMENT_REQUIRED", level: "waiting" });
+    expect(pending.reasons).toContainEqual({ code: "ORDER_REVIEW_STOCK_SHORT", level: "review" });
+
+    const approvedBackorder = await scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+      evaluateOrderReview(tx, scope, id, { ...policy, stock: "backorder", partialDelivery: true }, evidence),
+    );
+    expect(approvedBackorder.reasons).toEqual([{ code: "ORDER_REVIEW_STOCK_SHORT", level: "informational" }]);
+    expect(approvedBackorder.readyAfterRelease).toBe(true);
+    expect(approvedBackorder.stockItemIds).toEqual([itemId]);
+    const noWrites = await fixture.run(async (tx) => ({
+      order: await tx.financeSaleOrder.findUnique({ where: { id }, select: { status: true } }),
+      position: await tx.financeStockItem.findUnique({ where: { id: itemId }, select: { reserved: true } }),
+    }));
+    expect(noWrites).toEqual({ order: { status: "draft" }, position: { reserved: 0 } });
+
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    try {
+      await fixture.run((tx, s) => saveOrderReviewHold(tx, s, "order", id, {
+        active: true,
+        reason: "Synthetic release hold",
+        expectedVersion: 0,
+      }));
+      const response = await request("POST", `/orders/${id}/release`, {
+        expectedVersion: approvedBackorder.expectedVersion,
+        approvalHash: approvedBackorder.approvalHash,
+        destinationKind: "delivery",
+        confirmed: true,
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: "SALES_ORDER_REVIEW_HOLD" } });
+    } finally {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+    }
+  });
 
   it.each(["delivery-assistant", "dispatch-delivery-assistant"])(
     "%s prepares reserved goods and the existing commercial shipping charge",

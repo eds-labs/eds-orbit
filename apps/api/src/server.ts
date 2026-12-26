@@ -928,6 +928,8 @@ export async function buildServer(
         studioPartnerFull: config.ORBIT_STUDIO_PARTNER_FULL === "true",
         studioCustomers: config.ORBIT_STUDIO_CUSTOMERS === "true",
         studioSalesWorkspaces: config.ORBIT_STUDIO_SALES_WORKSPACES === "true",
+        shipmentWorkflow: config.ORBIT_LOGISTICS_SHIPMENT_WORKFLOW === "true",
+        salesOrderReview: config.ORBIT_SALES_ORDER_REVIEW === "true",
         dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",

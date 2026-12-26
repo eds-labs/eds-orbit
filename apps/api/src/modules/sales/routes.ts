@@ -23,6 +23,8 @@ import { scoped } from "../../../../../packages/db/src/index.ts";
 import { DomainError } from "../../shared.ts";
 import { requireModule as requireFinance } from "./gate.ts";
 import { inModule as inFinance } from "./http.ts";
+import { checkOrderReviewDraft } from "./order-review-processing.ts";
+import { orderReviewEnabled } from "./order-review-access.ts";
 import { READ as FINANCE_READ, SETTINGS as SALES_SETTINGS, WRITE as FINANCE_WRITE } from "./permissions.ts";
 import {
   salesOfferProcessOrderInput,
@@ -904,9 +906,11 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
-        createOrderDraft(tx, s, req.body),
-      );
+      return inFinance(auth, req, FINANCE_WRITE, async (tx, s) => {
+        const draft = await createOrderDraft(tx, s, req.body);
+        if (orderReviewEnabled()) await checkOrderReviewDraft(tx, s, draft.id, draft.version);
+        return draft;
+      });
     },
   );
   app.post(
@@ -953,9 +957,11 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
-        patchOrderDraft(tx, s, id(p), req.body),
-      );
+      return inFinance(auth, req, FINANCE_WRITE, async (tx, s, p) => {
+        const draft = await patchOrderDraft(tx, s, id(p), req.body);
+        if (orderReviewEnabled()) await checkOrderReviewDraft(tx, s, draft.id, draft.version);
+        return draft;
+      });
     },
   );
   app.get(b + "/sales/orders/:id", (req) =>

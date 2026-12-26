@@ -9,7 +9,8 @@ import type { TeamSource } from "../analytics/team-report.ts";
 import type { ZodObject } from "zod";
 import type { AnalyticsSummaryContribution, OrganicAnalyticsContribution } from "../analytics/summary.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import type { CommerceSalesOrderImport } from "../../../../../packages/schemas/src/sales-commerce-order-import.ts";
+import type { CommerceSalesOrderImport, CommerceSalesOrderReviewInput } from "../../../../../packages/schemas/src/sales-commerce-order-import.ts";
+import type { OrderReviewPaymentEvidence, OrderReviewSource } from "../../../../../packages/schemas/src/sales-order-review.ts";
 import type { WorkMilestoneBillingAcceptance } from "../../../../../packages/schemas/src/work-milestone-billing.ts";
 import type { SalesAdvanceRequestRef } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesRepresentativeReference } from "../../../../../packages/schemas/src/sales-record.ts";
@@ -142,6 +143,20 @@ export type ModuleContributions = {
     autoRelease: boolean;
     inventoryAuthority: "orbit" | "external";
   } | null>;
+  /** Commerce proves source ownership independently of unresolved local mappings.
+   * Payment evidence is resolved by the connector from current trusted state. */
+  commerceSalesOrderReviewSource?: (
+    tx: DbTx,
+    scope: Scope,
+    order: CommerceSalesOrderReviewInput,
+  ) => Promise<{
+    source: OrderReviewSource;
+    autoRelease: boolean;
+    inventoryAuthority: "orbit" | "external";
+    mappingsApproved: boolean;
+    resolvedDraft?: CommerceSalesOrderImport["draft"];
+    paymentEvidence?: OrderReviewPaymentEvidence;
+  } | null>;
   salesAdvanceRequest?: (
     tx: DbTx, scope: Scope, requestId: string,
   ) => Promise<SalesAdvanceRequestRef | null>;
@@ -201,6 +216,12 @@ export type ModuleContributions = {
   ) => Promise<{ unreserved: number; sold: number; returned: number } | null>;
   /** Allocate a positive, already recorded Inventory receipt inside its project transaction. */
   salesReceiptAllocation?: (
+    tx: DbTx,
+    scope: Scope,
+    receipts: readonly { movementId: string; stockItemId: string; quantity: number }[],
+  ) => Promise<void>;
+  /** Wake eligible reviews for verified receipt positions. Never books stock in the receipt transaction. */
+  salesOrderReviewReceipts?: (
     tx: DbTx,
     scope: Scope,
     receipts: readonly { movementId: string; stockItemId: string; quantity: number }[],
@@ -1706,6 +1727,11 @@ export function registeredCommerceSalesOrderImport() {
   return registered?.byModule.get("commerce")?.commerceSalesOrderImport;
 }
 
+export function registeredCommerceSalesOrderReviewSource() {
+  if (!moduleAvailable("commerce")) return undefined;
+  return registered?.byModule.get("commerce")?.commerceSalesOrderReviewSource;
+}
+
 export function registeredSalesMilestoneOrderReference() {
   return current().byModule.get("sales")?.salesMilestoneOrderReference;
 }
@@ -1752,6 +1778,10 @@ export function registeredInventoryPlanningSales() {
 
 export function registeredSalesReceiptAllocation() {
   return current().byModule.get("sales")?.salesReceiptAllocation;
+}
+
+export function registeredSalesOrderReviewReceipts() {
+  return current().byModule.get("sales")?.salesOrderReviewReceipts;
 }
 
 export function registeredInventoryValuationReceiptEvidence() {
