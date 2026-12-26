@@ -7,7 +7,10 @@ import {
 } from "../../../../../../packages/ai/src/providers/anthropic.ts";
 import { textContextLimits } from "../../../../../../packages/ai/src/text-context.ts";
 
-const KNOWN_MODEL_INPUT_LIMIT = 96_000;
+// The byte-based estimate includes hosted search and remains subject to both
+// the approved rate card and the run's cost reservation.
+const KNOWN_MODEL_INPUT_LIMIT = 192_000;
+const COMPACTION_TARGET = 69_120;
 const UNKNOWN_MODEL_INPUT_LIMIT = 64_000;
 const PAYLOAD_LIMIT = 160_000;
 const CONTEXT_HEADROOM = 2_000;
@@ -199,7 +202,7 @@ export function planWorkContext(spec: ContextSpec): WorkContextPlan {
       ? Infinity
       : contextWindowTokens - maxOutputTokens - CONTEXT_HEADROOM,
   );
-  const softLimit = Math.floor(inputLimitTokens * 0.72);
+  const softLimit = Math.min(COMPACTION_TARGET, Math.floor(inputLimitTokens * 0.72));
   const groups = spec.groups;
   // When the approved provider budget fallback changes provider, the old
   // provider's native item IDs and signed blocks cannot cross the boundary.
