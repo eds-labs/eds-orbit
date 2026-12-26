@@ -15,6 +15,7 @@ import {
   EVENT_TYPE,
   MODULE_ID,
 } from "../../../../../../packages/module-contracts/src/index.ts";
+import { MAX_AGENT_MODEL_CALLS } from "../../../../../../packages/schemas/src/agent-limits.ts";
 import { knowledgeAudience } from "../../../../../../packages/schemas/src/index.ts";
 import { hash } from "../../shared.ts";
 
@@ -115,7 +116,7 @@ export const AgentConfig = z
       maxOutputTokens: z.int().min(256).max(16000).optional(),
     }),
     limits: z.strictObject({
-      maxModelCalls: z.int().min(1).max(8),
+      maxModelCalls: z.int().min(1).max(MAX_AGENT_MODEL_CALLS),
       maxToolCalls: z.int().min(0).max(16),
       wallSeconds: z.int().min(30).max(300),
       maxRunsPerDay: z.int().min(1).max(500),

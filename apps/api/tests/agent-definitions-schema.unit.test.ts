@@ -56,8 +56,16 @@ describe("agent definition schema", () => {
     expect(parsed.budget.runCeilingMicros).toBe(100_000);
   });
 
+  it.each([8, 12])("accepts a configured limit of %i model calls", (maxModelCalls) => {
+    const current = config();
+    expect(AgentConfig.parse({
+      ...current,
+      limits: { ...current.limits, maxModelCalls },
+    }).limits.maxModelCalls).toBe(maxModelCalls);
+  });
+
   it.each([
-    ["model calls above 8", { maxModelCalls: 9 }],
+    ["model calls above 12", { maxModelCalls: 13 }],
     ["no model call", { maxModelCalls: 0 }],
     ["tool calls above 16", { maxToolCalls: 17 }],
     ["wall time below 30 s", { wallSeconds: 29 }],
