@@ -7,13 +7,35 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadWorktreeTestEnv, testUrlKeys } from "./test-database.ts";
 const root = process.cwd();
+const odsMode = process.env.ODS04_MODE;
+const odsOff = process.env.ODS04_STUDIO === "off";
+const odsLabel = odsOff ? "ods04-off" : "ods04";
+const isolatedParity = process.env.ODS02_PARITY_ISOLATED === "1";
+const webPort = odsMode ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : 4320;
+const apiPort = webPort + 1;
+const webOrigin = `http://localhost:${webPort}`;
+const apiOrigin = `http://127.0.0.1:${apiPort}`;
+
+const parityMode = process.env.E2E_ODS02_PARITY;
+const parityBrowser = process.env.PLAYWRIGHT_BROWSER === "webkit" ? "webkit" : "chromium";
+if (parityMode !== undefined && parityMode !== "record" && parityMode !== "compare")
+  throw new Error("E2E_ODS02_PARITY must be record or compare.");
+if (parityMode && process.env.E2E_STUDIO_PRODUCTION !== "1")
+  throw new Error("ODS 02 parity requires a production build of each web app.");
+if (parityMode && process.env.E2E_STUDIO && process.env.E2E_STUDIO !== "profiles")
+  throw new Error("ODS 02 parity uses the Studio profiles fixture.");
+const webApp = resolve(
+  parityMode ? process.env.ODS02_WEB_APP_DIR ?? "apps/web" : "apps/web",
+);
+if (parityMode && !existsSync(resolve(webApp, ".next/BUILD_ID")))
+  throw new Error(`Build the ODS 02 comparison web app first: ${webApp}`);
 const config = resolve(process.env.ORBIT_CONFIG_FILE ?? ".runtime/local.env");
 if (!existsSync(config) || !existsSync(".runtime/test.env"))
   throw new Error(
     "Set ORBIT_CONFIG_FILE to a local runtime file and prepare this worktree's test database first.",
   );
 mkdirSync(".runtime", { recursive: true });
-for (const port of [4320, 4321]) {
+for (const port of [webPort, apiPort]) {
   const probe = createServer();
   await new Promise<void>((done, reject) => {
     probe.once("error", () =>
@@ -59,7 +81,9 @@ const defaultStudioMode = pricingAcceptance
       ? "tables"
       : undefined;
 const studioMode =
-  process.env.E2E_STUDIO ?? (quickActionSpacing ? "partners" : defaultStudioMode);
+  parityMode
+    ? "profiles"
+    : process.env.E2E_STUDIO ?? (quickActionSpacing ? "partners" : defaultStudioMode);
 const pricingStudio = pricingAcceptance && studioMode === "full";
 const partnerStudio = studioMode === "partners";
 const fullNativePartners =
@@ -117,11 +141,11 @@ const fullStudio = studioMode === "full" || tables;
 const advancedStudio = studioMode === "advanced" || fullStudio;
 const env = {
   ...process.env,
-  ORBIT_API_ORIGIN: "http://127.0.0.1:4321",
-  PLAYWRIGHT_BASE_URL: "http://localhost:4320",
+  ORBIT_API_ORIGIN: apiOrigin,
+  PLAYWRIGHT_BASE_URL: webOrigin,
   E2E_SEED: partnerStudio
     ? resolve(studio07Fixture, "browser-user.json")
-    : resolve(".runtime/business-sidebar-e2e-user.json"),
+    : resolve(odsMode ? `.runtime/${odsLabel}-e2e-user.json` : isolatedParity ? ".runtime/ods02-parity-e2e-user.json" : ".runtime/business-sidebar-e2e-user.json"),
   ...(nativePartners ? { E2E_AP02: "1" } : {}),
   ...(fullNativePartners
     ? {
@@ -132,7 +156,18 @@ const env = {
     : {}),
   ...(pricingAcceptance ? { E2E_ERP_FAVORITES: "1", E2E_STUDIO: studioMode } : {}),
   ...(warehouseAcceptance ? { E2E_STUDIO: studioMode } : {}),
-  ...(warehouseWorkspaceAcceptance ? { ORBIT_STUDIO_DASHBOARDS: "true" } : {}),
+  ...(warehouseWorkspaceAcceptance || parityMode
+    ? { ORBIT_STUDIO_DASHBOARDS: "true" }
+    : {}),
+  ...(parityMode
+    ? {
+        E2E_STUDIO: "profiles",
+        ORBIT_HOME_WIDGETS: "true",
+        ODS02_BASELINE_FILE: resolve(
+          process.env.ODS02_BASELINE_FILE ?? `.runtime/ods02-baseline-${parityBrowser}.json`,
+        ),
+      }
+    : {}),
   ...(pickAcceptance ? { ORBIT_STUDIO_SALES_WORKSPACES: "true" } : {}),
   E2E_SUPPORT: "1",
   E2E_SOCIAL: "1",
@@ -284,24 +319,36 @@ try {
           "scripts/business-sidebar-browser.ts",
         ],
         root,
-        ".runtime/sidebar-api.log",
+        odsMode ? `.runtime/${odsLabel}-api.log` : isolatedParity ? ".runtime/ods02-parity-api.log" : ".runtime/sidebar-api.log",
       );
-  await ready(api, "http://127.0.0.1:4321/api/setup");
+  await ready(api, `${apiOrigin}/api/setup`);
   const web = start(
     [
-      resolve("apps/web/node_modules/next/dist/bin/next"),
+      resolve(webApp, "node_modules/next/dist/bin/next"),
       process.env.E2E_STUDIO_PRODUCTION === "1" ? "start" : "dev",
       "--hostname",
       "127.0.0.1",
       "--port",
-      "4320",
+      String(webPort),
     ],
-    resolve("apps/web"),
-    ".runtime/sidebar-web.log",
+    webApp,
+    odsMode ? `.runtime/${odsLabel}-web.log` : isolatedParity ? ".runtime/ods02-parity-web.log" : ".runtime/sidebar-web.log",
   );
-  await ready(web, "http://localhost:4320");
+  await ready(web, webOrigin);
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-  if (quickActionSpacing) {
+  if (odsMode) {
+    const { runOdsProjects } = await import("./ods04-projects.ts");
+    await runOdsProjects(odsMode, studioMode === "off", run);
+  } else if (parityMode) {
+    await run([
+      spec("ods02-computed-parity"),
+      spec("appearance"),
+      spec("responsive-polish"),
+      "--grep",
+      "computed design and layout|chooses Light, Dark or System|dashboard's content width|span the standalone page|mobile drawer keeps focus",
+      `--output=.runtime/ods02-parity-${parityBrowser}-${parityMode}`,
+    ]);
+  } else if (quickActionSpacing) {
     await run([spec("erp-quick-action-spacing")]);
   } else if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);

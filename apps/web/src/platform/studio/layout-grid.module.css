@@ -18,7 +18,7 @@
   overflow-wrap: anywhere;
 }
 
-@container (min-width: 32rem) {
+@container (--orbit-studio-form-medium) {
   .item[data-span="3"],
   .item[data-span="4"],
   .item[data-span="6"] {
@@ -26,7 +26,7 @@
   }
 }
 
-@container (min-width: 49rem) {
+@container (--orbit-studio-form-wide) {
   .item[data-span="3"] {
     grid-column: span 3;
   }
@@ -184,13 +184,13 @@ details:not([open]) > .railHeading > svg {
 .grid[data-align="end"] { align-items: end; }
 .grid[data-align="stretch"] { align-items: stretch; }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .inlineWorkspace { grid-template-columns: minmax(0, 1fr); }
   .railDesktop { display: none; }
   .railMobile { display: grid; gap: 0.375rem; }
 }
 
-@container (max-width: 31.999rem) {
+@container (--orbit-studio-form-compact) {
   .item[data-mobile-span="3"] { grid-column: span 3; }
   .item[data-mobile-span="4"] { grid-column: span 4; }
   .item[data-mobile-span="6"] { grid-column: span 6; }
@@ -199,7 +199,7 @@ details:not([open]) > .railHeading > svg {
   .item[data-mobile-span="12"] { grid-column: span 12; }
 }
 
-@container (min-width: 32rem) and (max-width: 48.999rem) {
+@container (--orbit-studio-form-tablet) {
   .item[data-tablet-span="3"] { grid-column: span 3; }
   .item[data-tablet-span="4"] { grid-column: span 4; }
   .item[data-tablet-span="6"] { grid-column: span 6; }

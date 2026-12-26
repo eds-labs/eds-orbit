@@ -14,23 +14,97 @@ The master authorizes implementation without a design approval stop. These are i
 
 ## Tokens
 
-| Purpose                  | Value                                        |
-| ------------------------ | -------------------------------------------- |
-| Canvas                   | `#f7fcff`, restrained `#eef8ff` illumination |
-| Primary text             | `#071522`                                    |
-| Secondary / muted        | `#60738a`                                    |
-| Primary action           | `#0969ff` → `#1685ff`                        |
-| Mode surface             | `#0e2739` → `#1b3447`                        |
-| Readable content surface | white / 76% white over a stable light canvas |
-| Border                   | `#dceaf4`                                    |
-| Success                  | `#17725a` on `#e3f5ee`                       |
-| Warning                  | `#85651c` on `#fff4db`                       |
-| Error                    | `#ae3647` on a very pale rose surface        |
-| Panel radius             | 10–12 px                                     |
-| Control radius           | 4 px                                         |
-| Modal radius             | 18 px desktop / 14 px mobile                 |
+The [typed Orbit token source](../apps/web/src/platform/design-tokens/tokens.source.ts) is the authoritative technical contract. The [ODS roadmap](plans/ORBIT_DESIGN_SYSTEM.md) records the analysis, decisions, and migration order. Primitive tokens define values, semantic tokens name their intent, and component aliases preserve established values where a component has a distinct role. Use semantic roles and the existing shared components when adopting the foundation.
 
-The typography uses system Inter fallbacks, 0 tracking, fixed breakpoint-specific sizes and no downloaded font. Desktop titles are 36 px (31 px on smaller desktops), mobile 29 px. UI controls are 12–14 px; mobile form fields use 16 px to prevent iPhone focus zoom. Long reading surfaces are opaque and high contrast.
+Edit the source and run `pnpm design:tokens:generate`. Commit the updated source and generated outputs together. `pnpm design:tokens:check` renders the same outputs in memory and reports any missing or different file. It runs first in `pnpm lint`.
+
+| Generated output | Consumer |
+| --- | --- |
+| `appearance.generated.css` | `appearance.css` loads color roles and legacy aliases before applying the existing Light, Dark and System selectors. |
+| `foundation.generated.css` | `globals.css` loads the properties and Tailwind 4 mappings after Tailwind and Appearance. New utilities use names such as `p-ods-4` or `text-ods-body`. |
+| `responsive.generated.css` | Tailwind builds named variants such as `orbit-shell-mobile:` for opt-in utility consumers. |
+| `responsive.generated.cjs` | Orbit's PostCSS plugin expands authored `@media (--orbit-shell-mobile)` and `@container (--orbit-studio-form-wide)` aliases in place before Tailwind. It preserves native condition kinds, selectors and order. |
+| `tokens.generated.ts` | TypeScript consumers import the typed token references, responsive query strings, and shared numeric dimensions they need. |
+
+The initial spacing scale is 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, and 64 px. Page gutters are 18, 22, 30, and 38 px. Typography roles pair size and line height for metadata (12/16), label (13/18), body (14/21), and mobile field (16/24). Page title sizes are 29, 31, and 36 px. The control radius is 4 px, the standard panel radius is 12 px, and the modal radii are 14 px on mobile and 18 px on desktop. Initial Button sizes are 34, 40, and 44 px. New shared mobile controls use a 44 px hit target.
+
+### Compatibility
+
+| Compatibility contract | Current use |
+| --- | --- |
+| `--background`, `--foreground`, `--primary`, `--primary-foreground`, `--muted*`, `--border`, `--surface`, `--panel`, `--ring`, `--danger*`, `--success`, `--shadow`, `--dark-*`, and select chevrons | Existing CSS and Tailwind consumers retain the Arctic Blue palette, shadows, and native select glyph in all three appearance modes. The shared primary Button has its own existing white foreground and light/dark gradient stops. |
+| `--radius`, `--control-radius`, `--radius-lg`, `--page-gutter`, `--mobile-nav-height` | Existing global and module CSS keeps its computed dimensions, responsive cascade, and safe-area behavior. |
+| Legacy typography and control aliases | The root remains 14 px with the existing system font stack. Title line heights remain 1.18 and 1.24 on mobile. Native selects retain 36 px minimum height, 1.4 line height, and 120 ms transitions. The default Button keeps its 9 px gap, 10/18 px padding, and 150 ms transitions. |
+| ERP sidebar and Studio geometry | The default ERP sidebar width is 256 px and existing saved widths retain precedence. Studio layout schemas, registered IDs, and personalization continue to supply column widths, offsets, panel heights, and widget geometry. |
+
+Existing Tailwind defaults, local module literals, and the existing fallbacks for `--gap-3`, `--space-3`, and `--surface-subtle` retain their current behavior. No global definitions are introduced for those fallback-only names. ODS 03 inventories and calibrates the new-violation rules. Later work packages migrate shared patterns and modules. Keep responsive viewport and container roles separate, including the shell's inclusive 760/761 px edges, the ERP 900 px drawer and 1020/1021 px navigation edges, and Studio's distinct form and dashboard container thresholds.
+
+### Foundation verification
+
+With the isolated sidebar fixture configured, build the reference and candidate web apps using the pinned toolchain. Run the same Playwright collector against both production builds in this order.
+
+```sh
+E2E_STUDIO_PRODUCTION=1 E2E_ODS02_PARITY=record ODS02_WEB_APP_DIR=/absolute/path/to/reference/apps/web pnpm test:e2e:sidebar
+E2E_STUDIO_PRODUCTION=1 E2E_ODS02_PARITY=compare pnpm test:e2e:sidebar
+```
+
+Record creates a local reference under `.runtime`. Compare reads that reference without replacing it. Use a fresh `ODS02_BASELINE_FILE` for another reference, and set `PLAYWRIGHT_BROWSER=webkit` on both commands for WebKit. The browser-specific defaults keep the two engines' references separate.
+
+### Design inventory and local gate
+
+Run `pnpm design:check` for the Orbit-owned production web inventory. The same checker runs during `pnpm lint`. It reads CSS, CSS Modules, statically evaluable JSX classes and styles, and literal responsive queries. Use ODS-backed classes in governed Tailwind families, including spacing, size, radius, color and typography. Structural classes such as `w-full` remain available. Register responsive conditions by role and keep their media or container kind and inclusive or exclusive operators. The generated token freshness check owns the five registered outputs. Review any future generated or vendored assets by exact path before excluding them from this inventory.
+
+```sh
+pnpm design:check --format json --output .runtime/design-report.json
+pnpm design:check --preview-block --format json --output .runtime/design-preview.json
+```
+
+The versioned policy starts in report mode. Its fixed calibration commit contains the ODS 02 foundation. Each report measures the current checkout and replays the same rules against that revision. The JSON includes known, new, exception and review findings, removal counts, module and rule priorities, and exact locations and suggestions. It also contains `proposedBaseline` for a later activation review. Text mode shows new findings and an overview by module and rule. Use `--all` for every location. Report findings exit with status 0. Blocking findings exit with status 1. Configuration, parsing and Git failures exit with status 2.
+
+Studio continues to own personal widths and pinning, user-resized panels, and widget geometry through the existing typed presentation paths. Static CSS and class values in the same files are in scope. An exception in `scripts/design-check/exceptions.json` records the report's exact finding key, a technical reason, the responsible owner and the decision reference. One exception covers one occurrence. Review exception changes in the normal delivery diff.
+
+#### Five working days of calibration
+
+| Workday | Evidence to record |
+| --- | --- |
+| 1 | Run the report on the fixed checkout and current work. Record both revisions, totals per rule and the initial differences. |
+| 2 | Review the largest sources of findings and compare reported additions with real UI changes. |
+| 3 | Verify responsive and Studio cases, including legitimate dynamic dimensions and saved column widths. |
+| 4 | Recheck rule precision and the effect of formatting, duplicates, and approved exceptions. |
+| 5 | Freeze the rules. Re-run the report and blocking preview on the final candidate and attach the rule, revision, and exception summaries to the approval record. |
+
+Record the actual dates and report artifacts outside the generated inventory so repeated scans remain reproducible. The report references the same starting Git tree each day. Proposed baseline counts cover findings from that tree that still exist in the candidate. Additions during calibration remain visible for correction or a scoped exception.
+
+Enable blocking in a separate approved change after all five days. Copy the reviewed `proposedBaseline` from the final preview into `scripts/design-check/baseline.json` and set the blocking policy with the same calibration commit and its approval reference. The reporting policy must already exist in the trusted main history. Before a local delivery run, integrate current `origin/main`. CI uses the pre-push commit for a main push and the PR base commit for a pull request. The active gate checks counts against that trusted Git snapshot. Run `pnpm design:check --prune` to remove resolved entries. The prune command uses the trusted allowance and cannot add or increase counts.
+
+### Visual and accessibility verification
+
+Run the ODS browser checks for shared shell, ERP article lists, settings, and Studio. These checks cover named scenes in Light and Dark, German and English, mobile, tablet, desktop, both navigation densities, and Studio enabled or disabled. Layout assertions exercise the generated viewport and container roles separately. The normal Playwright suite continues to cover product workflows.
+
+Prepare the local test database and production web build. The runner reuses the already built application and starts isolated fixture services. For screenshots and WebKit, it opens a browser in the pinned Linux/amd64 Playwright image. The test runner records the image, Playwright version and fallback fonts. Docker with Linux/amd64 support is required for the canonical run. Set `ORBIT_CONFIG_FILE` when the test setup lives outside `.runtime/local.env`.
+
+```sh
+pnpm local:setup
+node scripts/test-db-for-worktree.ts
+pnpm build
+pnpm test:design:quick
+```
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm test:design:quick` | Targeted layout and accessibility assertions before delivering a UI, token or visual-fixture change. |
+| `pnpm test:design:visual` | Compare committed PNGs in Chromium with snapshots read-only. |
+| `pnpm test:design:a11y` | Chromium geometry, automated WCAG rules, media preferences and keyboard/focus. |
+| `pnpm test:design:webkit` | Selected Safari-sensitive layout and interaction checks in Playwright WebKit. |
+| `pnpm test:design:release` | Chromium, visual and WebKit gates together. Use for shared shell/Studio changes and image updates. |
+
+The visual browser uses software rendering with an sRGB color profile to stabilize gradients across hosts. It records the canonical Linux fonts, browser flags and environment in `.runtime/ods04/browser-environment.json`. Fixture dates, labels and preferences are synthetic. CI uploads visual and accessibility evidence from the results directories. Browser credentials and authentication state stay local.
+
+Review a reference change with `pnpm test:design:review <checkpoint>`. Use the screenshot basename without `.png` and add `--studio-off` for the Studio-disabled checkpoint. The command compares first, keeps the expected/actual/diff artifacts under `.runtime/ods04/review-diff-*`, and writes candidate images under `.runtime/ods04/review-<checkpoint>-*`. Review the affected PNG and diff, copy the approved candidate to `apps/web/tests/ods/snapshots/`, and re-run `pnpm test:design:visual`. Record the checkpoint and reason with the delivery evidence. CI fails on a missing or changed reference. Updating the capture image requires reviewing every changed reference. The tablet Appearance snapshot hides only the generated synthetic sign-in address in `.user-menu-who > small`, preserving its space and the complete menu controls. The expanded Shell reference hides the synthetic avatar initial at capture time because the Chromium glyph raster varies. It still checks the accessible account-menu name, avatar shape and placement. Its color threshold of 0.008 covers measured rounding of up to two RGB levels on the avatar border. Other Shell scenes retain the initial. The two Settings references use a per-pixel color threshold of 0.012 for measured gradient rounding of up to three RGB levels. The category dialog permits two pixels for measured input-corner rasterization. The German article-list reference permits five pixels for measured right-edge filter-surface rasterization. All other references retain zero tolerance. These rendering allowances do not affect accessibility or layout assertions.
+
+On the article list, an initial pending response can display the empty message while the results region has `aria-busy="true"`. The loading test asserts that observed behavior and captures the visible loading indicator from Studio Quick Edit. The separate empty and error references exercise completed responses.
+
+Record confirmed accessibility debt by scene, rule and exact target in `apps/web/tests/ods/known-a11y-findings.json`. Include evidence, ownership and the WCAG criterion. A new or worsened result requires a fix or a separately reviewed debt entry. Review incomplete contrast results on the actual themed backdrop. Include manual browser zoom and VoiceOver sampling for affected surfaces. Playwright WebKit covers its engine behavior, while native Safari checks record browser and OS behavior directly. The ODS 03 five-day design inventory calibration remains independent.
 
 ### Disclosures and tabs
 
@@ -40,7 +114,7 @@ Use the shared Tabs component to switch between peer views with the keyboard. Us
 
 ### Appearance
 
-The account menu offers Light, Dark and System. System follows the device preference, including when it changes while Orbit is open. The preference is saved per browser in `orbit.appearance` and applied before the initial paint. The application shell and module surfaces share the appearance palette in `apps/web/src/app/appearance.css`. Dark surfaces use navy and slate with lighter text, focus indicators and status colors. Embedded tools can provide their own appearance controls.
+The account menu offers Light, Dark and System. System follows the device preference, including when it changes while Orbit is open. The preference is saved per browser in `orbit.appearance` and applied before the initial paint. The application shell and module surfaces share the generated appearance palette loaded by `apps/web/src/app/appearance.css`. Dark surfaces use navy and slate with lighter text, focus indicators and status colors. Embedded tools can provide their own appearance controls.
 
 ## Composition
 
@@ -112,7 +186,7 @@ Use [`orbit-ui-ux`](../.agents/skills/orbit-ui-ux/SKILL.md#compose-business-reco
 
 ## Components and behavior
 
-The code-owned UI primitives use shadcn-compatible composition (CVA Button variants, Radix Slot `asChild`, FieldGroup/Field, Input/Textarea, Alert, Badge, Skeleton, Empty) and Lucide outline icons. Native dialogs provide focus trapping, Escape behavior and an accessible title. Theme choices are centralized in `apps/web/src/app/globals.css`.
+The code-owned UI primitives use shadcn-compatible composition (CVA Button variants, Radix Slot `asChild`, FieldGroup/Field, Input/Textarea, Alert, Badge, Skeleton, Empty) and Lucide outline icons. Native dialogs provide focus trapping, Escape behavior and an accessible title. Shared appearance values come from the typed token source and are loaded by the application stylesheet.
 
 Every data view has loading, empty and API error states. Mutations have a pending lock, server-derived errors and success feedback. A project-scoped React context controls role presentation; server authorization remains authoritative. Viewer controls are read-only. Source/fact/policy/credential and brand-rights changes use owner controls matching API permissions.
 

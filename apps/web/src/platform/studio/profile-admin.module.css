@@ -156,7 +156,7 @@
   max-width: var(--profile-preview-width, 100%);
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .actions > :global(.button),
   .assignmentAdd > :global(.button) {
     min-height: 44px;

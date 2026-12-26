@@ -7,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { businessGroupIcon } from "./navigation-icons";
 import { labels, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
 import {
   collapseStorageKey,
   readOpenGroups,
@@ -101,7 +102,7 @@ export function SidebarNav({
       : new Set(activeGroupId ? [activeGroupId] : []);
 
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 761px)");
+    const media = window.matchMedia(mediaQueries["orbit-shell-desktop"]);
     const update = () => setDesktop(media.matches);
     update();
     media.addEventListener("change", update);

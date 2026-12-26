@@ -250,7 +250,7 @@
   color: var(--muted-foreground);
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .toolbarActions > :global(.button) {
     justify-content: flex-start;
     flex: 1 1 9rem;
@@ -366,7 +366,7 @@
   max-width: 768px;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .structureControl {
     flex-wrap: wrap;
   }

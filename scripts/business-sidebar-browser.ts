@@ -13,11 +13,17 @@ if (
   testApp.pathname !== testAuth.pathname
 )
   throw new Error("MATCHING_LOCAL_TEST_DATABASES_REQUIRED");
+const odsFixture = Boolean(process.env.ODS04_MODE);
+const odsOff = process.env.ODS04_STUDIO === "off";
+const odsLabel = odsOff ? "ods04-off" : "ods04";
+const isolatedParity = process.env.ODS02_PARITY_ISOLATED === "1";
+const webPort = odsFixture ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : 4320;
+const apiPort = webPort + 1;
 Object.assign(process.env, {
   DATABASE_URL: process.env.TEST_DATABASE_URL,
   AUTH_DATABASE_URL: process.env.TEST_AUTH_DATABASE_URL,
-  APP_ORIGIN: "http://localhost:4320",
-  PORT: "4321",
+  APP_ORIGIN: `http://localhost:${webPort}`,
+  PORT: String(apiPort),
   EXECUTION_MODE: "test",
   ENABLE_EXTERNAL_WRITES: "false",
   ORBIT_ENTITLEMENT_MODE: "internal",
@@ -56,7 +62,9 @@ async function account(name: string) {
   users.push(created.user.id);
   return { email, password, userId: created.user.id };
 }
-const owner = await account("Synthetic sidebar owner");
+const owner = await account(
+  odsFixture ? "Orbit Design Fixture" : "Synthetic sidebar owner",
+);
 if (process.env.E2E_STUDIO && process.env.E2E_STUDIO !== "off") {
   await authDb.user.update({
     where: { id: owner.userId },
@@ -165,7 +173,9 @@ await authDb.projectMemberModuleRole.create({
     role: "none",
   },
 });
-const file = ".runtime/business-sidebar-browser.json";
+const file = odsFixture
+  ? `.runtime/${odsLabel}-browser.json`
+  : isolatedParity ? ".runtime/ods02-parity-browser.json" : ".runtime/business-sidebar-browser.json";
 writeFileSync(
   file,
   JSON.stringify({
@@ -179,7 +189,9 @@ writeFileSync(
   }),
   { mode: 0o600 },
 );
-const legacySeed = ".runtime/business-sidebar-e2e-user.json";
+const legacySeed = odsFixture
+  ? `.runtime/${odsLabel}-e2e-user.json`
+  : isolatedParity ? ".runtime/ods02-parity-e2e-user.json" : ".runtime/business-sidebar-e2e-user.json";
 writeFileSync(
   legacySeed,
   JSON.stringify({ ...owner, workspaceId, projectId }),
@@ -205,9 +217,9 @@ if (favoritesFixture || planningFixture || warehouseWorkspaceFixture) {
   } : licensed;
   setEntitlementsResolver((id) => (id === workspaceId ? primary : baseline));
 }
-await app.listen({ host: "127.0.0.1", port: 4321 });
+await app.listen({ host: "127.0.0.1", port: apiPort });
 console.log(
-  "Synthetic business sidebar API ready on 4321; external writes disabled; no worker.",
+  `Synthetic browser API ready on ${apiPort}; external writes disabled; no worker.`,
 );
 let shuttingDown = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const)

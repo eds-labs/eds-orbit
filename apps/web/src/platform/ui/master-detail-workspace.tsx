@@ -15,6 +15,7 @@ import {
 import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
+import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
 import { RecordPaneDivider } from "./record-workspace";
 import {
   isWorkspaceTabId,
@@ -33,7 +34,7 @@ const preferenceEvent = "orbit-workspace-preference";
 const serverPreference = () => null;
 const subscribeToNothing = () => () => {};
 
-const narrowScreen = "(max-width: 760px)";
+const narrowScreen = mediaQueries["orbit-shell-mobile"];
 const serverNarrowScreen = () => false;
 
 function subscribeToNarrowScreen(onChange: () => void) {

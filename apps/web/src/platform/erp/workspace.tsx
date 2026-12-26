@@ -39,6 +39,10 @@ import { Button, Alert, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import {
+  controlSizes,
+  mediaQueries,
+} from "@/platform/design-tokens/tokens.generated";
 import { PageHead } from "../ui/collection";
 import { RecordNavigationSlot, RecordWorkspace } from "../ui/record-workspace";
 import {
@@ -217,11 +221,11 @@ export function useErpExplicitOpen() {
 }
 
 export const erpNavigationId = "erp-navigation";
-export const erpDrawerMedia = "(max-width: 900px)";
+export const erpDrawerMedia = mediaQueries["orbit-erp-drawer"];
 
 const minErpSidebarWidth = 200;
 const maxErpSidebarWidth = 420;
-export const defaultErpSidebarWidth = 256;
+export const defaultErpSidebarWidth = controlSizes.erpSidebarDefault;
 
 function clampErpSidebarWidth(width: number) {
   return Math.min(maxErpSidebarWidth, Math.max(minErpSidebarWidth, Math.round(width)));
@@ -398,7 +402,7 @@ export function ErpRouteWorkspace({
   const [wide, setWide] = useState(false);
   useEffect(() => {
     if (!canUseFilterHost) return;
-    const query = window.matchMedia("(min-width: 1021px)");
+    const query = window.matchMedia(mediaQueries["orbit-erp-inline-filters-wide"]);
     const update = () => setWide(query.matches);
     update();
     query.addEventListener("change", update);

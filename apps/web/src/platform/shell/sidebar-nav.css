@@ -157,7 +157,7 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 761px) {
+@media (--orbit-shell-desktop) {
   .orbit .sidebar.sidebar-compact {
     width: 72px;
     padding-inline: 10px;
@@ -260,7 +260,7 @@
     padding-inline: 0;
   }
 }
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .orbit .sidebar .sidebar-size-toggle {
     display: none;
   }
