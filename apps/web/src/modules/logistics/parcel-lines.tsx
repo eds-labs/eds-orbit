@@ -9,8 +9,8 @@ import type { ShipmentParcelLines } from "../../../../../packages/schemas/src/lo
 type Localize = (de: string, en: string) => string;
 type ParcelLine = ShipmentParcelLines["items"][number];
 
-export function useParcelLines(base: string, open: boolean) {
-  const [deliveryId, setDeliveryId] = useState("");
+export function useParcelLines(base: string, open: boolean, initialDeliveryId = "") {
+  const [deliveryId, setDeliveryId] = useState(initialDeliveryId);
   const path =
     open && deliveryId
       ? `${base}/deliveries/${encodeURIComponent(deliveryId)}/parcel-lines`

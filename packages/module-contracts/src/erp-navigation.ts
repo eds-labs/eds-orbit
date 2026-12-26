@@ -38,6 +38,7 @@ export const erpGroups = {
 export type ErpTarget = {
   id: string;
   area: Exclude<ErpAreaId, "dashboard">;
+  feature?: string;
   label: Label;
   icon:
     | "article"
@@ -407,6 +408,16 @@ export const erpTargets: readonly ErpTarget[] = [
     icon: "payment",
     label: { en: "Invoices & payments", de: "Rechnungen & Zahlungen" },
     requirements: read("finance"),
+  }),
+  target({
+    id: "dispatch-workspace",
+    area: "shipping",
+    routeKey: "logistics",
+    icon: "shipping",
+    label: { en: "Dispatch workspace", de: "Versandabwicklung" },
+    requirements: [...read("logistics"), ...read("sales")],
+    feature: "dispatchWorkspace",
+    query: { view: "dispatch" },
   }),
   target({
     id: "shipments",

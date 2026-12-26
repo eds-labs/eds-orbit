@@ -358,6 +358,14 @@ export type SalesArticleCreationProps = {
   onCreated: (article: SalesArticleCreation) => void;
 };
 
+export type DispatchWorkspaceProps = {
+  prepareShipment: ComponentType<{
+    deliveryId: string;
+    reference: string;
+    onChanged: () => void;
+  }>;
+};
+
 /** Everything the shell can show, assembled by the composition root. */
 export type WebRegistry = {
   /** Platform pages, mounted at /p/:projectId/<path>. */
@@ -369,6 +377,7 @@ export type WebRegistry = {
   /** Cross-module record panels retain their own source gates and API contracts. */
   partnerHistories?: PartnerHistoryPanels;
   salesOrderQuick?: ComponentType<SalesOrderQuickProps>;
+  dispatchWorkspace?: ComponentType<DispatchWorkspaceProps>;
   homeWidgets?: readonly HomeWidget[];
   /** Texts of the platform's own attention items, by kind. */
   attention?: Readonly<Record<string, AttentionRenderer>>;

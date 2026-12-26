@@ -736,10 +736,10 @@ export async function insertReturnShipment(
       : undefined,
   );
 }
-export async function shippingOverview(tx: DbTx, s: Scope) {
+export async function shippingOverview(tx: DbTx, s: Scope, shipmentId?: string) {
   await requireModule(tx, s);
   const where = { projectId: s.projectId };
-  const [shipments, returns, sales] = await Promise.all([
+  const [latest, returns, sales] = await Promise.all([
     tx.financeShipment.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -758,6 +758,12 @@ export async function shippingOverview(tx: DbTx, s: Scope) {
       },
     ),
   ]);
+  const olderShipment = shipmentId && !latest.some(({ id }) => id === shipmentId)
+    ? await tx.financeShipment.findFirst({
+        where: { ...where, workspaceId: s.workspaceId, id: shipmentId },
+      })
+    : null;
+  const shipments = olderShipment ? [olderShipment, ...latest.slice(0, 199)] : latest;
   const bindings = shipments.length
     ? await tx.logisticsShipmentMethod.findMany({
         where: {

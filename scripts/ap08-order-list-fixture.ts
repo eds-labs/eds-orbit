@@ -32,13 +32,14 @@ const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
 const invoiceIssuance =
   xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
+const dispatch = process.env.E2E_AP08_DISPATCH === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
 if (composer && !output) throw new Error("The composer worker requires the synthetic Email module");
 const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
 const optionalModules = [
   ...(milestone ? ["work"] : []),
   ...(procurement ? ["purchasing"] : []),
-  ...(procurement || returns ? ["logistics"] : []),
+  ...(procurement || returns || dispatch ? ["logistics"] : []),
   ...(representatives ? ["representatives"] : []),
 ];
 if (!["studio", "native", "unlicensed"].includes(mode))
@@ -65,7 +66,8 @@ Object.assign(process.env, {
   ...(representatives && { ORBIT_REPRESENTATIVES: "true" }),
   ORBIT_EMAIL: String(output),
   ORBIT_PURCHASING: String(procurement),
-  ORBIT_LOGISTICS: String(procurement || returns),
+  ORBIT_LOGISTICS: String(procurement || returns || dispatch),
+  ORBIT_SALES_DISPATCH_WORKSPACE: String(dispatch),
   ...(returns && {
     ORBIT_FILES: "true",
     FILES_BACKEND: "database",

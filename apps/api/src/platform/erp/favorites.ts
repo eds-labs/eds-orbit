@@ -5,6 +5,7 @@ import type {
   RouteShorthandOptions,
 } from "fastify";
 import { z } from "zod";
+import type { Config } from "../../../../../packages/config/src/index.ts";
 import { erpTargets } from "../../../../../packages/module-contracts/src/erp-navigation.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { registeredPermission } from "../modules/contributions.ts";
@@ -72,11 +73,20 @@ function routeOptions(body?: typeof mutation): RouteShorthandOptions {
   };
 }
 
-export function availableErpTargets(scope: Scope, modules: ReadonlySet<string>) {
+type ErpFeatureConfig = Pick<Config, "ORBIT_SALES_DISPATCH_WORKSPACE">;
+
+export function availableErpTargets(
+  scope: Scope,
+  modules: ReadonlySet<string>,
+  config?: ErpFeatureConfig,
+) {
+  const features: Readonly<Record<string, boolean>> = {
+    dispatchWorkspace: config?.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
+  };
   const available = new Set<string>(
     erpTargets
-      .filter(({ requirements }) =>
-        requirements.every(({ moduleId, permission }) => {
+      .filter(({ requirements, feature }) =>
+        (!feature || features[feature]) && requirements.every(({ moduleId, permission }) => {
           if (!modules.has(moduleId)) return false;
           const role = effectiveRole(scope, moduleId);
           if (role === "none") return false;
@@ -158,7 +168,7 @@ function applyMutation(
   }
 }
 
-export function registerErpFavoriteRoutes(app: FastifyInstance, auth: Auth) {
+export function registerErpFavoriteRoutes(app: FastifyInstance, auth: Auth, config?: ErpFeatureConfig) {
   async function favorites(req: FastifyRequest, write: boolean) {
     const { projectId } = pathParams.parse(req.params);
     const scope = await scopeFor(auth, req, projectId);
@@ -180,7 +190,7 @@ export function registerErpFavoriteRoutes(app: FastifyInstance, auth: Auth) {
           where,
           select: { preferences: true },
         }),
-        enabledModules(tx, scope).then((active) => availableErpTargets(scope, active)),
+        enabledModules(tx, scope).then((active) => availableErpTargets(scope, active, config)),
       ]);
       const parsed = row && stored.safeParse(row.preferences);
       if (parsed && !parsed.success)

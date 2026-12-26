@@ -601,7 +601,7 @@ export async function buildServer(
   // What needs the member's attention in the project (UI restructure §4.1).
   registerAttentionRoutes(app, auth);
   registerHomeLayoutRoutes(app, auth, config);
-  registerErpFavoriteRoutes(app, auth);
+  registerErpFavoriteRoutes(app, auth, config);
   registerTaskRoutes(app, auth);
   // System administration, organization settings, invitations and the
   // user's own account (ADR 0013).
@@ -928,6 +928,7 @@ export async function buildServer(
         studioPartnerFull: config.ORBIT_STUDIO_PARTNER_FULL === "true",
         studioCustomers: config.ORBIT_STUDIO_CUSTOMERS === "true",
         studioSalesWorkspaces: config.ORBIT_STUDIO_SALES_WORKSPACES === "true",
+        dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.

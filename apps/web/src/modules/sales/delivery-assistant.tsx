@@ -26,11 +26,13 @@ import {
   type SalesDeliveryAssistant,
   type SalesDeliveryBooking,
   type SalesDeliveryPreviewInput,
+  type SalesDispatchDeliveryAssistant,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { useSearchParams } from "next/navigation";
 import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
 import { ShippingMethodChoice } from "./delivery-details";
+import { shippingReadinessReasonLabel } from "./order-shipping-readiness";
 import { FollowupMetrics, FollowupReview } from "./followup-review";
 import {
   DestinationFields,
@@ -52,6 +54,7 @@ type Attempt = {
     approvalHash: string;
     externalKey: string;
     confirmed: true;
+    dispatchToken?: string;
   };
 };
 export type DeliveryReceipt = {
@@ -64,12 +67,13 @@ type L = (de: string, en: string) => string;
 
 const changedDeliveryCodes = [
   "DELIVERY_PREVIEW_CHANGED",
+  "SHIPPING_READINESS_STALE",
   "ORDER_VERSION_CONFLICT",
   "DELIVERY_STOCK_UNAVAILABLE",
   "QUANTITY_NOT_RESERVED",
 ];
 
-function failureMessage(error: unknown, L: L) {
+function failureMessage(error: unknown, L: L, dispatchLocale?: "de" | "en") {
   const code = error instanceof ApiError ? error.code : "";
   if (code === "SALES_CROSS_BORDER_DESTINATION_UNVERIFIED")
     return L(
@@ -102,6 +106,23 @@ function failureMessage(error: unknown, L: L) {
     return L(
       "Bestand oder Auftrag haben sich geändert. Prüfe die aktuelle Auswahl, bevor du erneut buchst.",
       "Stock or the order changed. Review the current selection before booking again.",
+    );
+  if (dispatchLocale) {
+    const reason = shippingReadinessReasonLabel(code, dispatchLocale);
+    if (reason) return reason;
+  }
+  if (code === "DISPATCH_SELECTION_INVALID")
+    return L(
+      "Die Auswahl überschreitet die versandbereite Menge. Prüfe die reservierten Positionen.",
+      "The selection exceeds the ready quantity. Review the reserved positions.",
+    );
+  if (
+    code === "ORDER_PICK_DELIVERY_MISMATCH" ||
+    code === "ORDER_PICK_HEADER_LOCKED"
+  )
+    return L(
+      "Für die laufende Kommissionierung gelten die bestätigten Mengen und Versanddaten.",
+      "Use the confirmed quantities and shipping details for the active pick.",
     );
   if (code === "DELIVERY_QUANTITY_EXCEEDS_OUTSTANDING")
     return L(
@@ -176,6 +197,8 @@ export function DeliveryAssistantAction({
   rememberOrder,
   preparedDraft,
   table = false,
+  dispatch = false,
+  continuePick = false,
   onBooked,
   onChange,
 }: {
@@ -186,12 +209,14 @@ export function DeliveryAssistantAction({
   rememberOrder?: () => string;
   preparedDraft?: SalesDeliveryPreviewInput;
   table?: boolean;
+  dispatch?: boolean;
+  continuePick?: boolean;
   onBooked?: (receipt: DeliveryReceipt) => void;
   onChange: () => void;
 }) {
   const { locale } = useWorkspace();
   const work = useSalesWork();
-  const key = `order-delivery:${orderId}`;
+  const key = `${dispatch ? "dispatch-delivery" : "order-delivery"}:${orderId}`;
   const attempt = useSyncExternalStore(
     work.subscribe,
     () => work.read<Attempt | undefined>(key, "attempt", undefined),
@@ -201,7 +226,13 @@ export function DeliveryAssistantAction({
   if (!canWrite || (!eligible && !attempt && !open && !blockedReason))
     return null;
   const disabled = Boolean(blockedReason && !attempt);
-  const title = locale === "de" ? "Lieferung vorbereiten" : "Prepare delivery";
+  const title = continuePick
+    ? locale === "de"
+      ? "Kommissionierung fortsetzen"
+      : "Continue picking"
+    : locale === "de"
+      ? "Lieferung vorbereiten"
+      : "Prepare delivery";
   const preparedTitle =
     locale === "de" ? "Lieferentwurf öffnen" : "Open prepared delivery draft";
   return (
@@ -238,6 +269,7 @@ export function DeliveryAssistantAction({
         <DeliveryAssistant
           key={`${orderId}:${open.draft ? "prepared" : "manual"}`}
           orderId={orderId}
+          dispatch={dispatch}
           workKey={key}
           title={open.draft ? preparedTitle : title}
           preparedDraft={open.draft}
@@ -264,6 +296,7 @@ export function DeliveryAssistantAction({
 
 function DeliveryAssistant({
   orderId,
+  dispatch,
   workKey,
   title,
   preparedDraft,
@@ -273,6 +306,7 @@ function DeliveryAssistant({
   rememberOrder,
 }: {
   orderId: string;
+  dispatch: boolean;
   workKey: string;
   title: string;
   preparedDraft?: SalesDeliveryPreviewInput;
@@ -285,8 +319,13 @@ function DeliveryAssistant({
   const params = useSearchParams();
   const work = useSalesWork();
   const L: L = (de, en) => (locale === "de" ? de : en);
-  const path = `${financePath(project.id)}/sales/orders/${orderId}/delivery-assistant`;
-  const resource = useResource<SalesDeliveryAssistant>(path);
+  const endpoint = dispatch
+    ? "dispatch-delivery-assistant"
+    : "delivery-assistant";
+  const path = `${financePath(project.id)}/sales/orders/${orderId}/${endpoint}`;
+  const resource = useResource<
+    SalesDeliveryAssistant | SalesDispatchDeliveryAssistant
+  >(path);
   const overview =
     resource.path === path && !resource.loading && resource.data
       ? {
@@ -296,6 +335,11 @@ function DeliveryAssistant({
           ),
         }
       : null;
+  const dispatchContext =
+    overview && "dispatchToken" in overview ? overview : null;
+  const editDispatchQuantities = Boolean(
+    dispatchContext?.partialDeliveryAllowed && !dispatchContext.activePick,
+  );
   const currentAttempt = () =>
     work.read<Attempt | undefined>(workKey, "attempt", undefined);
   const attempt = useSyncExternalStore(
@@ -347,6 +391,7 @@ function DeliveryAssistant({
     event.preventDefault();
     if (
       !overview ||
+      (dispatch && !dispatchContext) ||
       !selectable ||
       checking.current ||
       currentAttempt() ||
@@ -357,10 +402,11 @@ function DeliveryAssistant({
     const form = new FormData(event.currentTarget);
     const lines: SalesDeliveryPreviewInput["lines"] = [];
     for (const line of overview.lines) {
-      const typed = advanced
-        ? (values[line.lineId] ??
-          (preparedDraft ? "0" : String(line.recommended)))
-        : String(line.recommended);
+      const typed =
+        advanced && (!dispatch || (editDispatchQuantities && line.physical))
+          ? (values[line.lineId] ??
+            (preparedDraft ? "0" : String(line.recommended)))
+          : String(line.recommended);
       if (!typed.trim() || /^0+(?:[.,]0+)?$/u.test(typed.trim())) continue;
       const quantity = parsePositionQuantity(typed);
       if (quantity === undefined) {
@@ -377,14 +423,15 @@ function DeliveryAssistant({
 
     const inheritedMethod = overview.shippingMethod?.id ?? null;
     const shippingMethodId =
-      advanced && methodOverride !== undefined
+      advanced && !dispatchContext?.activePick && methodOverride !== undefined
         ? methodOverride
         : inheritedMethod;
     const input = salesDeliveryPreviewInput.safeParse({
       deliveredOn: form.get("deliveredOn") || overview.deliveredOn,
-      destination: advanced
-        ? destinationFromForm(form)
-        : (overview.destination ?? undefined),
+      destination:
+        advanced && !dispatch
+          ? destinationFromForm(form)
+          : (overview.destination ?? undefined),
       transport: advanced ? saleTransportFromForm(form) : undefined,
       shippingMethodId,
       lines,
@@ -400,26 +447,30 @@ function DeliveryAssistant({
     }
     checking.current = true;
     setLastSelection(input.data);
+    const selection = {
+      ...input.data,
+      ...(dispatchContext && { dispatchToken: dispatchContext.dispatchToken }),
+    };
     setPending(true);
     setError(undefined);
     try {
       const preview = salesDeliveryPreviewView.parse(
         await api<unknown>(`${path}/preview`, {
           method: "POST",
-          body: JSON.stringify(input.data),
+          body: JSON.stringify(selection),
           signal: AbortSignal.timeout(20_000),
         }),
       );
       if (preview.orderId !== orderId) throw new Error("Unexpected preview");
       if (!currentAttempt())
         await book({
-          ...input.data,
+          ...selection,
           externalKey: crypto.randomUUID(),
           approvalHash: preview.approvalHash,
           confirmed: true,
         });
     } catch (failure) {
-      setError(failureMessage(failure, L));
+      setError(failureMessage(failure, L, dispatch ? locale : undefined));
       if (
         failure instanceof ApiError &&
         changedDeliveryCodes.includes(failure.code)
@@ -464,10 +515,10 @@ function DeliveryAssistant({
       ) {
         setAttempt({ status: "uncertain", data });
         if (failure instanceof ApiError && failure.status < 500)
-          setError(failureMessage(failure, L));
+          setError(failureMessage(failure, L, dispatch ? locale : undefined));
       } else {
         setAttempt(undefined);
-        setError(failureMessage(failure, L));
+        setError(failureMessage(failure, L, dispatch ? locale : undefined));
         resource.refresh();
         requestAnimationFrame(() => errorNotice.current?.focus());
       }
@@ -546,6 +597,7 @@ function DeliveryAssistant({
                       lines={overview.lines}
                       destination={overview.destination}
                       shippingMethod={overview.shippingMethod}
+                      dispatch={dispatch}
                       locale={locale}
                       L={L}
                     />
@@ -572,47 +624,65 @@ function DeliveryAssistant({
                           setAdvanced(event.currentTarget.checked)
                         }
                       />
-                      {L(
-                        "Mengen und Lieferdetails auswählen",
-                        "Choose quantities and delivery details",
-                      )}
+                      {dispatch && !editDispatchQuantities
+                        ? L(
+                            "Lieferdetails auswählen",
+                            "Choose delivery details",
+                          )
+                        : L(
+                            "Mengen und Lieferdetails auswählen",
+                            "Choose quantities and delivery details",
+                          )}
                     </label>
                   )}
                   {advanced && (
                     <>
-                      <ShippingMethodChoice
-                        projectId={project.id}
-                        method={overview.shippingMethod}
-                        value={
-                          methodOverride === undefined
-                            ? (overview.shippingMethod?.id ?? "")
-                            : (methodOverride ?? "")
-                        }
-                        onChange={(id) => setMethodOverride(id || null)}
-                        L={L}
-                      />
+                      {dispatchContext?.activePick ? (
+                        <p>
+                          {L("Versandart", "Shipping method")} ·{" "}
+                          {overview.shippingMethod?.name}
+                        </p>
+                      ) : (
+                        <ShippingMethodChoice
+                          projectId={project.id}
+                          method={overview.shippingMethod}
+                          value={
+                            methodOverride === undefined
+                              ? (overview.shippingMethod?.id ?? "")
+                              : (methodOverride ?? "")
+                          }
+                          onChange={(id) => setMethodOverride(id || null)}
+                          L={L}
+                        />
+                      )}
                       <DeliveryQuantities
                         lines={overview.lines}
                         locale={locale}
                         L={L}
-                        edit={(lineId, text) =>
-                          setValues((current) => ({
-                            ...current,
-                            [lineId]: text,
-                          }))
+                        dispatch={dispatch}
+                        edit={
+                          !dispatch || editDispatchQuantities
+                            ? (lineId, text) =>
+                                setValues((current) => ({
+                                  ...current,
+                                  [lineId]: text,
+                                }))
+                            : undefined
                         }
                         values={values}
                         defaultToZero={Boolean(preparedDraft)}
                       />
-                      <DestinationFields
-                        L={L}
-                        initial={
-                          lastSelection?.destination ??
-                          (preparedDraft
-                            ? preparedDraft.destination
-                            : overview.destination)
-                        }
-                      />
+                      {!dispatch && (
+                        <DestinationFields
+                          L={L}
+                          initial={
+                            lastSelection?.destination ??
+                            (preparedDraft
+                              ? preparedDraft.destination
+                              : overview.destination)
+                          }
+                        />
+                      )}
                       <SaleTransportFields
                         L={L}
                         initial={
@@ -660,7 +730,9 @@ function DeliveryAssistant({
         ) : (
           !attempt &&
           (resource.error ? (
-            <Alert kind="error">{failureMessage(resource.error, L)}</Alert>
+            <Alert kind="error">
+              {failureMessage(resource.error, L, dispatch ? locale : undefined)}
+            </Alert>
           ) : (
             <Loading />
           ))
@@ -800,10 +872,12 @@ function DeliveryReview({
   lines,
   destination,
   shippingMethod,
+  dispatch,
   locale,
   L,
 }: {
   lines: SalesDeliveryAssistant["lines"];
+  dispatch: boolean;
   destination: SalesDeliveryAssistant["destination"];
   shippingMethod: SalesDeliveryAssistant["shippingMethod"];
   locale: string;
@@ -860,7 +934,14 @@ function DeliveryReview({
         "Review stock and delivery positions",
       )}
       initiallyExpanded={lines.length <= 3}
-      details={<DeliveryQuantities lines={lines} locale={locale} L={L} />}
+      details={
+        <DeliveryQuantities
+          lines={lines}
+          locale={locale}
+          L={L}
+          dispatch={dispatch}
+        />
+      }
     />
   );
 }
@@ -872,6 +953,7 @@ function DeliveryQuantities({
   edit,
   values,
   defaultToZero = false,
+  dispatch = false,
 }: {
   lines: SalesDeliveryAssistant["lines"];
   locale: string;
@@ -879,10 +961,12 @@ function DeliveryQuantities({
   edit?: (id: string, value: string) => void;
   values?: Record<string, string>;
   defaultToZero?: boolean;
+  dispatch?: boolean;
 }) {
   return (
     <ul className="work-stack min-w-0 list-none p-0" role="list">
       {lines.map((line) => {
+        const editLine = !dispatch || line.physical ? edit : undefined;
         const display = (amount: SalesQuantity) =>
           [displaySalesQuantity(amount, locale), line.unit]
             .filter(Boolean)
@@ -905,17 +989,19 @@ function DeliveryQuantities({
                 <dt>{L("Reserviert", "Reserved")}</dt>
                 <dd>{display(line.reserved)}</dd>
               </div>
-              <div>
-                <dt>{L("Zusätzlich verfügbar", "Available to add")}</dt>
-                <dd>
-                  {line.available === null
-                    ? line.physical
-                      ? L("Nicht verfügbar", "Unavailable")
-                      : L("Nicht erforderlich", "Not required")
-                    : display(line.available)}
-                </dd>
-              </div>
-              {!edit && (
+              {!dispatch && (
+                <div>
+                  <dt>{L("Zusätzlich verfügbar", "Available to add")}</dt>
+                  <dd>
+                    {line.available === null
+                      ? line.physical
+                        ? L("Nicht verfügbar", "Unavailable")
+                        : L("Nicht erforderlich", "Not required")
+                      : display(line.available)}
+                  </dd>
+                </div>
+              )}
+              {!editLine && (
                 <div>
                   <dt>{L("Jetzt liefern", "Deliver now")}</dt>
                   <dd>{display(line.recommended)}</dd>
@@ -928,7 +1014,7 @@ function DeliveryQuantities({
                 </div>
               )}
             </dl>
-            {edit && (
+            {editLine && (
               <label>
                 {L("Jetzt liefern", "Deliver now")}
                 <Input
@@ -941,7 +1027,7 @@ function DeliveryQuantities({
                       : displaySalesQuantity(line.recommended, locale))
                   }
                   onChange={(event) =>
-                    edit(line.lineId, event.currentTarget.value)
+                    editLine(line.lineId, event.currentTarget.value)
                   }
                 />
               </label>

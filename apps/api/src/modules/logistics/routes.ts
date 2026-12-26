@@ -119,8 +119,15 @@ export const routes: RoutesContribution = (context) => {
   const id = (params: { id?: string }) => z.uuid().parse(params.id);
   const projectId = (req: FastifyRequest) =>
     z.uuid().parse((req.params as { projectId: string }).projectId);
-  app.get(b + "/shipping", (req) =>
-    inFinance(auth, req, FINANCE_READ, ship.shippingOverview),
+  const shippingOverviewQuery = z.object({ shipment: z.uuid().toLowerCase().optional() });
+  const { $schema: _shippingOverviewSchema, ...shippingOverviewParams } = z.toJSONSchema(shippingOverviewQuery, { target: "draft-7", io: "input" });
+  app.get(b + "/shipping", {
+    schema: { querystring: shippingOverviewParams },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req) =>
+    inFinance(auth, req, FINANCE_READ, (tx, scope) =>
+      ship.shippingOverview(tx, scope, shippingOverviewQuery.parse(req.query).shipment),
+    ),
   );
   app.get(b + "/shipping/deliveries/:id/parcel-lines", historyOptions(z.object({}), shipmentParcelLines), (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
