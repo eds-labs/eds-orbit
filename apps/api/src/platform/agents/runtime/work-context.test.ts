@@ -93,7 +93,7 @@ describe("configured agent context planning", () => {
   it("uses limits tied to a known route, accounts for hosted search and conservatively bounds unknown routes", () => {
     const input = [{ role: "user", content: "я".repeat(35_000) }];
     expect(plan({ input }).fits).toBe(true);
-    expect(plan({ input, searchInputTokens: 32_000 }).fits).toBe(false);
+    expect(plan({ input, searchInputTokens: 130_000 }).fits).toBe(false);
     expect(
       plan({
         input,
@@ -104,6 +104,37 @@ describe("configured agent context planning", () => {
       contextWindowTokens: null,
       inputLimitTokens: 64_000,
     });
+  });
+
+  it("admits the recorded FamilyPlan request size with reserved web search input", () => {
+    // The failed preflight measured 75,101 serialized bytes and reserved
+    // 24,000 input tokens for hosted search. Recreate its size without content.
+    const emptyInput = [{ role: "user", content: "" }];
+    const framingBytes = plan({ input: emptyInput }).inputBytes;
+    const input = [{ role: "user", content: "x".repeat(75_101 - framingBytes) }];
+    expect(
+      plan({
+        input,
+        route: { model: "gpt-6.1-sol", maxOutputTokens: 7_000 },
+        searchInputTokens: 24_000,
+      }),
+    ).toMatchObject({
+      inputBytes: 75_101,
+      estimatedInputTokens: 100_125,
+      inputLimitTokens: 192_000,
+      fits: true,
+    });
+    expect(
+      plan({
+        input,
+        provider: "anthropic",
+        route: { model: "claude-haiku-5-5", maxOutputTokens: 7_000 },
+        searchInputTokens: 24_000,
+      }),
+    ).toMatchObject({ inputLimitTokens: 100_000, fits: false });
+    expect(
+      plan({ input: [{ role: "user", content: "x".repeat(160_001) }] }),
+    ).toMatchObject({ fits: false });
   });
 
   it("replays a previous provider's facts as plain data after an approved provider switch", () => {
@@ -128,7 +159,7 @@ describe("configured agent context planning", () => {
   it("does not drop an unmatched call or shrink the currently active tool round", () => {
     const large = {
       ...write,
-      arguments: JSON.stringify({ body: "x".repeat(100_000) }),
+      arguments: JSON.stringify({ body: "x".repeat(170_000) }),
     };
     const input = [initial, large, writeResult];
     const work = plan({
