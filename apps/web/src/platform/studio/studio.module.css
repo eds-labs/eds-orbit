@@ -129,18 +129,6 @@
   font-size: 0.8125rem;
 }
 
-.sampleField {
-  display: grid;
-  gap: var(--ods-studio-grid-gap-small);
-  padding: 0.125rem;
-}
-
-.sampleValue {
-  display: block;
-  width: 100%;
-  min-height: 2.5rem;
-}
-
 .dividerHandle {
   padding: 0.5rem 0;
 }

@@ -179,6 +179,11 @@ function ActionExamples({ copy }: { copy: Copy }) {
               {copy("View patterns", "Layoutmuster ansehen")}
             </a>
           </Button>
+          <Button asChild disabled variant="secondary">
+            <a href="#patterns">
+              {copy("Patterns unavailable", "Layoutmuster nicht verfügbar")}
+            </a>
+          </Button>
         </div>
         <output>{selected}</output>
         <ExampleCode>

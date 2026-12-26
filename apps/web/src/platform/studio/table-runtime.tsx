@@ -6,11 +6,13 @@ import { useId, useMemo, useRef, useState } from "react";
 import { Columns3, LayoutTemplate, ListFilter } from "lucide-react";
 import {
   Alert,
+  Badge,
   Button,
   Input,
   Loading,
   Modal,
   Select,
+  Status,
 } from "@/components/ui/primitives";
 import { ApiError, put, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -702,7 +704,7 @@ export function StudioTableCell({
             (item) => typeof item === "string" || typeof item === "number",
           )
           .map((item, index) => (
-            <span key={index}>{item}</span>
+            <Badge key={index}>{item}</Badge>
           ))}
       </span>
     );
@@ -751,8 +753,8 @@ export function StudioTableCell({
   }
   if (typeof value === "object" || typeof value === "function")
     return <span>—</span>;
-  if (["badge", "status", "icon"].includes(type))
-    return <span className={styles.valueBadge}>{stringValue}</span>;
+  if (type === "status") return <Status value={value} label={stringValue} />;
+  if (type === "badge" || type === "icon") return <Badge>{stringValue}</Badge>;
   if (format === "wrap" || type === "multiline")
     return <span className={styles.wrapValue}>{stringValue}</span>;
   return (

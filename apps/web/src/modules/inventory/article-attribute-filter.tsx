@@ -6,7 +6,9 @@ import {
   Field,
   FieldLabel,
   Input,
+  Select,
 } from "@/components/ui/primitives";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -248,9 +250,8 @@ function FilterForm({
                 <FieldLabel htmlFor={id}>
                   {de ? "Bedingung" : "Condition"}
                 </FieldLabel>
-                <select
+                <Select
                   id={id}
-                  className="input"
                   value={op}
                   onChange={(event) => {
                     const chosen = allowed.find(
@@ -267,7 +268,7 @@ function FilterForm({
                       {operators[condition][locale]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
               {(op === "equals" || op === "options") && (
                 <AttributeValueField
@@ -354,16 +355,16 @@ function FilterForm({
             : "Shorten the attribute filters or remove a filter."}
         </Alert>
       )}
-      <div className={styles.actions}>
-        <Button type="submit" disabled={!dirty || exceedsLimit}>
-          {de ? "Merkmalsfilter anwenden" : "Apply attribute filters"}
-        </Button>
+      <FormActions>
         {draft.length > 0 && (
-          <Button type="button" variant="outline" onClick={() => setDraft([])}>
+          <Button type="button" variant="secondary" onClick={() => setDraft([])}>
             {de ? "Merkmalsfilter löschen" : "Clear attribute filters"}
           </Button>
         )}
-      </div>
+        <Button type="submit" disabled={!dirty || exceedsLimit}>
+          {de ? "Merkmalsfilter anwenden" : "Apply attribute filters"}
+        </Button>
+      </FormActions>
     </form>
   );
 }

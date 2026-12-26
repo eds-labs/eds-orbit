@@ -12,6 +12,7 @@ import {
   articleStudioView,
   articleTypeSourceId,
 } from "../../../../../packages/studio/src/inventory";
+import { fullArticleStudioFields } from "../../../../../packages/studio/src/inventory-full-fields";
 import { changeStudioLayoutType } from "../../../../../packages/studio/src/layout-operations";
 import {
   encodePlacement,
@@ -94,10 +95,20 @@ describe("Studio V2 Puck integration", () => {
     components: studioComponents,
     definition: view,
   };
-  const names = new Set(view.fields.map((field) => field.id));
+  const names = new Set<string>(view.fields.map((field) => field.id));
 
-  it("shares passive samples with legacy previews and preserves saved spacing in each renderer", () => {
+  it("uses the same read-only ODS sample controls for legacy and current publications", () => {
     const field = view.fields.find(({ id }) => id === "erp.article.name")!;
+    const sampleFields = fullArticleStudioFields.filter(({ id }) => [
+      "erp.article.condition",
+      "erp.article.salesEnabled",
+    ].includes(id));
+    const sampleNodes = sampleFields.map((field) => ({
+      id: `sample-${field.binding}`,
+      kind: "field",
+      fieldId: field.id,
+      span: field.defaultSpan,
+    }) as const);
     const node = {
       id: "sample-name",
       kind: "field",
@@ -114,7 +125,7 @@ describe("Studio V2 Puck integration", () => {
     } as const;
     const legacy = {
       schemaVersion: 1,
-      nodes: [{ ...group, children: [node] }],
+      nodes: [{ ...group, children: [node, ...sampleNodes] }],
     } satisfies StudioLayout;
     const modern = {
       schemaVersion: 2,
@@ -122,13 +133,20 @@ describe("Studio V2 Puck integration", () => {
       nodes: [
         {
           ...group,
-          children: [node],
+          children: [node, ...sampleNodes],
           appearance: { gap: "large", border: false },
         },
       ],
     } satisfies StudioLayout;
+    const { fields: registeredFields, ...definition } = view;
+    const previewFields = [
+      ...registeredFields,
+      ...sampleFields.filter(({ id }) => !names.has(id)),
+    ];
     const previewDetail: StudioDetail = {
       ...detail,
+      fields: previewFields,
+      definition,
       view: {
         key: view.key,
         module: view.module,
@@ -170,17 +188,21 @@ describe("Studio V2 Puck integration", () => {
       expect(html).toContain('data-span="8"');
       expect(html).toContain("Preview name");
       expect(html).toContain("Synthetic help");
-      expect(html).not.toMatch(/<(input|select|textarea)\b/);
+      expect(html).toContain("Synthetic item");
+      expect(html).toMatch(/<input[^>]*readonly=""[^>]*tabindex="-1"[^>]*data-slot="input"/i);
+      expect(html).toMatch(/<select[^>]*disabled=""[^>]*data-slot="select"/);
+      expect(html).toMatch(/<input[^>]*disabled=""[^>]*type="checkbox"[^>]*data-slot="checkbox"/);
+      expect(html).not.toContain("<form");
     }
-    expect(runtimePreview).toContain("Synthetic item");
     expect(runtimePreview).toContain('data-gap="large"');
     expect(runtimePreview).toContain('data-border="none"');
     expect(runtimePreview).not.toContain('data-studio-grid="puck"');
 
     const data = toPuckData(modern);
+    const canvasDetail = { ...detail, fields: previewDetail.fields };
     const canvas = renderToStaticMarkup(
       <Render
-        config={studioPuckConfig(fields, studioComponents, "en", "edit", {
+        config={studioPuckConfig(canvasDetail.fields, studioComponents, "en", "edit", {
           viewKey: view.key,
           definition: view,
           version: 2,
@@ -192,7 +214,7 @@ describe("Studio V2 Puck integration", () => {
     expect(canvas).toContain('data-studio-grid="puck"');
     expect(canvas).toContain('data-gap="large"');
     expect(canvas).toContain('data-border="none"');
-    expect(fromPuckData(data, detail)).toEqual(modern);
+    expect(fromPuckData(data, canvasDetail)).toEqual(modern);
   });
 
   it("round-trips an upgraded hybrid hierarchy without replacing existing field IDs", () => {

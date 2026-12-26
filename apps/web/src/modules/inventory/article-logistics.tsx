@@ -3,9 +3,10 @@
 import type { ArticleLogistics, ArticleLogisticsSummary, LogisticsPackageInput, VariantGroupLogisticsInput } from "../../../../../packages/schemas/src/inventory-article-logistics.ts";
 import type { ShippingClass } from "../../../../../packages/schemas/src/logistics-shipping-classes.ts";
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import { Alert, Button, Checkbox, FieldLabel, Input, Loading, Select } from "@/components/ui/primitives";
 import { ApiError, patch } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { FormActions, Section } from "@/platform/ui/layout-patterns";
 import { useShell } from "@/platform/shell/shell-context";
 import { PackagingPreference } from "./packaging-preference";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -89,7 +90,7 @@ function ProfileEditor({
   return (
     <form className="work-stack" onSubmit={submit}>
       <fieldset disabled={busy} className="work-stack">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-ods-12 sm:grid-cols-2">
           {valueFields.map(([key, de, en]) => (
             <label key={key} className="field-label">
               {L(de, en)}
@@ -98,9 +99,9 @@ function ProfileEditor({
           ))}
         </div>
         {classes && (
-          <label className="field-label">
+          <FieldLabel>
             {L("Versandklasse", "Shipping class")}
-            <select className="input" name="shippingClassId" defaultValue={value.shippingClassId ?? ""}>
+            <Select name="shippingClassId" defaultValue={value.shippingClassId ?? ""}>
               <option value="">{L("Ohne Versandklasse", "No shipping class")}</option>
               {value.shippingClassId && !classes.some(({ id }) => id === value.shippingClassId) && (
                 <option value={value.shippingClassId}>{L("Zugewiesene Klasse (nicht verfügbar)", "Assigned class (unavailable)")}</option>
@@ -108,43 +109,42 @@ function ProfileEditor({
               {classes.filter(({ active, id }) => active || id === value.shippingClassId).map(({ id, name, code, active }) => (
                 <option key={id} value={id}>{code} · {name}{active ? "" : L(" (inaktiv)", " (inactive)")}</option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </FieldLabel>
         )}
-        <label><input type="checkbox" name="separatelyShipped" defaultChecked={value.separatelyShipped} /> {L("Separat versenden", "Ship separately")}</label>
+        <label><Checkbox name="separatelyShipped" defaultChecked={value.separatelyShipped} /> {L("Separat versenden", "Ship separately")}</label>
         {packages && (
-          <section aria-label={L("Verpackungseinheiten", "Package units")} className="work-stack">
-            <h4>{L("Verpackungseinheiten", "Package units")}</h4>
+          <Section as="h4" title={L("Verpackungseinheiten", "Package units")}>
             {rows.map((row) => {
               const unit = units?.find(({ unitCode }) => unitCode === row.unitCode);
               return (
-                <fieldset key={row.unitCode} className="work-stack rounded-lg border p-3">
+                <fieldset key={row.unitCode} className="work-stack rounded-ods-panel border p-ods-12">
                   <legend>{row.unitCode} · {unit?.baseQuantity} {L("Basiseinheiten", "base units")}</legend>
                   {unit?.gtins.length ? <p>GTIN {unit.gtins.join(", ")}</p> : null}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="field-label">
+                  <div className="grid gap-ods-12 sm:grid-cols-2">
+                    <FieldLabel>
                       {L("Verpackungsstufe", "Package level")}
-                      <select className="input" value={row.level} onChange={(event) => {
+                      <Select value={row.level} onChange={(event) => {
                         updateRow(row.unitCode, { level: event.target.value === "pallet" ? "pallet" : "carton", containsUnitCode: null });
                       }}>
                         <option value="carton">{L("Karton", "Carton")}</option>
                         <option value="pallet">{L("Palette", "Pallet")}</option>
-                      </select>
-                    </label>
+                      </Select>
+                    </FieldLabel>
                     {row.level === "pallet" && (
-                      <label className="field-label">
+                      <FieldLabel>
                         {L("Enthaltener Karton", "Contained carton")}
-                        <select className="input" required value={row.containsUnitCode ?? ""} onChange={(event) => updateRow(row.unitCode, { containsUnitCode: event.target.value || null })}>
+                        <Select required value={row.containsUnitCode ?? ""} onChange={(event) => updateRow(row.unitCode, { containsUnitCode: event.target.value || null })}>
                           <option value="">{L("Karton wählen", "Select carton")}</option>
                           {rows.filter(({ level }) => level === "carton").map(({ unitCode }) => <option key={unitCode}>{unitCode}</option>)}
-                        </select>
-                      </label>
+                        </Select>
+                      </FieldLabel>
                     )}
                     {measureFields.map(([key, de, en]) => (
-                      <label className="field-label" key={key}>
+                      <FieldLabel key={key}>
                         {L(de, en)}
                         <Input type="number" step={1} min={1} value={row[key] ?? ""} onChange={(event) => updateRow(row.unitCode, { [key]: numberOrNull(event.target.value) })} />
-                      </label>
+                      </FieldLabel>
                     ))}
                   </div>
                   <div><Button type="button" variant="outline" onClick={() => setRows((current) => current.filter(({ unitCode }) => unitCode !== row.unitCode))}>{L("Verpackung entfernen", "Remove package")}</Button></div>
@@ -152,23 +152,23 @@ function ProfileEditor({
               );
             })}
             {unused.length > 0 && (
-              <label className="field-label">
+              <FieldLabel>
                 {L("Vorhandene Einheit ergänzen", "Add existing unit")}
-                <select className="input" value="" onChange={(event) => {
+                <Select value="" onChange={(event) => {
                   const unitCode = event.target.value;
                   if (unitCode) setRows((current) => [...current, { unitCode, ...blankPackage }]);
                 }}>
                   <option value="">{L("Verpackungseinheit wählen", "Select packaging unit")}</option>
                   {unused.map(({ unitCode }) => <option key={unitCode}>{unitCode}</option>)}
-                </select>
-              </label>
+                </Select>
+              </FieldLabel>
             )}
-          </section>
+          </Section>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit">{L("Profil speichern", "Save profile")}</Button>
-          {reset && <Button type="button" variant="outline" onClick={() => void act(reset)}>{L("Gruppenprofil übernehmen", "Restore group profile")}</Button>}
-        </div>
+        <FormActions>
+          {reset && <Button type="button" variant="secondary" onClick={() => void act(reset)}>{L("Gruppenprofil übernehmen", "Restore group profile")}</Button>}
+          <Button type="submit" loading={busy}>{L("Profil speichern", "Save profile")}</Button>
+        </FormActions>
       </fieldset>
       {error && <Alert kind="error">{error}</Alert>}
       {saved && <Alert kind="success">{L("Logistikprofil gespeichert.", "Logistics profile saved.")}</Alert>}
@@ -207,10 +207,9 @@ export function ArticleLogistics({
     onChanged();
   }
   return (
-    <section aria-label={L("Artikel-Logistik", "Article logistics")} className="work-stack">
-      <h3>{L("Artikel-Logistik", "Article logistics")}</h3>
+    <Section as="h3" title={L("Artikel-Logistik", "Article logistics")}>
       {profile.inheritedFromGroupId && <p>{L("Logistikdaten aus der Variantengruppe.", "Logistics data inherited from the variant group.")}</p>}
-      <dl className="grid gap-2 sm:grid-cols-2">
+      <dl className="grid gap-ods-8 sm:grid-cols-2">
         {valueFields.map(([key, de, en]) => (
           <div key={key}><dt>{L(de, en)}</dt><dd>{amount(profile[key], key.endsWith("Grams") ? "g" : "mm")}</dd></div>
         ))}
@@ -239,7 +238,7 @@ export function ArticleLogistics({
         L={L}
       />}
       {write && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-ods-8">
           <Button type="button" variant="outline" onClick={() => setEdit(!edit)}>
             {edit ? L("Bearbeitung schließen", "Close editor") : profile.inheritedFromGroupId
               ? L("Eigene Logistikdaten erfassen", "Override inherited logistics")
@@ -268,6 +267,6 @@ export function ArticleLogistics({
             }} />
         </div>
       )}
-    </section>
+    </Section>
   );
 }

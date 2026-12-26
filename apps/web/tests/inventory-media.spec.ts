@@ -287,10 +287,10 @@ test("uploads, sorts and localizes article media, reuses category images and kee
     .getByLabel("Search categories", { exact: true })
     .fill(category.name);
   await page
-    .getByLabel("Actions for " + category.name, { exact: true })
+    .getByRole("button", { name: "Actions for " + category.name, exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Edit category", exact: true })
+    .getByRole("menuitem", { name: "Edit category", exact: true })
     .click();
   const categoryEdit = page.getByRole("dialog", {
     name: "Edit category",

@@ -1,14 +1,19 @@
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent, type RefObject } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
   FieldGroup,
+  FieldHint,
   FieldLabel,
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
+import { Disclosure } from "@/components/ui/disclosure";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { ApiError, useMutation } from "@/lib/api";
 import {
   trimInventoryCode,
@@ -236,9 +241,8 @@ export function CreateArticleDialog({
                 retry={unitCatalog.refresh}
               />
             ) : (
-              <select
+              <Select
                 id={`${id}-unit`}
-                className="input"
                 name="baseUnitCode"
                 required
                 value={bundle ? "piece" : baseUnit}
@@ -253,7 +257,7 @@ export function CreateArticleDialog({
                     {unitLabel(unit, locale)}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </Field>
           <Field>
@@ -270,8 +274,7 @@ export function CreateArticleDialog({
             <FieldLabel htmlFor={id + "-article-type"}>
               {masterFieldLabel("articleType", locale)}
             </FieldLabel>
-            <select
-              className="input"
+            <Select
               id={id + "-article-type"}
               value={articleType}
               disabled={mutation.pending}
@@ -286,24 +289,24 @@ export function CreateArticleDialog({
                   {masterValueLabel(choice, locale)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           {!selection && (
-            <Field>
-              <label className="field-label" htmlFor={id + "-activate"}>
-                <input
-                  type="checkbox"
-                  id={id + "-activate"}
-                  checked={activate}
-                  disabled={bundle || mutation.pending}
-                  onChange={(event) => setActivate(event.currentTarget.checked)}
-                />{" "}
+            <Field className="field-check">
+              <FieldLabel htmlFor={id + "-activate"}>
                 {L(
                   "Nach Prüfung sofort aktivieren",
                   "Activate immediately after validation",
                 )}
-              </label>
-              <p className="field-hint">
+              </FieldLabel>
+              <Checkbox
+                id={id + "-activate"}
+                checked={activate}
+                disabled={bundle || mutation.pending}
+                aria-describedby={id + "-activate-hint"}
+                onChange={(event) => setActivate(event.currentTarget.checked)}
+              />
+              <FieldHint id={id + "-activate-hint"}>
                 {bundle
                   ? L(
                       "Setartikel verwenden die Basiseinheit Stück. Aktiviere zuerst eine Stücklistenversion.",
@@ -313,7 +316,7 @@ export function CreateArticleDialog({
                       "Ohne Aktivierung wird ein Entwurf angelegt.",
                       "The item starts as a draft unless activated here.",
                     )}
-              </p>
+              </FieldHint>
             </Field>
           )}
           {(!selection || needsStockPosition) && (
@@ -359,7 +362,7 @@ export function CreateArticleDialog({
             )}
           </Alert>
         )}
-        <div className={styles.dialogActions}>
+        <FormActions>
           <Button
             type="button"
             variant="outline"
@@ -370,8 +373,8 @@ export function CreateArticleDialog({
           </Button>
           <Button
             type="submit"
+            loading={mutation.pending}
             disabled={
-              mutation.pending ||
               saved ||
               !baseUnitChoices.length ||
               !!unitCatalog.error
@@ -383,7 +386,7 @@ export function CreateArticleDialog({
                 ? L("Artikel speichern und übernehmen", "Save and select item")
                 : L("Artikel speichern", "Save item")}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Modal>
   );
@@ -467,6 +470,7 @@ export function CategoryDialog({
   action,
   onClose,
   onSaved,
+  returnFocus,
 }: {
   base: string;
   locale: Locale;
@@ -476,6 +480,7 @@ export function CategoryDialog({
   action?: Exclude<CategoryAction, "attributes">;
   onClose: () => void;
   onSaved: (category: CategoryRecord) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const mutation = useMutation();
@@ -683,6 +688,7 @@ export function CategoryDialog({
   return (
     <Modal
       title={title}
+      returnFocus={returnFocus}
       onClose={() => {
         if (!mutation.pending) onClose();
       }}
@@ -747,8 +753,7 @@ export function CategoryDialog({
               <FieldLabel htmlFor={`${id}-parent`}>
                 {L("Übergeordnete Kategorie", "Parent category")}
               </FieldLabel>
-              <select
-                className="input"
+              <Select
                 id={`${id}-parent`}
                 name="parentId"
                 value={values.parentId}
@@ -773,7 +778,7 @@ export function CategoryDialog({
                       : ""}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field>
               <FieldLabel htmlFor={`${id}-order`}>
@@ -804,30 +809,29 @@ export function CategoryDialog({
               </p>
             </Field>
             {mode !== "move" && (
-              <label className={styles.check}>
-                <input
-                  type="checkbox"
+              <Field className="field-check">
+                <FieldLabel htmlFor={id + "-active"}>{L("Aktiv", "Active")}</FieldLabel>
+                <Checkbox id={id + "-active"}
                   checked={values.active}
                   onChange={(event) =>
                     setValues({ ...values, active: event.target.checked })
                   }
                 />
-                {L("Aktiv", "Active")}
-              </label>
+              </Field>
             )}
             {duplicate && (
-              <label className={styles.check}>
-                <input type="checkbox" checked={copyContent}
+              <Field className="field-check">
+                <FieldLabel htmlFor={id + "-copy-content"}>{L("Textübersetzungen und SEO-Angaben übernehmen", "Copy text translations and SEO fields")}</FieldLabel>
+                <Checkbox id={id + "-copy-content"} checked={copyContent}
                   onChange={(event) => setCopyContent(event.currentTarget.checked)} />
-                {L("Textübersetzungen und SEO-Angaben übernehmen", "Copy text translations and SEO fields")}
-              </label>
+              </Field>
             )}
             {duplicate && (
-              <label className={styles.check}>
-                <input type="checkbox" checked={copyMedia}
+              <Field className="field-check">
+                <FieldLabel htmlFor={id + "-copy-media"}>{L("Kategoriebilder als interne Zuordnungen übernehmen", "Copy category images as internal assignments")}</FieldLabel>
+                <Checkbox id={id + "-copy-media"} checked={copyMedia}
                   onChange={(event) => setCopyMedia(event.currentTarget.checked)} />
-                {L("Kategoriebilder als interne Zuordnungen übernehmen", "Copy category images as internal assignments")}
-              </label>
+              </Field>
             )}
             {duplicate && (
               <p className={styles.help}>
@@ -840,8 +844,10 @@ export function CategoryDialog({
           </FieldGroup>
         )}
         {mode === "edit" && category && (
-          <details onToggle={(event) => setContentOpen(event.currentTarget.open)}>
-            <summary>{L("Beschreibungen, Übersetzungen und SEO", "Descriptions, translations and SEO")}</summary>
+          <Disclosure
+            title={L("Beschreibungen, Übersetzungen und SEO", "Descriptions, translations and SEO")}
+            onToggle={(event) => setContentOpen(event.currentTarget.open)}
+          >
             {(contentOpen || contentEdits.length > 0) && (
               content.error ? <InventoryRequestError error={content.error} locale={locale} retry={content.refresh} /> :
                 contentBase ? (
@@ -857,14 +863,16 @@ export function CategoryDialog({
                     }} />
                 ) : <Loading label={L("Kategorietexte werden geladen …", "Loading category text…")} />
             )}
-          </details>
+          </Disclosure>
         )}
         {mode === "edit" && category && (
-          <details onToggle={(event) => setMediaOpen(event.currentTarget.open)}>
-            <summary>{L("Kategoriebilder", "Category images")}</summary>
+          <Disclosure
+            title={L("Kategoriebilder", "Category images")}
+            onToggle={(event) => setMediaOpen(event.currentTarget.open)}
+          >
             {mediaOpen && <MediaPanel base={base} id={category.id} locale={locale} owner="categories"
               view="media" write={!mutation.pending && !conflict} />}
-          </details>
+          </Disclosure>
         )}
         {mode !== "deactivate" &&
           (mode === "reactivate"
@@ -897,10 +905,10 @@ export function CategoryDialog({
           ) : (
             <>
               <ImpactSummary impact={impact.fresh} L={L} locale={locale} />
-              <label className={styles.check}>
-                <input type="checkbox" name="confirmImpact" required />
-                {L("Auswirkungen bestätigen", "Confirm impact")}
-              </label>
+              <Field className="field-check">
+                <FieldLabel htmlFor={id + "-impact"}>{L("Auswirkungen bestätigen", "Confirm impact")}</FieldLabel>
+                <Checkbox id={id + "-impact"} name="confirmImpact" required />
+              </Field>
             </>
           ))}
         {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
@@ -971,7 +979,7 @@ export function CategoryDialog({
               )}
             </Alert>
           ))}
-        <div className={styles.dialogActions}>
+        <FormActions>
           <Button
             type="button"
             variant="outline"
@@ -982,8 +990,8 @@ export function CategoryDialog({
           </Button>
           <Button
             type="submit"
+            loading={mutation.pending}
             disabled={
-              mutation.pending ||
               conflict ||
               (deactivatesExisting && !impact.fresh)
             }
@@ -994,7 +1002,7 @@ export function CategoryDialog({
                 ? L("Kategorie speichern", "Save category")
                 : title}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Modal>
   );

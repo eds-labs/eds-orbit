@@ -15,7 +15,8 @@ export {
   savedSkuWidth,
 } from "./seed";
 
-type Appearance = "light" | "dark";
+type ColorScheme = "light" | "dark";
+type Appearance = ColorScheme | "system";
 type Locale = "en" | "de";
 type Seed = {
   email: string;
@@ -154,7 +155,12 @@ export async function openOrbit(
   {
     locale = "en",
     appearance = "light",
-  }: { locale?: Locale; appearance?: Appearance } = {},
+    colorScheme = appearance === "dark" ? "dark" : "light",
+  }: {
+    locale?: Locale;
+    appearance?: Appearance;
+    colorScheme?: ColorScheme;
+  } = {},
 ) {
   const origin = assertLocalOrigin();
   const target = new URL(path, origin);
@@ -187,13 +193,23 @@ export async function openOrbit(
       { locale, appearance },
     );
   }
-  await page.emulateMedia({ colorScheme: appearance });
+  await page.emulateMedia({ colorScheme });
   await page.goto(target.toString(), { waitUntil: "domcontentloaded" });
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-appearance",
-    appearance,
-  );
   await expect(page.getByRole("main")).toBeVisible({ timeout: 30_000 });
+  const root = page.locator("html");
+  if (appearance === "system") {
+    await expect(root).not.toHaveAttribute("data-appearance");
+    await expect
+      .poll(() =>
+        page.evaluate(
+          (scheme) => matchMedia(`(prefers-color-scheme: ${scheme})`).matches,
+          colorScheme,
+        ),
+      )
+      .toBe(true);
+  } else {
+    await expect(root).toHaveAttribute("data-appearance", appearance);
+  }
   await settle(page);
 }
 

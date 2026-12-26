@@ -40,6 +40,8 @@ For Inventory article and stock workspaces, and when applying the pattern to ERP
 
 ### Compose business record workspaces
 
+Use the [ODS 06 Inventory article reference](../../../docs/evidence/ODS_06_ERP_PILOT.md) when composing the list, Quick Edit and full detail together. Review list loading, menu and return focus, action order and the actual rendered contrast with Studio on and off.
+
 Follow the [approved workspace pattern](../../../docs/DESIGN_SYSTEM.md#business-record-workspaces). On wide screens, place context navigation immediately after the global sidebar, then the workspace. In list mode, the context navigation shows categories, groups or saved views. Use a tree when the domain has a meaningful hierarchy and a simple list for flat groups. Place the list or table above a height-adjustable tabbed quick-detail and edit pane. In full-record mode, put record-section navigation in the same slot and the record header and complete editor to its right.
 
 - Give business tables controls to show or hide columns, reorder and resize them, sort ascending or descending, and reset to sensible defaults. Persist view preferences through a contract scoped to the signed-in user, stable list ID, and applicable organization and project. Follow the design system's storage rules. Use stable column IDs independent of translations. Reconcile saved preferences against the current allowed columns and supported sorts, discard unknown or forbidden entries, and keep the server's permissions authoritative.

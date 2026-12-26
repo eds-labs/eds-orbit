@@ -33,6 +33,30 @@ describe("ODS primitives", () => {
     expect(secondary).not.toContain('type="button"');
   });
 
+  it("renders disabled links as named placeholders without a navigation target", () => {
+    for (const props of [
+      { disabled: true },
+      { "aria-disabled": true },
+    ] as const) {
+      const markup = renderToStaticMarkup(
+        <Button asChild variant="secondary" {...props}>
+          <a
+            href="/export"
+            target="_blank"
+            aria-describedby="reason"
+            tabIndex={0}
+          >
+            Export
+          </a>
+        </Button>,
+      );
+      expect(markup).toContain('<span role="link" aria-disabled="true"');
+      expect(markup).toContain('aria-describedby="reason"');
+      expect(markup).toContain(">Export</span>");
+      expect(markup).not.toMatch(/<a\b|href=|target=|tabindex=/i);
+    }
+  });
+
   it("blocks native loading actions and retains their accessible names", () => {
     const saving = renderToStaticMarkup(
       <Button type="submit" loading>

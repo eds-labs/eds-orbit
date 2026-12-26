@@ -18,11 +18,13 @@ const rasterNoise: Record<
   // Software captures vary at the avatar border and at two measured
   // antialiased pixels on the layout-profile icon.
   "shell-expanded-light-en": { threshold: 0.008, maxDiffPixels: 2 },
+  // The tablet capture also includes the avatar border above the tall preview.
+  "studio-preview-tablet-light-en": { threshold: 0.008 },
   // Repeated software captures varied by at most three RGB levels on these gradients.
   "settings-profile-light-en": { threshold: 0.012 },
   "settings-appearance-dark-de": { threshold: 0.012 },
-  // Chromium paints a one-pixel difference at the native number input corner.
-  "shared-category-dialog-light-en": { maxDiffPixels: 2 },
+  // Chromium rounds the dialog surface and focus outline by up to two RGB levels.
+  "shared-category-dialog-light-en": { threshold: 0.008, maxDiffPixels: 2 },
   // Five measured pixels where the ERP filter surface is clipped at the right edge.
   "erp-articles-category-light-de": { maxDiffPixels: 5 },
 };
@@ -36,6 +38,14 @@ async function screenshot(page: Page, name: string, region?: Locator) {
   } else {
     await expect(page).toHaveScreenshot(name + ".png", comparison);
   }
+}
+
+async function stabilizeFixtureAvatar(page: Page) {
+  const avatar = page.getByLabel("Account menu: Orbit Design Fixture");
+  await expect(avatar).toBeVisible();
+  await avatar.evaluate((element) =>
+    element.style.setProperty("color", "transparent", "important"),
+  );
 }
 
 async function readyHome(page: Page) {
@@ -101,13 +111,7 @@ test(
       page.getByRole("button", { name: "Compact sidebar" }),
     ).toHaveAttribute("aria-pressed", "false");
     await expect(page.locator("#workspace-navigation")).toBeVisible();
-    await expect(
-      page.getByLabel("Account menu: Orbit Design Fixture"),
-    ).toBeVisible();
-    await page.addStyleTag({
-      content:
-        ".topbar .user-menu > .avatar { color: transparent !important; }",
-    });
+    await stabilizeFixtureAvatar(page);
     if (process.env.ODS04_NEGATIVE_VISUAL === "1") {
       await page.addStyleTag({
         content: ".topbar { background: rgb(255, 0, 170) !important; }",
@@ -321,7 +325,11 @@ test(
     // Keyboard focus is already in view. Center it for repeatable framing
     // because Chromium can choose different valid scroll offsets on focus.
     await field.evaluate((element) =>
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }),
+      element.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: "instant",
+      }),
     );
     await screenshot(page, "studio-quick-mobile-dark-de");
   },
@@ -369,6 +377,7 @@ test(
       .getByRole("combobox", { name: "Preview device", exact: true })
       .selectOption("tablet");
     await expect(preview.getByRole("tab").first()).toBeVisible();
+    await stabilizeFixtureAvatar(page);
     await screenshot(page, "studio-preview-tablet-light-en", preview);
   },
 );
@@ -433,6 +442,17 @@ test(
       await expect(
         page.getByRole("region", { name: "Articles", exact: true }),
       ).toHaveAttribute("aria-busy", "true");
+      await expect(
+        results(page).getByText("Loading articles…", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        results(page).getByText("No articles found", { exact: true }),
+      ).toHaveCount(0);
+      await screenshot(
+        page,
+        "erp-articles-initial-loading-light-en",
+        results(page),
+      );
     } finally {
       pending.resolve();
     }
@@ -441,8 +461,7 @@ test(
     });
     await expect(row).toBeVisible();
 
-    // The table exposes its pending state with aria-busy. Quick Edit renders
-    // an explicit loading message, so use that state for the visual reference.
+    // Quick Edit also announces the separate detail request.
     const detailReady = Promise.withResolvers<void>();
     const detailPath = new URL(
       orbit.api + "/inventory/articles/" + orbit.article.id,
@@ -522,5 +541,45 @@ test(
     await expect(
       articleTable(page).getByRole("button", { name: orbit.article.sku }),
     ).toBeVisible();
+  },
+);
+
+test(
+  "erp-article-full-studio-light-en — full Studio article layout",
+  { tag: "@visual" },
+  async ({ page, orbit }) => {
+    await page.setViewportSize(desktop);
+    await openOrbit(
+      page,
+      orbit.home + "/inventory/articles/" + orbit.article.id,
+    );
+    await expect(
+      page.getByRole("heading", { name: orbit.article.name, level: 1 }),
+    ).toBeVisible();
+    await expect(page.locator("[data-full-article-studio]")).toBeVisible();
+    await screenshot(page, "erp-article-full-studio-light-en");
+  },
+);
+
+test(
+  "erp-article-full-native-mobile-dark-de — full article without Studio",
+  { tag: ["@visual", "@studio-off"] },
+  async ({ page, orbit }) => {
+    await page.setViewportSize(phone);
+    await openOrbit(
+      page,
+      orbit.home + "/inventory/articles/" + orbit.article.id,
+      {
+        appearance: "dark",
+        locale: "de",
+      },
+    );
+    await expect(
+      page.getByRole("heading", { name: orbit.article.name, level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("combobox", { name: "Artikelbereiche" }),
+    ).toBeVisible();
+    await screenshot(page, "erp-article-full-native-mobile-dark-de");
   },
 );

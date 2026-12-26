@@ -541,7 +541,7 @@ pre {
 }
 .language-control button[aria-pressed="true"] {
   background: light-dark(#e5f1ff, var(--dark-raised));
-  color: var(--primary);
+  color: light-dark(var(--ods-color-blue-650), var(--ods-color-blue-300));
 }
 .avatar {
   width: 32px;

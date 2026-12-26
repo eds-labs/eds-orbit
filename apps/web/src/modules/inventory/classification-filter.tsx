@@ -2,6 +2,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, useState } from "react";
+import { Checkbox, Field, FieldHint, FieldLabel } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleTag } from "./api";
 import type { ListContext } from "./article-navigation";
@@ -64,9 +65,10 @@ export function ArticleClassificationFilter({
                 onChange({ itemGroupId: choice?.id, withoutItemGroup: false })
               }
             />
-            <label key="withoutItemGroup" className={styles.check}>
-              <input
-                type="checkbox"
+            <Field key="withoutItemGroup" className="field-check">
+              <FieldLabel htmlFor={`${id}-withoutItemGroup`}>{L("Ohne Warengruppe", "Without item group")}</FieldLabel>
+              <Checkbox
+                id={`${id}-withoutItemGroup`}
                 checked={Boolean(value.withoutItemGroup)}
                 onChange={(event) =>
                   onChange({
@@ -75,8 +77,7 @@ export function ArticleClassificationFilter({
                   })
                 }
               />
-              {L("Ohne Warengruppe", "Without item group")}
-            </label>
+            </Field>
           <div key="tagIds" className={styles.stack}>
             <ArticleTagPicker
               base={base}
@@ -108,17 +109,18 @@ export function ArticleClassificationFilter({
               </div>
             )}
             {ids.length > 1 && (
-              <span>
+              <FieldHint>
                 {L(
                   "Alle ausgewählten Tags müssen vorhanden sein.",
                   "Items must have all selected tags.",
                 )}
-              </span>
+              </FieldHint>
             )}
           </div>
-            <label key="withoutTags" className={styles.check}>
-              <input
-                type="checkbox"
+            <Field key="withoutTags" className="field-check">
+              <FieldLabel htmlFor={`${id}-withoutTags`}>{L("Ohne Tags", "Without tags")}</FieldLabel>
+              <Checkbox
+                id={`${id}-withoutTags`}
                 checked={Boolean(value.withoutTags)}
                 onChange={(event) =>
                   onChange({
@@ -127,8 +129,7 @@ export function ArticleClassificationFilter({
                   })
                 }
               />
-              {L("Ohne Tags", "Without tags")}
-            </label>
+            </Field>
           </ArticleGroupFilters>
         </div>
       )}

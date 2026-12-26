@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps } from "react";
+import { isValidElement, type ComponentProps } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
@@ -30,6 +30,7 @@ export function Button({
   asChild = false,
   loading = false,
   disabled,
+  "aria-disabled": ariaDisabled,
   children,
   ...props
 }: NativeButtonProps &
@@ -37,11 +38,38 @@ export function Button({
   const buttonClass = cn(buttonVariants({ variant, size }), className);
 
   if (asChild) {
+    if (disabled || ariaDisabled === true || ariaDisabled === "true") {
+      const link = isValidElement<ComponentProps<"a">>(children)
+        ? children.props
+        : undefined;
+      return (
+        <span
+          role="link"
+          aria-disabled="true"
+          aria-label={props["aria-label"] ?? link?.["aria-label"]}
+          aria-labelledby={
+            props["aria-labelledby"] ?? link?.["aria-labelledby"]
+          }
+          aria-describedby={
+            props["aria-describedby"] ?? link?.["aria-describedby"]
+          }
+          aria-current={props["aria-current"] ?? link?.["aria-current"]}
+          id={props.id ?? link?.id}
+          title={props.title ?? link?.title}
+          data-slot="button"
+          className={cn(buttonClass, link?.className)}
+        >
+          {link ? link.children : children}
+        </span>
+      );
+    }
+
     return (
       <Slot
         data-slot="button"
         className={buttonClass}
-        {...{ ...props, disabled }}
+        aria-disabled={ariaDisabled}
+        {...props}
       >
         {children}
       </Slot>
@@ -54,6 +82,7 @@ export function Button({
       data-slot="button"
       className={buttonClass}
       disabled={disabled || loading}
+      aria-disabled={ariaDisabled}
       aria-busy={loading || props["aria-busy"]}
       data-loading={loading || undefined}
     >

@@ -1,4 +1,4 @@
-import { Alert, Button } from "@/components/ui/primitives";
+import { ErrorState } from "@/components/ui/primitives";
 import { ApiError } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 
@@ -17,19 +17,18 @@ export function InventoryRequestError({
 }) {
   const de = locale === "de";
   return (
-    <Alert kind="error">
-      <p>
-        {restrictedInventoryError(error)
+    <ErrorState
+      title={
+        restrictedInventoryError(error)
           ? de
             ? "Der Inhalt ist für dieses Projekt oder deine Rolle nicht verfügbar."
             : "This content is unavailable for this project or role."
           : de
             ? "Die Daten konnten nicht geladen werden."
-            : "The data could not be loaded."}
-      </p>
-      <Button type="button" size="sm" variant="outline" onClick={() => retry()}>
-        {de ? "Erneut versuchen" : "Try again"}
-      </Button>
-    </Alert>
+            : "The data could not be loaded."
+      }
+      retry={retry}
+      retryLabel={de ? "Erneut versuchen" : "Try again"}
+    />
   );
 }

@@ -208,8 +208,9 @@ describe("module contributions", () => {
     const privateWorkKind = "work_milestone_billing_acceptance";
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
-      // Transfer state and site configuration stay out of project exports.
+      // Transfer state, production acceptance evidence and site configuration stay out of project exports.
       "analytics_imports",
+      "analytics_production_acceptance_runs",
       "analytics_sites",
       // The personal space's own records (ADR 0022): settings, run steps, context.
       "assistant_settings",

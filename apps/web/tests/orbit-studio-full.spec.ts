@@ -313,6 +313,40 @@ test("resolves legacy safety links in a customized layout and recovers from an i
   await rail.getByRole("button", { name: "Master data", exact: true }).press("Enter");
   await expect(page.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Synthetic linked article");
 
+  // Older published layouts may omit a control that publication now requires.
+  const master = navigation.children.find(({ id }) => id === "master");
+  const tabs = master?.kind === "navItem"
+    ? master.children.find((node) => node.kind === "tabs")
+    : null;
+  const general = tabs?.kind === "tabs"
+    ? tabs.children.find(({ id }) => id === "general")
+    : null;
+  const generalContent = general?.kind === "tab"
+    ? general.children.find((node) => node.kind === "tabContent")
+    : null;
+  if (generalContent?.kind !== "tabContent") throw new Error("Missing delivered master tab content");
+  generalContent.children = generalContent.children.filter(
+    (node) => node.kind !== "field" || node.fieldId !== "erp.article.name",
+  );
+  await page.goto(fixture.article(id));
+  await expect(rail).toBeVisible();
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await expect(name).toHaveCount(0);
+  await page.getByRole("button", { name: "Open required field in standard section" }).press("Enter");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Synthetic linked article");
+
+  const actions = page.getByRole("group", { name: "Article draft", exact: true });
+  await name.fill("");
+  await expect(actions.getByRole("button").last()).toHaveAccessibleName("Save changes");
+  await actions.getByRole("button", { name: "Save changes" }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription("Enter a name of up to 500 characters.");
+  await actions.getByRole("button", { name: "Discard draft" }).press("Enter");
+  await expect(actions).toBeFocused();
+  await expect(name).toHaveValue("Synthetic linked article");
+
   layout = { schemaVersion: 999, nodes: [] };
   await page.goto(fixture.article(id));
   await expect(page.getByRole("navigation", { name: "Article sections", exact: true })).toBeVisible();
@@ -355,15 +389,24 @@ test("gates article pricing separately from Inventory editing and supplier reads
     const rail = operator.getByRole("navigation", { name: "Layout sections", exact: true });
     await expect(rail).toBeVisible();
     await expect(rail.getByText("Prices & calculation", { exact: true })).toHaveCount(0);
-    await rail.getByRole("button", { name: "Suppliers and purchasing", exact: true }).click();
+    await expect(operator.getByRole("textbox", { name: "Name", exact: true })).toBeEditable();
+    const sources = await operator.request.get(
+      `${fixture.projectApi}/purchasing/articles/${id}/sources`,
+    );
+    expect(sources.status()).toBe(200);
     await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toHaveCount(0);
     expect(reads.purchase).toEqual([]);
+    expect(reads.sales).toEqual([]);
 
     await roles("editor");
     await operator.goto(fixture.article(id) + "?articleSection=pricing-overview");
     await expect(rail.getByRole("button", { name: "Price overview", exact: true })).toHaveAttribute("aria-current", "location");
+    await expect(operator.getByRole("region", { name: "Purchase prices", exact: true })).toBeVisible();
+    const purchase = rail.getByRole("button", { name: "Purchase prices", exact: true });
+    await purchase.click();
+    await expect(purchase).toHaveAttribute("aria-current", "location");
+    await operator.getByText("Advanced purchase price comparison", { exact: true }).click();
     await expect(operator.getByRole("region", { name: "Compare purchase prices", exact: true })).toBeVisible();
-    await expect(rail.getByRole("button", { name: "Purchase prices", exact: true })).toBeVisible();
     await expect(rail.getByRole("button", { name: "Calculation", exact: true })).toHaveCount(0);
     await expect(rail.getByRole("button", { name: "Sales prices & tiers", exact: true })).toHaveCount(0);
     expect(reads.sales).toEqual([]);

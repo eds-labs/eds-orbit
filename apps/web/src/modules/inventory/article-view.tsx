@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button, Loading } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { PageHead } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useShell } from "@/platform/shell/shell-context";
@@ -216,10 +218,10 @@ function ArticlePage({
   return (
     <>
       {!articleId || denied ? (
-        <div className="work-stack">
-          <h1>{de ? "Artikel nicht verfügbar" : "Article unavailable"}</h1>
-          <div>{back}</div>
-        </div>
+        <PageHead
+          title={de ? "Artikel nicht verfügbar" : "Article unavailable"}
+          actions={back}
+        />
       ) : detail.data && metadata.data ? (
         <>
           {error && (
@@ -275,7 +277,7 @@ function ArticlePage({
             navigation={{
               kind: "full",
               action: (
-                <div className="work-actions">
+                <>
                   {back}
                   {stockOperation && <ErpPageStar />}
                   {canReadOrders && (
@@ -285,14 +287,14 @@ function ArticlePage({
                       </Link>
                     </Button>
                   )}
-                </div>
+                </>
               ),
             }}
           />
         </>
       ) : (
         <div className="work-stack">
-          <div>{back}</div>
+          <Toolbar actions={back} />
           {error ? (
             <InventoryRequestError
               error={error}

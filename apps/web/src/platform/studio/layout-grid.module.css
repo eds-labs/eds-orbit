@@ -48,7 +48,7 @@
 .section {
   margin: 0;
   min-width: 0;
-  padding: clamp(0.625rem, 2cqi, 1rem);
+  padding: clamp(var(--ods-space-8), 2cqi, var(--ods-space-16));
   border: 1px solid var(--ods-color-border-default);
   border-radius: var(--ods-radius-panel);
 }
@@ -59,16 +59,16 @@
 
 .group legend,
 .heading {
-  font-size: 0.95rem;
-  font-weight: 650;
+  font-size: var(--ods-font-size-label);
+  font-weight: var(--ods-weight-semibold);
 }
 
 .group legend {
-  padding-inline: 0.25rem;
+  padding-inline: var(--ods-space-4);
 }
 
 .heading {
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--ods-space-8);
 }
 
 .divider {
@@ -174,8 +174,14 @@ details:not([open]) > .railHeading > svg {
 .space[data-size="small"] { min-height: 0.5rem; }
 .space[data-size="large"] { min-height: 1.5rem; }
 
-.group[data-border="none"], .section[data-border="none"] {
+.group[data-border="none"],
+.section[data-border="none"],
+.collapsible[data-border="none"] {
   border-color: transparent;
+}
+
+.collapsible[data-border="none"][open] > summary + div {
+  border-block-start-color: transparent;
 }
 
 .grid[data-gap="small"] { gap: var(--ods-studio-grid-gap-small); }

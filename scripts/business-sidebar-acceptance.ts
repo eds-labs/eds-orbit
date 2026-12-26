@@ -8,10 +8,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import { loadWorktreeTestEnv, testUrlKeys } from "./test-database.ts";
 const root = process.cwd();
 const odsMode = process.env.ODS04_MODE;
+const odsPilot = process.env.E2E_ODS06 === "1";
 const odsOff = process.env.ODS04_STUDIO === "off";
 const odsLabel = odsOff ? "ods04-off" : "ods04";
 const isolatedParity = process.env.ODS02_PARITY_ISOLATED === "1";
-const webPort = odsMode ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : 4320;
+const webPort = odsMode ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : odsPilot ? 4352 : 4320;
 const apiPort = webPort + 1;
 const webOrigin = `http://localhost:${webPort}`;
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
@@ -319,7 +320,7 @@ try {
           "scripts/business-sidebar-browser.ts",
         ],
         root,
-        odsMode ? `.runtime/${odsLabel}-api.log` : isolatedParity ? ".runtime/ods02-parity-api.log" : ".runtime/sidebar-api.log",
+        odsMode ? `.runtime/${odsLabel}-api.log` : isolatedParity ? ".runtime/ods02-parity-api.log" : odsPilot ? ".runtime/ods06-api.log" : ".runtime/sidebar-api.log",
       );
   await ready(api, `${apiOrigin}/api/setup`);
   const web = start(
@@ -332,7 +333,7 @@ try {
       String(webPort),
     ],
     webApp,
-    odsMode ? `.runtime/${odsLabel}-web.log` : isolatedParity ? ".runtime/ods02-parity-web.log" : ".runtime/sidebar-web.log",
+    odsMode ? `.runtime/${odsLabel}-web.log` : isolatedParity ? ".runtime/ods02-parity-web.log" : odsPilot ? ".runtime/ods06-web.log" : ".runtime/sidebar-web.log",
   );
   await ready(web, webOrigin);
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
@@ -447,7 +448,20 @@ try {
         spec("orbit-studio-table-designer"),
       );
     }
-    await run(cases);
+    if (odsPilot && studioMode === "off") {
+      cases.push(
+        ...[
+          "inventory-article-detail",
+          "inventory-articles",
+          "inventory-attributes",
+          "inventory-categories",
+          "inventory-localized-content",
+          "inventory-media",
+        ].map(spec),
+      );
+    }
+    const pilotGrep = odsPilot ? process.env.E2E_ODS06_GREP : undefined;
+    await run(pilotGrep ? [...cases, "--grep", pilotGrep] : cases);
   } else {
     await run(["-c", "scripts/business-sidebar-browser.config.ts"]);
     await run([

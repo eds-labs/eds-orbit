@@ -13,16 +13,16 @@
 }
 
 .titleSku {
-  margin-inline-start: 0.4em;
-  color: var(--muted-foreground);
-  font-size: 0.78em;
-  font-weight: 500;
+  margin-inline-start: var(--ods-space-4);
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-metadata);
+  font-weight: var(--ods-weight-medium);
 }
 
 .stack,
 .bookingFields {
   display: grid;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-width: 0;
 }
 
@@ -37,7 +37,7 @@
 .quantities {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-  gap: 12px 18px;
+  gap: var(--ods-space-12) var(--ods-space-16);
 }
 
 .formGrid > *,
@@ -53,25 +53,25 @@
 
 .facts dt,
 .quantities dt {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
+  font-size: var(--ods-font-size-metadata);
+  font-weight: var(--ods-weight-semibold);
+  color: var(--ods-color-muted-text);
 }
 
 .facts dd,
 .quantities dd {
-  margin: 4px 0 0;
+  margin: var(--ods-space-4) 0 0;
 }
 
 .quantities > div {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  padding: var(--ods-space-8) var(--ods-space-12);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-control);
 }
 
 .quantities dd {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--ods-font-size-17);
+  font-weight: var(--ods-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -82,29 +82,18 @@
 }
 
 .reason {
-  min-height: 72px;
+  min-block-size: calc(2 * var(--ods-size-field-default));
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--ods-space-8);
 }
 
 .actions > p {
   margin: 0;
-}
-
-.positionForm summary {
-  align-content: center;
-  min-height: 44px;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.positionForm[open] summary {
-  margin-bottom: 8px;
 }
 
 .stockTable td {
@@ -117,17 +106,17 @@
 
 .assignments {
   min-width: 0;
-  padding: 8px 12px;
+  padding: var(--ods-space-8) var(--ods-space-12);
   margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-control);
 }
 
 .categoryChoice {
   display: flex;
-  gap: 8px;
+  gap: var(--ods-space-8);
   align-items: center;
-  min-height: 36px;
+  min-block-size: var(--ods-field-height-compact);
   cursor: pointer;
 }
 
@@ -135,25 +124,25 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .formGrid {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .categoryChoice {
-    min-height: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 
   .stockTable :global(tbody) .positionLocation {
     grid-column: 1 / -1;
-    font-weight: 600;
+    font-weight: var(--ods-weight-semibold);
   }
 
   .mobileLabel {
     display: block;
-    color: var(--muted-foreground);
-    font-size: 12px;
-    font-weight: 600;
+    color: var(--ods-color-muted-text);
+    font-size: var(--ods-font-size-metadata);
+    font-weight: var(--ods-weight-semibold);
   }
 }
 
@@ -162,143 +151,89 @@
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--ods-space-8) var(--ods-space-16);
 }
 
 .quickIdentity :global(.button) {
   white-space: normal;
 }
 
-.fullIdentity {
-  display: grid;
-  justify-items: start;
-  gap: 8px;
+.sectionRail {
   min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.fullIdentity h1 {
-  margin: 0;
-  hyphens: auto;
-}
-
-.fullIdentity p {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-weight: 600;
-}
-
-.fullSection {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
   padding: var(--panel-inset-block) var(--panel-inset);
 }
 
-.fullSectionTitle {
-  margin: 0;
-  font-size: 19px;
-  line-height: 1.3;
-}
-
-.sectionRail {
-  min-width: 0;
-  padding: 14px;
-}
-
 .sectionRail h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 var(--ods-space-8);
+  font-size: var(--ods-font-size-body);
 }
 
 .sectionRail ul {
   display: grid;
-  gap: 4px;
+  gap: var(--ods-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .sectionRail li > ul {
-  padding-inline-start: 10px;
+  padding-inline-start: var(--ods-space-8);
 }
 
 .sectionGroup {
   display: block;
-  padding: 8px 9px 5px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 600;
+  padding: var(--ods-space-8) var(--ods-space-12) var(--ods-space-4);
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-metadata);
+  font-weight: var(--ods-weight-semibold);
 }
 
-.sectionLink {
-  width: 100%;
-  min-height: 38px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 6px 9px;
-  background: transparent;
-  color: inherit;
+.sectionLink:global(.button) {
+  inline-size: 100%;
+  justify-content: flex-start;
+  white-space: normal;
   text-align: start;
-  font: inherit;
-  cursor: pointer;
 }
 
-.sectionLink:hover,
-.sectionLink[aria-current] {
-  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+.sectionLink:global(.button)[aria-current] {
+  background: var(--ods-button-ghost-background-hover);
+  color: var(--ods-color-text);
+  font-weight: var(--ods-weight-semibold);
 }
 
-.sectionLink[aria-current] {
-  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
-  font-weight: 600;
-}
-
-.mobileSections {
+.sectionRail > .mobileSections {
   display: none;
 }
 
-@media (max-width: 760px) {
+.embeddedActions:global(.form-actions),
+.embeddedToolbar {
+  margin-block: 0;
+}
+
+@media (--orbit-shell-mobile) {
   .desktopSections {
     display: none;
   }
 
-  .mobileSections {
-    display: grid;
-    gap: 5px;
-  }
-
-  .mobileSections select {
-    min-width: 0;
-    min-height: 44px;
-    font-size: 16px;
-  }
-
-  .fullIdentity h1 {
-    font-size: clamp(23px, 7vw, 29px);
-  }
-
-  .quickIdentity :global(.button),
-  .fullIdentity :global(.button) {
-    min-height: 44px;
+  .sectionRail > .mobileSections {
+    display: flex;
   }
 }
 
 .editableGroup {
   display: grid;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-inline-size: 0;
   margin: 0;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  padding: var(--ods-space-8) var(--ods-space-12) var(--ods-space-12);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-control);
 }
 
 .editableGroup > legend {
-  margin-inline-start: -4px;
-  padding-inline: 4px;
-  font-weight: 600;
+  margin-inline-start: calc(-1 * var(--ods-space-4));
+  padding-inline: var(--ods-space-4);
+  font-weight: var(--ods-weight-semibold);
 }
 
 .editableGroup > p {
@@ -308,7 +243,7 @@
 .unitRoles {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 16px;
+  gap: 0 var(--ods-space-16);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -317,7 +252,7 @@
 
 .categoryAssignments {
   display: grid;
-  gap: 2px;
+  gap: var(--ods-space-2);
   list-style: none;
   padding: 0;
   margin: 0;
@@ -328,7 +263,7 @@
   align-items: center;
   justify-content: space-between;
   min-inline-size: 0;
-  gap: 8px;
+  gap: var(--ods-space-8);
   overflow-wrap: anywhere;
 }
 
@@ -338,36 +273,28 @@
 
 .categoryAssignment input {
   flex: none;
-  accent-color: var(--primary);
 }
 
 .categoryJump {
   flex: none;
 }
 
-@media (max-width: 760px) {
-  .categoryAssignment .categoryJump {
-    min-block-size: 44px;
-    min-inline-size: 44px;
-  }
-}
-
 .masterGroup {
   display: grid;
   min-inline-size: 0;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .masterGroup > legend {
-  margin-block-end: var(--space-2, 0.5rem);
+  margin-block-end: var(--ods-space-8);
 }
 
 .sourcingList {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--ods-space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -378,15 +305,15 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-3, 0.75rem);
-  padding-block: var(--space-3, 0.75rem);
-  border-block-end: 1px solid var(--border);
+  gap: var(--ods-space-12);
+  padding-block: var(--ods-space-12);
+  border-block-end: 1px solid var(--ods-color-border-default);
 }
 
 .sourcingIdentity {
   display: grid;
   min-inline-size: 0;
-  gap: var(--space-1, 0.25rem);
+  gap: var(--ods-space-4);
   overflow-wrap: anywhere;
 }
 

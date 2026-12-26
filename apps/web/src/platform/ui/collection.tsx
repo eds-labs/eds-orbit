@@ -1,7 +1,7 @@
 "use client";
 // Shared view helpers of the web platform (WP1.7). Module views import these
 // instead of each other, so no module UI depends on another module's files.
-import { createContext, useContext, type Key, type ReactNode } from "react";
+import { createContext, useContext, type ComponentProps, type Key, type ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import {
   collectionPath,
@@ -33,15 +33,17 @@ export function PageHead({
   actions,
   eyebrow,
   as,
+  headingProps,
 }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
   /** A small line above the title, such as "Module" on a module's overview. */
   eyebrow?: string;
   children?: ReactNode;
   actions?: ReactNode;
   /** "h2" when the page is a section of another page, such as the home. */
   as?: "h1" | "h2";
+  headingProps?: Omit<ComponentProps<"h1">, "children">;
 }) {
   const level = useContext(PageHeadLevel);
   const Heading = as ?? level;
@@ -49,7 +51,7 @@ export function PageHead({
     <div className="page-head">
       <div>
         {eyebrow && <p className="page-eyebrow">{eyebrow}</p>}
-        <Heading>{title}</Heading>
+        <Heading {...headingProps}>{title}</Heading>
         {description && <p>{description}</p>}
       </div>
       {(actions || children) && (

@@ -32,22 +32,24 @@ type SurfaceProps = Omit<ComponentProps<"section">, "title"> & {
   title?: ReactNode;
   as?: "h2" | "h3" | "h4";
   headingId?: string;
+  headingProps?: Omit<ComponentProps<"h2">, "children" | "id">;
   actions?: ReactNode;
 };
 
 function SurfaceHeading({
   id,
   as: Heading,
+  headingProps,
   title,
   actions,
   className,
-}: Pick<SurfaceProps, "title" | "actions" | "className"> & {
+}: Pick<SurfaceProps, "title" | "actions" | "className" | "headingProps"> & {
   id: string;
   as: NonNullable<SurfaceProps["as"]>;
 }) {
   return title || actions ? (
     <div className={cn(className, styles.heading)}>
-      {title && <Heading id={id}>{title}</Heading>}
+      {title && <Heading {...headingProps} id={id}>{title}</Heading>}
       {actions && <div className={styles.actions}>{actions}</div>}
     </div>
   ) : null;
@@ -57,6 +59,7 @@ export function Panel({
   title,
   as = "h2",
   headingId,
+  headingProps,
   actions,
   children,
   className,
@@ -74,6 +77,7 @@ export function Panel({
       <SurfaceHeading
         id={id}
         as={as}
+        headingProps={headingProps}
         title={title}
         actions={actions}
         className="panel-head"
@@ -87,6 +91,7 @@ export function Section({
   title,
   as = "h2",
   headingId,
+  headingProps,
   actions,
   children,
   className,
@@ -100,7 +105,7 @@ export function Section({
       {...props}
       className={cn(styles.section, className)}
     >
-      <SurfaceHeading id={id} as={as} title={title} actions={actions} />
+      <SurfaceHeading id={id} as={as} headingProps={headingProps} title={title} actions={actions} />
       {children}
     </section>
   );

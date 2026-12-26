@@ -2,7 +2,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId } from "react";
-import { Field, FieldLabel } from "@/components/ui/primitives";
+import { Field, FieldLabel, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleRow } from "./api";
 import {
@@ -80,9 +80,8 @@ export function InventoryMediaFilter({
           <FieldLabel htmlFor={id + "-language"}>
             {L("Sprache für Alt-Texte", "Alt text language")}
           </FieldLabel>
-          <select
+          <Select
             id={id + "-language"}
-            className="input"
             value={selectedLanguage}
             onChange={(event) => onLanguage(event.currentTarget.value)}
           >
@@ -91,16 +90,15 @@ export function InventoryMediaFilter({
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         {articleMediaBooleanFilters.map((field) => (
           <Field key={field}>
             <FieldLabel htmlFor={id + "-" + field}>
               {mediaFilterLabel(field, locale)}
             </FieldLabel>
-            <select
+            <Select
               id={id + "-" + field}
-              className="input"
               value={value[field] === undefined ? "" : String(value[field])}
               onChange={(event) =>
                 onChange({
@@ -115,16 +113,15 @@ export function InventoryMediaFilter({
               <option value="">{L("Alle", "All")}</option>
               <option value="true">{L("Ja", "Yes")}</option>
               <option value="false">{L("Nein", "No")}</option>
-            </select>
+            </Select>
           </Field>
         ))}
         <Field key="mediaDocumentType">
           <FieldLabel htmlFor={id + "-document"}>
             {L("Dokumenttyp", "Document type")}
           </FieldLabel>
-          <select
+          <Select
             id={id + "-document"}
-            className="input"
             value={value.mediaDocumentType ?? ""}
             onChange={(event) => {
               const type = event.currentTarget.value as DocumentRole | "";
@@ -143,15 +140,14 @@ export function InventoryMediaFilter({
                 {mediaRoleLabel(role, locale)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field key="mediaDocumentMissing">
           <FieldLabel htmlFor={id + "-document-missing"}>
             {L("Dokumentstatus im Artikel", "Document status on article")}
           </FieldLabel>
-          <select
+          <Select
             id={id + "-document-missing"}
-            className="input"
             disabled={!value.mediaDocumentType}
             value={value.mediaDocumentMissing ? "missing" : "present"}
             onChange={(event) =>
@@ -164,7 +160,7 @@ export function InventoryMediaFilter({
           >
             <option value="present">{L("Vorhanden", "Present")}</option>
             <option value="missing">{L("Fehlt", "Missing")}</option>
-          </select>
+          </Select>
         </Field>
         </ArticleGroupFilters>
       </div>

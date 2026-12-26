@@ -3,10 +3,13 @@ import { createPortal } from "react-dom";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
+  FieldHint,
   FieldGroup,
   FieldLabel,
   Input,
+  Select,
   Modal,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation } from "@/lib/api";
@@ -80,8 +83,7 @@ export function ArticleMakerPicker({
         disabled={disabled}
         onChange={(event) => setSearch(event.currentTarget.value)}
       />
-      <select
-        className="input"
+      <Select
         id={id}
         disabled={disabled}
         value={value ?? ""}
@@ -110,8 +112,8 @@ export function ArticleMakerPicker({
             {!choice.active ? L(" · Inaktiv", " · Inactive") : ""}
           </option>
         ))}
-      </select>
-      {helpText && <p className="field-hint" id={id + "-hint"}>{helpText}</p>}
+      </Select>
+      {helpText && <FieldHint id={id + "-hint"}>{helpText}</FieldHint>}
       {list.error && (
         <Alert kind="error">
           {L(
@@ -279,16 +281,15 @@ export function ArticleMakerFields({
     { label, helpText }: StudioControlText,
   ) {
     return (
-      <div key={field} className="field">
+      <Field key={field}>
         {field === "brand" && draft.manufacturer && (
-          <label className="field-label">
-            <input
-              type="checkbox"
+          <FieldLabel>
+            <Checkbox
               checked={onlyRelated}
               onChange={(event) => setOnlyRelated(event.currentTarget.checked)}
             />{" "}
             {L("Bekannte Marken dieses Herstellers", "Known brands of this manufacturer")}
-          </label>
+          </FieldLabel>
         )}
         <ArticleMakerPicker
           base={base}
@@ -309,7 +310,7 @@ export function ArticleMakerFields({
             {create}
           </Button>
         </div>
-      </div>
+      </Field>
     );
   }
   function renderMpn({ label, helpText }: StudioControlText) {
@@ -326,7 +327,7 @@ export function ArticleMakerFields({
           aria-describedby={error === "manufacturerPartNumber" ? `${id}-error` : helpText ? inputId + "-hint" : undefined}
           onChange={(event) => draft.setManufacturerPartNumber(event.currentTarget.value)}
         />
-        {helpText && <p className="field-hint" id={inputId + "-hint"}>{helpText}</p>}
+        {helpText && <FieldHint id={inputId + "-hint"}>{helpText}</FieldHint>}
       </Field>
     );
   }
@@ -347,7 +348,7 @@ export function ArticleMakerFields({
           <dt className="field-label">{text.label}</dt>
           <dd>{value}</dd>
         </dl>
-        {text.helpText && <p className="field-hint">{text.helpText}</p>}
+        {text.helpText && <FieldHint>{text.helpText}</FieldHint>}
       </Field>
     );
   }

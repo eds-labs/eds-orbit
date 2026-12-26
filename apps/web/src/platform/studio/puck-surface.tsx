@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   Puck,
-  Render,
   useGetPuck,
   type Data,
   type DndConfig,
@@ -19,6 +18,7 @@ import {
 } from "@puckeditor/core";
 import "@puckeditor/core/no-external.css";
 import { Alert, Loading } from "@/components/ui/primitives";
+import { Section } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import type {
   StudioLayout,
@@ -337,14 +337,7 @@ export function StudioPuckPreview({
   mode: StudioMode;
   sample?: StudioPreviewContext;
 }) {
-  const config = useMemo(
-    () => studioPuckConfig(detail.fields, detail.components, locale, mode, {
-      viewKey: detail.view.key, definition: detail.definition, version: 1, layoutType: null,
-    }),
-    [detail.fields, detail.components, detail.view.key, detail.definition, locale, mode],
-  );
-  if (layout.schemaVersion === 1)
-    return <Render config={config} data={toPuckData(layout)} />;
+  const values = sample?.values ?? detail.definition?.previewContexts?.[0]?.values ?? {};
   return (
     <StudioLayoutRuntime
       key={sample?.id}
@@ -352,29 +345,25 @@ export function StudioPuckPreview({
       view={studioViewForDesigner(detail)}
       locale={locale}
       mode={mode}
-      conditionValues={
-        sample?.values ?? detail.definition?.previewContexts?.[0]?.values ?? {}
-      }
+      conditionValues={values}
       canRead={() => true}
       canWrite={() => false}
       canReadComponent={() => true}
       renderField={(node, field) => (
         <StudioFieldSample
           label={node.label ?? field.label[locale]}
-          value={String(sample?.values[field.id] ?? field.sample) || "—"}
+          value={String(values[field.id] ?? field.sample) || "—"}
+          control={field.control}
           required={field.requiredIn.includes(mode)}
           helpText={node.helpText ?? field.helpText?.[locale]}
         />
       )}
       renderComponent={(_node, component) => (
-        <section className={styles.sampleField}>
-          <strong>{component.label[locale]}</strong>
-          <span>
-            {component.preview === "synthetic"
-              ? component.description?.[locale]
-              : component.preview[locale]}
-          </span>
-        </section>
+        <Section as="h3" title={component.label[locale]}>
+          {component.preview === "synthetic"
+            ? component.description?.[locale]
+            : component.preview[locale]}
+        </Section>
       )}
     />
   );

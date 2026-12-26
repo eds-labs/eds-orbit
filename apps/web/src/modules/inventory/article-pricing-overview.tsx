@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Alert, Loading } from "@/components/ui/primitives";
+import { Panel } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import { formatPrice, formatPricePercent } from "@/platform/ui/price-format";
 import { formatPriceUnit } from "@/platform/ui/unit-label";
@@ -40,7 +41,11 @@ export function ArticlePurchaseSection({ locale, canReadPrices, children }: {
 }) {
   const title = canReadPrices ? (locale === "de" ? "Einkaufspreise" : "Purchase prices")
     : (locale === "de" ? "Bezugsquellen" : "Supplier sources");
-  return <section className={styles.card} aria-label={title}><h3>{title}</h3>{children}</section>;
+  return (
+    <Panel title={title} as="h3">
+      <div className="work-stack">{children}</div>
+    </Panel>
+  );
 }
 
 export function ArticlePricingSummary({
@@ -74,30 +79,32 @@ export function ArticlePricingSummary({
   };
   if (!sales && !canReadPurchase) return null;
   return (
-    <section className={styles.card} aria-label={L("Preiszusammenfassung", "Price summary")}>
-      {(totals.loading || cost.loading) && <Loading label={L("Kalkulation wird geladen …", "Loading calculation…")} />}
-      {totals.error && <InventoryRequestError error={totals.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
-      {cost.error && <InventoryRequestError error={cost.error} locale={locale} retry={cost.refresh} />}
-      <dl className={`${styles.facts} ${styles.summaryFacts}`} aria-live="polite">
-        {sales && <>
-          <div><dt>{L("Standard-VK netto", "Standard sales net")}</dt><dd>{amount(resolved?.unitNet)}</dd></div>
-          <div><dt>{L("Standard-VK brutto", "Standard sales gross")}</dt><dd aria-busy={updatingTax}>{amount(resolved?.unitGross, L("brutto", "gross"))}</dd></div>
-        </>}
-        {(canReadPurchase || calculation) && <>
-          <div><dt>{L("Bevorzugter Einkaufspreis", "Preferred purchase price")}</dt><dd>{amount(preferred?.net)}</dd></div>
-          <div><dt>{L("Bevorzugter Lieferant", "Preferred supplier")}</dt><dd>{supplierName ?? "–"}</dd></div>
-        </>}
-        {calculation && <>
-          <div><dt>{L("Rohertrag", "Gross profit")}</dt><dd>{amount(totals.result?.metrics.grossProfitNet)}</dd></div>
-          <div><dt>{L("Marge", "Margin")}</dt><dd>{totals.result?.metrics.marginPercent == null ? "–" : formatPricePercent(totals.result.metrics.marginPercent, locale)}</dd></div>
-        </>}
-      </dl>
-      {quote && quote.status !== "resolved" && <p>{priceUnavailableLabel(quote, L)}</p>}
-      {updatingTax
-        ? <small role="status">{L("Bruttopreise werden aktualisiert …", "Updating gross prices…")}</small>
-        : resolved?.unitGross === null && <small>{L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context")}</small>}
-      {preferred && unit && <small>{currency} / {unitName || formatPriceUnit(unit, locale)}</small>}
-      {calculation && totals.result?.cost.status === "unavailable" && <Alert kind="info">{L("Rohertrag und Marge benötigen einen gültigen Einkaufspreis und Verkaufspreis.", "Gross profit and margin need a valid purchase and sales price.")}</Alert>}
-    </section>
+    <Panel aria-label={L("Preiszusammenfassung", "Price summary")}>
+      <div className="work-stack">
+        {(totals.loading || cost.loading) && <Loading label={L("Kalkulation wird geladen …", "Loading calculation…")} />}
+        {totals.error && <InventoryRequestError error={totals.error} locale={locale} retry={() => setRetry((current) => current + 1)} />}
+        {cost.error && <InventoryRequestError error={cost.error} locale={locale} retry={cost.refresh} />}
+        <dl className={`${styles.facts} ${styles.summaryFacts}`} aria-live="polite">
+          {sales && <>
+            <div><dt>{L("Standard-VK netto", "Standard sales net")}</dt><dd>{amount(resolved?.unitNet)}</dd></div>
+            <div><dt>{L("Standard-VK brutto", "Standard sales gross")}</dt><dd aria-busy={updatingTax}>{amount(resolved?.unitGross, L("brutto", "gross"))}</dd></div>
+          </>}
+          {(canReadPurchase || calculation) && <>
+            <div><dt>{L("Bevorzugter Einkaufspreis", "Preferred purchase price")}</dt><dd>{amount(preferred?.net)}</dd></div>
+            <div><dt>{L("Bevorzugter Lieferant", "Preferred supplier")}</dt><dd>{supplierName ?? "–"}</dd></div>
+          </>}
+          {calculation && <>
+            <div><dt>{L("Rohertrag", "Gross profit")}</dt><dd>{amount(totals.result?.metrics.grossProfitNet)}</dd></div>
+            <div><dt>{L("Marge", "Margin")}</dt><dd>{totals.result?.metrics.marginPercent == null ? "–" : formatPricePercent(totals.result.metrics.marginPercent, locale)}</dd></div>
+          </>}
+        </dl>
+        {quote && quote.status !== "resolved" && <p>{priceUnavailableLabel(quote, L)}</p>}
+        {updatingTax
+          ? <small role="status">{L("Bruttopreise werden aktualisiert …", "Updating gross prices…")}</small>
+          : resolved?.unitGross === null && <small>{L("Brutto ohne Steuerkontext nicht verfügbar", "Gross unavailable without tax context")}</small>}
+        {preferred && unit && <small>{currency} / {unitName || formatPriceUnit(unit, locale)}</small>}
+        {calculation && totals.result?.cost.status === "unavailable" && <Alert kind="info">{L("Rohertrag und Marge benötigen einen gültigen Einkaufspreis und Verkaufspreis.", "Gross profit and margin need a valid purchase and sales price.")}</Alert>}
+      </div>
+    </Panel>
   );
 }

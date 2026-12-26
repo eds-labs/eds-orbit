@@ -19,13 +19,15 @@ import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
   Alert,
-  Badge,
   Button,
   Empty,
   Field,
+  FieldHint,
   FieldLabel,
   Input,
   Loading,
+  Select,
+  Status,
 } from "@/components/ui/primitives";
 import { api, ApiError, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -37,6 +39,7 @@ import {
 import { contentLanguageOptions } from "@/platform/project-settings/project-configuration";
 import { contentSummaryFields, contentSummaryLabel } from "./content-draft";
 import { PageHead } from "@/platform/ui/collection";
+import { Section, Toolbar } from "@/platform/ui/layout-patterns";
 import { useShell } from "@/platform/shell/shell-context";
 import {
   StudioTableCell,
@@ -321,6 +324,8 @@ function ArticleWorkspace({
   const createdDetail = useRef<ArticleDetail | null>(null);
   const searchId = useId();
   const locationId = useId();
+  const warehouseId = useId();
+  const warehouseLocationId = useId();
   const taxonomyFilterId = useId();
   const listHeadingId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -1028,6 +1033,11 @@ function ArticleWorkspace({
   const localPriceOrder = comparison.column && comparison.order && priceColumns.includes(comparison.column)
     ? { id: comparison.column, direction: comparison.order }
     : undefined;
+  const resultsLoading =
+    list.loading ||
+    !studio.ready ||
+    tableDefaultsPending ||
+    (!studioActive && preference.status === "loading");
   const total = list.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pageFrom = total ? (context.page - 1) * pageSize + 1 : 0;
@@ -1105,13 +1115,10 @@ function ArticleWorkspace({
                       changeFilters({ mpn: value || undefined });
                   }}
                 >
-                  <div className={styles.searchField}>
-                    <label
-                      className="field-label"
-                      htmlFor={`${taxonomyFilterId}-mpn`}
-                    >
+                  <Field className={styles.searchField}>
+                    <FieldLabel htmlFor={`${taxonomyFilterId}-mpn`}>
                       {L("Exakte HAN/MPN", "Exact manufacturer part number")}
-                    </label>
+                    </FieldLabel>
                     <Input
                       id={`${taxonomyFilterId}-mpn`}
                       value={mpnInput}
@@ -1120,10 +1127,10 @@ function ArticleWorkspace({
                         setMpnInput(event.currentTarget.value)
                       }
                     />
-                  </div>
+                  </Field>
                   <Button
                     type="submit"
-                    variant="outline"
+                    variant="secondary"
                     disabled={
                       Boolean(mpnInput.trim()) &&
                       !isInventoryManufacturerPartNumber(mpnInput)
@@ -1169,20 +1176,20 @@ function ArticleWorkspace({
                 <ArticleGroupFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
                 <Field key="contentLocale">
                   <FieldLabel htmlFor={contentLanguage}>{L("Sprache der Textprüfung", "Language for text checks")}</FieldLabel>
-                  <select id={contentLanguage} className="input"
+                  <Select id={contentLanguage}
                     value={selectedContentLocale ?? project.language}
                     onChange={(event) => changeFilters({
                       contentFilters: { ...context.contentFilters, contentLocale: event.currentTarget.value === project.language ? undefined : event.currentTarget.value },
                     })}>
                     {contentLanguages.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-                  </select>
+                  </Select>
                 </Field>
                 {contentSummaryFields.map((field) => {
                   const value = context.contentFilters?.[field];
                   return (
                     <Field key={field}>
                       <FieldLabel htmlFor={`${contentLanguage}-${field}`}>{contentSummaryLabel(field, locale)}</FieldLabel>
-                      <select id={`${contentLanguage}-${field}`} className="input"
+                      <Select id={`${contentLanguage}-${field}`}
                         value={value === undefined ? "" : String(value)}
                         onChange={(event) => {
                           const value = event.currentTarget.value;
@@ -1191,7 +1198,7 @@ function ArticleWorkspace({
                         <option value="">{L("Alle", "All")}</option>
                         <option value="true">{L("Ja", "Yes")}</option>
                         <option value="false">{L("Nein", "No")}</option>
-                      </select>
+                      </Select>
                     </Field>
                   );
                 })}
@@ -1223,6 +1230,119 @@ function ArticleWorkspace({
     );
   }
 
+  const searchControls = (
+    <StudioNativeFilters
+      filters={studioLayout?.filters}
+      groupClassName={styles.filters}
+      locale={locale}
+    >
+      <form key="q" role="search" className={styles.searchForm} onSubmit={submitSearch}>
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={searchId}>
+            {L("Artikel suchen", "Search articles")}
+          </FieldLabel>
+          <Input
+            id={searchId}
+            type="search"
+            aria-describedby={`${searchId}-hint`}
+            value={search}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              searchEdited.current = true;
+              explicitSearch.current = dirty || saving ? trimInventoryCode(value) : null;
+              setSearch(value);
+            }}
+            maxLength={500}
+          />
+          <FieldHint id={`${searchId}-hint`} className="sr-only">
+            {L(
+              "Nach Artikelnummer, Bezeichnung, EAN/GTIN, Kennungen, Hersteller, Marke, HAN oder Suchbegriffen suchen.",
+              "Search by SKU, name, EAN/GTIN, identifiers, manufacturer, brand, MPN or search terms.",
+            )}
+          </FieldHint>
+        </Field>
+        <div className={styles.searchActions}>
+          <Button
+            type="button"
+            variant="ghost"
+            loading={lookup.pending}
+            disabled={!isInventoryCode(trimInventoryCode(search))}
+            onClick={() => void findExactCode()}
+          >
+            {lookup.pending
+              ? L("Kennung wird gesucht …", "Looking up code…")
+              : L("Kennung exakt suchen", "Find exact code")}
+          </Button>
+          <Button type="submit" variant="secondary">
+            {L("Suchen", "Search")}
+          </Button>
+        </div>
+      </form>
+      {warehouseCatalog && warehouseCatalog.warehouses.length > 0 && (
+        <div className={styles.locationField}>
+          <Field>
+            <FieldLabel htmlFor={warehouseId}>{L("Lager", "Warehouse")}</FieldLabel>
+            <Select
+              id={warehouseId}
+              value={context.warehouseId ?? ""}
+              onChange={(event) =>
+                changeFilters({ warehouseId: event.currentTarget.value || undefined, locationId: undefined, location: "" })
+              }
+            >
+              <option value="">{L("Alle Lager", "All warehouses")}</option>
+              {context.warehouseId && !warehouseCatalog.warehouses.some(({ id }) => id === context.warehouseId) && (
+                <option value={context.warehouseId}>{L("Lager nicht verfügbar", "Warehouse unavailable")}</option>
+              )}
+              {warehouseCatalog.warehouses.map(({ id, code, name }) => (
+                <option key={id} value={id}>{code} · {name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={warehouseLocationId}>{L("Lagerplatz", "Warehouse location")}</FieldLabel>
+            <Select
+              id={warehouseLocationId}
+              value={context.locationId ?? ""}
+              onChange={(event) =>
+                changeFilters({ locationId: event.currentTarget.value || undefined, location: "" })
+              }
+            >
+              <option value="">{L("Alle Lagerplätze", "All warehouse locations")}</option>
+              {context.locationId && !warehouseCatalog.locations.some(({ id }) => id === context.locationId) && (
+                <option value={context.locationId}>{L("Lagerplatz nicht verfügbar", "Location unavailable")}</option>
+              )}
+              {warehouseCatalog.locations
+                .filter(({ warehouseId }) => !context.warehouseId || context.warehouseId === warehouseId)
+                .map((entry) => (
+                  <option key={entry.id} value={entry.id}>{locationLabel(entry, warehouseCatalog)}</option>
+                ))}
+            </Select>
+          </Field>
+        </div>
+      )}
+      {(!stockOverview || !warehouseCatalog?.warehouses.length || context.location) && (
+        <Field key="location" className={styles.locationField}>
+          <FieldLabel htmlFor={locationId}>{L("Lagerort", "Stock location")}</FieldLabel>
+          <Select
+            id={locationId}
+            value={context.location}
+            onChange={(event) =>
+              changeFilters({ location: event.currentTarget.value, warehouseId: undefined, locationId: undefined })
+            }
+          >
+            <option value="">{L("Alle Lagerorte", "All locations")}</option>
+            {context.location && !locations.includes(context.location) && (
+              <option value={context.location}>{legacyLocationLabel(context.location)}</option>
+            )}
+            {locations.map((location) => (
+              <option key={location} value={location}>{legacyLocationLabel(location)}</option>
+            ))}
+          </Select>
+        </Field>
+      )}
+    </StudioNativeFilters>
+  );
+
   return (
     <RecordWorkspace navigation={categoryNavigation}>
       <div className={styles.main}>
@@ -1241,29 +1361,33 @@ function ArticleWorkspace({
           description={stockOperation
             ? L("Wähle einen Artikel, um die Lagerpositionen zu bearbeiten.", "Select an article to work with its stock positions.")
             : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
-        >
-          <ErpPageStar />
-          {write && !unavailable && !stockOperation && (
-            <div className={styles.pageActions}>
-              {!categoryOverview && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setUnitCatalogOpen(true)}
-                >
-                  {L("Einheiten verwalten", "Manage units")}
-                </Button>
+          actions={
+            <>
+              <ErpPageStar />
+              {write && !unavailable && !stockOperation && (
+                <>
+                  {!categoryOverview && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setUnitCatalogOpen(true)}
+                    >
+                      {L("Einheiten verwalten", "Manage units")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => transition.run(() => setCreateOpen(true))}
+                  >
+                    <Plus aria-hidden="true" />
+                    {L("Artikel anlegen", "Create item")}
+                  </Button>
+                </>
               )}
-              <Button
-                type="button"
-                onClick={() => transition.run(() => setCreateOpen(true))}
-              >
-                <Plus aria-hidden="true" />{" "}
-                {L("Artikel anlegen", "Create item")}
-              </Button>
-            </div>
-          )}
-        </PageHead>
+            </>
+          }
+        />
         <WorkspacePanes
           scope={quickScope}
           locale={locale}
@@ -1276,139 +1400,31 @@ function ArticleWorkspace({
             <div className={styles.detailIdentity}>
               <h2>{article.name}</h2>
               <span>{article.sku}</span>
-              <Badge tone={article.master.lifecycle === "active" ? "success" : "neutral"}>
-                {masterValueLabel(article.master.lifecycle, locale)}
-              </Badge>
+              <Status
+                value={article.master.lifecycle === "active" ? "active" : "unknown"}
+                label={masterValueLabel(article.master.lifecycle, locale)}
+              />
               {(dirty || saving) && (
-                <Badge tone="neutral">
-                  {saving ? L("Wird gespeichert …", "Saving…") : L("Ungespeicherte Änderungen", "Unsaved changes")}
-                </Badge>
+                <Status
+                  value={saving ? "pending" : "draft"}
+                  label={saving ? L("Wird gespeichert …", "Saving…") : L("Ungespeicherte Änderungen", "Unsaved changes")}
+                />
               )}
             </div>
           )}
           master={
-        <section
+        <Section
           ref={listSection}
           className={styles.results}
-          aria-labelledby={listHeadingId}
+          headingId={listHeadingId}
+          headingProps={{ tabIndex: -1, ref: listHeading, className: styles.listHeading }}
+          title={L("Artikelübersicht", "Article list")}
         >
-          <h2
-            id={listHeadingId}
-            tabIndex={-1}
-            ref={listHeading}
-            className={styles.listHeading}
-          >
-            {L("Artikelübersicht", "Article list")}
-          </h2>
-          <div className={styles.filters}>
-            <StudioNativeFilters filters={studioLayout?.filters} groupClassName={styles.filters} locale={locale}>
-            <form
-              key="q"
-              role="search"
-              className={styles.searchForm}
-              onSubmit={submitSearch}
-            >
-              <div className={styles.searchField}>
-                <label className="field-label" htmlFor={searchId}>
-                  {L("Artikel suchen", "Search articles")}
-                </label>
-                <Input
-                  id={searchId}
-                  type="search"
-                  aria-describedby={`${searchId}-hint`}
-                  value={search}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    searchEdited.current = true;
-                    explicitSearch.current =
-                      dirty || saving
-                        ? trimInventoryCode(value)
-                        : null;
-                    setSearch(value);
-                  }}
-                  maxLength={500}
-                />
-                <span id={`${searchId}-hint`} className="sr-only">
-                  {L(
-                    "Nach Artikelnummer, Bezeichnung, EAN/GTIN, Kennungen, Hersteller, Marke, HAN oder Suchbegriffen suchen.",
-                    "Search by SKU, name, EAN/GTIN, identifiers, manufacturer, brand, MPN or search terms.",
-                  )}
-                </span>
-              </div>
-              <div className={styles.searchActions}>
-                <Button type="submit" variant="outline">
-                  {L("Suchen", "Search")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={
-                    !isInventoryCode(trimInventoryCode(search)) ||
-                    lookup.pending
-                  }
-                  onClick={() => void findExactCode()}
-                >
-                  {lookup.pending
-                    ? L("Kennung wird gesucht …", "Looking up code…")
-                    : L("Kennung exakt suchen", "Find exact code")}
-                </Button>
-              </div>
-            </form>
-            {warehouseCatalog && warehouseCatalog.warehouses.length > 0 && (
-              <div className={styles.locationField}>
-                <label className="field-label">
-                  {L("Lager", "Warehouse")}
-                  <select className="input" value={context.warehouseId ?? ""} onChange={(event) =>
-                    changeFilters({ warehouseId: event.currentTarget.value || undefined, locationId: undefined, location: "" })}>
-                    <option value="">{L("Alle Lager", "All warehouses")}</option>
-                    {context.warehouseId && !warehouseCatalog.warehouses.some(({ id }) => id === context.warehouseId) && (
-                      <option value={context.warehouseId}>{L("Lager nicht verfügbar", "Warehouse unavailable")}</option>
-                    )}
-                    {warehouseCatalog.warehouses.map(({ id, code, name }) => <option key={id} value={id}>{code} · {name}</option>)}
-                  </select>
-                </label>
-                <label className="field-label">
-                  {L("Lagerplatz", "Warehouse location")}
-                  <select className="input" value={context.locationId ?? ""} onChange={(event) =>
-                    changeFilters({ locationId: event.currentTarget.value || undefined, location: "" })}>
-                    <option value="">{L("Alle Lagerplätze", "All warehouse locations")}</option>
-                    {context.locationId && !warehouseCatalog.locations.some(({ id }) => id === context.locationId) && (
-                      <option value={context.locationId}>{L("Lagerplatz nicht verfügbar", "Location unavailable")}</option>
-                    )}
-                    {warehouseCatalog.locations
-                      .filter(({ warehouseId }) => !context.warehouseId || context.warehouseId === warehouseId)
-                      .map((entry) => <option key={entry.id} value={entry.id}>{locationLabel(entry, warehouseCatalog)}</option>)}
-                  </select>
-                </label>
-              </div>
-            )}
-            {(!stockOverview || !warehouseCatalog?.warehouses.length || context.location) && (
-            <div key="location" className={styles.locationField}>
-              <label className="field-label" htmlFor={locationId}>
-                {L("Lagerort", "Stock location")}
-              </label>
-              <select
-                id={locationId}
-                className="input"
-                value={context.location}
-                onChange={(event) =>
-                  changeFilters({ location: event.currentTarget.value, warehouseId: undefined, locationId: undefined })
-                }
-              >
-                <option value="">{L("Alle Lagerorte", "All locations")}</option>
-                {context.location && !locations.includes(context.location) && (
-                  <option value={context.location}>{legacyLocationLabel(context.location)}</option>
-                )}
-                {locations.map((location) => (
-                  <option key={location} value={location}>
-                    {legacyLocationLabel(location)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            )}
-            </StudioNativeFilters>
-          </div>
+          <Toolbar
+            className={styles.listToolbar}
+            label={L("Artikelsuche und Filter", "Article search and filters")}
+            search={searchControls}
+          />
           {!unavailable && primaryFilters.map(filterRegion)}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
@@ -1426,21 +1442,22 @@ function ArticleWorkspace({
             ) : (
               matched && (
                 <Alert kind="info">
-                  <div className={styles.pageActions}>
-                    <span>
-                      {matched.sku} · {matched.name}
-                    </span>
-                    <Button asChild size="sm" variant="outline">
-                      <Link
-                        href={articleHref(projectId, matched.id)}
-                        onNavigate={() =>
-                          rememberArticleVisit(scopeKey, matched.id)
-                        }
-                      >
-                        {L("Gefundenen Artikel öffnen", "Open matched item")}
-                      </Link>
-                    </Button>
-                  </div>
+                  <Toolbar
+                    className={styles.listToolbar}
+                    search={<span>{matched.sku} · {matched.name}</span>}
+                    actions={
+                      <Button asChild size="sm" variant="secondary">
+                        <Link
+                          href={articleHref(projectId, matched.id)}
+                          onNavigate={() =>
+                            rememberArticleVisit(scopeKey, matched.id)
+                          }
+                        >
+                          {L("Gefundenen Artikel öffnen", "Open matched item")}
+                        </Link>
+                      </Button>
+                    }
+                  />
                 </Alert>
               )
             ))}
@@ -1569,13 +1586,14 @@ function ArticleWorkspace({
                 id: "studio",
                 label: "Orbit Studio",
                 content: (
-                  <div className={styles.articleStudioTools}>
-                    {studioActive && (
+                  <Toolbar
+                    className={styles.listToolbar}
+                    search={studioActive && (
                       <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
                         guardViewChange={quickEnabled ? transition.run : undefined} />
                     )}
-                    {features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
-                  </div>
+                    actions={features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
+                  />
                 ),
               }] : []),
             ]}
@@ -1614,29 +1632,33 @@ function ArticleWorkspace({
                   }
                 : undefined
             }
-            loading={list.loading || !studio.ready || tableDefaultsPending || (!studioActive && preference.status === "loading")}
+            loading={resultsLoading}
             empty={
-              !list.error && (
-                <Empty
-                  title={L("Keine Artikel gefunden", "No articles found")}
-                />
-              )
+              resultsLoading ? (
+                <Loading label={L("Artikel werden geladen …", "Loading articles…")} />
+              ) : !list.error ? (
+                <Empty title={L("Keine Artikel gefunden", "No articles found")} />
+              ) : undefined
             }
             locale={locale}
             scrollKey={scopeKey}
           />
           {list.data && (
-            <div className={styles.pagination}>
-              <span className={styles.pageCount} role="status">
-                {format.format(pageFrom)}–{format.format(pageTo)}{" "}
-                {L("von", "of")} {format.format(total)}
-              </span>
-              {pageCount > 1 && (
-                <div className={styles.pageButtons}>
+            <Toolbar
+              className={styles.pagination}
+              label={L("Artikelseiten", "Article pages")}
+              search={
+                <span className={styles.pageCount} role="status">
+                  {format.format(pageFrom)}–{format.format(pageTo)}{" "}
+                  {L("von", "of")} {format.format(total)}
+                </span>
+              }
+              actions={pageCount > 1 && (
+                <>
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={list.loading || context.page <= 1}
                     onClick={() => changeFilters({ page: context.page - 1 })}
                   >
@@ -1649,15 +1671,15 @@ function ArticleWorkspace({
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={list.loading || context.page >= pageCount}
                     onClick={() => changeFilters({ page: context.page + 1 })}
                   >
                     {L("Weiter", "Next")}
                   </Button>
-                </div>
+                </>
               )}
-            </div>
+            />
           )}
           {canAssign &&
             article &&
@@ -1692,7 +1714,7 @@ function ArticleWorkspace({
               {L("Zu den Schnelldetails", "Go to quick details")}
             </Button>
           )}
-        </section>
+        </Section>
           }
           detail={<>
         {selectedId && detail.loading && !article && (
@@ -1784,12 +1806,13 @@ function ArticleWorkspace({
           />
         </div>
         {!selectedId && !unavailable && (
-          <div className={styles.detailEmpty}>
-            {L(
+          <Empty
+            title={L("Kein Artikel ausgewählt", "No item selected")}
+            description={L(
               "Wähle einen Artikel für Details und Bearbeitung aus.",
               "Select an item to view or edit its details.",
             )}
-          </div>
+          />
         )}
           </>}
         />
@@ -1825,12 +1848,13 @@ function ArticleWorkspace({
             assignment.clear();
             setAssignmentOpen(false);
           }}
+          returnFocus={listHeading}
           onAssign={(categoryId) => void assignCategory(article, categoryId)}
         />
       )}
       {write && !unavailable && categoryDialog?.action === "attributes" && categoryDialog.category && (
         <CategoryAttributesDialog base={base} projectId={projectId} locale={locale}
-          category={categoryDialog.category} write={settings}
+          category={categoryDialog.category} write={settings} returnFocus={listHeading}
           onClose={() => setCategoryDialog(null)}
           onSaved={() => {
             setCategoryDialog(null);
@@ -1848,6 +1872,7 @@ function ArticleWorkspace({
           categories={categories}
           category={categoryDialog.category}
           action={categoryDialog.action}
+          returnFocus={listHeading}
           initialParent={
             categories.some(({ id }) => id === context.category)
               ? context.category

@@ -1,14 +1,21 @@
-import type { Ref } from "react";
-import { cn } from "@/lib/utils";
-import type { StudioSpan } from "../../../../../packages/studio/src/layout";
-import styles from "./studio.module.css";
+import { useId, type Ref } from "react";
+import {
+  Checkbox,
+  Field,
+  FieldHint,
+  FieldLabel,
+  Input,
+  Select,
+} from "@/components/ui/primitives";
+import type { StudioField, StudioSpan } from "../../../../../packages/studio/src/layout";
 
-/** Present synthetic field text using Orbit's field appearance without adding a control. */
+/** Render the registered control with synthetic data and no business event handlers. */
 export function StudioFieldSample({
   label,
   value,
   helpText,
   required,
+  control,
   span,
   className,
   ref,
@@ -17,23 +24,44 @@ export function StudioFieldSample({
   value: string;
   helpText?: string;
   required: boolean;
+  control: StudioField["control"];
   span?: StudioSpan;
   className?: string;
   ref?: Ref<HTMLDivElement>;
 }) {
+  const id = useId();
+  const field = {
+    id,
+    "aria-describedby": helpText ? `${id}-hint` : undefined,
+    "aria-required": required || undefined,
+  };
   return (
-    <div
-      className={cn(styles.sampleField, className)}
+    <Field
+      className={className}
       data-studio-field-sample=""
       data-span={span}
       ref={ref}
     >
-      <span className="field-label">
+      <FieldLabel htmlFor={id}>
         {label}
-        {required ? " *" : ""}
-      </span>
-      <span className={cn("input", styles.sampleValue)}>{value}</span>
-      {helpText && <span className={styles.sampleHelp}>{helpText}</span>}
-    </div>
+        {required && <span aria-hidden="true"> *</span>}
+      </FieldLabel>
+      {control === "checkbox" ? (
+        <Checkbox {...field} checked={value === "true"} disabled />
+      ) : control === "select" || control === "reference" ? (
+        <Select {...field} value={value} disabled>
+          <option value={value}>{value}</option>
+        </Select>
+      ) : (
+        <Input
+          {...field}
+          value={value}
+          readOnly
+          tabIndex={-1}
+          inputMode={control === "number" ? "decimal" : undefined}
+        />
+      )}
+      {helpText && <FieldHint id={`${id}-hint`}>{helpText}</FieldHint>}
+    </Field>
   );
 }

@@ -277,7 +277,7 @@ export function ErrorState({
       {description && <p>{description}</p>}
       {children}
       {retry && (
-        <Button type="button" variant="secondary" size="sm" onClick={retry}>
+        <Button type="button" variant="secondary" size="sm" onClick={() => retry()}>
           {retryLabel ?? (locale === "de" ? "Erneut versuchen" : "Try again")}
         </Button>
       )}

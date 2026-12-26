@@ -19,18 +19,27 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
+  Empty,
   Field,
+  FieldError,
+  FieldHint,
   FieldLabel,
+  IconButton,
   Input,
   Loading,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
+import { Disclosure } from "@/components/ui/disclosure";
 import { ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { CountryRestrictions } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import { ApiError } from "@/lib/api";
 import { useDocumentVisible } from "@/lib/use-document-visible";
 import { useShell } from "@/platform/shell/shell-context";
+import { PageHead } from "@/platform/ui/collection";
+import { FormActions, Panel, Section, Toolbar } from "@/platform/ui/layout-patterns";
 import { useWorkspaceTabPreference, type WorkspacePreferenceScope } from "@/platform/ui/master-detail-workspace";
 import workspaceStyles from "@/platform/ui/master-detail-workspace.module.css";
 import {
@@ -89,6 +98,7 @@ import {
   advancedArticleStudioView, articleStudioView, articleStockOverviewId, articleTypeSourceId,
 } from "../../../../../packages/studio/src/inventory.ts";
 import { fullArticleStandardLayout, fullArticleStudioView } from "../../../../../packages/studio/src/inventory-full.ts";
+import { articleAdditionalStudioMasterKey } from "../../../../../packages/studio/src/inventory-full-fields.ts";
 import { quickArticleStandardLayout, quickArticleStudioView } from "../../../../../packages/studio/src/inventory-quick.ts";
 import { fullArticleStudioComponentIds as componentIds, type FullArticleStudioComponent } from "../../../../../packages/studio/src/inventory-full-components.ts";
 import { studioFieldVisible, validateStudioLayout, type StudioComplexComponent, type StudioNode, type StudioView } from "../../../../../packages/studio/src/layout.ts";
@@ -216,7 +226,7 @@ function DraftFeedback({
     return (
       <Alert kind="warning">
         <div className={styles.stack}>
-          <p>
+          <p id={id + "-error"} tabIndex={-1}>
             {L(
               "Der Artikel wurde inzwischen geändert. Dein Entwurf ist erhalten.",
               "The article changed while you were editing. Your draft is still here.",
@@ -406,25 +416,25 @@ function DraftFeedback({
   if (issue.kind === "invalid-master") {
     return (
       <Alert kind="error">
-        <p id={id + "-error"}>{articleMasterMessage(issue.code, L("de", "en") as Locale)}</p>
+        <FieldError id={id + "-error"} tabIndex={-1}>{articleMasterMessage(issue.code, L("de", "en") as Locale)}</FieldError>
       </Alert>
     );
   }
   if (issue.kind === "invalid-attribute") {
     return (
       <Alert kind="error">
-        <p id={id + "-error"}>
+        <FieldError id={id + "-error"} tabIndex={-1}>
           {issue.reason ? attributeIssueLabel(issue.reason, L("de", "en") as Locale) :
             L("Prüfe die Artikelmerkmale. Dein Entwurf ist erhalten.",
               "Review the article attributes. Your draft is still here.")}
-        </p>
+        </FieldError>
       </Alert>
     );
   }
   if (issue.kind === "invalid-content") {
     return (
       <Alert kind="error">
-        <p id={id + "-error"} tabIndex={-1}>{contentErrorMessage(issue.code, L("de", "en") as Locale)}</p>
+        <FieldError id={id + "-error"} tabIndex={-1}>{contentErrorMessage(issue.code, L("de", "en") as Locale)}</FieldError>
       </Alert>
     );
   }
@@ -450,12 +460,12 @@ function DraftFeedback({
       "The manufacturer part number must be at most 160 characters and contain no control characters.",
     ),
     "invalid-name": L(
-      "Gib eine Bezeichnung mit bis zu 500 Zeichen ein.",
-      "Enter a name of up to 500 characters.",
+      "Prüfe die Artikelbezeichnung.",
+      "Review the article name.",
     ),
     "invalid-ean": L(
-      "Gib eine EAN / GTIN mit gültiger Prüfziffer ein oder lasse das Feld leer.",
-      "Enter an EAN / GTIN with a valid check digit, or leave it blank.",
+      "Prüfe die EAN / GTIN des Artikels.",
+      "Review the article EAN / GTIN.",
     ),
     "invalid-categories": L(
       "Prüfe die Kategoriezuordnungen. Es können bis zu 500 vorhandene Kategorien zugeordnet werden.",
@@ -496,7 +506,7 @@ function DraftFeedback({
   }[issue.kind];
   return (
     <Alert kind="error">
-      <p id={`${id}-error`}>{message}</p>
+      <FieldError id={`${id}-error`} tabIndex={-1}>{message}</FieldError>
     </Alert>
   );
 }
@@ -636,13 +646,10 @@ function Positions({
     }
   }
   return (
-    <section className={styles.stack}>
-      <h3>
-        {L(
-          "Lagerpositionen an allen Lagerorten",
-          "Stock positions at all locations",
-        )}
-      </h3>
+    <Section
+      as="h3"
+      title={L("Lagerpositionen an allen Lagerorten", "Stock positions at all locations")}
+    >
       {warehouseOptions.error && <InventoryRequestError error={warehouseOptions.error} locale={locale} retry={warehouseOptions.refresh} />}
       {warehouses && hasStructure && (
         <ArticleLocationPreferences article={article} base={base} catalog={warehouses}
@@ -732,12 +739,10 @@ function Positions({
           </table>}
         </div>
       ) : (
-        <p>
-          {L(
-            "Für den Artikel sind noch keine Lagerpositionen angelegt.",
-            "This article has no stock positions yet.",
-          )}
-        </p>
+        <Empty title={L(
+          "Für den Artikel sind noch keine Lagerpositionen angelegt.",
+          "This article has no stock positions yet.",
+        )} />
       )}
       {show("movements") && write && (
         <ArticleManualMovement
@@ -802,15 +807,15 @@ function Positions({
         />
       )}
       {operation === null && write && warehouseOptions.fresh && (
-        <details className={styles.positionForm}>
-          <summary>{L("Lagerposition anlegen", "Add stock position")}</summary>
+        <Disclosure title={L("Lagerposition anlegen", "Add stock position")}>
           <form className={styles.stack} onSubmit={(event) => void add(event)}>
             <Field>
               <FieldLabel htmlFor={`${id}-location`}>
                 {L("Lagerort", "Location")}
               </FieldLabel>
               {hasStructure ? (
-                <select className="input" id={`${id}-location`} value={location} required disabled={pending}
+                <Select id={`${id}-location`} value={location} required disabled={pending}
+                  aria-describedby={`${id}-location-hint`}
                   onChange={(event) => setLocation(event.currentTarget.value)}>
                   <option value="">{L("Lagerplatz auswählen", "Choose a location")}</option>
                   {warehouses && positionLocations.map((entry) => (
@@ -818,12 +823,13 @@ function Positions({
                       {locationLabel(entry, warehouses)}{entry.id === article.effectiveDefaultLocationId ? L(" (Standard)", " (default)") : ""}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
               <>
               <Input
                 id={`${id}-location`}
                 list={`${id}-locations`}
+                aria-describedby={`${id}-location-hint`}
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
                 required
@@ -845,12 +851,12 @@ function Positions({
               </>
               )}
             </Field>
-            <p className="field-hint">
+            <FieldHint id={`${id}-location-hint`}>
               {L(
                 "Die Lagerposition startet mit Bestand null.",
                 "The stock position starts with zero on hand.",
               )}
-            </p>
+            </FieldHint>
             {feedback && (
               <Alert kind={feedback === "saved" ? "success" : "error"}>
                 {feedback === "saved"
@@ -866,17 +872,15 @@ function Positions({
                       )}
               </Alert>
             )}
-            <div>
-              <Button type="submit" disabled={pending}>
-                {pending
-                  ? L("Wird gespeichert …", "Saving…")
-                  : L("Lagerposition speichern", "Save stock position")}
+            <FormActions>
+              <Button type="submit" loading={pending}>
+                {L("Lagerposition speichern", "Save stock position")}
               </Button>
-            </div>
+            </FormActions>
           </form>
-        </details>
+        </Disclosure>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -960,10 +964,10 @@ function BookingFeedback({
           </p>
         )}
         {result.status === "uncertain" && (
-          <div className={styles.actions}>
+          <FormActions className={styles.embeddedActions}>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => void booking.reconcile(false)}
             >
               {L("Buchungsstatus prüfen", "Check booking status")}
@@ -971,7 +975,7 @@ function BookingFeedback({
             <Button type="button" onClick={() => void booking.reconcile(true)}>
               {L("Dieselbe Buchung wiederholen", "Retry the same booking")}
             </Button>
-          </div>
+          </FormActions>
         )}
         {!booking.locked && (
           <div>
@@ -1072,8 +1076,7 @@ function BookingForm({
             <FieldLabel htmlFor={`${id}-position`}>
               {L("Lagerort der Buchung", "Booking location")}
             </FieldLabel>
-            <select
-              className="input"
+            <Select
               id={`${id}-position`}
               required
               value={draft.positionId}
@@ -1091,14 +1094,13 @@ function BookingForm({
                   {stockPositionLocationLabel(value, catalog)}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-kind`}>
               {L("Buchungsart", "Movement type")}
             </FieldLabel>
-            <select
-              className="input"
+            <Select
               id={`${id}-kind`}
               value={draft.kind === "adjustment" ? "" : draft.kind}
               onChange={(event) =>
@@ -1113,7 +1115,7 @@ function BookingForm({
                   {kinds[value]}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-delta`}>
@@ -1133,12 +1135,12 @@ function BookingForm({
                 booking.updateDraft(article.id, { delta: event.target.value })
               }
             />
-            <p className="field-hint" id={`${id}-sign`}>
+            <FieldHint id={`${id}-sign`}>
               {L(
                 "Wareneingang und Retoure positiv, Entnahme negativ.",
                 "Receipts and returns are positive. Withdrawals are negative.",
               )}
-            </p>
+            </FieldHint>
           </Field>
         </div>
         <Field>
@@ -1185,10 +1187,7 @@ function BookingForm({
           )}
         </Alert>
       )}
-      <div className={styles.actions}>
-        <Button type="submit" disabled={!canBook || booking.locked}>
-          {L("Lagerbewegung buchen", "Record stock movement")}
-        </Button>
+      <FormActions>
         {(draft.positionId ||
           draft.kind !== "receipt" ||
           draft.delta ||
@@ -1202,7 +1201,10 @@ function BookingForm({
             {L("Buchungsentwurf verwerfen", "Discard booking draft")}
           </Button>
         )}
-      </div>
+        <Button type="submit" disabled={!canBook || booking.locked}>
+          {L("Lagerbewegung buchen", "Record stock movement")}
+        </Button>
+      </FormActions>
     </form>
     </div>
   );
@@ -1255,10 +1257,8 @@ function CategoryForm({
   };
   const showInTree = (categoryId: string) =>
     onShowCategory && categories.has(categoryId) ? (
-      <Button
-        type="button"
+      <IconButton
         variant="ghost"
-        size="icon"
         className={styles.categoryJump}
         aria-label={L(
           `${categoryName(categoryId, categories)} im Kategoriebaum anzeigen`,
@@ -1267,8 +1267,8 @@ function CategoryForm({
         title={L("Im Kategoriebaum anzeigen", "Show in category tree")}
         onClick={() => onShowCategory(categoryId)}
       >
-        <ArrowUpRight aria-hidden="true" size={16} />
-      </Button>
+        <ArrowUpRight aria-hidden="true" />
+      </IconButton>
     ) : null;
   const inactivePrimary = Boolean(
     primary &&
@@ -1292,8 +1292,7 @@ function CategoryForm({
               {choices.map(({ id: categoryId }) => (
                 <li className={styles.categoryAssignment} key={categoryId}>
                   <label className={styles.categoryChoice}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={assigned.has(categoryId)}
                       onChange={(event) =>
                         draft.setCategories(
@@ -1337,9 +1336,8 @@ function CategoryForm({
           <FieldLabel htmlFor={`${id}-primaryCategoryId`}>
             {L("Hauptkategorie", "Primary category")}
           </FieldLabel>
-          <select
+          <Select
             id={`${id}-primaryCategoryId`}
-            className="input"
             value={primary ?? ""}
             disabled={draft.saving}
             aria-invalid={invalidPrimary || undefined}
@@ -1365,7 +1363,7 @@ function CategoryForm({
                 {optionLabel(categoryId)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       ) : (
         <dl className={styles.facts}>
@@ -1500,20 +1498,22 @@ function ArticleSections({
     : label;
   function sectionLink(id: FullArticleSection, label: string) {
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         className={styles.sectionLink}
         aria-current={active === id ? "true" : undefined}
         onClick={() => onChange(id, true)}
       >
         {label}
-      </button>
+      </Button>
     );
   }
   return (
-    <div className={`panel ${styles.sectionRail}`}>
-      <nav className={styles.desktopSections} aria-label={title}>
-        <h2>{title}</h2>
+    <Panel bodyClassName={styles.sectionRail}>
+      <nav className={styles.desktopSections} aria-labelledby={`${selector}-heading`}>
+        <h2 id={`${selector}-heading`}>{title}</h2>
         <ul>
           {sections.map((section) => (
             <li key={section.label.en}>
@@ -1535,12 +1535,9 @@ function ArticleSections({
           ))}
         </ul>
       </nav>
-      <div className={styles.mobileSections}>
-        <label className="field-label" htmlFor={selector}>
-          {title}
-        </label>
-        <select
-          className="input"
+      <Field className={styles.mobileSections}>
+        <FieldLabel htmlFor={selector}>{title}</FieldLabel>
+        <Select
           id={selector}
           value={active}
           onChange={(event) => {
@@ -1562,9 +1559,9 @@ function ArticleSections({
               </optgroup>
             ),
           )}
-        </select>
-      </div>
-    </div>
+        </Select>
+      </Field>
+    </Panel>
   );
 }
 
@@ -1678,11 +1675,22 @@ export function ArticleDetails({
       ? fullStudioEnabled ? fullArticleStandardLayout(locale)
         : quickStudioEnabled ? quickArticleStandardLayout(locale) : null
       : null;
-    const validated = validateStudioLayout(registeredView, standardLayout ?? studioLayout.data.layout);
+    // Older stored layouts can omit controls that the current registry requires on publish.
+    // Keep every structural check and offer the owning native editor for required controls.
+    const runtimeView = extendedStudio
+      ? {
+          ...registeredView,
+          conditionallyRequiredFields: undefined,
+          fields: registeredView.fields.map((field) =>
+            field.requiredIn.length ? { ...field, requiredIn: [] } : field,
+          ),
+        }
+      : registeredView;
+    const validated = validateStudioLayout(runtimeView, standardLayout ?? studioLayout.data.layout);
     return fullStudioEnabled && validated.ok
       ? { ...validated, layout: withArticleStudioNavigation(validated.layout, locale) }
       : validated;
-  }, [studioLayout.data, fullStudioEnabled, quickStudioEnabled, locale, registeredView]);
+  }, [studioLayout.data, fullStudioEnabled, quickStudioEnabled, extendedStudio, locale, registeredView]);
   const activeStudioLayout = validatedLayout?.ok ? validatedLayout.layout : null;
   const loadingFullLayout = fullStudioEnabled && studioLayout.loading && !activeStudioLayout;
   const showSources = Boolean(purchasing && purchasing.access && moduleUsable(purchasing));
@@ -1769,7 +1777,16 @@ export function ArticleDetails({
   useEffect(() => {
     if (extendedStudio && requiresNativeRepair && articleId) setNativeWorkspace(articleId);
   }, [extendedStudio, requiresNativeRepair, articleId]);
-  const layoutForFields = requiresNativeRepair ? null : activeStudioLayout;
+  const missingRequiredField = write && activeStudioLayout
+    ? registeredView.fields.find((definition) =>
+        (definition.requiredIn.includes("edit") ||
+          registeredView.conditionallyRequiredFields?.edit?.includes(definition.id)) &&
+        !reachableStudioPath(findStudioField(activeStudioLayout.nodes, definition.id)),
+      )
+    : undefined;
+  const layoutForFields = requiresNativeRepair || (!extendedStudio && missingRequiredField)
+    ? null
+    : activeStudioLayout;
   const errorFocusId = field === "content" && draft.issue?.kind === "invalid-content"
     ? draft.issue.contentField && `${id}-content-${draft.issue.contentField}`
     : field === "attributes" && draft.issue?.kind === "invalid-attribute"
@@ -1856,33 +1873,28 @@ export function ArticleDetails({
     );
     return () => cancelAnimationFrame(frame);
   }, [full, articleId]);
-  const shouldFocus = field && draft.issue !== handledIssue;
-  const active = shouldFocus
+  const pendingIssue = draft.issue && draft.issue !== handledIssue;
+  const active = field && pendingIssue
     ? tabForField(field, full, masterField)
     : (selectedTab === "sources" && !showSources) || (isPricingSection(selectedTab) && !pricingSectionIds.includes(selectedTab))
       ? full ? "master" : "overview"
       : selectedTab;
   useEffect(() => {
-    if (!articleId || !field || !shouldFocus || loadingFullLayout) return;
-    setTab({ articleId, tab: tabForField(field, full, masterField) });
+    if (!articleId || !pendingIssue || loadingFullLayout) return;
+    if (field) setTab({ articleId, tab: tabForField(field, full, masterField) });
     setHandledIssue(draft.issue);
     if ((workspaceLayout || pilotLayout) && reachableError) return;
     requestAnimationFrame(() => {
-      if (draft.issue?.kind === "invalid-content") {
-        const target = draft.issue.contentField ? document.getElementById(id + "-content-" + draft.issue.contentField) : null;
-        (target ?? document.getElementById(id + "-error"))?.focus();
-        return;
-      }
-      if (draft.issue?.kind === "invalid-attribute" && draft.issue.definitionId) {
-        const row = document.getElementById(id + "-attributes-" + draft.issue.definitionId);
-        if (row) { row.focus(); return; }
-      }
-      const target = masterField ? id + "-master-" + masterField : id + "-" + field;
-      const element = document.getElementById(target);
-      if (element && !element.matches(":disabled")) element.focus();
-      else if (field === "master") document.getElementById(id + "-master")?.focus();
+      const prefix = workspaceLayout ? studioId : id;
+      const exact = errorFocusId
+        ? document.getElementById(prefix + errorFocusId.slice(id.length))
+        : null;
+      const target = exact && !exact.matches(":disabled") && exact.getClientRects().length
+        ? exact
+        : document.getElementById(prefix + "-error");
+      target?.focus();
     });
-  }, [articleId, draft.issue, field, full, workspaceLayout, id, loadingFullLayout, masterField, pilotLayout, reachableError, shouldFocus]);
+  }, [articleId, draft.issue, errorFocusId, field, full, workspaceLayout, id, studioId, loadingFullLayout, masterField, pilotLayout, reachableError, pendingIssue]);
   const studioNavigation = useStudioNavigation({
     layout: extendedStudio ? activeStudioLayout : pilotLayout, locale, active: Boolean(workspaceLayout) || active === "master", conditionValues: values,
     viewKey: registeredView.key,
@@ -2022,6 +2034,38 @@ export function ArticleDetails({
   const lifecycle = (
     <ArticleLifecycleControls key={detail.id} article={detail} base={base} projectId={projectId} locale={locale}
       draftDirty={draft.dirty || draft.saving || bundleDraft.dirty || bundleDraft.saving || relationDraft.dirty || relationDraft.saving || safetyDraft.dirty || safetyDraft.saving} write={write} onChanged={onChanged} />
+  );
+  const requiredMasterField = missingRequiredField && articleAdditionalStudioMasterKey(missingRequiredField.id);
+  const requiredFieldAction = workspaceLayout && missingRequiredField && (
+    <Alert kind="warning">
+      <div className={styles.stack}>
+        <p>{L(
+          `Dieses Layout blendet das Pflichtfeld „${missingRequiredField.label.de}“ aus.`,
+          `This layout hides the required field “${missingRequiredField.label.en}”.`,
+        )}</p>
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={pricingDraftControls?.busy}
+            onClick={() => {
+              setNativeWorkspace(detail.id);
+              const nativeSection = full ? masterSectionForField(requiredMasterField) : "master";
+              setTab({ articleId: detail.id, tab: nativeSection });
+              requestAnimationFrame(() => {
+                const nativeFieldId = requiredMasterField
+                  ? `${id}-master-${requiredMasterField}`
+                  : `${id}-${missingRequiredField.binding}`;
+                (document.getElementById(nativeFieldId) ?? sectionHeading.current)?.focus();
+              });
+            }}
+          >
+            {L("Pflichtfeld im Standardbereich öffnen", "Open required field in standard section")}
+          </Button>
+        </div>
+      </div>
+    </Alert>
   );
   const stockNotice = stockRestriction && write && (
     <Alert kind="info">{articleMasterMessage(stockRestriction, locale)}</Alert>
@@ -2216,22 +2260,36 @@ export function ArticleDetails({
   } satisfies Record<FullArticleStudioComponent, (controlId?: string) => ReactNode>;
 
   const draftActions = write && (
-    <div className={styles.actions}>
-      <Button type="submit" disabled={!draft.dirty || draft.saving || draft.issue?.kind === "conflict"}>
-        {draft.saving ? L("Wird gespeichert …", "Saving…") : L("Änderungen speichern", "Save changes")}
-      </Button>
-      {draft.dirty && (
-        <Button type="button" variant="ghost" disabled={draft.saving} onClick={() => {
-          draft.discard();
-          setSavedId(null);
-        }}>
-          {L("Entwurf verwerfen", "Discard draft")}
-        </Button>
-      )}
+    <>
       {!draft.dirty && savedId === detail.id && (
         <p role="status">{L("Änderungen gespeichert.", "Changes saved.")}</p>
       )}
-    </div>
+      <FormActions
+        tabIndex={-1}
+        role="group"
+        aria-label={L("Artikelentwurf", "Article draft")}
+        data-article-draft-actions=""
+      >
+        {draft.dirty && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={draft.saving}
+            onClick={(event) => {
+              const actions = event.currentTarget.closest<HTMLElement>("[data-article-draft-actions]");
+              draft.discard();
+              setSavedId(null);
+              actions?.focus({ preventScroll: true });
+            }}
+          >
+            {L("Entwurf verwerfen", "Discard draft")}
+          </Button>
+        )}
+        <Button type="submit" loading={draft.saving} disabled={!draft.dirty || draft.issue?.kind === "conflict"}>
+          <span>{L("Änderungen speichern", "Save changes")}</span>
+        </Button>
+      </FormActions>
+    </>
   );
   const editLayout = studioLayout.data?.canEdit && (
     <Button asChild variant="outline" size="sm">
@@ -2317,7 +2375,7 @@ export function ArticleDetails({
                 <Loading label={L("Stammdatenlayout wird geladen …", "Loading master data layout…")} />
               ) : (
                 <>
-                  {!extendedStudio && editLayout && <div className={styles.actions}>{editLayout}</div>}
+                  {!extendedStudio && editLayout && <Toolbar className={styles.embeddedToolbar} actions={editLayout} />}
                   <ArticleGeneralFields article={detail} draft={draft} base={base} id={id} write={write} locale={locale}
                     baseUnitLabel={baseUnit ? unitLabel(baseUnit, locale) : undefined}
                     layout={pilotLayout} view={registeredView} conditionValues={values}
@@ -2381,56 +2439,57 @@ export function ArticleDetails({
       <RecordWorkspace
         navigation={
           <>
-          {(fullLayout || !fullStudioEnabled) && studioNavigation.rail}
-          {showNative && <ArticleSections
-            active={section}
-            locale={locale}
-            bundle={bundle}
-            component={component}
-            showSources={showSources}
-            pricingSections={pricingSectionIds}
-            onChange={(next, moveFocus) => {
-              setTab({ articleId: detail.id, tab: next });
-              if (moveFocus)
-                requestAnimationFrame(() => sectionHeading.current?.focus());
-            }}
-          />}
+            {(fullLayout || !fullStudioEnabled) && studioNavigation.rail}
+            {showNative && <ArticleSections
+              active={section}
+              locale={locale}
+              bundle={bundle}
+              component={component}
+              showSources={showSources}
+              pricingSections={pricingSectionIds}
+              onChange={(next, moveFocus) => {
+                setTab({ articleId: detail.id, tab: next });
+                if (moveFocus)
+                  requestAnimationFrame(() => sectionHeading.current?.focus());
+              }}
+            />}
           </>
         }
       >
-        <header className={styles.fullIdentity}>
-          {navigation.action}
-          <h1 ref={heading} tabIndex={-1}>
-            {detail.name}
-          </h1>
-          <p>{detail.sku} · <Badge tone={detail.master.lifecycle === "active" ? "success" : "neutral"}>{masterValueLabel(detail.master.lifecycle, locale)}</Badge></p>
-          {fullStudioEnabled && (
-            <div className={styles.actions}>
-              {editLayout}
-              {profileControls}
-              {!fullLayout && activeStudioLayout && !requiresNativeRepair && (!needsLegacyLink || reachableLink) && (
-                <Button type="button" variant="outline" size="sm" disabled={priceDraftBusy} onClick={() => setNativeWorkspace(null)}>
-                  {L("Artikellayout wiederherstellen", "Restore article layout")}
-                </Button>
+        <PageHead
+          title={detail.name}
+          headingProps={{ ref: heading, tabIndex: -1 }}
+          description={
+            <>
+              {detail.sku} · <Badge tone={detail.master.lifecycle === "active" ? "success" : "neutral"}>{masterValueLabel(detail.master.lifecycle, locale)}</Badge>
+            </>
+          }
+          actions={
+            <>
+              {navigation.action}
+              {fullStudioEnabled && (
+                <>
+                  {editLayout}
+                  {profileControls}
+                  {!fullLayout && activeStudioLayout && !requiresNativeRepair && (!needsLegacyLink || reachableLink) && (
+                    <Button type="button" variant="secondary" size="sm" disabled={priceDraftBusy} onClick={() => setNativeWorkspace(null)}>
+                      {L("Artikellayout wiederherstellen", "Restore article layout")}
+                    </Button>
+                  )}
+                </>
               )}
-            </div>
-          )}
-        </header>
+            </>
+          }
+        />
         {feedback}
-        <section
-          className={`panel ${styles.fullSection}`}
-          aria-labelledby={`${id}-section`}
+        <Panel
+          title={label}
+          headingId={`${id}-section`}
+          headingProps={{ ref: sectionHeading, tabIndex: -1 }}
         >
-          <h2
-            className={styles.fullSectionTitle}
-            id={`${id}-section`}
-            ref={sectionHeading}
-            tabIndex={-1}
-          >
-            {label}
-          </h2>
+          {requiredFieldAction}
           {body}
-        </section>
+        </Panel>
       </RecordWorkspace>
     );
     return <ArticlePricingWorkspace key={detail.id} article={detail}>{workspace}</ArticlePricingWorkspace>;
@@ -2445,26 +2504,33 @@ export function ArticleDetails({
       <div className={styles.stack}>
         {feedback}
         <div className={`${styles.stack} ${workspaceStyles.detailActions}`}>
-          <div className={styles.actions}>
-            {navigation?.action}
-            {editLayout}
-            {profileControls}
-            {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
-              setNativeWorkspace(detail.id);
-              setTab({ articleId: detail.id, tab: "pricing-overview" });
-            }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
-            {quickLayout ? (
-              <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
-                {L("Standardbereiche öffnen", "Open standard sections")}
-              </Button>
-            ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
-              <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
-                {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
-              </Button>
-            )}
-          </div>
+          <Toolbar
+            className={styles.embeddedToolbar}
+            label={L("Artikelaktionen", "Article actions")}
+            actions={
+              <>
+                {navigation?.action}
+                {editLayout}
+                {profileControls}
+                {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
+                  setNativeWorkspace(detail.id);
+                  setTab({ articleId: detail.id, tab: "pricing-overview" });
+                }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
+                {quickLayout ? (
+                  <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
+                    {L("Standardbereiche öffnen", "Open standard sections")}
+                  </Button>
+                ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
+                  <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
+                    {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
+                  </Button>
+                )}
+              </>
+            }
+          />
           {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
         </div>
+        {requiredFieldAction}
         {studioBody}
         {studioLayout.loading && !activeStudioLayout ? (
           <Loading label={L("Schnellbearbeitungslayout wird geladen …", "Loading quick edit layout…")} />

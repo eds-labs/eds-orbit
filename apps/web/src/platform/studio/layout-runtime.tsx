@@ -1,6 +1,9 @@
 "use client";
 
 import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
+import { Disclosure } from "@/components/ui/disclosure";
+import { FieldHint } from "@/components/ui/primitives";
+import { Section } from "@/platform/ui/layout-patterns";
 import { RecordTabs } from "@/platform/ui/record-workspace";
 import type { Locale } from "@/lib/i18n";
 import {
@@ -211,7 +214,12 @@ function renderNodes(
           !node.children.some((child) => studioNodeReachable(child, options))
         )
           return [];
-        const nested = nodeGrid(node.children, options, appearance);
+        const nested = (
+          <>
+            {node.description && <FieldHint>{node.description}</FieldHint>}
+            {nodeGrid(node.children, options, appearance)}
+          </>
+        );
         if (node.kind === "group")
           content = (
             <fieldset
@@ -224,18 +232,20 @@ function renderNodes(
           );
         else if (node.kind === "section")
           content = (
-            <section
+            <Section
+              as="h3"
+              title={title}
               className={grid.section}
               data-border={appearance?.border === false ? "none" : undefined}
             >
-              {title && <h3 className={grid.heading}>{title}</h3>}
               {nested}
-            </section>
+            </Section>
           );
         else if (node.kind === "collapse")
           content = (
-            <details
-              className={grid.group}
+            <Disclosure
+              className={grid.collapsible}
+              title={title || "Details"}
               open={
                 options.linkedDisclosures.has(node.id) ||
                 appearance?.initiallyCollapsed === false ||
@@ -243,9 +253,8 @@ function renderNodes(
               }
               data-border={appearance?.border === false ? "none" : undefined}
             >
-              <summary>{title ?? "Details"}</summary>
               {nested}
-            </details>
+            </Disclosure>
           );
         else
           content = (
@@ -433,7 +442,7 @@ export function StudioLayoutRuntime({
       {!options.navigation && navigationState.rail}
       <div className={grid.container}>
         {navigationState.entry?.description && (
-          <p className="field-hint">{navigationState.entry.description}</p>
+          <FieldHint>{navigationState.entry.description}</FieldHint>
         )}
         {layout.nodes.some((node) => node.kind === "navigation") &&
         !navigationState.entry ? (

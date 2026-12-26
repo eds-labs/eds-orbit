@@ -39,6 +39,7 @@
 .table th {
   white-space: normal;
   padding: 0 10px;
+  color: var(--ods-color-muted-text);
 }
 
 .stackedTable th {
@@ -73,11 +74,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table tbody tr {
+.table[data-row-selectable] tbody tr {
   cursor: pointer;
 }
 
-.table tbody .groupHeading {
+.table[data-row-selectable] tbody .groupHeading {
   cursor: default;
 }
 

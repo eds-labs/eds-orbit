@@ -62,6 +62,9 @@ test("configures columns and publishes a revision without changes to article dat
   const properties = page.getByRole("region", { name: "Properties" });
   await properties.getByLabel("Pinning").selectOption("left");
   const preview = page.getByRole("region", { name: "Table preview" });
+  const previewTable = preview.getByRole("table", { name: "Table preview" });
+  await expect(previewTable.getByRole("cell").first()).toBeVisible();
+  await expect(previewTable.locator("tbody button, tbody a")).toHaveCount(0);
   await expect(
     preview.locator('th[data-studio-pin="left"]').first(),
   ).toContainText(/Item number/);
@@ -82,6 +85,12 @@ test("configures columns and publishes a revision without changes to article dat
   await expect(
     preview.locator('th[data-studio-pin="left"]').first(),
   ).toContainText(/Item number/);
+
+  const pinnedHeader = previewTable.getByRole("columnheader", { name: /Item number/ });
+  const originalWidth = await pinnedHeader.evaluate((header) => parseFloat(header.style.width));
+  await pinnedHeader.getByRole("button", { name: /Item number · Resize/ }).press("ArrowRight");
+  const publishedWidth = originalWidth + 8;
+  await expect(pinnedHeader).toHaveCSS("width", `${publishedWidth}px`);
 
   await properties.getByRole("tab", { name: "Filter", exact: true }).click();
   await properties
@@ -111,8 +120,8 @@ test("configures columns and publishes a revision without changes to article dat
   ).json();
   expect(published.source).toBe("published");
   expect(
-    published.layout.columns.find(({ id }: { id: string }) => id === "sku").pin,
-  ).toBe("left");
+    published.layout.columns.find(({ id }: { id: string }) => id === "sku"),
+  ).toMatchObject({ pin: "left", width: publishedWidth });
   expect(
     published.layout.filters.find(({ id }: { id: string }) => id === "q").value
       .value,
@@ -128,6 +137,8 @@ test("configures columns and publishes a revision without changes to article dat
   await expect(page.getByRole("table", { name: "Articles" })).toContainText(
     "AP04 synthetic sample article",
   );
+  const articleTable = page.getByRole("table", { name: "Articles" });
+  await expect(articleTable.locator('th[data-studio-pin="left"]').first()).toHaveCSS("width", `${publishedWidth}px`);
   const listReadyMs = Math.round(performance.now() - started);
   await openArticleListOption(page, "Orbit Studio");
   const callsBeforeResize = articleRequests.length;

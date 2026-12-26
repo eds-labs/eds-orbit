@@ -361,8 +361,8 @@ test("configures inheritable category rules and saves a multiselection from the 
     categoryIds: [child.id],
   });
   await page.goto(inventory);
-  await page.getByLabel("Actions for " + categoryName, { exact: true }).click();
-  await page.getByRole("button", { name: "Attributes", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for " + categoryName, exact: true }).click();
+  await page.getByRole("menuitem", { name: "Attributes", exact: true }).click();
   const rules = page.getByRole("dialog", {
     name: "Category attributes",
     exact: true,

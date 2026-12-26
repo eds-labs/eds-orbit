@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { test, expect, type Page } from "./fixtures";
+import { test, expect, type Locator, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
 test.skip(
@@ -50,10 +50,33 @@ function categoryButton(page: Page, name: string, count: number) {
   return page.getByRole("button", { name: `${name} ${count}`, exact: true });
 }
 
+async function dragArticleToCategory(
+  page: Page,
+  source: Locator,
+  target: Locator,
+) {
+  // Use native DragEvent payloads without depending on where the scrollable
+  // source row and category happen to sit in the browser viewport.
+  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+  try {
+    await source.dispatchEvent("dragstart", { dataTransfer });
+    await target.dispatchEvent("dragover", { dataTransfer });
+    const category = target.locator("xpath=ancestor::*[@data-category-drop-target][1]");
+    await expect(category).toHaveAttribute("data-drop-active", "true");
+    await target.dispatchEvent("drop", { dataTransfer });
+    await source.dispatchEvent("dragend", { dataTransfer });
+  } finally {
+    await dataTransfer.dispose();
+  }
+}
+
 async function action(page: Page, category: string, label: string) {
-  const menu = page.getByLabel(`Actions for ${category}`, { exact: true });
+  const menu = page.getByRole("button", {
+    name: `Actions for ${category}`,
+    exact: true,
+  });
   await menu.click();
-  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
 }
 
 test("manages category numbers, subcategories, moves, copies and archive impact", async ({
@@ -290,7 +313,8 @@ test("adds categories by dragging or keyboard and saves one primary through both
     exact: true,
   });
   const draggable = page.getByRole("row").filter({ has: opener });
-  await draggable.dragTo(categoryButton(page, second.name, 0));
+  await expect(draggable).toHaveAttribute("draggable", "true");
+  await dragArticleToCategory(page, draggable, categoryButton(page, second.name, 0));
   await expect(
     page.getByText(`The item was assigned to “${second.name}”.`),
   ).toBeVisible();
@@ -405,12 +429,24 @@ test("adds categories by dragging or keyboard and saves one primary through both
     sortOrder: 4,
   });
   await page.reload();
+  // Prepare both endpoints before editing the server record concurrently.
+  await page
+    .getByRole("searchbox", { name: "Search articles", exact: true })
+    .fill(sku);
+  await page
+    .getByRole("searchbox", { name: "Search categories", exact: true })
+    .fill(unused.name);
+  await expect(
+    page.getByRole("table", { name: "Articles", exact: true }).getByRole("row"),
+  ).toHaveCount(2);
+  const conflictTarget = categoryButton(page, unused.name, 0);
   await expect(opener).toBeVisible();
+  await expect(conflictTarget).toBeVisible();
   await request<Article>(page, "PATCH", articlePath, {
     version: beforeConcurrentEdit.version,
     name: "Concurrent category verifier edit",
   });
-  await draggable.dragTo(categoryButton(page, unused.name, 0));
+  await dragArticleToCategory(page, draggable, conflictTarget);
   await expect(
     page.getByText(
       "The item changed in the meantime. Review the refreshed data and try again.",

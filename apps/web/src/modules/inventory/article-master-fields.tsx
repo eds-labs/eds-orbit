@@ -7,9 +7,12 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Field,
+  FieldHint,
   FieldLabel,
   Input,
+  Select,
   Loading,
   Textarea,
 } from "@/components/ui/primitives";
@@ -164,8 +167,7 @@ function TaxClassField({
       <FieldLabel htmlFor={id}>
         {text?.label ?? masterFieldLabel("taxClassId", locale)}
       </FieldLabel>
-      <select
-        className="input"
+      <Select
         id={id}
         value={draft.master.taxClassId ?? ""}
         onChange={(event) =>
@@ -183,14 +185,14 @@ function TaxClassField({
           locale={locale}
           currentId={draft.master.taxClassId}
         />
-      </select>
-      <p className="field-hint" id={id + "-hint"}>
+      </Select>
+      <FieldHint id={id + "-hint"}>
         {L(
           "Die Steuerklasse bestimmt den Ländersatz für steuerpflichtige Verkaufspositionen.",
           "The tax class determines the country rate for taxable sales lines.",
         )}
         {text?.helpText && " " + text.helpText}
-      </p>
+      </FieldHint>
       {catalog.error && (
         <InventoryRequestError
           error={catalog.error}
@@ -363,12 +365,12 @@ function SuccessorField({
             />
           )}
           {candidate.fresh && !candidates.length && (
-            <p className="field-hint">
+            <FieldHint>
               {L(
                 "Keine passenden Artikel gefunden.",
                 "No matching items found.",
               )}
-            </p>
+            </FieldHint>
           )}
           {candidates.length > 0 && (
             <ul
@@ -398,9 +400,9 @@ function SuccessorField({
         </>
       )}
       {text?.helpText && (
-        <p className="field-hint" id={inputId + "-hint"}>
+        <FieldHint id={inputId + "-hint"}>
           {text.helpText}
-        </p>
+        </FieldHint>
       )}
       {disabled && !successorId && (
         <p>{L("Kein Nachfolgeartikel zugeordnet", "No successor assigned")}</p>
@@ -431,8 +433,7 @@ export function ArticleConditionField({
       <FieldLabel htmlFor={inputId}>
         {text?.label ?? masterFieldLabel("condition", locale)}
       </FieldLabel>
-      <select
-        className="input"
+      <Select
         id={inputId}
         value={draft.master.condition}
         disabled={!write || draft.saving}
@@ -451,11 +452,11 @@ export function ArticleConditionField({
             {masterValueLabel(choice, locale)}
           </option>
         ))}
-      </select>
+      </Select>
       {text?.helpText && (
-        <p className="field-hint" id={inputId + "-hint"}>
+        <FieldHint id={inputId + "-hint"}>
           {text.helpText}
-        </p>
+        </FieldHint>
       )}
     </Field>
   );
@@ -531,8 +532,7 @@ export function ArticleAdditionalMasterField({
       );
     case "articleType":
       control = (
-        <select
-          className="input"
+        <Select
           {...scope}
           value={master.articleType}
           disabled={disabled || article.master.articleType === "bundle"}
@@ -556,7 +556,7 @@ export function ArticleAdditionalMasterField({
                 {masterValueLabel(choice, locale)}
               </option>
             ))}
-        </select>
+        </Select>
       );
       break;
     case "releaseDate":
@@ -592,9 +592,8 @@ export function ArticleAdditionalMasterField({
     case "purchasingEnabled":
       return (
         <Field>
-          <label className="field-label" htmlFor={inputId}>
-            <input
-              type="checkbox"
+          <FieldLabel htmlFor={inputId}>
+            <Checkbox
               {...scope}
               checked={master[field]}
               disabled={
@@ -607,11 +606,11 @@ export function ArticleAdditionalMasterField({
               }
             />{" "}
             {label}
-          </label>
+          </FieldLabel>
           {text?.helpText && (
-            <p className="field-hint" id={inputId + "-hint"}>
+            <FieldHint id={inputId + "-hint"}>
               {text.helpText}
-            </p>
+            </FieldHint>
           )}
         </Field>
       );
@@ -628,8 +627,7 @@ export function ArticleAdditionalMasterField({
         );
       }
       control = (
-        <select
-          className="input"
+        <Select
           {...scope}
           value={master.stockMode}
           disabled={
@@ -645,13 +643,12 @@ export function ArticleAdditionalMasterField({
         >
           <option value="tracked">{masterValueLabel("tracked", locale)}</option>
           <option value="none">{masterValueLabel("none", locale)}</option>
-        </select>
+        </Select>
       );
       break;
     case "originCountry":
       control = (
-        <select
-          className="input"
+        <Select
           {...scope}
           value={master.originCountry ?? ""}
           disabled={disabled}
@@ -668,7 +665,7 @@ export function ArticleAdditionalMasterField({
             )}
           </option>
           <CountryOptions locale={locale} />
-        </select>
+        </Select>
       );
       break;
     case "customsCode":
@@ -711,9 +708,9 @@ export function ArticleAdditionalMasterField({
       <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
       {control}
       {(hint || text?.helpText) && (
-        <p className="field-hint" id={inputId + "-hint"}>
+        <FieldHint id={inputId + "-hint"}>
           {[hint, text?.helpText].filter(Boolean).join(" ")}
-        </p>
+        </FieldHint>
       )}
     </Field>
   );
@@ -833,12 +830,12 @@ export function ArticleEligibility({
   return (
     <div className={styles.stack}>
       {unsaved && (
-        <p className="field-hint">
+        <FieldHint>
           {L(
             "Die Verwendbarkeit bezieht sich auf den gespeicherten Stand.",
             "Eligibility describes the saved item.",
           )}
-        </p>
+        </FieldHint>
       )}
       <dl
         className={styles.facts}
@@ -852,9 +849,9 @@ export function ArticleEligibility({
                 {reason ? L("Gesperrt", "Blocked") : L("Möglich", "Available")}
               </Badge>
               {reason && (
-                <p className="field-hint">
+                <FieldHint>
                   {articleMasterMessage(reason, locale)}
-                </p>
+                </FieldHint>
               )}
             </dd>
           </div>

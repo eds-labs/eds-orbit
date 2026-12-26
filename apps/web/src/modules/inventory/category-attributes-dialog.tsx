@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type RefObject } from "react";
 import Link from "next/link";
 import {
   Alert,
@@ -196,6 +196,7 @@ export function CategoryAttributesDialog({
   write,
   onClose,
   onSaved,
+  returnFocus,
 }: {
   base: string;
   projectId: string;
@@ -204,6 +205,7 @@ export function CategoryAttributesDialog({
   write: boolean;
   onClose: () => void;
   onSaved: () => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const de = locale === "de";
   const result = useInventoryQuery<CategoryAttributeResponse>(
@@ -214,6 +216,7 @@ export function CategoryAttributesDialog({
     <Modal
       title={de ? "Kategoriemerkmale" : "Category attributes"}
       onClose={() => !saving && onClose()}
+      returnFocus={returnFocus}
     >
       <h3>{category.name}</h3>
       {result.error && (

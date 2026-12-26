@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Field, FieldLabel, Input } from "@/components/ui/primitives";
+import { Field, FieldError, FieldHint, FieldLabel, Input } from "@/components/ui/primitives";
 import {
   StudioLayoutRuntime,
   type StudioControlText,
@@ -88,9 +88,9 @@ function ArticleMasterFields({
         }
       />
       {renderLayout && text.helpText && (
-        <p className="field-hint" id={`${id}-${name}-hint`}>
+        <FieldHint id={`${id}-${name}-hint`}>
           {text.helpText}
-        </p>
+        </FieldHint>
       )}
     </Field>
   );
@@ -111,17 +111,19 @@ function ArticleMasterFields({
           maxLength={500}
           aria-invalid={field === "name" || undefined}
           aria-describedby={
-            field === "name"
-              ? `${id}-error`
-              : helpText
-                ? `${id}-name-hint`
-                : undefined
+            [
+              field === "name" ? `${id}-name-error` : undefined,
+              helpText ? `${id}-name-hint` : undefined,
+            ].filter(Boolean).join(" ") || undefined
           }
         />
+        {field === "name" && <FieldError id={`${id}-name-error`}>
+          {L("Gib eine Bezeichnung mit bis zu 500 Zeichen ein.", "Enter a name of up to 500 characters.")}
+        </FieldError>}
         {helpText && (
-          <p className="field-hint" id={`${id}-name-hint`}>
+          <FieldHint id={`${id}-name-hint`}>
             {helpText}
-          </p>
+          </FieldHint>
         )}
       </Field>
     ),
@@ -137,19 +139,26 @@ function ArticleMasterFields({
           disabled={draft.saving}
           readOnly={!editable}
           aria-invalid={field === "ean" || undefined}
-          aria-describedby={field === "ean" ? `${id}-error` : `${id}-ean-hint`}
+          aria-describedby={field === "ean"
+            ? `${id}-ean-error ${id}-ean-hint`
+            : `${id}-ean-hint`}
         />
-        <p className="field-hint" id={`${id}-ean-hint`}>
+        {field === "ean" && <FieldError id={`${id}-ean-error`}>
+          {draft.issue?.kind === "identifier-conflict"
+            ? L("Diese Kennung ist in diesem Projekt bereits vergeben.", "This code is already assigned in this project.")
+            : L("Gib eine EAN / GTIN mit gültiger Prüfziffer ein oder lasse das Feld leer.", "Enter an EAN / GTIN with a valid check digit, or leave it blank.")}
+        </FieldError>}
+        <FieldHint id={`${id}-ean-hint`}>
           {gtinHint}
           {helpText && helpText !== gtinHint ? " " + helpText : ""}
-        </p>
+        </FieldHint>
         {legacyGtin && (
-          <p className="field-hint">
+          <FieldHint>
             {L(
               "Diese vorhandene Kennung hat eine ungültige Prüfziffer. Beim Ändern wird der neue Wert geprüft.",
               "This existing code has an invalid check digit. A replacement must pass validation.",
             )}
-          </p>
+          </FieldHint>
         )}
       </Field>
     ),
@@ -163,9 +172,9 @@ function ArticleMasterFields({
         {controls.sku({ label: L("Artikelnummer / SKU", "Item number / SKU") })}
         {controls.baseUnit({ label: L("Basiseinheit", "Base unit") })}
       </div>
-      <p className="field-hint" id={immutable}>
+      <FieldHint id={immutable}>
         {stockHint}
-      </p>
+      </FieldHint>
       <div className={styles.formGrid}>
         {controls.name({ label: L("Bezeichnung", "Name") })}
         {controls.gtin({ label: "EAN / GTIN" })}

@@ -8,7 +8,8 @@ import {
   type DefaultRootRenderProps,
   type Fields,
 } from "@puckeditor/core";
-import { Input } from "@/components/ui/primitives";
+import { FieldHint, Input } from "@/components/ui/primitives";
+import { Section } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import {
   studioFieldVisible,
@@ -219,6 +220,7 @@ export function studioPuckConfig(
             ref={puck.dragRef}
             label={title}
             value={field.sample}
+            control={field.control}
             required={field.requiredIn.includes(mode)}
             helpText={description}
           />
@@ -334,6 +336,7 @@ export function studioPuckConfig(
                 minEmptyHeight={48}
                 data-studio-grid="puck"
                 data-gap={appearance?.gap}
+                data-align={appearance?.align}
               />
             </div>
           );
@@ -343,27 +346,47 @@ export function studioPuckConfig(
                 ref={puck.dragRef}
                 className={`${grid.item} ${grid.group}`}
                 data-span={span}
+                data-tablet-span={appearance?.tabletSpan}
+                data-mobile-span={appearance?.mobileSpan}
                 data-border={appearance?.border === false ? "none" : undefined}
               >
                 {(renderedTitle || puck.isEditing) && (
                   <legend>{renderedTitle || label}</legend>
                 )}
+                {description && <FieldHint>{description}</FieldHint>}
                 {content}
               </fieldset>
+            );
+          }
+          if (component.kind === "section") {
+            return (
+              <Section
+                ref={puck.dragRef}
+                as="h3"
+                title={renderedTitle || (puck.isEditing ? label : undefined)}
+                className={`${grid.item} ${grid.section}`}
+                data-span={span}
+                data-tablet-span={appearance?.tabletSpan}
+                data-mobile-span={appearance?.mobileSpan}
+                data-border={appearance?.border === false ? "none" : undefined}
+              >
+                {description && <FieldHint>{description}</FieldHint>}
+                {content}
+              </Section>
             );
           }
           const structural = advancedKind(component.kind);
           return (
             <div
               ref={puck.dragRef}
-              className={`${grid.item} ${component.kind === "section" || appearance?.border ? grid.section : ""}`}
+              className={`${grid.item} ${appearance?.border ? grid.section : ""}`}
               data-span={span}
+              data-tablet-span={appearance?.tabletSpan}
+              data-mobile-span={appearance?.mobileSpan}
               data-border={appearance?.border === false ? "none" : undefined}
               data-studio-canvas-kind={structural ? component.kind : undefined}
             >
-              {(renderedTitle ||
-                (puck.isEditing &&
-                  (structural || component.kind === "section"))) && (
+              {(renderedTitle || (puck.isEditing && structural)) && (
                 <h3 className={grid.heading}>
                   {icon && <StudioNodeIcon name={icon} />}
                   {renderedTitle || label}
@@ -374,9 +397,7 @@ export function studioPuckConfig(
                   )}
                 </h3>
               )}
-              {description && (
-                <p className={styles.sampleHelp}>{description}</p>
-              )}
+              {description && <FieldHint>{description}</FieldHint>}
               {content}
             </div>
           );
@@ -487,18 +508,17 @@ export function studioPuckConfig(
             : {}),
         },
         render: ({ span, puck }) => (
-          <div
+          <Section
+            as="h3"
+            title={component.label[locale]}
             className={`${grid.item} ${grid.section}`}
             data-span={span}
             ref={puck.dragRef}
           >
-            <h3 className={grid.heading}>{component.label[locale]}</h3>
-            <p>
-              {component.preview === "synthetic"
-                ? component.description?.[locale]
-                : component.preview[locale]}
-            </p>
-          </div>
+            {component.preview === "synthetic"
+              ? component.description?.[locale]
+              : component.preview[locale]}
+          </Section>
         ),
       };
     }

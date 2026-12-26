@@ -17,7 +17,7 @@ const odsFixture = Boolean(process.env.ODS04_MODE);
 const odsOff = process.env.ODS04_STUDIO === "off";
 const odsLabel = odsOff ? "ods04-off" : "ods04";
 const isolatedParity = process.env.ODS02_PARITY_ISOLATED === "1";
-const webPort = odsFixture ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : 4320;
+const webPort = odsFixture ? (odsOff ? 4342 : 4340) : isolatedParity ? 4350 : process.env.E2E_ODS06 === "1" ? 4352 : 4320;
 const apiPort = webPort + 1;
 Object.assign(process.env, {
   DATABASE_URL: process.env.TEST_DATABASE_URL,
@@ -200,7 +200,8 @@ writeFileSync(
 const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";
 const planningFixture = process.env.E2E_AP04_03 === "1";
 const warehouseWorkspaceFixture = process.env.E2E_AP04_11 === "1";
-if (favoritesFixture || planningFixture || warehouseWorkspaceFixture) {
+const articleStudioFixture = process.env.E2E_ODS06 === "1" && process.env.E2E_STUDIO === "full";
+if (favoritesFixture || planningFixture || warehouseWorkspaceFixture || articleStudioFixture) {
   const { defaultEntitlements, setEntitlementsResolver } =
     await import("../apps/api/src/platform/entitlements/entitlements.ts");
   const baseline = defaultEntitlements();

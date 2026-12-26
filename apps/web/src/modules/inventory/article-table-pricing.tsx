@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { PricingReferenceChooser } from "@/components/erp/sales-pricing-editors";
-import { Button, Input } from "@/components/ui/primitives";
+import { Button, Field, FieldError, FieldLabel, Input, Select, Status } from "@/components/ui/primitives";
 import { decimalToMicros } from "../../../../../packages/money/src/index.ts";
 import type { Locale } from "@/lib/i18n";
 import type {
@@ -119,21 +119,37 @@ export function ArticlePriceContextControls({
   return (
     <>
       {!readOnly && <form className={styles.filters} onSubmit={apply}>
-        <div className={styles.searchField}>
-          <label className="field-label" htmlFor={`${id}-day`}>{L("Preisstichtag", "Price effective on")}</label>
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={`${id}-day`}>{L("Preisstichtag", "Price effective on")}</FieldLabel>
           <Input id={`${id}-day`} type="date" value={day} onChange={(event) => setDay(event.target.value)} />
-        </div>
-        <div className={styles.searchField}>
-          <label className="field-label" htmlFor={`${id}-currency`}>{L("Preiswährung", "Price currency")}</label>
-          <select className="input" id={`${id}-currency`} value={currency} onChange={(event) => setCurrency(salesPriceCurrency.parse(event.target.value))}>
+        </Field>
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={`${id}-currency`}>{L("Preiswährung", "Price currency")}</FieldLabel>
+          <Select id={`${id}-currency`} value={currency} onChange={(event) => setCurrency(salesPriceCurrency.parse(event.target.value))}>
             {salesPriceCurrency.options.map((code) => <option key={code}>{code}</option>)}
-          </select>
-        </div>
+          </Select>
+        </Field>
         {showTax && (
-          <div className={styles.searchField}>
-            <label className="field-label" htmlFor={`${id}-tax`}>{L("Steuersatz für Bruttovorschau (%)", "Tax rate for gross preview (%)")}</label>
-            <Input id={`${id}-tax`} inputMode="decimal" maxLength={6} value={tax} onChange={(event) => setTax(event.target.value)} />
-          </div>
+          <Field className={styles.searchField}>
+            <FieldLabel htmlFor={`${id}-tax`}>{L("Steuersatz für Bruttovorschau (%)", "Tax rate for gross preview (%)")}</FieldLabel>
+            <Input
+              id={`${id}-tax`}
+              inputMode="decimal"
+              maxLength={6}
+              value={tax}
+              aria-invalid={invalid || undefined}
+              aria-describedby={invalid ? `${id}-tax-error` : undefined}
+              onChange={(event) => {
+                setTax(event.currentTarget.value);
+                setInvalid(false);
+              }}
+            />
+            {invalid && (
+              <FieldError id={`${id}-tax-error`} role="alert">
+                {L("Steuersatz ist ungültig.", "Enter a valid tax rate.")}
+              </FieldError>
+            )}
+          </Field>
         )}
         {showList && (
           <PricingReferenceChooser
@@ -146,12 +162,15 @@ export function ArticlePriceContextControls({
             L={L}
           />
         )}
-        {invalid && <p role="alert">{L("Steuersatz ist ungültig.", "Enter a valid tax rate.")}</p>}
         <div className={styles.searchActions}>
-          <Button type="submit" variant="outline" disabled={busy}>{L("Preisbezug anwenden", "Apply price context")}</Button>
+          <Button type="submit" variant="secondary" disabled={busy}>{L("Preisbezug anwenden", "Apply price context")}</Button>
         </div>
       </form>}
-      {listUnavailable && <p role="status">{listUnavailable}</p>}
+      {listUnavailable && (
+        <span role="status">
+          <Status value="review" label={listUnavailable} />
+        </span>
+      )}
     </>
   );
 }
@@ -245,37 +264,37 @@ export function ArticlePriceComparisonControls({
   return (
     <>
       <div className={styles.filters}>
-        <div className={styles.searchField}>
-          <label className="field-label" htmlFor={`${id}-column`}>{L("Preisspalte dieser Seite", "Price column on this page")}</label>
-          <select className="input" id={`${id}-column`} value={column} onChange={(event) => {
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={`${id}-column`}>{L("Preisspalte dieser Seite", "Price column on this page")}</FieldLabel>
+          <Select id={`${id}-column`} value={column} onChange={(event) => {
             const next = columns.find(({ id }) => id === event.target.value);
             onChange({ ...defaultPagePriceComparison, column: next?.id ?? "" });
           }}>
             <option value="">{L("Auswählen", "Select")}</option>
             {columns.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </div>
-        <div className={styles.searchField}>
-          <label className="field-label" htmlFor={`${id}-sort`}>{L("Preisreihenfolge dieser Seite", "Price order on this page")}</label>
-          <select className="input" id={`${id}-sort`} disabled={!column} value={column ? comparison.order : ""} onChange={(event) => {
+          </Select>
+        </Field>
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={`${id}-sort`}>{L("Preisreihenfolge dieser Seite", "Price order on this page")}</FieldLabel>
+          <Select id={`${id}-sort`} disabled={!column} value={column ? comparison.order : ""} onChange={(event) => {
             const order = event.target.value;
             onChange({ ...comparison, order: order === "asc" || order === "desc" ? order : "" });
           }}>
             <option value="">{L("Artikelreihenfolge", "Article order")}</option>
             <option value="asc">{L("Aufsteigend", "Ascending")}</option>
             <option value="desc">{L("Absteigend", "Descending")}</option>
-          </select>
-        </div>
-        <div className={styles.searchField}>
-          <label className="field-label" htmlFor={`${id}-filter`}>{L("Preisfilter dieser Seite", "Price filter on this page")}</label>
-          <select className="input" id={`${id}-filter`} disabled={!column} value={column ? comparison.filter : "all"} onChange={(event) => {
+          </Select>
+        </Field>
+        <Field className={styles.searchField}>
+          <FieldLabel htmlFor={`${id}-filter`}>{L("Preisfilter dieser Seite", "Price filter on this page")}</FieldLabel>
+          <Select id={`${id}-filter`} disabled={!column} value={column ? comparison.filter : "all"} onChange={(event) => {
             const filter = pageFilters.find((key) => key === event.target.value);
             if (filter) onChange({ ...comparison, filter });
           }}>
             {pageFilters.filter((key) => key !== "zero" || (column !== "priceStatus" && column !== "priceSource"))
               .map((key) => <option key={key} value={key}>{filterLabels[key]}</option>)}
-          </select>
-        </div>
+          </Select>
+        </Field>
       </div>
       {column && comparison.filter !== "all" && (
         <p role="status">{L(`${rowsShown} von ${pageRows} auf dieser Seite`, `${rowsShown} of ${pageRows} on this page`)}</p>

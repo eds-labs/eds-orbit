@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Button, Field, FieldLabel, Input } from "@/components/ui/primitives";
+import { Button, Checkbox, Field, FieldHint, FieldLabel, Input, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
   articleUnitRoles,
@@ -88,9 +88,8 @@ export function ArticleIdentifiers({
                     <FieldLabel htmlFor={`${rowId}-kind`}>
                       {L("Typ", "Identifier type")}
                     </FieldLabel>
-                    <select
+                    <Select
                       id={`${rowId}-kind`}
-                      className="input"
                       value={row.kind}
                       disabled={saving}
                       onChange={(event) =>
@@ -104,7 +103,7 @@ export function ArticleIdentifiers({
                           {labels[kind]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={`${rowId}-code`}>
@@ -133,9 +132,8 @@ export function ArticleIdentifiers({
                       <FieldLabel htmlFor={`${rowId}-unit`}>
                         {L("Verpackungseinheit", "Packaging unit")}
                       </FieldLabel>
-                      <select
+                      <Select
                         id={`${rowId}-unit`}
-                        className="input"
                         value={row.unitCode ?? ""}
                         disabled={saving}
                         onChange={(event) =>
@@ -158,7 +156,7 @@ export function ArticleIdentifiers({
                             {code}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                   )}
                 </div>
@@ -286,7 +284,7 @@ export function ArticleUnits({
       aria-describedby={errorId}
     >
       <legend>{L("Zusätzliche Mengeneinheiten", "Additional units")}</legend>
-      <p className="field-hint">
+      <FieldHint>
         {baseUnit
           ? L(
               `Basiseinheit: ${unitLabel(baseUnit, locale)}`,
@@ -296,7 +294,7 @@ export function ArticleUnits({
               `Bestehende Einheit: ${legacyUnit}`,
               `Existing unit: ${legacyUnit}`,
             )}
-      </p>
+      </FieldHint>
       {!baseUnitCode && (
         <p>
           {L(
@@ -328,9 +326,8 @@ export function ArticleUnits({
                   <FieldLabel htmlFor={`${rowId}-unit`}>
                     {L("Einheit", "Unit")}
                   </FieldLabel>
-                  <select
+                  <Select
                     id={`${rowId}-unit`}
-                    className="input"
                     value={row.unitCode}
                     disabled={saving || row.clientKey === row.unitCode}
                     onChange={(event) =>
@@ -353,7 +350,7 @@ export function ArticleUnits({
                         {unitLabel(unit, locale)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
                 <fieldset className={styles.unitRoles}>
                   <legend className="field-label">
@@ -361,8 +358,7 @@ export function ArticleUnits({
                   </legend>
                   {articleUnitRoles.map((role) => (
                     <label className={styles.categoryChoice} key={role}>
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={row.roles.includes(role)}
                         disabled={saving}
                         onChange={(event) =>
@@ -416,14 +412,14 @@ export function ArticleUnits({
                   </div>
                 ) : (
                   chosen && (
-                    <p className="field-hint">
+                    <FieldHint>
                       {row.numerator && row.denominator
                         ? `1 ${row.unitCode} = ${row.numerator}/${row.denominator} ${baseUnitCode}`
                         : L(
                             "Der Faktor ergibt sich aus dem Einheitenstamm.",
                             "The ratio is derived from the unit catalog.",
                           )}
-                    </p>
+                    </FieldHint>
                   )
                 )}
                 <div className={styles.actions}>

@@ -110,6 +110,88 @@ test("ERP category dialog exposes its form, validation and closing behavior", as
   await expectCategoryDialogFocusReturn(trigger, info, browserName);
 });
 
+test("category actions restore the menu trigger after dismissal and editing", async ({
+  page,
+  orbit,
+}) => {
+  await openOrbit(page, orbit.articles);
+  const tree = await revealCategoryNavigation(page);
+  const trigger = tree.getByRole("button", {
+    name: `Actions for ${orbit.category.name}`,
+    exact: true,
+  });
+  const menu = tree.getByRole("menu");
+  const edit = menu.getByRole("menuitem", {
+    name: "Edit category",
+    exact: true,
+  });
+  await trigger.focus();
+  await trigger.press("ArrowDown");
+  await expectVisibleFocus(edit);
+  await edit.press("End");
+  await expect(
+    menu.getByRole("menuitem", { name: "Deactivate category" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expectVisibleFocus(trigger);
+  await trigger.press("Enter");
+  await edit.press("Enter");
+  const dialog = page.getByRole("dialog", {
+    name: "Edit category",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expectVisibleFocus(trigger);
+});
+
+test.describe("touch Inventory", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test(
+    "opens and dismisses category actions using touch",
+    { tag: "@quick" },
+    async ({ page, orbit }) => {
+      await openOrbit(page, orbit.articles);
+      const categories = page.getByRole("region", {
+        name: "Categories",
+        exact: true,
+      });
+      if (!(await categories.isVisible())) {
+        await page
+          .getByRole("button", { name: "Workspace context", exact: true })
+          .tap();
+      }
+      await categories
+        .getByRole("combobox", { name: "Choose category", exact: true })
+        .selectOption(orbit.category.id);
+      const trigger = categories.getByRole("button", {
+        name: `Actions for ${orbit.category.name}`,
+        exact: true,
+      });
+      await expectMobileTarget(trigger, 44);
+      await trigger.tap();
+      await categories
+        .getByRole("menuitem", { name: "Edit category", exact: true })
+        .tap();
+      const dialog = page.getByRole("dialog", {
+        name: "Edit category",
+        exact: true,
+      });
+      const close = dialog.getByRole("button", {
+        name: "Close dialog",
+        exact: true,
+      });
+      await expectMobileTarget(close, 44);
+      await close.tap();
+      await expect(dialog).toBeHidden();
+      await expectNoPageOverflow(page);
+    },
+  );
+});
+
 test("quick article tabs keep the active panel reachable by keyboard", async ({
   page,
   orbit,
@@ -150,6 +232,142 @@ test("quick article tabs keep the active panel reachable by keyboard", async ({
     page,
     info,
     "inventory-studio-quick",
+    browserName,
+    "main",
+  );
+});
+
+test("article actions have readable text over actual button and table surfaces", async ({
+  page,
+  orbit,
+}, info) => {
+  const cases = [
+    { appearance: "light", colorScheme: "light" },
+    { appearance: "dark", colorScheme: "dark" },
+    { appearance: "system", colorScheme: "light" },
+    { appearance: "system", colorScheme: "dark" },
+  ] as const;
+  const samples = [];
+  for (const { appearance, colorScheme } of cases) {
+    await openOrbit(page, orbit.articles, { appearance, colorScheme });
+    await openQuickEdit(page, orbit);
+    const sort = page
+      .getByRole("table", { name: "Articles", exact: true })
+      .getByRole("button", { name: "SKU", exact: true });
+    const sortContrast = await renderedTextContrast(
+      sort.getByText("SKU", { exact: true }),
+    );
+    expect(
+      sortContrast.ratio,
+      `sort · ${appearance}/${colorScheme}`,
+    ).toBeGreaterThanOrEqual(4.5);
+    samples.push({ appearance, colorScheme, control: "sort", ...sortContrast });
+
+    const pane = page.getByRole("region", { name: "Article quick details" });
+    const field = pane.getByRole("textbox", { name: "Name", exact: true });
+    await field.fill(orbit.article.name + " contrast");
+    const save = pane.getByRole("button", {
+      name: "Save changes",
+      exact: true,
+    });
+    const label = save.getByText("Save changes", { exact: true });
+    await expect(save).toBeEnabled();
+    await expect(label).toHaveJSProperty("tagName", "SPAN");
+    async function revealSave() {
+      await save.evaluate((element) =>
+        element.scrollIntoView({ block: "center", inline: "nearest" }),
+      );
+      await settle(page);
+      await expect
+        .poll(() =>
+          label.evaluate((element) => {
+            const { left, right, top, bottom } =
+              element.getBoundingClientRect();
+            return [
+              [left + 1, top + 1],
+              [right - 1, bottom - 1],
+            ].every(([x, y]) => document.elementFromPoint(x!, y!) === element);
+          }),
+        )
+        .toBe(true);
+    }
+    await page.mouse.move(0, 0);
+    await revealSave();
+    async function sample(state: string) {
+      const contrast = await renderedTextContrast(label);
+      expect(
+        contrast.ratio,
+        `save · ${appearance}/${colorScheme} · ${state}`,
+      ).toBeGreaterThanOrEqual(4.5);
+      samples.push({
+        appearance,
+        colorScheme,
+        control: "save",
+        state,
+        ...contrast,
+      });
+    }
+    await sample("default");
+    await save.hover();
+    await expect
+      .poll(() => save.evaluate((element) => element.matches(":hover")))
+      .toBe(true);
+    await sample("hover");
+    await page.mouse.down();
+    try {
+      await expect
+        .poll(() => save.evaluate((element) => element.matches(":active")))
+        .toBe(true);
+      await sample("active");
+    } finally {
+      // Move outside the control before releasing so the fixture is never saved.
+      await page.mouse.move(0, 0);
+      await page.mouse.up();
+    }
+    await field.focus();
+    await page.keyboard.press("Tab");
+    await save.focus();
+    await revealSave();
+    await expectVisibleFocus(save);
+    await sample("focus");
+    const focus = await renderedFocusContrast(save);
+    expect(focus.ratio).toBeGreaterThanOrEqual(focus.threshold);
+    samples.push({
+      appearance,
+      colorScheme,
+      control: "save focus ring",
+      ...focus,
+    });
+    await field.fill(orbit.article.name);
+  }
+  await attachAccessibilityEvidence(info, "inventory-action-contrast", samples);
+});
+
+test("article full detail reflows and preserves the visible section controls", async ({
+  page,
+  orbit,
+  browserName,
+}, info) => {
+  const full = orbit.home + "/inventory/articles/" + orbit.article.id;
+  await openOrbit(page, full, {
+    appearance: "system",
+    colorScheme: "dark",
+    locale: "de",
+  });
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: orbit.article.name, level: 1 }),
+  ).toBeVisible();
+  for (const width of [
+    320, 390, 760, 761, 820, 900, 901, 1020, 1021, 1440, 2560,
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoPageOverflow(page);
+  }
+  await expectAccessibility(
+    page,
+    info,
+    "inventory-full-studio",
     browserName,
     "main",
   );

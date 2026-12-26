@@ -1,18 +1,26 @@
-import { useId, useMemo, useState, type DragEvent } from "react";
+import { useId, useMemo, useState, type CSSProperties, type DragEvent } from "react";
 import {
   ChevronRight,
   Copy,
-  Ellipsis,
   FolderInput,
   FolderPlus,
   Pencil,
   Power,
   SlidersHorizontal,
 } from "lucide-react";
-import { Button, Input } from "@/components/ui/primitives";
+import {
+  Button,
+  Checkbox,
+  DropdownMenu,
+  Field,
+  FieldLabel,
+  IconButton,
+  Input,
+  Select,
+} from "@/components/ui/primitives";
+import { Panel, Toolbar } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleCategory, ArticleList } from "./api";
-import categoryStyles from "./category-management.module.css";
 import styles from "./inventory.module.css";
 
 type CategoryNode = ArticleCategory & { children: CategoryNode[] };
@@ -154,45 +162,17 @@ function CategoryActionMenu({
     `Actions for ${category.name}`,
   );
   return (
-    <details
-      data-disclosure-style="custom"
-      className={categoryStyles.actions}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !event.currentTarget.open) return;
-        event.preventDefault();
-        event.currentTarget.open = false;
-        event.currentTarget.querySelector("summary")?.focus();
-      }}
-    >
-      <summary
-        className={categoryStyles.actionToggle}
-        aria-label={label}
-        title={label}
-      >
-        <Ellipsis aria-hidden="true" size={16} />
-      </summary>
-      <div className={categoryStyles.actionItems}>
-        {actions.map(({ action, label: actionLabel, Icon }) => (
-          <Button
-            key={action}
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={(event) => {
-              const disclosure = event.currentTarget.closest("details");
-              if (disclosure) {
-                disclosure.open = false;
-                disclosure.querySelector("summary")?.focus();
-              }
-              onAction(action, category);
-            }}
-          >
-            <Icon aria-hidden="true" size={15} />
-            {actionLabel}
-          </Button>
-        ))}
-      </div>
-    </details>
+    <DropdownMenu
+      label={label}
+      iconOnly
+      items={actions.map(({ action, label: actionLabel, Icon }) => ({
+        id: action,
+        label: actionLabel,
+        icon: <Icon aria-hidden="true" />,
+        destructive: action === "deactivate",
+        onSelect: () => onAction(action, category),
+      }))}
+    />
   );
 }
 
@@ -242,6 +222,8 @@ export function CategoryNavigation({
   const heading = useId();
   const searchId = useId();
   const pickerId = useId();
+  const descendantsId = useId();
+  const inactiveId = useId();
   const tree = useMemo(
     () => categoryTree(categories, locale),
     [categories, locale],
@@ -319,8 +301,10 @@ export function CategoryNavigation({
         : L("Inaktiv", "Inactive")
       : null;
     return (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         className={styles.categorySelect}
         aria-current={selected === id ? "true" : undefined}
         aria-label={`${name} ${countText(count)}${info ? `, ${info}` : ""}`}
@@ -329,7 +313,7 @@ export function CategoryNavigation({
       >
         <span>{name}</span>
         {!category && <span className={styles.count}>{countText(count)}</span>}
-      </button>
+      </Button>
     );
   }
 
@@ -350,8 +334,8 @@ export function CategoryNavigation({
     return (
       <li key={node.id}>
         <div
-          className={`${styles.categoryRow} ${actions ? categoryStyles.withActions : ""}`}
-          style={{ paddingInlineStart: Math.min(depth, 7) * 9 }}
+          className={styles.categoryRow}
+          style={{ "--category-depth": Math.min(depth, 7) } as CSSProperties}
           data-category-drop-target={node.id}
           data-drop-active={dropTarget === node.id || undefined}
           onDragOver={(event) => {
@@ -376,9 +360,7 @@ export function CategoryNavigation({
           }}
         >
           {node.children.length ? (
-            <Button
-              type="button"
-              size="icon"
+            <IconButton
               variant="ghost"
               className={styles.categoryToggle}
               aria-label={
@@ -397,10 +379,8 @@ export function CategoryNavigation({
                 className={open ? styles.expanded : undefined}
                 aria-hidden="true"
               />
-            </Button>
-          ) : (
-            <span aria-hidden="true" className={styles.toggleSpacer} />
-          )}
+            </IconButton>
+          ) : null}
           {selectButton(node.id, node.name, node.count, node)}
           {actions && (
             <CategoryActionMenu category={node} L={L} onAction={actions} />
@@ -417,22 +397,26 @@ export function CategoryNavigation({
   }
 
   return (
-    <section className={`panel ${styles.categories}`} aria-labelledby={heading}>
-      <div className={styles.categoryHeader}>
-        <h2 id={heading}>{L("Kategorien", "Categories")}</h2>
-        <label className="field-label" htmlFor={searchId}>
+    <Panel
+      title={L("Kategorien", "Categories")}
+      headingId={heading}
+      className={styles.categories}
+      bodyClassName={styles.categoryBody}
+    >
+      <Field>
+        <FieldLabel htmlFor={searchId}>
           {L("Kategoriesuche", "Search categories")}
-        </label>
+        </FieldLabel>
         <Input
           id={searchId}
           type="search"
           value={search}
           onChange={(event) => {
-            setSearch(event.target.value);
+            setSearch(event.currentTarget.value);
             setSearchExpansion({});
           }}
         />
-      </div>
+      </Field>
       <nav
         className={styles.categoryTree}
         aria-label={L("Kategoriebaum", "Category tree")}
@@ -447,26 +431,27 @@ export function CategoryNavigation({
         </ul>
       </nav>
       <div className={styles.categoryPicker}>
-        <label className="field-label" htmlFor={pickerId}>
-          {L("Kategorie auswählen", "Choose category")}
-        </label>
-        <select
-          id={pickerId}
-          className="input"
-          value={selected}
-          onChange={(event) => onSelect(event.target.value)}
-        >
-          {fixed.map(({ id, name, count }) => (
-            <option key={id} value={id}>
-              {name} ({countText(count)})
-            </option>
-          ))}
-          {mobileOptions.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Field>
+          <FieldLabel htmlFor={pickerId}>
+            {L("Kategorie auswählen", "Choose category")}
+          </FieldLabel>
+          <Select
+            id={pickerId}
+            value={selected}
+            onChange={(event) => onSelect(event.currentTarget.value)}
+          >
+            {fixed.map(({ id, name, count }) => (
+              <option key={id} value={id}>
+                {name} ({countText(count)})
+              </option>
+            ))}
+            {mobileOptions.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         {selectedCategory && write && onCategoryAction && (
           <CategoryActionMenu
             category={selectedCategory}
@@ -480,41 +465,50 @@ export function CategoryNavigation({
           {L("Keine passende Kategorie.", "No matching category.")}
         </p>
       )}
-      <label className={styles.check}>
-        <input
-          type="checkbox"
+      <Field className="field-check">
+        <FieldLabel htmlFor={descendantsId}>
+          {L("Unterkategorien einbeziehen", "Include subcategories")}
+        </FieldLabel>
+        <Checkbox
+          id={descendantsId}
           checked={descendants}
-          onChange={(event) => onDescendants(event.target.checked)}
+          onChange={(event) => onDescendants(event.currentTarget.checked)}
         />
-        {L("Unterkategorien einbeziehen", "Include subcategories")}
-      </label>
-      <label className={styles.check}>
-        <input
-          type="checkbox"
+      </Field>
+      <Field className="field-check">
+        <FieldLabel htmlFor={inactiveId}>
+          {L("Inaktive Kategorien anzeigen", "Show inactive categories")}
+        </FieldLabel>
+        <Checkbox
+          id={inactiveId}
           checked={showInactive}
-          onChange={(event) => setShowInactive(event.target.checked)}
+          onChange={(event) => setShowInactive(event.currentTarget.checked)}
         />
-        {L("Inaktive Kategorien anzeigen", "Show inactive categories")}
-      </label>
+      </Field>
       {write && (
-        <div className={styles.categoryActions}>
-          <Button type="button" variant="outline" size="sm" onClick={onCreate}>
-            <FolderPlus aria-hidden="true" />
-            {L("Kategorie anlegen", "Create category")}
-          </Button>
-          {selectedCategory && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onEdit(selectedCategory)}
-            >
-              <Pencil aria-hidden="true" />
-              {L("Kategorie bearbeiten", "Edit category")}
-            </Button>
-          )}
-        </div>
+        <Toolbar
+          className={styles.categoryActions}
+          actions={
+            <>
+              {selectedCategory && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onEdit(selectedCategory)}
+                >
+                  <Pencil aria-hidden="true" />
+                  {L("Kategorie bearbeiten", "Edit category")}
+                </Button>
+              )}
+              <Button type="button" variant="secondary" size="sm" onClick={onCreate}>
+                <FolderPlus aria-hidden="true" />
+                {L("Kategorie anlegen", "Create category")}
+              </Button>
+            </>
+          }
+        />
       )}
-    </section>
+    </Panel>
   );
 }

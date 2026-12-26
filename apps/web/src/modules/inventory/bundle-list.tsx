@@ -2,7 +2,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, type FormEvent } from "react";
-import { Button, Field, FieldLabel } from "@/components/ui/primitives";
+import { Button, Field, FieldHint, FieldLabel, Select, Status } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { TableColumn } from "@/platform/ui/record-workspace";
 import type { ArticleColumn, ArticleRow } from "./api";
@@ -28,7 +28,7 @@ export function bundleListColumns(
       label: L("Stücklistenstatus", "Bill of materials status"),
       render: (row) =>
         row.bundleSummary
-          ? bundleStatusLabel(row.bundleSummary.status, locale)
+          ? <Status value={row.bundleSummary.status} label={bundleStatusLabel(row.bundleSummary.status, locale)} />
           : "—",
     },
     {
@@ -105,8 +105,7 @@ export function BundleListFilters({
           <FieldLabel htmlFor={id + "-status"}>
             {L("Stücklistenstatus", "Bill of materials status")}
           </FieldLabel>
-          <select
-            className="input"
+          <Select
             id={id + "-status"}
             name="status"
             defaultValue={value.bundleStatus ?? ""}
@@ -117,14 +116,13 @@ export function BundleListFilters({
                 {bundleStatusLabel(status, locale)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field key="bundleMissingComponents">
           <FieldLabel htmlFor={id + "-missing"}>
             {L("Fehlende Komponenten", "Missing components")}
           </FieldLabel>
-          <select
-            className="input"
+          <Select
             id={id + "-missing"}
             name="missing"
             defaultValue={
@@ -138,18 +136,18 @@ export function BundleListFilters({
             <option value="">{L("Alle", "All")}</option>
             <option value="true">{L("Ja", "Yes")}</option>
             <option value="false">{L("Nein", "No")}</option>
-          </select>
+          </Select>
           {!location && (
-            <p className="field-hint" id={id + "-hint"}>
+            <FieldHint id={id + "-hint"}>
               {L(
                 "Wähle für den Bestandsfilter einen Lagerort.",
                 "Select a stock location to filter by stock.",
               )}
-            </p>
+            </FieldHint>
           )}
         </Field>
         </ArticleGroupFilters>
-        <Button type="submit" variant="outline" size="sm">
+        <Button type="submit" variant="secondary" size="sm">
           {L("Filter anwenden", "Apply filters")}
         </Button>
       </form>

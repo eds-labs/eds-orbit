@@ -242,6 +242,33 @@ test("menu, tooltip, tabs and dialog use their keyboard interaction", async ({
   await expect(dialogTrigger).toBeFocused();
 });
 
+test("disabled link actions stay named and skip keyboard and pointer activation", async ({
+  page,
+}) => {
+  await openOrbit(page, path);
+  const enabled = page.getByRole("link", {
+    name: "View patterns",
+    exact: true,
+  });
+  const disabled = page.getByRole("link", { name: "Patterns unavailable" });
+  await expect(disabled).toHaveAttribute("aria-disabled", "true");
+  await expect(disabled).not.toHaveAttribute("href");
+  await enabled.focus();
+  await page.keyboard.press("Tab");
+  await expect(disabled).not.toBeFocused();
+  await disabled.scrollIntoViewIfNeeded();
+  const bounds = await disabled.boundingBox();
+  expect(bounds).not.toBeNull();
+  const { x, y, width, height } = bounds!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await page.mouse.click(x + width / 2, y + height / 2, { button: "middle" });
+  await expect(page).toHaveURL(/\/design-system$/);
+  expect(page.context().pages()).toHaveLength(1);
+  await enabled.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#patterns$/);
+});
+
 test("validation and quick–full editing preserve keyboard access and draft", async ({
   page,
 }) => {

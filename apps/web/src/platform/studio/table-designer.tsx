@@ -16,6 +16,7 @@ import {
 import { ApiError, api, post, put } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import { PageHead } from "@/platform/ui/collection";
+import { ConfigurableTable, type TableView } from "@/platform/ui/record-workspace";
 import type {
   StudioTableDefinition,
   StudioTableLayout,
@@ -120,127 +121,113 @@ function TablePreview({
   const previewLayout = dimension
     ? updateStudioColumn(layout, dimension.id, { width: dimension.width })
     : layout;
-  const columns = studioVisibleColumns(previewLayout);
-  const registered = useMemo(
-    () => new Map(definition.columns.map((column) => [column.id, column])),
-    [definition.columns],
-  );
+  const visible = studioVisibleColumns(previewLayout);
+  const previewColumns = new Map(visible.map((column) => [column.id, column]));
+  const columns = definition.columns.flatMap((field) => {
+    const config = previewColumns.get(field.id);
+    if (!config) return [];
+    return [{
+      id: field.id,
+      label: config.label || field.label[locale],
+      render: (row: number) => (
+        <StudioTableCell
+          column={field}
+          config={config}
+          locale={locale}
+          value={previewValue(definition, field, row, locale)}
+        />
+      ),
+    }];
+  });
+  const registered = new Map(definition.columns.map((field) => [field.id, field]));
+  const widths = new Map(layout.columns.map((column) => [column.id, column.width]));
+  const view: TableView<string> = {
+    columns: visible,
+    sort: { id: "", direction: "asc" },
+  };
   return (
     <div
-      className={styles.scroll}
       data-preview-size={width}
-      role="region"
-      tabIndex={0}
-      aria-label={de ? "Tabellenvorschau" : "Table preview"}
+      className={styles.preview}
       style={{ maxWidth: previewWidths[width] }}
     >
-      <table
-        className={`${styles.preview} ${studioTableClassName(previewLayout)}`}
-        style={{
-          width: columns.reduce((total, column) => total + column.width, 0),
-        }}
-      >
-        <colgroup>
-          {columns.map(({ id, width }) => (
-            <col key={id} style={{ width }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            {columns.map((column) => {
-              const field = registered.get(column.id);
-              if (!field) return null;
-              const label = column.label || field.label[locale];
-              return (
-                <th
-                  scope="col"
-                  key={column.id}
-                  data-studio-pin={column.pin}
-                  style={studioColumnStyle(columns, column.id)}
-                  data-selected={selectedId === column.id ? "true" : undefined}
-                  onDragOver={(event) => {
-                    if (dragging.current) event.preventDefault();
-                  }}
-                  onDrop={(event) => {
-                    if (!dragging.current) return;
-                    event.preventDefault();
-                    onChange(
-                      moveStudioColumn(layout, dragging.current, column.id),
-                    );
-                    dragging.current = null;
-                  }}
-                >
-                  <button
+      <ConfigurableTable
+        label={de ? "Tabellenvorschau" : "Table preview"}
+        rows={[0, 1, 2, 3, 4]}
+        columns={columns}
+        view={view}
+        defaults={view}
+        locale={locale}
+        rowId={String}
+        selectedId={null}
+        presentation={{
+          className: studioTableClassName(previewLayout),
+          sortColumns: [],
+          columnStyle: (id) => studioColumnStyle(visible, id),
+          pin: (id) => previewColumns.get(id)?.pin,
+          format: (id) => previewColumns.get(id)?.format,
+          align: (id) => {
+            const align = previewColumns.get(id)?.align;
+            return align === "left" ? "start" : align === "right" ? "end" : align;
+          },
+          columnHeader: (id) => {
+            const field = registered.get(id);
+            const width = widths.get(id);
+            if (!field || width === undefined) return undefined;
+            const label = previewColumns.get(id)?.label || field.label[locale];
+            return {
+              props: {
+                onDragOver: (event) => {
+                  if (dragging.current) event.preventDefault();
+                },
+                onDrop: (event) => {
+                  if (!dragging.current) return;
+                  event.preventDefault();
+                  onChange(moveStudioColumn(layout, dragging.current, id));
+                  dragging.current = null;
+                },
+              },
+              content: (
+                <div className={styles.previewHeader}>
+                  <Button
                     type="button"
-                    aria-pressed={selectedId === column.id}
+                    variant="ghost"
+                    size="sm"
+                    className={styles.previewColumnButton}
+                    aria-pressed={selectedId === id}
                     draggable={editable}
-                    onClick={() => onSelect(column.id)}
+                    onClick={() => onSelect(id)}
                     onDragStart={(event) => {
-                      dragging.current = column.id;
+                      dragging.current = id;
                       event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", column.id);
+                      event.dataTransfer.setData("text/plain", id);
                     }}
                     onDragEnd={() => {
                       dragging.current = null;
                     }}
                   >
                     {label}
-                  </button>
+                  </Button>
                   {editable && (
                     <StudioColumnResize
-                      width={
-                        layout.columns.find(({ id }) => id === column.id)!.width
-                      }
+                      width={width}
                       min={field.minWidth}
                       max={field.maxWidth}
                       label={`${label} · ${de ? "Breite ändern" : "Resize"}`}
                       onPreview={(value) =>
-                        setDimension(
-                          value === undefined
-                            ? undefined
-                            : { id: column.id, width: value },
-                        )
+                        setDimension(value === undefined ? undefined : { id, width: value })
                       }
                       onCommit={(value) =>
-                        onChange(
-                          updateStudioColumn(layout, column.id, {
-                            width: value,
-                          }),
-                        )
+                        onChange(updateStudioColumn(layout, id, { width: value }))
                       }
                     />
                   )}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {[0, 1, 2, 3, 4].map((row, index) => (
-            <tr key={row}>
-              {columns.map((column) => {
-                const field = registered.get(column.id);
-                if (!field) return null;
-                const value = previewValue(definition, field, index, locale);
-                return (
-                  <td
-                    key={column.id}
-                    data-studio-pin={column.pin}
-                    style={studioColumnStyle(columns, column.id)}
-                  >
-                    <StudioTableCell
-                      column={field}
-                      config={column}
-                      locale={locale}
-                      value={value}
-                    />
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                </div>
+              ),
+            };
+          },
+        }}
+      />
     </div>
   );
 }

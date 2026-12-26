@@ -125,19 +125,16 @@ test("edits persisted articles, preserves drafts on failure and resolves concurr
   ).toHaveValue("0123456789012");
   await expect(name).toHaveValue("Retained synthetic edit");
   await name.fill("Local navigation draft");
-  await page
-    .getByRole("link", { name: "Overview", exact: true })
-    .first()
-    .click();
+  const dashboard = page
+    .getByRole("navigation", { name: "ERP navigation" })
+    .getByRole("link", { name: "Dashboard", exact: true });
+  await dashboard.click();
   await expect(
     page.getByRole("dialog", { name: "Unsaved changes" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(name).toHaveValue("Local navigation draft");
-  await page
-    .getByRole("link", { name: "Overview", exact: true })
-    .first()
-    .click();
+  await dashboard.click();
   await page
     .getByRole("button", { name: "Save and continue", exact: true })
     .click();

@@ -253,10 +253,10 @@ test("edits category translations and keeps duplicated slugs available to the or
   const search = page.getByLabel("Search categories", { exact: true });
   await search.fill(category.name);
   await page
-    .getByLabel("Actions for " + category.name, { exact: true })
+    .getByRole("button", { name: "Actions for " + category.name, exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Edit category", exact: true })
+    .getByRole("menuitem", { name: "Edit category", exact: true })
     .click();
   const dialog = page.getByRole("dialog", {
     name: "Edit category",
@@ -296,10 +296,10 @@ test("edits category translations and keeps duplicated slugs available to the or
     slug: "raccords-" + key,
   });
   await page
-    .getByLabel("Actions for " + category.name, { exact: true })
+    .getByRole("button", { name: "Actions for " + category.name, exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Duplicate category", exact: true })
+    .getByRole("menuitem", { name: "Duplicate category", exact: true })
     .click();
   const duplicate = page.getByRole("dialog", {
     name: "Duplicate category",

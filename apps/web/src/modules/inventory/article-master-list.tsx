@@ -5,7 +5,7 @@ import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 
 import { useId, useState, type FormEvent } from "react";
-import { Button, Input } from "@/components/ui/primitives";
+import { Button, Field, FieldLabel, Input, Select, Status } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { TableColumn } from "@/platform/ui/record-workspace";
 import type { ArticleColumn, ArticleRow } from "./api";
@@ -34,12 +34,24 @@ export function articleMasterListColumns(
     id: column,
     label: masterFieldLabel(column, locale),
     render: (row) => {
-      if (column === "attributeQuality")
-        return row.attributeQuality
-          ? masterValueLabel(row.attributeQuality, locale)
-          : "—";
-      if (column === "lifecycle")
-        return masterValueLabel(row.master.lifecycle, locale);
+      if (column === "attributeQuality") {
+        const quality = row.attributeQuality;
+        return quality ? (
+          <Status
+            value={quality === "incomplete" ? "review" : quality}
+            label={masterValueLabel(quality, locale)}
+          />
+        ) : "—";
+      }
+      if (column === "lifecycle") {
+        const lifecycle = row.master.lifecycle;
+        return (
+          <Status
+            value={lifecycle === "inactive" ? "unknown" : lifecycle}
+            label={masterValueLabel(lifecycle, locale)}
+          />
+        );
+      }
       return masterStoredValueLabel(
         { ...row.master, internalNote: null },
         column,
@@ -164,12 +176,11 @@ function MasterFiltersForm({
       <ArticleGroupFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
       {(Object.keys(enumControls) as (keyof typeof enumControls)[]).map(
         (field) => (
-          <div className={styles.searchField} key={field}>
-            <label className="field-label" htmlFor={id + "-" + field}>
+          <Field className={styles.searchField} key={field}>
+            <FieldLabel htmlFor={id + "-" + field}>
               {fieldLabel(field)}
-            </label>
-            <select
-              className="input"
+            </FieldLabel>
+            <Select
               id={id + "-" + field}
               name={field}
               defaultValue={value[field] ?? ""}
@@ -180,17 +191,16 @@ function MasterFiltersForm({
                   {masterValueLabel(choice, locale)}
                 </option>
               ))}
-            </select>
-          </div>
+            </Select>
+          </Field>
         ),
       )}
       {(["salesEnabled", "purchasingEnabled"] as const).map((field) => (
-        <div className={styles.searchField} key={field}>
-          <label className="field-label" htmlFor={id + "-" + field}>
+        <Field className={styles.searchField} key={field}>
+          <FieldLabel htmlFor={id + "-" + field}>
             {fieldLabel(field)}
-          </label>
-          <select
-            className="input"
+          </FieldLabel>
+          <Select
             id={id + "-" + field}
             name={field}
             defaultValue={
@@ -200,15 +210,14 @@ function MasterFiltersForm({
             <option value="">{any}</option>
             <option value="true">{L("Ja", "Yes")}</option>
             <option value="false">{L("Nein", "No")}</option>
-          </select>
-        </div>
+          </Select>
+        </Field>
       ))}
-      <div key="taxClassId" className={styles.searchField}>
-        <label className="field-label" htmlFor={id + "-taxClassId"}>
+      <Field key="taxClassId" className={styles.searchField}>
+        <FieldLabel htmlFor={id + "-taxClassId"}>
           {fieldLabel("taxClassId")}
-        </label>
-        <select
-          className="input"
+        </FieldLabel>
+        <Select
           id={id + "-taxClassId"}
           name="taxClassId"
           defaultValue={value.taxClassId ?? ""}
@@ -226,8 +235,8 @@ function MasterFiltersForm({
             includeInactive
             locale={locale}
           />
-        </select>
-      </div>
+        </Select>
+      </Field>
       {catalog.error && (
         <InventoryRequestError
           error={catalog.error}
@@ -235,24 +244,23 @@ function MasterFiltersForm({
           retry={catalog.refresh}
         />
       )}
-      <div key="originCountry" className={styles.searchField}>
-        <label className="field-label" htmlFor={id + "-originCountry"}>
+      <Field key="originCountry" className={styles.searchField}>
+        <FieldLabel htmlFor={id + "-originCountry"}>
           {fieldLabel("originCountry")}
-        </label>
-        <select
-          className="input"
+        </FieldLabel>
+        <Select
           id={id + "-originCountry"}
           name="originCountry"
           defaultValue={value.originCountry ?? ""}
         >
           <option value="">{any}</option>
           <CountryOptions locale={locale} />
-        </select>
-      </div>
-      <div key="customsCode" className={styles.searchField}>
-        <label className="field-label" htmlFor={id + "-customsCode"}>
+        </Select>
+      </Field>
+      <Field key="customsCode" className={styles.searchField}>
+        <FieldLabel htmlFor={id + "-customsCode"}>
           {fieldLabel("customsCode")}
-        </label>
+        </FieldLabel>
         <Input
           id={id + "-customsCode"}
           name="customsCode"
@@ -261,30 +269,30 @@ function MasterFiltersForm({
           pattern="[A-Za-z0-9][A-Za-z0-9 .\\-]{0,39}"
           defaultValue={value.customsCode ?? ""}
         />
-      </div>
+      </Field>
       {(["releaseDate", "discontinueDate"] as const).map((field) => (
-        <div className={styles.searchField} key={field}>
-          <label className="field-label" htmlFor={id + "-" + field}>
+        <Field className={styles.searchField} key={field}>
+          <FieldLabel htmlFor={id + "-" + field}>
             {fieldLabel(field)}
-          </label>
+          </FieldLabel>
           <Input
             type="date"
             id={id + "-" + field}
             name={field}
             defaultValue={value[field] ?? ""}
           />
-        </div>
+        </Field>
       ))}
       </ArticleGroupFilters>
       <div className={styles.searchActions}>
-        <Button type="submit" variant="outline">
-          {L("Stammdatenfilter anwenden", "Apply master data filters")}
-        </Button>
         {active && (
           <Button type="button" variant="ghost" onClick={() => onChange({})}>
             {L("Stammdatenfilter zurücksetzen", "Reset master data filters")}
           </Button>
         )}
+        <Button type="submit" variant="secondary">
+          {L("Stammdatenfilter anwenden", "Apply master data filters")}
+        </Button>
       </div>
     </form>
   );

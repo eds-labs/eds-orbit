@@ -7,6 +7,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type DragEvent,
   type PointerEvent,
@@ -83,6 +84,11 @@ export type TablePresentation<Id extends string> = {
   className?: string;
   stackOnMobile?: boolean;
   sortColumns: readonly Id[];
+  /** Authoring surfaces can supply column controls without changing row behavior. */
+  columnHeader?: (id: Id) => {
+    props?: Pick<ComponentProps<"th">, "onDragOver" | "onDrop">;
+    content: ReactNode;
+  } | undefined;
   /** A local comparison can order the loaded page separately from the query. */
   pageSort?: TableView<Id>["sort"];
   columnStyle: (id: Id, header: boolean) => CSSProperties | undefined;
@@ -120,11 +126,11 @@ export function ConfigurableTable<Row, Id extends string>({
   columns: TableColumn<Row, Id>[];
   view: TableView<Id>;
   defaults: TableView<Id>;
-  onViewChange: (next: TableView<Id>) => void;
+  onViewChange?: (next: TableView<Id>) => void;
   rowId: (row: Row) => string;
   rowLabel?: (row: Row) => string;
   selectedId: string | null;
-  onSelect: (row: Row) => void;
+  onSelect?: (row: Row) => void;
   onOpenRow?: (row: Row, trigger: HTMLTableRowElement) => void;
   rowDrag?: {
     start: (row: Row, event: DragEvent<HTMLTableRowElement>) => void;
@@ -158,13 +164,15 @@ export function ConfigurableTable<Row, Id extends string>({
   const visible = configured.filter((column) => column.visible);
   const opener = visible.find(({ id }) => byId.get(id)?.primary) ?? visible[0];
   const columnWidth = visible.reduce((width, column) => width + column.width, 0);
-  const sortableColumns = presentation
-    ? columns.filter(({ id }) => presentation.sortColumns.includes(id))
-    : columns;
+  const sortableColumns = !onViewChange
+    ? []
+    : presentation
+      ? columns.filter(({ id }) => presentation.sortColumns.includes(id))
+      : columns;
   const stacked = !presentation || presentation.stackOnMobile;
 
   function sort(id: Id, direction: "asc" | "desc") {
-    onViewChange({ ...view, sort: { id, direction } });
+    onViewChange?.({ ...view, sort: { id, direction } });
   }
   function updateColumn(
     id: Id,
@@ -172,7 +180,7 @@ export function ConfigurableTable<Row, Id extends string>({
       Pick<TableView<Id>["columns"][number], "visible" | "width">
     >,
   ) {
-    onViewChange({
+    onViewChange?.({
       ...view,
       columns: configured.map((column) =>
         column.id === id ? { ...column, ...change } : column,
@@ -183,7 +191,7 @@ export function ConfigurableTable<Row, Id extends string>({
     const next = [...configured];
     const target = index + offset;
     [next[index], next[target]] = [next[target], next[index]];
-    onViewChange({ ...view, columns: next });
+    onViewChange?.({ ...view, columns: next });
   }
 
   const groups: { key: string; label?: string; rows: Row[] }[] = [];
@@ -198,7 +206,7 @@ export function ConfigurableTable<Row, Id extends string>({
 
   return (
     <div className={styles.tableSurface}>
-      {(!presentation || sortableColumns.length > 0) && (
+      {onViewChange && (!presentation || sortableColumns.length > 0) && (
       <details className={styles.columnSettings}>
         <summary>
           <SlidersHorizontal aria-hidden="true" size={16} />
@@ -339,6 +347,7 @@ export function ConfigurableTable<Row, Id extends string>({
           )}
           aria-label={label}
           data-studio-table={presentation?.id}
+          data-row-selectable={Boolean(onSelect || onOpenRow) || undefined}
           role="table"
           style={{
             minWidth: columnWidth,
@@ -361,8 +370,10 @@ export function ConfigurableTable<Row, Id extends string>({
                 const displayedSort = presentation?.pageSort;
                 const isSorted = displayedSort ? displayedSort.id === id : current && sortable;
                 const displayDescending = displayedSort ? displayedSort.direction === "desc" : descending;
+                const header = presentation?.columnHeader?.(id);
                 return (
                   <th
+                    {...header?.props}
                     key={id}
                     scope="col"
                     role="columnheader"
@@ -377,14 +388,14 @@ export function ConfigurableTable<Row, Id extends string>({
                         : undefined
                     }
                   >
-                    {sortable ? <button
+                    {header ? header.content : sortable ? <button
                       className={styles.sortButton}
                       type="button"
                       onClick={() =>
                         sort(id, current && !descending ? "desc" : "asc")
                       }
                     >
-                      {column.label}
+                      <span>{column.label}</span>
                       {current && <Direction size={14} aria-hidden="true" />}
                     </button> : column.label}
                     {stacked && <span className={styles.mobileHeader}>{column.label}</span>}
@@ -418,7 +429,7 @@ export function ConfigurableTable<Row, Id extends string>({
                       rowDrag && ((event) => rowDrag.start(row, event))
                     }
                     onDragEnd={rowDrag?.end}
-                    onClick={() => onSelect(row)}
+                    onClick={onSelect && (() => onSelect(row))}
                     onDoubleClick={onOpenRow && ((event) => {
                       if (
                         event.target instanceof Element &&
@@ -435,7 +446,7 @@ export function ConfigurableTable<Row, Id extends string>({
                       const visibleValue = format === "truncate" && typeof value === "string"
                         ? <span className={styles.truncatedValue} title={value}>{value}</span>
                         : value;
-                      const select = primary ? (
+                      const select = primary && onSelect ? (
                         <button
                           type="button"
                           className="row-button"
@@ -471,7 +482,7 @@ export function ConfigurableTable<Row, Id extends string>({
                               {column.label}
                             </span>
                           )}
-                          {primary
+                          {select
                             ? column.renderPrimary?.(row, visibleValue, select) ?? select
                             : visibleValue}
                         </td>

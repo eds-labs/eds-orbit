@@ -1,11 +1,13 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type RefObject } from "react";
 import {
   Alert,
   Button,
   Field,
   FieldLabel,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleCategory, ArticleDetail } from "./api";
 
@@ -17,6 +19,7 @@ export function CategoryAssignmentDialog({
   error,
   onClose,
   onAssign,
+  returnFocus,
 }: {
   locale: Locale;
   article: ArticleDetail;
@@ -25,6 +28,7 @@ export function CategoryAssignmentDialog({
   error: string | null;
   onClose: () => void;
   onAssign: (categoryId: string) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const inputId = useId();
@@ -42,15 +46,15 @@ export function CategoryAssignmentDialog({
       title={L("Kategorie zuordnen", "Assign to category")}
       description={`${article.sku} · ${article.name}`}
       onClose={onClose}
+      returnFocus={returnFocus}
     >
       <form className="settings-section" onSubmit={submit}>
         <Field>
           <FieldLabel htmlFor={inputId}>
             {L("Zielkategorie", "Target category")}
           </FieldLabel>
-          <select
+          <Select
             id={inputId}
-            className="input"
             required
             disabled={pending}
             value={selectable ? selected : ""}
@@ -64,15 +68,10 @@ export function CategoryAssignmentDialog({
                 {categoryNumber} · {name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="settings-actions">
-          <Button type="submit" disabled={!selectable || pending}>
-            {pending
-              ? L("Zuordnung läuft …", "Assigning…")
-              : L("Zuordnung hinzufügen", "Add assignment")}
-          </Button>
+        <FormActions>
           <Button
             type="button"
             variant="outline"
@@ -81,7 +80,12 @@ export function CategoryAssignmentDialog({
           >
             {L("Abbrechen", "Cancel")}
           </Button>
-        </div>
+          <Button type="submit" disabled={!selectable} loading={pending}>
+            {pending
+              ? L("Zuordnung läuft …", "Assigning…")
+              : L("Zuordnung hinzufügen", "Add assignment")}
+          </Button>
+        </FormActions>
       </form>
     </Modal>
   );
