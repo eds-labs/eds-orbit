@@ -25,6 +25,7 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
+import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
 import {
   studioLayoutBounds,
   studioLayoutTypes,
@@ -1191,7 +1192,9 @@ export function StudioPuckOutline({
     const { getSelectorForId, dispatch } = getPuck();
     const selector = getSelectorForId(componentId);
     if (!selector) return;
-    const desktop = window.matchMedia("(min-width: 638px)").matches;
+    const desktop = window.matchMedia(
+      mediaQueries["orbit-studio-puck-desktop"],
+    ).matches;
     dispatch({
       type: "setUi",
       ui: {

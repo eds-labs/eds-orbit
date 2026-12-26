@@ -85,7 +85,7 @@
   max-block-size: min(80dvh, 960px);
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .workspace[data-mode="split"] {
     gap: var(--space-3, 12px);
   }

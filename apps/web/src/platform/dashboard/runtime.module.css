@@ -69,7 +69,7 @@
   min-height: 17rem;
 }
 
-@container (max-width: 50rem) {
+@container (--orbit-studio-dashboard-medium) {
   .grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -81,7 +81,7 @@
   }
 }
 
-@container (max-width: 34rem) {
+@container (--orbit-studio-dashboard-compact) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

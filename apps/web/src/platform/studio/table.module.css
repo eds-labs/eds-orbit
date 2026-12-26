@@ -311,7 +311,7 @@
   padding-block: 0.4rem;
 }
 
-@media (max-width: 1180px) {
+@media (--orbit-studio-table-compact) {
   .workbench {
     grid-template-columns: minmax(12rem, 0.65fr) minmax(0, 2fr);
   }
@@ -319,7 +319,7 @@
     grid-column: 1 / -1;
   }
 }
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .workbench {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -362,7 +362,7 @@
   position: sticky !important;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .table [data-studio-pin] {
     position: static !important;
     inset-inline: auto !important;

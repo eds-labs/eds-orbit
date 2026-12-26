@@ -227,7 +227,7 @@
   padding: 16px;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

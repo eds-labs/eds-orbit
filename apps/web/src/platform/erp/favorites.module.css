@@ -117,7 +117,7 @@
 }
 
 /* Mobile / Favorite controls */
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .open,
   .options button,
   .row button,
