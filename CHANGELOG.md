@@ -6,6 +6,9 @@ Alle wesentlichen Änderungen am Codex Project Framework werden in dieser Datei 
 
 ### Added
 
+- AP08-WF.04 shares parcel, label, tracking and handover actions between Dispatch and delivery notes. Carrier automation uses the test adapter.
+- AP08-WF.05 adds versioned order review rules, simulation, a review queue and guarded native order release. The workflow starts in review mode.
+
 - AP08 Sales document workflow acceptance for the linked offer, confirmation,
   delivery and invoice journey, including pinned PDF output, reviewed email
   and tenant/license regressions.

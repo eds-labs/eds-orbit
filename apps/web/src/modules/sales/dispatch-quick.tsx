@@ -465,7 +465,7 @@ function DispatchDelivery({
   booked: boolean;
 } & DispatchWorkspaceProps) {
   const { locale } = useWorkspace();
-  const { hrefOf } = useShell();
+  const { features, hrefOf } = useShell();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const recordHref = hrefOf("sales-record");
   const output = useSalesDocumentOutput("delivery", delivery.id);
@@ -492,7 +492,7 @@ function DispatchDelivery({
       </div>
       <SalesDocumentPdfViewer pdf={pdf} />
       <DispatchInvoice deliveryId={delivery.id} />
-      {delivery.shipments.length > 0 && (
+      {!features?.shipmentWorkflow && delivery.shipments.length > 0 && (
         <ul className="grid gap-1">
           {delivery.shipments.map(({ id, status }, index) => (
             <li key={id} className="flex flex-wrap items-center gap-2">

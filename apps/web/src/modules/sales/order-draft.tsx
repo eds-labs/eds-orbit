@@ -115,6 +115,10 @@ import {
 } from "./sales-customer-picker";
 import { useSalesWork, useWorkDraft } from "./work-tabs";
 import { useFinanceAccess } from "./access";
+import type { OrderReviewView } from "../../../../../packages/schemas/src/sales-order-review";
+import { DraftReviewSummary } from "./order-review-queue";
+import { OrderReviewHold } from "./order-review-hold";
+import { orderReviewError, orderReviewPath } from "./order-review-text";
 import {
   applyOrderPrice,
   automaticOrderPrice,
@@ -370,6 +374,18 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
 function releaseIssue(error: unknown, saved: SalesOrderDraftView | null, L: Localize): Issue {
   if (error instanceof ApiError) {
     switch (error.code) {
+      case "SALES_ORDER_REVIEW_REQUIRED":
+      case "SALES_CUSTOMER_REVIEW_HOLD":
+      case "SALES_ORDER_REVIEW_HOLD":
+      case "ORDER_REVIEW_PAYMENT_REQUIRED":
+      case "ORDER_REVIEW_PAYMENT_METHOD_REQUIRED":
+      case "ORDER_REVIEW_PAYMENT_MISMATCH":
+      case "ORDER_REVIEW_PAYMENT_REVERSED":
+      case "SHIPPING_ADDRESS_REQUIRED":
+      case "SHIPPING_ADDRESS_MISMATCH":
+      case "SHIPPING_METHOD_REQUIRED":
+      case "SHIPPING_METHOD_UNAVAILABLE":
+        return { message: orderReviewError(error, L) };
       case "SALES_DISCOUNT_APPROVAL_REQUIRED":
       case "SALES_DISCOUNT_APPROVAL_STALE":
         return {
@@ -641,7 +657,7 @@ function OrderDraftEditor({
   onReleased?: () => void;
 }) {
   const { project, locale } = useWorkspace();
-  const { hrefOf } = useShell();
+  const { hrefOf, features } = useShell();
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -692,6 +708,10 @@ function OrderDraftEditor({
   const [releaseDestination, setReleaseDestination] = useWorkDraft<ReleaseDestination>(
     workKey, "releaseDestination", "",
   );
+  const reviewEnabled = features?.salesOrderReview === true && !directSale &&
+    (!activeProcessKind || activeProcessKind === "b2b" || activeProcessKind === "prepayment") &&
+    (!releaseDestination || releaseDestination === "delivery");
+  const [checked, setChecked] = useState<OrderReviewView>();
   const [saving, setSaving] = useWorkDraft(workKey, "saving", false);
   const [conflict, setConflict] = useWorkDraft(workKey, "conflict", false);
   const [issue, setIssue] = useWorkDraft<Issue | undefined>(
@@ -1147,8 +1167,24 @@ function OrderDraftEditor({
       if (href !== origin) router.replace(href, { scroll: false });
       return;
     }
-    const result = await save();
+    if (action === "review" && (!reviewEnabled || work.read(workKey, "saving", false))) return;
+    const result = action === "review" && saved && !dirty ? saved : await save();
     if (!result || currentHref() !== origin) return;
+    if (action === "review") {
+      setSaving(true);
+      try {
+        setChecked(await post<OrderReviewView>(`${orderReviewPath(project.id)}/submit`, {
+          orderId: result.id,
+          expectedVersion: result.version,
+        }));
+        setNotice(L("Auftrag zur Prüfung eingereicht.", "Order submitted for review."));
+      } catch (error) {
+        showIssue({ message: orderReviewError(error, L) });
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
     if (action === "close") {
       closeDraft(result.id);
       return;
@@ -1168,7 +1204,9 @@ function OrderDraftEditor({
       work.write(
         savedKey,
         "notice",
-        L("Entwurf gespeichert.", "Draft saved."),
+        action === "review"
+          ? L("Auftrag zur Prüfung eingereicht.", "Order submitted for review.")
+          : L("Entwurf gespeichert.", "Draft saved."),
         "",
       );
       work.remember({
@@ -1497,6 +1535,7 @@ function OrderDraftEditor({
     </div>
   );
   return (
+    <>
     <form
       className={integrated ? styles.integrated : "work-stack min-w-0"}
       data-testid="sales-order-draft"
@@ -1561,6 +1600,16 @@ function OrderDraftEditor({
                 disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict || releaseProfilePending}
               >
                 {L("Speichern & freigeben", "Save & release")}
+              </Button>
+            )}
+            {reviewEnabled && checked?.status !== "released" && (
+              <Button
+                type="submit"
+                value="review"
+                variant="outline"
+                disabled={saving || defaultsLoading || prices.pending || !taxReady || conflict || releaseProfilePending}
+              >
+                {L("Zur Prüfung einreichen", "Submit for review")}
               </Button>
             )}
             {(!quick || onClose) && (
@@ -1636,6 +1685,10 @@ function OrderDraftEditor({
         </div>
       )}
       {notice && <p role="status">{notice}</p>}
+      {reviewEnabled && saved && (
+        <DraftReviewSummary key={saved.id} orderId={saved.id} orderVersion={saved.version}
+          checked={checked?.orderId === saved.id ? checked : undefined} />
+      )}
       <OrderEntryWorkspace
         integrated={integrated}
         navigation={quick ? undefined : navigation.rail}
@@ -1650,5 +1703,9 @@ function OrderDraftEditor({
       {!hasTermsPlacement && customerTerms}
       {transition.dialog}
     </form>
+    {reviewEnabled && saved && (
+      <div className="mt-4"><OrderReviewHold kind="order" id={saved.id} /></div>
+    )}
+    </>
   );
 }

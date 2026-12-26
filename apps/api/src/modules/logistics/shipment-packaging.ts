@@ -53,7 +53,7 @@ type Contents = Measures & {
 };
 type Recommendation = ShipmentPackagingDetails["recommendation"];
 
-function adjustable(row: Shipment) {
+function unpackable(row: Shipment) {
   return (
     !row.originShipmentId &&
     ["pending", "booked", managedPending, pickupPending].includes(
@@ -61,6 +61,14 @@ function adjustable(row: Shipment) {
     ) &&
     (row.status === "pending" || row.status === "label_created")
   );
+}
+
+function adjustable(row: Shipment) {
+  return row.cancellationState === "active" && unpackable(row);
+}
+
+function canReturnPackaging(row: Shipment) {
+  return row.cancellationState !== "void_pending" && unpackable(row);
 }
 
 function requireAdjustable(row: Shipment) {
@@ -283,7 +291,7 @@ export async function shipmentPackagingDetails(
   const selection = await selectionRecord(tx, scope, id);
   const canChange = adjustable(row) && can(scope, WRITE);
   const canUndo =
-    adjustable(row) &&
+    canReturnPackaging(row) &&
     can(scope, SETTINGS) &&
     Boolean(selection?.confirmedAt && !selection.returnedAt);
   const recommendation =
@@ -376,6 +384,10 @@ export async function selectShipmentPackaging(
       snapshot: json(snapshot),
     },
   });
+  await tx.financeShipment.update({
+    where: { id: row.id },
+    data: { workflowVersion: { increment: 1 } },
+  });
   await audit(tx, scope, "logistics.shipment.packaging.selected", row.id, {
     packagingId: packaging.id,
     version: packaging.version,
@@ -446,6 +458,10 @@ export async function confirmShipmentPackaging(
       confirmedAt: new Date(),
     },
   });
+  await tx.financeShipment.update({
+    where: { id: id },
+    data: { workflowVersion: { increment: 1 } },
+  });
   await audit(tx, scope, "logistics.shipment.packaging.confirmed", id, {
     packagingId: packaging.id,
     consumptionMovementId,
@@ -469,7 +485,8 @@ export async function undoShipmentPackaging(
       throw new DomainError("PACKAGING_RETURN_CONFLICT", 409);
     return shipmentPackagingDetails(tx, scope, id);
   }
-  requireAdjustable(row);
+  if (!canReturnPackaging(row))
+    throw new DomainError("PACKAGING_SHIPMENT_NOT_ADJUSTABLE", 409);
 
   const { packaging } = shipmentPackagingSnapshot.parse(selection.snapshot);
   let returnMovementId: string | null = null;
@@ -492,6 +509,10 @@ export async function undoShipmentPackaging(
   await tx.logisticsShipmentPackaging.update({
     where: { id: selection.id },
     data: { returnMovementId, returnKey, returnedAt: new Date() },
+  });
+  await tx.financeShipment.update({
+    where: { id: id },
+    data: { workflowVersion: { increment: 1 } },
   });
   await audit(tx, scope, "logistics.shipment.packaging.returned", id, {
     packagingId: packaging.id,

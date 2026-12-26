@@ -33,6 +33,7 @@ export const logisticsOperationSummaryRoutes: RoutesContribution = ({
               where: {
                 ...tenant,
                 originShipmentId: null,
+                cancellationState: "active",
                 status: {
                   in: [
                     "pending",

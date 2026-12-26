@@ -8,6 +8,8 @@ import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import Link from "next/link";
 import { useShell } from "@/platform/shell/shell-context";
+import type { DeliveryShipmentProps } from "@/platform/shell/types";
+import { DispatchShipmentBatches } from "./delivery-shipment-workflow";
 import type { ShipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
@@ -99,14 +101,27 @@ type BundlePick = {
 };
 export function ShippingView() {
   const { project, identity, locale } = useWorkspace();
-  const { modules, features, dispatchWorkspace: DispatchWorkspace } = useShell();
+  const {
+    modules,
+    features,
+    dispatchWorkspace: DispatchWorkspace,
+    deliveryShipmentWorkflow: DeliveryShipmentWorkflow,
+  } = useShell();
   const access = modules.find(({ id }) => id === "logistics")?.access;
   const search = useSearchParams();
   const view = search.get("view");
   const scope = `${identity.user.id}:${project.workspaceId}:${project.id}:${access ?? ""}`;
   if (view === "dispatch") {
-    if (features?.dispatchWorkspace === true && DispatchWorkspace)
+    if (features?.dispatchWorkspace === true && DispatchWorkspace) {
+      if (features.shipmentWorkflow && DeliveryShipmentWorkflow) {
+        return (
+          <DispatchShipmentBatches key={scope} scope={scope}>
+            <DispatchWorkspace prepareShipment={DeliveryShipmentWorkflow} />
+          </DispatchShipmentBatches>
+        );
+      }
       return <DispatchWorkspace prepareShipment={DispatchShipmentPreparation} />;
+    }
     return (
       <div className="support-page">
         <Alert>{locale === "de" ? "Die Versandabwicklung ist nicht verfügbar." : "The dispatch workspace is unavailable."}</Alert>
@@ -127,11 +142,11 @@ export function ShippingView() {
   );
 }
 
-function DispatchShipmentPreparation({ deliveryId, reference, onChanged }: {
-  deliveryId: string;
-  reference: string;
-  onChanged: () => void;
-}) {
+function DispatchShipmentPreparation({
+  deliveryId,
+  reference,
+  onChanged,
+}: DeliveryShipmentProps) {
   const { project, locale } = useWorkspace();
   const { write } = useFinanceAccess();
   if (!write) return null;

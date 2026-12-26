@@ -159,6 +159,7 @@ export async function evaluateShipmentTariffs(
   scope: Scope,
   draft: ManagedShipmentDraftInput,
   methods: ShippingMethodSnapshot[],
+  excludedShipmentId?: string,
 ): Promise<Evaluated[]> {
   const lines = draft.lines.map((line) => ({
     ...line,
@@ -188,6 +189,7 @@ export async function evaluateShipmentTariffs(
           parcel: { ...input.parcel, sender: method.sender },
         },
         pickupCountry,
+        excludedShipmentId,
       );
       verifiedDestinations.add(destinationKey);
     }
@@ -315,8 +317,15 @@ export async function acceptShipmentTariff(
   scope: Scope,
   input: CreateManagedShipmentInput,
   method: ShippingMethodSnapshot,
+  excludedShipmentId?: string,
 ) {
-  const [result] = await evaluateShipmentTariffs(tx, scope, input, [method]);
+  const [result] = await evaluateShipmentTariffs(
+    tx,
+    scope,
+    input,
+    [method],
+    excludedShipmentId,
+  );
   if (!result)
     throw new DomainError("SHIPPING_METHOD_DESTINATION_INCOMPATIBLE", 409);
   if (result.snapshot.decision.eligibility !== "eligible") {

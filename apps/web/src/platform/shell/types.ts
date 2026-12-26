@@ -358,12 +358,14 @@ export type SalesArticleCreationProps = {
   onCreated: (article: SalesArticleCreation) => void;
 };
 
+export type DeliveryShipmentProps = {
+  deliveryId: string;
+  reference: string;
+  onChanged?: () => void;
+};
+
 export type DispatchWorkspaceProps = {
-  prepareShipment: ComponentType<{
-    deliveryId: string;
-    reference: string;
-    onChanged: () => void;
-  }>;
+  prepareShipment: ComponentType<DeliveryShipmentProps>;
 };
 
 /** Everything the shell can show, assembled by the composition root. */
@@ -378,6 +380,7 @@ export type WebRegistry = {
   partnerHistories?: PartnerHistoryPanels;
   salesOrderQuick?: ComponentType<SalesOrderQuickProps>;
   dispatchWorkspace?: ComponentType<DispatchWorkspaceProps>;
+  deliveryShipmentWorkflow?: ComponentType<DeliveryShipmentProps>;
   homeWidgets?: readonly HomeWidget[];
   /** Texts of the platform's own attention items, by kind. */
   attention?: Readonly<Record<string, AttentionRenderer>>;

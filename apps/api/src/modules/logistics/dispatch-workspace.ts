@@ -72,6 +72,7 @@ export async function readDispatchTransport(
       projectId: scope.projectId,
       deliveryId: { in: ids },
       originShipmentId: null,
+      cancellationState: { not: "cancelled" },
     },
     select: {
       id: true,
@@ -79,6 +80,7 @@ export async function readDispatchTransport(
       status: true,
       lines: true,
       lastEventAt: true,
+      cancellationState: true,
     },
     orderBy: { id: "asc" },
     take: MAX_SHIPMENTS + 1,
@@ -101,7 +103,10 @@ export async function readDispatchTransport(
       new Set(lines.map(({ lineId }) => lineId)).size === lines.length;
     projection.shipments.push({
       id: row.id,
-      status: dispatchStatus(row.status, row.lastEventAt),
+      status:
+        row.cancellationState === "void_pending"
+          ? "unknown"
+          : dispatchStatus(row.status, row.lastEventAt),
       lines: validLines ? lines : [],
       validLines,
     });

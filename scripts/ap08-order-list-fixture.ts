@@ -10,10 +10,11 @@ import {
 const operation = process.argv[2];
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
 const composer = process.env.E2E_AP08_COMPOSER === "1";
+const orderReview = process.env.E2E_AP08_WF05 === "1";
 if (operation !== "seed" && operation !== "serve" && operation !== "worker")
   throw new Error("Use seed, serve or worker");
-if (operation === "worker" && !deliveryFollowup && !composer)
-  throw new Error("The worker requires a synthetic delivery or composer fixture");
+if (operation === "worker" && !deliveryFollowup && !composer && !orderReview)
+  throw new Error("The worker requires a synthetic delivery, composer, or order review fixture");
 if (loadWorktreeTestEnv() !== worktreeTestDatabase(process.cwd()))
   throw new Error("Prepare this worktree's isolated test database first");
 for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
@@ -39,7 +40,7 @@ const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
 const optionalModules = [
   ...(milestone ? ["work"] : []),
   ...(procurement ? ["purchasing"] : []),
-  ...(procurement || returns || dispatch ? ["logistics"] : []),
+  ...(procurement || returns || dispatch || orderReview ? ["logistics"] : []),
   ...(representatives ? ["representatives"] : []),
 ];
 if (!["studio", "native", "unlicensed"].includes(mode))
@@ -59,6 +60,7 @@ Object.assign(process.env, {
   ORBIT_ACCOUNT: "true",
   ORBIT_SALES: "true",
   ...(deliveryFollowup && { ORBIT_SALES_DELIVERY_FOLLOWUP: "true" }),
+  ...(orderReview && { ORBIT_SALES_ORDER_REVIEW: "true" }),
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
@@ -66,8 +68,8 @@ Object.assign(process.env, {
   ...(representatives && { ORBIT_REPRESENTATIVES: "true" }),
   ORBIT_EMAIL: String(output),
   ORBIT_PURCHASING: String(procurement),
-  ORBIT_LOGISTICS: String(procurement || returns || dispatch),
-  ORBIT_SALES_DISPATCH_WORKSPACE: String(dispatch),
+  ORBIT_LOGISTICS: String(procurement || returns || dispatch || orderReview),
+  ORBIT_SALES_DISPATCH_WORKSPACE: String(dispatch || orderReview),
   ...(returns && {
     ORBIT_FILES: "true",
     FILES_BACKEND: "database",
@@ -272,7 +274,7 @@ if (operation === "seed") {
             "crm",
             "inventory",
             ...optionalModules,
-            ...(invoiceIssuance || advances || termsAcceptance ? ["finance"] : []),
+            ...(invoiceIssuance || advances || termsAcceptance || orderReview ? ["finance"] : []),
           ].map((moduleId) => ({
             ...positionTenant,
             moduleId,
@@ -844,13 +846,13 @@ if (operation === "seed") {
     await closeDatabase();
   }
 } else {
-  if (deliveryFollowup || composer) {
+  if (deliveryFollowup || composer || orderReview) {
     const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
       workspaceId: string;
     };
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(workspaceId))
       throw new Error("Missing synthetic isolated worker workspace");
-    const namespace = `ap08-${composer ? "composer" : "followup"}-${workspaceId.slice(0, 8)}`;
+    const namespace = `ap08-${composer ? "composer" : orderReview ? "order-review" : "followup"}-${workspaceId.slice(0, 8)}`;
     Object.assign(process.env, {
       QUEUE_NAMESPACE: namespace,
       PUBLISHER_INSTANCE_ID: namespace,

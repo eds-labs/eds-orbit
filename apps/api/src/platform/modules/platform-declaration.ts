@@ -167,6 +167,7 @@ export const platformDeclaration: PlatformDeclaration = {
     "Workspace",
     "WorkspaceMember",
     "Project",
+    "DeletedProjectObject",
     "ProjectMember",
     "ProjectMemberModuleRole",
     "PublicClientKey",
