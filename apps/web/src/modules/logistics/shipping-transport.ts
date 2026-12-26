@@ -54,3 +54,24 @@ export function transportFromForm(form: FormData) {
     ? { mode, packaging, condition }
     : undefined;
 }
+
+export function parcelTransportFromForm(form: FormData, L: Localize) {
+  const transport = transportFromForm(form);
+  if (!transport) return undefined;
+  const { mode, condition } = transport;
+  const packaging = transport.packaging.trim();
+  if (!mode && !packaging && !condition) return undefined;
+  if (!mode || !packaging || !condition) {
+    const missingLabels = transportFields(L)
+      .filter(({ name }) => !t(form, name).trim())
+      .map(({ label }) => label);
+    const missing = new Intl.ListFormat(L("de", "en")).format(missingLabels);
+    throw new Error(
+      L(
+        `Ergänze ${missing}, um die Transportangaben zu vervollständigen.`,
+        `Enter ${missing} to complete the transport details.`,
+      ),
+    );
+  }
+  return { mode, packaging, condition };
+}

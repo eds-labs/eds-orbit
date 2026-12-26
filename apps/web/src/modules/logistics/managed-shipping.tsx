@@ -11,7 +11,7 @@ import {
   formText as t,
   type ActionField,
 } from "@/platform/ui/action-form";
-import { transportFields, transportFromForm } from "./shipping-transport";
+import { parcelTransportFromForm, transportFields } from "./shipping-transport";
 import {
   ParcelLines,
   parcelLinesError,
@@ -323,7 +323,9 @@ export function PrepareManagedShipment({
                         : t(data, name),
                     ]),
                   ),
-                transport: pickup ? undefined : transportFromForm(data),
+                transport: pickup
+                  ? undefined
+                  : parcelTransportFromForm(data, L),
                 ...parcelMeasuresFromForm(data),
               },
             };
