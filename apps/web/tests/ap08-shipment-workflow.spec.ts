@@ -46,6 +46,16 @@ async function orderFixture(page: Page, alreadySignedIn = false) {
   async function get<T>(path: string) {
     return checked<T>(await page.request.get(path));
   }
+  const paymentMethod = await post<{ id: string }>(
+    api + "/finance/payment-conditions",
+    {
+      kind: "method",
+      code: "INV-" + id,
+      name: "Synthetic invoice " + id,
+      validFrom: null,
+      validUntil: null,
+    },
+  );
   const carrier = await post<{ id: string }>(master + "/carriers", {
     code: "WORKFLOW-" + id,
     name: "Synthetic carrier",
@@ -108,7 +118,11 @@ async function orderFixture(page: Page, alreadySignedIn = false) {
         id: randomUUID(),
         customerId: customer.id,
         currency: "EUR",
-        terms: { shippingAddress: "billing", shippingMethodId: method.id },
+        terms: {
+          paymentMethodId: paymentMethod.id,
+          shippingAddress: "billing",
+          shippingMethodId: method.id,
+        },
         address: { ...address, countryCode: "DE" },
         lines: [
           {
