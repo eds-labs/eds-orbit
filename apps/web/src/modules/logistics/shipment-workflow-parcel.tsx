@@ -23,7 +23,7 @@ import {
   actualCostFromForm,
   ManualTrackingAction,
 } from "./shipment-operational-facts";
-import { transportFields, transportFromForm } from "./shipping-transport";
+import { parcelTransportFromForm, transportFields } from "./shipping-transport";
 import {
   shipmentWorkflowLabelHref,
   ShipmentWorkflowLabelDialog,
@@ -122,7 +122,7 @@ function EditParcel({
               transport:
                 parcel.method?.type === "pickup"
                   ? undefined
-                  : transportFromForm(form),
+                  : parcelTransportFromForm(form, L),
             },
             lines: readParcelQuantities(form, available, L),
           });
