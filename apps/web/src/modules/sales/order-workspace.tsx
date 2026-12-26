@@ -36,11 +36,17 @@ import { salesOrderQuickStudioView } from "../../../../../packages/studio/src/sa
 import { OrderIndicator, OrderNet, Fulfillment } from "./order-indicators";
 import { OrderRecordContent } from "./order-record";
 import { orderListReference } from "./order-reference";
-import { DeliveryAssistantAction } from "./delivery-assistant";
+import {
+  DeliveryAssistantAction,
+  DeliveryBookingResult,
+  type DeliveryReceipt,
+} from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
 import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { OrderDraftRoute } from "./order-draft";
+import { SalesOrderReviewQueue } from "./order-review-queue";
+import { orderReviewId } from "../../../../../packages/schemas/src/sales-order-review";
 import { SalesWorkTabs, useWorkDraft } from "./work-tabs";
 import {
   ConfigurableTable,
@@ -352,16 +358,31 @@ function OrderPage({
   create?: () => string;
 }) {
   const { locale } = useWorkspace();
-  const { hrefOf } = useShell();
+  const { hrefOf, features } = useShell();
   const router = useRouter();
-  const pickLists = useSearchParams().get("view") === "pick-lists";
+  const view = useSearchParams().get("view");
+  const pickLists = view === "pick-lists";
+  const review = view === "review";
   const title = pickLists
     ? locale === "de" ? "Picklisten" : "Pick lists"
+    : review ? locale === "de" ? "Zur Prüfung" : "Needs review"
     : locale === "de" ? "Aufträge" : "Orders";
   return (
     <div className={styles.workspace}>
       <PageHead title={title} description="">
         <ErpPageStar />
+        {features?.salesOrderReview === true && !pickLists && (
+          <Button asChild size="sm" variant="outline">
+            <AppLink
+              href={review ? hrefOf("sales-orders") : `${hrefOf("sales-orders")}?view=review`}
+              prefetch={false}
+            >
+              {review
+                ? locale === "de" ? "Alle Aufträge" : "All orders"
+                : locale === "de" ? "Zur Prüfung" : "Needs review"}
+            </AppLink>
+          </Button>
+        )}
         {create && (
           <Button asChild size="sm" variant="outline">
             <AppLink
@@ -431,15 +452,19 @@ function OrderPage({
 
 export function SalesOrdersView() {
   const { identity, project, locale } = useWorkspace();
-  const { modules } = useShell();
+  const { modules, features } = useShell();
   const sales = modules.find(({ id }) => id === "sales");
-  const pickLists = useSearchParams().get("view") === "pick-lists";
+  const params = useSearchParams();
+  const view = params.get("view");
+  const pickLists = view === "pick-lists";
+  const review = view === "review";
   const inventory = useModuleAccess("inventory");
   if (
     !sales ||
     !moduleUsable(sales) ||
     !accessReaches(sales.access, "editor") ||
-    (pickLists && !inventory.write)
+    (pickLists && !inventory.write) ||
+    (review && features?.salesOrderReview !== true)
   ) {
     return (
       <OrderPage>
@@ -452,6 +477,13 @@ export function SalesOrdersView() {
     );
   }
   const scope = [project.workspaceId, project.id, identity.user.id].join(":");
+  if (review) {
+    return (
+      <OrderPage>
+        <SalesOrderReviewQueue key={scope} selected={orderReviewId.safeParse(params.get("review")).data} />
+      </OrderPage>
+    );
+  }
   const projectionScope = modules
     .filter(({ id }) => id === "inventory" || id === "logistics")
     .map((m) => [m.id, moduleUsable(m), m.access].join(":"))
@@ -529,6 +561,7 @@ function OrderWorklist({
   const { write } = useFinanceAccess();
   const params = useSearchParams();
   const pickLists = params.get("view") === "pick-lists";
+  const [deliveryReceipt, setDeliveryReceipt] = useState<DeliveryReceipt>();
   const [quickEditId, setQuickEditId] = useState<string | null>(() => {
     const id = salesOrderDraftParams.safeParse({
       id: params.get("quickDraft")?.toLowerCase(),
@@ -1410,6 +1443,7 @@ function OrderWorklist({
               eligible={canPrepareDelivery(deliveryTarget)}
               canWrite={write}
               table
+              onBooked={setDeliveryReceipt}
               onChange={resource.refresh}
             />
           )}
@@ -1426,6 +1460,7 @@ function OrderWorklist({
           </>
         )}
       </div>
+      {write && deliveryReceipt && <DeliveryBookingResult receipt={deliveryReceipt} />}
       <SalesQuickWorkspace
         kind="order"
         selection={

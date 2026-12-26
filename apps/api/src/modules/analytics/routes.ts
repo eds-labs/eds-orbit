@@ -1,6 +1,11 @@
+import { analyticsAttributionRoutes } from "./attribution.ts";
+import { analyticsCampaignRoutes } from "./campaign-routes.ts";
+import { analyticsAssessmentRoutes } from "./assessment-routes.ts";
 import { analyticsComparisonRoutes } from "./comparison-routes.ts";
+import { analyticsProductionAcceptanceRoutes } from "./production-acceptance-routes.ts";
 import { analyticsImportRoutes } from "./import-routes.ts";
 import { analyticsConversionRoutes } from "./conversion-routes.ts";
+import { siteTrafficSelection } from "./contract.ts";
 import { analyticsReportRoutes } from "./report-routes.ts";
 import { z } from "zod";
 import { scoped } from "../../../../../packages/db/src/index.ts";
@@ -23,10 +28,17 @@ import {
 const BASE = "/api/projects/:projectId/analytics";
 const project = z.object({ projectId: z.uuid() });
 const siteParams = project.extend({ siteId: z.uuid() });
+const sitesQuery = z.strictObject({
+  trafficClass: siteTrafficSelection.optional(),
+});
 export const analyticsRoutes: RoutesContribution = (context) => {
   analyticsImportRoutes(context);
+  analyticsCampaignRoutes(context);
+  analyticsAttributionRoutes(context);
   analyticsComparisonRoutes(context);
+  analyticsProductionAcceptanceRoutes(context);
   analyticsReportRoutes(context);
+  analyticsAssessmentRoutes(context);
   analyticsConversionRoutes(context);
   const { app, auth } = context;
   const getScope = (req: Parameters<typeof scopeFor>[1], write = false) =>
@@ -36,14 +48,31 @@ export const analyticsRoutes: RoutesContribution = (context) => {
       project.parse(req.params).projectId,
       write ? ANALYTICS_MANAGE : ANALYTICS_READ,
     );
-  app.get(`${BASE}/sites`, async (req) => {
-    const scope = await getScope(req);
-    return scoped(scope.workspaceId, scope.projectId, async (tx) => ({
-      sites: await readSites(tx, scope),
-      canManage: can(moduleScope(scope, "analytics"), ANALYTICS_MANAGE),
-      collectorUrl: loadConfig().ANALYTICS_PUBLIC_COLLECTOR_URL ?? null,
-    }));
-  });
+  app.get(
+    `${BASE}/sites`,
+    {
+      schema: {
+        querystring: {
+          type: "object",
+          properties: {
+            trafficClass: {
+              type: "string",
+              enum: [...siteTrafficSelection.options],
+            },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const { trafficClass } = sitesQuery.parse(req.query);
+      const scope = await getScope(req);
+      return scoped(scope.workspaceId, scope.projectId, async (tx) => ({
+        sites: await readSites(tx, scope, trafficClass),
+        canManage: can(moduleScope(scope, "analytics"), ANALYTICS_MANAGE),
+        collectorUrl: loadConfig().ANALYTICS_PUBLIC_COLLECTOR_URL ?? null,
+      }));
+    },
+  );
   app.post(`${BASE}/sites`, async (req, reply) => {
     const scope = await getScope(req, true);
     const site = await scoped(scope.workspaceId, scope.projectId, (tx) =>
@@ -70,6 +99,8 @@ export const analyticsRoutes: RoutesContribution = (context) => {
         collectorUrl: config.ANALYTICS_PUBLIC_COLLECTOR_URL ?? null,
         sdkUrl: config.ANALYTICS_PUBLIC_SDK_URL ?? null,
         consentRequired: site.consentRequired,
+        trafficClass: site.trafficClass,
+        testKind: site.testKind,
         example: JSON.stringify(
           {
             trackingId: site.trackingId,

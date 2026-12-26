@@ -1,0 +1,131 @@
+/* Disclosure cards */
+.disclosure {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border-radius: 3px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary:hover,
+.disclosure[open] > summary {
+  background: var(--muted);
+}
+
+.disclosure > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.disclosure[open] > summary {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.disclosureChevron {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+  color: var(--muted-foreground);
+  transition: transform 160ms ease;
+}
+
+.disclosure[open] > summary > .disclosureChevron {
+  transform: rotate(180deg);
+}
+
+.disclosureBody {
+  display: none;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+.disclosure[open] > .disclosureBody {
+  display: grid;
+}
+
+/* Disclosure toolbar / One expandable panel below the controls */
+.listOptions {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.listOptionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+}
+
+.listOptionButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-inline-size: 0;
+  min-block-size: 38px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.listOptionButton:hover,
+.listOptionButton[aria-expanded="true"] {
+  background: var(--muted);
+}
+
+.listOptionButton[aria-expanded="true"] {
+  border-color: var(--border);
+  color: var(--primary);
+}
+
+.listOptionButton[aria-expanded="true"] > .disclosureChevron {
+  transform: rotate(180deg);
+}
+
+.listOptionStatus {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.listOptionPanel:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px;
+  border-block-start: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  .listOptionButton {
+    flex: 1 1 calc(50% - 4px);
+    min-block-size: 44px;
+  }
+}

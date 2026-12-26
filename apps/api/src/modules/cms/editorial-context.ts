@@ -13,6 +13,7 @@ import {
   defineTool,
   type ToolContext,
 } from "../../platform/agents/tools/registry.ts";
+import { recordsWithinBytes, toolTextPage } from "../../platform/agents/tools/result-page.ts";
 import {
   listUsableFacts,
   usableFactsByIds,
@@ -229,6 +230,28 @@ export async function editorialEvidenceCurrent(
 const contextInput = z.strictObject({
   q: z.string().trim().min(1).max(100).optional(),
   locale: z.string().max(10).optional(),
+  limit: z.int().min(1).max(20).optional(),
+  cursor: z.string().min(1).max(200).optional(),
+  factId: z.uuid().optional(),
+  factVersion: z.int().positive().optional(),
+  valueOffset: z.int().min(0).max(100_000).optional(),
+});
+
+const factOutput = z.strictObject({
+  id: z.uuid(),
+  version: z.int().positive(),
+  sourceId: z.uuid(),
+  key: z.string(),
+  value: z.string(),
+  valueType: z.string(),
+  currency: z.string().nullable(),
+  unit: z.string().nullable(),
+  sourceGeneration: z.int().nullable(),
+  market: z.string(),
+  language: z.string(),
+  validFrom: z.string().nullable(),
+  validUntil: z.string().nullable(),
+  nextValueOffset: z.int().nullable(),
 });
 
 export const cmsEditorialContextTool = defineTool({
@@ -236,7 +259,7 @@ export const cmsEditorialContextTool = defineTool({
   namespace: "cms",
   feature: "cms",
   description:
-    "Read this Blog & SEO agent's configured website, editorial brief and current public, model-usable project facts. Facts are filtered by source rights and the agent's knowledge restrictions. No private evidence is returned. Filter q by a fact key or phrase, and locale by a configured article language; use focused reads when factsTruncated is true. Use the returned fact ids when saving product claims.",
+    "Read the configured website and current public, model-usable project facts. The editorial brief is already in the run input. Focus by q or locale, or follow nextCursor with the same filters. If a fact has nextValueOffset, read more via factId, factVersion and valueOffset before using that fact. Use the returned fact IDs when saving product claims.",
   deferLoading: true,
   parameters: modelParameters(contextInput),
   risk: "R0_read",
@@ -252,12 +275,19 @@ export const cmsEditorialContextTool = defineTool({
   outputSchema: z.strictObject({
     configuration: z.unknown(),
     site: z.unknown(),
-    publicFacts: z.array(z.unknown()),
+    publicFacts: z.array(factOutput),
     factsTruncated: z.boolean(),
+    nextCursor: z.string().nullable(),
     knowledgeAvailable: z.boolean(),
   }),
   async execute(ctx, raw) {
     const args = contextInput.parse(serviceArgs(contextInput, raw));
+    if (
+      (args.factId && args.cursor) ||
+      ((args.factVersion !== undefined || args.valueOffset !== undefined) && !args.factId) ||
+      ((args.valueOffset ?? 0) > 0 && args.factVersion === undefined)
+    )
+      throw new DomainError("CMS_EDITORIAL_FACT_PAGE_INVALID", 400);
     const output = await userScoped(ctx.scope, async (tx) => {
       await requireCms(tx, ctx.scope);
       const configuration = await activeEditorialParameters(
@@ -276,9 +306,6 @@ export const cmsEditorialContextTool = defineTool({
           name: true,
           baseUrl: true,
           locales: true,
-          routes: true,
-          contentRules: true,
-          verification: true,
         },
       });
       const knowledgeAvailable = await editorialKnowledgeAllowed(
@@ -286,18 +313,20 @@ export const cmsEditorialContextTool = defineTool({
         ctx.scope,
         ctx.principal,
       );
-      const publicFacts: object[] = [];
+      const facts: Array<Omit<z.infer<typeof factOutput>, "nextValueOffset">> = [];
       if (knowledgeAvailable) {
         authorize(moduleScope(ctx.scope, "knowledge"), PROJECT_READ);
+        const now = new Date();
         for (const language of args.locale
           ? [args.locale]
           : configuration.locales) {
           const rows = await listUsableFacts(tx, ctx.scope, {
-            at: new Date(),
+            at: now,
             language,
           });
           for (const row of rows) {
             const f = data(row);
+            if (args.factId && row.id !== args.factId) continue;
             if (
               args.q &&
               !JSON.stringify([f.key, f.value])
@@ -306,22 +335,64 @@ export const cmsEditorialContextTool = defineTool({
             )
               continue;
             if (await sourceAllowed(tx, ctx, String(f.sourceId)))
-              publicFacts.push({
+              facts.push({
                 id: row.id,
                 version: row.version,
+                sourceId: String(f.sourceId),
                 key: f.key,
                 value: f.value,
+                valueType: f.valueType ?? "text",
+                currency: f.currency ?? null,
+                unit: f.unit ?? null,
+                sourceGeneration: f.sourceGeneration ?? null,
+                market: f.market ?? "global",
                 language: f.language,
+                validFrom: f.validFrom ?? null,
                 validUntil: f.validUntil ?? null,
               });
           }
         }
       }
+      if (args.factId && (!facts.length || (args.factVersion !== undefined && facts[0]!.version !== args.factVersion)))
+        throw new DomainError("FACT_NOT_USABLE", 409);
+      facts.sort((a, b) => a.language.localeCompare(b.language) || a.id.localeCompare(b.id));
+      const fingerprint = hash([
+        ctx.scope.workspaceId,
+        ctx.scope.projectId,
+        configuration.siteId,
+        args.q ?? null,
+        args.locale ?? null,
+        facts.map(({ id, version }) => [id, version]),
+      ]);
+      const [position, boundTo] = args.cursor?.split(".") ?? ["0", fingerprint];
+      const offset = Number(position);
+      if (boundTo !== fingerprint || !/^(?:0|[1-9]\d*)$/.test(position ?? "") ||
+        !Number.isSafeInteger(offset) || (args.cursor && offset >= facts.length))
+        throw new DomainError("CMS_EDITORIAL_FACT_PAGE_INVALID", 400);
+      const publicFacts = recordsWithinBytes(
+        facts.slice(offset, offset + (args.limit ?? 8)).map((fact) => {
+          const value = toolTextPage(fact.value, args.valueOffset ?? 0, 4096);
+          return { ...fact, value: value.text, nextValueOffset: value.nextOffset };
+        }),
+        7200,
+      );
+      const next = offset + publicFacts.length;
+      const nextCursor = next < facts.length ? `${next}.${fingerprint}` : null;
       return {
-        configuration,
+        configuration: {
+          siteId: configuration.siteId,
+          locales: configuration.locales,
+          minWords: configuration.minWords,
+          maxWords: configuration.maxWords,
+          proposePublication: configuration.proposePublication,
+          imagePolicy: configuration.imagePolicy,
+          socialBrief: configuration.socialBrief,
+          socialDrafts: configuration.socialDrafts,
+        },
         site,
-        publicFacts: publicFacts.slice(0, 20),
-        factsTruncated: publicFacts.length > 20,
+        publicFacts,
+        factsTruncated: nextCursor !== null,
+        nextCursor,
         knowledgeAvailable,
       };
     });

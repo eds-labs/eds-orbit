@@ -16,6 +16,7 @@ export type Project = {
   links?: unknown;
   mode: string;
   paused: boolean;
+  archivedAt?: string | null;
   generation: number;
   role?: "owner" | "editor" | "viewer";
 };

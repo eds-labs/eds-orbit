@@ -33,9 +33,13 @@ import {
   stageManagedShipmentLabel,
 } from "./managed-shipment.ts";
 import { READ, WRITE } from "./permissions.ts";
+import { requireShipmentWorkflow } from "./workflow-access.ts";
 
 const uuid = z.uuid().toLowerCase();
 const labelUploadResponse = z.strictObject({ id: uuid });
+const labelUploadQuery = z.object({
+  expectedVersion: z.coerce.number().int().positive().optional(),
+});
 
 function options(view: z.ZodType, body?: z.ZodType) {
   function contract(value: z.ZodType, io: "input" | "output") {
@@ -69,13 +73,11 @@ export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
     base + "/managed",
     options(managedShipmentView, createManagedShipmentInput),
     (req) =>
-      inModule(auth, req, WRITE, (tx, scope) =>
-        prepareManagedShipment(
-          tx,
-          scope,
-          createManagedShipmentInput.parse(req.body),
-        ),
-      ),
+      inModule(auth, req, WRITE, async (tx, scope) => {
+        const input = createManagedShipmentInput.parse(req.body);
+        if (input.replacesShipmentId) await requireShipmentWorkflow(tx, scope);
+        return prepareManagedShipment(tx, scope, input);
+      }),
   );
   app.get(base + "/:id/method", options(managedShipmentView), (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
@@ -135,7 +137,10 @@ export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
   );
   app.register(async (child) => {
     const bodyLimit = maxFileBytes();
-    const uploadScopes = new WeakMap<object, Scope>();
+    const uploadScopes = new WeakMap<object, {
+      scope: Scope;
+      expectedVersion?: number;
+    }>();
     child.addContentTypeParser(
       "application/octet-stream",
       { parseAs: "buffer", bodyLimit },
@@ -148,25 +153,33 @@ export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
         bodyLimit,
         onRequest: async (req) => {
           const scope = await scopeFor(auth, req, req.params.projectId, WRITE);
-          await scoped(scope.workspaceId, scope.projectId, (tx) =>
-            assertManagedLabelUploadAllowed(
+          const { expectedVersion } = labelUploadQuery.parse(req.query);
+          await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+            if (expectedVersion !== undefined) await requireShipmentWorkflow(tx, scope);
+            await assertManagedLabelUploadAllowed(
               tx,
               scope,
               uuid.parse(req.params.id),
-            ),
-          );
-          uploadScopes.set(req, scope);
+              expectedVersion,
+            );
+          });
+          uploadScopes.set(req, { scope, expectedVersion });
         },
       },
       async (req) => {
         if (!Buffer.isBuffer(req.body))
           throw new DomainError("SHIPPING_LABEL_BODY_INVALID", 415);
-        const scope = uploadScopes.get(req);
-        if (!scope) throw new DomainError("FORBIDDEN", 403);
+        const upload = uploadScopes.get(req);
+        if (!upload) throw new DomainError("FORBIDDEN", 403);
+        const { scope, expectedVersion } = upload;
         return stageManagedShipmentLabel(
           scope,
           uuid.parse(req.params.id),
           req.body,
+          expectedVersion === undefined ? undefined : {
+            expectedVersion,
+            validate: (tx) => requireShipmentWorkflow(tx, scope),
+          },
         );
       },
     );

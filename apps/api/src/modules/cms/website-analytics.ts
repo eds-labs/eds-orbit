@@ -5,6 +5,7 @@ import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import {
   websiteAnalyticsQuery,
+  websiteAttributionSchema,
   queryBinding,
 } from "../../platform/analytics/providers.ts";
 import {
@@ -77,7 +78,14 @@ export const cmsWebsiteAnalyticsRoutes: RoutesContribution = ({
 }) => {
   app.get(
     "/api/projects/:projectId/cms/articles/:articleId/analytics",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    {
+      attachValidation: true,
+      config: {
+        rateLimit: { max: 30, timeWindow: "1 minute" },
+        openApiResponse: "declared",
+      },
+      schema: websiteAttributionSchema,
+    },
     async (req, reply) => {
       const { projectId, articleId } = z
         .object({ projectId: z.uuid(), articleId: z.uuid() })

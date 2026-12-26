@@ -83,4 +83,50 @@ describe("conversion input and semantic revision contract", () => {
       }).success,
     ).toBe(false);
   });
+  it("classifies observed goals and requires immutable typed evidence for macro goals", () => {
+    const macro = {
+      ...goal,
+      kind: "business",
+      classification: "macro",
+      match: "registration_completed",
+      requireServer: true,
+    };
+    expect(goalDefinitionSchema.safeParse(macro).success).toBe(true);
+    const goals = [goal, { ...macro, id: randomUUID() }];
+    expect(
+      conversionConfigSchema.safeParse({
+        goals,
+        funnels: [
+          {
+            id: randomUUID(),
+            revision: 1,
+            name: "Flow",
+            steps: goals.map(({ id, revision }) => ({
+              goalId: id,
+              goalRevision: revision,
+            })),
+          },
+        ],
+      }).error?.issues,
+    ).toEqual([
+      expect.objectContaining({ message: "FUNNEL_BUSINESS_GOAL_UNSUPPORTED" }),
+    ]);
+    expect(
+      goalDefinitionSchema.safeParse({ ...goal, classification: "micro" })
+        .success,
+    ).toBe(true);
+    for (const patch of [
+      { ...goal, classification: "macro", requireServer: true },
+      { ...macro, classification: "micro" },
+      { ...macro, match: "registration" },
+      { ...macro, requireServer: false },
+    ])
+      expect(goalDefinitionSchema.safeParse(patch).success).toBe(false);
+    expect(() =>
+      assertConversionConfigRevision(
+        { goals: [goal], funnels: [] },
+        { goals: [{ ...goal, classification: "micro" }], funnels: [] },
+      ),
+    ).toThrow("ANALYTICS_DEFINITION_REVISION_CONFLICT");
+  });
 });

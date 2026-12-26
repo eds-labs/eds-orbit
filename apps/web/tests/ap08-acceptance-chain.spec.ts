@@ -235,19 +235,16 @@ test("E2E-01–03 follows a stock sale from a new offer to invoice with four exa
     .click();
   const assistant = page.getByTestId("sales-delivery-assistant");
   const flow = `${orderPath}/delivery-assistant`;
-  const reviewed = responseFor(page, `${flow}/preview`, "POST");
-  await assistant
-    .getByRole("button", { name: "Preview delivery", exact: true })
-    .click();
-  expect(await body(await reviewed)).toMatchObject({
-    lines: [{ quantity: 3, remaining: 0 }],
-  });
   await screenshot("delivery-assistant");
   expect(await stock()).toEqual(initialStock);
+  const reviewed = responseFor(page, `${flow}/preview`, "POST");
   const booked = responseFor(page, `${flow}/book`, "POST");
   await assistant
     .getByRole("button", { name: "Book delivery", exact: true })
     .click();
+  expect(await body(await reviewed)).toMatchObject({
+    lines: [{ quantity: 3, remaining: 0 }],
+  });
   const delivery = await body<SalesDeliveryBooking>(await booked);
   expect(await stock()).toMatchObject({
     onHand: initialStock.onHand - 3,
@@ -262,7 +259,8 @@ test("E2E-01–03 follows a stock sale from a new offer to invoice with four exa
     ...deliveredOrder,
     invoices: [],
   });
-  await assistant
+  await page
+    .getByTestId("sales-delivery-booking-result")
     .getByRole("link", { name: "Open delivery note", exact: true })
     .click();
   await expect(page.getByTestId("sales-delivery-detail")).toContainText(

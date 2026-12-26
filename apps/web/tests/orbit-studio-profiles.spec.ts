@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -99,6 +100,7 @@ async function availableProfiles(page: Page, path: string, nameSuffix = "") {
 }
 
 async function pick(page: Page, id: string) {
+  await openArticleListOption(page, "Orbit Studio");
   await page
     .getByRole("button", { name: "Layout profile", exact: true })
     .click();

@@ -28,6 +28,7 @@ export const createManagedShipmentInput = managedShipmentDraft
   .extend({
     externalKey: shipmentInput.shape.externalKey,
     methodId: uuid,
+    replacesShipmentId: uuid.optional(),
     methodVersion: z.int().positive(),
     tariffDecisionKey: z
       .string()

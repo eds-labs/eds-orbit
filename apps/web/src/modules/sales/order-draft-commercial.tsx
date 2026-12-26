@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Modal, Textarea } from "@/components/ui/primitives";
 import { SALES_DELIVERY_TEXT_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-details";
 import {
@@ -35,6 +35,9 @@ export function OrderDraftCustomerAddresses({
   disabled,
   changeBilling,
   changeShipping,
+  canClearShipping = true,
+  shippingDisabled = false,
+  restoreShipping,
   L,
 }: {
   address: DraftAddressFields;
@@ -42,8 +45,11 @@ export function OrderDraftCustomerAddresses({
   compact: boolean;
   invalidId?: string;
   disabled: boolean;
-  changeBilling: (value: DraftAddressFields) => void;
+  changeBilling?: (value: DraftAddressFields) => void;
   changeShipping: (value: DraftShippingAddress) => void;
+  canClearShipping?: boolean;
+  shippingDisabled?: boolean;
+  restoreShipping?: () => void;
   L: Localize;
 }) {
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -72,8 +78,8 @@ export function OrderDraftCustomerAddresses({
     <OrderDraftAddress
       address={address}
       invalidId={invalidId}
-      disabled={disabled}
-      onChange={changeBilling}
+      disabled={disabled || !changeBilling}
+      onChange={(value) => changeBilling?.(value)}
       L={L}
     />
   );
@@ -83,7 +89,7 @@ export function OrderDraftCustomerAddresses({
         {L("Adresse für die Lieferung", "Address for delivery")}
         <select
           className="input"
-          disabled={disabled}
+          disabled={disabled || shippingDisabled}
           value={shipping === "billing" ? "billing" : shipping ? "separate" : "none"}
           onChange={(event) => {
             const mode = event.currentTarget.value;
@@ -92,7 +98,7 @@ export function OrderDraftCustomerAddresses({
             );
           }}
         >
-          <option value="none">{absent}</option>
+          {(canClearShipping || !shipping) && <option value="none" disabled={!canClearShipping}>{absent}</option>}
           <option value="billing">{same}</option>
           <option value="separate">{L("Separate Anschrift", "Separate address")}</option>
         </select>
@@ -102,16 +108,21 @@ export function OrderDraftCustomerAddresses({
           address={shipping}
           purpose="shipping"
           invalidId={invalidId}
-          disabled={disabled}
+          disabled={disabled || shippingDisabled}
           onChange={changeShipping}
           L={L}
         />
+      )}
+      {restoreShipping && (
+        <Button type="button" size="sm" variant="outline" disabled={disabled || shippingDisabled} onClick={restoreShipping}>
+          {L("Gespeicherte Anschrift wiederherstellen", "Restore saved address")}
+        </Button>
       )}
     </>
   );
 
   if (compact) {
-    const billingSummary = addressLine(address) || L("Anschrift eingeben", "Enter address");
+    const billingSummary = addressLine(address) || (changeBilling ? L("Anschrift eingeben", "Enter address") : absent);
     return (
       <div className={styles.customerAddresses}>
         <Button
@@ -184,6 +195,8 @@ export function OrderDraftCommercialTerms({
   defaultsLoading,
   defaultsError,
   applyDefaults,
+  readOnlyDocumentFields = false,
+  extraTerms,
   change,
   L,
 }: {
@@ -196,7 +209,9 @@ export function OrderDraftCommercialTerms({
   customerSelected: boolean;
   defaultsLoading: boolean;
   defaultsError: boolean;
-  applyDefaults: () => void;
+  applyDefaults?: () => void;
+  readOnlyDocumentFields?: boolean;
+  extraTerms?: ReactNode;
   change: <K extends keyof DraftCustomerValues>(
     key: K,
     value: DraftCustomerValues[K],
@@ -262,6 +277,7 @@ export function OrderDraftCommercialTerms({
         <select
           id={draftTermsInputId("contentLanguage")}
           className="input"
+          disabled={readOnlyDocumentFields}
           value={values.contentLanguage}
           onChange={(event) => change("contentLanguage", event.currentTarget.value)}
         >
@@ -288,13 +304,15 @@ export function OrderDraftCommercialTerms({
           id={draftTermsInputId("dispatchInstructions")}
           rows={2}
           maxLength={SALES_DELIVERY_TEXT_LIMIT}
+          readOnly={readOnlyDocumentFields}
           value={values.dispatchInstructions}
           onChange={(event) => change("dispatchInstructions", event.currentTarget.value)}
         />
       </label>
+      {extraTerms}
     </>
   );
-  const defaultsAction = customerSelected && (
+  const defaultsAction = customerSelected && applyDefaults && (
     <Button
       size="sm"
       type="button"

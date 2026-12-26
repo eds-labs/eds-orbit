@@ -18,7 +18,15 @@ export const dimensions = [
 ] as const;
 export type Dimension = (typeof dimensions)[number];
 export type Comparison = "none" | "previous" | "year";
-export type ReportMetric =
+export type MetricDefinition = "orbit-native-v1" | "orbit-native-v2";
+export const sessionQualityMetrics = [
+  "pageviewsPerSession",
+  "sessionsWithPageviews",
+  "eventOnlySessions",
+  "averageLastPageDwellSeconds",
+] as const;
+type SessionQualityMetric = (typeof sessionQualityMetrics)[number];
+type BaseReportMetric =
   | "pageviews"
   | "events"
   | "sessions"
@@ -28,7 +36,9 @@ export type ReportMetric =
   | "averageDurationSeconds"
   | "bounceRate"
   | "conversions";
-export type ReportMetrics = Record<ReportMetric, number | null>;
+export type ReportMetric = BaseReportMetric | SessionQualityMetric;
+export type ReportMetrics = Record<BaseReportMetric, number | null> &
+  Partial<Record<SessionQualityMetric, number | null>>;
 export type ReportRow = {
   key: string;
   label: string;
@@ -79,6 +89,7 @@ export type ReportSelection = {
   endDate: string;
   compare: Comparison;
   filter: string;
+  metricDefinition?: MetricDefinition;
 };
 export function defaultPeriod(timezone: string, days = 28, now = new Date()) {
   let date: string;
@@ -126,6 +137,12 @@ export const filterNames: Partial<Record<Dimension, string>> = {
   os: "filterOs",
   event: "filterEvent",
 };
+export function realtimePath(projectId: string, selection: ReportSelection) {
+  const suffix = selection.metricDefinition
+    ? `/realtime?${new URLSearchParams({ metricDefinition: selection.metricDefinition })}`
+    : "/realtime";
+  return sitePath(projectId, selection.siteId, suffix);
+}
 export function reportPath(
   projectId: string,
   selection: ReportSelection,
@@ -141,6 +158,8 @@ export function reportPath(
     limit: String(limit),
     offset: String(offset),
   });
+  if (selection.metricDefinition)
+    query.set("metricDefinition", selection.metricDefinition);
   const filter = filterNames[dimension];
   if (filter && selection.filter) query.set(filter, selection.filter);
   return sitePath(projectId, selection.siteId, `/report?${query}`);
@@ -156,7 +175,10 @@ export function metricNumber(
       style: "percent",
       maximumFractionDigits: 1,
     }).format(value);
-  if (metric === "averageDurationSeconds")
+  if (
+    metric === "averageDurationSeconds" ||
+    metric === "averageLastPageDwellSeconds"
+  )
     return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)} s`;
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
     value,

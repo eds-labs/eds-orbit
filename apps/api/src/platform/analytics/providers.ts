@@ -1,14 +1,27 @@
+import { attributionResponseRef } from "./attribution-http-schema.ts";
 import { z } from "zod";
+import {
+  attributionDimensions,
+  attributionModels,
+  type AnalyticsSiteAttributionReport,
+} from "../../../../../packages/module-contracts/src/analytics-attribution.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { registeredWebsiteAnalytics } from "../modules/contributions.ts";
 import { DomainError } from "../../shared.ts";
+import {
+  conversionFilters,
+  conversionV2,
+  type ConversionSelection,
+  type ConversionV2Breakdown,
+} from "../../../../../packages/analytics-store/src/conversion-report-v2.ts";
 
 /** A public native site identity never substitutes for a Matomo connection grant. */
 export const websiteAnalyticsBinding = z.discriminatedUnion("provider", [
   z.strictObject({
     provider: z.literal("native"),
     siteId: z.uuid().transform((v) => v.toLowerCase()),
+    conversionDefinition: z.literal(conversionV2).optional(),
   }),
   z.strictObject({
     provider: z.literal("matomo"),
@@ -22,6 +35,44 @@ const label = z
   .min(1)
   .max(100)
   .regex(/^[^\p{C}]+$/u);
+export const attributionSelection = {
+  campaignId: z.uuid().optional(),
+  attributionModel: z.enum(attributionModels).optional(),
+  attributionDimension: z.enum(attributionDimensions).optional(),
+  macroGoalId: z.uuid().optional(),
+};
+export const websiteAttributionSchema = {
+  querystring: {
+    type: "object",
+    properties: {
+      campaignId: { type: "string", format: "uuid" },
+      attributionModel: { type: "string", enum: attributionModels },
+      attributionDimension: { type: "string", enum: attributionDimensions },
+      macroGoalId: { type: "string", format: "uuid" },
+    },
+  },
+  response: {
+    200: {
+      type: "object",
+      additionalProperties: true,
+      properties: {
+        attribution: attributionResponseRef,
+      },
+    },
+  },
+};
+
+export type AttributionSelection = z.output<
+  z.ZodObject<typeof attributionSelection>
+>;
+export function hasAttributionSelection(query: AttributionSelection) {
+  return Boolean(
+    query.campaignId ||
+    query.attributionModel ||
+    query.attributionDimension ||
+    query.macroGoalId,
+  );
+}
 export const websiteAnalyticsQuery = z
   .strictObject({
     provider: z.enum(["native", "matomo"]),
@@ -30,6 +81,10 @@ export const websiteAnalyticsQuery = z
     startDate: z.iso.date(),
     endDate: z.iso.date(),
     campaign: label.optional(),
+    ...conversionFilters,
+    ...attributionSelection,
+    goalId: z.uuid().optional(),
+    goalRevision: z.coerce.number().int().positive().optional(),
     page: z.string().url().max(2048).optional(),
     dimension: z
       .enum(["date", "page", "entry", "source", "campaign", "event"])
@@ -46,6 +101,37 @@ export const websiteAnalyticsQuery = z
     });
     if (!b.success)
       ctx.addIssue({ code: "custom", message: "ANALYTICS_BINDING_INVALID" });
+    if (
+      hasAttributionSelection(v) &&
+      (v.provider !== "native" ||
+        v.campaign ||
+        v.conversionClass ||
+        v.conversionSource ||
+        v.outcomeKind ||
+        v.goalId ||
+        v.goalRevision)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "NATIVE_ATTRIBUTION_SELECTION_REQUIRED",
+      });
+    if (v.provider === "matomo" && v.conversionDefinition)
+      ctx.addIssue({
+        code: "custom",
+        message: "NATIVE_CONVERSION_DEFINITION_REQUIRED",
+      });
+    if (
+      !v.conversionDefinition &&
+      (v.conversionClass ||
+        v.conversionSource ||
+        v.outcomeKind ||
+        v.goalId ||
+        v.goalRevision)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "CONVERSION_DEFINITION_REQUIRED",
+      });
     if (v.page) {
       const u = new URL(v.page);
       if (
@@ -61,17 +147,38 @@ export const websiteAnalyticsQuery = z
         });
     }
   });
-export type WebsiteAnalyticsRequest = {
-  startDate: string;
-  endDate: string;
-  campaign?: string;
-  page?: string;
-  dimension?: "date" | "page" | "entry" | "source" | "campaign" | "event";
-  source?: string;
+export type WebsiteAnalyticsRequest = ConversionSelection &
+  AttributionSelection & {
+    startDate: string;
+    endDate: string;
+    campaign?: string;
+    page?: string;
+    dimension?: "date" | "page" | "entry" | "source" | "campaign" | "event";
+    source?: string;
+    includeCampaignCosts?: boolean;
+  };
+export type CampaignEfficiency = {
+  costMicros: number | null;
+  currency: string | null;
+  cpcMicros: number | null;
+  cpaMicros: number | null;
+  roas: number | null;
+  reasons: string[];
 };
 export type WebsiteAnalyticsResult = {
   source: "orbit-native" | "matomo";
   metricDefinition: string;
+  conversionDefinition?: typeof conversionV2;
+  attribution?: AnalyticsSiteAttributionReport;
+  performance?: CampaignEfficiency;
+  conversionBreakdown?: ConversionV2Breakdown;
+  conversionSelection?: {
+    goalId?: string;
+    goalRevision?: number;
+    kind?: ConversionSelection["outcomeKind"];
+    classification?: ConversionSelection["conversionClass"];
+    attributionComplete: boolean;
+  };
   binding: WebsiteAnalyticsBinding;
   period: {
     startDate: string;
@@ -143,7 +250,11 @@ export async function readWebsiteAnalytics(
     ))
   )
     throw new DomainError("ANALYTICS_PROVIDER_ACCESS_DENIED", 403);
-  const result = await provider.read(scope, parsed, request);
+  const selection =
+    parsed.provider === "native" && parsed.conversionDefinition
+      ? { ...request, conversionDefinition: parsed.conversionDefinition }
+      : request;
+  const result = await provider.read(scope, parsed, selection);
   if (
     !(await scoped(scope.workspaceId, scope.projectId, (tx) =>
       provider.canRead(tx, scope, parsed),
@@ -157,6 +268,9 @@ export function queryBinding(q: z.output<typeof websiteAnalyticsQuery>) {
     provider: q.provider,
     siteId: q.siteId,
     ...(q.connectionId ? { connectionId: q.connectionId } : {}),
+    ...(q.conversionDefinition
+      ? { conversionDefinition: q.conversionDefinition }
+      : {}),
   });
 }
 /** Extension vocabulary only: owning domains decide whether and when their event occurs. */

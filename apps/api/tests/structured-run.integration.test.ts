@@ -182,6 +182,29 @@ describe.skipIf(!enabled)("structured runs", () => {
     expect((await reservations(s.budget.callKey)).map((r) => r.state)).toEqual(["settled"]);
   });
 
+  it("settles a configured agent's truncated tool batch without executing it or accepting its visible answer", async () => {
+    const onStep = vi.fn();
+    const onDiagnostic = vi.fn();
+    const s = spec({ kind: "agent_work", onStep, onDiagnostic });
+    mocked.truncated = true;
+    mocked.replies.push([
+      ...message({ summary: "looks complete", count: 1 }),
+      ...call("fixture_lookup", { size: 10 }),
+    ]);
+    expect(await runStructured(scope(), s)).toMatchObject({
+      status: "failed", code: "AGENT_OUTPUT_LIMIT", costMicros: 7,
+    });
+    expect(mocked.requests).toHaveLength(1);
+    expect(onStep).not.toHaveBeenCalled();
+    expect(onDiagnostic).toHaveBeenLastCalledWith(expect.objectContaining({
+      phase: "failed", errorCode: "AGENT_OUTPUT_LIMIT", attempt: 1,
+      inputTokens: 100, cachedTokens: 0, cacheWriteTokens: 0,
+      estimateMethod: "utf8_bytes_plus_overhead", durationMs: expect.any(Number),
+    }));
+    expect((await reservations(s.budget.callKey)).map((r) => [r.state, r.settledMicros]))
+      .toEqual([["settled", 7n]]);
+  });
+
   it("keeps an unclear call unknown and a repeated attempt from sending it again", async () => {
     const s = spec();
     mocked.replies.push(new Error("socket hang up"));

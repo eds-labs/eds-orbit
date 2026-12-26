@@ -8,6 +8,11 @@ export const analyticsModule: ServerModule = {
   dependsOn: [],
   entityKinds: [
     {
+      kind: "analytics_production_acceptance_runs",
+      description: "Project-scoped aggregate evidence for production Analytics acceptance",
+      exported: false,
+    },
+    {
       kind: "analytics_imports",
       description: "Durable authorized historical aggregate transfer",
       exported: false,

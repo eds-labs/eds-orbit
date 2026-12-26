@@ -132,7 +132,7 @@ export function ErpSection({
   children: ReactNode;
 }) {
   const { project, identity, locale } = useWorkspace();
-  const { table, modules, hrefOf, projectCenterHref } = useShell();
+  const { table, modules, hrefOf, projectCenterHref, features } = useShell();
   const pathname = usePathname();
   const params = useSearchParams();
   const location = pathname + (params.size ? `?${params}` : "");
@@ -166,10 +166,11 @@ export function ErpSection({
         hrefOf,
         projectCenterHref,
         locale,
+        features,
         moduleShown: (id) =>
           modules.some((module) => module.id === id && module.enabled),
       }),
-    [table, hrefOf, projectCenterHref, locale, modules],
+    [table, hrefOf, projectCenterHref, locale, modules, features],
   );
   return (
     <ErpFavoritesProvider
@@ -409,11 +410,23 @@ export function ErpRouteWorkspace({
     active &&
     favorites?.availableTargetIds.has(active.id) &&
     favorites.targets.has(active.id);
+  const view = params.get("view");
+  const canonicalView = params.get("erpView");
+  const categoryOverview = route.key === "inventory" && view === "categories";
+  const articleOverview =
+    route.key === "inventory" &&
+    !view &&
+    (!canonicalView || canonicalView === "articles");
+  const ordersOverview =
+    route.key === "sales-orders" &&
+    !view &&
+    (!canonicalView || canonicalView === "sales-orders");
+  const compactWorkspace = articleOverview || categoryOverview || ordersOverview;
   // Existing record and category links open their working context immediately.
   const localByDefault =
     route.key === "inventory-article" ||
     route.key === "sales-pricing" ||
-    (route.key === "inventory" && params.get("view") === "categories") ||
+    categoryOverview ||
     (!params.get("erpView") && route.key !== erpDashboard.routeKey) ||
     [
       "partner",
@@ -423,7 +436,6 @@ export function ErpRouteWorkspace({
       "addCustomer",
       "addSupplier",
     ].some((key) => params.has(key));
-  const canonicalView = params.get("erpView");
   const documentScope = route.key === "sales-record"
     ? ["kind", "id", "mode", "work"].map((key) => params.get(key) ?? "").join(":")
     : "";
@@ -437,7 +449,7 @@ export function ErpRouteWorkspace({
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const contextId = useId();
   return (
-    <div className={styles.workContext}>
+    <div className={cn(styles.workContext, compactWorkspace && styles.compactWorkContext)}>
       {!sales && (
         <Button
           className={styles.contextToggle}

@@ -93,7 +93,7 @@ export function ProjectPicker({
                 <FolderOpen aria-hidden="true" />
                 <span className="picker-label">
                   <strong>{p.name}</strong>
-                  <small>{p.timezone}</small>
+                  <small>{p.archivedAt ? (locale === "de" ? "Archiviert" : "Archived") : p.timezone}</small>
                 </span>
                 {p.role && <Badge>{p.role}</Badge>}
                 <ArrowRight aria-hidden="true" />

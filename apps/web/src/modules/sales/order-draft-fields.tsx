@@ -222,6 +222,12 @@ function isEmptyDraftLine(line: DraftLineFields) {
   );
 }
 
+type SavedOrderDraftRow = {
+  id: string;
+  amount?: string;
+  render: (controls: SalesPositionRowControls, index: number) => ReactNode;
+};
+
 export function OrderDraftLines({
   lines,
   base,
@@ -235,6 +241,7 @@ export function OrderDraftLines({
   locale,
   onChange,
   directSale,
+  revision,
   invalidId,
   disabled,
   L,
@@ -245,27 +252,38 @@ export function OrderDraftLines({
   prices: ReturnType<typeof useOrderDraftPrices>;
   canOverride: boolean;
   catalog: SalesLineCatalogResource;
-  decimals: number;
+  decimals?: number;
   quote?: SalesLineTotalsView | null;
   totals: ReactNode;
   locale: Locale;
   onChange: (lines: DraftLineFields[]) => void;
   directSale: boolean;
+  revision?: {
+    savedRows: readonly SavedOrderDraftRow[];
+    priceReviewEnabled: boolean;
+  };
   invalidId?: string;
   disabled: boolean;
   L: Localize;
 }) {
+  const savedRows = revision?.savedRows ?? [];
+  const newLine = () =>
+    revision
+      ? { ...draftLineFields(), unit: "piece", taxRate: "" }
+      : draftLineFields();
   const intake = useSalesDraftIntake({
     base: directSale ? null : base,
     rows: lines,
-    limit: orderLineLimit,
-    initialPlaceholder: lines.length === 1 && Boolean(lines[0] && isEmptyDraftLine(lines[0])),
+    limit: orderLineLimit - savedRows.length,
+    initialPlaceholder:
+      !revision && lines.length === 1 && Boolean(lines[0] && isEmptyDraftLine(lines[0])),
     disabled,
     createLine: (choice) => ({
-      ...draftLineFields(),
+      ...newLine(),
       source: choice.value,
       description: choice.name ?? choice.label,
-      unit: choice.unit ?? "",
+      unit: choice.unit ?? (revision ? choice.baseUnitCode ?? "piece" : ""),
+      ...(revision && { unitCode: choice.baseUnitCode }),
       articleName: choice.name,
     }),
     changeLines: onChange,
@@ -278,20 +296,50 @@ export function OrderDraftLines({
   ];
   const replace = (id: string, patch: Partial<DraftLineFields>) =>
     onChange(
-      lines.map((line) => (line.id === id ? { ...line, ...patch } : line)),
+      lines.map((line) => {
+        if (line.id !== id) return line;
+        const next = { ...line, ...patch };
+        if (
+          revision &&
+          line.selectedPrice &&
+          !("selectedPrice" in patch) &&
+          orderDraftPriceKey(pricingHeader, line) !==
+            orderDraftPriceKey(pricingHeader, next)
+        )
+          return {
+            ...next,
+            unitNet: automaticOrderPrice(line) ? "" : next.unitNet,
+            selectedPrice: undefined,
+            priceKey: undefined,
+          };
+        return next;
+      }),
     );
   return (
-    <SalesPositionEditor
-      rows={lines}
+    <SalesPositionEditor<DraftLineFields | SavedOrderDraftRow>
+      rows={[...savedRows, ...lines]}
       rowId={(line) => line.id}
       limit={orderLineLimit}
-      fastEntry={directSale ? undefined : intake.fastEntry}
+      fastEntry={
+        directSale
+          ? undefined
+          : {
+              ...intake.fastEntry,
+              secondaryAmount: (line, index) =>
+                "render" in line
+                  ? null
+                  : intake.fastEntry.secondaryAmount(line, index - savedRows.length),
+            }
+      }
+      hasRowActions={(line) => !("render" in line)}
+      allowRemoveLast={Boolean(revision)}
       onAdd={() => {
-        const line = draftLineFields();
+        const line = newLine();
         onChange([...lines, line]);
         return line.id;
       }}
       onDuplicate={(line) => {
+        if ("render" in line) return line.id;
         const id = crypto.randomUUID();
         const index = lines.findIndex((entry) => entry.id === line.id) + 1;
         onChange([
@@ -308,42 +356,48 @@ export function OrderDraftLines({
         ]);
         return id;
       }}
-      onRemove={(line) =>
-        onChange(lines.filter((entry) => entry.id !== line.id))
-      }
+      onRemove={(line) => {
+        if (!("render" in line))
+          onChange(lines.filter((entry) => entry.id !== line.id));
+      }}
       disabled={disabled}
       L={L}
       catalog={directSale ? catalog : undefined}
       totals={totals}
-      lineAmounts={
-        quote?.lines.map(({ net }) => `${net} ${quote.currency}`) ?? []
-      }
+      lineAmounts={[
+        ...savedRows.map(({ amount }) => amount),
+        ...(quote?.lines.map(({ net }) => `${net} ${quote.currency}`) ?? []),
+      ]}
       invalidId={invalidId}
-      renderRow={(line, index, controls) => (
-        <OrderDraftLine
-          {...{
-            line,
-            index,
-            controls,
-            base,
-            pricingHeader,
-            prices,
-            canOverride,
-            choices,
-            locations,
-            directSale,
-            decimals,
-            quote,
-            locale,
-            invalidId,
-            disabled,
-            L,
-            replace,
-          }}
-          catalog={catalog}
-          intakeChoice={intake.picked.get(line.source)}
-        />
-      )}
+      renderRow={(line, index, controls) => {
+        if ("render" in line) return line.render(controls, index);
+        return (
+          <OrderDraftLine
+            {...{
+              line,
+              index,
+              controls,
+              base,
+              pricingHeader,
+              prices,
+              canOverride,
+              choices,
+              locations,
+              directSale,
+              decimals,
+              locale,
+              invalidId,
+              disabled,
+              L,
+              replace,
+            }}
+            unitSnapshot={quote?.lines[index - savedRows.length]?.unitSnapshot}
+            revision={revision}
+            catalog={catalog}
+            intakeChoice={intake.picked.get(line.source)}
+          />
+        );
+      }}
     />
   );
 }
@@ -351,6 +405,7 @@ export function OrderDraftLines({
 function OrderDraftLine({
   line,
   index,
+  revision,
   controls: { details },
   base,
   pricingHeader,
@@ -362,7 +417,7 @@ function OrderDraftLine({
   intakeChoice,
   directSale,
   decimals,
-  quote,
+  unitSnapshot,
   locale,
   invalidId,
   disabled,
@@ -371,6 +426,7 @@ function OrderDraftLine({
 }: {
   line: DraftLineFields;
   index: number;
+  revision?: { priceReviewEnabled: boolean };
   controls: SalesPositionRowControls;
   base: string;
   pricingHeader: Parameters<typeof orderDraftPriceKey>[0];
@@ -381,8 +437,8 @@ function OrderDraftLine({
   catalog: SalesLineCatalogResource;
   intakeChoice?: Choice;
   directSale: boolean;
-  decimals: number;
-  quote?: SalesLineTotalsView | null;
+  decimals?: number;
+  unitSnapshot?: SalesLineTotalsView["lines"][number]["unitSnapshot"];
   locale: Locale;
   invalidId?: string;
   disabled: boolean;
@@ -429,11 +485,12 @@ function OrderDraftLine({
           : ((directSale
               ? selected?.label
               : (selected?.name ?? selected?.label)) ?? ""),
-      ...(!source && automaticOrderPrice(line) && {
+      ...((revision || (!source && automaticOrderPrice(line))) && {
         unitNet: "",
         appliedPrice: undefined,
         selectedPrice: undefined,
         priceKey: undefined,
+        ...(revision && { priceSource: undefined }),
       }),
       ...(sameArticle
         ? {}
@@ -489,6 +546,11 @@ function OrderDraftLine({
     invalidId,
     disabled,
     unitReadOnly: Boolean(line.source && line.unit),
+    ...(revision && {
+      readOnlyFields: ["discount"] as const,
+      maxLengths: { quantity: 14, unit: 160, unitNet: 21, taxRate: 6 },
+      taxEditable: true,
+    }),
     L,
     onChange: (change: Partial<SalesPositionTermsValue>) =>
       replace(line.id, {
@@ -511,7 +573,7 @@ function OrderDraftLine({
       ? "checking"
       : automaticOrderPrice(line) && line.priceKey !== pricingKey
         ? "review"
-        : positionPriceStatus(line.unitNet, line.priceSource, Boolean(line.source), decimals);
+        : decimals === undefined ? undefined : positionPriceStatus(line.unitNet, line.priceSource, Boolean(line.source), decimals);
   return (
     <>
       <div className="min-w-0" data-position-item>
@@ -596,12 +658,14 @@ function OrderDraftLine({
           {!directSale && (
             <>
               <div className="flex flex-wrap gap-2">
-                <SalesArticleCreateAction
-                  selectionRef={articleInput}
-                  onCreated={createArticle}
-                  disabled={disabled}
-                  L={L}
-                />
+                {!revision && (
+                  <SalesArticleCreateAction
+                    selectionRef={articleInput}
+                    onCreated={createArticle}
+                    disabled={disabled}
+                    L={L}
+                  />
+                )}
                 {line.source && (
                   <Button
                     type="button"
@@ -676,7 +740,7 @@ function OrderDraftLine({
                 </select>
               </label>
             )}
-          {line.source && (
+          {line.source && !revision && (
             <div className="grid gap-3 md:grid-cols-2">
               <SalesPositionText
                 field="articleName"
@@ -705,7 +769,7 @@ function OrderDraftLine({
             </div>
           )}
           <SalesPositionTerms {...terms} part="tax" />
-          {line.source && (
+          {line.source && (!revision || revision.priceReviewEnabled) && (
             <OrderDraftPriceControl
               base={base}
               header={pricingHeader}
@@ -719,7 +783,7 @@ function OrderDraftLine({
           )}
           <SalesPositionStockLocation location={choice?.stockLocation} L={L} />
           <SalesQuantityBasis
-            snapshot={quote?.lines[index]?.unitSnapshot}
+            snapshot={unitSnapshot}
             locale={locale}
           />
         </>,

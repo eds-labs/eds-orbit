@@ -1,5 +1,6 @@
 "use client";
 import { useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { ErpPageStar } from "@/platform/erp/workspace";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -7,6 +8,8 @@ import { Alert, Button, Empty, Loading } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import Link from "next/link";
 import { useShell } from "@/platform/shell/shell-context";
+import type { DeliveryShipmentProps } from "@/platform/shell/types";
+import { DispatchShipmentBatches } from "./delivery-shipment-workflow";
 import type { ShipmentOperationAssessment } from "../../../../../packages/schemas/src/shipment-article-logistics";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
@@ -97,12 +100,34 @@ type BundlePick = {
   }>;
 };
 export function ShippingView() {
-  const { project, identity } = useWorkspace();
-  const { modules } = useShell();
+  const { project, identity, locale } = useWorkspace();
+  const {
+    modules,
+    features,
+    dispatchWorkspace: DispatchWorkspace,
+    deliveryShipmentWorkflow: DeliveryShipmentWorkflow,
+  } = useShell();
   const access = modules.find(({ id }) => id === "logistics")?.access;
   const search = useSearchParams();
   const view = search.get("view");
   const scope = `${identity.user.id}:${project.workspaceId}:${project.id}:${access ?? ""}`;
+  if (view === "dispatch") {
+    if (features?.dispatchWorkspace === true && DispatchWorkspace) {
+      if (features.shipmentWorkflow && DeliveryShipmentWorkflow) {
+        return (
+          <DispatchShipmentBatches key={scope} scope={scope}>
+            <DispatchWorkspace prepareShipment={DeliveryShipmentWorkflow} />
+          </DispatchShipmentBatches>
+        );
+      }
+      return <DispatchWorkspace prepareShipment={DispatchShipmentPreparation} />;
+    }
+    return (
+      <div className="support-page">
+        <Alert>{locale === "de" ? "Die Versandabwicklung ist nicht verfügbar." : "The dispatch workspace is unavailable."}</Alert>
+      </div>
+    );
+  }
   if (view === "returns") return <LogisticsReturnsWorkspace />;
   if (isShippingSettingsView(view)) {
     return <ShippingSettingsWorkspace key={`${scope}:${view}`} view={view} />;
@@ -111,7 +136,28 @@ export function ShippingView() {
     <ShipmentsWorkspace
       key={scope}
       view={view}
-      shipmentId={search?.get("shipment") ?? null}
+      shipmentId={z.uuid().safeParse(search.get("shipment")).data ?? null}
+      dispatchReturn={features?.dispatchWorkspace ? search.get("dispatchReturn") : null}
+    />
+  );
+}
+
+function DispatchShipmentPreparation({
+  deliveryId,
+  reference,
+  onChanged,
+}: DeliveryShipmentProps) {
+  const { project, locale } = useWorkspace();
+  const { write } = useFinanceAccess();
+  if (!write) return null;
+  return (
+    <PrepareManagedShipment
+      key={deliveryId}
+      base={financePath(project.id) + "/shipping"}
+      deliveries={[{ id: deliveryId, externalKey: reference, lines: [] }]}
+      initialDeliveryId={deliveryId}
+      L={(de, en) => locale === "de" ? de : en}
+      onChanged={onChanged}
     />
   );
 }
@@ -147,9 +193,11 @@ function ShippingSettingsWorkspace({ view }: { view: ShippingSettingsView }) {
 function ShipmentsWorkspace({
   view,
   shipmentId,
+  dispatchReturn,
 }: {
   view: string | null;
   shipmentId: string | null;
+  dispatchReturn?: string | null;
 }) {
   const { project, locale, canEdit } = useWorkspace(),
     { owner, write } = useFinanceAccess(),
@@ -169,12 +217,19 @@ function ShipmentsWorkspace({
     ? shell.hrefOf("logistics-direct-fulfillment")
     : null;
   const base = financePath(project.id),
-    data = useResource<Shipping>(base + "/shipping");
+    data = useResource<Shipping>(
+      base + "/shipping" + (shipmentId ? "?" + new URLSearchParams({ shipment: shipmentId }) : ""),
+    );
   const [legacyOpen, setLegacyOpen] = useState(false);
   const legacySelection = useParcelLines(base + "/shipping", legacyOpen);
   const [createdReturn, setCreatedReturn] =
     useState<LogisticsReturnDetail | null>(null);
   const logisticsHref = shell.hrefOf("logistics");
+  const prefix = logisticsHref + "?";
+  const returnToDispatch = dispatchReturn?.startsWith(prefix) &&
+    new URLSearchParams(dispatchReturn.slice(prefix.length)).get("view") === "dispatch"
+    ? dispatchReturn
+    : null;
   useEffect(() => {
     if (!data.loading && shipmentId)
       document.getElementById(`shipment-${shipmentId}`)?.focus();
@@ -249,6 +304,9 @@ function ShipmentsWorkspace({
         )}
       >
         <ErpPageStar />
+        {returnToDispatch && <Button asChild size="sm" variant="outline">
+          <AppLink href={returnToDispatch}>{L("Zurück zur Versandabwicklung", "Back to dispatch workspace")}</AppLink>
+        </Button>}
       </PageHead>
       <AppLink className="text-link" href={returnHref(logisticsHref)}>
         {L("Kundenretouren", "Customer returns")}

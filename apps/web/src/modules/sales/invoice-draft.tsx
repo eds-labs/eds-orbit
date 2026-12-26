@@ -99,6 +99,7 @@ type DraftProps = {
   returnToDeliveryId?: string;
   returnToOrderId?: string;
   beforeOpenFull?: () => void;
+  draftOnly?: boolean;
   onSaved?: () => void;
   onDiscarded?: () => void;
 };
@@ -301,6 +302,7 @@ function InvoiceDraftEditor({
   returnToDeliveryId,
   returnToOrderId,
   beforeOpenFull,
+  draftOnly = false,
   onSaved,
   onDiscarded,
 }: DraftProps & {
@@ -989,10 +991,11 @@ function InvoiceDraftEditor({
   );
   // A retry replays the original request, even if it already consumed the balance.
   const issueReady =
+    !draftOnly &&
     !busy &&
     (Boolean(attempt) ||
       (!dirty && !conflict && Boolean(payload) && !contextResource.loading));
-  const issueAction = saved?.status === "draft" && write && (
+  const issueAction = !draftOnly && saved?.status === "draft" && write && (
     <Button
       type="button"
       size="sm"
@@ -1347,7 +1350,7 @@ function InvoiceDraftEditor({
   return (
     <>
       {editor}
-      {issueOpen && saved?.status === "draft" && write && (
+      {!draftOnly && issueOpen && saved?.status === "draft" && write && (
         <InvoiceIssueDialog
           path={base + "/invoice-drafts/" + saved.id}
           draftId={saved.id}

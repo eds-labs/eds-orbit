@@ -1,7 +1,9 @@
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { type DbTx, withSavepoint } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { registeredSalesReceiptAllocation } from "../../platform/modules/contributions.ts";
+import {
+  registeredSalesOrderReviewReceipts, registeredSalesReceiptAllocation,
+} from "../../platform/modules/contributions.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { canTrackStock } from "./article-policy.ts";
 import { readStockLocations } from "./stock-balances.ts";
@@ -109,9 +111,11 @@ export async function allocateSalesForReceipts(
   const receipts = movements.filter(
     ({ kind, delta }) => kind === "receipt" && delta > 0,
   );
-  if (!receipts.length || !salesReceiptAllocationEnabled()) return;
-  const allocate = registeredSalesReceiptAllocation();
-  if (!allocate) return;
+  if (!receipts.length) return;
+  const allocate = salesReceiptAllocationEnabled() ? registeredSalesReceiptAllocation() : undefined;
+  const wakeReviews = !replay && loadConfig().ORBIT_SALES_ORDER_REVIEW === "true"
+    ? registeredSalesOrderReviewReceipts() : undefined;
+  if (!allocate && !wakeReviews) return;
 
   const { workspaceId, projectId } = scope;
   const tenant = { workspaceId, projectId };
@@ -128,24 +132,36 @@ export async function allocateSalesForReceipts(
   )
     return;
 
+  async function reportAllocationFailure(error: unknown) {
+    const code = error instanceof DomainError && /^[A-Z0-9_]{1,80}$/u.test(error.code)
+      ? error.code : "SALES_RECEIPT_ALLOCATION_FAILED";
+    for (const { id, itemId } of receipts)
+      await audit(tx, scope, failedAllocation, id, { stockItemId: itemId, code });
+  }
+
   await withSavepoint(
     tx,
     async () => {
-      const confirmed: Parameters<typeof allocate>[2][number][] = [];
+      const confirmed: { movementId: string; stockItemId: string; quantity: number }[] = [];
       for (const { id, itemId } of receipts) {
         const origin = { movementId: id, stockItemId: itemId };
         const receipt = await readSalesAllocationReceipt(tx, scope, origin);
         if (receipt) confirmed.push({ ...origin, quantity: receipt.quantity });
       }
-      if (confirmed.length) await allocate(tx, scope, confirmed);
+      if (!confirmed.length) return;
+      if (allocate) await withSavepoint(tx,
+        () => allocate(tx, scope, confirmed),
+        (error) => reportAllocationFailure(error),
+      );
+      if (wakeReviews) await withSavepoint(tx,
+        () => wakeReviews(tx, scope, confirmed),
+        async (error) => {
+          const code = error instanceof DomainError ? error.code : "SALES_ORDER_REVIEW_RECEIPT_FAILED";
+          for (const { id } of receipts)
+            await audit(tx, scope, "inventory.receipt.sales_review_wake_failed", id, { code });
+        },
+      );
     },
-    async (error) => {
-      const code =
-        error instanceof DomainError && /^[A-Z0-9_]{1,80}$/u.test(error.code)
-          ? error.code
-          : "SALES_RECEIPT_ALLOCATION_FAILED";
-      for (const { id, itemId } of receipts)
-        await audit(tx, scope, failedAllocation, id, { stockItemId: itemId, code });
-    },
+    reportAllocationFailure,
   );
 }

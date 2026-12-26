@@ -1,11 +1,16 @@
 import { formText as t, type ActionField } from "@/platform/ui/action-form";
+import type { ShipmentInput } from "../../../../../packages/schemas/src/customer-shipping";
 
 type Localize = (de: string, en: string) => string;
 
-export function transportFields(L: Localize): ActionField[] {
+export function transportFields(
+  L: Localize,
+  values?: ShipmentInput["parcel"]["transport"],
+): ActionField[] {
   return [
     {
       name: "transportMode",
+      value: values?.mode,
       required: false,
       label: L("Verkehrsträger", "Transport mode"),
       options: [
@@ -22,11 +27,13 @@ export function transportFields(L: Localize): ActionField[] {
     },
     {
       name: "transportPackaging",
+      value: values?.packaging,
       required: false,
       label: L("Verpackung", "Packaging"),
     },
     {
       name: "transportCondition",
+      value: values?.condition,
       required: false,
       label: L("Zustand", "Condition"),
       options: [

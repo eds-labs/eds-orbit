@@ -1,29 +1,32 @@
 import { z } from "zod";
 import { linkAllowed, wordCount, isOrbitDoc, type TextRun } from "../../../../../packages/content-doc/src/index.ts";
-import { agentExecutionRequester } from "../../platform/agents/agent-execution.ts";
+import { agentExecutionRequester, currentAgentExecution } from "../../platform/agents/agent-execution.ts";
 import { assertEditorialTarget } from "./editorial.ts";
 import { cmsEditorialContextTool, publicFactEvidence, saveEditorialEvidence } from "./editorial-context.ts";
 import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { PermissionDef } from "../../../../../packages/module-contracts/src/index.ts";
 import { defineTool, type ToolContext } from "../../platform/agents/tools/registry.ts";
+import { jsonBytes, recordsWithinBytes, toolTextPage } from "../../platform/agents/tools/result-page.ts";
 import { CMS_SCOPE } from "../../platform/mcp/scopes.ts";
 import { mcpApproveUrl, mcpProposalOrigin, mcpRequester } from "../../platform/mcp/proposals.ts";
 import { assertModuleEnabledFor } from "../../platform/modules/enforcement.ts";
 import { modelParameters, readOperation, serviceArgs } from "../../platform/tasks/operation-tools.ts";
 import { userScoped } from "../../platform/tenancy/scope.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
-import type { RequestedBy } from "../action-requests.ts";
+import { currentActionRequestStatus, type RequestedBy } from "../action-requests.ts";
 import { data, DomainError, hash } from "../../shared.ts";
 import { entryStatus, submitOriginDraft } from "./contract.ts";
 import { activeSeoContentWorkOrder, assertSeoArticleDraftDestination } from "./seo-brief-handoff.ts";
+import { encodeCursor, lockEntry } from "./entries/common.ts";
 import { getEntry, insertEntry, listEntries, saveDraft, sitesOf } from "./entries/entries.ts";
+import { contentHashOf, snapshotOf } from "./entries/revisions.ts";
 import { requireCms } from "./gate.ts";
 import { importAsset, listAssets } from "./media/assets.ts";
 import { CMS_COMPOSE, CMS_PUBLISH_REQUEST, CMS_READ } from "./permissions.ts";
 import { requestPublication } from "./publishing/approval.ts";
 import { preflight } from "./publishing/preflight.ts";
-import { pendingRequestFor } from "./publishing/requests.ts";
+import { pendingRequestFor, PUBLISH_ACTION } from "./publishing/requests.ts";
 import { listSites } from "./sites/sites.ts";
 import { seoSchema } from "./types/seo.ts";
 
@@ -137,7 +140,19 @@ export const cmsEntriesTool = readOperation({
     .strict(),
   permission: CMS_READ,
   async run(tx, scope, args) {
-    return listEntries(tx, scope, { ...args, ...(args.limit ? { limit: args.limit } : {}) });
+    if (!currentAgentExecution()) return listEntries(tx, scope, args);
+    const page = await listEntries(tx, scope, { ...args, limit: Math.min(args.limit ?? 8, 12) });
+    const records = page.items.map(({ id, type, locale, translationGroupId, slug, status, publishedRevisionId, version, title, excerpt, pendingRequest }) => ({
+      id, type, locale, translationGroupId, slug, status, publishedRevisionId, version, title, excerpt, pendingRequest,
+    }));
+    const items = recordsWithinBytes(records, 7600);
+    const last = page.items[items.length - 1];
+    return {
+      items,
+      nextCursor: last && items.length < records.length
+        ? encodeCursor({ id: last.id, updatedAt: new Date(last.updatedAt) })
+        : page.nextCursor,
+    };
   },
 });
 
@@ -146,8 +161,13 @@ export const cmsEntryGetTool = readOperation({
   name: "cms_entry_get",
   agent: { title: { en: "Article and checks", de: "Artikel und Prüfung" }, summary: { en: "Reads the draft, version and publication checks.", de: "Liest Entwurf, Version und Veröffentlichungsprüfung." } },
   description:
-    "One entry: its draft (title, excerpt, body as orbit-doc, SEO, fields, images, terms, authors, version), the live revision, the sites, live URLs, an open request and what would stop its publication (preflight issues). Set includeBody false for a compact post-save check with word count instead of the article body.",
-  input: z.object({ entryId: id, includeBody: z.boolean().optional() }).strict(),
+    "One entry: its draft (title, excerpt, body as orbit-doc, SEO, fields, images, terms, authors, version), the live revision, the sites, live URLs, an open request and what would stop its publication (preflight issues). Configured agents omit the body by default. Set includeBody true to read it; follow nextBodyOffset with the same draftVersion for a large body. Set includeBody false for a compact post-save check with word count.",
+  input: z.object({
+    entryId: id,
+    includeBody: z.boolean().optional(),
+    bodyOffset: z.int().min(0).optional(),
+    draftVersion: z.int().min(1).optional(),
+  }).strict(),
   permission: CMS_READ,
   async run(tx, scope, args) {
     const entry = await getEntry(tx, scope, args.entryId);
@@ -156,11 +176,18 @@ export const cmsEntryGetTool = readOperation({
     const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: row.id, projectId: scope.projectId } });
     const issues = await preflight(tx, scope, row, { ...draft, slug: row.slug }, await sitesOf(tx, scope, row.id));
     const checks = { preflight: { ok: issues.length === 0, issues }, wordCount: isOrbitDoc(draft.body) ? wordCount(draft.body) : null, urls: status?.urls ?? [] };
-    if (args.includeBody === false) {
-      const { body: _body, ...draftSummary } = entry.draft;
-      return { ...checks, ...entry, draft: draftSummary, bodyOmitted: true };
-    }
-    return { ...checks, ...entry };
+    const agent = Boolean(currentAgentExecution());
+    if (!agent && args.includeBody !== false) return { ...checks, ...entry };
+    const { body, ...draftSummary } = entry.draft;
+    const compact = { ...checks, ...entry, draft: draftSummary, bodyOmitted: true };
+    if (args.includeBody !== true) return compact;
+    if ((args.bodyOffset !== undefined && args.draftVersion === undefined) ||
+      (args.draftVersion !== undefined && args.draftVersion !== draft.version))
+      throw new DomainError("CMS_DRAFT_VERSION_CONFLICT", 409);
+    if (args.bodyOffset === undefined && jsonBytes(body) <= 4600)
+      return { ...checks, ...entry };
+    const page = toolTextPage(JSON.stringify(body), args.bodyOffset ?? 0, 4600);
+    return { ...compact, bodyJson: page.text, nextBodyOffset: page.nextOffset };
   },
 });
 
@@ -181,11 +208,25 @@ export const cmsMediaListTool = readOperation({
   ...shared,
   name: "cms_media",
   agent: { title: { en: "Article images", de: "Artikelbilder" }, summary: { en: "Lists images and localized alternative text.", de: "Listet Bilder und sprachabhängige Alternativtexte." } },
-  description: "Images of the content media library: assetId, size, alt text per language and AI label state. q searches names.",
-  input: z.object({ q: z.string().trim().min(1).max(100).optional(), cursor: z.string().max(200).optional() }).strict(),
+  description: "Images of the content media library with asset IDs, size and AI label state. Configured agents get the available alt text languages; pass locale to read one localized alt text. q searches names; follow nextCursor with the same q.",
+  input: z.object({
+    q: z.string().trim().min(1).max(100).optional(),
+    cursor: z.string().max(200).optional(),
+    locale: locale.optional(),
+  }).strict(),
   permission: CMS_READ,
   async run(tx, scope, args) {
-    return listAssets(tx, scope, args);
+    const { locale: language, ...query } = args;
+    if (!currentAgentExecution()) return listAssets(tx, scope, query);
+    const page = await listAssets(tx, scope, { ...query, limit: 3 });
+    return {
+      items: page.items.map(({ id, name, mime, width, height, bytes, alt, aiLabel, version }) => ({
+        id, name, mime, width, height, bytes, aiLabel, version,
+        altLocales: Object.keys(alt).sort(),
+        ...(language ? { alt: alt[language] ?? null } : {}),
+      })),
+      nextCursor: page.nextCursor,
+    };
   },
 });
 
@@ -228,8 +269,8 @@ const draftResponsesParameters = (input: z.ZodObject) =>
     input.omit({ body: true, fields: true }).extend(draftSeoInput.shape),
   );
 
-function normalizeAgentDraftSeo(ctx: ToolContext, raw: unknown) {
-  if (ctx.principal && raw && typeof raw === "object" && "seo" in raw && raw.seo != null) {
+function normalizeAgentDraftSeo(raw: unknown) {
+  if (raw && typeof raw === "object" && "seo" in raw && raw.seo != null) {
     return { ...raw, ...serviceArgs(draftSeoInput, { seo: raw.seo }) };
   }
   return raw;
@@ -254,10 +295,14 @@ export const cmsDraftCreateTool = defineTool({
   deferLoading: true,
   exposure: { assistant: false, mcp: true, agent: true },
   outputSchema: draftOutput,
+  agentTestPreview(raw) {
+    const input = createInput.parse(serviceArgs(createInput, normalizeAgentDraftSeo(raw)));
+    return { title: input.title, locale: input.locale, excerpt: input.excerpt, text: input.text };
+  },
   async execute(ctx, raw) {
     const args = serviceArgs(
       createInput,
-      normalizeAgentDraftSeo(ctx, raw),
+      ctx.principal ? normalizeAgentDraftSeo(raw) : raw,
     ) as z.infer<typeof createInput>;
     await guard(ctx.scope, CMS_COMPOSE);
     const { idempotencyKey, translationOf, factIds, ...rest } = args;
@@ -295,6 +340,14 @@ export const cmsDraftCreateTool = defineTool({
         if (evidence && !saved.deduplicated) await saveEditorialEvidence(tx, ctx.scope, saved.entryId, evidence);
         return { entryId: saved.entryId, draftVersion: saved.draftVersion, deduplicated: saved.deduplicated };
       }
+      const principal = ctx.principal;
+      const evidence = principal ? await publicFactEvidence(tx, ctx, factIds ?? []) : undefined;
+      const retryRoot = principal?.retryRootWorkOrderId ?? principal?.retryOfWorkOrderId;
+      if (principal) {
+        const lineage = retryRoot ?? principal.workOrderId;
+        const key = ["cms-draft-lineage", ctx.scope.workspaceId, ctx.scope.projectId, principal.agentId, lineage].join(":");
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+      }
       const lockKey = `orbit:cms_draft_create:${ctx.scope.projectId}:${ctx.scope.userId}:${clientOf(ctx)}:${idempotencyKey}`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       // A retry finds the entry it made: same member, client and key.
@@ -314,7 +367,39 @@ export const cmsDraftCreateTool = defineTool({
         const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: earlier.id, projectId: ctx.scope.projectId } });
         return { entryId: earlier.id, draftVersion: draft.version, deduplicated: true };
       }
-      const evidence = ctx.principal ? await publicFactEvidence(tx, ctx, factIds ?? []) : undefined;
+      if (principal) {
+        const candidates = await tx.cmsEntry.findMany({
+          where: {
+            workspaceId: ctx.scope.workspaceId,
+            projectId: ctx.scope.projectId,
+            type: rest.type ?? "article",
+            locale: rest.locale,
+            AND: [
+              { originRef: { path: ["tool"], equals: "cms_draft_create" } },
+              { originRef: { path: ["agentId"], equals: principal.agentId } },
+              { OR: [
+                { originRef: { path: ["workOrderId"], equals: principal.workOrderId } },
+                ...(retryRoot ? [
+                  { originRef: { path: ["workOrderId"], equals: retryRoot } },
+                  { originRef: { path: ["retryRootWorkOrderId"], equals: retryRoot } },
+                ] : []),
+              ] },
+            ],
+          },
+        });
+        let conflicting = false;
+        for (const candidate of candidates) {
+          const ref = candidate.originRef as { argsHash?: string; workOrderId?: string };
+          const sameSites = (await sitesOf(tx, ctx.scope, candidate.id)).sort().join() === [...(rest.siteIds ?? [])].sort().join();
+          if (!sameSites) continue;
+          if (!candidate.archivedAt && ref.argsHash === argsHash) {
+            const draft = await tx.cmsDraft.findFirstOrThrow({ where: { entryId: candidate.id, projectId: ctx.scope.projectId } });
+            return { entryId: candidate.id, draftVersion: draft.version, deduplicated: true };
+          }
+          if (retryRoot && ref.workOrderId !== principal.workOrderId) conflicting = true;
+        }
+        if (conflicting) throw new DomainError("CMS_AGENT_DRAFT_RETRY_CONFLICT", 409);
+      }
       let translationGroupId: string | undefined;
       if (translationOf) {
         const parent = await tx.cmsEntry.findFirst({ where: { id: translationOf, projectId: ctx.scope.projectId, archivedAt: null } });
@@ -332,7 +417,12 @@ export const cmsDraftCreateTool = defineTool({
         ...(translationGroupId ? { translationGroupId } : {}),
         origin: ctx.channel ? "mcp" : "assistant",
         originRef: { tool: "cms_draft_create", clientId: clientOf(ctx), idempotencyKey, argsHash,
-          ...(ctx.principal ? { agentId: ctx.principal.agentId, workOrderId: ctx.principal.workOrderId, editorialEvidence: evidence } : {}),
+          ...(principal ? {
+            agentId: principal.agentId,
+            workOrderId: principal.workOrderId,
+            ...(retryRoot ? { retryRootWorkOrderId: retryRoot } : {}),
+            editorialEvidence: evidence,
+          } : {}),
         },
         draft: {
           title: rest.title,
@@ -375,7 +465,7 @@ export const cmsDraftUpdateTool = defineTool({
   async execute(ctx, raw) {
     const args = serviceArgs(
       updateInput,
-      normalizeAgentDraftSeo(ctx, raw),
+      ctx.principal ? normalizeAgentDraftSeo(raw) : raw,
     ) as z.infer<typeof updateInput>;
     await guard(ctx.scope, CMS_COMPOSE);
     const { entryId, version, text, body, factIds, ...rest } = args;
@@ -507,6 +597,56 @@ export const cmsPublishProposeTool = defineTool({
       if (await activeSeoContentWorkOrder(tx, ctx.scope, ctx.principal))
         throw new DomainError("SEO_CMS_HANDOFF_DRAFT_ONLY", 403);
       await assertEditorialTarget(tx, ctx.scope, ctx.principal, { entryId: args.entryId, publication: true });
+      const principal = ctx.principal;
+      const requestHash = principal ? hash(args) : undefined;
+      const retryRoot = principal?.retryRootWorkOrderId ?? principal?.retryOfWorkOrderId;
+      if (principal) {
+        const entry = await lockEntry(tx, ctx.scope, args.entryId);
+        const lineage = retryRoot ?? principal.workOrderId;
+        const prior = await tx.entity.findFirst({
+          where: {
+            workspaceId: ctx.scope.workspaceId,
+            projectId: ctx.scope.projectId,
+            kind: "action_requests",
+            AND: [
+              { data: { path: ["actionType"], equals: PUBLISH_ACTION } },
+              { data: { path: ["payload", "entryId"], equals: args.entryId } },
+              { data: { path: ["requestedBy", "agentId"], equals: principal.agentId } },
+              { OR: [
+                { data: { path: ["requestedBy", "workOrderId"], equals: principal.workOrderId } },
+                ...(retryRoot ? [
+                  { data: { path: ["requestedBy", "workOrderId"], equals: retryRoot } },
+                ] : []),
+                { data: { path: ["payload", "agentRequest", "lineage"], equals: lineage } },
+              ] },
+            ],
+          },
+          orderBy: { createdAt: "desc" },
+        });
+        if (prior) {
+          const stored = data(prior);
+          if (stored.payload?.agentRequest?.argsHash !== requestHash)
+            throw new DomainError("CMS_AGENT_APPROVAL_RETRY_CONFLICT", 409);
+          if (currentActionRequestStatus(stored) !== "pending")
+            throw new DomainError("CMS_AGENT_APPROVAL_ALREADY_DECIDED", 409);
+          const draft = await tx.cmsDraft.findFirstOrThrow({
+            where: { projectId: ctx.scope.projectId, entryId: entry.id },
+          });
+          const siteIds = (await sitesOf(tx, ctx.scope, entry.id)).sort();
+          if (entry.archivedAt ||
+            (args.draftVersion !== undefined && args.draftVersion !== draft.version) ||
+            stored.payload.contentHash !== contentHashOf(snapshotOf(entry, draft)) ||
+            JSON.stringify(stored.payload.siteIds) !== JSON.stringify(siteIds))
+            throw new DomainError("CMS_AGENT_APPROVAL_RETRY_CONFLICT", 409);
+          return {
+            status: "pending_approval" as const,
+            actionRequestId: prior.id,
+            deduplicated: true,
+            expiresAt: String(stored.expiresAt),
+            approveUrl: mcpApproveUrl(ctx.scope.projectId),
+          };
+        }
+      }
       const pending = await pendingRequestFor(tx, ctx.scope, args.entryId);
       if (pending) {
         const row = await tx.entity.findFirstOrThrow({ where: { id: pending.id, projectId: ctx.scope.projectId } });
@@ -516,7 +656,9 @@ export const cmsPublishProposeTool = defineTool({
         throw new DomainError("CMS_REQUEST_PENDING", 409);
       }
       const { entryId, ...input } = args;
-      const result = await requestPublication(tx, ctx.scope, entryId, input, requester);
+      const result = await requestPublication(tx, ctx.scope, entryId, input, requester,
+        principal && requestHash ? { lineage: retryRoot ?? principal.workOrderId, argsHash: requestHash } : undefined,
+      );
       const row = await tx.entity.findFirstOrThrow({ where: { id: result.requestId!, projectId: ctx.scope.projectId } });
       return {
         status: "pending_approval" as const,

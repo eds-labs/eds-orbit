@@ -595,7 +595,7 @@ export function keptSuffix(search: string, hash: string): string {
 }
 
 type Membership = {
-  projects: ReadonlyArray<{ id: string; workspaceId: string }>;
+  projects: ReadonlyArray<{ id: string; workspaceId: string; archivedAt?: string | null }>;
   workspaces: ReadonlyArray<{ id: string }>;
 };
 
@@ -604,9 +604,10 @@ export function defaultProject(
   identity: Membership,
   lastProjectId: string | null,
 ): string | null {
-  if (lastProjectId && identity.projects.some((p) => p.id === lastProjectId))
+  const active = identity.projects.filter((project) => !project.archivedAt);
+  if (lastProjectId && active.some((p) => p.id === lastProjectId))
     return lastProjectId;
-  return identity.projects.length === 1 ? identity.projects[0]!.id : null;
+  return active.length === 1 ? active[0]!.id : null;
 }
 
 /** Where the start page leads when no project can be chosen automatically. */

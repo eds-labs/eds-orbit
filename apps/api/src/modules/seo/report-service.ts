@@ -199,6 +199,7 @@ export function paginateSeoRows(
   input: SeoReportInput,
   identity: unknown,
   rowSize?: (row: SeoReportOutput["rows"][number]) => number,
+  pageBytes = 32 * 1024,
 ): {
   rows: SeoReportOutput["rows"];
   pagination: SeoReportOutput["pagination"];
@@ -255,7 +256,7 @@ export function paginateSeoRows(
     const size = rowSize
       ? rowSize(row)
       : Buffer.byteLength(JSON.stringify(row));
-    if (selected.length && bytes + size > 32 * 1024) break;
+    if (selected.length && bytes + size > pageBytes) break;
     selected.push(row);
     bytes += size;
   }
@@ -391,8 +392,11 @@ export async function readSeoReport(
   scope: Scope,
   kind: SeoReportKind,
   raw: unknown,
+  options: { compactAgentPage?: boolean } = {},
 ): Promise<SeoReportOutput> {
-  const input = seoReportInput.parse(raw);
+  const parsed = seoReportInput.parse(raw);
+  const input = options.compactAgentPage ? { ...parsed, limit: Math.min(parsed.limit, 8) } : parsed;
+  const pageBytes = options.compactAgentPage ? 5600 : undefined;
   const current = await actorScope(
     scope.workspaceId,
     scope.projectId,
@@ -499,6 +503,7 @@ export async function readSeoReport(
               records: hash(records),
             },
             (row) => Buffer.byteLength(JSON.stringify(byId.get(row.keys[0]!))),
+            pageBytes,
           );
           result.pagination = page.pagination;
           result.data.records = page.rows.map((row) => byId.get(row.keys[0]!)!);
@@ -569,6 +574,7 @@ export async function readSeoReport(
               Buffer.byteLength(
                 JSON.stringify(normalizedByPath.get(row.keys[0]!)),
               ),
+            pageBytes,
           );
           result.pagination = paged.pagination;
           result.data.sitemaps = paged.rows.map((row) =>
@@ -646,6 +652,7 @@ export async function readSeoReport(
               input,
               result,
               false,
+              pageBytes,
             );
           } else {
             try {
@@ -656,6 +663,7 @@ export async function readSeoReport(
                 input,
                 result,
                 recordAuthorization,
+                pageBytes,
               );
             } catch (error) {
               const safe = safeProviderError(error);
@@ -668,6 +676,7 @@ export async function readSeoReport(
                 input,
                 result,
                 true,
+                pageBytes,
               );
             }
           }
@@ -830,6 +839,7 @@ async function performance(
   input: SeoReportInput,
   result: SeoReportOutput,
   recordAuthorization: (fingerprint: string) => void,
+  pageBytes?: number,
 ) {
   const filters = {
     provider: input.provider,
@@ -946,7 +956,7 @@ async function performance(
       input: identity,
       period: result.period,
       comparisonPeriod: result.comparisonPeriod,
-    }),
+    }, undefined, pageBytes),
   );
 }
 
@@ -957,6 +967,7 @@ async function applyPersistedPerformance(
   input: SeoReportInput,
   result: SeoReportOutput,
   fallback: boolean,
+  pageBytes?: number,
 ) {
   const { identity, current, previous, lastSyncedAt } =
     await persistedSeoPerformance(
@@ -1017,7 +1028,7 @@ async function applyPersistedPerformance(
       source: "persisted",
       sortBy: input.sortBy,
       sortOrder: input.sortOrder,
-    }),
+    }, undefined, pageBytes),
   );
   return identity;
 }

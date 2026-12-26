@@ -130,3 +130,22 @@
   gap: 16px;
   min-width: 0;
 }
+
+.campaignTools {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  min-width: 0;
+}
+.campaignTools > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.campaignTools[open] > summary {
+  margin-bottom: 16px;
+}
+@media (max-width: 760px) {
+  .filters > div:has(select) {
+    overflow: clip;
+    overflow-clip-margin: 4px;
+  }
+}

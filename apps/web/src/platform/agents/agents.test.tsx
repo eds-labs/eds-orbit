@@ -32,6 +32,7 @@ import {
   agentPermissionsHref,
 } from "./builder";
 import { ExecutionView } from "./executions";
+import { RunNowButton } from "./manual-run";
 import {
   activationBody,
   agentFigures,
@@ -62,7 +63,7 @@ const identity: Identity = {
 
 function render(
   node: React.ReactNode,
-  { locale = "en" as Locale, owner = true } = {},
+  { locale = "en" as Locale, owner = true, canEdit = true } = {},
 ) {
   const shell = {
     hrefOf: (key: string) => `/p/p1/${key}`,
@@ -76,7 +77,7 @@ function render(
           identity,
           locale,
           t: (k) => k,
-          canEdit: true,
+          canEdit,
           isOwner: owner,
           revision: 0,
           refresh: () => {},
@@ -564,6 +565,20 @@ const workOrder = (extra: Partial<WorkOrderView> = {}): WorkOrderView => ({
   ...extra,
 });
 
+describe("manual start", () => {
+  it("offers a start for active schedule-only agents in compact and detail layouts", () => {
+    const scheduled = agent({
+      status: "active",
+      active: { ...config, triggers: [{ kind: "schedule", rhythm: "weekly", times: ["09:00"], days: [2, 6] }] },
+    });
+    for (const compact of [false, true]) {
+      expect(render(<RunNowButton agent={scheduled} compact={compact} />, { locale: "de" })).toContain("Jetzt ausführen");
+    }
+    expect(render(<RunNowButton agent={scheduled} />, { canEdit: false })).not.toContain("Run now");
+    expect(render(<RunNowButton agent={{ ...scheduled, status: "paused" }} />)).not.toContain("Run now");
+  });
+});
+
 describe("execution detail", () => {
   it("shows the error text, the people it acts for, steps and approvals", () => {
     const html = render(
@@ -588,6 +603,38 @@ describe("execution detail", () => {
     // An ended execution offers a retry, not a cancel.
     expect(html).toContain("Erneut ausführen");
     expect(html).not.toContain(">Abbrechen<");
+  });
+
+  it("shows measured context, settled and reserved cost, and the simulated draft", () => {
+    const html = render(
+      <ExecutionView
+        item={workOrder({
+          mode: "test",
+          status: "running",
+          errorCode: null,
+          spentMicros: 0,
+          result: { testPreviews: [{ title: "Test article", text: "Useful text" }] },
+          progress: {
+            spend: { settledMicros: 50_000, reservedMicros: 30_000, unknownMicros: 0 },
+            calls: [{
+              attempt: 2, phase: "succeeded", model: "fixture-model", provider: "openai",
+              inputBytes: 12000, estimatedInputTokens: 13024, inputLimitTokens: 64000,
+              contextWindowTokens: null, maxOutputTokens: 7000,
+              rawToolOutputBytes: 9000, toolOutputBytes: 5000,
+              compactedGroups: 1, bytesBeforeCompaction: 16000,
+              costMicros: 50_000, inputTokens: 3000, outputTokens: 20,
+              reasoningTokens: 3, errorCode: null,
+            }],
+          },
+        })}
+        agentId="a1"
+        canRun
+        onChanged={() => {}}
+      />,
+    );
+    for (const value of ["Test run", "Test article", "fixture-model", "3,000 / 64,000", "12,000 B", "$0.05 of $0.50", "$0.03"]) {
+      expect(html).toContain(value);
+    }
   });
 
   it("offers cancel for an open execution and nothing to members who may not run", () => {

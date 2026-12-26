@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -86,6 +87,7 @@ async function selectArticle(
   );
   await page.goto(list);
   if (profile === "quick") {
+    await openArticleListOption(page, "Orbit Studio");
     await expect(
       page.getByRole("button", { name: "Customize columns", exact: true }),
     ).toBeVisible();

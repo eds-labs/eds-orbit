@@ -3,6 +3,7 @@ import { Pool, type PoolClient } from "pg";
 import { z } from "zod";
 import {
   conversionConfigSchema,
+  currencyMinorUnitExponent,
   serverConversionSchema,
   type GoalDefinition,
   type FunnelDefinition,
@@ -11,9 +12,42 @@ import {
   provisionConversions,
   siteConversionConfig,
 } from "./conversion-config.ts";
+import {
+  campaignCatalogSchema,
+  campaignObservationSchema,
+  type CampaignCatalogEntry,
+} from "../../module-contracts/src/analytics-campaigns.ts";
+import { attributionInternalHostsSchema } from "../../module-contracts/src/analytics-attribution.ts";
+import {
+  acquisitionSchema,
+  attributionObservationVersion,
+  campaignEvidenceSchema,
+  enrichAttribution,
+} from "./attribution-observation.ts";
+import { analyticsAttribution } from "./attribution-report.ts";
 import { isErpCountryCode } from "../../module-contracts/src/countries.ts";
 import { analyticsImports } from "./import-history.ts";
 import { analyticsReporting } from "./reporting.ts";
+import {
+  analyticsDataQuality,
+  readQualityServiceStatus,
+  recordQualityCount,
+} from "./data-quality.ts";
+import {
+  AnalyticsEventTimeError,
+  observationVersion,
+  sessionSequence,
+  validBrowserObservation,
+  withinAnalyticsEventWindow,
+} from "./browser-observation.ts";
+import {
+  AnalyticsBusinessConflict,
+  businessBoundInWindow,
+  businessVersion,
+  canonicalBusinessFingerprint,
+  scopedBusinessBrowserContextSchema,
+  validBusinessMeasurement,
+} from "./business-observation.ts";
 import {
   stageDerived,
   refreshDerived,
@@ -38,6 +72,8 @@ export type AnalyticsSite = {
   configVersion: number;
   validUntil: Date;
   suspended?: boolean;
+  campaignCatalog?: CampaignCatalogEntry[];
+  attributionInternalHosts?: string[];
   goals?: GoalDefinition[];
   funnels?: FunnelDefinition[];
   name?: string;
@@ -62,6 +98,14 @@ const cleanUrl = z
       return false;
     }
   });
+function isCanonicalObservationUrl(value: string) {
+  try {
+    return new URL(value).href === value;
+  } catch {
+    return false;
+  }
+}
+const scopedBrowserId = z.uuid({ version: "v8" });
 const label = z
   .string()
   .max(100)
@@ -76,10 +120,16 @@ export const analyticsGeographySchema = z
       .string()
       .regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/)
       .optional(),
-    source: z.literal("server"),
+    source: z.enum(["server", "local_geoip"]),
+    databaseVersion: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]{1,40}$/)
+      .optional(),
   })
   .refine(
-    (v) => !v.region || v.region.startsWith(v.country + "-"),
+    (v) =>
+      (!v.region || v.region.startsWith(v.country + "-")) &&
+      (!v.databaseVersion || v.source === "local_geoip"),
     "GEOGRAPHY_REGION_COUNTRY_MISMATCH",
   );
 export const sanitizedEventSchema = z
@@ -108,6 +158,15 @@ export const sanitizedEventSchema = z
       .uuid()
       .transform((v) => v.toLowerCase())
       .optional(),
+    observationVersion,
+    sessionSequence,
+    attributionVersion: attributionObservationVersion,
+    attributionEntry: z.literal(true).optional(),
+    campaignV2: campaignObservationSchema.optional(),
+    campaignEvidence: campaignEvidenceSchema.optional(),
+    conversionEligible: z.literal(true).optional(),
+    businessVersion,
+    browserContext: scopedBusinessBrowserContextSchema.optional(),
     campaign: z
       .strictObject({
         source: label.optional(),
@@ -117,9 +176,63 @@ export const sanitizedEventSchema = z
       .optional(),
   })
   .refine(
-    (v) => !v.geography || v.source === "server",
-    "GEOGRAPHY_REQUIRES_AUTHENTICATED_SERVER",
+    (v) =>
+      validBrowserObservation(v) &&
+      (v.observationVersion !== 2 ||
+        (v.source === "browser" &&
+          scopedBrowserId.safeParse(v.id).success &&
+          (!v.sessionId || scopedBrowserId.safeParse(v.sessionId).success) &&
+          (!v.visitorId || scopedBrowserId.safeParse(v.visitorId).success))),
+    "BROWSER_OBSERVATION_INVALID",
   )
+  .refine((v) => {
+    if (v.businessVersion !== 2) return !v.browserContext;
+    if (
+      v.source !== "server" ||
+      v.type !== "event" ||
+      v.sessionId ||
+      v.visitorId ||
+      v.observationVersion ||
+      v.campaign ||
+      v.referrer ||
+      v.device ||
+      v.geography ||
+      !validBusinessMeasurement(v.name, v.conversion)
+    )
+      return false;
+    try {
+      const origin = new URL(v.url).origin;
+      return (
+        v.url === origin + "/" &&
+        (!v.browserContext ||
+          (v.browserContext.origin === origin &&
+            businessBoundInWindow(v.browserContext.boundAt, v.occurredAt)))
+      );
+    } catch {
+      return false;
+    }
+  }, "BUSINESS_OBSERVATION_INVALID")
+  .refine(
+    (v) =>
+      !v.geography ||
+      (v.geography.source === "server"
+        ? v.source === "server"
+        : v.attributionEntry === true && v.attributionVersion === 1),
+    "GEOGRAPHY_REQUIRES_AUTHORIZED_OBSERVATION",
+  )
+  .refine((v) => {
+    if (
+      v.attributionVersion &&
+      (v.source !== "browser" ||
+        v.observationVersion !== 2 ||
+        !isCanonicalObservationUrl(v.url))
+    )
+      return false;
+    if (v.attributionEntry && v.attributionVersion !== 1) return false;
+    if ((v.campaignV2 || v.campaignEvidence) && !v.attributionEntry)
+      return false;
+    return Boolean(v.campaignV2) === (v.campaignEvidence === "matched");
+  }, "ATTRIBUTION_OBSERVATION_INVALID")
   .refine(
     (v) => !v.conversion || v.source === "server",
     "CONVERSION_VALUES_REQUIRE_AUTHENTICATED_SERVER",
@@ -133,6 +246,21 @@ export const sanitizedEventSchema = z
     "PURCHASE_CONVERSION_KEY_REQUIRED",
   );
 export type SanitizedEvent = z.infer<typeof sanitizedEventSchema>;
+const storedEventSchema = sanitizedEventSchema
+  .safeExtend({
+    conversionCurrencyExponent: z.int().min(0).max(4).optional(),
+    attributionAcquisition: acquisitionSchema.optional(),
+  })
+  .refine(
+    (event) => !event.attributionAcquisition || event.attributionEntry,
+    "ATTRIBUTION_ENTRY_REQUIRED",
+  )
+  .refine(
+    (event) =>
+      (event.businessVersion === 2 && Boolean(event.conversion?.currency)) ===
+      (event.conversionCurrencyExponent !== undefined),
+    "BUSINESS_CURRENCY_EXPONENT_REQUIRED",
+  );
 const scopeSchema = z.strictObject({
   workspaceId: z.uuid(),
   projectId: z.uuid(),
@@ -152,6 +280,10 @@ function siteFromRow(r: Record<string, any>): AnalyticsSite {
     configVersion: r.config_version,
     validUntil: new Date(r.valid_until),
     suspended: r.suspended ?? false,
+    campaignCatalog: campaignCatalogSchema.parse(r.campaign_catalog ?? []),
+    attributionInternalHosts: attributionInternalHostsSchema.parse(
+      r.attribution_internal_hosts,
+    ),
     ...siteConversionConfig(r.conversion_config),
     name: r.name ?? "Website",
     kind: r.kind ?? "website",
@@ -183,6 +315,8 @@ const siteInput = z.object({
   name: z.string().min(1).max(120).default("Website"),
   kind: z.enum(["website", "app"]).default("website"),
   timezone: z.string().max(100).default("UTC"),
+  campaignCatalog: campaignCatalogSchema.default([]),
+  attributionInternalHosts: attributionInternalHostsSchema,
   goals: conversionConfigSchema.shape.goals,
   funnels: conversionConfigSchema.shape.funnels,
 });
@@ -276,6 +410,7 @@ export function createAnalyticsStore(connectionString: string) {
       for (const [table, column] of [
         ["events", "received_at"],
         ["inbox", "received_at"],
+        ["quality_counts", "bucket"],
         ["derived_dirty", "dirty_at"],
         ["sessions", "last_seen_at"],
         ["visitors", "last_seen_at"],
@@ -328,7 +463,7 @@ export function createAnalyticsStore(connectionString: string) {
       failed = 0;
     for (const row of rows) {
       try {
-        const event = sanitizedEventSchema.parse(row.payload);
+        const event = storedEventSchema.parse(row.payload);
         if (event.id !== String(row.event_id).toLowerCase())
           throw new InvalidEventIdentity("ANALYTICS_EVENT_ID_MISMATCH");
         const committed = await scoped(scope, async (c) => {
@@ -337,7 +472,7 @@ export function createAnalyticsStore(connectionString: string) {
             [event.id, token],
           );
           if (!owned.rowCount) return false;
-          await c.query(
+          const inserted = await c.query(
             `INSERT INTO analytics.events(workspace_id,project_id,site_id,event_id,occurred_at,received_at,payload)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
             [
@@ -349,6 +484,8 @@ export function createAnalyticsStore(connectionString: string) {
             ],
           );
           await stageDerived(c, scope, event);
+          if (inserted.rowCount)
+            await recordQualityCount(c, scope, "processed");
           await c.query(
             "DELETE FROM analytics.inbox WHERE event_id=$1 AND lease_token=$2",
             [event.id, token],
@@ -358,33 +495,60 @@ export function createAnalyticsStore(connectionString: string) {
         if (committed) processed++;
       } catch (error) {
         failed++;
-        await scoped(scope, (c) =>
-          c.query(
-            `UPDATE analytics.inbox SET lease_until=NULL,lease_token=NULL,
-          available_at=now()+make_interval(secs=>least(3600,power(2,least(attempts,11))::integer)),
-          state=CASE WHEN $3 OR attempts>=10 THEN 'quarantined' ELSE 'pending' END
-          WHERE event_id=$1 AND lease_token=$2`,
-            [
-              row.event_id,
-              token,
-              error instanceof z.ZodError ||
-                error instanceof InvalidEventIdentity,
-            ],
-          ),
-        );
+        await scoped(scope, async (c) => {
+          const transition = (
+            await c.query<{ state: "pending" | "quarantined" }>(
+              `UPDATE analytics.inbox SET lease_until=NULL,lease_token=NULL,
+            available_at=now()+make_interval(secs=>least(3600,power(2,least(attempts,11))::integer)),
+            state=CASE WHEN $3 OR attempts>=10 THEN 'quarantined' ELSE 'pending' END
+            WHERE event_id=$1 AND lease_token=$2 RETURNING state`,
+              [
+                row.event_id,
+                token,
+                error instanceof z.ZodError ||
+                  error instanceof InvalidEventIdentity,
+              ],
+            )
+          ).rows[0];
+          if (transition)
+            await recordQualityCount(
+              c,
+              scope,
+              transition.state === "quarantined" ? "quarantined" : "retry",
+            );
+        });
       }
     }
     // Derived failures are retryable independently and never roll back/quarantine accepted raw events.
+    let unmappedBusinessConversions = 0;
     try {
-      await scoped(scope, (c) => refreshDerived(c, scope));
+      ({ unmappedBusinessConversions } = await scoped(scope, async (c) => {
+        const result = await refreshDerived(c, scope);
+        await recordQualityCount(
+          c,
+          scope,
+          "unmapped_business",
+          result.unmappedBusinessConversions,
+        );
+        return result;
+      }));
     } catch {
-      await scoped(scope, (c) => retryDerived(c));
+      await scoped(scope, async (c) => {
+        const attempts = await retryDerived(c);
+        await recordQualityCount(c, scope, "retry", attempts);
+      });
     }
-    return { processed, failed };
+    return {
+      processed,
+      failed,
+      ...(unmappedBusinessConversions ? { unmappedBusinessConversions } : {}),
+    };
   }
   return {
     scoped,
     ...analyticsReporting(reportScoped),
+    ...analyticsAttribution(reportScoped),
+    ...analyticsDataQuality(reportScoped),
     ...analyticsImports(scoped, reportScoped),
     async rebuildAggregates(
       scope: AnalyticsScope,
@@ -402,13 +566,23 @@ export function createAnalyticsStore(connectionString: string) {
       return result.rows[0] ? siteFromRow(result.rows[0]) : null;
     },
     async enqueue(site: AnalyticsSite, raw: SanitizedEvent[]) {
-      const events = batchSchema.parse(raw);
+      const events = batchSchema.parse(raw).map((event) =>
+        event.businessVersion === 2 && event.conversion?.currency
+          ? {
+              ...event,
+              conversionCurrencyExponent: currencyMinorUnitExponent(
+                event.conversion.currency,
+              ),
+            }
+          : event,
+      );
       const now = Date.now();
-      for (const event of events) {
-        const at = Date.parse(event.occurredAt);
-        if (at < now - 7 * 86400000 || at > now + 5 * 60000)
-          throw new Error("ANALYTICS_EVENT_TIME_INVALID");
-      }
+      if (
+        events.some(
+          (event) => !withinAnalyticsEventWindow(event.occurredAt, now),
+        )
+      )
+        throw new AnalyticsEventTimeError();
       const scope = {
         workspaceId: site.workspaceId,
         projectId: site.projectId,
@@ -421,22 +595,68 @@ export function createAnalyticsStore(connectionString: string) {
         );
         if (!current.rows[0]?.allowed)
           throw new Error("ANALYTICS_SITE_UNAVAILABLE");
+        const attributionSite = events.some(
+          (event) => event.attributionVersion === 1,
+        )
+          ? siteFromRow(
+              (await c.query("SELECT * FROM analytics.sites")).rows[0],
+            )
+          : null;
         let accepted = 0;
-        for (const event of events) {
-          if (event.conversion) await c.query("SAVEPOINT conversion_event");
+        for (const rawEvent of events) {
+          if (
+            rawEvent.attributionVersion &&
+            !attributionSite?.allowedOrigins.includes(
+              new URL(rawEvent.url).origin,
+            )
+          )
+            throw new Error("ANALYTICS_SITE_UNAVAILABLE");
+          const event = attributionSite
+            ? enrichAttribution(attributionSite, rawEvent)
+            : rawEvent;
+          const business = event.businessVersion === 2 && event.conversion;
+          const legacyConversion = !business && event.conversion;
+          if (business) {
+            if (!site.allowedOrigins.includes(new URL(event.url).origin))
+              throw new Error("ANALYTICS_SITE_UNAVAILABLE");
+            // A stable business key is authoritative even when a publisher retries with a new transport UUID.
+            const fingerprint = canonicalBusinessFingerprint({
+              ...event,
+              conversion: business,
+            });
+            const key = await c.query(
+              "INSERT INTO analytics.conversion_keys(workspace_id,project_id,site_id,business_key,event_id,payload_fingerprint) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING business_key",
+              [...scopeValues(scope), business.key, event.id, fingerprint],
+            );
+            if (!key.rowCount) {
+              const existing = (
+                await c.query(
+                  "SELECT payload_fingerprint FROM analytics.conversion_keys WHERE business_key=$1",
+                  [business.key],
+                )
+              ).rows[0];
+              if (existing?.payload_fingerprint !== fingerprint)
+                throw new AnalyticsBusinessConflict();
+              continue;
+            }
+          } else if (legacyConversion) {
+            await c.query("SAVEPOINT conversion_event");
+          }
           const ledger = await c.query(
             `INSERT INTO analytics.dedupe(workspace_id,project_id,site_id,event_id) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING event_id`,
             [...scopeValues(scope), event.id],
           );
           if (!ledger.rowCount) {
-            if (event.conversion)
+            // A new business key must not silently borrow a transport UUID used by a different fact.
+            if (business) throw new AnalyticsBusinessConflict();
+            if (legacyConversion)
               await c.query("RELEASE SAVEPOINT conversion_event");
             continue;
           }
-          if (event.conversion) {
+          if (legacyConversion) {
             const key = await c.query(
               "INSERT INTO analytics.conversion_keys(workspace_id,project_id,site_id,business_key,event_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING business_key",
-              [...scopeValues(scope), event.conversion.key, event.id],
+              [...scopeValues(scope), legacyConversion.key, event.id],
             );
             if (!key.rowCount) {
               await c.query("ROLLBACK TO SAVEPOINT conversion_event");
@@ -445,24 +665,51 @@ export function createAnalyticsStore(connectionString: string) {
             }
           }
           await c.query(
-            `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload) VALUES($1,$2,$3,$4,$5)`,
-            [...scopeValues(scope), event.id, event],
+            `INSERT INTO analytics.inbox(workspace_id,project_id,site_id,event_id,payload,quality_occurred_at) VALUES($1,$2,$3,$4,$5,$6)`,
+            [...scopeValues(scope), event.id, event, event.occurredAt],
           );
-          if (event.conversion)
+          if (legacyConversion)
             await c.query("RELEASE SAVEPOINT conversion_event");
           accepted++;
         }
-        return { accepted, duplicates: events.length - accepted };
+        const duplicates = events.length - accepted;
+        await recordQualityCount(c, scope, "accepted", accepted);
+        await recordQualityCount(c, scope, "duplicate", duplicates);
+        return { accepted, duplicates };
       });
     },
+    async recordRejectedRequest(site: AnalyticsSite) {
+      const scope = {
+        workspaceId: site.workspaceId,
+        projectId: site.projectId,
+        siteId: site.id,
+      };
+      await scoped(scope, async (c) => {
+        const locked = await c.query(
+          "SELECT analytics.lock_site($1) AS allowed",
+          [site.configVersion],
+        );
+        if (locked.rows[0]?.allowed)
+          await recordQualityCount(c, scope, "rejected");
+      });
+    },
+    async recordWorkerHeartbeat() {
+      await pool.query("SELECT analytics.record_worker_quality_heartbeat()");
+    },
+    async recordCollectorProbe(available: boolean) {
+      await pool.query("SELECT analytics.record_collector_quality_probe($1)", [
+        available,
+      ]);
+    },
     processBatch,
-    async processPending(limit = 100) {
+    async processPending(limit = 100, onProgress?: () => Promise<void>) {
       const rows = await pool.query(
         "SELECT * FROM analytics.pending_scopes($1)",
         [limit],
       );
       let processed = 0,
-        failed = 0;
+        failed = 0,
+        unmappedBusinessConversions = 0;
       for (const row of rows.rows) {
         const r = await processBatch(
           {
@@ -474,8 +721,14 @@ export function createAnalyticsStore(connectionString: string) {
         );
         processed += r.processed;
         failed += r.failed;
+        unmappedBusinessConversions += r.unmappedBusinessConversions ?? 0;
+        await onProgress?.();
       }
-      return { processed, failed };
+      return {
+        processed,
+        failed,
+        ...(unmappedBusinessConversions ? { unmappedBusinessConversions } : {}),
+      };
     },
     retain,
     async runRetention(limitSites = 20, batchSize = 1000) {
@@ -493,6 +746,7 @@ export function createAnalyticsStore(connectionString: string) {
           },
           batchSize,
         );
+      await pool.query("SELECT analytics.retain_quality_service_checks()");
       return { sites: rows.rowCount ?? 0, deleted };
     },
     async metrics() {
@@ -508,6 +762,8 @@ export function createAnalyticsStore(connectionString: string) {
         expiredSites: Number(r.expiredSites),
         derivedPending: Number(derived.pending),
         derivedOldestAgeSeconds: derived.oldestAgeSeconds as number | null,
+        coverageTelemetryVersion: 1,
+        ...(await readQualityServiceStatus(pool)),
       };
     },
     async listSites(project: { workspaceId: string; projectId: string }) {
@@ -572,6 +828,8 @@ export function createAnalyticsStore(connectionString: string) {
           v.kind,
           v.timezone,
           { goals: v.goals, funnels: v.funnels },
+          v.campaignCatalog,
+          v.attributionInternalHosts,
         ];
         if (existing) {
           const same =
@@ -585,6 +843,8 @@ export function createAnalyticsStore(connectionString: string) {
               existing.kind,
               existing.timezone,
               siteConversionConfig(existing.conversion_config),
+              campaignCatalogSchema.parse(existing.campaign_catalog),
+              existing.attribution_internal_hosts,
             ]) === JSON.stringify(settings);
           if (v.configVersion === existing.config_version && !same)
             throw new Error("ANALYTICS_CONFIG_CONFLICT");
@@ -610,7 +870,7 @@ export function createAnalyticsStore(connectionString: string) {
           if (v.trackingId !== existing.tracking_id)
             throw new Error("ANALYTICS_TRACKING_ID_IMMUTABLE");
           await c.query(
-            "UPDATE analytics.sites SET suspended=false,allowed_origins=$1,consent_required=$2,enabled=$3,retention_days=$4,name=$5,kind=$6,timezone=$7,config_version=$8,valid_until=CASE WHEN config_version=$8 THEN greatest(valid_until,$9::timestamptz) ELSE $9::timestamptz END",
+            "UPDATE analytics.sites SET suspended=false,allowed_origins=$1,consent_required=$2,enabled=$3,retention_days=$4,name=$5,kind=$6,timezone=$7,config_version=$8,valid_until=CASE WHEN config_version=$8 THEN greatest(valid_until,$9::timestamptz) ELSE $9::timestamptz END,campaign_catalog=$10,attribution_internal_hosts=$11",
             [
               v.allowedOrigins,
               v.consentRequired,
@@ -621,13 +881,15 @@ export function createAnalyticsStore(connectionString: string) {
               v.timezone,
               v.configVersion,
               v.validUntil,
+              JSON.stringify(v.campaignCatalog),
+              v.attributionInternalHosts,
             ],
           );
         } else {
           if (expectedVersion !== undefined && expectedVersion !== 0)
             throw new Error("ANALYTICS_CONFIG_CONFLICT");
           await c.query(
-            "INSERT INTO analytics.sites(workspace_id,project_id,site_id,tracking_id,allowed_origins,consent_required,enabled,retention_days,config_version,valid_until,name,kind,timezone) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+            "INSERT INTO analytics.sites(workspace_id,project_id,site_id,tracking_id,allowed_origins,consent_required,enabled,retention_days,config_version,valid_until,name,kind,timezone,campaign_catalog,attribution_internal_hosts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
             [
               ...scopeValues(scope),
               v.trackingId,
@@ -640,6 +902,8 @@ export function createAnalyticsStore(connectionString: string) {
               v.name,
               v.kind,
               v.timezone,
+              JSON.stringify(v.campaignCatalog),
+              v.attributionInternalHosts,
             ],
           );
         }
@@ -707,7 +971,7 @@ export function createAnalyticsStore(connectionString: string) {
     async health() {
       try {
         const r = await pool.query(
-          "SELECT to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND to_regclass('analytics.conversion_facts') IS NOT NULL AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
+          "SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='campaign_catalog' AND NOT attisdropped) AND to_regclass('analytics.quality_counts') IS NOT NULL AND to_regclass('analytics.historical_rows') IS NOT NULL AND to_regprocedure('analytics.lock_import_site(integer)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_facts') AND attname='business_version' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.conversion_keys') AND attname='payload_fingerprint' AND NOT attisdropped) AND to_regprocedure('analytics.derived_monitor()') IS NOT NULL AND to_regclass('analytics.derived_dirty') IS NOT NULL AND to_regprocedure('analytics.acquisition_source(jsonb)') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('analytics.sites') AND attname='suspended' AND NOT attisdropped) AND to_regclass('analytics.server_credentials') IS NOT NULL AND to_regclass('analytics.inbox') IS NOT NULL AND to_regclass('analytics.events') IS NOT NULL AND has_schema_privilege(current_user,'analytics','USAGE') AND (has_function_privilege(current_user,'analytics.lookup_site(text)','EXECUTE') OR has_function_privilege(current_user,'analytics.pending_scopes(integer)','EXECUTE') OR has_table_privilege(current_user,'analytics.events','SELECT') OR has_table_privilege(current_user,'analytics.historical_imports','INSERT')) AS ready",
         );
         return r.rows[0]?.ready === true;
       } catch {
@@ -723,8 +987,13 @@ export {
   maintainAnalyticsPartitions,
 } from "./maintenance.ts";
 
-export { reportInputSchema, comparisonPeriod } from "./reporting.ts";
+export {
+  reportInputSchema,
+  comparisonPeriod,
+  analyticsMetricDefinitions,
+} from "./reporting.ts";
 export type {
+  AnalyticsMetricDefinition,
   AnalyticsReportInput,
   AnalyticsReportResult,
   AnalyticsReportRow,
@@ -736,10 +1005,12 @@ export {
   funnelDefinitionSchema,
   conversionConfigSchema,
   assertConversionConfigRevision,
+  businessOutcomeKinds,
   currencyMinorUnitExponent,
   serverConversionSchema,
 } from "./conversion-contract.ts";
 export type {
+  BusinessOutcomeKind,
   GoalDefinition,
   FunnelDefinition,
   ConversionConfig,

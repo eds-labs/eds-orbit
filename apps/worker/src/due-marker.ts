@@ -20,7 +20,7 @@ export async function claimProject(
   leaseUntil: Date,
 ): Promise<Date | null> {
   const { count } = await db.project.updateMany({
-    where: { id: projectId, workDueAt: { lte: new Date() } },
+    where: { id: projectId, archivedAt: null, workDueAt: { lte: new Date() } },
     data: { workDueAt: leaseUntil },
   });
   return count ? leaseUntil : null;

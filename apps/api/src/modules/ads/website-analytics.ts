@@ -3,6 +3,7 @@ import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { ADS_ANALYTICS_READ } from "./permissions.ts";
 import {
   websiteAnalyticsQuery,
+  websiteAttributionSchema,
   queryBinding,
   type WebsiteAnalyticsResult,
 } from "../../platform/analytics/providers.ts";
@@ -70,7 +71,19 @@ export function campaignPerformance(
       ? ["ANALYTICS_COVERAGE_INCOMPLETE"]
       : []),
   ];
-  const reliable = report.quality.status === "observed";
+  const v2 = report.conversionDefinition === "orbit-conversions-v2";
+  const selection = report.conversionSelection;
+  const cpaEligible =
+    !v2 || Boolean(selection?.goalId && selection.classification === "macro");
+  const roasEligible =
+    !v2 ||
+    Boolean(selection?.kind === "payment_completed" || !selection?.goalId);
+  const reliable =
+    report.quality.status === "observed" &&
+    (!v2 || selection?.attributionComplete === true);
+  if (!cpaEligible) reasons.push("CPA_MACRO_GOAL_REQUIRED");
+  if (v2 && !selection?.attributionComplete)
+    reasons.push("CONFIRMED_ATTRIBUTION_INCOMPLETE");
   return {
     costMicros: cost.costMicros,
     currency: cost.currency,
@@ -80,13 +93,14 @@ export function campaignPerformance(
         : null,
     cpaMicros:
       reliable &&
+      cpaEligible &&
       report.metrics.conversions !== null &&
       Number.isSafeInteger(report.metrics.conversions) &&
       report.metrics.conversions > 0
         ? cost.costMicros / report.metrics.conversions
         : null,
     roas:
-      reliable && matched && cost.costMicros > 0
+      reliable && roasEligible && matched && cost.costMicros > 0
         ? revenue![0]!.revenueMicros / cost.costMicros
         : null,
     reasons,
@@ -98,7 +112,14 @@ export const adsWebsiteAnalyticsRoutes: RoutesContribution = ({
 }) => {
   app.get(
     "/api/projects/:projectId/ads/website-analytics",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    {
+      attachValidation: true,
+      config: {
+        rateLimit: { max: 30, timeWindow: "1 minute" },
+        openApiResponse: "declared",
+      },
+      schema: websiteAttributionSchema,
+    },
     async (req, reply) => {
       const { projectId } = req.params as { projectId: string };
       const scope = await scopeFor(auth, req, projectId, ADS_ANALYTICS_READ);
@@ -109,8 +130,9 @@ export const adsWebsiteAnalyticsRoutes: RoutesContribution = ({
         "ads",
         ADS_ANALYTICS_READ,
         queryBinding(query),
-        query,
+        { ...query, includeCampaignCosts: true },
       );
+      if (report.attribution) return report;
       return {
         ...report,
         performance: campaignPerformance(report, scope, query.campaign, null),

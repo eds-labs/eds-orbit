@@ -10,6 +10,8 @@ import { salesCustomerChanges } from "./partner-master-changes.ts";
 import { offerProvider } from "./customer-objects.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { routes } from "./routes.ts";
+import { orderReviewRoutes } from "./order-review-routes.ts";
+import { orderReviewJob, orderReviewReceiptTask, wakeOrderReviewsOnReceipts } from "./order-review-processing.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 import { orderProductReference } from "./contract.ts";
 import { readInventoryPlanningSales } from "./inventory-planning.ts";
@@ -50,6 +52,7 @@ export const salesContributions: ModuleContributions = {
   articleTableSalesPrices,
   inventoryPlanningSales: readInventoryPlanningSales,
   salesReceiptAllocation: allocateBacklogOnReceipt,
+  salesOrderReviewReceipts: wakeOrderReviewsOnReceipts,
   salesAdvanceRequest,
   salesMilestoneOrderReference: assertSalesMilestoneOrderReference,
   scheduler: salesPricingScheduler,
@@ -65,7 +68,8 @@ export const salesContributions: ModuleContributions = {
       de: "Veröffentlichte Preislisten und anonyme Handelspreisauskünfte lesen",
     },
   }],
-  jobs: [salesDeliveryFollowupJob],
+  jobs: [salesDeliveryFollowupJob, orderReviewJob],
+  periodic: [orderReviewReceiptTask],
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {
     ...Object.fromEntries(
@@ -82,6 +86,7 @@ export const salesContributions: ModuleContributions = {
   },
   routes: (context) => {
     routes(context);
+    orderReviewRoutes(context);
     documentOutputRoutes(context);
     documentEmailTemplateRoutes(context);
     crossBorderEvidenceRoutes(context);

@@ -12,6 +12,8 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { attributionText } from "@/platform/analytics/attribution-labels";
+import { AppLink } from "@/platform/ui/app-link";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
@@ -19,13 +21,14 @@ import {
   StandardDashboardGrid,
 } from "@/platform/dashboard/runtime";
 import { useResource } from "@/lib/api";
-import { analyticsPath, sitePath, type AnalyticsSites } from "./api";
+import { analyticsPath, analyticsSiteLabel, measurementSite, type AnalyticsSites } from "./api";
 import {
   defaultPeriod,
   dimensions,
   filterNames,
   metricNumber,
   reportPath,
+  realtimePath,
   validReportRange,
   type AnalyticsReport,
   type Comparison,
@@ -35,6 +38,7 @@ import {
 import { reportText } from "./report-labels";
 import { MetricsTable, Quality, ReportRows } from "./report-ui";
 import { AnalyticsDashboardSelection, analyticsWidgetIds } from "./widgets";
+import { conversionDefinitionV2 } from "./conversion-api";
 import { ConversionResults } from "./conversion-results";
 import styles from "./reports.module.css";
 
@@ -81,13 +85,13 @@ export function AnalyticsReportPage({ view }: { view: ReportView }) {
 }
 function ReportWorkspace({ view }: { view: ReportView }) {
   const { project, locale, refresh: refreshWorkspace } = useWorkspace();
-  const { features } = useShell();
+  const { features, hrefOf } = useShell();
   const search = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const t = reportText(locale);
   const sites = useResource<AnalyticsSites>(
-    analyticsPath(project.id, "/sites"),
+    analyticsPath(project.id, "/sites?trafficClass=all"),
   );
   const initialDates = defaultPeriod(project.timezone);
   const [selection, setSelection] = useState<ReportSelection>(() => ({
@@ -98,16 +102,29 @@ function ReportWorkspace({ view }: { view: ReportView }) {
       ? (search!.get("compare") as Comparison)
       : "previous",
     filter: search?.get("filter") ?? "",
+    metricDefinition:
+      search?.get("metricDefinition") === "orbit-native-v2"
+        ? "orbit-native-v2"
+        : undefined,
   }));
   const [draft, setDraft] = useState(selection);
   const [dimension, setDimension] = useState<Dimension>(viewDimensions[view]);
   const [offset, setOffset] = useState(0);
   const [invalid, setInvalid] = useState(false);
   const [conversionRefresh, setConversionRefresh] = useState(0);
+  const [versionedConversions] = useState(
+    search?.get("conversionDefinition") === conversionDefinitionV2,
+  );
+  const [initialConversionClass] = useState(() => {
+    const value = search?.get("conversionClass");
+    return value === "micro" || value === "macro" || value === "legacy"
+      ? value
+      : "";
+  });
   // Only an absent selection may default. A denied/unknown explicit site must never silently become another site's data.
   const chosen =
     sites.data?.sites.find((site) => site.id === selection.siteId) ??
-    (!selection.siteId ? sites.data?.sites[0] : undefined);
+    (!selection.siteId ? measurementSite(sites.data?.sites) : undefined);
   const chosenId = chosen?.id;
   const datesInitialized = useRef(false);
   useEffect(() => {
@@ -123,12 +140,13 @@ function ReportWorkspace({ view }: { view: ReportView }) {
     [selection, chosenId],
   );
   const rangeValid = validReportRange(effective.startDate, effective.endDate);
+  const conversionView = view === "conversions" || view === "funnels";
   const path =
     !["dashboard", "conversions", "funnels"].includes(view) &&
     chosen &&
     (rangeValid || view === "realtime")
       ? view === "realtime"
-        ? sitePath(project.id, chosen.id, "/realtime")
+        ? realtimePath(project.id, effective)
         : reportPath(project.id, effective, dimension, offset)
       : null;
   const resource = useResource<AnalyticsReport>(path);
@@ -161,6 +179,8 @@ function ReportWorkspace({ view }: { view: ReportView }) {
       compare: next.compare,
     });
     if (next.filter) params.set("filter", next.filter);
+    if (!conversionView && next.metricDefinition)
+      params.set("metricDefinition", next.metricDefinition);
     router.replace(`${pathname}?${params}`, { scroll: false });
   }
   const selectableDimensions =
@@ -178,6 +198,20 @@ function ReportWorkspace({ view }: { view: ReportView }) {
         title={t[view]}
         description={view === "realtime" ? t.realtimeHint : t.intro}
       >
+        {chosen && (view === "dashboard" || view === "campaigns" || view === "sources") && (
+          <Button asChild variant="outline">
+            <AppLink
+              href={`${hrefOf("analytics-attribution")}?${new URLSearchParams({
+                site: chosen.id,
+                startDate: selection.startDate,
+                endDate: selection.endDate,
+                dimension: view === "sources" ? "source" : "campaign",
+              })}`}
+            >
+              {attributionText(locale)("title")}
+            </AppLink>
+          </Button>
+        )}
         <Button
           variant="outline"
           disabled={!chosen || (view !== "dashboard" && resource.loading)}
@@ -212,13 +246,37 @@ function ReportWorkspace({ view }: { view: ReportView }) {
                 !sites.data.sites.some((site) => site.id === draft.siteId) && (
                   <option value={draft.siteId}>{t.unavailableSite}</option>
                 )}
+              {!draft.siteId && !chosen && <option value="">{t.unavailableSite}</option>}
               {sites.data.sites.map((site) => (
                 <option key={site.id} value={site.id}>
-                  {site.name}
+                  {analyticsSiteLabel(site, locale)}
                 </option>
               ))}
             </select>
           </Field>
+          {!conversionView && (
+            <Field>
+              <FieldLabel htmlFor="report-definition">
+                {t.metricDefinition}
+              </FieldLabel>
+              <select
+                id="report-definition"
+                value={draft.metricDefinition ?? "orbit-native-v1"}
+                onChange={(event) =>
+                  setDraft((value) => ({
+                    ...value,
+                    metricDefinition:
+                      event.target.value === "orbit-native-v2"
+                        ? "orbit-native-v2"
+                        : undefined,
+                  }))
+                }
+              >
+                <option value="orbit-native-v1">{t.standardMetrics}</option>
+                <option value="orbit-native-v2">{t.browserMetrics}</option>
+              </select>
+            </Field>
+          )}
           {view !== "realtime" && (
             <>
               <Field>
@@ -352,7 +410,9 @@ function ReportWorkspace({ view }: { view: ReportView }) {
         rangeValid &&
         (view === "conversions" || view === "funnels") && (
           <ConversionResults
-            key={conversionRefresh}
+            key={`${chosen.id}:${conversionRefresh}`}
+            initialVersioned={versionedConversions}
+            initialClass={initialConversionClass}
             projectId={project.id}
             site={chosen}
             selection={effective}
@@ -402,7 +462,7 @@ function ReportWorkspace({ view }: { view: ReportView }) {
                 locale={locale}
                 projectId={project.id}
                 studioEnabled={features?.studioTables === true}
-                returnTo={`${pathname}?${new URLSearchParams({ site: effective.siteId, startDate: effective.startDate, endDate: effective.endDate, compare: effective.compare })}`}
+                returnTo={`${pathname}?${new URLSearchParams({ site: effective.siteId, startDate: effective.startDate, endDate: effective.endDate, compare: effective.compare, ...(effective.metricDefinition && { metricDefinition: effective.metricDefinition }) })}`}
               />
               {report.totalRows > 50 && (
                 <div className={`panel-body ${styles.actions}`}>

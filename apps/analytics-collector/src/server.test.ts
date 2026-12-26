@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCollector, type CollectorStore } from "./server.ts";
 import { collectorConfig } from "./config.ts";
+import { localGeographyLookup } from "./geoip.ts";
+import { enrichAttribution } from "../../../packages/analytics-store/src/attribution-observation.ts";
+import { AnalyticsBusinessConflict } from "../../../packages/analytics-store/src/business-observation.ts";
 
 const now = new Date("2026-12-16T12:00:00Z");
 const site = {
@@ -57,6 +60,7 @@ describe("independent analytics collector", () => {
       },
     });
     expect(response.statusCode).toBe(202);
+    expect(response.json()).toEqual({ status: "accepted", received: 1 });
     expect(store.enqueue).toHaveBeenCalledWith(site, [
       {
         id: event.id,
@@ -215,6 +219,9 @@ describe("independent analytics collector", () => {
     });
     expect(response.statusCode).toBe(503);
     expect(response.headers["retry-after"]).toBe("5");
+    expect(response.headers["access-control-expose-headers"]).toBe(
+      "retry-after",
+    );
     expect(response.body).not.toContain("private");
   });
   it("enforces bounded requests and per-process IP rate limits", async () => {
@@ -511,5 +518,464 @@ describe("authenticated conversion metadata", () => {
         .statusCode,
     ).toBe(400);
     expect((await send({}, false)).statusCode).toBe(403);
+  });
+});
+
+describe("browser observation v2", () => {
+  it("uses the authorized site and exact origin as identity namespaces and shows durable receipts", async () => {
+    const { app, store } = await fixture();
+    const originA = headers.origin;
+    const originB = "https://app.example.test";
+    const boundSite = { ...site, allowedOrigins: [originA, originB] };
+    vi.mocked(store.lookupSite).mockResolvedValue(boundSite);
+    const rawId = "00000000-0000-4000-8000-000000000033";
+    const post = (origin: string) =>
+      app.inject({
+        method: "POST",
+        url: "/v1/events",
+        headers: { ...headers, origin },
+        payload: {
+          ...batch,
+          events: [
+            {
+              ...event,
+              url: origin + "/page",
+              observationVersion: 2,
+              sessionId: rawId,
+              visitorId: rawId,
+              sessionSequence: 1,
+            },
+          ],
+        },
+      });
+    const first = await post(originA);
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 1,
+      duplicates: 0,
+    });
+    const normalized = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(normalized).toMatchObject({
+      observationVersion: 2,
+      sessionSequence: 1,
+      source: "browser",
+    });
+    expect(normalized.sessionId).not.toBe(rawId);
+    expect(normalized.visitorId).not.toBe(rawId);
+    expect(normalized.sessionId).not.toBe(normalized.visitorId);
+    vi.mocked(store.enqueue).mockResolvedValueOnce({
+      accepted: 0,
+      duplicates: 1,
+    });
+    expect((await post(originA)).json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 0,
+      duplicates: 1,
+    });
+    expect(vi.mocked(store.enqueue).mock.calls[1][1][0]).toEqual(normalized);
+    expect((await post(originB)).statusCode).toBe(202);
+    const otherOrigin = vi.mocked(store.enqueue).mock.calls[2][1][0];
+    expect(otherOrigin.id).not.toBe(normalized.id);
+    expect(otherOrigin.sessionId).not.toBe(normalized.sessionId);
+    expect(otherOrigin.visitorId).not.toBe(normalized.visitorId);
+    vi.mocked(store.lookupSite).mockResolvedValue({
+      ...boundSite,
+      workspaceId: "00000000-0000-4000-8000-000000000022",
+      projectId: "00000000-0000-4000-8000-000000000023",
+      id: "00000000-0000-4000-8000-000000000024",
+    });
+    expect((await post(originA)).statusCode).toBe(202);
+    const otherSite = vi.mocked(store.enqueue).mock.calls[3][1][0];
+    expect(otherSite.sessionId).not.toBe(normalized.sessionId);
+    expect(otherSite.visitorId).not.toBe(normalized.visitorId);
+  });
+
+  it("validates identity pairs and sequencing, and refuses v2 on authenticated server ingestion", async () => {
+    const store: CollectorStore = {
+      lookupSite: async () => site,
+      authenticateServer: async () => site,
+      enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      health: async () => true,
+    };
+    const { app } = await fixture({ store });
+    const v2 = { ...event, observationVersion: 2 };
+    const post = (events: unknown[], url = "/v1/events") =>
+      app.inject({
+        method: "POST",
+        url,
+        headers: { ...headers, authorization: "Bearer " + "x".repeat(43) },
+        payload: { ...batch, events },
+      });
+    expect((await post([v2], "/v1/server-events")).statusCode).toBe(400);
+    expect(
+      (await post([event, { ...v2, sessionId: event.id }])).statusCode,
+    ).toBe(400);
+    expect((await post([v2, { ...v2, sessionSequence: 1 }])).statusCode).toBe(
+      400,
+    );
+    expect(
+      (
+        await post([
+          {
+            ...v2,
+            sessionId: event.id,
+            visitorId: event.id,
+            sessionSequence: 0,
+          },
+        ])
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post([
+          v2,
+          {
+            ...v2,
+            timestamp: new Date(+now - 7 * 86_400_000 - 1).toISOString(),
+          },
+        ])
+      ).json(),
+    ).toEqual({ error: "TIMESTAMP_OUT_OF_RANGE" });
+    expect(store.enqueue).not.toHaveBeenCalled();
+    expect((await post([v2])).statusCode).toBe(202);
+    const [persisted] = vi.mocked(store.enqueue).mock.lastCall![1];
+    expect(persisted).toMatchObject({
+      observationVersion: 2,
+      source: "browser",
+    });
+    expect(persisted).not.toHaveProperty("visitorId");
+    expect(persisted).not.toHaveProperty("sessionId");
+  });
+});
+
+describe("confirmed business ingestion", () => {
+  const serverHeaders = {
+    "content-type": "application/json",
+    authorization: "Bearer " + "x".repeat(43),
+  };
+  const payment = {
+    ...event,
+    type: "event",
+    name: "payment_completed",
+    conversion: { key: event.id, amountMinor: 1299, currency: "EUR" },
+    browserContext: {
+      eventId: event.id,
+      origin: headers.origin,
+      boundAt: now.toISOString(),
+    },
+  };
+  const business = {
+    ...batch,
+    businessVersion: 2,
+    consentPurpose: "business-conversion-v2",
+    events: [payment],
+  };
+  async function securedCollector() {
+    const store: CollectorStore = {
+      lookupSite: vi.fn(async () => site),
+      authenticateServer: vi.fn(async () => site),
+      enqueue: vi.fn(async () => ({ accepted: 1, duplicates: 0 })),
+      recordRejectedRequest: vi.fn(async () => undefined),
+      health: vi.fn(async () => true),
+    };
+    const { app } = await fixture({ store });
+    return {
+      store,
+      post: (
+        payload: unknown,
+        url = "/v1/server-events",
+        options = serverHeaders,
+      ) =>
+        app.inject({
+          method: "POST",
+          url,
+          headers: options,
+          payload: JSON.stringify(payload),
+        }),
+    };
+  }
+  it("acknowledges confirmed facts separately and scopes accepted browser references", async () => {
+    const { post, store } = await securedCollector();
+    const browser = {
+      ...event,
+      observationVersion: 2,
+      sessionId: event.id,
+      visitorId: event.id,
+      sessionSequence: 1,
+      conversionEligible: true,
+    };
+    expect(
+      (
+        await post({ ...batch, events: [browser] }, "/v1/events", {
+          ...serverHeaders,
+          ...headers,
+        })
+      ).statusCode,
+    ).toBe(202);
+    const captured = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(captured.conversionEligible).toBe(true);
+    const response = await post(business);
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toEqual({
+      status: "accepted",
+      received: 1,
+      accepted: 1,
+      duplicates: 0,
+    });
+    const persisted = vi.mocked(store.enqueue).mock.calls[1][1][0];
+    expect(persisted).toMatchObject({
+      name: "payment_completed",
+      businessVersion: 2,
+      source: "server",
+      url: "https://example.test/",
+      conversion: payment.conversion,
+      browserContext: {
+        eventId: captured.id,
+        origin: headers.origin,
+        boundAt: now.toISOString(),
+      },
+    });
+    expect(persisted).not.toHaveProperty("visitorId");
+    expect(persisted).not.toHaveProperty("sessionId");
+    vi.mocked(store.enqueue).mockRejectedValueOnce(
+      new AnalyticsBusinessConflict(),
+    );
+    const conflict = await post(business);
+    expect(conflict.statusCode).toBe(409);
+    expect(conflict.json()).toEqual({ error: "ANALYTICS_BUSINESS_CONFLICT" });
+  });
+  it("records scoped rejections only after server authentication and consent", async () => {
+    const { post, store } = await securedCollector();
+    const expired = { ...event, timestamp: "2026-11-01T00:00:00Z" };
+    expect(
+      (
+        await post({ ...batch, events: [expired] }, "/v1/events", {
+          ...serverHeaders,
+          ...headers,
+        })
+      ).statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post({ ...batch, events: [expired] }, "/v1/server-events", {
+          ...serverHeaders,
+          authorization: "",
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(
+      (await post({ ...batch, consent: false, events: [expired] })).statusCode,
+    ).toBe(403);
+    expect(store.recordRejectedRequest).not.toHaveBeenCalled();
+    expect((await post({ ...batch, events: [expired] })).statusCode).toBe(400);
+    expect(store.recordRejectedRequest).toHaveBeenCalledExactlyOnceWith(site);
+    expect(store.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("rejects browser proof, missing purpose, direct attribution and invalid amounts", async () => {
+    const { post, store } = await securedCollector();
+    expect(
+      (await post(business, "/v1/events", { ...serverHeaders, ...headers }))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await post(business, "/v1/server-events", {
+          ...serverHeaders,
+          authorization: "",
+        })
+      ).statusCode,
+    ).toBe(401);
+    for (const payload of [
+      { ...business, consent: false },
+      { ...business, consentPurpose: undefined },
+      { ...business, events: [{ ...payment, sessionId: event.id }] },
+      { ...business, events: [{ ...payment, campaign: { name: "private" } }] },
+      { ...business, events: [{ ...payment, name: "registration_completed" }] },
+      { ...business, events: [{ ...payment, conversion: { key: event.id } }] },
+      {
+        ...business,
+        events: [
+          { ...payment, conversion: { ...payment.conversion, amountMinor: 0 } },
+        ],
+      },
+      { ...business, events: [{ ...payment, name: "purchase" }] },
+    ])
+      expect((await post(payload)).statusCode).toBe(400);
+    expect(store.enqueue).not.toHaveBeenCalled();
+  });
+  it("accepts a confirmed amount without untrusted or expired context", async () => {
+    const { post, store } = await securedCollector();
+    for (const context of [
+      { ...payment.browserContext, origin: "https://other.example.test" },
+      {
+        ...payment.browserContext,
+        boundAt: new Date(+now - 86_400_001).toISOString(),
+      },
+    ]) {
+      expect(
+        (
+          await post({
+            ...business,
+            events: [{ ...payment, browserContext: context }],
+          })
+        ).statusCode,
+      ).toBe(202);
+      expect(vi.mocked(store.enqueue).mock.lastCall?.[1][0]).not.toHaveProperty(
+        "browserContext",
+      );
+    }
+  });
+});
+
+describe("versioned campaign and location observation", () => {
+  const campaign = {
+    id: "00000000-0000-4000-8000-000000000042",
+    source: "newsletter", medium: "email", name: "registered", term: "safe_term",
+    content: "banner", sourcePlatform: "announcement", creativeFormat: "text",
+    marketingTactic: "reactivation",
+  };
+  const landing = "https://example.test/page";
+  const alias = "orbit-0123456789abcdef0123";
+  const entry = {
+    ...event,
+    observationVersion: 2,
+    attributionVersion: 1,
+    attributionEntry: true,
+  };
+  const configured = {
+    ...site,
+    campaignCatalog: [{
+      ...campaign, channel: "email" as const, landing, legacyAliases: [alias],
+    }],
+  };
+  const fixtureFor = async (options?: Partial<Parameters<typeof buildCollector>[0]>) => {
+    const setup = await fixture(options);
+    vi.mocked(setup.store.lookupSite).mockResolvedValue(configured);
+    return setup;
+  };
+
+  it("stamps registered values at the exact landing and never fills in omitted UTMs", async () => {
+    const { app, store } = await fixtureFor();
+    const response = await app.inject({
+      method: "POST", url: "/v1/events", headers,
+      payload: { ...batch, events: [{ ...entry, campaignV2: { id: campaign.id, term: campaign.term } }] },
+    });
+    expect(response.statusCode).toBe(202);
+    const accepted = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(accepted.campaignV2).toEqual({ id: campaign.id, term: campaign.term, channel: "email" });
+    expect(accepted).toMatchObject({ attributionVersion: 1, attributionEntry: true, campaignEvidence: "matched" });
+    expect(JSON.stringify(accepted)).not.toMatch(/secret|landing/);
+  });
+
+  it("resolves an explicitly registered legacy alias to the canonical campaign", async () => {
+    const { app, store } = await fixtureFor();
+    const response = await app.inject({
+      method: "POST", url: "/v1/events", headers,
+      payload: { ...batch, events: [{ ...entry, campaignV2: { alias, source: "newsletter", medium: "email" } }] },
+    });
+    expect(response.statusCode).toBe(202);
+    const accepted = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(accepted.campaignV2).toStrictEqual({ id: campaign.id, name: "registered", source: "newsletter", medium: "email", channel: "email" });
+    expect(enrichAttribution(configured, accepted).campaignV2).toStrictEqual(accepted.campaignV2);
+    expect(accepted.campaignEvidence).toBe("matched");
+    expect(JSON.stringify(accepted)).not.toContain(alias);
+  });
+
+  it.each([
+    [{ ...entry, campaignV2: { ...campaign, id: "00000000-0000-4000-8000-000000000043" } }, "unknown"],
+    [{ ...entry, campaignV2: { ...campaign, term: "not_registered" } }, "invalid"],
+    [{ ...entry, url: landing + "/other", campaignV2: campaign }, "invalid"],
+    [{ ...entry, campaignV2: { alias, source: "incorrect", medium: "email" } }, "invalid"],
+    [{ ...entry, campaignMalformed: true }, "invalid"],
+  ])("keeps unvalidated campaign data out of durable input", async (event, evidence) => {
+    const { app, store } = await fixtureFor();
+    const response = await app.inject({
+      method: "POST", url: "/v1/events", headers, payload: { ...batch, events: [event] },
+    });
+    expect(response.statusCode).toBe(202);
+    const accepted = vi.mocked(store.enqueue).mock.calls[0][1][0];
+    expect(accepted.campaignEvidence).toBe(evidence);
+    expect(accepted.campaignV2).toBeUndefined();
+  });
+
+  it.each([
+    new Set<string>(),
+    new Set(["00000000-0000-4000-8000-000000000007"]),
+  ])("keeps local geography disabled for sites the operator has not approved", async (geoSiteIds) => {
+    const geoLookup = vi.fn(() => ({ country: "DE", source: "local_geoip" as const }));
+    const { app, store } = await fixtureFor({ geoLookup, geoSiteIds });
+    const response = await app.inject({
+      method: "POST", url: "/v1/events", headers,
+      payload: { ...batch, events: [{ ...entry, geoConsent: true }] },
+    });
+    expect(response.statusCode).toBe(202);
+    expect(geoLookup).not.toHaveBeenCalled();
+    expect(vi.mocked(store.enqueue).mock.calls[0][1][0].geography).toBeUndefined();
+  });
+
+  it("uses a closed site allowlist for absent and malformed geography configuration", () => {
+    const base = { ANALYTICS_DATABASE_URL: "postgresql://test.invalid/test" };
+    expect(collectorConfig(base).ANALYTICS_GEO_SITE_IDS.size).toBe(0);
+    expect(collectorConfig({
+      ...base, ANALYTICS_GEO_SITE_IDS: site.id + ",malformed",
+    }).ANALYTICS_GEO_SITE_IDS.size).toBe(0);
+    expect(collectorConfig({
+      ...base, ANALYTICS_GEO_SITE_IDS: site.id,
+    }).ANALYTICS_GEO_SITE_IDS.has(site.id)).toBe(true);
+  });
+
+  it("checks consent and proxy provenance before emitting geography without the grant or IP", async () => {
+    const geoLookup = localGeographyLookup({
+      version: "fixture-1", generatedAt: now.toISOString(),
+      networks: [{ cidr: "8.8.8.0/24", country: "DE", region: "DE-BY" }],
+    }, { mode: "proxy", trustedPeers: ["10.0.1.1"] }, now);
+    const { app, store } = await fixtureFor({ geoLookup, geoSiteIds: new Set([site.id]) });
+    const request = {
+      method: "POST" as const, url: "/v1/events",
+      headers: { ...headers, "x-orbit-client-ip": "8.8.8.8", "x-forwarded-for": "8.8.8.8" },
+    };
+    vi.mocked(store.lookupSite).mockResolvedValue({ ...configured, consentRequired: false });
+    expect((await app.inject({
+      ...request, remoteAddress: "10.0.1.1",
+      payload: { ...batch, consent: false, events: [{ ...entry, geoConsent: true }] },
+    })).statusCode).toBe(403);
+    expect(store.enqueue).not.toHaveBeenCalled();
+    for (const [remoteAddress, input] of [
+      ["10.0.1.1", entry],
+      ["10.0.1.2", { ...entry, geoConsent: true }],
+      ["10.0.1.1", { ...entry, geoConsent: true }],
+      ["10.0.1.1", { ...entry, geoConsent: true, timestamp: "2026-12-16T11:50:00Z" }],
+    ] as const) {
+      expect((await app.inject({
+        ...request, remoteAddress, payload: { ...batch, events: [input] },
+      })).statusCode).toBe(202);
+    }
+    const accepted = vi.mocked(store.enqueue).mock.calls.map((call) => call[1][0]);
+    expect(accepted[0].geography).toBeUndefined();
+    expect(accepted[1].geography).toBeUndefined();
+    expect(accepted[3].geography).toBeUndefined();
+    expect(accepted[2].geography).toEqual({
+      country: "DE", region: "DE-BY", source: "local_geoip", databaseVersion: "fixture-1",
+    });
+    expect(JSON.stringify(accepted)).not.toMatch(/geoConsent|8\.8\.8\.8|10\.0\.1\./);
+  });
+
+  it("rejects injection of attribution without a versioned acquisition or forged source labels", async () => {
+    const { app, store } = await fixtureFor();
+    for (const input of [
+      { ...event, campaignV2: campaign },
+      { ...entry, campaignV2: { ...campaign, channel: "email" } },
+      { ...entry, geography: { country: "DE", source: "local_geoip" } },
+    ]) {
+      const response = await app.inject({
+        method: "POST", url: "/v1/events", headers, payload: { ...batch, events: [input] },
+      });
+      expect(response.statusCode).toBe(400);
+    }
+    expect(store.enqueue).not.toHaveBeenCalled();
   });
 });

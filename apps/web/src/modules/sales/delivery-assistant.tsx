@@ -25,13 +25,14 @@ import {
   salesDeliveryPreviewView,
   type SalesDeliveryAssistant,
   type SalesDeliveryBooking,
-  type SalesDeliveryPreview,
   type SalesDeliveryPreviewInput,
+  type SalesDispatchDeliveryAssistant,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { useSearchParams } from "next/navigation";
 import { financePath, salesOrdersResume, salesOrdersVisit } from "./api";
-import { DeliveryDetailsReadout, ShippingMethodChoice } from "./delivery-details";
+import { ShippingMethodChoice } from "./delivery-details";
+import { shippingReadinessReasonLabel } from "./order-shipping-readiness";
 import { FollowupMetrics, FollowupReview } from "./followup-review";
 import {
   DestinationFields,
@@ -53,16 +54,26 @@ type Attempt = {
     approvalHash: string;
     externalKey: string;
     confirmed: true;
+    dispatchToken?: string;
   };
 };
-type Reviewed = {
-  input: SalesDeliveryPreviewInput;
-  preview: SalesDeliveryPreview;
+export type DeliveryReceipt = {
+  booking: SalesDeliveryBooking;
+  resumeOrders: boolean;
+  visit: string | null;
 };
 const noAttempt = () => undefined;
 type L = (de: string, en: string) => string;
 
-function failureMessage(error: unknown, L: L) {
+const changedDeliveryCodes = [
+  "DELIVERY_PREVIEW_CHANGED",
+  "SHIPPING_READINESS_STALE",
+  "ORDER_VERSION_CONFLICT",
+  "DELIVERY_STOCK_UNAVAILABLE",
+  "QUANTITY_NOT_RESERVED",
+];
+
+function failureMessage(error: unknown, L: L, dispatchLocale?: "de" | "en") {
   const code = error instanceof ApiError ? error.code : "";
   if (code === "SALES_CROSS_BORDER_DESTINATION_UNVERIFIED")
     return L(
@@ -91,17 +102,27 @@ function failureMessage(error: unknown, L: L) {
       "Produkt- oder Transportregeln verhindern die Buchung. Prüfe die Ziel- und Transportangaben.",
       "Product or transport rules prevent booking. Review the destination and transport details.",
     );
+  if (changedDeliveryCodes.includes(code))
+    return L(
+      "Bestand oder Auftrag haben sich geändert. Prüfe die aktuelle Auswahl, bevor du erneut buchst.",
+      "Stock or the order changed. Review the current selection before booking again.",
+    );
+  if (dispatchLocale) {
+    const reason = shippingReadinessReasonLabel(code, dispatchLocale);
+    if (reason) return reason;
+  }
+  if (code === "DISPATCH_SELECTION_INVALID")
+    return L(
+      "Die Auswahl überschreitet die versandbereite Menge. Prüfe die reservierten Positionen.",
+      "The selection exceeds the ready quantity. Review the reserved positions.",
+    );
   if (
-    [
-      "DELIVERY_PREVIEW_CHANGED",
-      "ORDER_VERSION_CONFLICT",
-      "DELIVERY_STOCK_UNAVAILABLE",
-      "QUANTITY_NOT_RESERVED",
-    ].includes(code)
+    code === "ORDER_PICK_DELIVERY_MISMATCH" ||
+    code === "ORDER_PICK_HEADER_LOCKED"
   )
     return L(
-      "Bestand oder Auftrag haben sich geändert. Prüfe die aktualisierte Vorschau.",
-      "Stock or the order changed. Review the refreshed preview.",
+      "Für die laufende Kommissionierung gelten die bestätigten Mengen und Versanddaten.",
+      "Use the confirmed quantities and shipping details for the active pick.",
     );
   if (code === "DELIVERY_QUANTITY_EXCEEDS_OUTSTANDING")
     return L(
@@ -163,8 +184,8 @@ function failureMessage(error: unknown, L: L) {
       "The quantity must convert to whole stock units or sets.",
     );
   return L(
-    "Die Lieferung konnte nicht bestätigt werden. Prüfe die aktuelle Vorschau.",
-    "The delivery could not be confirmed. Review the current preview.",
+    "Die Lieferung konnte nicht gebucht werden. Prüfe die Lieferangaben.",
+    "The delivery could not be booked. Review the delivery details.",
   );
 }
 
@@ -176,6 +197,9 @@ export function DeliveryAssistantAction({
   rememberOrder,
   preparedDraft,
   table = false,
+  dispatch = false,
+  continuePick = false,
+  onBooked,
   onChange,
 }: {
   orderId: string;
@@ -185,11 +209,14 @@ export function DeliveryAssistantAction({
   rememberOrder?: () => string;
   preparedDraft?: SalesDeliveryPreviewInput;
   table?: boolean;
+  dispatch?: boolean;
+  continuePick?: boolean;
+  onBooked?: (receipt: DeliveryReceipt) => void;
   onChange: () => void;
 }) {
   const { locale } = useWorkspace();
   const work = useSalesWork();
-  const key = `order-delivery:${orderId}`;
+  const key = `${dispatch ? "dispatch-delivery" : "order-delivery"}:${orderId}`;
   const attempt = useSyncExternalStore(
     work.subscribe,
     () => work.read<Attempt | undefined>(key, "attempt", undefined),
@@ -199,7 +226,13 @@ export function DeliveryAssistantAction({
   if (!canWrite || (!eligible && !attempt && !open && !blockedReason))
     return null;
   const disabled = Boolean(blockedReason && !attempt);
-  const title = locale === "de" ? "Lieferung vorbereiten" : "Prepare delivery";
+  const title = continuePick
+    ? locale === "de"
+      ? "Kommissionierung fortsetzen"
+      : "Continue picking"
+    : locale === "de"
+      ? "Lieferung vorbereiten"
+      : "Prepare delivery";
   const preparedTitle =
     locale === "de" ? "Lieferentwurf öffnen" : "Open prepared delivery draft";
   return (
@@ -236,12 +269,24 @@ export function DeliveryAssistantAction({
         <DeliveryAssistant
           key={`${orderId}:${open.draft ? "prepared" : "manual"}`}
           orderId={orderId}
+          dispatch={dispatch}
           workKey={key}
           title={open.draft ? preparedTitle : title}
           preparedDraft={open.draft}
           useCurrentSelection={() => setOpen({})}
           close={() => setOpen(undefined)}
-          onChange={onChange}
+          onBooked={(receipt) => {
+            if (onBooked) onBooked(receipt);
+            else
+              work.write<DeliveryReceipt | undefined>(
+                key,
+                "receipt",
+                receipt,
+                undefined,
+              );
+            setOpen(undefined);
+            onChange();
+          }}
           rememberOrder={rememberOrder}
         />
       )}
@@ -251,30 +296,36 @@ export function DeliveryAssistantAction({
 
 function DeliveryAssistant({
   orderId,
+  dispatch,
   workKey,
   title,
   preparedDraft,
   useCurrentSelection,
   close,
-  onChange,
+  onBooked,
   rememberOrder,
 }: {
   orderId: string;
+  dispatch: boolean;
   workKey: string;
   title: string;
   preparedDraft?: SalesDeliveryPreviewInput;
   useCurrentSelection: () => void;
   close: () => void;
-  onChange: () => void;
+  onBooked: (receipt: DeliveryReceipt) => void;
   rememberOrder?: () => string;
 }) {
   const { project, locale } = useWorkspace();
-  const { hrefOf } = useShell();
   const params = useSearchParams();
   const work = useSalesWork();
   const L: L = (de, en) => (locale === "de" ? de : en);
-  const path = `${financePath(project.id)}/sales/orders/${orderId}/delivery-assistant`;
-  const resource = useResource<SalesDeliveryAssistant>(path);
+  const endpoint = dispatch
+    ? "dispatch-delivery-assistant"
+    : "delivery-assistant";
+  const path = `${financePath(project.id)}/sales/orders/${orderId}/${endpoint}`;
+  const resource = useResource<
+    SalesDeliveryAssistant | SalesDispatchDeliveryAssistant
+  >(path);
   const overview =
     resource.path === path && !resource.loading && resource.data
       ? {
@@ -284,6 +335,11 @@ function DeliveryAssistant({
           ),
         }
       : null;
+  const dispatchContext =
+    overview && "dispatchToken" in overview ? overview : null;
+  const editDispatchQuantities = Boolean(
+    dispatchContext?.partialDeliveryAllowed && !dispatchContext.activePick,
+  );
   const currentAttempt = () =>
     work.read<Attempt | undefined>(workKey, "attempt", undefined);
   const attempt = useSyncExternalStore(
@@ -294,6 +350,9 @@ function DeliveryAssistant({
   const setAttempt = (value: Attempt | undefined) =>
     work.write(workKey, "attempt", value, undefined);
   const [advanced, setAdvanced] = useState(Boolean(preparedDraft));
+  const [methodOverride, setMethodOverride] = useState(
+    preparedDraft?.shippingMethodId,
+  );
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       (preparedDraft?.lines ?? []).map(({ lineId, quantity }) => [
@@ -302,27 +361,14 @@ function DeliveryAssistant({
       ]),
     ),
   );
-  const [reviewed, setReviewed] = useState<Reviewed>();
   const [lastSelection, setLastSelection] =
     useState<SalesDeliveryPreviewInput>();
-  const [booked, setBooked] = useState<SalesDeliveryBooking>();
-  const [orderVisit, setOrderVisit] = useState<string>();
-  const visit = orderVisit ?? params.get(salesOrdersVisit);
-  const resumeOrders = Boolean(orderVisit || params.get(salesOrdersResume) === "1");
-  const bookedOrderPath = booked
-    ? `${financePath(project.id)}/sales/records/order/${orderId}`
-    : null;
-  const bookedOrder = useResource<SalesRecord>(bookedOrderPath);
-  const bookedLines =
-    bookedOrderPath && bookedOrder.path === bookedOrderPath
-      ? bookedOrder.data?.lines
-      : undefined;
   const selectable = overview?.lines.some(({ recommended }) =>
     hasSalesQuantity(recommended),
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const activeHeading = useRef<HTMLHeadingElement>(null);
+  const checking = useRef(false);
   const errorNotice = useRef<HTMLDivElement>(null);
   const pendingNotice = useRef<HTMLParagraphElement>(null);
   const busy = pending || attempt?.status === "booking";
@@ -334,24 +380,20 @@ function DeliveryAssistant({
     ),
   );
   useEffect(() => {
-    if (reviewed || booked) activeHeading.current?.focus();
-  }, [reviewed, booked]);
-  useEffect(() => {
     if (attempt?.status === "uncertain") pendingNotice.current?.focus();
   }, [attempt]);
 
   function finish() {
-    if (busy) return;
-    close();
-    if (booked) onChange();
+    if (!checking.current && currentAttempt()?.status !== "booking") close();
   }
 
-  async function review(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
       !overview ||
+      (dispatch && !dispatchContext) ||
       !selectable ||
-      pending ||
+      checking.current ||
       currentAttempt() ||
       preparedLinesChanged
     )
@@ -360,10 +402,11 @@ function DeliveryAssistant({
     const form = new FormData(event.currentTarget);
     const lines: SalesDeliveryPreviewInput["lines"] = [];
     for (const line of overview.lines) {
-      const typed = advanced
-        ? (values[line.lineId] ??
-          (preparedDraft ? "0" : String(line.recommended)))
-        : String(line.recommended);
+      const typed =
+        advanced && (!dispatch || (editDispatchQuantities && line.physical))
+          ? (values[line.lineId] ??
+            (preparedDraft ? "0" : String(line.recommended)))
+          : String(line.recommended);
       if (!typed.trim() || /^0+(?:[.,]0+)?$/u.test(typed.trim())) continue;
       const quantity = parsePositionQuantity(typed);
       if (quantity === undefined) {
@@ -378,13 +421,19 @@ function DeliveryAssistant({
       lines.push({ lineId: line.lineId, quantity });
     }
 
+    const inheritedMethod = overview.shippingMethod?.id ?? null;
+    const shippingMethodId =
+      advanced && !dispatchContext?.activePick && methodOverride !== undefined
+        ? methodOverride
+        : inheritedMethod;
     const input = salesDeliveryPreviewInput.safeParse({
       deliveredOn: form.get("deliveredOn") || overview.deliveredOn,
-      destination: advanced
-        ? destinationFromForm(form)
-        : (overview.destination ?? undefined),
+      destination:
+        advanced && !dispatch
+          ? destinationFromForm(form)
+          : (overview.destination ?? undefined),
       transport: advanced ? saleTransportFromForm(form) : undefined,
-      shippingMethodId: String(form.get("shippingMethodId") ?? "") || null,
+      shippingMethodId,
       lines,
     });
     if (!input.success) {
@@ -396,22 +445,40 @@ function DeliveryAssistant({
       );
       return;
     }
+    checking.current = true;
     setLastSelection(input.data);
+    const selection = {
+      ...input.data,
+      ...(dispatchContext && { dispatchToken: dispatchContext.dispatchToken }),
+    };
     setPending(true);
     setError(undefined);
     try {
       const preview = salesDeliveryPreviewView.parse(
         await api<unknown>(`${path}/preview`, {
           method: "POST",
-          body: JSON.stringify(input.data),
+          body: JSON.stringify(selection),
           signal: AbortSignal.timeout(20_000),
         }),
       );
       if (preview.orderId !== orderId) throw new Error("Unexpected preview");
-      setReviewed({ input: input.data, preview });
-    } catch (error) {
-      setError(failureMessage(error, L));
+      if (!currentAttempt())
+        await book({
+          ...selection,
+          externalKey: crypto.randomUUID(),
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+        });
+    } catch (failure) {
+      setError(failureMessage(failure, L, dispatch ? locale : undefined));
+      if (
+        failure instanceof ApiError &&
+        changedDeliveryCodes.includes(failure.code)
+      )
+        resource.refresh();
+      requestAnimationFrame(() => errorNotice.current?.focus());
     } finally {
+      checking.current = false;
       setPending(false);
     }
   }
@@ -430,10 +497,15 @@ function DeliveryAssistant({
         }),
       );
       if (response.orderId !== orderId) throw new Error("Unexpected delivery");
-      setBooked(response);
-      setOrderVisit(rememberOrder?.());
-      setReviewed(undefined);
+      const orderVisit = rememberOrder?.();
       setAttempt(undefined);
+      onBooked({
+        booking: response,
+        visit: orderVisit ?? params.get(salesOrdersVisit),
+        resumeOrders: Boolean(
+          orderVisit || params.get(salesOrdersResume) === "1",
+        ),
+      });
     } catch (failure) {
       if (
         !(failure instanceof ApiError) ||
@@ -443,11 +515,10 @@ function DeliveryAssistant({
       ) {
         setAttempt({ status: "uncertain", data });
         if (failure instanceof ApiError && failure.status < 500)
-          setError(failureMessage(failure, L));
+          setError(failureMessage(failure, L, dispatch ? locale : undefined));
       } else {
         setAttempt(undefined);
-        setReviewed(undefined);
-        setError(failureMessage(failure, L));
+        setError(failureMessage(failure, L, dispatch ? locale : undefined));
         resource.refresh();
         requestAnimationFrame(() => errorNotice.current?.focus());
       }
@@ -465,42 +536,7 @@ function DeliveryAssistant({
             <Alert kind="error">{error}</Alert>
           </div>
         )}
-        {booked ? (
-          <section className="work-stack">
-            <h3 className="font-semibold" tabIndex={-1} ref={activeHeading}>
-              {L("Lieferung gebucht", "Delivery booked")}
-            </h3>
-            <p className="[overflow-wrap:anywhere]">{booked.reference}</p>
-            {bookedLines ? (
-              <BookedDeliveryQuantities
-                lines={bookedLines}
-                receipt={booked.lines}
-                locale={locale}
-                L={L}
-              />
-            ) : bookedOrder.errorPath === bookedOrderPath && bookedOrder.error ? (
-              <Alert>
-                {L(
-                  "Offene Mengen konnten nicht geladen werden. Öffne den Auftrag zur Prüfung.",
-                  "Outstanding quantities could not be loaded. Open the order to check.",
-                )}
-              </Alert>
-            ) : (
-              <Loading />
-            )}
-            <AppLink
-              href={`${hrefOf("sales-record")}?${new URLSearchParams({
-                kind: "delivery",
-                id: booked.id,
-                ...(resumeOrders && { [salesOrdersResume]: "1" }),
-                ...(visit && { [salesOrdersVisit]: visit }),
-              })}`}
-              onNavigate={finish}
-            >
-              {L("Lieferschein öffnen", "Open delivery note")}
-            </AppLink>
-          </section>
-        ) : attempt ? (
+        {attempt && (
           <Alert kind="warning">
             <div className="work-stack">
               <p ref={pendingNotice} tabIndex={-1} role="status">
@@ -518,202 +554,255 @@ function DeliveryAssistant({
               )}
             </div>
           </Alert>
-        ) : reviewed ? (
-          <section
-            className="work-stack min-w-0"
-            data-testid="sales-delivery-preview"
-          >
-            <h3 className="font-semibold" tabIndex={-1} ref={activeHeading}>
-              {L("Lieferungsvorschau", "Delivery preview")}
-            </h3>
-            <DeliveryReview
-              lines={reviewed.preview.lines}
-              orderReference={reviewed.preview.orderReference}
-              orderRevision={reviewed.preview.orderRevision}
-              deliveredOn={reviewed.preview.deliveredOn}
-              destination={reviewed.preview.destination}
-              transport={reviewed.input.transport}
-              locale={locale}
-              L={L}
-            />
-            {reviewed.preview.shippingMethod && (
-              <DeliveryDetailsReadout
-                details={{
-                  deliveryTerms: null,
-                  dispatchInstructions: null,
-                  shippingMethod: reviewed.preview.shippingMethod,
-                }}
-                L={L}
-              />
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setReviewed(undefined)}
-              >
-                {L("Auswahl bearbeiten", "Edit selection")}
-              </Button>
-              <Button
-                type="button"
-                onClick={() =>
-                  void book({
-                    ...reviewed.input,
-                    externalKey: crypto.randomUUID(),
-                    approvalHash: reviewed.preview.approvalHash,
-                    confirmed: true,
-                  })
-                }
-              >
-                {L("Lieferung verbindlich buchen", "Book delivery")}
-              </Button>
-            </div>
-          </section>
-        ) : null}
+        )}
         {overview ? (
           <form
-            className={
-              reviewed || attempt || booked ? "hidden" : "work-stack min-w-0"
-            }
-            onSubmit={review}
+            className={attempt ? "hidden" : "work-stack min-w-0"}
+            onSubmit={submit}
           >
-            <p className="[overflow-wrap:anywhere]">
-              {overview.orderReference}
-            </p>
-            {preparedDraft && (
-              <>
-                <p>
-                  {preparedLinesChanged
-                    ? L(
-                        "Positionen des vorbereiteten Entwurfs haben sich geändert. Verwende die aktuelle Auswahl.",
-                        "Lines in the prepared draft have changed. Use the current selection.",
-                      )
-                    : L(
-                        "Prüfe die vorbereiteten Angaben vor der Buchung mit einer aktuellen Vorschau.",
-                        "Review the prepared details with a current preview before booking.",
-                      )}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={useCurrentSelection}
-                >
-                  {L(
-                    "Aktuelle Lieferauswahl verwenden",
-                    "Use current delivery selection",
-                  )}
-                </Button>
-              </>
-            )}
-            {overview.lines.length > 0 && !preparedLinesChanged ? (
-              <>
-                {!advanced && (
-                  <DeliveryReview
-                    lines={overview.lines}
-                    destination={overview.destination}
-                    locale={locale}
-                    L={L}
-                  />
-                )}
-                {project && <ShippingMethodChoice
-                  key={overview.shippingMethod?.id ?? "none"}
-                  projectId={project.id}
-                  method={overview.shippingMethod}
-                  defaultId={lastSelection?.shippingMethodId}
-                  L={L}
-                />}
-                <label className="work-stack">
-                  {L("Lieferdatum", "Delivery date")}
-                  <Input
-                    name="deliveredOn"
-                    type="date"
-                    defaultValue={
-                      lastSelection?.deliveredOn ??
-                      preparedDraft?.deliveredOn ??
-                      overview.deliveredOn
-                    }
-                    required
-                  />
-                </label>
-                {!preparedDraft && (
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={advanced}
-                      onChange={(event) =>
-                        setAdvanced(event.currentTarget.checked)
-                      }
-                    />
+            <fieldset disabled={busy} className="work-stack min-w-0">
+              <p className="[overflow-wrap:anywhere]">
+                {overview.orderReference}
+              </p>
+              {preparedDraft && (
+                <>
+                  <p>
+                    {preparedLinesChanged
+                      ? L(
+                          "Positionen des vorbereiteten Entwurfs haben sich geändert. Verwende die aktuelle Auswahl.",
+                          "Lines in the prepared draft have changed. Use the current selection.",
+                        )
+                      : L(
+                          "Prüfe die vorbereiteten Mengen und Lieferdetails vor der Buchung.",
+                          "Review the prepared quantities and delivery details before booking.",
+                        )}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={useCurrentSelection}
+                  >
                     {L(
-                      "Mengen und Lieferdetails auswählen",
-                      "Choose quantities and delivery details",
+                      "Aktuelle Lieferauswahl verwenden",
+                      "Use current delivery selection",
                     )}
-                  </label>
-                )}
-                {advanced && (
-                  <>
-                    <DeliveryQuantities
+                  </Button>
+                </>
+              )}
+              {overview.lines.length > 0 && !preparedLinesChanged ? (
+                <>
+                  {!advanced && (
+                    <DeliveryReview
                       lines={overview.lines}
+                      destination={overview.destination}
+                      shippingMethod={overview.shippingMethod}
+                      dispatch={dispatch}
                       locale={locale}
                       L={L}
-                      edit={(lineId, text) =>
-                        setValues((current) => ({ ...current, [lineId]: text }))
-                      }
-                      values={values}
-                      defaultToZero={Boolean(preparedDraft)}
                     />
-                    <DestinationFields
-                      L={L}
-                      initial={
-                        lastSelection?.destination ??
-                        (preparedDraft
-                          ? preparedDraft.destination
-                          : overview.destination)
-                      }
-                    />
-                    <SaleTransportFields
-                      L={L}
-                      initial={
-                        lastSelection?.transport ?? preparedDraft?.transport
-                      }
-                    />
-                  </>
-                )}
-                {!selectable && (
-                  <Alert>
-                    {overview.lines.some((line) => line.physical && line.available === null)
-                      ? L("Der Lagerbestand ist nicht einsehbar. Das Lager muss die Verfügbarkeit prüfen.", "Stock is unavailable. The warehouse must check availability.")
-                      : L("Keine Menge lieferbar. Prüfe Bestand und Reservierungen im Auftrag.", "No quantity can be delivered. Check stock and reservations on the order.")}
-                  </Alert>
-                )}
-                <Button type="submit" disabled={pending || !selectable}>
-                  {L("Lieferung prüfen", "Preview delivery")}
-                </Button>
-              </>
-            ) : (
-              !preparedLinesChanged && (
-                <Empty
-                  title={L(
-                    "Keine offene Liefermenge.",
-                    "No outstanding quantity to deliver.",
                   )}
-                />
-              )
-            )}
+                  <label className="work-stack">
+                    {L("Lieferdatum", "Delivery date")}
+                    <Input
+                      name="deliveredOn"
+                      type="date"
+                      defaultValue={
+                        lastSelection?.deliveredOn ??
+                        preparedDraft?.deliveredOn ??
+                        overview.deliveredOn
+                      }
+                      required
+                    />
+                  </label>
+                  {!preparedDraft && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={advanced}
+                        onChange={(event) =>
+                          setAdvanced(event.currentTarget.checked)
+                        }
+                      />
+                      {dispatch && !editDispatchQuantities
+                        ? L(
+                            "Lieferdetails auswählen",
+                            "Choose delivery details",
+                          )
+                        : L(
+                            "Mengen und Lieferdetails auswählen",
+                            "Choose quantities and delivery details",
+                          )}
+                    </label>
+                  )}
+                  {advanced && (
+                    <>
+                      {dispatchContext?.activePick ? (
+                        <p>
+                          {L("Versandart", "Shipping method")} ·{" "}
+                          {overview.shippingMethod?.name}
+                        </p>
+                      ) : (
+                        <ShippingMethodChoice
+                          projectId={project.id}
+                          method={overview.shippingMethod}
+                          value={
+                            methodOverride === undefined
+                              ? (overview.shippingMethod?.id ?? "")
+                              : (methodOverride ?? "")
+                          }
+                          onChange={(id) => setMethodOverride(id || null)}
+                          L={L}
+                        />
+                      )}
+                      <DeliveryQuantities
+                        lines={overview.lines}
+                        locale={locale}
+                        L={L}
+                        dispatch={dispatch}
+                        edit={
+                          !dispatch || editDispatchQuantities
+                            ? (lineId, text) =>
+                                setValues((current) => ({
+                                  ...current,
+                                  [lineId]: text,
+                                }))
+                            : undefined
+                        }
+                        values={values}
+                        defaultToZero={Boolean(preparedDraft)}
+                      />
+                      {!dispatch && (
+                        <DestinationFields
+                          L={L}
+                          initial={
+                            lastSelection?.destination ??
+                            (preparedDraft
+                              ? preparedDraft.destination
+                              : overview.destination)
+                          }
+                        />
+                      )}
+                      <SaleTransportFields
+                        L={L}
+                        initial={
+                          lastSelection?.transport ?? preparedDraft?.transport
+                        }
+                      />
+                    </>
+                  )}
+                  {!selectable && (
+                    <Alert>
+                      {overview.lines.some(
+                        (line) => line.physical && line.available === null,
+                      )
+                        ? L(
+                            "Der Lagerbestand ist nicht einsehbar. Das Lager muss die Verfügbarkeit prüfen.",
+                            "Stock is unavailable. The warehouse must check availability.",
+                          )
+                        : L(
+                            "Keine Menge lieferbar. Prüfe Bestand und Reservierungen im Auftrag.",
+                            "No quantity can be delivered. Check stock and reservations on the order.",
+                          )}
+                    </Alert>
+                  )}
+                  {pending && !attempt && (
+                    <p role="status">
+                      {L("Lieferung wird geprüft …", "Checking delivery…")}
+                    </p>
+                  )}
+                  <Button type="submit" disabled={busy || !selectable}>
+                    {L("Lieferung verbindlich buchen", "Book delivery")}
+                  </Button>
+                </>
+              ) : (
+                !preparedLinesChanged && (
+                  <Empty
+                    title={L(
+                      "Keine offene Liefermenge.",
+                      "No outstanding quantity to deliver.",
+                    )}
+                  />
+                )
+              )}
+            </fieldset>
           </form>
         ) : (
-          !reviewed &&
           !attempt &&
-          !booked &&
           (resource.error ? (
-            <Alert kind="error">{failureMessage(resource.error, L)}</Alert>
+            <Alert kind="error">
+              {failureMessage(resource.error, L, dispatch ? locale : undefined)}
+            </Alert>
           ) : (
             <Loading />
           ))
         )}
       </div>
     </Modal>
+  );
+}
+
+export function OrderDeliveryBookingResult({
+  record,
+}: {
+  record: SalesRecord;
+}) {
+  const work = useSalesWork();
+  const receipt = useSyncExternalStore(
+    work.subscribe,
+    () =>
+      work.read<DeliveryReceipt | undefined>(
+        `order-delivery:${record.id}`,
+        "receipt",
+        undefined,
+      ),
+    noAttempt,
+  );
+  return (
+    receipt && <DeliveryBookingResult receipt={receipt} lines={record.lines} />
+  );
+}
+
+export function DeliveryBookingResult({
+  receipt,
+  lines,
+}: {
+  receipt: DeliveryReceipt;
+  lines?: SalesRecord["lines"];
+}) {
+  const { locale } = useWorkspace();
+  const { hrefOf } = useShell();
+  const L: L = (de, en) => (locale === "de" ? de : en);
+  const { booking, visit, resumeOrders } = receipt;
+  const query = new URLSearchParams({
+    kind: "delivery",
+    id: booking.id,
+    ...(resumeOrders && { [salesOrdersResume]: "1" }),
+    ...(visit && { [salesOrdersVisit]: visit }),
+  });
+  return (
+    <section
+      className="work-stack min-w-0"
+      data-testid="sales-delivery-booking-result"
+    >
+      <Alert kind="success">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <strong>{L("Lieferung gebucht", "Delivery booked")}</strong>
+          <span className="[overflow-wrap:anywhere]">{booking.reference}</span>
+          <AppLink href={`${hrefOf("sales-record")}?${query}`}>
+            {L("Lieferschein öffnen", "Open delivery note")}
+          </AppLink>
+        </div>
+      </Alert>
+      {lines && (
+        <BookedDeliveryQuantities
+          lines={lines}
+          receipt={booking.lines}
+          locale={locale}
+          L={L}
+        />
+      )}
+    </section>
   );
 }
 
@@ -728,9 +817,15 @@ function BookedDeliveryQuantities({
   locale: string;
   L: L;
 }) {
-  const bookedById = new Map(receipt.map(({ lineId, quantity }) => [lineId, quantity]));
+  const bookedById = new Map(
+    receipt.map(({ lineId, quantity }) => [lineId, quantity]),
+  );
   return (
-    <ul className="work-stack" data-testid="sales-booked-delivery-quantities">
+    <ul
+      className="work-stack list-none p-0"
+      role="list"
+      data-testid="sales-booked-delivery-quantities"
+    >
       {lines.map((line) => {
         const booked = line.id ? bookedById.get(line.id) : undefined;
         if (
@@ -746,7 +841,10 @@ function BookedDeliveryQuantities({
             .filter(Boolean)
             .join(" ");
         return (
-          <li key={line.id} className="panel work-stack min-w-0">
+          <li
+            key={line.id}
+            className="work-stack min-w-0 rounded-lg border border-border bg-[var(--panel)] p-3"
+          >
             <strong>{line.description}</strong>
             <FollowupMetrics
               items={[
@@ -755,10 +853,12 @@ function BookedDeliveryQuantities({
                   : [{ label: L("Gebucht", "Booked"), value: amount(booked) }]),
                 ...(line.outstanding === undefined
                   ? []
-                  : [{
-                      label: L("Aktuell offen", "Currently outstanding"),
-                      value: amount(line.outstanding),
-                    }]),
+                  : [
+                      {
+                        label: L("Aktuell offen", "Currently outstanding"),
+                        value: amount(line.outstanding),
+                      },
+                    ]),
               ]}
             />
           </li>
@@ -768,37 +868,23 @@ function BookedDeliveryQuantities({
   );
 }
 
-type DisplayLine = SalesDeliveryAssistant["lines"][number] & {
-  quantity?: SalesQuantity;
-  remaining?: SalesQuantity;
-  additionalReservation?: SalesQuantity;
-};
-
 function DeliveryReview({
   lines,
-  orderReference,
-  orderRevision,
-  deliveredOn,
   destination,
-  transport,
+  shippingMethod,
+  dispatch,
   locale,
   L,
 }: {
-  lines: DisplayLine[];
-  orderReference?: string;
-  orderRevision?: number;
-  deliveredOn?: string;
-  destination?: SalesDeliveryAssistant["destination"];
-  transport?: SalesDeliveryPreviewInput["transport"];
+  lines: SalesDeliveryAssistant["lines"];
+  dispatch: boolean;
+  destination: SalesDeliveryAssistant["destination"];
+  shippingMethod: SalesDeliveryAssistant["shippingMethod"];
   locale: string;
   L: L;
 }) {
   const single = lines.length === 1 ? lines[0] : undefined;
-  const amount = (quantity: SalesQuantity) =>
-    [displaySalesQuantity(quantity, locale), single?.unit]
-      .filter(Boolean)
-      .join(" ");
-  const method =
+  const destinationKind =
     destination &&
     {
       delivery: L("Versand", "Shipping"),
@@ -809,71 +895,36 @@ function DeliveryReview({
     <FollowupReview
       summary={
         <>
-          {orderReference && (
-            <strong>
-              {orderReference}
-              {orderRevision !== undefined &&
-                ` · ${L("Auftragsrevision", "Order revision")} ${orderRevision}`}
-            </strong>
-          )}
           {single && <p>{single.description}</p>}
           <FollowupMetrics
             items={[
-              ...(deliveredOn
-                ? [
-                    {
-                      label: L("Lieferdatum", "Delivery date"),
-                      value: <time dateTime={deliveredOn}>{deliveredOn}</time>,
-                    },
-                  ]
-                : []),
-              ...(method && destination
+              ...(destinationKind && destination
                 ? [
                     {
                       label: L("Lieferziel", "Destination"),
-                      value: `${method} · ${destination.country}`,
+                      value: `${destinationKind} · ${destination.country}`,
                     },
                   ]
                 : []),
-              ...(transport
+              ...(shippingMethod
                 ? [
                     {
-                      label: L("Transport", "Transport"),
-                      value: `${transport.carrier} / ${transport.service}`,
+                      label: L("Versandart", "Shipping method"),
+                      value: shippingMethod.name,
                     },
                   ]
                 : []),
-              ...(single
-                ? [
-                    {
-                      label: L("Jetzt liefern", "Deliver now"),
-                      value: amount(single.quantity ?? single.recommended),
-                    },
-                    ...(single.remaining !== undefined
-                      ? [
-                          {
-                            label: L("Bleibt offen", "Remains open"),
-                            value: amount(single.remaining),
-                          },
-                        ]
-                      : single.available !== null
-                        ? [
-                            {
-                              label: L(
-                                "Zusätzlich verfügbar",
-                                "Available to add",
-                              ),
-                              value: amount(single.available),
-                            },
-                          ]
-                        : []),
-                  ]
-                : [
-                    {
-                      label: L("Positionen", "Positions"),
-                      value: lines.length,
-                    },
-                  ]),
+              single
+                ? {
+                    label: L("Jetzt liefern", "Deliver now"),
+                    value: [
+                      displaySalesQuantity(single.recommended, locale),
+                      single.unit,
+                    ]
+                      .filter(Boolean)
+                      .join(" "),
+                  }
+                : { label: L("Positionen", "Positions"), value: lines.length },
             ]}
           />
         </>
@@ -882,7 +933,15 @@ function DeliveryReview({
         "Bestand und Lieferpositionen prüfen",
         "Review stock and delivery positions",
       )}
-      details={<DeliveryQuantities lines={lines} locale={locale} L={L} />}
+      initiallyExpanded={lines.length <= 3}
+      details={
+        <DeliveryQuantities
+          lines={lines}
+          locale={locale}
+          L={L}
+          dispatch={dispatch}
+        />
+      }
     />
   );
 }
@@ -894,17 +953,20 @@ function DeliveryQuantities({
   edit,
   values,
   defaultToZero = false,
+  dispatch = false,
 }: {
-  lines: DisplayLine[];
+  lines: SalesDeliveryAssistant["lines"];
   locale: string;
   L: L;
   edit?: (id: string, value: string) => void;
   values?: Record<string, string>;
   defaultToZero?: boolean;
+  dispatch?: boolean;
 }) {
   return (
-    <ul className="work-stack min-w-0">
+    <ul className="work-stack min-w-0 list-none p-0" role="list">
       {lines.map((line) => {
+        const editLine = !dispatch || line.physical ? edit : undefined;
         const display = (amount: SalesQuantity) =>
           [displaySalesQuantity(amount, locale), line.unit]
             .filter(Boolean)
@@ -912,7 +974,7 @@ function DeliveryQuantities({
         return (
           <li
             key={line.lineId}
-            className="panel work-stack min-w-0"
+            className="work-stack min-w-0 rounded-lg border border-border bg-[var(--panel)] p-3"
             data-testid="sales-delivery-line"
           >
             <strong className="[overflow-wrap:anywhere]">
@@ -927,24 +989,22 @@ function DeliveryQuantities({
                 <dt>{L("Reserviert", "Reserved")}</dt>
                 <dd>{display(line.reserved)}</dd>
               </div>
-              <div>
-                <dt>{L("Zusätzlich verfügbar", "Available to add")}</dt>
-                <dd>
-                  {line.available === null
-                    ? line.physical
-                      ? L("Nicht verfügbar", "Unavailable")
-                      : L("Nicht erforderlich", "Not required")
-                    : display(line.available)}
-                </dd>
-              </div>
-              {!edit && (
+              {!dispatch && (
                 <div>
-                  <dt>
-                    {line.physical && line.quantity !== undefined
-                      ? L("Bestandsabgang bei Buchung", "Stock issue on booking")
-                      : L("Jetzt liefern", "Deliver now")}
-                  </dt>
-                  <dd>{display(line.quantity ?? line.recommended)}</dd>
+                  <dt>{L("Zusätzlich verfügbar", "Available to add")}</dt>
+                  <dd>
+                    {line.available === null
+                      ? line.physical
+                        ? L("Nicht verfügbar", "Unavailable")
+                        : L("Nicht erforderlich", "Not required")
+                      : display(line.available)}
+                  </dd>
+                </div>
+              )}
+              {!editLine && (
+                <div>
+                  <dt>{L("Jetzt liefern", "Deliver now")}</dt>
+                  <dd>{display(line.recommended)}</dd>
                 </div>
               )}
               {line.stockLocations && (
@@ -953,23 +1013,8 @@ function DeliveryQuantities({
                   <dd>{line.stockLocations.join(", ")}</dd>
                 </div>
               )}
-              {line.additionalReservation !== undefined &&
-                hasSalesQuantity(line.additionalReservation) && (
-                  <div>
-                    <dt>
-                      {L("Wird zusätzlich gebunden", "Additional reservation")}
-                    </dt>
-                    <dd>{display(line.additionalReservation)}</dd>
-                  </div>
-                )}
-              {line.remaining !== undefined && (
-                <div>
-                  <dt>{L("Bleibt offen", "Remains open")}</dt>
-                  <dd>{display(line.remaining)}</dd>
-                </div>
-              )}
             </dl>
-            {edit && (
+            {editLine && (
               <label>
                 {L("Jetzt liefern", "Deliver now")}
                 <Input
@@ -982,7 +1027,7 @@ function DeliveryQuantities({
                       : displaySalesQuantity(line.recommended, locale))
                   }
                   onChange={(event) =>
-                    edit(line.lineId, event.currentTarget.value)
+                    editLine(line.lineId, event.currentTarget.value)
                   }
                 />
               </label>

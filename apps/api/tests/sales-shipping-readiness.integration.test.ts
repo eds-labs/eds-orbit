@@ -1,13 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
+import type { OrderReviewPolicy } from "../../../packages/schemas/src/sales-order-review.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
+import {
+  salesDeliveryAssistantView,
+  salesDeliveryPreviewView,
+  salesDispatchDeliveryAssistantView,
+} from "../../../packages/schemas/src/sales-delivery-assistant.ts";
+import { salesDispatchDetail, salesDispatchEligibility } from "../../../packages/schemas/src/sales-dispatch-workspace.ts";
+import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
 import {
   salesShippingReadinessQueueView,
   salesShippingReadinessView,
 } from "../../../packages/schemas/src/sales-shipping-readiness.ts";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft.ts";
 import { autoReleaseImportedCommerceOrder } from "../src/modules/sales/contract.ts";
+import { saveOrderReviewHold } from "../src/modules/sales/order-review-access.ts";
+import { evaluateOrderReview } from "../src/modules/sales/order-review-evaluation.ts";
 import * as contributions from "../src/platform/modules/contributions.ts";
 import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
 import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
@@ -19,6 +29,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
   let fixture: Awaited<ReturnType<typeof shippingFixture>>;
   let customerId: string;
   let shippingMethodId: string;
+  let pricedShippingMethodId: string;
   let issuerReleaseId: string;
   const actors = ["owner", "editor", "viewer", "outsider"] as const;
   const cookies = new Map<(typeof actors)[number], string>();
@@ -33,6 +44,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       ORBIT_LOGISTICS: "true",
       ORBIT_ENTITLEMENT_MODE: "internal",
       ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "false",
+      ORBIT_SALES_DISPATCH_WORKSPACE: "true",
       EXECUTION_MODE: "test",
       ENABLE_EXTERNAL_WRITES: "false",
     })) vi.stubEnv(key, value);
@@ -89,6 +101,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         data: {
           ...tenant, id: randomUUID(), code: "READINESS-STANDARD", name: "Synthetic standard",
           type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+        },
+      })).id;
+      pricedShippingMethodId = (await tx.logisticsShippingMethod.create({
+        data: {
+          ...tenant, id: randomUUID(), code: "READINESS-PRICED", name: "Synthetic priced shipping",
+          type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+          baseAmount: "5.00", baseCurrency: "EUR",
         },
       })).id;
     });
@@ -226,6 +245,333 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     } while (cursor);
     return items;
   }
+
+  it("simulates trusted payment evidence and competing stock positions without writing, and enforces a hold in native release", async () => {
+    const paymentMethodId = await fixture.run(async (tx, scope) => {
+      const row = await tx.financePaymentCondition.create({ data: {
+        workspaceId: scope.workspaceId,
+        projectId: scope.projectId,
+        id: randomUUID(),
+        kind: "method",
+        code: "REVIEW-ONLINE",
+        name: "Synthetic approved online payment",
+      } });
+      return row.id;
+    });
+    const itemId = await stock(12);
+    const draft = orderDraft(itemId);
+    const { id } = await okay<SalesOrderDraftView>(request("POST", "/order-drafts", {
+      ...draft,
+      terms: { ...draft.terms, paymentMethodId },
+      lines: [draft.lines[0], { ...draft.lines[0], id: randomUUID() }],
+    }));
+    const scope = fixture.scope();
+    const policy = {
+      mode: "automatic",
+      stock: "full",
+      partialDelivery: false,
+      payments: [{ methodId: paymentMethodId, kind: "prepaid" }],
+    } satisfies OrderReviewPolicy;
+    const evidence = {
+      state: "paid",
+      reference: "Synthetic verified payment",
+      verifiedAt: new Date().toISOString(),
+      currency: "EUR",
+      amount: "714.00",
+    } as const;
+
+    const pending = await scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+      evaluateOrderReview(tx, scope, id, policy),
+    );
+    expect(pending.reasons).toContainEqual({ code: "ORDER_REVIEW_PAYMENT_REQUIRED", level: "waiting" });
+    expect(pending.reasons).toContainEqual({ code: "ORDER_REVIEW_STOCK_SHORT", level: "review" });
+
+    const approvedBackorder = await scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+      evaluateOrderReview(tx, scope, id, { ...policy, stock: "backorder", partialDelivery: true }, evidence),
+    );
+    expect(approvedBackorder.reasons).toEqual([{ code: "ORDER_REVIEW_STOCK_SHORT", level: "informational" }]);
+    expect(approvedBackorder.readyAfterRelease).toBe(true);
+    expect(approvedBackorder.stockItemIds).toEqual([itemId]);
+    const noWrites = await fixture.run(async (tx) => ({
+      order: await tx.financeSaleOrder.findUnique({ where: { id }, select: { status: true } }),
+      position: await tx.financeStockItem.findUnique({ where: { id: itemId }, select: { reserved: true } }),
+    }));
+    expect(noWrites).toEqual({ order: { status: "draft" }, position: { reserved: 0 } });
+
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    try {
+      await fixture.run((tx, s) => saveOrderReviewHold(tx, s, "order", id, {
+        active: true,
+        reason: "Synthetic release hold",
+        expectedVersion: 0,
+      }));
+      const response = await request("POST", `/orders/${id}/release`, {
+        expectedVersion: approvedBackorder.expectedVersion,
+        approvalHash: approvedBackorder.approvalHash,
+        destinationKind: "delivery",
+        confirmed: true,
+      });
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ error: { code: "SALES_ORDER_REVIEW_HOLD" } });
+    } finally {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+    }
+  });
+
+  it.each(["delivery-assistant", "dispatch-delivery-assistant"])(
+    "%s prepares reserved goods and the existing commercial shipping charge",
+    async (endpoint) => {
+      const draft = orderDraft(await stock(10));
+      const { id } = await okay<{ id: string }>(
+        request("POST", "/order-drafts/save-and-release", {
+          requestId: randomUUID(),
+          draft: {
+            ...draft,
+            terms: { ...draft.terms, shippingMethodId: pricedShippingMethodId },
+          },
+        }),
+      );
+      const orderPath = `/orders/${id}`;
+      const record = salesRecordView.parse(
+        await okay(request("GET", `/records/order/${id}`)),
+      );
+      const [goods, charge] = record.lines.map(({ id }) => id);
+      expect(record.lines[1]).toMatchObject({
+        shippingCharge: true,
+        reserved: 0,
+      });
+      expect(await read(orderPath + "/shipping-readiness")).toMatchObject({
+        state: "ready",
+        lines: [{ lineId: goods, ready: 10 }],
+      });
+      expect(record.availability).toBe("reserved");
+
+      const assistantPath = orderPath + "/" + endpoint;
+      const assistantSchema =
+        endpoint === "dispatch-delivery-assistant"
+          ? salesDispatchDeliveryAssistantView
+          : salesDeliveryAssistantView;
+      const assistant = assistantSchema.parse(
+        await okay(request("GET", assistantPath)),
+      );
+      expect(assistant.lines).toMatchObject([
+        { lineId: goods, physical: true, recommended: 10 },
+        { lineId: charge, physical: false, recommended: 1 },
+      ]);
+      const input = {
+        deliveredOn: assistant.deliveredOn,
+        ...("dispatchToken" in assistant && {
+          dispatchToken: assistant.dispatchToken,
+        }),
+        lines: assistant.lines.map(({ lineId, recommended }) => ({
+          lineId,
+          quantity: recommended,
+        })),
+      };
+      const preview = salesDeliveryPreviewView.parse(
+        await okay(request("POST", assistantPath + "/preview", input)),
+      );
+      expect(
+        Object.fromEntries(preview.lines.map((line) => [line.lineId, line])),
+      ).toMatchObject({
+        [goods!]: { quantity: 10, additionalReservation: 0 },
+        [charge!]: { quantity: 1, additionalReservation: 0 },
+      });
+      const booked = await okay<{
+        lines: { lineId: string; quantity: number }[];
+      }>(
+        request("POST", assistantPath + "/book", {
+          ...input,
+          externalKey: randomUUID(),
+          approvalHash: preview.approvalHash,
+          confirmed: true,
+        }),
+      );
+      expect(
+        Object.fromEntries(
+          booked.lines.map(({ lineId, quantity }) => [lineId, quantity]),
+        ),
+      ).toEqual({
+        [goods!]: 10,
+        [charge!]: 1,
+      });
+    },
+  );
+
+  it("limits the dispatch assistant to reserved quantities and resumes only the active pick", async () => {
+    const { path, orderId, itemId } = await release(6);
+    const assistantPath = `/orders/${orderId}/dispatch-delivery-assistant`;
+    const detail = async () => salesDispatchDetail.parse(
+      await okay(request("GET", `/dispatch-workspace/${orderId}`)),
+    );
+    expect((await detail()).row.status).toBe("blocked");
+    const blocked = await request("GET", assistantPath);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({
+      error: { code: "PARTIAL_DELIVERY_DISABLED" },
+    });
+    await okay(policy(path, 0, true));
+    await postReceipt(itemId, 4);
+
+    const legacy = salesDeliveryAssistantView.parse(
+      await okay(request("GET", `/orders/${orderId}/delivery-assistant`)),
+    );
+    expect(legacy.lines[0]).toMatchObject({ recommended: 10 });
+    const dispatch = salesDispatchDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
+    );
+    expect(dispatch.lines[0]).toMatchObject({ recommended: 6 });
+    expect(await detail()).toMatchObject({
+      canBookDelivery: true,
+      row: { status: "partial", readiness: "partial" },
+      lines: [{ outstanding: 10, reserved: 6, ready: 6 }],
+    });
+    const { lineId } = dispatch.lines[0]!;
+    const input = {
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 6 }],
+    };
+    const excess = await request("POST", assistantPath + "/preview", {
+      ...input,
+      lines: [{ lineId, quantity: 7 }],
+    });
+    expect(excess.statusCode).toBe(409);
+    expect(excess.json()).toMatchObject({
+      error: { code: "DISPATCH_SELECTION_INVALID" },
+    });
+    const preview = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", input)),
+    );
+    await okay(claim(path, (await read(path)).readinessToken!));
+
+    const outdated = await request("POST", assistantPath + "/book", {
+      ...input,
+      approvalHash: preview.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
+    });
+    expect(outdated.statusCode).toBe(409);
+    expect(outdated.json()).toMatchObject({
+      error: { code: "SHIPPING_READINESS_STALE" },
+    });
+
+    const picked = salesDispatchDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
+    );
+    expect(picked.activePick).toBe(true);
+    expect(await detail()).toMatchObject({
+      pickId: expect.any(String),
+      canBookDelivery: true,
+      row: { status: "processing", activePick: true },
+      lines: [{ picked: 6 }],
+    });
+    const batch = salesDispatchEligibility.parse(await okay(request(
+      "POST", "/dispatch-workspace/eligibility", { orderIds: [orderId] },
+    )));
+    expect(batch.items).toMatchObject([{ orderId, action: "continue-pick" }]);
+    expect(picked.lines[0]).toMatchObject({ lineId, recommended: 6 });
+    const pickedInput = { ...input, dispatchToken: picked.dispatchToken };
+    const reduced = await request("POST", assistantPath + "/preview", {
+      ...pickedInput,
+      lines: [{ lineId, quantity: 5 }],
+    });
+    expect(reduced.statusCode).toBe(409);
+    expect(reduced.json()).toMatchObject({
+      error: { code: "ORDER_PICK_DELIVERY_MISMATCH" },
+    });
+    const methodOverride = await request("POST", assistantPath + "/preview", {
+      ...pickedInput,
+      shippingMethodId: pricedShippingMethodId,
+    });
+    expect(methodOverride.statusCode).toBe(409);
+    expect(methodOverride.json()).toMatchObject({
+      error: { code: "ORDER_PICK_HEADER_LOCKED" },
+    });
+
+    const ready = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", pickedInput)),
+    );
+    const booking = {
+      ...pickedInput,
+      approvalHash: ready.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
+    };
+    const receipts = await Promise.all([
+      okay(request("POST", assistantPath + "/book", booking)),
+      okay(request("POST", assistantPath + "/book", booking)),
+    ]);
+    expect(receipts[0]).toEqual(receipts[1]);
+    expect(receipts[0]).toMatchObject({ lines: [{ lineId, quantity: 6 }] });
+    expect(await read(path)).toMatchObject({
+      state: "blocked",
+      lines: [{ outstanding: 4, reserved: 0, ready: 0 }],
+    });
+    expect(await detail()).toMatchObject({
+      row: { status: "processing", readiness: "blocked", shipmentState: "pending" },
+      lines: [{ outstanding: 4, delivered: 6, shipped: 0 }],
+    });
+    await fixture.run(async (tx) => {
+      expect(await tx.financeDelivery.count({ where: { orderId } })).toBe(1);
+      expect(
+        await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }),
+      ).toMatchObject({ onHand: 4, reserved: 0 });
+    });
+  });
+
+  it("requires a complete dispatch selection when the order disallows partial deliveries", async () => {
+    const { orderId } = await release(10);
+    const assistantPath = `/orders/${orderId}/dispatch-delivery-assistant`;
+    const dispatch = salesDispatchDeliveryAssistantView.parse(
+      await okay(request("GET", assistantPath)),
+    );
+    const { lineId } = dispatch.lines[0]!;
+    const result = await request("POST", assistantPath + "/preview", {
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 9 }],
+    });
+    expect(result.statusCode).toBe(409);
+    expect(result.json()).toMatchObject({
+      error: { code: "PARTIAL_DELIVERY_DISABLED" },
+    });
+    const full = {
+      deliveredOn: dispatch.deliveredOn,
+      dispatchToken: dispatch.dispatchToken,
+      lines: [{ lineId, quantity: 10 }],
+    };
+    const unavailableMethod = await request(
+      "POST",
+      assistantPath + "/preview",
+      {
+        ...full,
+        shippingMethodId: randomUUID(),
+      },
+    );
+    expect(unavailableMethod.statusCode).toBe(409);
+    expect(unavailableMethod.json()).toMatchObject({
+      error: { code: "SHIPPING_METHOD_UNAVAILABLE" },
+    });
+    const override = { ...full, shippingMethodId: pricedShippingMethodId };
+    const preview = salesDeliveryPreviewView.parse(
+      await okay(request("POST", assistantPath + "/preview", override)),
+    );
+    expect(preview.shippingMethod?.id).toBe(pricedShippingMethodId);
+    const changed = await request("POST", assistantPath + "/book", {
+      ...full,
+      approvalHash: preview.approvalHash,
+      externalKey: randomUUID(),
+      confirmed: true,
+    });
+    expect(changed.statusCode).toBe(409);
+    expect(changed.json()).toMatchObject({
+      error: { code: "DELIVERY_PREVIEW_CHANGED" },
+    });
+    expect(
+      (await request("GET", assistantPath, undefined, "viewer")).statusCode,
+    ).toBe(403);
+  });
 
   it("keeps the order released, projects reserved partial quantities only with consent and guards the native handoff", async () => {
     const { path, orderId, itemId } = await release(6);

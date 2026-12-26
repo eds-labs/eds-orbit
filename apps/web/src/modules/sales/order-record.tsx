@@ -129,7 +129,7 @@ import {
 import { OrderRevisionHistory } from "./order-revision-history";
 import { OrderReservationActions } from "./order-reservation-actions";
 import { OrderReservationPanel } from "./order-reservation-panel";
-import { DeliveryAssistantAction } from "./delivery-assistant";
+import { DeliveryAssistantAction, OrderDeliveryBookingResult } from "./delivery-assistant";
 import {
   DeliveryFollowupActions,
   DeliveryFollowupStatus,
@@ -253,6 +253,7 @@ type OrderRecordProps = {
   onEditQuick?: () => void;
   beforeOpenConfirmation?: () => string;
   openFull?: ReactNode;
+  navigationActions?: ReactNode;
   renderDraft?: (record: SalesRecord, refresh: () => void) => ReactNode;
   showRead?: boolean;
   pickLists?: boolean;
@@ -404,6 +405,7 @@ function OrderLayout({
   onEditQuick,
   beforeOpenConfirmation,
   openFull,
+  navigationActions,
 }: Omit<OrderRecordProps, "id"> & {
   record: SalesRecord;
   financeRead: boolean;
@@ -1511,6 +1513,25 @@ function OrderLayout({
         value: [...new Set(paymentStates)].join(" · "),
       });
   }
+  if (canAmend && revisionEditor === record.id && record.orderVersion) {
+    return (
+      <OrderDirectRevision
+        key={record.id}
+        record={{ ...record, orderVersion: record.orderVersion }}
+        canWrite={write}
+        quick={!detail}
+        navigationActions={navigationActions}
+        onClose={() => {
+          setRevisionEditor(undefined);
+          requestAnimationFrame(() => heading.current?.focus());
+        }}
+        onUpdated={() => {
+          setRevisionEditor(undefined);
+          onUpdated?.();
+        }}
+      />
+    );
+  }
   return (
     <div className="work-stack min-w-0">
       <DocumentHeader
@@ -1690,21 +1711,7 @@ function OrderLayout({
           </>
         }
       />
-      {canAmend && revisionEditor === record.id && record.orderVersion && (
-        <OrderDirectRevision
-          key={record.id}
-          record={{ ...record, orderVersion: record.orderVersion }}
-          canWrite={write}
-          onClose={() => {
-            setRevisionEditor(undefined);
-            requestAnimationFrame(() => heading.current?.focus());
-          }}
-          onUpdated={() => {
-            setRevisionEditor(undefined);
-            onUpdated?.();
-          }}
-        />
-      )}
+      <OrderDeliveryBookingResult record={record} />
       {releasedOrder && goodsFulfillment && (
         <OrderShippingReadiness record={record} canWrite={write} />
       )}

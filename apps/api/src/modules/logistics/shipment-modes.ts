@@ -14,9 +14,11 @@ export const manualShipment = (bookingState: string) =>
 export function returnOriginEligible(row: {
   originShipmentId: string | null;
   bookingState: string;
+  cancellationState: string;
 }) {
   return (
     !row.originShipmentId &&
+    row.cancellationState === "active" &&
     ["booked", managedDispatched].includes(row.bookingState)
   );
 }

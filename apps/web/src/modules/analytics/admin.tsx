@@ -19,12 +19,15 @@ import { useRecordTransition } from "@/platform/ui/record-transition";
 import type { Locale } from "@/lib/i18n";
 import {
   analyticsPath,
+  analyticsSiteLabel,
+  measurementSite,
   dateLabel,
   parseOrigins,
   sitePath,
   validOrigins,
   type AnalyticsSite,
   type AnalyticsSites,
+  type AnalyticsTestKind,
   type TrackingCode,
 } from "./api";
 import { analyticsText } from "./labels";
@@ -56,7 +59,7 @@ function SiteWorkspace({
 }) {
   const t = analyticsText(locale);
   const resource = useResource<AnalyticsSites>(
-    analyticsPath(projectId, "/sites"),
+    analyticsPath(projectId, "/sites?trafficClass=all"),
   );
   const [selected, setSelected] = useState<AnalyticsSite | null>(null);
   const [editing, setEditing] = useState<AnalyticsSite | "new" | null>(null);
@@ -77,7 +80,7 @@ function SiteWorkspace({
     setSelected(
       (previous) =>
         resource.data!.sites.find((site) => site.id === previous?.id) ??
-        resource.data!.sites[0] ??
+        measurementSite(resource.data!.sites) ??
         null,
     );
   }, [resource.data]);
@@ -152,7 +155,7 @@ function SiteWorkspace({
           >
             {resource.data.sites.map((site) => (
               <option key={site.id} value={site.id}>
-                {site.name} · {site.kind === "app" ? t.app : t.website}
+                {analyticsSiteLabel(site, locale)} · {site.kind === "app" ? t.app : t.website}
               </option>
             ))}
           </select>
@@ -167,6 +170,7 @@ function SiteWorkspace({
           key={`${editing === "new" ? "new" : editing.id}:${editorRevision}`}
           projectId={projectId}
           site={editing === "new" ? undefined : editing}
+          regularSites={resource.data?.sites.filter((site) => site.trafficClass !== "test")}
           timezone={timezone}
           locale={locale}
           onCancel={() => setEditing(null)}
@@ -182,6 +186,7 @@ function SiteWorkspace({
         <SiteDetails
           key={selected.id}
           site={selected}
+          relatedSiteName={resource.data?.sites.find((site) => site.id === selected.measurementSiteId)?.name}
           projectId={projectId}
           locale={locale}
           mode={mode}
@@ -203,6 +208,7 @@ function SiteWorkspace({
 export function SiteForm({
   projectId,
   site,
+  regularSites = [],
   timezone,
   locale,
   onCancel,
@@ -211,6 +217,7 @@ export function SiteForm({
 }: {
   projectId: string;
   site?: AnalyticsSite;
+  regularSites?: AnalyticsSite[];
   timezone: string;
   locale: Locale;
   onCancel(): void;
@@ -225,6 +232,9 @@ export function SiteForm({
   const [enabled, setEnabled] = useState(site?.enabled ?? false);
   const [consent, setConsent] = useState(site?.consentRequired ?? true);
   const [days, setDays] = useState(site?.retentionDays ?? 90);
+  const [testStream, setTestStream] = useState(false);
+  const [testKind, setTestKind] = useState<AnalyticsTestKind>("test");
+  const [measurementSiteId, setMeasurementSiteId] = useState("");
   const [validation, setValidation] = useState(false);
   const mutation = useMutation();
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -233,6 +243,7 @@ export function SiteForm({
   }, [validation, mutation.error]);
   const formRef = useRef<HTMLFormElement>(null);
   const dirty =
+    testStream ||
     name !== (site?.name ?? "") ||
     kind !== (site?.kind ?? "website") ||
     origins !== (site?.allowedOrigins.join("\n") ?? "") ||
@@ -270,7 +281,10 @@ export function SiteForm({
             ...body,
             version: site.version,
           })
-        : post<AnalyticsSite>(analyticsPath(projectId, "/sites"), body),
+        : post<AnalyticsSite>(analyticsPath(projectId, "/sites"), {
+            ...body,
+            ...(testStream && { trafficClass: "test", testKind, measurementSiteId }),
+          }),
     );
     if (result) onSaved(result);
     return Boolean(result);
@@ -313,6 +327,53 @@ export function SiteForm({
           <option value="app">{t.app}</option>
         </select>
       </Field>
+      {!site && (
+        <>
+          <Field>
+            <FieldLabel htmlFor="analytics-traffic-class">{t.trafficClass}</FieldLabel>
+            <select
+              id="analytics-traffic-class"
+              value={testStream ? "test" : "measurement"}
+              onChange={(event) => setTestStream(event.target.value === "test")}
+            >
+              <option value="measurement">{t.measurementTraffic}</option>
+              <option value="test" disabled={!regularSites.length}>{t.testTraffic}</option>
+            </select>
+            {!regularSites.length && <p className="field-hint">{t.testUnavailable}</p>}
+          </Field>
+          {testStream && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="analytics-test-kind">{t.testKind}</FieldLabel>
+                <select
+                  id="analytics-test-kind"
+                  value={testKind}
+                  onChange={(event) => setTestKind(event.target.value as AnalyticsTestKind)}
+                >
+                  {Object.entries(t.testKinds).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="analytics-measurement-site">{t.measurementSite}</FieldLabel>
+                <select
+                  id="analytics-measurement-site"
+                  value={measurementSiteId}
+                  onChange={(event) => setMeasurementSiteId(event.target.value)}
+                  required
+                >
+                  <option value="">{t.selectMeasurementSite}</option>
+                  {regularSites.map((choice) => (
+                    <option key={choice.id} value={choice.id}>{choice.name}</option>
+                  ))}
+                </select>
+                <p className="field-hint">{t.testSetupHint} {t.testLocked}</p>
+              </Field>
+            </>
+          )}
+        </>
+      )}
       <Field>
         <FieldLabel htmlFor="analytics-origins">{t.origins}</FieldLabel>
         <Textarea
@@ -389,7 +450,7 @@ export function SiteForm({
             transition.run(() => {
               void mutation.run(async () => {
                 const latest = await api<AnalyticsSites>(
-                  analyticsPath(projectId, "/sites"),
+                  analyticsPath(projectId, "/sites?trafficClass=all"),
                 );
                 const current = latest.sites.find(
                   (value) => value.id === site.id,
@@ -447,6 +508,7 @@ export function ConfigurationStatus({
 
 function SiteDetails({
   site,
+  relatedSiteName,
   projectId,
   locale,
   mode,
@@ -455,6 +517,7 @@ function SiteDetails({
   onChanged,
 }: {
   site: AnalyticsSite;
+  relatedSiteName?: string;
   projectId: string;
   locale: Locale;
   mode: Mode;
@@ -481,7 +544,18 @@ function SiteDetails({
         </div>
         <div className={`panel-body ${styles.body}`}>
           <ConfigurationStatus site={site} locale={locale} now={now} />
+          {site.trafficClass === "test" && (
+            <p>
+              <Badge>{t.testKinds[site.testKind ?? "test"]}</Badge>
+            </p>
+          )}
           <dl className={styles.facts}>
+            {site.trafficClass === "test" && (
+              <div>
+                <dt>{t.measurementSite}</dt>
+                <dd>{relatedSiteName ?? "—"}</dd>
+              </div>
+            )}
             <div>
               <dt>{t.trackingId}</dt>
               <dd>

@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -354,9 +355,7 @@ test("filters article groups and tag intersection and restores personal classifi
   });
 
   await page.goto(inventory);
-  await page
-    .getByText("Filter by item group and tags", { exact: true })
-    .click();
+  await openArticleFilterGroup(page, "Filter by item group and tags");
   await page
     .getByLabel("Filter by item group", { exact: true })
     .selectOption(group.id);

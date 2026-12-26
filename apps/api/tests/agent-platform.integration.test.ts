@@ -14,10 +14,13 @@ import {
   setAgentStatus,
   updateAgentDraft,
 } from "../src/platform/agents/definitions/service.ts";
-import { agentWorkJob, finishWorkOrder } from "../src/platform/agents/work-orders/execute.ts";
+import { agentTestWorkJob, agentWorkJob, finishWorkOrder } from "../src/platform/agents/work-orders/execute.ts";
 import {
+  assertManualWorkOrder,
   cancelWorkOrder,
+  insertWorkOrder,
   listWorkOrders,
+  retryWorkOrder,
   startManualWorkOrder,
 } from "../src/platform/agents/work-orders/service.ts";
 import { agentTriggerSubscriber, TEST_PING } from "../src/platform/agents/triggers/events.ts";
@@ -200,7 +203,7 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     const row = await workOrder(view.id);
     expect(row).toMatchObject({ status: "succeeded", errorCode: null, agentVersion: 1 });
     expect(Number(row.spentMicros)).toBe(14);
-    expect(row.steps).toEqual([{ index: 1, tool: "knowledge_sources", risk: "R0_read", outcome: "succeeded" }]);
+    expect(row.steps).toMatchObject([{ index: 1, tool: "knowledge_sources", risk: "R0_read", outcome: "succeeded" }]);
     expect(row.result).toMatchObject({ outcome: "done", summary: "Looked at the sources.", actionRequestIds: [] });
     const reservations = await runIn((tx) =>
       tx.budgetReservation.findMany({ where: { projectId: p.owner.projectId, key: { startsWith: `${p.owner.projectId}:agent-work-order:${view.id}:` } } }),
@@ -213,6 +216,31 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     expect(mocked.replies).toHaveLength(0);
     // A viewer cannot start runs; a duplicate request id returns the same work order.
     await expect(runIn((tx) => startManualWorkOrder(tx, p.viewer, agent.id, { requestId: randomUUID() }))).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("retries a known native failure with the same version and refuses uncertain side effects", async () => {
+    const agent = await activeAgent();
+    const original = await runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, {
+      requestId: randomUUID(), goal: "Keep the original goal",
+    }));
+    await runIn(async (tx) => {
+      const row = await tx.agentWorkOrder.findUniqueOrThrow({ where: { id: original.id } });
+      await finishWorkOrder(tx, worker(), row, {
+        status: "failed", code: "AGENT_CONTEXT_LIMIT",
+        steps: [{ index: 1, tool: "knowledge_propose_fact", risk: "P_proposal", outcome: "succeeded" }],
+      });
+    });
+    const input = { requestId: randomUUID(), expectedActivationVersion: 1 };
+    const retry = await runIn((tx) => retryWorkOrder(tx, p.owner, original.id, input));
+    expect(retry).toMatchObject({
+      origin: "manual", originRef: original.id, mode: "test", goal: "Keep the original goal",
+      agentVersion: 1, status: "queued",
+    });
+    expect(await runIn((tx) => retryWorkOrder(tx, p.owner, original.id, input))).toEqual(retry);
+    await expect(runIn((tx) => retryWorkOrder(tx, p.owner, original.id, {
+      ...input, expectedActivationVersion: 2,
+    }))).rejects.toMatchObject({ code: "AGENT_VERSION_CHANGED" });
+    await runIn((tx) => cancelWorkOrder(tx, p.owner, retry.id));
   });
 
   it("routes to the agent's own model only when it is a verified model", async () => {
@@ -293,7 +321,8 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
   it("ends a lost run as unknown after a sent call, and starts over without one", async () => {
     const agent = await activeAgent();
     const sent = await runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, { requestId: randomUUID() }));
-    const fresh = await runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, { requestId: randomUUID() }));
+    const freshAgent = await activeAgent();
+    const fresh = await runIn((tx) => startManualWorkOrder(tx, p.owner, freshAgent.id, { requestId: randomUUID() }));
     await runIn(async (tx) => {
       await tx.agentWorkOrder.updateMany({ where: { id: { in: [sent.id, fresh.id] } }, data: { status: "running" } });
       await tx.budgetReservation.create({
@@ -311,6 +340,8 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
       await runIn((tx) => agentWorkJob.onLeaseExpired!(tx, worker(), { resourceId: id }));
     expect(await workOrder(sent.id)).toMatchObject({ status: "outcome_unknown", costUnknown: true });
     expect(await workOrder(fresh.id)).toMatchObject({ status: "queued" });
+    await expect(runIn((tx) => retryWorkOrder(tx, p.owner, sent.id, { requestId: randomUUID() })))
+      .rejects.toMatchObject({ code: "AGENT_WORK_ORDER_NOT_RETRYABLE" });
     // Canceled while running, then lost: it gets its end.
     const canceled = await runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, { requestId: randomUUID() }));
     await runIn((tx) => tx.agentWorkOrder.update({ where: { id: canceled.id }, data: { status: "canceled" } }));
@@ -424,6 +455,86 @@ describe.skipIf(!enabled)("agent platform (ADR 0021, Phase 1)", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("starts a schedule-only agent in native test mode, with no business writes or schedule changes", async () => {
+    const agent = await activeAgent({ triggers: familyPlanSchedule });
+    const snapshot = agent.definition.activation;
+    const input = { requestId: randomUUID(), expectedActivationVersion: snapshot!.version, mode: "test", goal: "Try the draft flow" };
+    const start = () => runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, input));
+    const [order, duplicate] = await Promise.all([start(), start()]);
+    expect(order).toEqual(duplicate);
+    expect(order).toMatchObject({ status: "queued", origin: "manual", mode: "test", goal: input.goal });
+    await expect(runIn((tx) => assertManualWorkOrder(tx, p.owner, agent.id)))
+      .rejects.toMatchObject({ code: "AGENT_TRIGGER_DISABLED" });
+    await expect(runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, { ...input, mode: "live" })))
+      .rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
+    await expect(runIn((tx) => startManualWorkOrder(tx, p.owner, agent.id, { ...input, requestId: randomUUID() })))
+      .rejects.toMatchObject({ code: "AGENT_CONCURRENCY_LIMIT" });
+    const now = new Date();
+    await expect(runIn((tx) => insertWorkOrder(tx, p.owner, {
+      agentId: agent.id, origin: "schedule", originRef: now.toISOString(),
+      idempotencyKey: `test-schedule:${randomUUID()}`, requestedBy: { kind: "schedule" },
+    }, now))).rejects.toMatchObject({ code: "AGENT_CONCURRENCY_LIMIT" });
+    const key = `no-test-fact-${randomUUID()}`;
+    mocked.replies.push(
+      call("knowledge_sources", { limit: 5 }),
+      call("knowledge_propose_fact", {
+        key, sourceId: randomUUID(), value: "A test-only fact", valueType: "text",
+        language: "en", validFrom: now.toISOString(), publicUse: false, modelUse: true,
+        idempotencyKey: randomUUID(),
+      }),
+      done,
+    );
+    const queued = await workOrder(order.id);
+    const topics = await runIn((tx) => tx.outbox.findMany({
+      where: { entityId: queued.jobId! }, select: { topic: true },
+    }));
+    expect(topics).toEqual([{ topic: agentTestWorkJob.queueClass }]);
+    await runJob(order.id);
+    expect(await workOrder(order.id)).toMatchObject({ status: "queued" });
+    expect(mocked.replies).toHaveLength(3);
+    const runTest = () => agentTestWorkJob.handler({
+      scope: worker(), jobId: queued.jobId!, job: { resourceId: order.id }, executionMode: "test",
+    });
+    const busyAgent = await activeAgent();
+    const busy = await runIn((tx) => startManualWorkOrder(tx, p.owner, busyAgent.id, { requestId: randomUUID() }));
+    await runIn((tx) => tx.agentWorkOrder.update({ where: { id: busy.id }, data: { status: "running", startedAt: now } }));
+    vi.stubEnv("AGENT_WORK_PROJECT_CONCURRENCY", "1");
+    try {
+      await runTest();
+      expect(await workOrder(order.id)).toMatchObject({ status: "queued" });
+      expect(mocked.replies).toHaveLength(3);
+    } finally {
+      vi.unstubAllEnvs();
+      await runIn((tx) => tx.agentWorkOrder.update({ where: { id: busy.id }, data: { status: "succeeded", finishedAt: now } }));
+    }
+    const testJobs = await runIn((tx) => tx.entity.findMany({ where: {
+      projectId: p.owner.projectId, kind: "jobs", data: { path: ["resourceId"], equals: order.id },
+    } }));
+    expect(testJobs.map((job) => data(job).topic)).toEqual([agentTestWorkJob.queueClass, agentTestWorkJob.queueClass]);
+    await runTest();
+    const saved = await workOrder(order.id);
+    expect(saved).toMatchObject({ status: "succeeded", spentMicros: 21n, result: { actionRequestIds: [] } });
+    expect(saved.steps).toMatchObject([
+      { tool: "knowledge_sources", outcome: "succeeded" },
+      { tool: "knowledge_propose_fact", outcome: "succeeded", code: "AGENT_TEST_ACTION_SIMULATED" },
+    ]);
+    const unchanged = await runIn(async (tx) => ({
+      activation: (await readVisibleAgent(tx, p.owner, agent.id)).definition.activation,
+      events: await tx.domainEvent.count({ where: { subjectId: order.id } }),
+      requests: await tx.entity.count({ where: {
+        projectId: p.owner.projectId, kind: "action_requests",
+        data: { path: ["requestedBy", "workOrderId"], equals: order.id },
+      } }),
+      facts: await tx.entity.count({ where: {
+        projectId: p.owner.projectId, kind: "facts", data: { path: ["key"], equals: key },
+      } }),
+    }));
+    expect(unchanged).toEqual({ activation: snapshot, events: 0, requests: 0, facts: 0 });
+    expect(await scheduleOrders(agent.id)).toEqual([]);
+    expect(await scheduleHistory(agent.id)).toEqual([]);
+    await disable(agent);
   });
 
   it("starts one work order per schedule slot and skips stale slots", async () => {

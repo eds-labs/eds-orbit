@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -43,6 +44,7 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   });
 
   await page.goto(articleList);
+  await openArticleListOption(page, "Orbit Studio");
   await expect(page.getByRole("button", { name: "Customize columns", exact: true })).toBeVisible();
   const search = page.getByLabel("Search articles", { exact: true });
   const filtered = page.waitForResponse((response) => {

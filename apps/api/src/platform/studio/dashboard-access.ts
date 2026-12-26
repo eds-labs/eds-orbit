@@ -63,7 +63,7 @@ export async function dashboardAccess(
   modules?: ReadonlySet<string>,
 ) {
   const active = modules ?? (await enabledModules(tx, scope));
-  const erp = availableErpTargets(scope, active);
+  const erp = availableErpTargets(scope, active, config);
   const flags: Readonly<Record<string, unknown>> = config;
 
   function allowed(entry: RegistryGate) {

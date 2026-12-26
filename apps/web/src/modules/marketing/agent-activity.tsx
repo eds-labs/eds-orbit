@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ApiError, api, collectionPath, usd, when } from "@/lib/api";
-import { Badge } from "@/components/ui/primitives";
+import { Badge, Tabs } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 
 /** One step of `GET /agent-activity` runs. */
@@ -598,19 +598,15 @@ export function AgentActivityView({
       <div className="agent-activity-body">
         <div className="agent-activity-main">
           {data.runs.length > 1 && (
-            <div className="agent-run-tabs" role="tablist">
-              {data.runs.map((r) => (
-                <button
-                  key={r.id}
-                  role="tab"
-                  aria-selected={r.id === run?.id}
-                  className={r.id === run?.id ? "active" : undefined}
-                  onClick={() => onSelect(r.id)}
-                >
-                  {r.assignmentName ?? r.date}
-                </button>
-              ))}
-            </div>
+            <Tabs
+              label={de ? "Agentenläufe" : "Agent runs"}
+              tabs={data.runs.map((entry) => ({
+                key: entry.id,
+                label: entry.assignmentName ?? entry.date,
+              }))}
+              value={run?.id ?? data.runs[0].id}
+              onChange={onSelect}
+            />
           )}
           <WorkingNow run={run} de={de} />
           <AgentGraph run={run} de={de} timezone={data.timezone} />

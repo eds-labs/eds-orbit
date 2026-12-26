@@ -321,3 +321,29 @@ test("shows an overdue configuration warning and pending disable without claimin
     fullPage: true,
   });
 });
+
+
+test("links a separate internal test site without changing the existing measurement configuration", async ({ page }) => {
+  const { requests } = await fixture(page);
+  await page.goto(`/p/${projectId}/analytics/sites`);
+  await page.getByRole("button", { name: "Website oder App hinzufügen", exact: true }).click();
+  const form = page.getByRole("form", { name: "Website oder App hinzufügen" });
+  await form.getByLabel("Name", { exact: true }).fill("Interne Abnahme");
+  await form.getByLabel("Traffic-Bestand").selectOption("test");
+  await form.getByLabel("Art des Testbestands").selectOption("internal");
+  await form.getByLabel("Verknüpfte reguläre Website").selectOption({ index: 1 });
+  await form.getByLabel("Erlaubte Ursprünge").fill("https://qa.example.test");
+  await form.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  expect(requests.find((request) => request.method === "POST")?.body).toMatchObject({
+    trafficClass: "test",
+    testKind: "internal",
+    measurementSiteId: "33333333-3333-4333-8333-333333333333",
+    allowedOrigins: ["https://qa.example.test"],
+    consentRequired: true,
+    enabled: false,
+  });
+  await expect(page.getByRole("region", { name: "Interne Abnahme" })).toContainText("Interner QA-Traffic");
+  await page.getByRole("button", { name: "Einstellungen bearbeiten", exact: true }).click();
+  await expect(page.getByLabel("Traffic-Bestand")).toHaveCount(0);
+});

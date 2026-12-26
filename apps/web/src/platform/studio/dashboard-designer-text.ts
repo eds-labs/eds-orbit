@@ -89,7 +89,12 @@ const en = {
     custom: "Custom range",
   },
   variants: { line: "Line", bar: "Bar" },
-  metrics: { visits: "Visits", pageviews: "Page views" },
+  metrics: {
+    visits: "Visits",
+    pageviews: "Page views",
+    confirmedConversions: "Confirmed macro-conversions (v2)",
+    observedMicroConversions: "Observed micro-conversions (v2)",
+  },
   sampleLabels: {
     open: "Open",
     total: "Total",
@@ -195,7 +200,12 @@ const de = {
     custom: "Eigener Zeitraum",
   },
   variants: { line: "Linie", bar: "Balken" },
-  metrics: { visits: "Besuche", pageviews: "Seitenaufrufe" },
+  metrics: {
+    visits: "Besuche",
+    pageviews: "Seitenaufrufe",
+    confirmedConversions: "Bestätigte Macro-Conversions (v2)",
+    observedMicroConversions: "Beobachtete Micro-Conversions (v2)",
+  },
   sampleLabels: {
     open: "Offen",
     total: "Gesamt",

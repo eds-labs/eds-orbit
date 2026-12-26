@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -132,9 +133,7 @@ test("creates maker and brand inside the shared article draft and detects ambigu
     brandId: saved.brandId,
   });
   await page.goto(`${inventory}?manufacturerId=${saved.manufacturerId}`);
-  await page
-    .getByText("Filter by manufacturer, brand and MPN", { exact: true })
-    .click();
+  await openArticleFilterGroup(page, "Filter by manufacturer, brand and MPN");
   await page
     .getByLabel("Exact manufacturer part number", { exact: true })
     .fill(mpn);

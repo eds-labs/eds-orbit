@@ -161,6 +161,8 @@ export function activeErpTarget(
         : [];
     })
     .sort((a, b) => b.specificity - a.specificity)[0]?.target;
+  if (route.key === "logistics")
+    return exact ?? candidates.find(({ id }) => id === "shipments");
   return exact ?? candidates.find(({ query }) => !query) ?? candidates[0];
 }
 
@@ -181,17 +183,20 @@ export function erpNavigationTargets({
   projectCenterHref,
   locale,
   moduleShown,
+  features,
 }: {
   table: RouteTable;
   hrefOf: (key: string) => string;
   projectCenterHref: (area: string, ...segments: string[]) => string;
   locale: Locale;
   moduleShown: (moduleId: string) => boolean;
+  features?: Record<string, boolean>;
 }) {
   return erpTargets.flatMap((target) => {
     const route = table.routes.find(({ key }) => key === target.routeKey);
     if (
       (!target.settingsPath && !route?.component) ||
+      (target.feature && features?.[target.feature] !== true) ||
       !target.requirements.every(({ moduleId }) => moduleShown(moduleId))
     )
       return [];

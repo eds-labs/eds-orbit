@@ -51,6 +51,8 @@ import {
   workOrderView,
 } from "./work-orders/service.ts";
 
+import { workOrderProgressView } from "./work-orders/progress.ts";
+
 const BASE = "/api/projects/:projectId";
 const uuid = z.uuid();
 
@@ -164,7 +166,10 @@ export const agentRoutes: RoutesContribution = ({ app, auth }) => {
     inProject(auth, req, AGENTS_READ, (tx, scope) => listWorkOrders(tx, scope, req.query ?? {})),
   );
   app.get(`${BASE}/agent-work-orders/:id`, (req) =>
-    inProject(auth, req, AGENTS_READ, async (tx, scope, p) => workOrderView(await readWorkOrder(tx, scope, id(p)))),
+    inProject(auth, req, AGENTS_READ, async (tx, scope, p) => {
+      const row = await readWorkOrder(tx, scope, id(p));
+      return { ...workOrderView(row), progress: await workOrderProgressView(tx, scope, row) };
+    }, true),
   );
   app.post(`${BASE}/agent-work-orders/:id/cancel`, (req) =>
     inProject(auth, req, AGENTS_RUN, (tx, scope, p) => cancelWorkOrder(tx, scope, id(p))),

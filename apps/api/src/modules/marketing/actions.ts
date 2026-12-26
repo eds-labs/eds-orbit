@@ -259,6 +259,8 @@ export const marketingActions: Record<string, ActionHandler> = {
         periodStart: row.date + "T00:00:00.000Z",
         periodEnd: row.date + "T23:59:59.999Z",
         dateInterpretation: "source-local-calendar-day",
+        importProvenance: "csv_import",
+        costUnit: "major-two-decimal-to-micros-v1",
         synthetic: false,
       });
     }

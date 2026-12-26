@@ -48,6 +48,12 @@ The optional `pnpm exec tsx scripts/seed-e2e.ts` creates only a clearly syntheti
 
 Document text is untrusted input. Generated posts cannot promote themselves into verified facts. Public use and external model use are independent permissions. Revocation invalidates dependent evidence, approvals, drafts and schedules; ambiguous remote writes require reconciliation.
 
+Project owners can archive, restore, or permanently delete a project under **Settings → Project profile → Project administration**. Archiving pauses project execution and preserves its data. Restoring makes the project editable and leaves execution paused until an owner resumes it in Operations. Projects with posted journal entries or issued invoices can only be archived. Permanent deletion requires the exact project name and also respects file retention. Orbit removes its database data immediately and retries deletion of its stored S3 objects through the worker. Linked documents and publications in other services remain subject to those services' own controls.
+
+The owner-only lifecycle API uses `GET /api/projects/:projectId/lifecycle` to return the archive timestamp and deletion eligibility. `POST` on the same path accepts `{ action: "archive" }`, `{ action: "restore" }`, or `{ action: "delete", confirmation: "<project name>" }`. The server recomputes eligibility under the project lock and records successful deletions in the system audit.
+
+Deploy the additive project lifecycle migration before the new application and worker. It requires no backfill. To roll back the code, keep the additive schema and keep the cleanup worker running until its pending object deletions have drained. Recovering a deleted project requires the database backup and any corresponding stored file backup.
+
 ## Verification
 
 ```sh

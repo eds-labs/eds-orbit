@@ -74,7 +74,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
       const web = createServer((_req, res) => {
         res.setHeader("content-type", "text/html");
         res.end(
-          `<html><body><h1>Synthetic external website</h1><script type="module">import {createAnalytics} from '${collector}/orbit-analytics.js'; window.analytics=createAnalytics({endpoint:'${collector}',trackingId:'${tracking}',sessions:true});window.ready=true;</script></body></html>`,
+          `<html><body><h1>Synthetic external website</h1><script type="module">import {createAnalytics} from '${collector}/orbit-analytics.js'; window.analytics=createAnalytics({endpoint:'${collector}',trackingId:'${tracking}',observationVersion:2,identityConsent:()=> 'synthetic-allowed'});window.ready=true;</script></body></html>`,
         );
       });
       const launch = (file: string, env: Record<string, string>) => {
@@ -156,6 +156,14 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
         const page = await browser.newPage({
           userAgent: "Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36",
         });
+        let firstBrowserBatch: string | null = null;
+        page.on("request", (request) => {
+          if (
+            request.method() === "POST" &&
+            request.url() === collector + "/v1/events"
+          )
+            firstBrowserBatch ??= request.postData();
+        });
         await page.goto(website + "/?secret=never-store");
         await page.waitForFunction(() => Boolean((window as any).ready));
         expect(
@@ -226,19 +234,19 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
           ),
         );
         expect(responses.every((r) => r.status === 202)).toBe(true);
-        expect(
-          (
-            await fetch(collector + "/v1/events", {
-              method: "POST",
-              headers: { origin: website, "content-type": "application/json" },
-              body: JSON.stringify({
-                trackingId: tracking,
-                consent: true,
-                events: [event, event],
-              }),
-            })
-          ).status,
-        ).toBe(202);
+        expect(firstBrowserBatch).toBeTruthy();
+        const replay = await fetch(collector + "/v1/events", {
+          method: "POST",
+          headers: { origin: website, "content-type": "application/json" },
+          body: firstBrowserBatch,
+        });
+        expect(replay.status).toBe(202);
+        expect(await replay.json()).toEqual({
+          status: "accepted",
+          received: 1,
+          accepted: 0,
+          duplicates: 1,
+        });
         let work = launch("apps/analytics-collector/src/worker.ts", {
           ANALYTICS_WORKER_DATABASE_URL: worker,
         });
@@ -359,6 +367,22 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_ACCEPTANCE !== "1")(
             restoredReportUrl.toString(),
           );
           try {
+            expect(
+              await restoredReport.readRealtime(importScope, "orbit-native-v2"),
+            ).toMatchObject({
+              metricDefinition: "orbit-native-v2",
+              metrics: {
+                pageviews: 2,
+                events: 0,
+                sessions: 1,
+                visitors: 1,
+                pageviewsPerSession: 2,
+                sessionsWithPageviews: 1,
+                eventOnlySessions: 0,
+                averageLastPageDwellSeconds: null,
+                bounceRate: 0,
+              },
+            });
             const history = await restoredReport.readHistory(importScope, {
               connectionId: historySpec.connectionId,
               externalSiteId: historySpec.externalSiteId,

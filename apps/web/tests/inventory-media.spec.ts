@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -266,7 +267,7 @@ test("uploads, sorts and localizes article media, reuses category images and kee
   await expect(
     page.getByRole("columnheader", { name: "Main image", exact: true }),
   ).toBeVisible();
-  await page.getByText("Filter media and documents", { exact: true }).click();
+  await openArticleFilterGroup(page, "Filter media and documents");
   await page
     .getByRole("combobox", { name: "Has main image", exact: true })
     .selectOption("true");

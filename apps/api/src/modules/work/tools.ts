@@ -7,7 +7,9 @@ import {
 } from "../../platform/tasks/operation-tools.ts";
 import type { RequestedBy } from "../action-requests.ts";
 import { WORK_SCOPE } from "../../platform/mcp/scopes.ts";
-import { DomainError } from "../../shared.ts";
+import { DomainError, hash } from "../../shared.ts";
+import { currentAgentExecution } from "../../platform/agents/agent-execution.ts";
+import { recordsWithinBytes, toolTextPage } from "../../platform/agents/tools/result-page.ts";
 import { assignableIds, dateInput, type WorkActor } from "./common.ts";
 import {
   createInitiative,
@@ -112,7 +114,7 @@ export const workSearchTasks = readOperation({
     summary: { en: "Searches the project's tasks.", de: "Durchsucht die Aufgaben des Projekts." },
   },
   description:
-    "Find tasks by words in title or description or by #number, filtered by status category, priority, assignee (me, none or a user id), initiative key and due date (overdue, week, none). Look tasks up before proposing changes.",
+    "Find tasks by words in title or description or by #number, filtered by status category, priority, assignee (me, none or a user id), initiative key and due date (overdue, week, none). Look tasks up before proposing changes. Configured agents can follow nextCursor with the same filters.",
   input: z
     .object({
       query: z.string().trim().max(200).optional(),
@@ -123,11 +125,13 @@ export const workSearchTasks = readOperation({
       initiativeKey: initiativeKey.optional(),
       due: z.enum(["overdue", "week", "none"]).optional(),
       limit: z.int().min(1).max(50).optional(),
+      cursor: z.string().regex(/^\d{1,6}$/).optional(),
     })
     .strict(),
   permission: WORK_READ,
   async run(tx, scope, args) {
     const initiative = await initiativeByKey(tx, scope, args.initiativeKey);
+    const agent = Boolean(currentAgentExecution());
     const page = await listTasks(tx, scope, {
       ...(args.query ? { q: args.query } : {}),
       ...(args.category ? { category: args.category } : {}),
@@ -136,26 +140,35 @@ export const workSearchTasks = readOperation({
       ...(args.assignee ? { assignee: args.assignee } : {}),
       ...(initiative ? { initiative } : {}),
       ...(args.due ? { due: args.due } : {}),
-      limit: String(args.limit ?? 20),
+      ...(args.cursor ? { cursor: args.cursor } : {}),
+      limit: String(agent ? Math.min(args.limit ?? 8, 8) : args.limit ?? 20),
     });
+    const records = page.items.map((t) => ({
+      ...(agent ? { id: t.id } : {}),
+      number: t.number,
+      title: t.title,
+      status: t.status,
+      statusCategory: t.statusCategory,
+      priority: t.priority,
+      assigneeUserId: t.assigneeUserId,
+      dueDate: t.dueDate,
+      labels: t.labels,
+      initiativeId: t.initiativeId,
+      version: t.version,
+      blockedBy: t.counts.blockedBy,
+    }));
+    if (!agent) return { total: page.total, items: records, ...(args.cursor ? { nextCursor: page.nextCursor } : {}) };
+    const items = recordsWithinBytes(records, 7400);
+    const next = Number(args.cursor ?? 0) + items.length;
     return {
       total: page.total,
-      items: page.items.map((t) => ({
-        number: t.number,
-        title: t.title,
-        status: t.status,
-        statusCategory: t.statusCategory,
-        priority: t.priority,
-        assigneeUserId: t.assigneeUserId,
-        dueDate: t.dueDate,
-        labels: t.labels,
-        initiativeId: t.initiativeId,
-        version: t.version,
-        blockedBy: t.counts.blockedBy,
-      })),
+      items,
+      nextCursor: next < page.total ? String(next) : null,
     };
   },
 });
+
+const agentTaskSections = z.enum(["subtasks", "checklist", "waitsFor", "blocks", "links", "comments", "history"]);
 
 export const workGetTask = readOperation({
   ...shared,
@@ -165,11 +178,21 @@ export const workGetTask = readOperation({
     summary: { en: "Reads one task with its details.", de: "Liest eine Aufgabe mit Details." },
   },
   description:
-    "Read one task by number: fields, version, checklist, subtasks, dependencies, linked objects and the latest comments and history.",
-  input: z.object({ number: taskNumber }).strict(),
+    "Read one task by number and its version. Configured agents first see the task and description. Follow nextDescriptionOffset with expectedVersion. Read checklist, subtasks, dependencies, links, recent comments or history via section and nextCursor. Read a long comment via commentId, commentVersion and textOffset.",
+  input: z.object({
+    number: taskNumber,
+    expectedVersion: z.int().min(1).optional(),
+    descriptionOffset: z.int().min(0).optional(),
+    section: agentTaskSections.optional(),
+    cursor: z.string().min(1).max(200).optional(),
+    commentId: z.uuid().optional(),
+    commentVersion: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    textOffset: z.int().min(0).optional(),
+  }).strict(),
   permission: WORK_READ,
   async run(tx, scope, args) {
     const d = await taskDetail(tx, scope, await taskByNumber(tx, scope, args.number));
+    if (currentAgentExecution()) return agentTaskView(scope, d, args);
     return {
       task: { ...d.task, rank: undefined },
       initiative: d.initiative,
@@ -198,6 +221,83 @@ export const workGetTask = readOperation({
     };
   },
 });
+
+type AgentTaskRead = {
+  expectedVersion?: number;
+  descriptionOffset?: number;
+  section?: z.infer<typeof agentTaskSections>;
+  cursor?: string;
+  commentId?: string;
+  commentVersion?: string;
+  textOffset?: number;
+};
+
+function agentTaskView(scope: Scope, detail: Awaited<ReturnType<typeof taskDetail>>, args: AgentTaskRead) {
+  const { task } = detail;
+  if (args.expectedVersion !== undefined && args.expectedVersion !== task.version)
+    throw new DomainError("WORK_VERSION_CONFLICT", 409);
+  const recent = [...detail.timeline].reverse();
+  const comments = recent.flatMap((entry) => entry.kind === "comment" && !entry.deletedAt ? [entry] : []);
+  if (args.commentId) {
+    const comment = comments.find(({ id }) => id === args.commentId);
+    if (!comment) throw new DomainError("WORK_COMMENT_NOT_FOUND", 404);
+    const version = hash([comment.id, comment.editedAt, comment.body]);
+    if (args.commentVersion !== undefined && args.commentVersion !== version)
+      throw new DomainError("WORK_VERSION_CONFLICT", 409);
+    if ((args.textOffset ?? 0) > 0 && args.commentVersion === undefined)
+      throw new DomainError("WORK_TASK_PAGE_INVALID", 400);
+    const page = toolTextPage(comment.body, args.textOffset ?? 0, 4200);
+    return {
+      task: { id: task.id, number: task.number, version: task.version },
+      comment: { id: comment.id, version, at: comment.at, author: comment.authorUserId, body: page.text },
+      nextTextOffset: page.nextOffset,
+    };
+  }
+  const sections = {
+    subtasks: detail.subtasks.map(({ id, number, title, statusCategory, version }) => ({ id, number, title, statusCategory, version })),
+    checklist: detail.checklist.map(({ id, text, done }) => ({ id, text, done })),
+    waitsFor: detail.dependencies.waitsFor.map(({ id, task }) => ({ id, task })),
+    blocks: detail.dependencies.blocks.map(({ id, task }) => ({ id, task })),
+    links: detail.links.map(({ relation, direction, object }) => ({
+      relation, direction, type: object.type, id: object.id, state: object.state,
+      title: object.state === "ok" && !object.sensitive ? object.title : undefined,
+    })),
+    comments: comments.map(({ id, editedAt, at, authorUserId, body }) => {
+      const page = toolTextPage(body, 0, 1900);
+      return { id, version: hash([id, editedAt, body]), at, author: authorUserId, body: page.text, nextTextOffset: page.nextOffset };
+    }),
+    history: recent.flatMap((entry) => entry.kind === "event" ? [{ id: entry.id, at: entry.at, type: entry.type }] : []),
+  };
+  if (args.section) {
+    const records = sections[args.section];
+    const fingerprint = hash([scope.workspaceId, scope.projectId, task.id, task.version, args.section, records]);
+    const [position, boundTo] = args.cursor?.split(".") ?? ["0", fingerprint];
+    const offset = Number(position);
+    if (boundTo !== fingerprint || !/^(?:0|[1-9]\d*)$/.test(position ?? "") ||
+      !Number.isSafeInteger(offset) || (args.cursor && offset >= records.length))
+      throw new DomainError("WORK_TASK_PAGE_INVALID", 400);
+    const items = recordsWithinBytes<unknown>(records.slice(offset, offset + 10), 7400);
+    const next = offset + items.length;
+    return {
+      task: { id: task.id, number: task.number, version: task.version },
+      section: args.section,
+      items,
+      nextCursor: next < records.length ? String(next) + "." + fingerprint : null,
+    };
+  }
+  if (args.cursor || ((args.descriptionOffset ?? 0) > 0 && args.expectedVersion === undefined))
+    throw new DomainError("WORK_TASK_PAGE_INVALID", 400);
+  const page = task.description === null
+    ? { text: null, nextOffset: null }
+    : toolTextPage(task.description, args.descriptionOffset ?? 0, 4200);
+  return {
+    task: { ...task, rank: undefined, description: page.text },
+    initiative: detail.initiative,
+    milestone: detail.milestone && { id: detail.milestone.id, title: detail.milestone.title, dueDate: detail.milestone.dueDate },
+    nextDescriptionOffset: page.nextOffset,
+    sections: Object.fromEntries(Object.entries(sections).map(([name, records]) => [name, records.length])),
+  };
+}
 
 export const workProgress = readOperation({
   ...shared,

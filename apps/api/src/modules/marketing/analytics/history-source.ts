@@ -7,6 +7,7 @@ import type {
 import { data, DomainError } from "../../../shared.ts";
 import { importedMatomoAccess } from "./seo-summary.ts";
 import { matomoOrganicAnalytics } from "./seo-organic-outcomes.ts";
+import { savedMarketingMatomoPage } from "./saved-history.ts";
 const reports = {
   "VisitsSummary.get": "daily",
   "Actions.get": "daily",
@@ -115,6 +116,7 @@ export function historicalMatomoRow(entity: {
   return row.data;
 }
 export const matomoHistorySource: AnalyticsHistorySource = {
+  savedPage: savedMarketingMatomoPage,
   async list(tx, scope) {
     const rows = await tx.entity.findMany({
       where: {

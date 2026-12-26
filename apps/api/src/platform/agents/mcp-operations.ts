@@ -37,6 +37,7 @@ import {
   OPEN_STATUSES,
   readWorkOrder,
   startManualWorkOrder,
+  workOrderRetryMode,
 } from "./work-orders/service.ts";
 
 const version = z.int().positive();
@@ -200,10 +201,7 @@ async function prepareRun(
     };
   }
 
-  if (
-    old &&
-    (old.costUnknown || !["failed", "blocked", "canceled"].includes(old.status))
-  )
+  if (old && workOrderRetryMode(old, false) !== "live")
     throw new DomainError("AGENT_WORK_ORDER_NOT_RETRYABLE", 409);
 
   const agent = await assertManualWorkOrder(tx, scope, agentId);

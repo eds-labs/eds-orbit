@@ -283,19 +283,18 @@ test("approves one no-charge replacement, shows its shortage and books it throug
     .click();
   const assistant = page.getByTestId("sales-delivery-assistant");
   const preview = responseFor(page, flow + "/preview", "POST");
-  await assistant
-    .getByRole("button", { name: "Preview delivery", exact: true })
-    .click();
-  expect(await body(await preview)).toMatchObject({
-    lines: [{ quantity: 1, additionalReservation: 1, remaining: 0 }],
-  });
   const delivering = responseFor(page, flow + "/book", "POST");
   await assistant
     .getByRole("button", { name: "Book delivery", exact: true })
     .click();
+  expect(await body(await preview)).toMatchObject({
+    lines: [{ quantity: 1, additionalReservation: 1, remaining: 0 }],
+  });
   const delivered = await body<{ id: string }>(await delivering);
   await expect(
-    assistant.getByText("Delivery booked", { exact: true }),
+    page
+      .getByTestId("sales-delivery-booking-result")
+      .getByText("Delivery booked", { exact: true }),
   ).toBeVisible();
 
   await page.goto(orderUrl(source.sales, source.order.id));

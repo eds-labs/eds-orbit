@@ -1045,7 +1045,7 @@ function OfferEditorForm({
                     {managed?.back}
                     {!isDirty && managed?.reviewRecord}
                     {(isDirty || layoutTools || managed?.openRecord) && (
-                      <details className={styles.editorMenu}>
+                      <details data-disclosure-style="custom" className={styles.editorMenu}>
                         <summary
                           role="button"
                           aria-label={L("Weitere Aktionen", "More actions")}

@@ -13320,6 +13320,7 @@
       "evidence": [
         "docs/plans/ORBIT_STUDIO_05.md",
         "apps/web/tests/orbit-studio-quick.spec.ts",
+        "apps/web/tests/erp-quick-action-spacing.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ux-005",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.17.md",
         "docs/erp/requirements/orbit-erp-ap08-ux/evidence/AP08-UX.19.md"
@@ -13332,7 +13333,8 @@
         "Gap or follow-up — Use the primitive in other ERP lists with their own categories of data, write paths and error handling.",
         "Audit dependencies — UX-006, UX-018, UX-019",
         "AP08-UX.17 verifies the Sales order Quick pane and restoration of selected row, scroll, filter and sort after returning from the record.",
-        "AP08-UX.19 verifies the same draft reference in the Orders list, the Quick editor and the minimized Quick pane."
+        "AP08-UX.19 verifies the same draft reference in the Orders list, the Quick editor and the minimized Quick pane.",
+        "The ERP quick action spacing regression covers the shared 12 px inset, list rows and tab selection for articles, customers and suppliers."
       ],
       "lastReviewedAt": "2026-12-18T13:12:26+01:00"
     },

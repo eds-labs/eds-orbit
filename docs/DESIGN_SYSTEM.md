@@ -27,10 +27,16 @@ The master authorizes implementation without a design approval stop. These are i
 | Warning                  | `#85651c` on `#fff4db`                       |
 | Error                    | `#ae3647` on a very pale rose surface        |
 | Panel radius             | 10–12 px                                     |
-| Control radius           | 8–9 px                                       |
+| Control radius           | 4 px                                         |
 | Modal radius             | 18 px desktop / 14 px mobile                 |
 
 The typography uses system Inter fallbacks, 0 tracking, fixed breakpoint-specific sizes and no downloaded font. Desktop titles are 36 px (31 px on smaller desktops), mobile 29 px. UI controls are 12–14 px; mobile form fields use 16 px to prevent iPhone focus zoom. Long reading surfaces are opaque and high contrast.
+
+### Disclosures and tabs
+
+Use native details and summary for independently expandable content. Give the summary a full-width click target, a subtle border, a visible open state and a trailing chevron. Use the shared Disclosure component when the expanded content needs its own inset. Icon-only action menus and navigation trees keep their own controls.
+
+Use the shared Tabs component to switch between peer views with the keyboard. Use DisclosureTabs for a compact row of related tools with one collapsible panel below it. A second click closes the active panel, and switching panels keeps their local form state. Preserve each control's permissions, data and focus behavior.
 
 ### Appearance
 

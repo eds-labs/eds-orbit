@@ -22,6 +22,26 @@ export const commerceSalesOrderImportInput = z.strictObject({
   }),
 });
 
+/** Normalized internal handoff. A connector supplies a monotonic revision
+ * sequence when it can prove that a new provider revision supersedes an old one. */
+export const commerceSalesOrderReviewInput = commerceSalesOrderImportInput.extend({
+  draft: commerceSalesOrderImportInput.shape.draft.optional(),
+  revisionSequence: z.int().nonnegative().optional(),
+  totals: z.strictObject({
+    currency: z.string().regex(/^[A-Z]{3}$/u),
+    net: z.string().regex(/^\d{1,15}(?:\.\d{1,6})?$/u),
+    tax: z.string().regex(/^\d{1,15}(?:\.\d{1,6})?$/u),
+    gross: z.string().regex(/^\d{1,15}(?:\.\d{1,6})?$/u),
+    shippingGross: z.string().regex(/^\d{1,15}(?:\.\d{1,6})?$/u).optional(),
+  }).optional(),
+  unresolvedLines: z.array(z.strictObject({
+    reference: externalReference,
+    code: z.enum(["ARTICLE_UNMAPPED", "UNIT_UNMAPPED", "STOCK_POSITION_UNMAPPED"]),
+  })).max(100).default([]),
+});
+
+export type CommerceSalesOrderReviewInput = z.output<typeof commerceSalesOrderReviewInput>;
+
 export const commerceSalesOrderImportReceipt = z.strictObject({
   source: commerceSalesOrderSource,
   payloadHash: fingerprint,

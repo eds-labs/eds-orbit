@@ -105,6 +105,7 @@ import {
   logisticsReturnListTable,
   logisticsReturnQuickStudioView,
 } from "../../../../packages/studio/src/logistics-returns.ts";
+import { dispatchListTable, dispatchQuickStudioView } from "../../../../packages/studio/src/logistics-dispatch.ts";
 import { READ as logisticsRead, WRITE as logisticsWrite } from "./logistics/permissions.ts";
 import { READ as purchasingRead, WRITE as purchasingWrite } from "./purchasing/permissions.ts";
 import { READ as salesRead, WRITE as salesWrite, SETTINGS as salesSettings } from "./sales/permissions.ts";
@@ -195,6 +196,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     ORBIT_STUDIO_CUSTOMERS,
     ORBIT_STUDIO_SALES_WORKSPACES,
     ORBIT_STUDIO_RETURNS,
+    ORBIT_SALES_DISPATCH_WORKSPACE,
     ORBIT_STUDIO_SUPPLIERS,
     ORBIT_STUDIO_TABLES,
     ORBIT_STUDIO_QUICK_EDIT,
@@ -246,6 +248,9 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
           { view: salesRecurringOrdersStudioView, runtimeRead: salesSettings, runtimeWrite: salesSettings },
         ]
       : []),
+    ...(ORBIT_SALES_DISPATCH_WORKSPACE === "true"
+      ? [{ view: dispatchQuickStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite }]
+      : []),
     ...(ORBIT_STUDIO_RETURNS === "true"
       ? [
           { view: logisticsReturnQuickStudioView, runtimeRead: logisticsRead, runtimeWrite: logisticsWrite },
@@ -288,6 +293,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
     salesInvoiceQuickStudioView.key,
     salesInvoiceDetailStudioView.key,
     logisticsReturnQuickStudioView.key,
+    dispatchQuickStudioView.key,
     logisticsReturnDetailStudioView.key,
     supplierDetailStudioView.key,
     supplierQuickStudioView.key,
@@ -306,6 +312,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       definition === salesInvoiceListTable
     )
       return ORBIT_STUDIO_SALES_WORKSPACES === "true";
+    if (definition === dispatchListTable) return ORBIT_SALES_DISPATCH_WORKSPACE === "true";
     if (definition === logisticsReturnListTable) return ORBIT_STUDIO_RETURNS === "true";
     if (definition === customerListTable) return ORBIT_STUDIO_CUSTOMERS === "true";
     if (childTables.has(definition)) return ORBIT_STUDIO_PARTNER_FULL === "true";

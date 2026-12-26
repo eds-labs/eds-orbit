@@ -18,11 +18,12 @@ overrides:
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
   '@prisma/config>effect@<=3.22.0': 3.22.1
   'deepmerge-ts@<8.0.0': 8.0.0
+  'domutils@>=4.0.0 <=4.0.2': 4.1.2
   'mysql2@<3.25.0': 3.25.0
   'source-map-js@<1.2.2': 1.2.2
   'sharp@<0.35.5': 0.35.5
   'vite@>=8.3.0 <8.3.7': 8.3.7
   'zod@<4.6.6': 4.6.7
 patchedDependencies:
-  '@better-auth/cimd@1.7.10': patches/@better-auth__cimd@1.7.10.patch
-  '@better-auth/oauth-provider@1.7.10': patches/@better-auth__oauth-provider@1.7.10.patch
+  '@better-auth/cimd@1.7.16': patches/@better-auth__cimd@1.7.16.patch
+  '@better-auth/oauth-provider@1.7.16': patches/@better-auth__oauth-provider@1.7.16.patch

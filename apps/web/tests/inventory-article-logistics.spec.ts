@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { ArticleLogistics } from "../../../packages/schemas/src/inventory-article-logistics";
@@ -171,6 +172,7 @@ test("projects logistics through Studio table columns and the read-only quick wo
   const search = page.getByLabel("Search articles", { exact: true });
   await search.fill(sku);
   await search.press("Enter");
+  await openArticleListOption(page, "Orbit Studio");
   await page.getByRole("button", { name: "Customize columns", exact: true }).click();
   const columns = page.getByRole("dialog", { name: "Customize columns" });
   await columns.getByRole("checkbox", { name: "Volume (mm³)", exact: true }).check();

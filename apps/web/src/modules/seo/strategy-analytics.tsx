@@ -29,6 +29,7 @@ import {
   useStrategyMutation,
 } from "./strategy-ui";
 import type { SelectedWebsite } from "./workspace";
+import { SeoAttribution } from "./strategy-attribution";
 import styles from "./seo.module.css";
 
 type Coverage = {
@@ -296,6 +297,14 @@ function AnalyticsWorkspace({
       </form>
       <KeywordResourceState state={result} path={path} />
       {data && <AnalyticsResults data={data} reportPage={report.page} />}
+      {data?.analytics.source === "native" && data.analytics.state !== "permission_denied" && (
+        <SeoAttribution
+          key={`${website.id}:${path}`}
+          websiteId={website.id}
+          period={data.analytics.period}
+          page={report.page}
+        />
+      )}
       <section className={`card ${styles.form}`} aria-label={c("goalMappings")}>
         <div className={styles.row}>
           <h2>{c("goalMappings")}</h2>

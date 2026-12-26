@@ -8,6 +8,7 @@ import type { ModuleContributions } from "../../platform/modules/contributions.t
 import { logisticsCommerceRoutes, logisticsCommerceTools } from "./commerce-read.ts";
 import { logisticsOperationSummaryRoutes } from "./operation-summary.ts";
 import { routes } from "./routes.ts";
+import { shipmentWorkflowTrackingTask } from "./workflow-tracking.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 export const logisticsContributions: ModuleContributions = {
   unavailableCode: "LOGISTICS_DISABLED",
@@ -22,6 +23,7 @@ export const logisticsContributions: ModuleContributions = {
     returnLabelRoutes(context);
   },
   tools: logisticsCommerceTools,
+  periodic: [shipmentWorkflowTrackingTask],
   validateShippingClass: requireActiveShippingClass,
   productRecallTrace,
   customerObjects: [shipmentProvider, returnProvider],

@@ -1,5 +1,9 @@
-import { authorizeActualShippingCost, visibleActualShippingCost } from "./shipping-cost-access.ts";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import {
+  authorizeActualShippingCost,
+  visibleActualShippingCost,
+} from "./shipping-cost-access.ts";
+import { createHash } from "node:crypto";
+import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   ids,
   json,
@@ -11,6 +15,7 @@ import type {
   ManagedShipmentView,
   ManagedTrackingEventInput,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
+import { parcelInput } from "../../../../../packages/schemas/src/customer-shipping.ts";
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import {
   fileRow,
@@ -25,9 +30,11 @@ import {
 import { acceptShipmentTariff } from "./shipment-tariff.ts";
 import {
   appendTrackingEvent,
+  assertShipmentActive,
   assertShipmentHandoff,
   createConfiguredShipment,
   shipment,
+  shipmentPositions,
 } from "./service.ts";
 import {
   formatShippingTrackingUrl,
@@ -39,6 +46,7 @@ import {
   pickupCompleted,
   pickupPending,
 } from "./shipment-modes.ts";
+import { shipmentWorkflowEnabled } from "./workflow-access.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -107,6 +115,27 @@ export async function prepareManagedShipment(
     return managedShipmentView(tx, scope, existing.id);
   }
 
+  if (input.replacesShipmentId) {
+    const predecessor = await shipment(tx, scope, input.replacesShipmentId);
+    if (
+      predecessor.originShipmentId ||
+      predecessor.deliveryId !== input.deliveryId ||
+      predecessor.cancellationState !== "cancelled" ||
+      !(await readBinding(tx, scope, predecessor.id))
+    ) {
+      throw new DomainError("SHIPMENT_REPLACEMENT_NOT_ALLOWED", 409);
+    }
+    const replacement = await tx.financeShipment.findFirst({
+      where: {
+        ...tenant(scope),
+        workflowReplacesId: predecessor.id,
+        cancellationState: { not: "cancelled" },
+      },
+      select: { id: true },
+    });
+    if (replacement) throw new DomainError("SHIPMENT_REPLACEMENT_EXISTS", 409);
+  }
+
   const method = await resolveShippingMethodForShipment(
     tx,
     scope,
@@ -135,6 +164,7 @@ export async function prepareManagedShipment(
           ? "pending"
           : managedPending,
       creationKey,
+      replacesShipmentId: input.replacesShipmentId,
     },
   );
   await tx.logisticsShipmentMethod.create({
@@ -161,6 +191,9 @@ export async function prepareManagedShipment(
     methodVersion: method.methodVersion,
     accountId: method.accountId,
     accountVersion: method.accountVersion,
+    ...(input.replacesShipmentId && {
+      replacesShipmentId: input.replacesShipmentId,
+    }),
   });
   return managedShipmentView(tx, scope, row.id);
 }
@@ -169,8 +202,10 @@ export async function assertManagedLabelUploadAllowed(
   tx: DbTx,
   scope: Scope,
   id: string,
+  expectedVersion?: number,
 ) {
   const row = await shipment(tx, scope, id);
+  assertShipmentActive(row);
   const binding = await readBinding(tx, scope, id);
   if (
     !binding ||
@@ -180,32 +215,95 @@ export async function assertManagedLabelUploadAllowed(
   ) {
     throw new DomainError("SHIPPING_LABEL_FORMAT_UNSUPPORTED", 409);
   }
+  // An existing artifact can still be replayed once the input bytes are known.
+  if (
+    !row.labelFileId &&
+    expectedVersion !== undefined &&
+    row.workflowVersion !== expectedVersion
+  )
+    throw new DomainError("SHIPMENT_VERSION_CONFLICT", 409);
+  return row;
 }
 
-export function stageManagedShipmentLabel(
+class LabelAlreadyStored extends Error {
+  constructor(readonly fileId: string) {
+    super("Label already stored");
+  }
+}
+
+export async function stageManagedShipmentLabel(
   scope: Scope,
   id: string,
   bytes: Uint8Array,
+  workflow?: {
+    expectedVersion: number;
+    validate: (tx: DbTx) => Promise<void>;
+  },
 ) {
-  return storeFileWithReference(
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const check = async (tx: DbTx) => {
+    await workflow?.validate(tx);
+    const row = await assertManagedLabelUploadAllowed(
+      tx,
+      scope,
+      id,
+      workflow?.expectedVersion,
+    );
+    if (row.labelFileId) {
+      const current = await fileRow(tx, scope, row.labelFileId);
+      if (current.sha256 === sha256) throw new LabelAlreadyStored(current.id);
+      if (workflow || shipmentWorkflowEnabled())
+        throw new DomainError("SHIPMENT_LABEL_ALREADY_STORED", 409);
+    }
+  };
+  try {
+    await scoped(scope.workspaceId, scope.projectId, check);
+    return await storeFileWithReference(
+      scope,
+      {
+        moduleId: "logistics",
+        mime: "application/pdf",
+        name: `shipment-${id}.pdf`,
+        bytes,
+      },
+      async (tx, file) => {
+        await check(tx);
+        await tx.financeShipment.update({
+          where: { id },
+          data: { labelFileId: file.id, workflowVersion: { increment: 1 } },
+        });
+        await audit(tx, scope, "logistics.shipment.label_staged", id, {
+          fileId: file.id,
+        });
+        return { id: file.id };
+      },
+    );
+  } catch (error) {
+    if (error instanceof LabelAlreadyStored) return { id: error.fileId };
+    throw error;
+  }
+}
+
+export async function revalidateManagedShipmentTariff(
+  tx: DbTx,
+  scope: Scope,
+  row: Awaited<ReturnType<typeof shipment>>,
+  method: ReturnType<typeof shippingMethodSnapshot.parse>,
+) {
+  const { sender: _sender, ...parcel } = parcelInput.parse(row.parcel);
+  return acceptShipmentTariff(
+    tx,
     scope,
     {
-      moduleId: "logistics",
-      mime: "application/pdf",
-      name: `shipment-${id}.pdf`,
-      bytes,
+      externalKey: row.externalKey,
+      deliveryId: row.deliveryId,
+      methodId: method.methodId,
+      methodVersion: method.methodVersion,
+      parcel,
+      lines: shipmentPositions.parse(row.lines),
     },
-    async (tx, file) => {
-      await assertManagedLabelUploadAllowed(tx, scope, id);
-      await tx.financeShipment.update({
-        where: { id },
-        data: { labelFileId: file.id },
-      });
-      await audit(tx, scope, "logistics.shipment.label_staged", id, {
-        fileId: file.id,
-      });
-      return { id: file.id };
-    },
+    method,
+    row.id,
   );
 }
 
@@ -222,11 +320,13 @@ export async function dispatchManagedShipment(
   scope: Scope,
   id: string,
   input: DispatchManagedShipmentInput,
+  expectedVersion?: number,
 ) {
   authorizeActualShippingCost(scope, input);
   const row = await shipment(tx, scope, id);
   const binding = await readBinding(tx, scope, id);
   if (!binding) throw new DomainError("SHIPPING_METHOD_NOT_ASSIGNED", 404);
+  assertShipmentActive(row);
   const dispatchKey = hash(input);
   if (binding.dispatchKey) {
     if (binding.dispatchKey !== dispatchKey)
@@ -234,17 +334,33 @@ export async function dispatchManagedShipment(
     return managedShipmentView(tx, scope, id);
   }
 
+  if (expectedVersion !== undefined && expectedVersion !== row.workflowVersion)
+    throw new DomainError("SHIPMENT_VERSION_CONFLICT", 409);
   const snapshot = shippingMethodSnapshot.parse(binding.snapshot);
   const pickup = snapshot.type === "pickup";
+  const automatic =
+    expectedVersion !== undefined &&
+    snapshot.environment === "test" &&
+    row.bookingState === "booked" &&
+    row.status === "label_created" &&
+    Boolean(row.bookingId && row.labelFileId);
   if (
-    row.bookingState !== (pickup ? pickupPending : managedPending) ||
-    row.status !== "pending"
+    !automatic &&
+    (row.bookingState !== (pickup ? pickupPending : managedPending) ||
+      row.status !== "pending")
   ) {
     throw new DomainError("SHIPPING_MANUAL_DISPATCH_UNAVAILABLE", 409);
   }
   if (pickup && (input.trackingNumber || input.labelFileId || input.actualCost))
     throw new DomainError("SHIPPING_PICKUP_CARRIER_DATA_INVALID", 409);
-  if (snapshot.trackingRequired && !input.trackingNumber)
+  if (
+    automatic &&
+    (input.actualCost ||
+      (input.trackingNumber && input.trackingNumber !== row.trackingNumber))
+  )
+    throw new DomainError("SHIPMENT_BOOKING_DATA_LOCKED", 409);
+  const trackingNumber = input.trackingNumber ?? row.trackingNumber;
+  if (snapshot.trackingRequired && !trackingNumber)
     throw new DomainError("SHIPPING_TRACKING_REQUIRED", 409);
   if (input.trackingNumber && !snapshot.capabilities.tracking)
     throw new DomainError("SHIPPING_TRACKING_NOT_SUPPORTED", 409);
@@ -263,16 +379,24 @@ export async function dispatchManagedShipment(
   if (packaging && (!packaging.confirmedAt || packaging.returnedAt)) {
     throw new DomainError("SHIPPING_PACKAGING_CONFIRMATION_REQUIRED", 409);
   }
+  if (expectedVersion !== undefined) {
+    await revalidateManagedShipmentTariff(tx, scope, row, snapshot);
+  }
   await assertShipmentHandoff(tx, scope, row, true);
 
   const dispatchedAt = new Date();
   const completed = await tx.financeShipment.update({
     where: { id },
     data: {
-      bookingState: pickup ? pickupCompleted : managedDispatched,
-      trackingNumber: input.trackingNumber ?? null,
-      costMinor: input.actualCost?.minorAmount ?? null,
-      currency: input.actualCost?.currency ?? null,
+      ...(automatic
+        ? {}
+        : {
+            bookingState: pickup ? pickupCompleted : managedDispatched,
+            trackingNumber,
+            costMinor: input.actualCost?.minorAmount ?? null,
+            currency: input.actualCost?.currency ?? null,
+          }),
+      handedOverAt: dispatchedAt,
     },
   });
   await appendTrackingEvent(
@@ -294,11 +418,13 @@ export async function dispatchManagedShipment(
     scope,
     pickup
       ? "logistics.shipment.collected"
-      : "logistics.shipment.dispatched_externally",
+      : automatic
+        ? "logistics.shipment.handover_confirmed"
+        : "logistics.shipment.dispatched_externally",
     id,
     {
       methodId: snapshot.methodId,
-      hasTracking: Boolean(input.trackingNumber),
+      hasTracking: Boolean(trackingNumber),
       hasLabel: Boolean(row.labelFileId),
       actualCost: input.actualCost ?? null,
     },
@@ -344,6 +470,7 @@ export async function recordManagedTracking(
   input: ManagedTrackingEventInput,
 ) {
   const row = await shipment(tx, scope, id);
+  assertShipmentActive(row);
   if (row.bookingState !== managedDispatched) {
     throw new DomainError("SHIPPING_MANUAL_TRACKING_UNAVAILABLE", 409);
   }

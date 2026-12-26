@@ -1,3 +1,4 @@
+import { purgeDeletedProjectObjects } from "../../api/src/platform/files/deleted-project-objects.ts";
 import { registerModules } from "../../api/src/modules/registry.ts";
 import {
   registeredJobOwner,
@@ -454,14 +455,23 @@ async function reportProjectFailure(
     ),
   ).catch(() => {});
 }
+let nextDeletedProjectCleanup = 0;
 async function pump() {
   if (stopping) return;
   let delay = PUMP_INTERVAL_MS;
   try {
+    const now = Date.now();
+    if (now >= nextDeletedProjectCleanup) {
+      nextDeletedProjectCleanup = now + 60_000;
+      void purgeDeletedProjectObjects(workspaces ?? undefined).catch(() => {
+        console.error("Project file cleanup unavailable; the worker will retry.");
+      });
+    }
     // Only projects whose marker is due are touched; idle projects cost nothing per tick.
     const due = await authDb.project.findMany({
       where: {
         workDueAt: { lte: new Date() },
+        archivedAt: null,
         ...(workspaces ? { workspaceId: { in: workspaces } } : {}),
       },
       orderBy: { workDueAt: "asc" },

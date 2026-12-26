@@ -38,6 +38,7 @@ export const erpGroups = {
 export type ErpTarget = {
   id: string;
   area: Exclude<ErpAreaId, "dashboard">;
+  feature?: string;
   label: Label;
   icon:
     | "article"
@@ -409,6 +410,16 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("finance"),
   }),
   target({
+    id: "dispatch-workspace",
+    area: "shipping",
+    routeKey: "logistics",
+    icon: "shipping",
+    label: { en: "Dispatch workspace", de: "Versandabwicklung" },
+    requirements: [...read("logistics"), ...read("sales")],
+    feature: "dispatchWorkspace",
+    query: { view: "dispatch" },
+  }),
+  target({
     id: "shipments",
     area: "shipping",
     routeKey: "logistics",
@@ -505,6 +516,25 @@ export const erpTargets: readonly ErpTarget[] = [
     label: { en: "Discount groups", de: "Rabattgruppen" },
     requirements: read("sales", "sales.pricing.read"),
     query: { pricingView: "drafts" },
+  }),
+  target({
+    id: "order-review-rules",
+    area: "administration",
+    routeKey: "sales-order-review-rules",
+    icon: "settings",
+    feature: "salesOrderReview",
+    label: { en: "Order review rules", de: "Auftragsprüfung" },
+    requirements: read("sales", "sales.settings"),
+  }),
+  target({
+    id: "orders-needing-review",
+    area: "sales",
+    routeKey: "sales-orders",
+    icon: "sales",
+    feature: "salesOrderReview",
+    label: { en: "Needs review", de: "Zur Prüfung" },
+    requirements: read("sales"),
+    query: { view: "review" },
   }),
   target({
     id: "payment-terms",

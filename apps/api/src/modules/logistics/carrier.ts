@@ -15,6 +15,13 @@ export type CarrierBooking = {
 export type CarrierLookup =
   | { status: "found"; booking: CarrierBooking }
   | { status: "absent" | "unknown" };
+export type CarrierVoidRequest = {
+  bookingId: string;
+  providerReference: string;
+  requestId: string;
+};
+export type CarrierVoidResult = { status: "confirmed" | "absent" | "unknown" };
+
 /** A future carrier must guarantee booking idempotency and reference lookup. */
 export interface ShippingCarrier {
   id: string;
@@ -25,6 +32,10 @@ export interface ShippingCarrier {
     input: Pick<ShipmentInput, "service" | "parcel">,
   ): Promise<CarrierBooking>;
   track(bookingId: string): Promise<TrackingInput[]>;
+  /** A void must use the stable request identity for the same provider booking. */
+  void?(request: CarrierVoidRequest): Promise<CarrierVoidResult>;
+  /** Read only. Report absent only with authoritative evidence for that request. */
+  lookupVoid?(request: CarrierVoidRequest): Promise<CarrierVoidResult>;
 }
 let fixture: ShippingCarrier | null = null;
 /** No production provider is selected by the pilot. This hook never runs live. */

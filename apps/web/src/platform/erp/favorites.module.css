@@ -1,3 +1,4 @@
+/* Favorites / List and card layouts */
 .list {
   display: grid;
   align-items: start;
@@ -29,6 +30,7 @@
   padding-inline-end: 2px;
 }
 
+/* Favorite links / Current page and unavailable items */
 .open {
   display: flex;
   align-items: center;
@@ -65,6 +67,7 @@
   padding: 8px 10px;
 }
 
+/* Favorite actions / Star, options and rename form */
 .star[aria-pressed="true"] {
   color: var(--primary);
 }
@@ -100,6 +103,7 @@
   gap: 12px;
 }
 
+/* Feedback / Status and notes */
 .status {
   justify-items: start;
   gap: 8px;
@@ -112,6 +116,7 @@
   overflow-wrap: anywhere;
 }
 
+/* Mobile / Favorite controls */
 @media (max-width: 760px) {
   .open,
   .options button,

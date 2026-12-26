@@ -27,6 +27,7 @@ import { PartnerNumberingDialog } from "@/platform/ui/partner-numbering-dialog";
 import { PageHead } from "@/platform/ui/collection";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
+import workspaceStyles from "@/platform/ui/master-detail-workspace.module.css";
 import {
   ErpStudioLayoutTools,
   useErpStudioLayout,
@@ -1329,7 +1330,7 @@ function Workspace() {
             >
               {selectionOutsidePage}
               {record && (
-                <div className={styles.actions}>
+                <div className={`${styles.actions} ${workspaceStyles.detailActions}`}>
                   <Button
                     type="button"
                     variant="outline"
@@ -1372,7 +1373,7 @@ function Workspace() {
             <>
               {selectionOutsidePage}
               {record && (
-                <div className={styles.actions}>
+                <div className={`${styles.actions} ${workspaceStyles.detailActions}`}>
                   <Button
                     type="button"
                     variant="outline"

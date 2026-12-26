@@ -5,6 +5,14 @@ covered by a single order lifecycle, supported by focused regression and
 browser checks. See the [acceptance record](erp/requirements/sales-order-workflow-acceptance.md)
 for the six criteria, fixes, verification results and pilot boundaries.
 
+## ERP AP08-WF.05 order review (local)
+
+Sales can review new warehouse-order drafts and retain imported exceptions.
+Versioned rules in ERP Administration govern source-specific automatic
+release. Existing Sales checks, reservations and shipping readiness own the
+released order. The Commerce adapter boundary and the independent default-off
+switch are documented in the [order review contract](erp/requirements/ap08-wf05-order-review.md).
+
 ## ERP automatic release of imported Commerce orders (local)
 
 The Sales contract `autoReleaseImportedCommerceOrder` accepts a normalized
@@ -53,6 +61,11 @@ also exposes blocked and picking orders with reason codes. The per-order
 `GET .../orders/{id}/shipping-readiness` provides the same view to Sales.
 Readiness reads leave orders, reservations and payment records intact.
 
+The order detail stock indicator excludes the generated shipping charge
+(SAL-001, SAL-006). The charge remains a commercial line in the delivery
+preview. The shipping readiness integration suite covers a released order
+with reserved goods and a priced shipping method.
+
 Dispatch and packing consumers can submit the current readiness token and a
 request ID to `POST .../orders/{id}/shipping-readiness/confirm-pick`.
 The claim rechecks current conditions and uses the existing pick journal.
@@ -61,6 +74,36 @@ the pack table. `GET .../orders/{id}/pick-list/active` exposes the active
 pick and its outstanding confirmed quantities. A booked or canceled pick
 can leave open order quantities eligible again. This slice provides the
 handoff contract and Sales controls. It requires no schema migration.
+
+## ERP AP08-WF.04 shipment workflow (local)
+
+Dispatch and Sales delivery records share the Logistics parcel panel. The
+workflow groups parcels by booked delivery and supports label import and
+reprint, separate handover, controlled cancellation and individual batch
+results. The automatic carrier path uses a test fixture. The migration and
+independent default-off feature flag are described in the
+[shipment workflow contract](erp/requirements/ap08-wf04-shipment-workflow.md).
+
+## ERP AP08-WF.03 dispatch workspace (local)
+
+ERP → Shipping offers a Studio workspace for warehouse dispatch. The
+project-scoped worklist combines reservation-backed readiness with confirmed
+picking, delivery documents and outbound parcel evidence. The native
+assistant serves single-order bookings, and batch selection performs a
+read-only eligibility check. Delivery notes use browser print, invoice drafts
+remain available to Finance, and parcel actions use the existing Logistics
+workflow. The workspace flag defaults to off and is independent of receipt
+allocation. See the [API, scope and pilot notes](erp/requirements/ap08-wf03-dispatch-workspace.md).
+
+## ERP single-order delivery confirmation (local)
+
+Sales prepares a warehouse delivery in one dialog (SAL-003, SAL-005, SAL-006).
+It displays the order's shipping method and lets the operator override it in
+the delivery details. One explicit booking action validates the selected
+positions through the existing preview endpoint and submits its approval hash.
+A failed preview leaves the dialog open before any booking request. An
+uncertain booking reuses the original request key. Success closes the dialog
+and shows the delivery note link in the order or list workspace.
 
 ## ERP automatic backlog allocation from receipts (local)
 
@@ -523,6 +566,14 @@ contains the local verification and release state.
 Configured agents have a durable, project-scoped slot decision and bounded recovery policy on the existing worker pump. The active configuration, activation and resume boundaries, current sponsor authority and spend gates determine whether a slot may have a work order. Orbit displays scheduling readiness and decision history in the agent workspace and read-only API/MCP. The API can report overdue work independently of the worker. CMS recovery preserves the planned timestamp and enforces the editorial lead time on publication proposals.
 
 The [incident and rollout runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) records the verified automation flag block for the FamilyPlan slot on 15 December, along with isolated acceptance and production approval requirements. The [agent platform reference](AGENT_PLATFORM.md#scheduling-status-and-recovery) describes the policies and slot states.
+
+## Native Analytics browser visitor and session quality (local, 2026-12-26)
+
+The local AP01 follow-up implements opt-in browser continuity, durable v2 observation handling and explicit v1/v2 traffic reports. FamilyPlan uses a separate 30-day recognition choice and measures the existing website-to-app entry event within the same eligible origin. Existing browser-only, server and provider contracts retain their defaults. The v2 pilot activation and live parallel window are separate release steps. [Metrics and compatibility](ANALYTICS.md#browser-visitor-and-session-quality-v2).
+
+The local AP02 business-conversion follow-up adds versioned micro and macro goals, typed authenticated outcomes, exact currency totals and report versions shared by REST and MCP. The default-off FamilyPlan pilot uses purpose-specific consent, the first committed family, and a Stripe checkout and verified-invoice integration patch. The FamilyPlan Stripe baseline and production acceptance require a separate release review. [Conversion contract](ANALYTICS.md#confirmed-business-conversions), [operations](../infra/analytics/OPERATIONS.md#confirmed-business-conversion-rollout).
+
+The local AP03 data-quality and comparison follow-up adds durable, site-scoped operational evidence, test sites and stored Matomo reads. Provider comparison v2 reports separate scope and coverage per metric without participating in provider selection. [Contract and release notes](plans/orbit-analytics/AP03_DATA_QUALITY_COMPARISON.md).
 
 ## Native Analytics production activation (2026-12-16)
 

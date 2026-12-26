@@ -11,6 +11,11 @@ import {
   type GoalDefinition,
   type AnalyticsSite,
 } from "./index.ts";
+import { materializeConversion } from "./conversion-materialization.ts";
+import {
+  AnalyticsBusinessConflict,
+  scopedBrowserId,
+} from "./business-observation.ts";
 const enabled = process.env.ORBIT_ANALYTICS_DB_TEST === "1";
 describe.skipIf(!enabled)("versioned conversions and ordered funnels", () => {
   let admin: Client,
@@ -503,5 +508,783 @@ describe.skipIf(!enabled)("versioned conversions and ordered funnels", () => {
       completed: 1,
       completionRate: 1,
     });
+  });
+
+  it("attributes same-origin AP02 outcomes through direct visits using only retained browser evidence", async () => {
+    const payment = goal("payment_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "purchase",
+      requireServer: true,
+    });
+    const duplicatePaymentGoal = { ...payment, id: randomUUID() };
+    const signupClick = goal("signup_click", { classification: "micro" });
+    const withGoals = await configure([
+      payment,
+      duplicatePaymentGoal,
+      signupClick,
+    ]);
+    const origin = "https://example.test";
+    const siblingOrigin = "https://www.example.test";
+    const newsletter = {
+      id: randomUUID(),
+      source: "news",
+      medium: "email",
+      name: "family-update",
+      channel: "email" as const,
+    };
+    const retargeting = {
+      id: randomUUID(),
+      source: "search",
+      medium: "cpc",
+      name: "family-offer",
+      channel: "paid_search" as const,
+    };
+    const currentSite = await provision.provisionSite(
+      {
+        ...withGoals,
+        configVersion: withGoals.configVersion + 1,
+        allowedOrigins: [origin, siblingOrigin],
+        attributionInternalHosts: ["return.example.net"],
+        campaignCatalog: [
+          { ...newsletter, landing: `${origin}/` },
+          { ...retargeting, landing: `${origin}/` },
+        ],
+      },
+      withGoals.configVersion,
+    );
+    expect(
+      (await ingest.lookupSite(currentSite.trackingId))?.campaignCatalog,
+    ).toEqual(currentSite.campaignCatalog);
+    const visitorId = scopedBrowserId(scope, origin, "visitor", randomUUID());
+    const first = scopedBrowserId(scope, origin, "session", randomUUID());
+    const later = scopedBrowserId(scope, origin, "session", randomUUID());
+    const start = Date.now();
+    const iso = (delta: number) => new Date(start + delta).toISOString();
+    function observation(
+      offset: number,
+      sessionId: string,
+      sessionSequence: number,
+      extra: Partial<SanitizedEvent> = {},
+    ) {
+      return event("signup_click", iso(offset), sessionId, {
+        id: scopedBrowserId(scope, origin, "event", randomUUID()),
+        url: `${origin}/`,
+        source: "browser",
+        visitorId,
+        observationVersion: 2,
+        attributionVersion: 1,
+        conversionEligible: true,
+        sessionSequence,
+        ...extra,
+      });
+    }
+    const initial = observation(-86_400_000, first, 1, {
+      type: "pageview",
+      attributionEntry: true,
+      campaignV2: newsletter,
+      campaignEvidence: "matched",
+      geography: { country: "DE", region: "DE-BY", source: "local_geoip" },
+    });
+    const direct = observation(-3000, later, 1, {
+      type: "pageview",
+      attributionEntry: true,
+    });
+    const internal = observation(-2500, later, 2, {
+      type: "pageview",
+      attributionEntry: true,
+      referrer: "https://return.example.net:8443/return",
+      campaignV2: retargeting,
+      campaignEvidence: "matched",
+    });
+    const sibling = observation(-2000, later, 3, {
+      url: `${siblingOrigin}/`,
+      type: "pageview",
+      attributionEntry: true,
+      referrer: "https://www.google.com/",
+    });
+    const anchor = observation(-1000, later, 4, { url: `${origin}/app/` });
+    const outside = observation(300, later, 5, {
+      type: "pageview",
+      attributionEntry: true,
+      referrer: "https://www.tiktok.com/",
+    });
+    // Reverse delivery order, navigation without entry, and scoped host filtering are intentional.
+    await ingest.enqueue(currentSite, [
+      anchor,
+      sibling,
+      internal,
+      direct,
+      initial,
+      outside,
+    ]);
+    const makePayment = (currency: string, amountMinor: number, proof = true) =>
+      event("payment_completed", iso(500), undefined, {
+        url: `${origin}/`,
+        source: "server",
+        businessVersion: 2,
+        conversion: { key: randomUUID(), currency, amountMinor },
+        ...(proof && {
+          browserContext: { eventId: anchor.id, origin, boundAt: iso(100) },
+        }),
+      });
+    const usd = makePayment("USD", 1299);
+    const kwd = makePayment("KWD", 800);
+    const unlinked = makePayment("USD", 900, false);
+    await ingest.enqueue(currentSite, [usd, kwd, unlinked]);
+    expect(
+      await ingest.enqueue(currentSite, [{ ...usd, id: randomUUID() }]),
+    ).toEqual({ accepted: 0, duplicates: 1 });
+    const dateRange = {
+      startDate: iso(-86_400_000).slice(0, 10),
+      endDate: iso(500).slice(0, 10),
+      timezone: "UTC",
+    };
+    const pending = await report.readAttribution(scope, dateRange);
+    expect(pending.quality).toMatchObject({
+      status: "partial",
+      pendingEvents: 9,
+    });
+    await worker.processPending(100);
+    const read = (
+      model: "first_touch" | "last_non_direct" | "session_source",
+    ) =>
+      report.readAttribution(scope, {
+        ...dateRange,
+        model,
+        macroGoalId: payment.id,
+      });
+    const initialLast = await read("last_non_direct");
+    expect(
+      initialLast.rows.find(({ key }) => key === newsletter.id),
+    ).toMatchObject({
+      visitors: 1,
+      sessions: 2,
+      pageviews: 3,
+      microConversions: 1,
+      macroConversions: 2,
+      macroConversionRate: 0.5,
+      grossPaidByCurrency: [
+        { currency: "KWD", amountMinor: "800", minorUnitExponent: 3 },
+        { currency: "USD", amountMinor: "1299", minorUnitExponent: 2 },
+      ],
+    });
+    expect(initialLast.quality.unattributedConfirmedOutcomes).toBe(1);
+    expect(
+      initialLast.rows.find(({ key }) => key === "unknown")?.macroConversions,
+    ).toBe(1);
+    expect(
+      (await read("session_source")).rows.find(
+        ({ key }) => key === newsletter.id,
+      )?.macroConversions,
+    ).toBe(0);
+    const geo = await report.readAttribution(scope, {
+      ...dateRange,
+      dimension: "region",
+    });
+    expect(geo.rows.find(({ key }) => key === "DE-BY")).toMatchObject({
+      pageviews: 1,
+    });
+    expect(geo.quality.unknownGeographyEvents).toBeGreaterThan(0);
+
+    const late = observation(-1500, later, 6, {
+      type: "pageview",
+      attributionEntry: true,
+      campaignV2: retargeting,
+      campaignEvidence: "matched",
+    });
+    await ingest.enqueue(currentSite, [late]);
+    expect((await read("last_non_direct")).quality.reasons).toContain(
+      "PENDING_EVENTS",
+    );
+    await worker.processPending(100);
+    expect(
+      (await read("last_non_direct")).rows.find(
+        ({ key }) => key === retargeting.id,
+      )?.macroConversions,
+    ).toBe(2);
+    expect(
+      (await read("first_touch")).rows.find(({ key }) => key === newsletter.id)
+        ?.macroConversions,
+    ).toBe(2);
+    expect(
+      (await read("session_source")).rows.find(
+        ({ key }) => key === retargeting.id,
+      ),
+    ).toBeUndefined();
+
+    const conflict = observation(-1200, later, 7, {
+      visitorId: scopedBrowserId(scope, origin, "visitor", randomUUID()),
+    });
+    await ingest.enqueue(currentSite, [conflict]);
+    await worker.processPending(100);
+    expect((await read("last_non_direct")).quality).toMatchObject({
+      ambiguousIdentityEvents: 6,
+      unattributedConfirmedOutcomes: 3,
+    });
+    const unrelated = { ...scope, siteId: randomUUID() };
+    await provision.provisionSite(
+      {
+        ...currentSite,
+        id: unrelated.siteId,
+        trackingId: randomUUID(),
+        configVersion: 1,
+      },
+      0,
+    );
+    expect(await report.readAttribution(unrelated, dateRange)).toMatchObject({
+      rows: [],
+      dataThrough: null,
+      quality: { status: "empty" },
+    });
+    await db.query(
+      "DELETE FROM analytics.events WHERE site_id=$1 AND event_id=$2",
+      [scope.siteId, anchor.id],
+    );
+    expect(
+      (await read("last_non_direct")).quality.unattributedConfirmedOutcomes,
+    ).toBe(3);
+  });
+
+  it("verifies a closed cost cohort only when no later outcome credits its campaign touch", async () => {
+    const payment = goal("payment_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "purchase",
+      requireServer: true,
+    });
+    const site = await configure([payment]);
+    const origin = site.allowedOrigins[0];
+    const campaign = {
+      id: randomUUID(),
+      name: "closed-campaign",
+      channel: "paid_search",
+    };
+    const day = new Date(Date.now() - 45 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const start = Date.parse(`${day}T08:00:00Z`);
+    const visitorId = scopedBrowserId(scope, origin, "visitor", randomUUID());
+    async function store(event: Record<string, unknown>, at: number) {
+      await db.query(
+        `INSERT INTO analytics.events VALUES($1,$2,$3,$4,$5,$6,$7)`,
+        [
+          scope.workspaceId,
+          scope.projectId,
+          scope.siteId,
+          event.id,
+          new Date(at),
+          new Date(at),
+          {
+            ...event,
+            occurredAt: new Date(at).toISOString(),
+            url: `${origin}/`,
+          },
+        ],
+      );
+    }
+    async function confirmedOutcome(at: number, entryFromCampaign: boolean) {
+      const proof = scopedBrowserId(scope, origin, "event", randomUUID());
+      const sessionId = scopedBrowserId(scope, origin, "session", randomUUID());
+      await store(
+        {
+          id: proof,
+          type: "pageview",
+          source: "browser",
+          observationVersion: 2,
+          attributionVersion: 1,
+          attributionEntry: true,
+          conversionEligible: true,
+          visitorId,
+          sessionId,
+          sessionSequence: 1,
+          attributionAcquisition: {
+            channel: entryFromCampaign ? "paid_search" : "direct",
+          },
+          ...(entryFromCampaign && {
+            campaignV2: campaign,
+            campaignEvidence: "matched",
+          }),
+        },
+        at,
+      );
+      const id = randomUUID();
+      await store(
+        {
+          id,
+          type: "event",
+          source: "server",
+          name: "payment_completed",
+          businessVersion: 2,
+          conversionCurrencyExponent: 2,
+          conversion: { key: randomUUID(), amountMinor: 100, currency: "EUR" },
+          browserContext: {
+            eventId: proof,
+            origin,
+            boundAt: new Date(at + 1000).toISOString(),
+          },
+        },
+        at + 2000,
+      );
+      await worker.scoped(scope, (client) => materializeConversion(client, id));
+    }
+    const query = {
+      startDate: day,
+      endDate: day,
+      timezone: "UTC",
+      campaignId: campaign.id,
+      macroGoalId: payment.id,
+    };
+    await confirmedOutcome(start, true);
+    expect(await report.readAttribution(scope, query)).toMatchObject({
+      quality: {
+        samePeriodConfirmedAcquisition: true,
+        paidRevenueComplete: true,
+      },
+      rows: [{ macroConversions: 1 }],
+    });
+    await confirmedOutcome(start + 2 * 86_400_000, false);
+    expect(await report.readAttribution(scope, query)).toMatchObject({
+      quality: { samePeriodConfirmedAcquisition: false },
+      rows: [{ macroConversions: 1 }],
+    });
+  });
+
+  it("keeps legacy or unknown campaign evidence out of observed direct traffic", async () => {
+    const site = (await provision.getSite(scope))!;
+    const now = new Date().toISOString();
+    const origin = site.allowedOrigins[0];
+    const outsideCatalogue = randomUUID();
+    const entry = (extra: Partial<SanitizedEvent> = {}) =>
+      event("sample", now, undefined, {
+        id: scopedBrowserId(scope, origin, "event", randomUUID()),
+        url: `${origin}/`,
+        source: "browser",
+        observationVersion: 2,
+        attributionVersion: 1,
+        attributionEntry: true,
+        type: "pageview",
+        ...extra,
+      });
+    await ingest.enqueue(site, [
+      entry(),
+      entry({ attributionVersion: undefined, attributionEntry: undefined }),
+      entry({
+        campaignV2: { id: outsideCatalogue, channel: "email" },
+        campaignEvidence: "matched",
+      }),
+      entry({ campaignEvidence: "invalid" }),
+      entry({ referrer: "https://google.com.referrer.invalid/" }),
+    ]);
+    await worker.processPending(100);
+    const result = await report.readAttribution(scope, {
+      startDate: now.slice(0, 10),
+      endDate: now.slice(0, 10),
+      timezone: "UTC",
+      dimension: "source",
+    });
+    expect(result.quality).toMatchObject({
+      historicalBrowserEvents: 1,
+      observedEvents: 4,
+      unknownAcquisitionEvents: 2,
+      unknownCampaignEntries: 1,
+      invalidCampaignEntries: 1,
+    });
+    expect(result.rows.map(({ key, pageviews }) => [key, pageviews])).toEqual([
+      ["unknown", 2],
+      ["direct", 1],
+      ["referral", 1],
+    ]);
+  });
+
+  it("keeps a unique confirmed outcome across overlapping goals, replays and conflicting payloads", async () => {
+    const first = goal("payment_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "purchase",
+      requireServer: true,
+    });
+    const second = goal("payment_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "purchase",
+      requireServer: true,
+    });
+    const observed = goal("payment_completed", { classification: "micro" });
+    const site = await configure([first, second, observed]);
+    const origin = "https://example.test";
+    const reference = randomUUID();
+    const sessionId = scopedBrowserId(scope, origin, "session", randomUUID());
+    const visitorId = scopedBrowserId(scope, origin, "visitor", randomUUID());
+    const anchor = event(
+      "payment_completed",
+      new Date().toISOString(),
+      sessionId,
+      {
+        id: scopedBrowserId(scope, origin, "event", reference),
+        visitorId,
+        observationVersion: 2,
+        sessionSequence: 1,
+        conversionEligible: true,
+      },
+    );
+    await ingest.enqueue(site, [anchor]);
+    const boundAt = new Date(Date.now() + 200).toISOString();
+    const business = event(
+      "payment_completed",
+      new Date(Date.now() + 500).toISOString(),
+      undefined,
+      {
+        source: "server",
+        businessVersion: 2,
+        conversion: { key: randomUUID(), amountMinor: 1299, currency: "KWD" },
+        browserContext: { eventId: anchor.id, origin, boundAt },
+      },
+    );
+    expect(await ingest.enqueue(site, [business])).toEqual({
+      accepted: 1,
+      duplicates: 0,
+    });
+    expect(
+      await ingest.enqueue(site, [{ ...business, id: randomUUID() }]),
+    ).toEqual({ accepted: 0, duplicates: 1 });
+    await expect(
+      ingest.enqueue(site, [
+        {
+          ...business,
+          id: randomUUID(),
+          conversion: { ...business.conversion!, amountMinor: 1300 },
+        },
+      ]),
+    ).rejects.toBeInstanceOf(AnalyticsBusinessConflict);
+    await expect(
+      ingest.enqueue(site, [
+        {
+          ...business,
+          conversion: { ...business.conversion!, key: randomUUID() },
+        },
+      ]),
+    ).rejects.toBeInstanceOf(AnalyticsBusinessConflict);
+    await worker.processPending(100);
+    const rows = await report.scoped(
+      scope,
+      async (c) =>
+        (
+          await c.query(
+            `SELECT event_id, session_id, visitor_id, value_minor::text, currency, currency_exponent, business_version, outcome_kind, definition_snapshot->>'classification' classification
+        FROM analytics.conversion_facts ORDER BY classification, goal_id`,
+          )
+        ).rows,
+    );
+    expect(rows.filter((r) => r.business_version === 2)).toEqual([
+      {
+        event_id: business.id,
+        session_id: sessionId,
+        visitor_id: visitorId,
+        value_minor: "1299",
+        currency: "KWD",
+        currency_exponent: 3,
+        business_version: 2,
+        outcome_kind: "payment_completed",
+        classification: "macro",
+      },
+      {
+        event_id: business.id,
+        session_id: sessionId,
+        visitor_id: visitorId,
+        value_minor: "1299",
+        currency: "KWD",
+        currency_exponent: 3,
+        business_version: 2,
+        outcome_kind: "payment_completed",
+        classification: "macro",
+      },
+    ]);
+    expect(rows.filter((r) => r.business_version === null)).toEqual([
+      {
+        event_id: anchor.id,
+        session_id: sessionId,
+        visitor_id: visitorId,
+        value_minor: null,
+        currency: null,
+        currency_exponent: null,
+        business_version: null,
+        outcome_kind: null,
+        classification: "micro",
+      },
+    ]);
+    expect(
+      await report.scoped(
+        { ...scope, siteId: randomUUID() },
+        async (c) =>
+          (await c.query("SELECT * FROM analytics.conversion_facts")).rowCount,
+      ),
+    ).toBe(0);
+  });
+
+  it("reports exact unique outcomes and matched v2 browser cohorts by class, goal, source and currency", async () => {
+    const macro = goal("payment_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "purchase",
+      requireServer: true,
+    });
+    const overlapping = { ...macro, id: randomUUID() };
+    const micro = goal("registration_requested", { classification: "micro" });
+    const site = await configure([macro, overlapping, micro]);
+    const now = new Date();
+    const origin = "https://example.test";
+    const anchor = (conversionEligible: boolean) =>
+      event(
+        "registration_requested",
+        now.toISOString(),
+        scopedBrowserId(scope, origin, "session", randomUUID()),
+        {
+          id: scopedBrowserId(scope, origin, "event", randomUUID()),
+          visitorId: scopedBrowserId(scope, origin, "visitor", randomUUID()),
+          observationVersion: 2,
+          sessionSequence: 1,
+          ...(conversionEligible && { conversionEligible: true }),
+          campaign: { source: "google", medium: "organic", name: "launch" },
+        },
+      );
+    const linked = anchor(true);
+    await ingest.enqueue(site, [linked, anchor(true), anchor(false)]);
+    const pay = (
+      amountMinor: number,
+      currency: string,
+      browserContext?: SanitizedEvent["browserContext"],
+    ) =>
+      event(
+        "payment_completed",
+        new Date(now.getTime() + 500).toISOString(),
+        undefined,
+        {
+          source: "server",
+          businessVersion: 2,
+          conversion: { key: randomUUID(), amountMinor, currency },
+          ...(browserContext && { browserContext }),
+        },
+      );
+    const one = pay(1234, "EUR", {
+      eventId: linked.id,
+      origin,
+      boundAt: new Date(now.getTime() + 200).toISOString(),
+    });
+    const two = pay(880, "JPY");
+    await ingest.enqueue(site, [one, two]);
+    expect(await ingest.enqueue(site, [{ ...one, id: randomUUID() }])).toEqual({
+      accepted: 0,
+      duplicates: 1,
+    });
+    await worker.processPending(100);
+
+    const date = now.toISOString().slice(0, 10);
+    const period = { startDate: date, endDate: date, timezone: "UTC" };
+    const versioned = {
+      ...period,
+      conversionDefinition: "orbit-conversions-v2" as const,
+    };
+    const data = await report.readConversions(scope, {
+      ...versioned,
+      dimension: "source",
+    });
+    expect(data.metricDefinition).toBe("orbit-native-v2");
+    expect(data.conversionBreakdown).toMatchObject({
+      outcomes: 5,
+      goalMatches: 7,
+      byClass: {
+        macro: {
+          outcomes: 2,
+          goalMatches: 4,
+          eligibleSessions: 2,
+          convertedSessions: 1,
+          conversionRate: 0.5,
+        },
+        micro: {
+          outcomes: 3,
+          goalMatches: 3,
+          eligibleSessions: 3,
+          convertedSessions: 3,
+          conversionRate: 1,
+        },
+        legacy: { outcomes: null, conversionRate: null },
+      },
+      bySource: {
+        server_confirmed: 2,
+        browser_observed: 3,
+        server_observed: 0,
+      },
+      byCategory: {
+        purchase: {
+          macro: { outcomes: 2, conversionRate: 0.5 },
+          micro: { outcomes: null },
+        },
+        custom: { micro: { outcomes: 3, conversionRate: 1 } },
+      },
+      confirmedAttributionComplete: false,
+      unattributedConfirmedOutcomes: 1,
+      grossPaidByCurrency: [
+        { currency: "EUR", amountMinor: "1234", minorUnitExponent: 2 },
+        { currency: "JPY", amountMinor: "880", minorUnitExponent: 0 },
+      ],
+      orderValueByCurrency: [],
+    });
+    expect(data.goals.find((entry) => entry.goalId === macro.id)).toMatchObject(
+      {
+        classification: "macro",
+        outcomeKind: "payment_completed",
+        measurement: { outcomes: 2, convertedSessions: 1 },
+      },
+    );
+    expect(data.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "organic_search", conversions: 4 }),
+        expect.objectContaining({ key: "unassigned", conversions: 1 }),
+      ]),
+    );
+    const filtered = await report.readConversions(scope, {
+      ...versioned,
+      conversionClass: "macro",
+      conversionSource: "server_confirmed",
+      goalId: macro.id,
+      goalRevision: 1,
+      outcomeKind: "payment_completed",
+      filters: { source: "organic_search" },
+      comparison: "previous",
+    });
+    expect(filtered.conversionBreakdown).toMatchObject({
+      outcomes: 1,
+      goalMatches: 1,
+      unattributedConfirmedOutcomes: 0,
+      byClass: { macro: { conversionRate: 0.5 } },
+    });
+    expect(
+      filtered.comparison?.conversionBreakdown?.byClass.macro.conversionRate,
+    ).toBeNull();
+    const legacy = await report.readConversions(scope, period);
+    expect(legacy.totals.conversions).toBe(3);
+    expect(legacy.quality.coverage.totalEvents).toBe(3);
+    expect(legacy.goals.map((entry) => entry.goalId)).toEqual([micro.id]);
+    expect(legacy.conversionDefinition).toBeUndefined();
+  });
+
+  it("counts unmapped accepted business outcomes once without creating a matching fact", async () => {
+    const site = await configure([goal("registration_completed")]);
+    const registration = event(
+      "registration_completed",
+      new Date().toISOString(),
+      undefined,
+      {
+        source: "server",
+        businessVersion: 2,
+        conversion: { key: randomUUID() },
+      },
+    );
+    await ingest.enqueue(site, [registration]);
+    expect(await worker.processBatch(scope)).toEqual({
+      processed: 1,
+      failed: 0,
+      unmappedBusinessConversions: 1,
+    });
+    expect(await worker.processBatch(scope)).toEqual({
+      processed: 0,
+      failed: 0,
+    });
+    expect(
+      await report.scoped(scope, async (c) => ({
+        retained: (await c.query("SELECT event_id FROM analytics.events"))
+          .rowCount,
+        matched: (
+          await c.query("SELECT event_id FROM analytics.conversion_facts")
+        ).rowCount,
+      })),
+    ).toEqual({ retained: 1, matched: 0 });
+  });
+
+  it("defers attribution while the accepted browser observation is in the inbox and ignores unauthorized references", async () => {
+    const registration = goal("registration_completed", {
+      kind: "business",
+      classification: "macro",
+      category: "registration",
+      requireServer: true,
+    });
+    const site = await configure([registration]);
+    const origin = "https://example.test";
+    const reference = randomUUID();
+    const sessionId = scopedBrowserId(scope, origin, "session", randomUUID());
+    const anchor = event("start", new Date().toISOString(), sessionId, {
+      id: scopedBrowserId(scope, origin, "event", reference),
+      visitorId: scopedBrowserId(scope, origin, "visitor", randomUUID()),
+      observationVersion: 2,
+      sessionSequence: 1,
+      conversionEligible: true,
+    });
+    await ingest.enqueue(site, [anchor]);
+    await db.query(
+      "UPDATE analytics.inbox SET available_at=now()+interval '1 minute' WHERE event_id=$1",
+      [anchor.id],
+    );
+    const boundAt = new Date(Date.now() + 200).toISOString();
+    const business = event(
+      "registration_completed",
+      new Date(Date.now() + 500).toISOString(),
+      undefined,
+      {
+        source: "server",
+        businessVersion: 2,
+        conversion: { key: randomUUID() },
+        browserContext: { eventId: anchor.id, origin, boundAt },
+      },
+    );
+    const unrelated = {
+      ...business,
+      id: randomUUID(),
+      conversion: { key: randomUUID() },
+      browserContext: {
+        eventId: scopedBrowserId(
+          scope,
+          "https://outside.test",
+          "event",
+          reference,
+        ),
+        origin,
+        boundAt,
+      },
+    };
+    await ingest.enqueue(site, [business, unrelated]);
+    expect(await worker.processBatch(scope)).toEqual({
+      processed: 2,
+      failed: 0,
+    });
+    const readFacts = () =>
+      report.scoped(
+        scope,
+        async (c) =>
+          (
+            await c.query(
+              "SELECT event_id, session_id FROM analytics.conversion_facts ORDER BY session_id NULLS FIRST",
+            )
+          ).rows,
+      );
+    expect(await readFacts()).toEqual([
+      { event_id: unrelated.id, session_id: null },
+    ]);
+    await db.query(
+      "UPDATE analytics.inbox SET available_at=now() WHERE event_id=$1",
+      [anchor.id],
+    );
+    await db.query(
+      "UPDATE analytics.derived_dirty SET available_at=now() WHERE event_id=$1",
+      [business.id],
+    );
+    expect(await worker.processBatch(scope)).toEqual({
+      processed: 1,
+      failed: 0,
+    });
+    expect(await readFacts()).toEqual([
+      { event_id: unrelated.id, session_id: null },
+      { event_id: business.id, session_id: sessionId },
+    ]);
   });
 });

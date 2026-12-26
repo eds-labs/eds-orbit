@@ -20,6 +20,7 @@ async function fixture(
     seven = false,
     stale = false,
     existing = false,
+    productionAcceptance = "unconfigured",
   } = {},
 ) {
   const role = viewer ? "viewer" : "owner";
@@ -327,6 +328,18 @@ async function fixture(
         reasons: ["SOURCE_DEFINITIONS_PRESERVED"],
       });
     }
+    if (p === `${base}/production-acceptance`)
+      return json({
+        configured: true,
+        version: selectionVersion,
+        pilot: { active: true },
+        latest: {
+          ready: productionAcceptance === "ready",
+          fingerprint: "e".repeat(64),
+          startDate: "2026-12-10",
+          endDate: "2026-12-23",
+        },
+      });
     if (p === `${base}/provider-selection`) {
       if (method === "PUT") {
         selection = body.selection;
@@ -337,6 +350,7 @@ async function fixture(
         version: selectionVersion,
         selection,
         canManage: !viewer,
+        acceptanceRequired: productionAcceptance !== "unconfigured",
         review: null,
       });
     }
@@ -583,4 +597,49 @@ test("keeps viewer history read-only and refuses an explicit unauthorized native
       .slice(previous)
       .some((req) => req.url.pathname.includes("/sites/99999999")),
   ).toBe(false);
+});
+
+test("uses AP05 evidence in the protected provider selection", async ({
+  page,
+}) => {
+  const state = await fixture(page, {
+    existing: true,
+    productionAcceptance: "ready",
+    locale: "en",
+  });
+  await page.goto(`${path}?site=${siteId}`);
+  await expect(
+    page.getByText("AP05 acceptance passed", { exact: false }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Primary analytics provider", { exact: true })
+    .selectOption("native");
+  const save = page.getByRole("button", {
+    name: "Save provider selection",
+    exact: true,
+  });
+  await expect(save).toBeDisabled();
+  await page
+    .getByLabel("I have reviewed AP05 acceptance", { exact: false })
+    .check();
+  await save.click();
+  await expect
+    .poll(
+      () =>
+        state.requests.filter(
+          (req) =>
+            req.method === "PUT" &&
+            req.url.pathname === `${base}/provider-selection`,
+        ).length,
+    )
+    .toBe(1);
+  const selected = state.requests.find(
+    (req) =>
+      req.method === "PUT" && req.url.pathname === `${base}/provider-selection`,
+  );
+  expect(selected?.body).toEqual({
+    version: 1,
+    selection: { provider: "native", siteId },
+    productionAcceptance: { fingerprint: "e".repeat(64), acknowledged: true },
+  });
 });

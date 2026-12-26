@@ -214,7 +214,9 @@ function ScopedImports({ site }: { site: AnalyticsSite }) {
               <ImportSetup
                 key={generation}
                 sources={sources.data.sources}
-                goals={config.data.goals}
+                goals={config.data.goals.filter(
+                  (goal) => goal.kind !== "business",
+                )}
                 timezone={site.timezone}
                 locale={locale}
                 canManage={canManage}

@@ -138,6 +138,11 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import { z } from "zod";
+import {
+  deleteProject,
+  projectLifecycle,
+  setProjectArchived,
+} from "./platform/governance/project-lifecycle.ts";
 import { authDb, scoped, jsonSafe } from "../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../packages/config/src/index.ts";
 import {
@@ -596,7 +601,7 @@ export async function buildServer(
   // What needs the member's attention in the project (UI restructure §4.1).
   registerAttentionRoutes(app, auth);
   registerHomeLayoutRoutes(app, auth, config);
-  registerErpFavoriteRoutes(app, auth);
+  registerErpFavoriteRoutes(app, auth, config);
   registerTaskRoutes(app, auth);
   // System administration, organization settings, invitations and the
   // user's own account (ADR 0013).
@@ -881,6 +886,22 @@ export async function buildServer(
           : {}),
       });
   });
+  app.get("/api/projects/:projectId/lifecycle", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    return projectLifecycle(await scopeFor(auth, req, projectId, PROJECT_OWN));
+  });
+  app.post("/api/projects/:projectId/lifecycle", async (req) => {
+    const { projectId } = req.params as { projectId: string };
+    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN, { allowArchived: true });
+    const input = z.discriminatedUnion("action", [
+      z.object({ action: z.literal("archive") }).strict(),
+      z.object({ action: z.literal("restore") }).strict(),
+      z.object({ action: z.literal("delete"), confirmation: z.string().min(1).max(100) }).strict(),
+    ]).parse(req.body);
+    return input.action === "delete"
+      ? deleteProject(scope, input.confirmation)
+      : setProjectArchived(scope, input.action === "archive");
+  });
   // Module activation per project (WP1.4): readable by every member,
   // switchable by owners while ORBIT_MODULES is on. Not yet enforced.
   app.get("/api/projects/:projectId/modules", async (req) => {
@@ -907,6 +928,9 @@ export async function buildServer(
         studioPartnerFull: config.ORBIT_STUDIO_PARTNER_FULL === "true",
         studioCustomers: config.ORBIT_STUDIO_CUSTOMERS === "true",
         studioSalesWorkspaces: config.ORBIT_STUDIO_SALES_WORKSPACES === "true",
+        shipmentWorkflow: config.ORBIT_LOGISTICS_SHIPMENT_WORKFLOW === "true",
+        salesOrderReview: config.ORBIT_SALES_ORDER_REVIEW === "true",
+        dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.

@@ -1,6 +1,7 @@
 "use client";
 
-import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { Disclosure } from "@/components/ui/disclosure";
+import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 
 import { useId, useState, type FormEvent } from "react";
@@ -78,11 +79,14 @@ export function ArticleMasterFilter({
     (entry) => entry !== undefined && entry !== "",
   ).length;
   return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>
-        {L("Allgemeine Stammdaten filtern", "Filter general master data")}
-        {count > 0 && " (" + count + ")"}
-      </summary>
+    <Disclosure
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      title={
+        L("Allgemeine Stammdaten filtern", "Filter general master data") +
+        (count > 0 ? ` (${count})` : "")
+      }
+    >
       {open && (
         <MasterFiltersForm
           key={JSON.stringify(value)}
@@ -94,7 +98,7 @@ export function ArticleMasterFilter({
           onChange={onChange}
         />
       )}
-    </details>
+    </Disclosure>
   );
 }
 
@@ -157,7 +161,7 @@ function MasterFiltersForm({
 
   return (
     <form className={styles.filters} onSubmit={submit}>
-      <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
+      <ArticleGroupFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
       {(Object.keys(enumControls) as (keyof typeof enumControls)[]).map(
         (field) => (
           <div className={styles.searchField} key={field}>
@@ -271,7 +275,7 @@ function MasterFiltersForm({
           />
         </div>
       ))}
-      </StudioNativeFilters>
+      </ArticleGroupFilters>
       <div className={styles.searchActions}>
         <Button type="submit" variant="outline">
           {L("Stammdatenfilter anwenden", "Apply master data filters")}

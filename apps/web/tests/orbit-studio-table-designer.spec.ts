@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -128,6 +129,7 @@ test("configures columns and publishes a revision without changes to article dat
     "AP04 synthetic sample article",
   );
   const listReadyMs = Math.round(performance.now() - started);
+  await openArticleListOption(page, "Orbit Studio");
   const callsBeforeResize = articleRequests.length;
   await page.getByRole("button", { name: "Customize columns" }).click();
   const quick = page.getByRole("dialog", { name: "Customize columns" });
@@ -175,6 +177,7 @@ test("configures columns and publishes a revision without changes to article dat
   ).toHaveCount(1);
   await capture(page, "table-saved-views");
   await page.reload();
+  await openArticleListOption(page, "Orbit Studio");
   await page.getByRole("button", { name: "Saved views" }).click();
   await expect(
     saved.getByRole("option", { name: "Stock workstation · Default" }),

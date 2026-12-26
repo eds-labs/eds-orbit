@@ -157,23 +157,54 @@ test("books a standard delivery from the proposed quantity and reconciles the sa
   await expect(
     dialog.getByRole("definition").filter({ hasText: "6 piece" }).first(),
   ).toBeVisible();
-  const reviewed = responseFor(page, `${flow}/preview`);
-  await dialog
-    .getByRole("button", { name: "Preview delivery", exact: true })
-    .click();
-  expect(await body<SalesDeliveryPreview>(await reviewed)).toMatchObject({
-    lines: [{ lineId: order.lines[0].id, quantity: 6, remaining: 0 }],
-  });
-  const preview = dialog.getByTestId("sales-delivery-preview");
-  const quantities = preview.getByTestId("sales-delivery-line");
-  const disclosure = preview.getByText("Review stock and delivery positions", {
+  const quantities = dialog.getByTestId("sales-delivery-line");
+  const disclosure = dialog.getByText("Review stock and delivery positions", {
     exact: true,
   });
+  await expect(quantities.first()).toBeVisible();
+  expect(
+    await quantities.first().evaluate((card) => {
+      const title = card.querySelector("strong");
+      if (!title) throw new Error("Missing delivery line title");
+      return title.getBoundingClientRect().left - card.getBoundingClientRect().left;
+    }),
+  ).toBeGreaterThanOrEqual(10);
+  await disclosure.press("Enter");
   await expect(quantities.first()).toBeHidden();
   await disclosure.press("Enter");
   await expect(quantities.first()).toBeVisible();
-  await disclosure.press("Enter");
-  await expect(quantities.first()).toBeHidden();
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(
+    await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth),
+  ).toBe(true);
+  expect(await inventory(page, stock.id)).toMatchObject({ onHand: 6 });
+
+  let bookingRequests = 0;
+  page.on("request", (request) => {
+    if (
+      new URL(request.url()).pathname === `${flow}/book` &&
+      request.method() === "POST"
+    ) {
+      bookingRequests += 1;
+    }
+  });
+  await page.route(
+    `**${flow}/preview`,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        json: { error: { code: "DELIVERY_STOCK_UNAVAILABLE" } },
+      }),
+    { times: 1 },
+  );
+  const confirm = dialog.getByRole("button", {
+    name: "Book delivery",
+    exact: true,
+  });
+  await confirm.click();
+  await expect(dialog.getByText(/Stock or the order changed/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(bookingRequests).toBe(0);
   expect(await inventory(page, stock.id)).toMatchObject({ onHand: 6 });
 
   let firstRequest: unknown;
@@ -187,14 +218,20 @@ test("books a standard delivery from the proposed quantity and reconciles the sa
       await route.abort();
     },
   );
+  const reviewed = responseFor(page, `${flow}/preview`);
   await dialog
     .getByRole("button", { name: "Book delivery", exact: true })
     .click();
+  expect(await body<SalesDeliveryPreview>(await reviewed)).toMatchObject({
+    lines: [{ lineId: order.lines[0].id, quantity: 6, remaining: 0 }],
+  });
   const retry = dialog.getByRole("button", {
     name: "Retry same booking",
     exact: true,
   });
   await expect(retry).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(bookingRequests).toBe(1);
   const retryResponse = responseFor(page, `${flow}/book`);
   await retry.click();
   const replay = await retryResponse;
@@ -207,10 +244,10 @@ test("books a standard delivery from the proposed quantity and reconciles the sa
     deliveries: [{ id: verified.id }],
     lines: [{ delivered: 6, outstanding: 0 }],
   });
-  const link = dialog.getByRole("link", {
-    name: "Open delivery note",
-    exact: true,
-  });
+  await expect(dialog).toHaveCount(0);
+  const link = page
+    .getByTestId("sales-delivery-booking-result")
+    .getByRole("link", { name: "Open delivery note", exact: true });
   await expect(link).toHaveAttribute(
     "href",
     `${root}/record?kind=delivery&id=${verified.id}`,
@@ -246,9 +283,14 @@ test("previews, books and replays a partial delivery, then rechecks and books th
     assistant(page).getByRole("term").filter({ hasText: "Available to add" }),
   ).toBeVisible();
 
+  expect(await inventory(page, stock.id)).toMatchObject({
+    onHand: 6,
+    reserved: 0,
+  });
   const firstPreview = responseFor(page, `${flow}/preview`);
+  const firstBooking = responseFor(page, `${flow}/book`);
   await assistant(page)
-    .getByRole("button", { name: "Preview delivery", exact: true })
+    .getByRole("button", { name: "Book delivery", exact: true })
     .click();
   expect(await body<SalesDeliveryPreview>(await firstPreview)).toMatchObject({
     lines: [
@@ -262,19 +304,13 @@ test("previews, books and replays a partial delivery, then rechecks and books th
       },
     ],
   });
-  expect(await inventory(page, stock.id)).toMatchObject({
-    onHand: 6,
-    reserved: 0,
-  });
-  const firstBooking = responseFor(page, `${flow}/book`);
-  await assistant(page)
-    .getByRole("button", { name: "Book delivery", exact: true })
-    .click();
   const response = await firstBooking;
   const first = await body<SalesDeliveryBooking>(response);
   expect(first.lines).toEqual([{ lineId: order.lines[0].id, quantity: 6 }]);
   await expect(
-    assistant(page).getByText("Delivery booked", { exact: true }),
+    page
+      .getByTestId("sales-delivery-booking-result")
+      .getByText("Delivery booked", { exact: true }),
   ).toBeVisible();
   expect(
     await body(
@@ -290,7 +326,8 @@ test("previews, books and replays a partial delivery, then rechecks and books th
     deliveries: [{ id: first.id }],
     lines: [{ delivered: 6, outstanding: 4 }],
   });
-  await assistant(page)
+  await page
+    .getByTestId("sales-delivery-booking-result")
     .getByRole("link", { name: "Open delivery note", exact: true })
     .click();
   const deliveryRecord = page.getByTestId("sales-delivery-detail");
@@ -338,18 +375,23 @@ test("previews, books and replays a partial delivery, then rechecks and books th
   await assistant(page)
     .getByLabel("Delivery date", { exact: true })
     .fill(selectedDate);
+  await page.route(
+    `**${flow}/preview`,
+    async (route) => {
+      const preview = await route.fetch();
+      await stockIn(1);
+      await route.fulfill({ response: preview });
+    },
+    { times: 1 },
+  );
   const secondPreview = responseFor(page, `${flow}/preview`);
-  await assistant(page)
-    .getByRole("button", { name: "Preview delivery", exact: true })
-    .click();
-  expect(await body(await secondPreview)).toMatchObject({
-    lines: [{ quantity: 4, remaining: 0 }],
-  });
-  await stockIn(1);
   const stale = responseFor(page, `${flow}/book`);
   await assistant(page)
     .getByRole("button", { name: "Book delivery", exact: true })
     .click();
+  expect(await body(await secondPreview)).toMatchObject({
+    lines: [{ quantity: 4, remaining: 0 }],
+  });
   expect((await stale).status()).toBe(409);
   expect(await inventory(page, stock.id)).toMatchObject({
     onHand: 5,
@@ -357,14 +399,10 @@ test("previews, books and replays a partial delivery, then rechecks and books th
   });
   await expect(
     assistant(page).getByText(
-      "Stock or the order changed. Review the refreshed preview.",
-      { exact: true },
+      /Stock or the order changed/,
     ),
   ).toBeVisible();
 
-  await assistant(page)
-    .getByRole("button", { name: "Preview delivery", exact: true })
-    .click();
   const booked = responseFor(page, `${flow}/book`);
   await assistant(page)
     .getByRole("button", { name: "Book delivery", exact: true })
@@ -374,7 +412,9 @@ test("previews, books and replays a partial delivery, then rechecks and books th
   expect(second.deliveredOn).toBe(selectedDate);
   expect(second.id).not.toBe(first.id);
   await expect(
-    assistant(page).getByText("Delivery booked", { exact: true }),
+    page
+      .getByTestId("sales-delivery-booking-result")
+      .getByText("Delivery booked", { exact: true }),
   ).toBeVisible();
   const finalOrder = await body<{
     status: string;

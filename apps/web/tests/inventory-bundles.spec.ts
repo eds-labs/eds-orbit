@@ -1,3 +1,4 @@
+import { openArticleFilterGroup } from "./article-list-options-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import type { BomView } from "../../../packages/schemas/src/inventory-bundles.ts";
 import { test, expect, type Page } from "./fixtures";
@@ -394,7 +395,7 @@ test("edits a shared trade bundle draft, compares versions and inspects location
   await expect(row.getByRole("cell", { name: "—", exact: true })).toHaveCount(
     3,
   );
-  await page.getByText("Filter trade bundles", { exact: true }).click();
+  await openArticleFilterGroup(page, "Filter trade bundles");
   const filters = page
     .locator("form")
     .filter({ has: page.getByLabel("Missing components", { exact: true }) });

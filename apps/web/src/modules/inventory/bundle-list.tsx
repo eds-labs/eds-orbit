@@ -1,4 +1,5 @@
-import { StudioNativeFilters } from "@/platform/studio/table-native-filters";
+import { Disclosure } from "@/components/ui/disclosure";
+import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
 import { useId, type FormEvent } from "react";
 import { Button, Field, FieldLabel } from "@/components/ui/primitives";
@@ -90,14 +91,16 @@ export function BundleListFilters({
   }
 
   return (
-    <details open={initiallyOpen}>
-      <summary>{L("Handelssets filtern", "Filter trade bundles")}</summary>
+    <Disclosure
+      open={initiallyOpen}
+      title={L("Handelssets filtern", "Filter trade bundles")}
+    >
       <form
         className={styles.filters}
         key={JSON.stringify([value, location])}
         onSubmit={submit}
       >
-        <StudioNativeFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
+        <ArticleGroupFilters filters={studioFilters} groupClassName={styles.filters} locale={locale}>
         <Field key="bundleStatus">
           <FieldLabel htmlFor={id + "-status"}>
             {L("Stücklistenstatus", "Bill of materials status")}
@@ -145,11 +148,11 @@ export function BundleListFilters({
             </p>
           )}
         </Field>
-        </StudioNativeFilters>
+        </ArticleGroupFilters>
         <Button type="submit" variant="outline" size="sm">
           {L("Filter anwenden", "Apply filters")}
         </Button>
       </form>
-    </details>
+    </Disclosure>
   );
 }

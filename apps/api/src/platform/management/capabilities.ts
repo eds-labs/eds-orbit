@@ -96,6 +96,7 @@ export async function managementCapabilities(
   const apps = mcpConnectEnabled(config);
   const studioTables = config.ORBIT_STUDIO_TABLES === "true" ||
     config.ORBIT_STUDIO_SALES_WORKSPACES === "true" ||
+    config.ORBIT_SALES_DISPATCH_WORKSPACE === "true" ||
     config.ORBIT_STUDIO_RETURNS === "true";
 
   const system: Capability[] =

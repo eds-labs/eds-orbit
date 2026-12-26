@@ -66,6 +66,7 @@ export async function assignedParcelQuantities(
   tx: DbTx,
   scope: Scope,
   deliveryId: string,
+  excludedShipmentId?: string,
 ) {
   const rows = await tx.financeShipment.findMany({
     where: {
@@ -73,6 +74,8 @@ export async function assignedParcelQuantities(
       projectId: scope.projectId,
       deliveryId,
       originShipmentId: null,
+      cancellationState: { not: "cancelled" },
+      ...(excludedShipmentId && { id: { not: excludedShipmentId } }),
     },
     select: { lines: true },
   });

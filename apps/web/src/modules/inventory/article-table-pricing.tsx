@@ -117,8 +117,7 @@ export function ArticlePriceContextControls({
   }
 
   return (
-    <details>
-      <summary>{L("Preisbezug", "Price context")}{pricing ? ` · ${pricing.on} · ${pricing.currency}` : ""}</summary>
+    <>
       {!readOnly && <form className={styles.filters} onSubmit={apply}>
         <div className={styles.searchField}>
           <label className="field-label" htmlFor={`${id}-day`}>{L("Preisstichtag", "Price effective on")}</label>
@@ -153,7 +152,7 @@ export function ArticlePriceContextControls({
         </div>
       </form>}
       {listUnavailable && <p role="status">{listUnavailable}</p>}
-    </details>
+    </>
   );
 }
 
@@ -244,8 +243,7 @@ export function ArticlePriceComparisonControls({
     zero: L("Nullbetrag", "Zero amount"),
   } satisfies Record<PagePriceFilter, string>;
   return (
-    <details>
-      <summary>{L("Preise dieser Seite vergleichen", "Compare prices on this page")}</summary>
+    <>
       <div className={styles.filters}>
         <div className={styles.searchField}>
           <label className="field-label" htmlFor={`${id}-column`}>{L("Preisspalte dieser Seite", "Price column on this page")}</label>
@@ -282,6 +280,6 @@ export function ArticlePriceComparisonControls({
       {column && comparison.filter !== "all" && (
         <p role="status">{L(`${rowsShown} von ${pageRows} auf dieser Seite`, `${rowsShown} of ${pageRows} on this page`)}</p>
       )}
-    </details>
+    </>
   );
 }

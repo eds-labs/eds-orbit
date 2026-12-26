@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { analyticsMetricDefinitions } from "../../../../../packages/analytics-store/src/reporting.ts";
+export const analyticsMetricDefinition = z.enum(analyticsMetricDefinitions);
+export const analyticsRealtimeQuery = z.strictObject({
+  metricDefinition: analyticsMetricDefinition.optional(),
+});
 export const analyticsDimensions = [
   "date",
   "page",
@@ -87,6 +92,9 @@ export const analyticsReportQuery = z
         });
     }
   });
+export const nativeAnalyticsReportQuery = analyticsReportQuery.safeExtend(
+  analyticsRealtimeQuery.shape,
+);
 export type AnalyticsReportQuery = z.output<typeof analyticsReportQuery>;
 export function siteToday(timezone: string, now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -99,7 +107,7 @@ export function siteToday(timezone: string, now = new Date()) {
   return `${p("year")}-${p("month")}-${p("day")}`;
 }
 export function reportPeriod(
-  query: AnalyticsReportQuery,
+  query: Pick<AnalyticsReportQuery, "startDate" | "endDate">,
   timezone: string,
   now = new Date(),
 ) {

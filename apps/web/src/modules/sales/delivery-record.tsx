@@ -175,7 +175,7 @@ function DeliveryLayout({
   beforeOpenFull?: () => void;
 }) {
   const { locale, project } = useWorkspace();
-  const { features, hrefOf } = useShell();
+  const { features, hrefOf, deliveryShipmentWorkflow: DeliveryShipmentWorkflow } = useShell();
   const { write } = useFinanceAccess();
   const output = useSalesDocumentOutput("delivery", record.id);
   const documentPdf = useSalesDocumentPdf(output);
@@ -581,6 +581,17 @@ function DeliveryLayout({
           />
         </details>
       )}
+      {!quick &&
+        features?.shipmentWorkflow &&
+        DeliveryShipmentWorkflow &&
+        record.deliveryKind !== "service" &&
+        record.deliveryKind !== "direct" && (
+          <DeliveryShipmentWorkflow
+            key={record.id}
+            deliveryId={record.id}
+            reference={record.reference}
+          />
+        )}
       {studio.loading && !studio.active ? (
         <Loading label={L("Layout wird geladen …", "Loading layout…")} />
       ) : (

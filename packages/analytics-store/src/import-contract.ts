@@ -196,6 +196,7 @@ export type ImportedHistoryRow = ImportedRow & {
   importedAt: string;
 };
 export type ImportedHistoryResult = {
+  sourceDataThrough?: string | null;
   source: "matomo-import";
   metricDefinition: "matomo-import-history-v1";
   rows: ImportedHistoryRow[];

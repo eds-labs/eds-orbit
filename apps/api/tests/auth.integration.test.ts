@@ -13,4 +13,29 @@ it('A02: requires authenticated session and rejects public registration',async()
  it('A03: viewer cannot read agent runs or AI cost, and other projects stay hidden',async()=>{for(const route of['agent-runs','ai-cost']){expect((await app.inject({url:`/api/projects/${projectA}/${route}`,headers:{cookie:viewerCookie}})).statusCode).toBe(403);expect((await app.inject({url:`/api/projects/${projectB}/${route}`,headers:{cookie:viewerCookie}})).statusCode).toBe(404);expect((await app.inject({url:`/api/projects/${projectA}/${route}`,headers:{cookie:ownerCookie}})).statusCode).toBe(200)}expect((await app.inject({url:`/api/projects/${projectA}/ai-cost?groupBy=bogus`,headers:{cookie:ownerCookie}})).statusCode).toBe(400)});
  it('A24: cross-origin writes are refused before parsing',async()=>{expect((await app.inject({method:'POST',url:`/api/projects/${projectA}/missions`,headers:{origin:'https://attacker.example.invalid',cookie:ownerCookie},payload:{}})).statusCode).toBe(403)});
  it('A02: owner can create project with valid member relation and no production defaults',async()=>{const r=await app.inject({method:'POST',url:'/api/projects',headers:{origin,cookie:ownerCookie},payload:{name:'Created by API',workspaceId,timezone:'Europe/Berlin',language:'en'}});expect(r.statusCode).toBe(201);expect(r.json().mode).toBe('observe');expect(r.json().paused).toBe(false)});
+  it("archives, restores and deletes a project only for an owner with exact confirmation", async () => {
+    const name = "Synthetic lifecycle project";
+    const project = await authDb.project.create({
+      data: { workspaceId, name, members: { create: { userId: viewer, role: "viewer" } } },
+    });
+    const url = `/api/projects/${project.id}/lifecycle`;
+    const mutate = (payload: Record<string, unknown>, cookie = ownerCookie) =>
+      app.inject({ method: "POST", url, headers: { origin, cookie }, payload });
+    expect((await mutate({ action: "delete", confirmation: name }, viewerCookie)).statusCode).toBe(403);
+    expect((await app.inject({ url: `/api/projects/${projectB}/lifecycle`, headers: { cookie: viewerCookie } })).statusCode).toBe(404);
+    expect((await mutate({ action: "delete", confirmation: "wrong project" })).statusCode).toBe(400);
+    expect((await mutate({ action: "archive" })).statusCode).toBe(200);
+    expect((await app.inject({ url, headers: { cookie: ownerCookie } })).json()).toMatchObject({ archivedAt: expect.any(String), deletionBlocker: null });
+    expect((await app.inject({
+      method: "POST",
+      url: `/api/projects/${project.id}/actions/pause`,
+      headers: { origin, cookie: ownerCookie },
+      payload: { paused: false },
+    })).json()).toMatchObject({ error: { code: "PROJECT_ARCHIVED" } });
+    expect((await mutate({ action: "restore" })).json()).toEqual({ archivedAt: null });
+    expect((await authDb.project.findUnique({ where: { id: project.id } }))?.paused).toBe(true);
+    expect((await mutate({ action: "delete", confirmation: name })).json()).toEqual({ deleted: true });
+    expect(await authDb.project.findUnique({ where: { id: project.id } })).toBeNull();
+    expect(await authDb.systemAuditEvent.findFirst({ where: { projectId: project.id, action: "project.delete" } })).toMatchObject({ actorId: owner });
+  });
 });

@@ -140,46 +140,14 @@ export function SalesPositionTotals({
 }) {
   const { quote, current, hasInput, retry } = calculation;
   const copy = labels[locale];
-  const keys = compact && !primary ? totalKeys.slice(1) : totalKeys;
   const totals = (quote || compact) && (
-    <dl
-      className={
-        compact
-          ? "flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
-          : "grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4"
-      }
-      data-position-summary={compact && !primary ? "" : undefined}
-      aria-label={compact && !primary ? copy.title : undefined}
-    >
-      {quote?.shipping && (
-        <div className="flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-sm text-muted-foreground">{copy.shipping}</dt>
-          <dd className="font-semibold" data-testid="sales-total-shipping">
-            {quote.shipping.net} {quote.currency}
-          </dd>
-          <dt className="text-sm text-muted-foreground">{copy.shippingTax}</dt>
-          <dd className="font-semibold" data-testid="sales-total-shipping-tax">
-            {quote.shipping.tax} {quote.currency}
-          </dd>
-        </div>
-      )}
-      {keys.map((total) => (
-        <div
-          className={compact ? "flex flex-wrap items-baseline gap-x-1" : "min-w-0"}
-          key={total}
-        >
-          <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
-          <dd
-            data-testid={
-              quote && (!compact || primary) ? `sales-total-${total}` : undefined
-            }
-            className="font-semibold tabular-nums [overflow-wrap:anywhere]"
-          >
-            {quote ? `${quote.totals[total]} ${quote.currency}` : "—"}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <SalesPositionTotalsValues
+      values={quote ? { ...quote.totals, currency: quote.currency } : undefined}
+      shipping={quote?.shipping}
+      locale={locale}
+      compact={compact}
+      primary={primary}
+    />
   );
   if (compact && !primary) return totals;
 
@@ -211,6 +179,74 @@ export function SalesPositionTotals({
           {hasInput ? copy.pending : copy.empty}
         </p>
       ))}
+    </section>
+  );
+}
+
+
+type TotalValues = Partial<SalesLineTotalsView["totals"]> & { currency: string };
+
+function SalesPositionTotalsValues({ values, shipping, locale, compact, primary }: {
+  values?: TotalValues;
+  shipping?: SalesLineTotalsView["shipping"];
+  locale: Locale;
+  compact: boolean;
+  primary: boolean;
+}) {
+  const copy = labels[locale];
+  const keys = compact && !primary ? totalKeys.slice(1) : totalKeys;
+  return (
+    <dl
+      className={
+        compact
+          ? "flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
+          : "grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4"
+      }
+      data-position-summary={compact && !primary ? "" : undefined}
+      aria-label={compact && !primary ? copy.title : undefined}
+    >
+      {shipping && (
+        <div className="flex flex-wrap items-baseline gap-x-1">
+          <dt className="text-sm text-muted-foreground">{copy.shipping}</dt>
+          <dd className="font-semibold" data-testid="sales-total-shipping">
+            {shipping.net} {values?.currency}
+          </dd>
+          <dt className="text-sm text-muted-foreground">{copy.shippingTax}</dt>
+          <dd className="font-semibold" data-testid="sales-total-shipping-tax">
+            {shipping.tax} {values?.currency}
+          </dd>
+        </div>
+      )}
+      {keys.map((total) => (
+        <div
+          className={compact ? "flex flex-wrap items-baseline gap-x-1" : "min-w-0"}
+          key={total}
+        >
+          <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
+          <dd
+            data-testid={
+              values?.[total] !== undefined && (!compact || primary) ? `sales-total-${total}` : undefined
+            }
+            className="font-semibold tabular-nums [overflow-wrap:anywhere]"
+          >
+            {values?.[total] !== undefined ? `${values[total]} ${values.currency}` : "—"}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function SavedSalesPositionTotals({ totals, locale }: {
+  totals?: TotalValues;
+  locale: Locale;
+}) {
+  if (!totals) return null;
+  const title = locale === "de" ? "Gespeicherte Belegsummen" : "Saved document totals";
+  return (
+    <section aria-label={title} className="flex flex-wrap items-baseline gap-x-2">
+      <span className="text-sm text-muted-foreground">{title}</span>
+      <SalesPositionTotalsValues values={totals} locale={locale} compact primary />
     </section>
   );
 }

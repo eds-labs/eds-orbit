@@ -22,8 +22,11 @@ import {
 import type { AgentConfig } from "../definitions/schema.ts";
 import { readVisibleAgent } from "../definitions/service.ts";
 import { readAgentDefinition } from "../definitions/store.ts";
+import { publicWorkOrderResult } from "./progress.ts";
 
 export const AGENT_WORK_QUEUE = "agent_work";
+// Workers from before test mode never consume test orders, including rollback.
+export const AGENT_TEST_WORK_QUEUE = "agent_work_test";
 /** Statuses of a work order that has not ended. */
 export const OPEN_STATUSES = ["queued", "awaiting_start", "running", "waiting_approval"] as const;
 /** How long a queued work order may wait for a free slot before it fails. */
@@ -33,6 +36,50 @@ const MAX_GOAL = 2000;
 export { agentAutomationEnabled, agentPlatformEnabled } from "../definitions/flags.ts";
 
 export type WorkOrderOrigin = "manual" | "schedule" | "event" | "assistant" | "agent" | "mcp";
+export type WorkOrderRunMode = "live" | "test";
+
+// A canceled worker still holds its slot until it has stopped and accounted for
+// the calls it started. Database writers share the project's scoped lock.
+export const DRAINING_WORK_ORDER = {
+  status: "canceled",
+  startedAt: { not: null },
+  finishedAt: null,
+};
+export const NATIVE_WORK_ORDER = { origin: "manual", startRequestId: null };
+export const RESERVED_WORK_ORDER_SLOT = {
+  OR: [{ status: { in: ["queued", "awaiting_start", "running"] } }, DRAINING_WORK_ORDER],
+};
+
+export function isNativeWorkOrder(row: { origin: string; startRequestId: string | null }) {
+  return row.origin === NATIVE_WORK_ORDER.origin && row.startRequestId === null;
+}
+
+const nativeRunMetadata = z.object({
+  mode: z.enum(["live", "test"]),
+  retryOfWorkOrderId: z.uuid().optional(),
+  retryRootWorkOrderId: z.uuid().optional(),
+});
+type NativeRunMetadata = z.infer<typeof nativeRunMetadata>;
+const NATIVE_RUN_KEY = "_orbitNativeRun";
+
+/** Internal start metadata is server-owned, never returned as model input. */
+export function readNativeRun(row: WorkOrderRow): NativeRunMetadata {
+  if (!isNativeWorkOrder(row)) return { mode: "live" };
+  const stored = (row.input as Record<string, unknown> | null)?.[NATIVE_RUN_KEY];
+  if (stored === undefined) return { mode: "live" };
+  const metadata = nativeRunMetadata.safeParse(stored);
+  return metadata.success ? metadata.data : { mode: "test" };
+}
+
+export function workOrderQueue(row: WorkOrderRow) {
+  return readNativeRun(row).mode === "test" ? AGENT_TEST_WORK_QUEUE : AGENT_WORK_QUEUE;
+}
+
+export function workOrderModelInput(row: WorkOrderRow) {
+  if (!isNativeWorkOrder(row)) return row.input;
+  const { [NATIVE_RUN_KEY]: _native, ...input } = (row.input ?? {}) as Record<string, unknown>;
+  return input;
+}
 
 /** The frozen allowlist as stored (sets as sorted arrays). */
 export function allowSnapshot(config: AgentConfig) {
@@ -76,6 +123,7 @@ export async function insertWorkOrder(
     input?: Record<string, unknown>;
     // Domain-owned approval may narrow the configured tools for this one run.
     restrictTools?: readonly string[];
+    restrictCeilingMicros?: number;
     availableAt?: Date;
     startRequestId?: string;
     parent?: { id: string; rootId: string; depth: number; ceilingMicros?: number } | null;
@@ -91,6 +139,18 @@ export async function insertWorkOrder(
   if (definition.status !== "active" || !definition.active || !definition.activation)
     throw new DomainError("AGENT_NOT_ACTIVE", 409);
   const config = definition.active;
+  if (isNativeWorkOrder({ origin: input.origin, startRequestId: input.startRequestId ?? null })) {
+    const pending = await tx.agentWorkOrder.findFirst({
+      where: {
+        projectId: scope.projectId,
+        target: "agent",
+        agentId: input.agentId,
+        OR: [{ status: { in: [...OPEN_STATUSES] } }, DRAINING_WORK_ORDER],
+      },
+      select: { id: true },
+    });
+    if (pending) throw new DomainError("AGENT_CONCURRENCY_LIMIT", 409);
+  }
   if (input.origin === "schedule") {
     const project = await tx.project.findUniqueOrThrow({
       where: { id: scope.projectId },
@@ -104,10 +164,16 @@ export async function insertWorkOrder(
     const plannedAt = Date.parse(input.originRef ?? "");
     if (!Number.isFinite(plannedAt) || plannedAt < scheduledSince || plannedAt > now.getTime())
       throw new DomainError("AGENT_SCHEDULE_WINDOW_ENDED", 409);
-    const scheduledWork = await tx.agentWorkOrder.count({
-      where: { projectId: scope.projectId, agentId: input.agentId, status: { in: ["queued", "running", "awaiting_start"] } },
+    const pending = await tx.agentWorkOrder.findMany({
+      where: {
+        projectId: scope.projectId,
+        agentId: input.agentId,
+        ...RESERVED_WORK_ORDER_SLOT,
+      },
+      select: { origin: true, startRequestId: true },
+      take: config.limits.maxConcurrent,
     });
-    if (scheduledWork >= config.limits.maxConcurrent)
+    if (pending.length >= config.limits.maxConcurrent || pending.some(isNativeWorkOrder))
       throw new DomainError("AGENT_CONCURRENCY_LIMIT", 409);
   }
   const allowedTools = input.restrictTools && new Set(input.restrictTools);
@@ -132,6 +198,7 @@ export async function insertWorkOrder(
   const ceiling = Math.min(
     config.budget.runCeilingMicros,
     input.parent?.ceilingMicros ?? Number.MAX_SAFE_INTEGER,
+    input.restrictCeilingMicros ?? Number.MAX_SAFE_INTEGER,
   );
   const workOrder = await tx.agentWorkOrder.create({
     data: {
@@ -167,12 +234,13 @@ export async function insertWorkOrder(
       expiresAt: new Date(now.getTime() + WORK_ORDER_WAIT_MS),
     },
   });
-  const job = await enqueue(tx, scope, AGENT_WORK_QUEUE, id, `agent-work-order:${id}`, input.availableAt ?? now);
+  const job = await enqueue(tx, scope, workOrderQueue(workOrder), id, `agent-work-order:${id}`, input.availableAt ?? now);
   await tx.agentWorkOrder.update({ where: { id }, data: { jobId: job.id } });
   await audit(tx, scope, "agent_work_order.started", id, {
     agentId: input.agentId,
     agentVersion: definition.activation.version,
     origin: input.origin,
+    ...(readNativeRun(workOrder).mode === "test" ? { mode: "test" } : {}),
   });
   return { workOrder, created: true };
 }
@@ -181,6 +249,17 @@ export const manualRunInput = z.strictObject({
   requestId: z.uuid(),
   goal: z.string().max(MAX_GOAL).optional(),
   subject: z.strictObject({ type: z.string().min(1).max(80), id: z.string().min(1).max(200) }).optional(),
+});
+
+const expectedActivationVersion = z.int().positive().optional();
+const nativeRunInput = manualRunInput.extend({
+  mode: z.enum(["live", "test"]).optional(),
+  expectedActivationVersion,
+});
+const nativeRetryInput = z.strictObject({
+  requestId: z.uuid(),
+  mode: z.literal("test").optional(),
+  expectedActivationVersion,
 });
 
 function assertModuleEditors(scope: Scope, modules: readonly string[]) {
@@ -196,14 +275,21 @@ export function assertAgentRunModules(scope: Scope, modules: readonly string[]) 
 }
 
 /** Resolves the active configuration the requester may run manually. */
-export async function assertManualWorkOrder(tx: DbTx, scope: Scope, agentId: string) {
+export async function assertManualWorkOrder(
+  tx: DbTx,
+  scope: Scope,
+  agentId: string,
+  options?: { allowScheduled?: boolean },
+) {
   authorize(scope, AGENTS_RUN);
   const stored = await readVisibleAgent(tx, scope, agentId);
   const { definition } = stored;
   const { active, activation } = definition;
   if (definition.status !== "active" || !active || !activation)
     throw new DomainError("AGENT_NOT_ACTIVE", 409);
-  if (!active.triggers.some((trigger) => trigger.kind === "manual"))
+  if (!active.triggers.some((trigger) =>
+    trigger.kind === "manual" || (options?.allowScheduled && trigger.kind === "schedule"),
+  ))
     throw new DomainError("AGENT_TRIGGER_DISABLED", 409);
   assertModuleEditors(scope, active.modules);
   await requireEntitlement(scope.workspaceId, { triggerKind: "manual" });
@@ -219,30 +305,58 @@ export async function startManualWorkOrder(
   scope: Scope,
   agentId: string,
   raw: unknown,
-  options?: { origin: "mcp"; actionRequestId: string; originRef?: string },
+  options?:
+    | { origin: "mcp"; actionRequestId: string; originRef?: string }
+    | { origin: "manual"; retryOf: WorkOrderRow },
 ) {
   authorize(scope, AGENTS_RUN);
-  const input = manualRunInput.parse(raw);
+  const input = nativeRunInput.parse(raw);
+  const mcp = options?.origin === "mcp" ? options : undefined;
+  if (mcp) manualRunInput.parse(raw);
   if (input.subject?.type === "seo.content_brief")
     throw new DomainError("SEO_CMS_HANDOFF_APPROVAL_REQUIRED", 403);
-  const { definition: { activation } } = await assertManualWorkOrder(tx, scope, agentId);
-  const origin = options?.origin ?? "manual";
-  const { workOrder } = await insertWorkOrder(tx, scope, {
+  const { definition: { activation } } = await assertManualWorkOrder(tx, scope, agentId, { allowScheduled: !mcp });
+  if (input.expectedActivationVersion !== undefined && input.expectedActivationVersion !== activation.version)
+    throw new DomainError("AGENT_VERSION_CHANGED", 409);
+  const origin = mcp ? "mcp" : "manual";
+  const old = options?.origin === "manual" ? options.retryOf : undefined;
+  const mode = input.mode ?? "live";
+  const originRef = mcp?.originRef ?? old?.id ?? null;
+  const { workOrder, created } = await insertWorkOrder(tx, scope, {
     agentId,
     origin,
-    originRef: options?.originRef,
-    idempotencyKey: `agent:${agentId}:${origin}:${options?.actionRequestId ?? input.requestId}`,
-    startRequestId: options?.actionRequestId,
+    originRef,
+    idempotencyKey: `agent:${agentId}:${origin}:${mcp?.actionRequestId ?? input.requestId}`,
+    startRequestId: mcp?.actionRequestId,
     requestedBy: { kind: "user", userId: scope.userId },
     requesterUserId: scope.userId,
     goal: input.goal ?? "",
     subject: input.subject ?? null,
+    ...(!mcp ? {
+      input: {
+        [NATIVE_RUN_KEY]: {
+          mode,
+          ...(old ? {
+            retryOfWorkOrderId: old.id,
+            retryRootWorkOrderId: readNativeRun(old).retryRootWorkOrderId ?? old.id,
+          } : {}),
+        } satisfies NativeRunMetadata,
+      },
+    } : {}),
+    ...(old ? {
+      restrictTools: allowSnapshotOf(old).tools,
+      restrictCeilingMicros: Number(old.ceilingMicros),
+    } : {}),
   });
-  // A subject may already have an unrelated open run. Confirming one
-  // request must never report an execution queued by another request.
-  if (options && workOrder.startRequestId !== options.actionRequestId)
+  if (mcp && workOrder.startRequestId !== mcp.actionRequestId)
     throw new DomainError("AGENT_SUBJECT_ALREADY_OPEN", 409);
-  if (options && workOrder.agentVersion !== activation.version)
+  if (!created && !mcp && (
+    (workOrder.requestedBy as Record<string, unknown>).requesterUserId !== scope.userId ||
+    workOrder.originRef !== originRef || workOrder.goal !== (input.goal ?? "") ||
+    workOrder.subjectType !== (input.subject?.type ?? null) ||
+    workOrder.subjectId !== (input.subject?.id ?? null) || readNativeRun(workOrder).mode !== mode
+  )) throw new DomainError("IDEMPOTENCY_KEY_REUSED", 409);
+  if (workOrder.agentVersion !== activation.version)
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
   return workOrderView(workOrder);
 }
@@ -346,30 +460,62 @@ export async function cancelWorkOrder(tx: DbTx, scope: Scope, id: string) {
   return workOrderView(updated);
 }
 
-/** Starts a new manual work order with the same goal and subject, linked to the old one. */
+function allowSnapshotOf(row: WorkOrderRow) {
+  return row.allow as ReturnType<typeof allowSnapshot>;
+}
+
+// These tools have domain-owned replay handling. Other attempted side effects
+// can be investigated in a test run without repeating the original write.
+const replayableCmsTools = new Set(["cms_draft_create", "cms_publish_propose"]);
+export function workOrderRetryMode(row: WorkOrderRow, cmsReplay = true): WorkOrderRunMode | null {
+  const result = row.result as { effectOutcomeUnknown?: boolean } | null;
+  if (!row.finishedAt || row.costUnknown || result?.effectOutcomeUnknown ||
+    row.subjectType === "seo.content_brief" ||
+    !["failed", "blocked", "canceled"].includes(row.status)) return null;
+  // A test may inspect a failed schedule slot. A live manual retry must not
+  // inherit the semantics of a dated production slot after it has passed.
+  if (readNativeRun(row).mode === "test" || row.origin === "schedule") return "test";
+  const steps = Array.isArray(row.steps) ? row.steps as Array<{ tool?: string; risk?: string }> : [];
+  return steps.some((step) =>
+    step.risk !== "R0_read" && (!cmsReplay || !replayableCmsTools.has(step.tool ?? "")),
+  ) ? "test" : "live";
+}
+
+/** Starts a new native work order with the same activated version, goal and subject. */
 export async function retryWorkOrder(tx: DbTx, scope: Scope, id: string, raw: unknown) {
+  authorize(scope, AGENTS_RUN);
   const old = await readWorkOrder(tx, scope, id);
+  assertAgentRunModules(scope, allowSnapshotOf(old).modules);
   if ((OPEN_STATUSES as readonly string[]).includes(old.status))
     throw new DomainError("AGENT_WORK_ORDER_OPEN", 409);
-  const { requestId } = z.strictObject({ requestId: z.uuid() }).parse(raw);
-  const view = await startManualWorkOrder(tx, scope, old.agentId!, {
+  const defaultMode = workOrderRetryMode(old);
+  if (!defaultMode || !old.agentId || old.agentVersion === null)
+    throw new DomainError("AGENT_WORK_ORDER_NOT_RETRYABLE", 409);
+  const { requestId, mode, expectedActivationVersion } = nativeRetryInput.parse(raw);
+  if (expectedActivationVersion !== undefined && expectedActivationVersion !== old.agentVersion)
+    throw new DomainError("AGENT_VERSION_CHANGED", 409);
+  return startManualWorkOrder(tx, scope, old.agentId, {
     requestId,
+    mode: mode ?? defaultMode,
+    expectedActivationVersion: old.agentVersion,
     goal: old.goal,
     ...(old.subjectType && old.subjectId ? { subject: { type: old.subjectType, id: old.subjectId } } : {}),
-  });
-  await tx.agentWorkOrder.update({ where: { id: view.id }, data: { originRef: old.id } });
-  return { ...view, originRef: old.id };
+  }, { origin: "manual", retryOf: old });
 }
 
 /** What the API returns for a work order: never raw arguments (there are none stored). */
 export function workOrderView(row: WorkOrderRow) {
   const requestedBy = row.requestedBy as Record<string, unknown>;
+  const retryMode = workOrderRetryMode(row);
   return {
     id: row.id,
     agentId: row.agentId,
     agentVersion: row.agentVersion,
     origin: row.origin,
     originRef: row.originRef,
+    mode: readNativeRun(row).mode,
+    retryable: retryMode !== null,
+    retryMode,
     subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null,
     onBehalfOf: { sponsorUserId: row.sponsorUserId, requesterUserId: requestedBy?.requesterUserId ?? null },
     allow: row.allow,
@@ -382,7 +528,7 @@ export function workOrderView(row: WorkOrderRow) {
     ceilingMicros: Number(row.ceilingMicros),
     spentMicros: Number(row.spentMicros),
     costUnknown: row.costUnknown,
-    result: row.result,
+    result: publicWorkOrderResult(row.result),
     steps: row.steps,
     createdAt: row.createdAt,
     startedAt: row.startedAt,

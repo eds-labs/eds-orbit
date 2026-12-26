@@ -42,6 +42,11 @@
       "id": "orderTechnicalDetails",
       "status": "protected",
       "reason": "The authorized native draft actions expose selectable technical ID and legacy key on demand, including with a published layout. Both stay out of primary presentation when a draft reference is available."
+    },
+    {
+      "id": "customerOrderReleaseHold",
+      "status": "protected",
+      "reason": "The customer general section displays its order release hold outside the configurable content. Sales settings permission controls updates to the hold."
     }
   ],
   "compatibility": "Uses existing view IDs, layout schemas, permission and entitlement rules. Record routes and work state continue to use the order UUID. Offer references keep their existing binding.",

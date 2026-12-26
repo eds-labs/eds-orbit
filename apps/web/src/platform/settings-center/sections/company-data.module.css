@@ -1,15 +1,20 @@
+/* Company data / Section panels and editor spacing.
+ * DocumentIssuer uses the shared panel, work-stack and support-check styles in globals.css.
+ */
 .stack {
   display: grid;
   gap: 16px;
   min-inline-size: 0;
 }
 
+/* Form layout / Columns adapt to the available panel width. */
 .grid {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 }
 
+/* Field groups / Reset native spacing and style section headings. */
 .stack fieldset {
   min-inline-size: 0;
   margin: 0;
@@ -26,6 +31,7 @@
   margin: 0;
 }
 
+/* Addresses and bank accounts / Nested groups and long values. */
 .account {
   display: grid;
   justify-items: start;
@@ -39,6 +45,7 @@
   width: 100%;
 }
 
+/* Checkbox rows / Keep the label target at least 44px tall. */
 .check {
   display: flex;
   align-items: center;

@@ -5,11 +5,13 @@ import {
   studioTableClassName,
   useStudioTable,
 } from "@/platform/studio/table-runtime";
+import { DisclosureTabs } from "@/components/ui/disclosure-tabs";
 import { Badge } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import { dateLabel } from "./api";
 import {
   metricNumber,
+  sessionQualityMetrics,
   type AnalyticsReport,
   type ReportMetric,
 } from "./report-api";
@@ -24,6 +26,10 @@ export const metricLabels = {
   identifiedVisitors: "visitorsMetric",
   averageDurationSeconds: "duration",
   bounceRate: "bounce",
+  pageviewsPerSession: "pageviewsPerSession",
+  sessionsWithPageviews: "sessionsWithPageviews",
+  eventOnlySessions: "eventOnlySessions",
+  averageLastPageDwellSeconds: "averageLastPageDwellSeconds",
   conversions: "conversions",
 } as const;
 export const overviewMetrics: ReportMetric[] = [
@@ -63,7 +69,10 @@ export function MetricsTable({
           </tr>
         </thead>
         <tbody>
-          {overviewMetrics.map((metric) => {
+          {(report.metricDefinition === "orbit-native-v2"
+            ? [...overviewMetrics, ...sessionQualityMetrics]
+            : overviewMetrics
+          ).map((metric) => {
             const current = report.metrics[metric];
             const previous = report.comparison?.metrics[metric];
             return (
@@ -111,26 +120,13 @@ export function Quality({
     <div className={styles.quality}>
       <div>
         <Badge>{t[report.quality.status]}</Badge> <span>{t.sourceName}</span>
+        <p className="field-hint">
+          {t.metricDefinition}: {report.metricDefinition}
+        </p>
       </div>
       <p className="field-hint">
         {t.dataThrough}: {dateLabel(report.dataThrough, locale)}
       </p>
-      {!compact && report.comparison?.quality && (
-        <details>
-          <summary>
-            {t.comparisonPeriod} · {t[report.comparison.quality.status]}
-          </summary>
-          <p>
-            {t.dataThrough}:{" "}
-            {dateLabel(report.comparison.dataThrough ?? null, locale)}
-          </p>
-          <ul>
-            {[...new Set(report.comparison.quality.reasons)].map((reason) => (
-              <li key={reason}>{reasonText(reason, locale)}</li>
-            ))}
-          </ul>
-        </details>
-      )}
       {!compact && (
         <>
           <p className="field-hint">
@@ -160,16 +156,40 @@ export function Quality({
           </dl>
         </>
       )}
-      {!!report.quality.reasons.length && (
-        <details>
-          <summary>{t.limitations}</summary>
-          <ul>
-            {[...new Set(report.quality.reasons)].map((reason) => (
-              <li key={reason}>{reasonText(reason, locale)}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <DisclosureTabs
+        label={locale === "de" ? "Datenqualität" : "Data quality"}
+        items={[
+          ...(!compact && report.comparison?.quality ? [{
+            id: "comparison",
+            label: t.comparisonPeriod,
+            status: t[report.comparison.quality.status],
+            content: (
+              <>
+                <p>
+                  {t.dataThrough}:{" "}
+                  {dateLabel(report.comparison.dataThrough ?? null, locale)}
+                </p>
+                <ul>
+                  {[...new Set(report.comparison.quality.reasons)].map((reason) => (
+                    <li key={reason}>{reasonText(reason, locale)}</li>
+                  ))}
+                </ul>
+              </>
+            ),
+          }] : []),
+          ...(report.quality.reasons.length ? [{
+            id: "limitations",
+            label: t.limitations,
+            content: (
+              <ul>
+                {[...new Set(report.quality.reasons)].map((reason) => (
+                  <li key={reason}>{reasonText(reason, locale)}</li>
+                ))}
+              </ul>
+            ),
+          }] : []),
+        ]}
+      />
     </div>
   );
 }

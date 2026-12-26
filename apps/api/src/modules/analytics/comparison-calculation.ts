@@ -3,7 +3,7 @@ import type {
   ImportedHistoryRow,
   ImportSpec,
 } from "../../../../../packages/analytics-store/src/import-contract.ts";
-import type { GoalConversionRow } from "../../../../../packages/analytics-store/src/conversion-contract.ts";
+import type { ConversionGoalReportRow } from "../../../../../packages/analytics-store/src/conversion-report.ts";
 import {
   comparisonMetrics,
   type ComparisonDay,
@@ -33,7 +33,7 @@ function sum(values: (number | null | undefined)[]): number | null {
 }
 export function calculateComparisonDay(
   date: string,
-  native: AnalyticsReportResult & { goals?: GoalConversionRow[] },
+  native: AnalyticsReportResult & { goals?: ConversionGoalReportRow[] },
   history: ImportedHistoryRow[],
   spec: ImportSpec,
   now = new Date(),
@@ -72,6 +72,7 @@ export function calculateComparisonDay(
     m.sessions = safe(source.metrics.sessions);
     m.visitors = safe(source.metrics.visitors);
   }
+  const goalComparisons: NonNullable<ComparisonDay["goalComparisons"]> = [];
   if (spec.goalMappings.length) {
     const nativeValues: (number | null | undefined)[] = [],
       matomoValues: (number | null | undefined)[] = [];
@@ -116,6 +117,37 @@ export function calculateComparisonDay(
         goalFetched >= Date.parse(native.period.end) &&
         goalFetched <= now.getTime() + 300000;
       matomoValues.push(goalComplete ? goal!.metrics.conversions : null);
+      if (nativeGoal?.serverRequired || nativeGoal?.classification === "macro")
+        continue;
+      const comparableScope =
+        closed &&
+        native.period.timezone === spec.timezone &&
+        !!native.dataThrough &&
+        !native.quality.reasons.some((reason) => gaps.has(reason));
+      const nativeObserved = comparableScope
+        ? safe(nativeGoal?.browserObservedConversions)
+        : null;
+      const matomoObserved =
+        comparableScope && goalComplete
+          ? safe(goal?.metrics.conversions)
+          : null;
+      goalComparisons.push({
+        ...mapping,
+        nativeGoalName: nativeGoal?.name ?? null,
+        definition: "mapped-browser-goal-observations-v1",
+        native: nativeObserved,
+        matomo: matomoObserved,
+        delta:
+          nativeObserved !== null && matomoObserved !== null
+            ? {
+                absolute: nativeObserved - matomoObserved,
+                relative:
+                  matomoObserved === 0
+                    ? null
+                    : (nativeObserved - matomoObserved) / matomoObserved,
+              }
+            : null,
+      });
     }
     n.conversions = sum(nativeValues);
     m.conversions = sum(matomoValues);
@@ -176,6 +208,7 @@ export function calculateComparisonDay(
       metricDefinition: spec.metricDefinition,
     },
     delta,
+    ...(goalComparisons.length && { goalComparisons }),
   };
 }
 export function comparisonGate(days: ComparisonDay[]) {

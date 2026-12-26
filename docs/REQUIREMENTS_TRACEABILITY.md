@@ -6,6 +6,26 @@ The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptanc
 ties the native order flow to SAL-002, SAL-004–006, SAL-008, SAL-011, SAL-016,
 SAL-019 and BST-026. Broader requirement status remains in the ERP catalog.
 
+## ERP AP08-WF.04 shipment workflow (local)
+
+The [shipment workflow contract](erp/requirements/ap08-wf04-shipment-workflow.md)
+connects Sales delivery booking (SAL-005 and SAL-006) to Logistics parcel
+allocation, carrier labels, tracking and batch actions. It records acceptance
+checks, migration verification and the boundary for future consumers.
+
+## ERP AP08-WF.05 order review (local)
+
+The [order review contract](erp/requirements/ap08-wf05-order-review.md) connects
+the SAL-019 Commerce intake, SAL-004 commercial release and BST-026 reservation
+rules to a scoped review queue, rule simulation and auditable decisions.
+
+## ERP AP08-WF.03 dispatch workspace (local)
+
+The [dispatch workspace contract](erp/requirements/ap08-wf03-dispatch-workspace.md)
+covers the operator entrypoint for SAL-005 and SAL-006, consumes the existing
+BST-026 reservation contract, and hands booked delivery positions to the
+existing Sales invoice draft and Logistics shipment workflows.
+
 ## ERP Sales workflow follow-ups (local)
 
 | Scope | Implementation and evidence |
@@ -216,7 +236,7 @@ See the [local acceptance record](erp/requirements/orbit-erp-ap08-ux/evidence/AP
 
 | Requirement | Implementation evidence |
 | --- | --- |
-| SAL-003, SAL-005 and SAL-006 | Native delivery review and receipt show exact per-line units, revision, warehouse information and remaining quantities. Stock booking keeps the existing preview, confirmation and replay contract. |
+| SAL-003, SAL-005 and SAL-006 | The shipment dialog and inline receipt show exact per-line units, warehouse information and remaining quantities. One explicit confirmation runs the existing preview and revision-bound booking, and an uncertain result reuses the booking request key. |
 | SAL-008, SAL-009 and SAL-014 | Order, delivery and service proof entry points link existing invoice drafts and issued invoices through scoped source IDs. Delivery groups reuse the existing compatibility checks and exact source allocations. |
 | UX-015, UX-022 and ARC-005 | The existing role and module guards apply to the Quick and full record actions, the invoice list filters and the separate PDF and Finance operations. |
 
@@ -1769,6 +1789,37 @@ competitive research, topic grouping, inventory and recommendations to the
 | Consent browser SDK and authenticated server events | SDK, collector | SDK, HTTP/auth and actual browser tests | PASS_LOCAL |
 | Operating lifecycle | independent Compose/image, worker/maintenance, monitor probe | local load, dump/restore, image smoke | PASS_LOCAL; production receiver/rollout separately gated |
 | Analytics engine/integrations/migration | AP02–AP04 | [plan](plans/orbit-analytics/README.md) | NEXT |
+
+
+## Native Analytics visitor and session quality (AP01 follow-up)
+
+| Requirement | Owning implementation | Local verification |
+|---|---|---|
+| Consented continuity, session timeout, reload and multiple tabs | Browser SDK and FamilyPlan pilot | Real Chromium/WebKit IndexedDB and FamilyPlan static-export probes |
+| Durable ingestion, stable retries and exact origin/site isolation | Browser collector and separate Analytics store | Collector contracts, real-role PostgreSQL reports, process restart and isolated restore |
+| Consistent versioned reports and preserved history | Report store, native REST and MCP reads, Analytics workspace | Shared metric fixture, boundary cases across days, real OAuth and browser-rendered reports |
+
+Production activation and further parallel measurement require their own approval. [Versioned metrics and compatibility](ANALYTICS.md#browser-visitor-and-session-quality-v2).
+
+## Native Analytics confirmed business conversions (AP02 follow-up)
+
+| Requirement | Local contract and verification |
+| --- | --- |
+| Site-specific micro and macro goals and historical compatibility | Forward-effective goal revisions, distinct legacy classification, and independent traffic and conversion definition switches. Scoped PostgreSQL report tests cover deduplication, historical reads, and comparison. |
+| Exactly-once authenticated business evidence | Typed collector envelope, stable publisher business keys, atomic replay conflicts and separate AP01 browser context. Collector, worker and store tests cover durability, unmatched goals and site boundaries. |
+| Exact monetary reporting | Integer minor units by currency and separate gross paid and order value. Same-scope costs are required for cost-derived metrics. |
+| Shared report semantics and publisher consent | The native REST and MCP conversion reads use the same report. FamilyPlan exercises signup consent and withdrawal in Chromium and WebKit. Stripe baseline and activation verification are release gates. |
+
+
+## Native Analytics data quality and provider comparison (AP03 follow-up)
+
+| Requirement | Local contract and verification |
+| --- | --- |
+| Transparent event processing and coverage | Migration 008, real-role populated 007 upgrade and restart tests, heartbeat/probe evidence and explicit monitored-zero state. |
+| Read existing Matomo archives | Transfer and Marketing adapters, scoped local reads, segment and method selection, correction and freshness provenance, no provider requests. |
+| Guarded comparison | Per-metric evidence and definitions, matching site and local period, exact guarded absolute and relative deltas, independently authorized REST and MCP. |
+| Separately inspect test traffic | Immutable test sites with separate origins, credentials and scoped identities. Measurement reports exclude test sites by default. |
+| Usable report surfaces | Shared Analytics components, accessible period/segment/site controls, stored report inspection and localized missing-data states. |
 
 
 ## Native Analytics AP02 (local, 2026-12-16)

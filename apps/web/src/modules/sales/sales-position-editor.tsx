@@ -164,6 +164,8 @@ export function SalesPositionEditor<Row>({
   onAdd,
   onDuplicate,
   onRemove,
+  hasRowActions,
+  allowRemoveLast = false,
   renderRow,
   lineAmounts,
   totals,
@@ -179,6 +181,8 @@ export function SalesPositionEditor<Row>({
   onAdd: () => string;
   onDuplicate: (row: Row) => string;
   onRemove: (row: Row) => void;
+  hasRowActions?: (row: Row) => boolean;
+  allowRemoveLast?: boolean;
   renderRow: (
     row: Row,
     index: number,
@@ -475,41 +479,43 @@ export function SalesPositionEditor<Row>({
                         </summary>
                         <div className={styles.detailsBody}>
                           {content}
-                          <div className={styles.rowActions}>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={full}
-                              aria-label={L(
-                                `Position ${ordinal} duplizieren`,
-                                `Duplicate line ${ordinal}`,
-                              )}
-                              onClick={() => focusRow(onDuplicate(row), true)}
-                            >
-                              <Copy size={16} aria-hidden="true" />
-                              {L("Duplizieren", "Duplicate")}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={rows.length <= 1}
-                              aria-label={L(
-                                `Position ${ordinal} entfernen`,
-                                `Remove line ${ordinal}`,
-                              )}
-                              onClick={() => {
-                                const adjacent =
-                                  rows[index + 1] ?? rows[index - 1];
-                                onRemove(row);
-                                if (adjacent) focusRow(rowId(adjacent), true);
-                              }}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                              {L("Entfernen", "Remove")}
-                            </Button>
-                          </div>
+                          {(!hasRowActions || hasRowActions(row)) && (
+                            <div className={styles.rowActions}>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={full}
+                                aria-label={L(
+                                  `Position ${ordinal} duplizieren`,
+                                  `Duplicate line ${ordinal}`,
+                                )}
+                                onClick={() => focusRow(onDuplicate(row), true)}
+                              >
+                                <Copy size={16} aria-hidden="true" />
+                                {L("Duplizieren", "Duplicate")}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={!allowRemoveLast && rows.length <= 1}
+                                aria-label={L(
+                                  `Position ${ordinal} entfernen`,
+                                  `Remove line ${ordinal}`,
+                                )}
+                                onClick={() => {
+                                  const adjacent =
+                                    rows[index + 1] ?? rows[index - 1];
+                                  onRemove(row);
+                                  if (adjacent) focusRow(rowId(adjacent), true);
+                                }}
+                              >
+                                <Trash2 size={16} aria-hidden="true" />
+                                {L("Entfernen", "Remove")}
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </details>
                     ),
@@ -545,6 +551,11 @@ export function SalesPositionTerms({
   L,
   disabled,
   unitReadOnly,
+  readOnlyFields,
+  labels,
+  invalidFields,
+  maxLengths,
+  taxEditable,
   unitControl,
   unitRequired = true,
   required = true,
@@ -560,6 +571,11 @@ export function SalesPositionTerms({
   L: Localize;
   disabled?: boolean;
   unitReadOnly?: boolean;
+  readOnlyFields?: readonly Term[];
+  labels?: Partial<Record<Term, string>>;
+  invalidFields?: readonly Term[];
+  maxLengths?: Partial<Record<Term, number>>;
+  taxEditable?: boolean;
   unitControl?: ReactNode;
   unitRequired?: boolean;
   required?: boolean;
@@ -632,7 +648,14 @@ export function SalesPositionTerms({
           const text = value[key];
           if (text === undefined) return null;
           const id = fieldId?.(key);
-          const invalid = Boolean(id && id === invalidId);
+          const invalid = Boolean(
+            (id && id === invalidId) || invalidFields?.includes(key),
+          );
+          const readOnly = Boolean(
+            (key === "taxRate" && !taxEditable) ||
+              (key === "unit" && unitReadOnly) ||
+              readOnlyFields?.includes(key),
+          );
           const mandatory =
             required && key !== "discount" && (key !== "unit" || unitRequired);
           const feedback =
@@ -650,17 +673,18 @@ export function SalesPositionTerms({
           return (
             <div className={styles.field} key={key} data-position-column={key}>
               <label className={styles.field}>
-                {label}
+                {labels?.[key] ?? label}
                 <Input
                   {...input}
                   id={id}
                   data-position-cell={key}
                   value={text}
-                  readOnly={key === "taxRate" || (key === "unit" && unitReadOnly)}
+                  readOnly={readOnly}
                   disabled={disabled}
                   required={mandatory}
                   maxLength={
-                    key === "unit" ? 32 : key === "unitNet" ? 80 : undefined
+                    maxLengths?.[key] ??
+                    (key === "unit" ? 32 : key === "unitNet" ? 80 : undefined)
                   }
                   aria-invalid={invalid || Boolean(feedback) || undefined}
                   aria-describedby={description || undefined}

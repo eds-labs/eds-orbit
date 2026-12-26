@@ -1,10 +1,18 @@
-diff --git a/dist/authorize-dkOG8GqZ.mjs b/dist/authorize-dkOG8GqZ.mjs
-index 3aff46628412fb5fd68ce5dbf694b8e46af2f65c..98cc998a03f726ca67d2b9735c6f4b655cd4674c 100644
---- a/dist/authorize-dkOG8GqZ.mjs
-+++ b/dist/authorize-dkOG8GqZ.mjs
-@@ -2035,6 +2035,9 @@ async function persistOAuthClientRegistration(ctx, opts, input) {
+diff --git a/dist/authorize-BnSO_Slc.mjs b/dist/authorize-BnSO_Slc.mjs
+index ad18021..96b3426 100644
+--- a/dist/authorize-BnSO_Slc.mjs
++++ b/dist/authorize-BnSO_Slc.mjs
+@@ -606,6 +606,7 @@ const clientRegistrationRequestSchema = z.object({
+ * unknown extension without unsafe casts or ad-hoc allowlists.
+ */
+ const oauthClientMetadataSchema = clientRegistrationRequestSchema.omit({ skip_consent: true }).extend({
++	token_endpoint_auth_methods_supported: z.array(z.string().min(1).max(64)).min(1).max(16).optional(),
+ 	client_id: z.string().refine((value) => value.trim().length > 0, "client_id cannot be empty"),
+ 	client_secret: z.string().optional(),
+ 	client_secret_expires_at: z.number().int().nonnegative().optional(),
+@@ -4616,6 +4617,9 @@ async function persistOAuthClientRegistration(ctx, opts, input) {
  	});
- 	schema.clientCredentialsScopes = input.registrationSource === "clientMetadataDocument" ? input.existingClient?.clientCredentialsScopes ?? [] : input.registrationSource === "managed" ? input.clientCredentialsScopes ?? [] : [];
+ 	schema.clientCredentialsScopes = input.registrationSource === "managed" ? input.clientCredentialsScopes ?? [] : [];
  	schema.clientDiscoveryId = input.registrationSource === "clientMetadataDocument" ? input.clientDiscoveryId : null;
 +	// CIMD is a complete replacement document. Clear a removed capability
 +	// instead of letting an undefined update preserve the prior declaration.
@@ -12,7 +20,7 @@ index 3aff46628412fb5fd68ce5dbf694b8e46af2f65c..98cc998a03f726ca67d2b9735c6f4b65
  	if (input.registrationSource === "clientMetadataDocument" && body.application_type === void 0) schema.applicationType = null;
  	const requestedResources = input.registrationSource === "clientMetadataDocument" ? [] : input.requestedResources ?? [];
  	if (input.registrationSource === "dynamic") assertDynamicRegistrationResourcesAllowed(opts, requestedResources);
-@@ -2279,6 +2282,11 @@ function oauthToSchema(input) {
+@@ -4858,6 +4862,11 @@ function oauthToSchema(input) {
  	const createdAt = _createdAt ? /* @__PURE__ */ new Date(_createdAt * 1e3) : void 0;
  	const scopes = _scope?.split(" ");
  	const metadataObj = stripReservedOAuthClientMetadataExtensions(inputMetadata ?? {});
@@ -24,22 +32,10 @@ index 3aff46628412fb5fd68ce5dbf694b8e46af2f65c..98cc998a03f726ca67d2b9735c6f4b65
  	const metadata = metadataObj && Object.keys(metadataObj).length ? JSON.stringify(metadataObj) : void 0;
  	return {
  		clientId,
-diff --git a/dist/introspect-BVm_zFQC.mjs b/dist/introspect-BVm_zFQC.mjs
-index c988c7fc7a0b8fc1685743f0fe71a79d9b2c9646..d3dabcbcb432544e6a8f10233b35531d9427b110 100644
---- a/dist/introspect-BVm_zFQC.mjs
-+++ b/dist/introspect-BVm_zFQC.mjs
-@@ -440,6 +440,7 @@ const clientRegistrationRequestSchema = z.object({
- * unknown extension without unsafe casts or ad-hoc allowlists.
- */
- const oauthClientMetadataSchema = clientRegistrationRequestSchema.omit({ skip_consent: true }).extend({
-+	token_endpoint_auth_methods_supported: z.array(z.string().min(1).max(64)).min(1).max(16).optional(),
- 	client_id: z.string().refine((value) => value.trim().length > 0, "client_id cannot be empty"),
- 	client_secret: z.string().optional(),
- 	client_secret_expires_at: z.number().int().nonnegative().optional(),
-diff --git a/dist/utils-DfMNRh3J.mjs b/dist/utils-DfMNRh3J.mjs
-index c6dbd4cec0f4b09a04ed579e0dadbc20f52a0ecf..7fb83e19d829200ee4eb345bf559604b5422757b 100644
---- a/dist/utils-DfMNRh3J.mjs
-+++ b/dist/utils-DfMNRh3J.mjs
+diff --git a/dist/utils-BSNeZTxS.mjs b/dist/utils-BSNeZTxS.mjs
+index 09d67a1..10c53fb 100644
+--- a/dist/utils-BSNeZTxS.mjs
++++ b/dist/utils-BSNeZTxS.mjs
 @@ -428,6 +428,18 @@ async function getClient(ctx, options, clientId) {
  			break;
  		}

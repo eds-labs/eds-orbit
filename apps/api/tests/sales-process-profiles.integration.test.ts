@@ -10,6 +10,10 @@ import {
   type SalesProcessKind,
 } from "../../../packages/schemas/src/sales-process-profiles.ts";
 import { salesRecordView } from "../../../packages/schemas/src/sales-record.ts";
+import { financeAdvanceReceiptView } from "../../../packages/schemas/src/sales-order-advance.ts";
+import { orderReviewView } from "../../../packages/schemas/src/sales-order-review.ts";
+import { salesShippingReadinessView } from "../../../packages/schemas/src/sales-shipping-readiness.ts";
+import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
 import { buildServer } from "../src/server.ts";
 import { acceptOffer, createOffer } from "../src/modules/sales/service.ts";
 import { prepareOrderDraftProposal } from "../src/modules/sales/order-drafts.ts";
@@ -222,6 +226,87 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await okay(call("GET", `/sales/records/order/${id}`)),
       );
     }
+
+    it("reserves reviewed local prepayment goods once and only enables shipment after Finance allocates the advance", async () => {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+      vi.stubEnv("ORBIT_LOGISTICS", "true");
+      try {
+        const { itemId, shippingMethodId } = await fixture.run(async (tx, scope) => {
+          const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+          const item = await createStockItem(tx, scope, {
+            sku: `WF05-ADVANCE-${randomUUID()}`, variant: "Synthetic reviewed goods",
+            unit: "piece", location: "Test warehouse",
+          });
+          await moveStock(tx, scope, item.id, {
+            kind: "receipt", externalKey: randomUUID(), delta: 2, reason: "Synthetic reviewed stock",
+          });
+          const sender = await tx.logisticsSenderProfile.create({ data: {
+            ...tenant, id: randomUUID(), code: "WF05-SENDER", name: "Synthetic advance sender",
+            address: {
+              name: "Synthetic advance sender", street: "1 Test Lane",
+              postalCode: "10115", city: "Berlin", country: "DE",
+            },
+          } });
+          const carrier = await tx.logisticsCarrier.create({ data: {
+            ...tenant, id: randomUUID(), code: "WF05-CARRIER", name: "Synthetic advance carrier",
+          } });
+          const account = await tx.logisticsCarrierAccount.create({ data: {
+            ...tenant, id: randomUUID(), code: "WF05-ACCOUNT", name: "Synthetic advance account",
+            carrierId: carrier.id, environment: "manual", productCodes: ["standard"],
+            capabilities: { tracking: false, pdfLabel: false, insurance: false },
+          } });
+          const method = await tx.logisticsShippingMethod.create({ data: {
+            ...tenant, id: randomUUID(), code: "WF05-METHOD", name: "Synthetic advance delivery",
+            type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+          } });
+          return { itemId: item.id, shippingMethodId: method.id };
+        });
+        const content = draftContent();
+        const created = salesOrderDraftView.parse(await okay(call("POST", "/sales/order-drafts", {
+          ...content,
+          id: randomUUID(),
+          processProfileKind: "prepayment",
+          terms: { shippingAddress: "billing", shippingMethodId },
+          lines: [{ ...content.lines[0], itemId }],
+        })));
+        const submitted = orderReviewView.parse(await okay(call("POST", "/sales/order-reviews/submit", {
+          orderId: created.id, expectedVersion: created.version,
+        })));
+        const releasePath = `/sales/order-reviews/${submitted.id}/release`;
+        const command = { expectedVersion: submitted.version, reason: "Synthetic reviewed advance" };
+        const released = orderReviewView.parse(await okay(call("POST", releasePath, command)));
+        expect(released).toMatchObject({ status: "released", readyAfterRelease: false });
+        expect(await okay(call("POST", releasePath, command))).toEqual(released);
+
+        const readinessPath = orderPath(created.id) + "/shipping-readiness";
+        const held = salesShippingReadinessView.parse(await okay(call("GET", readinessPath)));
+        expect(held.state).toBe("blocked");
+        expect(held.reasons).toContain("PAYMENT_REQUIRED");
+        const native = await record(created.id);
+        expect(native.orderAdvance).toMatchObject({
+          status: "held", request: { required: "357.00", currency: "EUR" },
+        });
+
+        const requestId = native.orderAdvance!.request!.id;
+        const receipt = financeAdvanceReceiptView.parse(await okay(call("POST", `/order-advances/${requestId}/receipts`, {
+          sourceReference: `TEST-F06-${randomUUID()}`, amount: "357.00", valueDate: today, currency: "EUR",
+        })));
+        await okay(call("POST", `/order-advances/${requestId}/receipts/${receipt.id}/actions`, {
+          kind: "allocate", requestKey: randomUUID(),
+        }));
+        const ready = salesShippingReadinessView.parse(await okay(call("GET", readinessPath)));
+        expect(ready.state).toBe("ready");
+        expect(ready.lines[0]?.ready).toBe(2);
+
+        expect(await fixture.run(async (tx) => ({
+          requests: await tx.salesAdvanceRequest.count({ where: { orderId: created.id } }),
+          reservations: await tx.financeStockMovement.count({ where: { itemId, reason: created.id, kind: "reservation" } }),
+        }))).toEqual({ requests: 1, reservations: 1 });
+      } finally {
+        vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+        vi.stubEnv("ORBIT_LOGISTICS", "false");
+      }
+    });
 
     it("freezes the project revision and uses AP08.23 for the 357 EUR release condition", async () => {
       const initial = await settings();

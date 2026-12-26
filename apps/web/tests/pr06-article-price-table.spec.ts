@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
@@ -41,7 +42,7 @@ test("persists optional pricing columns and compares only visible page values", 
   const search = page.getByLabel("Search articles", { exact: true });
   const articles = page.getByRole("table", { name: "Articles", exact: true });
   async function searchFixtures() {
-    await expect(page.getByRole("button", { name: "Customize columns" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Orbit Studio", exact: true })).toBeVisible();
     await search.fill(prefix);
     await search.press("Enter");
     await expect(articles.getByRole("row")).toHaveCount(4);
@@ -58,6 +59,7 @@ test("persists optional pricing columns and compares only visible page values", 
   }, "PUT"));
   await page.reload();
   await searchFixtures();
+  await openArticleListOption(page, "Orbit Studio");
   await page.getByRole("button", { name: "Customize columns" }).click();
   const edit = page.getByRole("dialog", { name: "Customize columns" });
   await edit.getByRole("checkbox", { name: "Selected Sales list net", exact: true }).check();
@@ -66,7 +68,8 @@ test("persists optional pricing columns and compares only visible page values", 
   await expect(articles.getByRole("columnheader", { name: "Selected Sales list net", exact: true })).toBeVisible();
   await expect(articles.getByText("Select a price list", { exact: true })).toHaveCount(3);
 
-  await page.locator("summary").filter({ hasText: "Price context" }).click();
+  await openArticleListOption(page, /^Price context/);
+  await expect(page.getByRole("button", { name: "Customize columns" })).toBeHidden();
   await page.getByLabel("Price effective on").fill(on);
   await page.getByLabel("Search price list").fill(prefix);
   await page.getByRole("combobox", { name: "Price list", exact: true }).selectOption(listId);
@@ -75,7 +78,8 @@ test("persists optional pricing columns and compares only visible page values", 
   await expect(articles.getByText("85 EUR", { exact: true })).toBeVisible();
   await expect(articles.locator('[aria-label="No value"]')).toHaveCount(1);
 
-  await page.locator("summary").filter({ hasText: "Compare prices on this page" }).click();
+  await openArticleListOption(page, "Price comparison");
+  await expect(page.getByLabel("Price effective on")).toBeHidden();
   await page.getByLabel("Price column on this page").selectOption("selectedListNet");
   await page.getByLabel("Price order on this page").selectOption("desc");
   await expect(articles.getByRole("row").nth(1)).toContainText(records[1]!.sku);
@@ -101,7 +105,7 @@ test("persists optional pricing columns and compares only visible page values", 
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     await page.emulateMedia({ colorScheme: width === 1440 ? "light" : "dark" });
-    await expect(page.locator("summary").filter({ hasText: "Compare prices on this page" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Price comparison", exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`pr06-table-prices-${width}.png`), animations: "disabled" });
   }
@@ -112,5 +116,5 @@ test("persists optional pricing columns and compares only visible page values", 
   await germanSearch.fill(prefix);
   await germanSearch.press("Enter");
   await expect(page.getByRole("cell", { name: "Preisliste archiviert", exact: true }).first()).toBeVisible();
-  await expect(page.locator("summary").filter({ hasText: "Preise dieser Seite vergleichen" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Preisvergleich", exact: true })).toBeVisible();
 });

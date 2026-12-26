@@ -7,7 +7,12 @@ const widths = z.literal(dashboardWidths);
 const heights = z.enum(["compact", "tall"]);
 const periods = z.enum(["1d", "7d", "28d", "90d", "custom"]);
 const variants = z.enum(["line", "bar"]);
-const metrics = z.enum(["visits", "pageviews"]);
+const metrics = z.enum([
+  "visits",
+  "pageviews",
+  "confirmedConversions",
+  "observedMicroConversions",
+]);
 const refreshIntervals = z.literal([0, 30, 300, 900]);
 const stableId = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/);
 const title = z.string().trim().max(120);
@@ -526,8 +531,8 @@ export const dashboardWidgetRegistry = [
         de: "Beobachtete native Analytics-Daten; nicht messbare Werte bleiben als solche erkennbar.",
       },
       ["orbit.home", "analytics.overview"],
-      "analytics-dashboard",
-      "Orbit Native Analytics / definition v1",
+      id === "conversions" ? "analytics-conversions" : "analytics-dashboard",
+      "Orbit Native Analytics",
       {
         permission: "analytics.read",
         repeatable: true,
@@ -536,6 +541,10 @@ export const dashboardWidgetRegistry = [
         periods: ["1d", "7d", "28d", "90d", "custom"],
         refreshIntervals: id === "active" ? [0, 30, 300, 900] : [0, 300, 900],
         defaultConfig: { period: "28d" },
+        metrics:
+          id === "conversions"
+            ? ["confirmedConversions", "observedMicroConversions"]
+            : [],
         resourceSelector: {
           path: "/projects/{projectId}/analytics/sites",
           label: { en: "Website or app", de: "Website oder App" },

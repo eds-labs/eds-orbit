@@ -3,6 +3,7 @@ import { publicImport } from "./imports.ts";
 import { analyticsTools } from "./tools.ts";
 import { nativeAnalyticsProvider, nativeOrganicAnalytics } from "./provider.ts";
 import { analyticsRevocationTask } from "./revocation.ts";
+import { analyticsProductionAcceptanceTask } from "./production-acceptance-periodic.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
 import { analyticsSwitchedOn } from "./gate.ts";
 import { analyticsRoutes } from "./routes.ts";
@@ -24,7 +25,7 @@ export const analyticsContributions: ModuleContributions = {
   organicAnalytics: { native: nativeOrganicAnalytics },
   scheduler: analyticsScheduler,
   jobs: [analyticsSyncJob, analyticsImportJob],
-  periodic: [analyticsRevocationTask],
+  periodic: [analyticsRevocationTask, analyticsProductionAcceptanceTask],
   publicViews: {
     analytics_imports: (row) => ({
       ...row,

@@ -7,6 +7,7 @@ import {
   estimateCost,
   isRejectedRequest,
   providerCallName,
+  providerOfModel,
   rejectionCode,
   rejectionDetail,
   respond,
@@ -37,9 +38,16 @@ import { can } from "../tenancy/permissions.ts";
 import { legacyResponsesRuntime } from "./runtime/legacy-responses.ts";
 import type { BudgetedModel, ToolHost } from "./runtime/port.ts";
 import {
+  effectDigest, planWorkContext, type ContextGroup,
+} from "./runtime/work-context.ts";
+import {
+  LOAD_WORK_TOOLS, prepareWorkToolLoading,
+} from "./runtime/work-tool-loading.ts";
+import {
   findTool,
   responsesTool,
   type OrbitTool,
+  type AgentTestPreview,
   type ToolContext,
 } from "./tools/registry.ts";
 import {
@@ -47,7 +55,8 @@ import {
   executeAgentCapability,
   executeCapability,
 } from "./capabilities.ts";
-import type { AgentPrincipal } from "./principal.ts";
+import { authorizeAgentTool, type AgentPrincipal } from "./principal.ts";
+import { workToolOutput, WORK_TOOL_RESULT_LIMIT_CODE } from "./tools/result-page.ts";
 
 // One bounded, schema-validated agent run for any module (ADR 0017 P-2).
 // The model sees read tools only; its answer is parsed by a strict schema
@@ -68,8 +77,8 @@ export type StructuredRunLimits = {
   maxToolCalls: number;
   maxWebSearches: number;
   timeoutMs: number;
-  /** Instructions, input, tool definitions and schema of one call. */
-  maxInputBytes: number;
+  /** Byte bound for the legacy task host. Configured work orders resolve a model budget. */
+  maxInputBytes?: number;
 };
 
 /** The AgentRun status of a failure code (see `failureStatus`). */
@@ -111,6 +120,11 @@ export type StructuredRunSpec<O, R = O> = {
   beforeTool?(tool: OrbitTool): Promise<void>;
   /** Called after each tool call with its name, risk and outcome code (the work-order step log). */
   onStep?(step: StructuredRunStep): void | Promise<void>;
+  /** Content-free configured work-order diagnostics, keyed by attempt. */
+  onDiagnostic?(diagnostic: StructuredRunDiagnostic): void | Promise<void>;
+  onTestPreview?(preview: AgentTestPreview): void;
+  /** Configured work orders use the model budget by default. */
+  workContext?: false | { eagerToolNames?: readonly string[] };
   /** A verified model the task class routes to for this run (a configured agent's choice). */
   modelOverride?: string;
   /** Explicit owner-configured ceiling, priced before every transmitted call. */
@@ -209,6 +223,35 @@ export type StructuredRunStep = {
   risk: OrbitTool["risk"] | "unknown";
   outcome: "succeeded" | "failed";
   code?: string;
+  rawOutputBytes?: number;
+  outputBytes?: number;
+};
+
+export type StructuredRunDiagnostic = {
+  attempt: number;
+  phase: "preflight" | "succeeded" | "blocked" | "failed" | "unknown";
+  model: string | null;
+  provider: ProviderId | null;
+  inputBytes: number;
+  estimatedInputTokens: number | null;
+  inputLimitTokens: number | null;
+  contextWindowTokens: number | null;
+  maxOutputTokens: number | null;
+  rawToolOutputBytes: number;
+  toolOutputBytes: number;
+  compactedGroups: number;
+  bytesBeforeCompaction: number;
+  estimatedCostMicros: number | null;
+  costMicros: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  routeVersion?: number | null;
+  cachedTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  durationMs?: number | null;
+  estimateMethod?: "utf8_bytes_plus_overhead" | null;
+  errorCode: string | null;
 };
 
 export type StructuredRunResult<O> =
@@ -366,7 +409,13 @@ export async function runStructured<O, R = O>(
     ? AbortSignal.any([AbortSignal.timeout(spec.limits.timeoutMs), spec.signal])
     : AbortSignal.timeout(spec.limits.timeoutMs);
   const instructions = `${spec.baseInstructions ?? BASE_INSTRUCTIONS} ${spec.instructions}`;
+  const usesWorkContext = spec.kind === "agent_work" && spec.workContext !== false;
   const functionTools = spec.tools.map(responsesTool);
+  const toolLoading = usesWorkContext && spec.principal
+    ? prepareWorkToolLoading(spec.tools, functionTools, {
+      maxModelCalls: spec.limits.maxModelCalls,
+      eagerToolNames: spec.workContext ? spec.workContext.eagerToolNames : undefined,
+    }) : null;
   const hostedTools =
     spec.hostedTools ?? (spec.webSearch ? [{ type: "web_search" }] : []);
   const searchable = hostedTools.some(isWebSearch);
@@ -381,6 +430,22 @@ export async function runStructured<O, R = O>(
   // The last answer stopped at the route's output limit (thinking included).
   let lastTruncated = false;
   const sources = new Set<string>();
+  let offeredTools = new Set<string>();
+  const groups: ContextGroup[] = [];
+  const effects = new Map<string, ReturnType<typeof effectDigest>>();
+  let inputEnd = 1;
+  let rawToolOutputBytes = 0;
+  let toolOutputBytes = 0;
+  let diagnostic: StructuredRunDiagnostic | null = null;
+  let diagnosticStartedAt = 0;
+  async function observe(update?: Partial<StructuredRunDiagnostic>) {
+    if (!diagnostic || !spec.onDiagnostic) return;
+    try {
+      await spec.onDiagnostic({ ...diagnostic, ...update });
+    } catch {
+      // A diagnostic write must never change the outcome of an authorized call.
+    }
+  }
 
   const model: BudgetedModel = {
     async call(request) {
@@ -389,15 +454,41 @@ export async function runStructured<O, R = O>(
       const searchesLeft = searchable
         ? Math.max(0, spec.limits.maxWebSearches - webSearches)
         : 0;
+      const workFunctionTools = toolLoading
+        ? [...toolLoading.staticTools, ...(request.loadedTools ?? [])]
+        : functionTools;
       const tools = [
-        ...functionTools,
+        ...workFunctionTools,
         ...hostedTools.filter((tool) => !isWebSearch(tool) || searchesLeft > 0),
       ];
+      if (toolLoading) {
+        offeredTools = new Set(tools.flatMap((tool) => {
+          const candidate = tool as { type?: string; name?: string };
+          return candidate?.type === "function" && candidate.name ? [candidate.name] : [];
+        }));
+      }
       const bytes = Buffer.byteLength(
         JSON.stringify({ input: request.input, instructions, tools, outputSchema }),
       );
-      if (bytes > spec.limits.maxInputBytes)
+      if (!usesWorkContext && bytes > (spec.limits.maxInputBytes ?? 64_000))
         throw new DomainError("AGENT_CONTEXT_LIMIT");
+      if (usesWorkContext && request.input.length > inputEnd) {
+        inputEnd = request.input.length;
+        groups.push({ end: inputEnd, provider: inFlight.provider });
+      }
+      if (usesWorkContext) {
+        diagnosticStartedAt = Date.now();
+        diagnostic = {
+          attempt: modelCalls + 1, phase: "preflight", model: null, provider: null,
+          inputBytes: bytes, estimatedInputTokens: null, inputLimitTokens: null,
+          contextWindowTokens: null, maxOutputTokens: null, rawToolOutputBytes,
+          toolOutputBytes, compactedGroups: 0, bytesBeforeCompaction: bytes,
+          estimatedCostMicros: null, costMicros: null, inputTokens: null,
+          outputTokens: null, reasoningTokens: null, errorCode: null,
+          routeVersion: routeVersion ?? null, cachedTokens: null, cacheWriteTokens: null,
+          durationMs: null, estimateMethod: null,
+        };
+      }
       const prepared = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
         if (spec.preflight) await spec.preflight(tx, scope);
         const project = await tx.project.findUniqueOrThrow({
@@ -428,23 +519,47 @@ export async function runStructured<O, R = O>(
         if ((runtime.routeVersion ?? null) !== routeVersion)
           throw new DomainError("AGENT_ROUTE_CHANGED", 409);
         const now = new Date();
+        let callInput = request.input;
+        let callRoute: CallPlan["route"] | null = null;
         const plan = await planCall(
           tx,
           scope,
           spec.taskClass,
           runtime,
-          (route) =>
-            estimateCost(
-              route.model,
-              bytes + webSearchInputTokens(route.model, searchesLeft, runtime),
-              route.maxOutputTokens,
-              runtime,
-            ) + webSearchFee(route.model, searchesLeft, runtime),
+          (route) => {
+            const searchInputTokens = webSearchInputTokens(route.model, searchesLeft, runtime);
+            let estimatedInputTokens = bytes + searchInputTokens;
+            if (usesWorkContext && diagnostic) {
+              const provider = providerOfModel(route.model, runtime.models);
+              diagnostic = { ...diagnostic, model: route.model, provider };
+              const context = planWorkContext({
+                input: request.input, groups, effects, instructions, tools,
+                outputSchema, route, provider, searchesLeft, searchInputTokens,
+              });
+              diagnostic = {
+                ...diagnostic,
+                inputBytes: context.inputBytes, estimatedInputTokens: context.estimatedInputTokens,
+                inputLimitTokens: context.inputLimitTokens, contextWindowTokens: context.contextWindowTokens,
+                maxOutputTokens: context.route.maxOutputTokens,
+                compactedGroups: context.compactedGroups, bytesBeforeCompaction: context.bytesBeforeCompaction,
+                estimatedCostMicros: null, estimateMethod: "utf8_bytes_plus_overhead",
+              };
+              if (!context.fits) throw new DomainError("AGENT_CONTEXT_LIMIT");
+              callInput = context.input;
+              callRoute = context.route;
+              estimatedInputTokens = context.estimatedInputTokens;
+            }
+            const estimateMicros = estimateCost(
+              route.model, estimatedInputTokens, (callRoute ?? route).maxOutputTokens, runtime,
+            ) + webSearchFee(route.model, searchesLeft, runtime);
+            if (diagnostic) diagnostic.estimatedCostMicros = estimateMicros;
+            return estimateMicros;
+          },
           now,
           { maxOutputTokens: spec.maxOutputTokens },
         );
         assertProviderAllowedForData(plan.provider, spec.dataClass);
-        spec.budget.checkPlan?.(plan);
+        spec.budget.checkPlan?.({ ...plan, route: callRoute ?? plan.route });
         if (spec.budget.check)
           await spec.budget.check(tx, scope, plan.estimateMicros, now);
         const reservation = await reserve(
@@ -467,7 +582,8 @@ export async function runStructured<O, R = O>(
         await markTransmitted(tx, scope, reservation.id);
         return {
           runtime,
-          route: plan.route,
+          route: callRoute ?? plan.route,
+          input: callInput,
           provider: plan.provider,
           fallbackFrom: plan.fallbackFrom,
           reservationId: reservation.id,
@@ -477,22 +593,29 @@ export async function runStructured<O, R = O>(
       inFlight.model = prepared.route.model;
       inFlight.provider = prepared.provider;
       inFlight.startedAt = new Date();
-      const result = await respond({
-        route: prepared.route,
-        instructions,
-        input: request.input,
-        tools,
-        outputSchema,
-        ...(searchesLeft > 0
-          ? {
-              maxToolCalls: searchesLeft,
-              include: ["web_search_call.action.sources" as const],
-            }
-          : {}),
-        reservationId: prepared.reservationId,
-        runtime: prepared.runtime,
-        signal: request.signal,
-      });
+      // Start the authorized request without delaying it behind a progress write.
+      // Await both so a late preflight projection cannot overwrite the outcome.
+      const [response] = await Promise.allSettled([
+        respond({
+          route: prepared.route,
+          instructions,
+          input: prepared.input,
+          tools,
+          outputSchema,
+          ...(searchesLeft > 0
+            ? {
+                maxToolCalls: searchesLeft,
+                include: ["web_search_call.action.sources" as const],
+              }
+            : {}),
+          reservationId: prepared.reservationId,
+          runtime: prepared.runtime,
+          signal: request.signal,
+        }),
+        observe(),
+      ]);
+      if (response.status === "rejected") throw response.reason;
+      const result = response.value;
       const searches = countSearches(result.output);
       const callCost =
         result.usage.costMicros +
@@ -505,6 +628,18 @@ export async function runStructured<O, R = O>(
       costMicros += callCost;
       modelCalls++;
       const { model: _model, costMicros: _tokenCost, ...usage } = result.usage;
+      const durationMs = Date.now() - inFlight.startedAt.valueOf();
+      const outputLimited = usesWorkContext && result.truncated;
+      await observe({
+        phase: outputLimited ? "failed" : "succeeded",
+        errorCode: outputLimited ? "AGENT_OUTPUT_LIMIT" : null,
+        costMicros: callCost, inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens, reasoningTokens: usage.reasoningTokens,
+        cachedTokens: usage.cachedTokens,
+        cacheWriteTokens: usage.cacheWriteTokens,
+        durationMs,
+      });
+      diagnostic = null;
       await recordSpan(scope, agentRunId, {
         type: "model_call",
         name:
@@ -512,8 +647,9 @@ export async function runStructured<O, R = O>(
           (prepared.fallbackFrom ? " (fallback)" : ""),
         model: prepared.route.model,
         status: "succeeded",
+        ...(usesWorkContext ? { attempt: modelCalls } : {}),
         startedAt: inFlight.startedAt,
-        durationMs: Date.now() - inFlight.startedAt.valueOf(),
+        durationMs,
         usage,
         costMicros: callCost,
         budgetReservationId: settledId,
@@ -527,7 +663,9 @@ export async function runStructured<O, R = O>(
       lastTruncated = result.truncated;
       return {
         output: result.output,
-        toolCalls: result.output
+        // This provider reply is already settled, but an incomplete batch can
+        // contain partial write arguments or a tool call without a valid pair.
+        toolCalls: outputLimited ? [] : result.output
           .filter((item: any) => item?.type === "function_call")
           .map((item: any) => ({
             callId: item.call_id,
@@ -540,6 +678,7 @@ export async function runStructured<O, R = O>(
   };
 
   const host: ToolHost = {
+    ...(toolLoading ? { loadedTools: toolLoading.loadedTools } : {}),
     async search() {
       return [];
     },
@@ -548,38 +687,44 @@ export async function runStructured<O, R = O>(
       let output: unknown;
       let failure: string | null = null;
       let refused = false;
+      let simulated = false;
+      const discovery = toolLoading !== null && call.name === LOAD_WORK_TOOLS;
+      const tool = findTool(spec.tools, call.name);
       try {
-        const tool = findTool(spec.tools, call.name);
-        if (!tool) throw new DomainError("AGENT_TOOL_NOT_ALLOWED", 403);
-        if (spec.beforeTool)
-          await spec.beforeTool(tool).catch((error: unknown) => {
-            refused = true;
-            throw error;
-          });
-        const context = {
-          scope,
-          runId: spec.toolContext?.runId ?? agentRunId ?? spec.budget.callKey,
-          conversationId: spec.toolContext?.conversationId ?? spec.subject.id,
-          callIndex,
-          ...(spec.toolContext?.agentTask
-            ? { agentTask: spec.toolContext.agentTask }
-            : {}),
-        };
-        // A principal's call is authorized again here; read tools without
-        // one run with the run's scope, checked once before the run.
-        const result = spec.principal
-          ? await executeAgentCapability(
-              spec.principal.agent,
-              tool,
-              context,
-              JSON.parse(call.arguments),
-              { current: spec.principal.current, budget: spec.budget },
-            )
-          : await executeCapability(tool, context, JSON.parse(call.arguments), {
-              validate: "tool",
-              roleScope: "project",
+        if (toolLoading && !offeredTools.has(call.name))
+          throw new DomainError("AGENT_TOOL_NOT_ALLOWED", 403);
+        if (discovery && spec.principal && toolLoading) {
+          const principal = spec.principal;
+          output = await toolLoading.load(JSON.parse(call.arguments), (candidate) =>
+            authorizeAgentTool(principal.agent, scope, candidate, { current: principal.current }).then(() => undefined),
+          );
+        } else {
+          if (!tool) throw new DomainError("AGENT_TOOL_NOT_ALLOWED", 403);
+          if (spec.beforeTool)
+            await spec.beforeTool(tool).catch((error: unknown) => {
+              refused = true;
+              throw error;
             });
-        output = result.output;
+          const context = {
+            scope,
+            runId: spec.toolContext?.runId ?? agentRunId ?? spec.budget.callKey,
+            conversationId: spec.toolContext?.conversationId ?? spec.subject.id,
+            callIndex,
+            ...(spec.toolContext?.agentTask ? { agentTask: spec.toolContext.agentTask } : {}),
+          };
+          const result = spec.principal
+            ? await executeAgentCapability(
+                spec.principal.agent, tool, context, JSON.parse(call.arguments),
+                { current: spec.principal.current, budget: spec.budget },
+              )
+            : await executeCapability(tool, context, JSON.parse(call.arguments), {
+                validate: "tool",
+                roleScope: "project",
+              });
+          output = result.output;
+          simulated = result.simulated === true;
+          if (result.testPreview) spec.onTestPreview?.(result.testPreview);
+        }
       } catch (error) {
         failure = errorCode(error);
         // A lost right, a paused or changed agent stops the whole run: the
@@ -588,8 +733,8 @@ export async function runStructured<O, R = O>(
         if (refused || (spec.principal && PRINCIPAL_STOPS.test(failure))) {
           await spec.onStep?.({
             index: callIndex,
-            tool: findTool(spec.tools, call.name)?.name ?? "unknown_tool",
-            risk: findTool(spec.tools, call.name)?.risk ?? "unknown",
+            tool: discovery ? LOAD_WORK_TOOLS : tool?.name ?? "unknown_tool",
+            risk: discovery ? "R0_read" : tool?.risk ?? "unknown",
             outcome: "failed",
             code: failure,
           });
@@ -597,25 +742,42 @@ export async function runStructured<O, R = O>(
         }
         output = { error: failure };
       }
-      const known = findTool(spec.tools, call.name);
+      const workResult = usesWorkContext ? workToolOutput(output) : null;
+      const capped = workResult?.serialized ?? capToolOutput(output);
+      const rawOutputBytes = workResult?.bytes ?? 0;
+      const outputBytes = usesWorkContext ? Buffer.byteLength(capped) : 0;
+      const oversized = workResult?.oversized === true;
+      // The write already happened. Record it and stop instead of asking the
+      // model to proceed without the exact receipt or to repeat the write.
+      const receiptUnavailable = oversized && Boolean(tool && tool.risk !== "R0_read" && !failure);
+      if (oversized && !receiptUnavailable) failure = WORK_TOOL_RESULT_LIMIT_CODE;
+      const stepCode = receiptUnavailable ? WORK_TOOL_RESULT_LIMIT_CODE : failure;
+      if (usesWorkContext) {
+        rawToolOutputBytes += rawOutputBytes;
+        toolOutputBytes += outputBytes;
+        if (tool && tool.risk !== "R0_read" && !simulated)
+          effects.set(call.callId, effectDigest(tool.name, call.arguments));
+      }
       await spec.onStep?.({
         index: callIndex,
-        tool: known ? known.name : "unknown_tool",
-        risk: known ? known.risk : "unknown",
+        tool: discovery ? LOAD_WORK_TOOLS : tool?.name ?? "unknown_tool",
+        risk: discovery ? "R0_read" : tool?.risk ?? "unknown",
         outcome: failure ? "failed" : "succeeded",
-        ...(failure ? { code: failure } : {}),
+        ...(stepCode ? { code: stepCode } : simulated ? { code: "AGENT_TEST_ACTION_SIMULATED" } : {}),
+        ...(usesWorkContext ? { rawOutputBytes, outputBytes } : {}),
       });
       await recordSpan(scope, agentRunId, {
         type: "tool_call",
         // A model-supplied name is never stored.
-        name: knownTools.has(call.name) ? call.name : "unknown_tool",
+        name: discovery || knownTools.has(call.name) ? call.name : "unknown_tool",
         status: failure ? "failed" : "succeeded",
-        errorCode: failure ?? undefined,
+        errorCode: stepCode ?? undefined,
         startedAt,
         durationMs: Date.now() - startedAt.valueOf(),
         inputHash: hashText(String(call.arguments ?? "")),
       });
-      return capToolOutput(output);
+      if (receiptUnavailable) throw new DomainError(WORK_TOOL_RESULT_LIMIT_CODE);
+      return capped;
     },
   };
 
@@ -640,6 +802,7 @@ export async function runStructured<O, R = O>(
     const answer = finalText(lastOutput);
     let parsed: O;
     try {
+      if (usesWorkContext && lastTruncated) throw new DomainError("AGENT_OUTPUT_LIMIT");
       parsed = spec.outputSchema.parse(
         JSON.parse(spec.parse === "strict" ? answer : jsonOf(answer)),
       );
@@ -647,9 +810,9 @@ export async function runStructured<O, R = O>(
       // A cut-off answer needs a larger output limit, not another try.
       const code = lastTruncated ? "AGENT_OUTPUT_LIMIT" : "AGENT_OUTPUT_INVALID";
       // The last call is settled; the span says where the answer failed.
-      const issues = spec.outputIssues
-        ? spec.outputIssues(answer)
-        : outputIssues(answer, spec.outputSchema);
+      const issues = usesWorkContext && lastTruncated
+        ? "provider_output_truncated"
+        : spec.outputIssues ? spec.outputIssues(answer) : outputIssues(answer, spec.outputSchema);
       await recordSpan(scope, agentRunId, {
         type: "model_call",
         name: "output_validation",
@@ -687,11 +850,16 @@ export async function runStructured<O, R = O>(
           : (rejectionCode(error) ?? "MODEL_REQUEST_NOT_ACCEPTED")
         : "AGENT_OUTCOME_UNKNOWN";
       const detail = rejected && !plainFailures ? rejectionDetail(error) : null;
+      await observe({
+        phase: rejected ? "failed" : "unknown", errorCode: code, costMicros: rejected ? 0 : null,
+        durationMs: Date.now() - inFlight.startedAt.valueOf(),
+      });
       await recordSpan(scope, agentRunId, {
         type: "model_call",
         name: providerCallName(inFlight.provider, "create"),
         model: inFlight.model,
         status: rejected ? "failed" : "unknown",
+        ...(usesWorkContext ? { attempt: modelCalls + 1 } : {}),
         errorCode: detail ? `${code} ${detail.code}`.slice(0, 160) : code,
         ...(detail?.requestId ? { providerResponseId: detail.requestId } : {}),
         startedAt: inFlight.startedAt,
@@ -713,6 +881,10 @@ export async function runStructured<O, R = O>(
       };
     }
     const raw = errorCode(error);
+    await observe({
+      phase: BLOCKING.test(raw) ? "blocked" : "failed", errorCode: raw,
+      durationMs: Date.now() - diagnosticStartedAt,
+    });
     const limit =
       deadline.aborted || (error instanceof DomainError && error.code === "CHAT_TOOL_LIMIT");
     if (plainFailures) {

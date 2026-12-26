@@ -157,7 +157,16 @@ describe("provider daily comparison", () => {
     };
     const n = {
       ...report(),
-      goals: [{ goalId: "goal", goalRevision: 2, conversions: 3 }],
+      goals: [
+        {
+          goalId: "goal",
+          goalRevision: 2,
+          name: "Checkout",
+          conversions: 3,
+          browserObservedConversions: 2,
+          serverRequired: false,
+        },
+      ],
     } as any;
     const g = {
       ...row(),
@@ -172,6 +181,24 @@ describe("provider daily comparison", () => {
       goalMappings: [mapping],
     });
     expect(r.delta.conversions).toEqual({ absolute: 1, relative: 0.5 });
+    expect(r.goalComparisons).toEqual([
+      {
+        ...mapping,
+        nativeGoalName: "Checkout",
+        definition: "mapped-browser-goal-observations-v1",
+        native: 2,
+        matomo: 2,
+        delta: { absolute: 0, relative: 0 },
+      },
+    ]);
+    expect(
+      calculateComparisonDay(
+        date,
+        { ...n, goals: [{ ...n.goals[0], serverRequired: true }] },
+        [row(), g],
+        { ...spec, goalMappings: [mapping] },
+      ).goalComparisons,
+    ).toBeUndefined();
     g.complete = false;
     expect(
       calculateComparisonDay(date, n, [row(), g], {

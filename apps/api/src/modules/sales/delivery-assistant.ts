@@ -11,24 +11,29 @@ import {
   salesDeliveryBookingInput,
   salesDeliveryBookingView,
   salesDeliveryPreviewInput,
+  salesDispatchDeliveryBookingInput,
+  salesDispatchDeliveryPreviewInput,
   type SalesDeliveryAssistant,
   type SalesDeliveryBooking,
   type SalesDeliveryPreview,
   type SalesDeliveryPreviewInput,
+  type SalesDispatchDeliveryAssistant,
 } from "../../../../../packages/schemas/src/sales-delivery-assistant.ts";
 import type { ProductOperationAssessment } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
 import { DomainError, hash } from "../../shared.ts";
 import {
   assessProductOperation,
+  assertSalesPickStockAccess,
   requireProductOperationAllowed,
   reservationReceiptKeys,
   reservationStockPositions,
 } from "../inventory/contract.ts";
 import { resolveSalesShippingMethod } from "./delivery-details.ts";
-import { assertDeliveryMatchesPick } from "./pick-lock.ts";
+import { activeOrderPickLock, assertDeliveryMatchesPick } from "./pick-lock.ts";
 import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { requireModule } from "./gate.ts";
 import { assertOrderAdvanceDelivery } from "./order-advances.ts";
+import { orderShippingChargeLineId } from "./order-shipping-charge.ts";
 import { regulatoryItems } from "./operations-context.ts";
 import {
   assertDeliveryShippingMethodTax,
@@ -88,7 +93,9 @@ async function orderAndStock(
   orderId: string,
   selected?: ReadonlySet<string>,
 ) {
-  const order = await orderView(tx, s, orderId);
+  const order = await orderView(tx, s, orderId, {
+    includeFollowupDocuments: false,
+  });
   assertWarehouseOpen(order);
   const lines = order.lines.filter(({ outstanding }) => positive(outstanding));
   const physical = lines.filter(
@@ -132,12 +139,17 @@ function lineOverview(
       : line.itemId
         ? stock?.get(line.itemId)?.unit
         : undefined);
-  const stockLocations = stock && physical
-    ? [...new Set(stockPositionIds(line).flatMap((id) => {
-        const position = stock.get(id);
-        return position ? [position.location] : [];
-      }))]
-    : [];
+  const stockLocations =
+    stock && physical
+      ? [
+          ...new Set(
+            stockPositionIds(line).flatMap((id) => {
+              const position = stock.get(id);
+              return position ? [position.location] : [];
+            }),
+          ),
+        ]
+      : [];
   return {
     lineId: line.id,
     description: line.articleName ?? line.description,
@@ -213,6 +225,190 @@ export async function readDeliveryAssistant(
   };
 }
 
+async function dispatchSelection(tx: DbTx, s: Scope, order: Order) {
+  // Keep the native assistant independent of dispatch module initialization.
+  const { shippingPrerequisites, shippingReadinessForOrder } =
+    await import("./shipping-readiness.ts");
+  const readiness = await shippingReadinessForOrder(tx, s, order);
+  if (readiness.state !== "ready" && readiness.state !== "picking")
+    throw new DomainError(
+      readiness.reasons[0] ?? "SHIPMENT_REVIEW_REQUIRED",
+      409,
+    );
+
+  const pick =
+    readiness.state === "picking"
+      ? await activeOrderPickLock(tx, s, order.id)
+      : null;
+  if (readiness.state === "picking" && !pick)
+    throw new DomainError("SHIPPING_READINESS_STALE", 409);
+  let pickMethod: Awaited<ReturnType<typeof shippingPrerequisites>>["method"] =
+    null;
+  if (pick) {
+    await assertSalesPickStockAccess(tx, s);
+    const { method, reasons } = await shippingPrerequisites(
+      tx,
+      s,
+      order,
+      order.deliveryDetails?.shippingMethod?.id,
+    );
+    if (reasons.length) throw new DomainError(reasons[0]!, 409);
+    pickMethod = method;
+  }
+
+  const physical = new Map(
+    pick
+      ? pick.lines.map(({ lineId, quantity }) => [lineId, quantity])
+      : readiness.lines
+          .filter(({ ready }) => positive(ready))
+          .map(({ lineId, ready }) => [lineId, ready]),
+  );
+  for (const { lineId, outstanding, reserved } of readiness.lines) {
+    const quantity = physical.get(lineId) ?? 0;
+    if (compareSalesQuantities(quantity, minimum(outstanding, reserved)) > 0)
+      throw new DomainError("SHIPPING_READINESS_STALE", 409);
+    if (
+      !readiness.partialDeliveryAllowed &&
+      compareSalesQuantities(quantity, outstanding) !== 0
+    )
+      throw new DomainError("PARTIAL_DELIVERY_DISABLED", 409);
+  }
+  if (
+    !physical.size ||
+    [...physical].some(
+      ([id]) => !readiness.lines.some(({ lineId }) => lineId === id),
+    )
+  )
+    throw new DomainError("SHIPPING_READINESS_STALE", 409);
+
+  // The generated freight line is part of the commercial delivery, not a reservation.
+  const freightSourceId = orderShippingChargeLineId(order.id);
+  const freight = order.lines.find(
+    (line) =>
+      line.sourceDraftLineId === freightSourceId &&
+      !physicalLine(line) &&
+      positive(line.outstanding),
+  );
+  if (physical.size + Number(Boolean(freight)) > 100)
+    throw new DomainError("SHIPMENT_REVIEW_REQUIRED", 409);
+  return {
+    activePick: Boolean(pick),
+    partialDeliveryAllowed: readiness.partialDeliveryAllowed,
+    dispatchToken: hash({
+      scope: tenant(s),
+      orderId: order.id,
+      version: order.version,
+      commercialRevision: order.orderRevision,
+      policyVersion: readiness.policyVersion,
+      readinessToken: readiness.readinessToken,
+      pick,
+      pickMethod,
+      freight: freight && { id: freight.id, quantity: freight.outstanding },
+    }),
+    physical,
+    freight,
+  };
+}
+
+export async function readDispatchDeliveryAssistant(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+): Promise<SalesDispatchDeliveryAssistant> {
+  const { requireDispatchWorkspace } = await import("./dispatch-access.ts");
+  await requireDispatchWorkspace(tx, s);
+  const { order, lines, stock } = await orderAndStock(tx, s, orderId);
+  const selection = await dispatchSelection(tx, s, order);
+  const free = new Map<string, number>();
+  return {
+    orderId: order.id,
+    orderReference: order.externalKey,
+    deliveredOn: await projectDay(tx, s),
+    destination: order.destination,
+    shippingMethod: order.deliveryDetails?.shippingMethod,
+    dispatchToken: selection.dispatchToken,
+    activePick: selection.activePick,
+    partialDeliveryAllowed: selection.partialDeliveryAllowed,
+    lines: lines.flatMap((line) => {
+      const quantity =
+        line.id === selection.freight?.id
+          ? selection.freight.outstanding
+          : selection.physical.get(line.id);
+      if (quantity === undefined) return [];
+      return [lineOverview(line, stock, free, quantity)];
+    }),
+  };
+}
+
+async function verifyDispatchSelection(
+  tx: DbTx,
+  s: Scope,
+  order: Order,
+  input: SalesDeliveryPreviewInput,
+  dispatchToken: string,
+) {
+  const selection = await dispatchSelection(tx, s, order);
+  if (selection.dispatchToken !== dispatchToken)
+    throw new DomainError("SHIPPING_READINESS_STALE", 409);
+  if (
+    input.destination &&
+    (input.destination.kind !== "delivery" ||
+      input.destination.country !== order.destination?.country)
+  )
+    throw new DomainError("SHIPPING_ADDRESS_MISMATCH", 409);
+
+  const proposed = new Map(
+    input.lines.map(({ lineId, quantity }) => [lineId, quantity]),
+  );
+  if (selection.freight) {
+    const { id, outstanding } = selection.freight;
+    if (compareSalesQuantities(proposed.get(id) ?? 0, outstanding) !== 0)
+      throw new DomainError("DISPATCH_SELECTION_INVALID", 409);
+    proposed.delete(id);
+  }
+
+  if (
+    !proposed.size ||
+    [...proposed].some(
+      ([lineId, quantity]) =>
+        compareSalesQuantities(quantity, selection.physical.get(lineId) ?? 0) >
+        0,
+    )
+  )
+    throw new DomainError("DISPATCH_SELECTION_INVALID", 409);
+  if (
+    (selection.activePick || !selection.partialDeliveryAllowed) &&
+    [...selection.physical].some(
+      ([lineId, quantity]) =>
+        compareSalesQuantities(proposed.get(lineId) ?? 0, quantity) !== 0,
+    )
+  )
+    throw new DomainError(
+      selection.activePick
+        ? "ORDER_PICK_DELIVERY_MISMATCH"
+        : "PARTIAL_DELIVERY_DISABLED",
+      409,
+    );
+
+  const inherited = order.deliveryDetails?.shippingMethod?.id;
+  if (
+    input.shippingMethodId === undefined ||
+    input.shippingMethodId === inherited
+  )
+    return { token: dispatchToken };
+  if (selection.activePick)
+    throw new DomainError("ORDER_PICK_HEADER_LOCKED", 409);
+  const { shippingPrerequisites } = await import("./shipping-readiness.ts");
+  const { method, reasons } = await shippingPrerequisites(
+    tx,
+    s,
+    order,
+    input.shippingMethodId,
+  );
+  if (reasons.length) throw new DomainError(reasons[0]!, 409);
+  return { token: dispatchToken, method };
+}
+
 export function normalizeDeliveryPreview(
   input: SalesDeliveryPreviewInput,
 ): SalesDeliveryPreviewInput {
@@ -241,7 +437,13 @@ export async function prepareDeliveryPlan(
   s: Scope,
   orderId: string,
   input: SalesDeliveryPreviewInput,
-  { assessDispatch = true }: { assessDispatch?: boolean } = {},
+  {
+    assessDispatch = true,
+    dispatchToken,
+  }: {
+    assessDispatch?: boolean;
+    dispatchToken?: string;
+  } = {},
 ) {
   const { order, stock } = await orderAndStock(
     tx,
@@ -249,6 +451,9 @@ export async function prepareDeliveryPlan(
     orderId,
     new Set(input.lines.map(({ lineId }) => lineId)),
   );
+  const dispatch = dispatchToken
+    ? await verifyDispatchSelection(tx, s, order, input, dispatchToken)
+    : undefined;
   const destination = input.destination ?? order.destination;
   assertDocumentShippingDestination(
     order.documentAddresses?.shipping,
@@ -263,7 +468,8 @@ export async function prepareDeliveryPlan(
     if (
       positive(line.performed) ||
       (line.serviceEligible &&
-        (order.destination?.kind === "service" || destination?.kind === "service"))
+        (order.destination?.kind === "service" ||
+          destination?.kind === "service"))
     )
       throw new DomainError("SALES_SERVICE_PROOF_REQUIRED", 409);
     if (compareSalesQuantities(quantity, line.outstanding) > 0)
@@ -318,14 +524,23 @@ export async function prepareDeliveryPlan(
     requireProductOperationAllowed(assessment);
 
   const shippingMethod = await resolveSalesShippingMethod(
-    tx, s, input.shippingMethodId, order.deliveryDetails?.shippingMethod,
+    tx,
+    s,
+    input.shippingMethodId,
+    order.deliveryDetails?.shippingMethod,
   );
   await assertDeliveryMatchesPick(tx, s, order, {
     destination,
     shippingMethodId: shippingMethod?.id,
     lines: input.lines,
   });
-  await assertDeliveryShippingMethodTax(tx, s, order, shippingMethod?.id ?? input.shippingMethodId, destination ?? undefined);
+  await assertDeliveryShippingMethodTax(
+    tx,
+    s,
+    order,
+    shippingMethod?.id ?? input.shippingMethodId,
+    destination ?? undefined,
+  );
   const approvalHash = hash({
     scope: tenant(s),
     actorId: s.userId,
@@ -351,6 +566,7 @@ export async function prepareDeliveryPlan(
       ? [...stock.values()].sort((a, b) => a.id.localeCompare(b.id))
       : null,
     assessments: deliveryAssessmentState(assessments),
+    ...(dispatch && { dispatch }),
   });
   const preview: SalesDeliveryPreview = {
     orderId: order.id,
@@ -386,6 +602,27 @@ export async function previewDelivery(
   ).preview;
 }
 
+export async function previewDispatchDelivery(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+): Promise<SalesDeliveryPreview> {
+  const { requireDispatchWorkspace } = await import("./dispatch-access.ts");
+  await requireDispatchWorkspace(tx, s);
+  const { dispatchToken, ...fields } =
+    salesDispatchDeliveryPreviewInput.parse(raw);
+  return (
+    await prepareDeliveryPlan(
+      tx,
+      s,
+      orderId,
+      normalizeDeliveryPreview(fields),
+      { dispatchToken },
+    )
+  ).preview;
+}
+
 function bookingView(
   row: Awaited<ReturnType<typeof deliver>>,
 ): SalesDeliveryBooking {
@@ -404,7 +641,13 @@ export async function bookDelivery(
   s: Scope,
   orderId: string,
   raw: unknown,
-  { requireNewBooking = false }: { requireNewBooking?: boolean } = {},
+  {
+    requireNewBooking = false,
+    dispatchToken,
+  }: {
+    requireNewBooking?: boolean;
+    dispatchToken?: string;
+  } = {},
 ): Promise<SalesDeliveryBooking> {
   await requireModule(tx, s);
   const { externalKey, approvalHash, confirmed, ...fields } =
@@ -420,6 +663,7 @@ export async function bookDelivery(
     externalKey,
     approvalHash,
     confirmed,
+    ...(dispatchToken && { dispatchToken }),
   });
   const replay = await tx.financeDelivery.findFirst({
     where: { ...tenant(s), externalKey: reference },
@@ -433,7 +677,9 @@ export async function bookDelivery(
       throw new DomainError("RETRY_CONFLICT", 409);
     return bookingView(replay);
   }
-  const plan = await prepareDeliveryPlan(tx, s, orderId, input);
+  const plan = await prepareDeliveryPlan(tx, s, orderId, input, {
+    dispatchToken,
+  });
   if (plan.preview.approvalHash !== approvalHash)
     throw new DomainError("DELIVERY_PREVIEW_CHANGED", 409);
   if (plan.order.version >= 2_147_483_647)
@@ -470,6 +716,19 @@ export async function bookDelivery(
   );
   await completeDeliveryOrder(tx, s, plan.order, input.lines);
   return bookingView(delivery);
+}
+
+export async function bookDispatchDelivery(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+): Promise<SalesDeliveryBooking> {
+  const { requireDispatchWorkspace } = await import("./dispatch-access.ts");
+  await requireDispatchWorkspace(tx, s);
+  const { dispatchToken, ...fields } =
+    salesDispatchDeliveryBookingInput.parse(raw);
+  return bookDelivery(tx, s, orderId, fields, { dispatchToken });
 }
 
 export async function completeDeliveryOrder(

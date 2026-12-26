@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classifyDevice, createAnalytics, sanitizedUrl } from "./index";
+import { campaignUtmFields, classifyDevice, createAnalytics, readCampaignTags, sanitizedUrl, type AnalyticsEvent } from "./index";
+import {
+  campaignAliasSchema,
+  campaignTagsSchema,
+  campaignUtmFields as serverUtmFields,
+} from "../../module-contracts/src/analytics-campaigns.ts";
 
 function fixture() {
   const target = new EventTarget();
@@ -328,4 +333,298 @@ it("rechecks a live publisher policy before retry transport",async()=>{
  vi.useFakeTimers();let allowed=true;const state=fixture();state.fetch.mockResolvedValue({status:503});
  const {client,fetch}=make({captureAllowed:()=>allowed},state);client.grantConsent();await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
  allowed=false;await vi.advanceTimersByTimeAsync(5000);await client.flush();expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+describe("versioned browser observations", () => {
+  it("uses the publisher pathname allowlist, including returning from excluded routes", async () => {
+    const { client, fetch, history } = make({
+      observationVersion: 2,
+      normalizePathname: (path: string) => path === "/" ? path : path.replace(/\/$/, "") + "/",
+      pathAllowlist: ["/start/", "/next/"],
+      campaignAllowlist: { source: ["newsletter"] },
+    });
+    client.grantConsent();
+    history.pushState(null, "", "/private");
+    history.pushState(null, "", "/start/?utm_source=newsletter");
+    history.replaceState(null, "", "/start?secret=ignored");
+    history.pushState(null, "", "/next");
+    await client.flush();
+    const events = payload(fetch).events;
+    expect(events.map((event: AnalyticsEvent) => event.url)).toEqual([
+      "https://site.test/start/",
+      "https://site.test/start/",
+      "https://site.test/next/",
+    ]);
+    expect(events[0]).toMatchObject({
+      observationVersion: 2,
+      referrer: "https://ref.test/path",
+      campaign: { source: "newsletter" },
+    });
+    expect(events[1].referrer).toBeUndefined();
+    expect(events[1].campaign).toBeUndefined();
+    expect(events[2].referrer).toBeUndefined();
+    expect(events.every((event: AnalyticsEvent) => !event.sessionId && !event.visitorId)).toBe(true);
+    expect(fetch.mock.calls[0][1].keepalive).toBe(true);
+  });
+
+  it("records the current route when a full queue finally has space", async () => {
+    vi.useFakeTimers();
+    const { client, fetch, history } = make({
+      observationVersion: 2,
+      automaticPageviews: false,
+    });
+    client.grantConsent();
+    for (let i = 0; i < 100; i++) client.event("action");
+    history.pushState(null, "", "/next");
+    client.pageview();
+    await vi.runAllTimersAsync();
+    const events = fetch.mock.calls.flatMap((_, index) => payload(fetch, index).events);
+    expect(events).toHaveLength(101);
+    expect(events.filter((event: AnalyticsEvent) => event.type === "pageview")).toMatchObject([
+      { url: "https://site.test/next" },
+    ]);
+  });
+
+  it("isolates rejected events within a batch while keeping IDs and never retrying origin failures", async () => {
+    const { client, fetch } = make({ observationVersion: 2, automaticPageviews: false });
+    fetch.mockImplementation(async (_url, init) => {
+      const events: AnalyticsEvent[] = JSON.parse(init.body).events;
+      if (events.some((event) => event.name === "invalid")) {
+        return Response.json({ error: "TIMESTAMP_OUT_OF_RANGE" }, { status: 400 });
+      }
+      return Response.json({}, { status: events[0].name === "blocked" ? 403 : 202 });
+    });
+    client.grantConsent();
+    client.event("first");
+    client.event("invalid");
+    client.event("blocked");
+    client.event("last");
+    await client.flush();
+
+    const eventsByRequest = fetch.mock.calls.map((_, index) => payload(fetch, index).events);
+    expect(eventsByRequest.map((events: AnalyticsEvent[]) => events.map((event) => event.name))).toEqual([
+      ["first", "invalid", "blocked", "last"],
+      ["first", "invalid"],
+      ["first"],
+      ["invalid"],
+      ["blocked", "last"],
+    ]);
+    for (const events of eventsByRequest) {
+      for (const event of events) expect(eventsByRequest[0]).toContainEqual(event);
+    }
+  });
+
+  it("honors Retry-After even when the publisher calls flush again", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({ observationVersion: 2 });
+    fetch.mockResolvedValueOnce(Response.json({}, { status: 429, headers: { "Retry-After": "5" } }));
+    client.grantConsent();
+    await client.flush();
+    await client.flush();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(payload(fetch, 1).events).toEqual(payload(fetch).events);
+  });
+
+  it("emits no identifiers when separately authorized storage is unavailable", async () => {
+    let identity = "publisher-choice-generation";
+    const { client, fetch } = make({ observationVersion: 2, identityConsent: () => identity });
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toMatchObject({ observationVersion: 2 });
+    expect(JSON.stringify(payload(fetch))).not.toContain(identity);
+    expect(payload(fetch).events[0].visitorId).toBeUndefined();
+    expect(payload(fetch).events[0].sessionId).toBeUndefined();
+    expect(payload(fetch).events[0].sessionSequence).toBeUndefined();
+
+    client.event("discard_on_identity_change");
+    identity = "a-later-decision";
+    client.resetIdentity();
+    await client.flush();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+it("pauses the rest of a split v2 batch on a transient response without consuming attempts", async () => {
+  vi.useFakeTimers();
+  const { client, fetch } = make({ observationVersion: 2, automaticPageviews: false });
+  fetch
+    .mockResolvedValueOnce(Response.json({ error: "INVALID_BATCH" }, { status: 400 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 429, headers: { "Retry-After": "5" } }))
+    .mockImplementation(async () => Response.json({}, { status: 503 }));
+  client.grantConsent();
+  for (const name of ["first", "second", "third", "fourth"]) client.event(name);
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(payload(fetch, 1).events).toEqual(payload(fetch).events.slice(0, 2));
+  await vi.advanceTimersByTimeAsync(4999);
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(payload(fetch, 2).events).toEqual(payload(fetch).events);
+  await vi.runAllTimersAsync();
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(payload(fetch, 5).events).toEqual(payload(fetch).events.slice(2));
+});
+
+it("preserves an already sent pageview across identity-only consent changes", async () => {
+  let preference: string | null = null;
+  const { client, fetch, history } = make({
+    observationVersion: 2,
+    identityConsent: () => preference,
+  });
+  client.grantConsent();
+  await client.flush();
+  preference = "new-grant";
+  client.resetIdentity();
+  client.pageview();
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  history.pushState(null, "", "/next");
+  preference = null;
+  client.resetIdentity();
+  client.pageview();
+  await client.flush();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(payload(fetch, 1).events).toMatchObject([{ url: "https://site.test/next" }]);
+});
+
+const campaignId = "00000000-0000-4000-8000-000000000042";
+const allTags = {
+  id: campaignId, source: "google", medium: "cpc", name: "spring",
+  term: "group_1", content: "clip-2", sourcePlatform: "ads",
+  creativeFormat: "video", marketingTactic: "prospecting",
+};
+const tagQuery = new URLSearchParams(Object.entries(allTags).map(([field, value]) => [
+  campaignUtmFields[field as keyof typeof campaignUtmFields], value,
+])).toString();
+
+function acquisitionFixture(type: "navigate" | "reload" | "back_forward" = "navigate") {
+  const state = fixture();
+  state.location.search = tagQuery + "&email=never-track%40example.test";
+  const navigation = { name: state.location.href, type };
+  Object.assign(state.browser, { performance: { getEntriesByType: () => [navigation] } });
+  return state;
+}
+
+describe("versioned acquisition tracking", () => {
+  it("uses the same nine safe public fields as the authority", () => {
+    expect(campaignUtmFields).toEqual(serverUtmFields);
+    const decoded = readCampaignTags(new URLSearchParams(tagQuery + "&utm_term_other=private"));
+    expect(decoded).toEqual(allTags);
+    expect(campaignTagsSchema.parse(decoded)).toEqual(allTags);
+    const alias = "orbit-0123456789abcdef0123";
+    const fromAlias = readCampaignTags(new URLSearchParams({
+      utm_campaign: alias, utm_source: "google", utm_medium: "cpc",
+    }));
+    expect(campaignAliasSchema.parse(fromAlias)).toEqual({ alias, source: "google", medium: "cpc" });
+  });
+
+  it.each([
+    "&utm_id=" + campaignId,
+    "&UTM_SOURCE=google",
+    "&utm_source=another",
+    "&utm_content=other%40example.test",
+    "&utm_marketing_tactic=",
+  ])("turns ambiguous or private campaign data into a label-free marker (%s)", async (query) => {
+    const state = acquisitionFixture();
+    state.location.search = tagQuery + query;
+    Object.assign(state.browser, { performance: { getEntriesByType: () => [{ name: state.location.href, type: "navigate" }] } });
+    const { client, fetch } = make({ campaignTracking: true, observationVersion: 2 }, state);
+    client.grantConsent();
+    await client.flush();
+    const [entry] = payload(fetch).events;
+    expect(entry).toMatchObject({ attributionVersion: 1, attributionEntry: true, campaignMalformed: true });
+    expect(entry.campaignV2).toBeUndefined();
+    expect(JSON.stringify(entry)).not.toContain("example.test");
+  });
+
+  it("captures campaign once on a consented document entry and strips revoked location before upload", async () => {
+    const state = acquisitionFixture();
+    let geo = true;
+    const { client, fetch, history } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => geo,
+    }, state);
+    await client.flush();
+    expect(fetch).not.toHaveBeenCalled();
+    client.grantConsent();
+    history.pushState(null, "", "/next?" + tagQuery);
+    geo = false;
+    client.revokeGeography();
+    geo = true;
+    await client.flush();
+    const [entry, next] = payload(fetch).events;
+    expect(entry).toMatchObject({ attributionVersion: 1, attributionEntry: true, campaignV2: allTags });
+    expect(entry.geoConsent).toBeUndefined();
+    expect(next.attributionVersion).toBe(1);
+    expect(next.attributionEntry).toBeUndefined();
+    expect(next.campaignV2).toBeUndefined();
+    expect(next.geoConsent).toBeUndefined();
+    expect(JSON.stringify(payload(fetch))).not.toContain("never-track");
+  });
+
+  it.each(["reload", "back_forward"] as const)("does not observe %s as a new acquisition", async (type) => {
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture(type));
+    client.grantConsent();
+    await client.flush();
+    const [entry] = payload(fetch).events;
+    expect(entry.attributionVersion).toBe(1);
+    expect(entry.attributionEntry).toBeUndefined();
+    expect(entry.campaignV2).toBeUndefined();
+    expect(entry.geoConsent).toBeUndefined();
+  });
+
+  it("does not treat a query inserted before consent as document acquisition", async () => {
+    const { client, fetch, history } = make({
+      campaignTracking: true, observationVersion: 2,
+    }, acquisitionFixture());
+    history.pushState(null, "", "/start?" + tagQuery + "&utm_other=inserted");
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toMatchObject({ attributionVersion: 1 });
+    expect(payload(fetch).events[0].attributionEntry).toBeUndefined();
+  });
+
+  it("aborts in-flight geography while preserving a permitted retry", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture());
+    let signal: AbortSignal | undefined;
+    fetch.mockImplementationOnce((_url, options: RequestInit) => {
+      signal = options.signal ?? undefined;
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true }),
+      );
+    });
+    client.grantConsent();
+    const pending = client.flush();
+    expect(payload(fetch).events[0]).toHaveProperty("geoConsent", true);
+    client.revokeGeography();
+    expect(signal?.aborted).toBe(true);
+    await pending;
+    await vi.runAllTimersAsync();
+    expect(payload(fetch, 1).events[0]).toMatchObject({ attributionEntry: true });
+    expect(payload(fetch, 1).events[0].geoConsent).toBeUndefined();
+  });
+
+  it("keeps the explicit geographic grant out of retries after withdrawal", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture());
+    fetch.mockResolvedValueOnce({ status: 503 });
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toHaveProperty("geoConsent", true);
+    client.revokeGeography();
+    await vi.runAllTimersAsync();
+    expect(payload(fetch, 1).events[0].geoConsent).toBeUndefined();
+    expect(payload(fetch, 1).events[0].id).toBe(payload(fetch).events[0].id);
+  });
 });

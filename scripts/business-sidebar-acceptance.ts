@@ -27,6 +27,7 @@ for (const port of [4320, 4321]) {
   });
 }
 const children: ChildProcess[] = [];
+const quickActionSpacing = process.env.E2E_QUICK_ACTION_SPACING === "1";
 const pricingAcceptance = process.env.E2E_PR07_8 === "1";
 const pickAcceptance = process.env.E2E_AP04_04 === "1";
 const transferAcceptance = process.env.E2E_AP04_05 === "1";
@@ -57,7 +58,8 @@ const defaultStudioMode = pricingAcceptance
     : warehouseAcceptance
       ? "tables"
       : undefined;
-const studioMode = process.env.E2E_STUDIO ?? defaultStudioMode;
+const studioMode =
+  process.env.E2E_STUDIO ?? (quickActionSpacing ? "partners" : defaultStudioMode);
 const pricingStudio = pricingAcceptance && studioMode === "full";
 const partnerStudio = studioMode === "partners";
 const fullNativePartners =
@@ -299,7 +301,9 @@ try {
   );
   await ready(web, "http://localhost:4320");
   const spec = (name: string) => `apps/web/tests/${name}.spec.ts`;
-  if (pricingAcceptance) {
+  if (quickActionSpacing) {
+    await run([spec("erp-quick-action-spacing")]);
+  } else if (pricingAcceptance) {
     await run([spec("pr07-8-pricing-acceptance"), "--output=.runtime/pr07-8-playwright"]);
   } else if (process.env.E2E_AP04_12 === "1") {
     await run([spec("erp-stock-block-approval")]);

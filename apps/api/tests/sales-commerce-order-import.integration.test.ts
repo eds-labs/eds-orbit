@@ -2,8 +2,15 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import type { CommerceSalesOrderImport } from "../../../packages/schemas/src/sales-commerce-order-import.ts";
+import type { OrderReviewPaymentEvidence } from "../../../packages/schemas/src/sales-order-review.ts";
 import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
-import { autoReleaseImportedCommerceOrder } from "../src/modules/sales/contract.ts";
+import {
+  autoReleaseImportedCommerceOrder, submitImportedCommerceOrderReview,
+} from "../src/modules/sales/contract.ts";
+import { readOrderReview, recheckOrderReview, submitOrderReview } from "../src/modules/sales/order-review-processing.ts";
+import { changeOrderReviewRuleState, saveOrderReviewRule } from "../src/modules/sales/order-review-rules.ts";
+import { createOrderDraft } from "../src/modules/sales/order-drafts.ts";
+import { data, update } from "../src/shared.ts";
 import { updateSalesDiscountRule } from "../src/modules/sales/discount-approvals.ts";
 import { saveAndReleaseOrderDraft } from "../src/modules/sales/release-order.ts";
 import { orderView } from "../src/modules/sales/service.ts";
@@ -33,6 +40,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08 Commerce order auto-releas
       ORBIT_INVENTORY: "true",
       ORBIT_FINANCE: "true",
       ORBIT_SALES: "true",
+      ORBIT_LOGISTICS: "true",
       ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "false",
       ORBIT_ENTITLEMENT_MODE: "internal",
       EXECUTION_MODE: "test",
@@ -327,4 +335,223 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("AP08 Commerce order auto-releas
       reservations: 1, stock: { onHand: 10, reserved: 10 },
     });
   });
+
+  it("pins Commerce review source revisions, recovers unresolved mappings and keeps replay side-effect free", async () => {
+    const itemId = await stock(10);
+    const input = order(itemId);
+    const actor = fixture.scope();
+    const before = await snapshot(itemId);
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    let paymentEvidence: OrderReviewPaymentEvidence | undefined;
+    const trusted = vi.spyOn(contributions, "registeredCommerceSalesOrderReviewSource")
+      .mockReturnValue(async (_tx, scope, envelope) => scope.projectId === fixture.projectId &&
+        scope.userId === actor.userId && envelope.source.shopId === shopId && envelope.source.channelId === channelId
+        ? {
+          ...allowed,
+          mappingsApproved: Boolean(envelope.draft),
+          source: { kind: "shop", shopId, sourceId: channelId },
+          paymentEvidence,
+        }
+        : null);
+    try {
+      const unresolved = {
+        source: input.source,
+        revisionSequence: 1,
+        unresolvedLines: [{ reference: "SYNTHETIC-SKU", code: "ARTICLE_UNMAPPED" }],
+      };
+      const [first, duplicate] = await Promise.all([
+        submitImportedCommerceOrderReview(actor, unresolved),
+        submitImportedCommerceOrderReview(actor, unresolved),
+      ]);
+      expect(first).toMatchObject({ orderId: null, status: "pending", sourceReference: input.source.orderId });
+      expect(duplicate).toEqual(first);
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+      await denied(autoReleaseImportedCommerceOrder(actor, input), "COMMERCE_ORDER_REVIEW_PENDING");
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+      expect(await snapshot(itemId)).toEqual(before);
+      await denied(submitImportedCommerceOrderReview(actor, {
+        ...unresolved, source: { ...input.source, shopId: randomUUID() },
+      }), "COMMERCE_ORDER_SOURCE_UNAVAILABLE", 404);
+      await denied(submitImportedCommerceOrderReview(actor, {
+        ...unresolved, unresolvedLines: [{ reference: "CHANGED", code: "ARTICLE_UNMAPPED" }],
+      }), "COMMERCE_ORDER_IMPORT_CONFLICT");
+
+      trusted.mockReturnValueOnce(async () => ({
+        ...allowed, mappingsApproved: false, source: { kind: "shop", shopId, sourceId: channelId },
+      }));
+      const separatelyUnapproved = await submitImportedCommerceOrderReview(actor, {
+        ...unresolved, source: { ...input.source, orderId: randomUUID() },
+      });
+      expect(separatelyUnapproved.orderId).toBeNull();
+
+      const mapped = { ...input, source: { ...input.source, revision: "two" }, revisionSequence: 2 };
+      const updated = await submitImportedCommerceOrderReview(actor, mapped);
+      expect(updated).toMatchObject({ id: first.id, orderId: null, status: "pending" });
+      await denied(submitImportedCommerceOrderReview(actor, unresolved), "COMMERCE_ORDER_IMPORT_CONFLICT");
+      await runReview(first.id, first.version);
+      trusted.mockReturnValueOnce(async () => ({
+        ...allowed, mappingsApproved: false, source: { kind: "shop", shopId, sourceId: channelId },
+      }));
+      await runReview(separatelyUnapproved.id, separatelyUnapproved.version);
+      const blocked = await fixture.run((tx, scope) => readOrderReview(tx, scope, separatelyUnapproved.id));
+      expect(blocked).toMatchObject({
+        orderId: null, status: "needs_review", reasons: expect.arrayContaining([{ code: "COMMERCE_ORDER_LINE_UNMAPPED", level: "hard" }]),
+      });
+      expect(await snapshot(itemId)).toEqual(before);
+      await runReview(updated.id, updated.version, true);
+      const result = await fixture.run((tx, scope) => readOrderReview(tx, scope, first.id));
+      expect(result).toMatchObject({
+        id: first.id, orderId: expect.any(String), status: "needs_review",
+        reasons: expect.arrayContaining([expect.objectContaining({ code: "SHIPPING_METHOD_REQUIRED" })]),
+      });
+      expect(await snapshot(itemId)).toMatchObject({
+        orders: before.orders + 1, positions: before.positions, reservations: before.reservations,
+      });
+      const decisionCount = await fixture.run((tx) =>
+        tx.salesOrderReviewDecision.count({ where: { reviewId: first.id, kind: "evaluated" } }),
+      );
+      expect(decisionCount).toBe(1);
+
+      paymentEvidence = {
+        state: "paid", reference: "SYNTHETIC-EVIDENCE",
+        currency: "EUR", amount: "357.00", verifiedAt: new Date().toISOString(),
+      };
+      const paid = await submitImportedCommerceOrderReview(actor, mapped);
+      expect(paid).toMatchObject({ id: result.id, orderId: result.orderId, status: "pending", version: result.version + 1 });
+      expect(await submitImportedCommerceOrderReview(actor, mapped)).toEqual(paid);
+      paymentEvidence = { ...paymentEvidence, state: "refunded" };
+      await denied(submitImportedCommerceOrderReview(actor, mapped), "COMMERCE_ORDER_PAYMENT_EVIDENCE_STALE");
+      await runReview(paid.id, paid.version);
+      const disputed = await fixture.run((tx, scope) => readOrderReview(tx, scope, paid.id));
+      expect(disputed).toMatchObject({
+        status: "needs_review", reasons: expect.arrayContaining([{
+          code: "COMMERCE_ORDER_PAYMENT_EVIDENCE_STALE", level: "hard",
+        }]),
+      });
+      expect((await snapshot(itemId)).reservations).toBe(before.reservations);
+
+      // The connector may resolve local mappings later without changing the order payload.
+      trusted.mockReturnValueOnce(async () => ({
+        ...allowed, mappingsApproved: true, resolvedDraft: input.draft,
+        source: { kind: "shop", shopId, sourceId: channelId },
+      }));
+      const retry = await fixture.run((tx, scope) => recheckOrderReview(tx, scope, blocked.id, {
+        expectedVersion: blocked.version,
+      }));
+      await runReview(retry.id, retry.version);
+      const repaired = await fixture.run((tx, scope) => readOrderReview(tx, scope, blocked.id));
+      expect(repaired).toMatchObject({
+        id: blocked.id, orderId: expect.any(String), status: "needs_review",
+        reasons: expect.arrayContaining([expect.objectContaining({ code: "SHIPPING_METHOD_REQUIRED" })]),
+      });
+      expect(await snapshot(itemId)).toMatchObject({
+        orders: before.orders + 2, positions: before.positions, reservations: before.reservations,
+      });
+    } finally {
+      trusted.mockRestore();
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+    }
+  });
+
+  it("recognizes a legacy release after enabling the review workflow", async () => {
+    const itemId = await stock(10);
+    const actor = fixture.scope();
+    const input = order(itemId);
+    const previous = await autoReleaseImportedCommerceOrder(actor, input);
+    const before = await snapshot(itemId);
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    try {
+      expect(await autoReleaseImportedCommerceOrder(actor, input)).toEqual(previous);
+      expect(await autoReleaseImportedCommerceOrder(actor, input)).toEqual(previous);
+      expect(await snapshot(itemId)).toEqual(before);
+    } finally {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+    }
+  });
+
+  async function runReview(resourceId: string, version: number, concurrent = false) {
+    const definition = contributions.registeredJobs().get("sales_order_review");
+    expect(definition).toBeDefined();
+    const actor = fixture.scope();
+    const scope = { ...actor, userId: "worker" };
+    const job = await fixture.run(async (tx) => {
+      const queued = await tx.entity.findFirstOrThrow({
+        where: { projectId: actor.projectId, kind: "jobs", data: {
+          path: ["idempotencyKey"], equals: `sales_order_review:${resourceId}:${version}`,
+        } },
+      });
+      return update(tx, scope, queued, {
+        ...data(queued), status: "running", attempts: 1, worker: "wf05-integration",
+        leaseUntil: new Date(Date.now() + 120_000).toISOString(),
+      });
+    });
+    const input = { scope, job: data(job), jobId: job.id, executionMode: "test" as const };
+    await Promise.all(concurrent
+      ? [definition!.handler(input), definition!.handler(input)]
+      : [definition!.handler(input)]);
+  }
+
+  it("uses a matching receipt to resume and automatically release a waiting native order once", async () => {
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    try {
+      const { methodId, paymentMethodId } = await fixture.run(async (tx, scope) => {
+        const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+        const sender = await tx.logisticsSenderProfile.create({ data: {
+          ...tenant, id: randomUUID(), code: "WF05-SENDER", name: "Synthetic dispatch",
+          address: { name: "Synthetic dispatch", street: "1 Test Lane",
+            postalCode: "10115", city: "Berlin", country: "DE" },
+        } });
+        const carrier = await tx.logisticsCarrier.create({ data: {
+          ...tenant, id: randomUUID(), code: "WF05-CARRIER", name: "Synthetic carrier",
+        } });
+        const account = await tx.logisticsCarrierAccount.create({ data: {
+          ...tenant, id: randomUUID(), code: "WF05-ACCOUNT", name: "Synthetic carrier account",
+          carrierId: carrier.id, environment: "manual", productCodes: ["standard"],
+          capabilities: { tracking: false, pdfLabel: false, insurance: false },
+        } });
+        const method = await tx.logisticsShippingMethod.create({ data: {
+          ...tenant, id: randomUUID(), code: "WF05-STANDARD", name: "Synthetic standard",
+          type: "standard", senderProfileId: sender.id, accountId: account.id, productCode: "standard",
+        } });
+        const payment = await tx.financePaymentCondition.create({ data: {
+          ...tenant, id: randomUUID(), kind: "method", code: "WF05-BILL", name: "Synthetic invoice",
+        } });
+        return { methodId: method.id, paymentMethodId: payment.id };
+      });
+      await fixture.run(async (tx, scope) => {
+        const rule = await saveOrderReviewRule(tx, scope, {
+          scope: { kind: "source_type", key: "orbit" }, expectedVersion: 0,
+          conditions: { mode: "automatic", stock: "full", payments: [{ methodId: paymentMethodId, kind: "invoice" }] },
+        });
+        await changeOrderReviewRuleState(tx, scope, rule.id, rule.version, "active");
+      });
+      const itemId = await stock(0);
+      const input = order(itemId);
+      const draft = await fixture.run((tx, scope) => createOrderDraft(tx, scope, {
+        ...input.draft, id: randomUUID(),
+        terms: { ...input.draft.terms, shippingMethodId: methodId, paymentMethodId },
+      }));
+      const submitted = await fixture.run((tx, scope) =>
+        submitOrderReview(tx, scope, { orderId: draft.id, expectedVersion: draft.version }),
+      );
+      await runReview(submitted.id, submitted.version, true);
+      const waiting = await fixture.run((tx, scope) => readOrderReview(tx, scope, submitted.id));
+      expect(waiting).toMatchObject({
+        status: "waiting", reasons: [{ code: "ORDER_REVIEW_STOCK_SHORT", level: "review" }],
+      });
+      expect((await snapshot(itemId)).reservations).toBe(0);
+      await fixture.run((tx, scope) => moveStock(tx, scope, itemId, {
+        kind: "receipt", externalKey: randomUUID(), delta: 10, reason: "Synthetic WF05 recheck receipt",
+      }));
+      const resumed = await fixture.run((tx, scope) => readOrderReview(tx, scope, submitted.id));
+      expect(resumed.status).toBe("pending");
+      await runReview(resumed.id, resumed.version, true);
+      const released = await fixture.run((tx, scope) => readOrderReview(tx, scope, submitted.id));
+      expect(released).toMatchObject({ orderId: draft.id, status: "released", readyAfterRelease: true });
+      expect((await snapshot(itemId)).reservations).toBe(1);
+    } finally {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+    }
+  });
+
 });

@@ -4,7 +4,10 @@ import type {
   AnalyticsReportInput,
 } from "./reporting.ts";
 import type { FunnelDefinition } from "./conversion-contract.ts";
-export type FunnelReportInput = AnalyticsReportInput & { funnelId?: string };
+export type FunnelReportInput = Omit<
+  AnalyticsReportInput,
+  "metricDefinition"
+> & { funnelId?: string };
 export type FunnelReportResult = Pick<
   AnalyticsReportResult,
   "period" | "source" | "metricDefinition" | "dataThrough" | "quality"

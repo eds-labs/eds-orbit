@@ -50,6 +50,7 @@ export function ImportComparison({
     return () => onReview?.(null);
   }, [report, onReview]);
   function cell(day: ComparisonDay, column: string) {
+    const delta = day.comparable ? day.delta : null;
     switch (column) {
       case "date":
         return day.date;
@@ -66,10 +67,10 @@ export function ImportComparison({
       case "matomoPageviews":
         return metricNumber(day.matomo.pageviews, "pageviews", locale);
       case "pageviewsDifference":
-        return metricNumber(day.delta.pageviews?.absolute, "pageviews", locale);
+        return metricNumber(delta?.pageviews?.absolute, "pageviews", locale);
       case "pageviewsRelative":
         return metricNumber(
-          day.delta.pageviews?.relative,
+          delta?.pageviews?.relative,
           "bounceRate",
           locale,
         );
@@ -78,7 +79,7 @@ export function ImportComparison({
       case "matomoSessions":
         return metricNumber(day.matomo.sessions, "sessions", locale);
       case "sessionsDifference":
-        return metricNumber(day.delta.sessions?.absolute, "sessions", locale);
+        return metricNumber(delta?.sessions?.absolute, "sessions", locale);
       default:
         return "—";
     }
@@ -203,6 +204,20 @@ export function ImportComparison({
                   /{" "}
                   {metricNumber(day.matomo.conversions, "conversions", locale)}
                 </p>
+                {day.goalComparisons?.length ? (
+                  <ul>
+                    {day.goalComparisons.map((goal) => (
+                      <li
+                        key={`${goal.nativeGoalId}:${goal.nativeGoalRevision}`}
+                      >
+                        {goal.nativeGoalName ?? t.conversions} · v
+                        {goal.nativeGoalRevision} / Matomo {goal.externalGoalId}
+                        : {metricNumber(goal.native, "conversions", locale)} /{" "}
+                        {metricNumber(goal.matomo, "conversions", locale)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <ul>
                   {[
                     ...new Set([...day.reasons, ...day.native.quality.reasons]),

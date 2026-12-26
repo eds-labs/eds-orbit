@@ -1,15 +1,28 @@
 import { z } from "zod";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { conversionFilters } from "../../../../../packages/analytics-store/src/conversion-report-v2.ts";
 import { analyticsReportQuery } from "./report-contract.ts";
 import {
   withAuthorizedAnalyticsStore,
   analyticsStoreInput,
   analyticsConfigurationQuality,
 } from "./reports.ts";
-export const conversionReportQuery = analyticsReportQuery.safeExtend({
-  goalId: z.uuid().optional(),
-  goalRevision: z.coerce.number().int().positive().optional(),
-});
+export const conversionReportQuery = analyticsReportQuery
+  .safeExtend({
+    goalId: z.uuid().optional(),
+    goalRevision: z.coerce.number().int().positive().optional(),
+    ...conversionFilters,
+  })
+  .superRefine((query, context) => {
+    if (
+      !query.conversionDefinition &&
+      (query.conversionClass || query.conversionSource || query.outcomeKind)
+    )
+      context.addIssue({
+        code: "custom",
+        message: "CONVERSION_DEFINITION_REQUIRED",
+      });
+  });
 export const funnelReportQuery = analyticsReportQuery.safeExtend({
   funnelId: z.uuid().optional(),
 });
@@ -18,7 +31,15 @@ export async function readAnalyticsConversions(
   id: string,
   input: unknown,
 ) {
-  const { goalId, goalRevision, ...query } = conversionReportQuery.parse(input);
+  const {
+    goalId,
+    goalRevision,
+    conversionDefinition,
+    conversionClass,
+    conversionSource,
+    outcomeKind,
+    ...query
+  } = conversionReportQuery.parse(input);
   const { result, site, remote } = await withAuthorizedAnalyticsStore(
     scope,
     id,
@@ -27,6 +48,12 @@ export async function readAnalyticsConversions(
         ...analyticsStoreInput(query, site.timezone),
         goalId,
         goalRevision,
+        ...(conversionDefinition && {
+          conversionDefinition,
+          conversionClass,
+          conversionSource,
+          outcomeKind,
+        }),
       }),
   );
   return { ...analyticsConfigurationQuality(result, remote), site };

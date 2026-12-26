@@ -1,3 +1,4 @@
+import { openArticleListOption } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesPriceRuleInput } from "../../../packages/schemas/src/sales-pricing";
@@ -57,6 +58,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   });
 
   await page.goto(root + "/inventory?erpView=articles");
+  await openArticleListOption(page, "Orbit Studio");
   await expect(page.getByRole("button", { name: "Customize columns" })).toBeVisible();
   const search = page.getByLabel("Search articles", { exact: true });
   await search.fill(sku);

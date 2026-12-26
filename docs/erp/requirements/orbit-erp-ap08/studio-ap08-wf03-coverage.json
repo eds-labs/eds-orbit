@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "task": "AP08-WF.03",
+  "module": "logistics",
+  "flag": "ORBIT_SALES_DISPATCH_WORKSPACE",
+  "profileFlag": "ORBIT_STUDIO_PROFILES",
+  "views": [
+    {
+      "viewKey": "logistics.dispatch.list",
+      "tableId": "logistics.dispatch",
+      "schemaVersion": 1,
+      "permission": "logistics.read",
+      "requiresPermissions": ["sales.read"],
+      "columns": [
+        "orderReference",
+        "customerName",
+        "status",
+        "deliveryDate",
+        "shippingMethod",
+        "shipmentState",
+        "deliveryCount"
+      ],
+      "filters": ["q", "status", "from", "to", "shippingMethodId"],
+      "sorts": [],
+      "pagination": "server",
+      "source": "Scoped Sales dispatch workspace query. Search, dates, methods and state apply before selecting page results. Due date and order ID provide the server's stable cursor order.",
+      "protected": [
+        "orderReference",
+        "openQuickView",
+        "selectForReview",
+        "checkSelection"
+      ]
+    },
+    {
+      "viewKey": "logistics.dispatch.quick",
+      "layoutType": "tabs",
+      "layoutVersion": 2,
+      "modes": ["view"],
+      "permission": "logistics.read",
+      "requiresPermissions": ["sales.read"],
+      "fields": [
+        "logistics.dispatch.customerName",
+        "logistics.dispatch.status",
+        "logistics.dispatch.deliveryDate",
+        "logistics.dispatch.shippingMethod",
+        "logistics.dispatch.shipmentState"
+      ],
+      "components": [
+        "logistics.dispatch.reasons",
+        "logistics.dispatch.positions"
+      ],
+      "protected": [
+        "orderReference",
+        "prepareDelivery",
+        "continuePick",
+        "allocateBacklog",
+        "openDeliveryNote",
+        "printDeliveryNote",
+        "saveInvoiceDraft",
+        "openInvoice",
+        "prepareShipment",
+        "openShipment"
+      ],
+      "standardLayout": "A dispatch overview with native reason codes and read-only line quantities. Action controls and the delivery-note workspace remain outside configurable placements."
+    }
+  ],
+  "evidence": [
+    "apps/web/tests/ap08-dispatch-workspace.spec.ts",
+    "apps/api/tests/sales-dispatch-workspace.integration.test.ts"
+  ]
+}
