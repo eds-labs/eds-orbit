@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { cn } from "@/lib/utils";
+import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
 
 // A non-modal side panel (WP3.8): a 420 px panel on the right on desktop,
 // where the page stays usable, and a full-height sheet above the mobile
@@ -146,7 +147,7 @@ export function Sheet({
         }
         if (
           event.key !== "Tab" ||
-          !window.matchMedia("(max-width: 760px)").matches
+          !window.matchMedia(mediaQueries["orbit-shell-mobile"]).matches
         )
           return;
         const nodes = Array.from(

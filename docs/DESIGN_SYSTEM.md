@@ -14,23 +14,41 @@ The master authorizes implementation without a design approval stop. These are i
 
 ## Tokens
 
-| Purpose                  | Value                                        |
-| ------------------------ | -------------------------------------------- |
-| Canvas                   | `#f7fcff`, restrained `#eef8ff` illumination |
-| Primary text             | `#071522`                                    |
-| Secondary / muted        | `#60738a`                                    |
-| Primary action           | `#0969ff` → `#1685ff`                        |
-| Mode surface             | `#0e2739` → `#1b3447`                        |
-| Readable content surface | white / 76% white over a stable light canvas |
-| Border                   | `#dceaf4`                                    |
-| Success                  | `#17725a` on `#e3f5ee`                       |
-| Warning                  | `#85651c` on `#fff4db`                       |
-| Error                    | `#ae3647` on a very pale rose surface        |
-| Panel radius             | 10–12 px                                     |
-| Control radius           | 4 px                                         |
-| Modal radius             | 18 px desktop / 14 px mobile                 |
+The [typed Orbit token source](../apps/web/src/platform/design-tokens/tokens.source.ts) is the authoritative technical contract. The [ODS roadmap](plans/ORBIT_DESIGN_SYSTEM.md) records the analysis, decisions, and migration order. Primitive tokens define values, semantic tokens name their intent, and component aliases preserve established values where a component has a distinct role. Use semantic roles and the existing shared components when adopting the foundation.
 
-The typography uses system Inter fallbacks, 0 tracking, fixed breakpoint-specific sizes and no downloaded font. Desktop titles are 36 px (31 px on smaller desktops), mobile 29 px. UI controls are 12–14 px; mobile form fields use 16 px to prevent iPhone focus zoom. Long reading surfaces are opaque and high contrast.
+Edit the source and run `pnpm design:tokens:generate`. Commit the updated source and generated outputs together. `pnpm design:tokens:check` renders the same outputs in memory and reports any missing or different file. It runs first in `pnpm lint`.
+
+| Generated output | Consumer |
+| --- | --- |
+| `appearance.generated.css` | `appearance.css` loads color roles and legacy aliases before applying the existing Light, Dark and System selectors. |
+| `foundation.generated.css` | `globals.css` loads the properties and Tailwind 4 mappings after Tailwind and Appearance. New utilities use names such as `p-ods-4` or `text-ods-body`. |
+| `responsive.generated.css` | Tailwind builds named variants such as `orbit-shell-mobile:` for opt-in utility consumers. |
+| `responsive.generated.cjs` | Orbit's PostCSS plugin expands authored `@media (--orbit-shell-mobile)` and `@container (--orbit-studio-form-wide)` aliases in place before Tailwind. It preserves native condition kinds, selectors and order. |
+| `tokens.generated.ts` | TypeScript consumers import the typed token references, responsive query strings, and shared numeric dimensions they need. |
+
+The initial spacing scale is 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, and 64 px. Page gutters are 18, 22, 30, and 38 px. Typography roles pair size and line height for metadata (12/16), label (13/18), body (14/21), and mobile field (16/24). Page title sizes are 29, 31, and 36 px. The control radius is 4 px, the standard panel radius is 12 px, and the modal radii are 14 px on mobile and 18 px on desktop. Initial Button sizes are 34, 40, and 44 px. New shared mobile controls use a 44 px hit target.
+
+### Compatibility
+
+| Compatibility contract | Current use |
+| --- | --- |
+| `--background`, `--foreground`, `--primary`, `--primary-foreground`, `--muted*`, `--border`, `--surface`, `--panel`, `--ring`, `--danger*`, `--success`, `--shadow`, `--dark-*`, and select chevrons | Existing CSS and Tailwind consumers retain the Arctic Blue palette, shadows, and native select glyph in all three appearance modes. The shared primary Button has its own existing white foreground and light/dark gradient stops. |
+| `--radius`, `--control-radius`, `--radius-lg`, `--page-gutter`, `--mobile-nav-height` | Existing global and module CSS keeps its computed dimensions, responsive cascade, and safe-area behavior. |
+| Legacy typography and control aliases | The root remains 14 px with the existing system font stack. Title line heights remain 1.18 and 1.24 on mobile. Native selects retain 36 px minimum height, 1.4 line height, and 120 ms transitions. The default Button keeps its 9 px gap, 10/18 px padding, and 150 ms transitions. |
+| ERP sidebar and Studio geometry | The default ERP sidebar width is 256 px and existing saved widths retain precedence. Studio layout schemas, registered IDs, and personalization continue to supply column widths, offsets, panel heights, and widget geometry. |
+
+Existing Tailwind defaults, local module literals, and the existing fallbacks for `--gap-3`, `--space-3`, and `--surface-subtle` retain their current behavior. No global definitions are introduced for those fallback-only names. ODS 03 inventories and calibrates the new-violation rules. Later work packages migrate shared patterns and modules. Keep responsive viewport and container roles separate, including the shell's inclusive 760/761 px edges, the ERP 900 px drawer and 1020/1021 px navigation edges, and Studio's distinct form and dashboard container thresholds.
+
+### Foundation verification
+
+With the isolated sidebar fixture configured, build the reference and candidate web apps using the pinned toolchain. Run the same Playwright collector against both production builds in this order.
+
+```sh
+E2E_STUDIO_PRODUCTION=1 E2E_ODS02_PARITY=record ODS02_WEB_APP_DIR=/absolute/path/to/reference/apps/web pnpm test:e2e:sidebar
+E2E_STUDIO_PRODUCTION=1 E2E_ODS02_PARITY=compare pnpm test:e2e:sidebar
+```
+
+Record creates a local reference under `.runtime`. Compare reads that reference without replacing it. Use a fresh `ODS02_BASELINE_FILE` for another reference, and set `PLAYWRIGHT_BROWSER=webkit` on both commands for WebKit. The browser-specific defaults keep the two engines' references separate.
 
 ### Disclosures and tabs
 
@@ -40,7 +58,7 @@ Use the shared Tabs component to switch between peer views with the keyboard. Us
 
 ### Appearance
 
-The account menu offers Light, Dark and System. System follows the device preference, including when it changes while Orbit is open. The preference is saved per browser in `orbit.appearance` and applied before the initial paint. The application shell and module surfaces share the appearance palette in `apps/web/src/app/appearance.css`. Dark surfaces use navy and slate with lighter text, focus indicators and status colors. Embedded tools can provide their own appearance controls.
+The account menu offers Light, Dark and System. System follows the device preference, including when it changes while Orbit is open. The preference is saved per browser in `orbit.appearance` and applied before the initial paint. The application shell and module surfaces share the generated appearance palette loaded by `apps/web/src/app/appearance.css`. Dark surfaces use navy and slate with lighter text, focus indicators and status colors. Embedded tools can provide their own appearance controls.
 
 ## Composition
 
@@ -112,7 +130,7 @@ Use [`orbit-ui-ux`](../.agents/skills/orbit-ui-ux/SKILL.md#compose-business-reco
 
 ## Components and behavior
 
-The code-owned UI primitives use shadcn-compatible composition (CVA Button variants, Radix Slot `asChild`, FieldGroup/Field, Input/Textarea, Alert, Badge, Skeleton, Empty) and Lucide outline icons. Native dialogs provide focus trapping, Escape behavior and an accessible title. Theme choices are centralized in `apps/web/src/app/globals.css`.
+The code-owned UI primitives use shadcn-compatible composition (CVA Button variants, Radix Slot `asChild`, FieldGroup/Field, Input/Textarea, Alert, Badge, Skeleton, Empty) and Lucide outline icons. Native dialogs provide focus trapping, Escape behavior and an accessible title. Shared appearance values come from the typed token source and are loaded by the application stylesheet.
 
 Every data view has loading, empty and API error states. Mutations have a pending lock, server-derived errors and success feedback. A project-scoped React context controls role presentation; server authorization remains authoritative. Viewer controls are read-only. Source/fact/policy/credential and brand-rights changes use owner controls matching API permissions.
 

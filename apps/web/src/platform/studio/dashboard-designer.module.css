@@ -408,7 +408,7 @@
   grid-column: 1;
 }
 
-@container (max-width: 50rem) {
+@container (--orbit-studio-dashboard-medium) {
   .preview:not([data-device]) .grid,
   .preview[data-device="auto"] .grid {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -420,7 +420,7 @@
   }
 }
 
-@container (max-width: 34rem) {
+@container (--orbit-studio-dashboard-compact) {
   .preview:not([data-device]) .grid,
   .preview[data-device="auto"] .grid {
     grid-template-columns: minmax(0, 1fr);
@@ -432,7 +432,7 @@
   }
 }
 
-@media (max-width: 1230px) {
+@media (--orbit-studio-dashboard-designer-compact) {
   .editor,
   .editor[data-personal] {
     grid-template-columns: minmax(10rem, 1fr) minmax(0, 3fr);
@@ -443,7 +443,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .editor,
   .editor[data-personal] {
     grid-template-columns: minmax(0, 1fr);

@@ -110,12 +110,12 @@
   gap: 12px;
 }
 
-@media (max-width: 1020px) {
+@media (--orbit-erp-inline-filters-compact) {
   .frame.frame {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .row > a,
   .disclosure {
     min-block-size: 44px;

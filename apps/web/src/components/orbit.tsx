@@ -1,5 +1,6 @@
 "use client";
 import { DashboardLinks } from "@/platform/dashboard/runtime";
+import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
 import { dashboardRuntimeHref } from "@/platform/dashboard/api";
 import { dashboardRegistry } from "../../../../packages/studio/src/dashboard";
 import {
@@ -231,7 +232,7 @@ function OrbitSession({
     [createdProject, setCreatedProject] = useState(""),
     [revision, setRevision] = useState(0),
     [compact, setCompact] = useState(false);
-  const [erpSidebarWidth, setErpSidebarWidth] = useState(defaultErpSidebarWidth);
+  const [erpSidebarWidth, setErpSidebarWidth] = useState<number>(defaultErpSidebarWidth);
   const userId = identity.data?.user.id;
   useEffect(() => {
     if (userId) setErpSidebarWidth(readErpSidebarWidth(userId));
@@ -683,7 +684,7 @@ function OrbitSession({
     }
     document.addEventListener("keydown", handle);
     const drawerMedia = matchMedia(
-      menu === "erp" ? erpDrawerMedia : "(max-width: 760px)",
+      menu === "erp" ? erpDrawerMedia : mediaQueries["orbit-shell-mobile"],
     );
     const closeOnDesktop = () => {
       if (!drawerMedia.matches && (menu === "erp" || !sidebar?.closest(".erp-shell"))) {
