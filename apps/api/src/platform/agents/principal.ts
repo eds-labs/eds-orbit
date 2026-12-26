@@ -45,6 +45,10 @@ export type AgentPrincipal = {
   agentId: string;
   agentVersion: number;
   workOrderId: string;
+  /** Server-owned metadata for a confirmed native test or retry. */
+  runMode?: "live" | "test";
+  retryOfWorkOrderId?: string;
+  retryRootWorkOrderId?: string;
   rootWorkOrderId?: string;
   /** 0 for a root work order; at most 2 (ADR 0021 §8). */
   depth: number;

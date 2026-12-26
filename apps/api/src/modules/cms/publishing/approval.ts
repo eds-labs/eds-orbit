@@ -66,6 +66,7 @@ const publishPayload = z
       .object({ mode: z.enum(["now", "at"]), at: z.string().nullable(), local: z.string().nullable(), timeZone: z.string() })
       .strict(),
     recoveredAgent: z.literal(true).optional(),
+    agentRequest: z.strictObject({ lineage: z.uuid(), argsHash: hex64 }).optional(),
     ...decision,
   })
   .strict();
@@ -333,7 +334,14 @@ async function isRecoveredAgentOrder(tx: DbTx, scope: Scope, by: RequestedBy) {
  * directly; anyone else asks. Without `revisionId` the current draft becomes
  * a revision first. Returns how it went and the entry.
  */
-export async function requestPublication(tx: DbTx, scope: Scope, entryId: string, raw: unknown, by: RequestedBy = { kind: "user", userId: scope.userId }) {
+export async function requestPublication(
+  tx: DbTx,
+  scope: Scope,
+  entryId: string,
+  raw: unknown,
+  by: RequestedBy = { kind: "user", userId: scope.userId },
+  agentRequest?: PublishPayload["agentRequest"],
+) {
   const input = publishInput.parse(raw ?? {});
   const entry = await lockEntry(tx, scope, entryId);
   if (entry.archivedAt) throw refused("CMS_ENTRY_ARCHIVED", 409);
@@ -370,6 +378,7 @@ export async function requestPublication(tx: DbTx, scope: Scope, entryId: string
       timeZone: schedule.timeZone,
     },
     ...(recoveredAgent ? { recoveredAgent: true } : {}),
+    ...(by.kind === "agent" && agentRequest ? { agentRequest } : {}),
     ...rules,
   };
   if (direct) {
