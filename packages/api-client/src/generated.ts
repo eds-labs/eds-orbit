@@ -4313,6 +4313,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/campaign-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/campaign-catalog */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_campaign_catalog"];
+        put?: never;
+        /** /api/projects/:projectId/analytics/sites/:siteId/campaign-catalog */
+        post: operations["POST__api_projects__projectId_analytics_sites__siteId_campaign_catalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/campaign-catalog/{campaignId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/analytics/sites/:siteId/campaign-catalog/:campaignId/link */
+        post: operations["POST__api_projects__projectId_analytics_sites__siteId_campaign_catalog__campaignId_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/analytics/sites/{siteId}/attribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/analytics/sites/:siteId/attribution */
+        get: operations["GET__api_projects__projectId_analytics_sites__siteId_attribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/analytics/sites/{siteId}/provider-selection": {
         parameters: {
             query?: never;
@@ -19066,6 +19118,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/seo/websites/{websiteId}/analytics/attribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/seo/websites/:websiteId/analytics/attribution */
+        get: operations["GET__api_projects__projectId_seo_websites__websiteId_analytics_attribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/seo/websites/{websiteId}/analytics/goals": {
         parameters: {
             query?: never;
@@ -23830,7 +23899,85 @@ export interface paths {
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: never;
+    schemas: {
+        /** OrbitSiteAttributionReport */
+        "def-0": {
+            /** @enum {string} */
+            source: "orbit-native";
+            /** @enum {string} */
+            metricDefinition: "orbit-attribution-v1";
+            /** @enum {string} */
+            model: "session_source" | "first_touch" | "last_non_direct";
+            /** @enum {string} */
+            dimension: "campaign" | "source" | "country" | "region";
+            campaignId: string | null;
+            macroGoalId: string | null;
+            page: null | string;
+            sourceFilter: ("organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral" | "direct") | null;
+            lookbackDays: number;
+            period: {
+                /** Format: date */
+                startDate: string;
+                /** Format: date */
+                endDate: string;
+                /** Format: date-time */
+                start: string;
+                /** Format: date-time */
+                end: string;
+                timezone: string;
+            };
+            dataThrough: string | null;
+            quality: {
+                /** @enum {string} */
+                status: "observed" | "partial" | "empty";
+                reasons: string[];
+                observedEvents: number;
+                historicalBrowserEvents: number;
+                unknownAcquisitionEvents: number;
+                unknownIdentityEvents: number;
+                ambiguousIdentityEvents: number;
+                unknownCampaignEntries: number;
+                invalidCampaignEntries: number;
+                unknownGeographyEvents: number | null;
+                samePeriodConfirmedAcquisition: null | boolean;
+                paidRevenueComplete: null | boolean;
+                lateArrivalWindowOpen: boolean;
+                macroGoalConfigured: null | boolean;
+                unattributedConfirmedOutcomes: number;
+                pendingEvents: number;
+                quarantinedEvents: number;
+                pendingMaterializations: number;
+            };
+            rows: {
+                key: string;
+                label: string;
+                campaignId: string | null;
+                channel: ("organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral" | "direct") | null;
+                platform: null | string;
+                visitors: number | null;
+                sessions: number | null;
+                pageviews: number | null;
+                events: number | null;
+                microConversions: number | null;
+                macroConversions: number | null;
+                macroEligibleSessions: number | null;
+                macroConvertedSessions: number | null;
+                macroConversionRate: number | null;
+                grossPaidByCurrency: {
+                    currency: string;
+                    amountMinor: string;
+                    minorUnitExponent: number;
+                }[];
+            }[];
+            totalRows: number;
+            site: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                timezone: string;
+            };
+        };
+    };
     responses: never;
     parameters: never;
     requestBodies: never;
@@ -68954,7 +69101,12 @@ export interface operations {
     };
     GET__api_projects__projectId_ads_website_analytics: {
         parameters: {
-            query?: never;
+            query?: {
+                campaignId?: string;
+                attributionModel?: "session_source" | "first_touch" | "last_non_direct";
+                attributionDimension?: "campaign" | "source" | "country" | "region";
+                macroGoalId?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -68970,6 +69122,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -68981,6 +69135,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -71375,6 +71531,607 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_analytics_sites__siteId_campaign_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        campaigns: {
+                            source: string;
+                            medium: string;
+                            name: string;
+                            term?: string;
+                            content?: string;
+                            sourcePlatform?: string;
+                            creativeFormat?: string;
+                            marketingTactic?: string;
+                            /** @enum {string} */
+                            channel: "organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral";
+                            label: string;
+                            /** Format: uri */
+                            destination: string;
+                            /** @default [] */
+                            legacyAliases: string[];
+                            costBinding?: {
+                                source: string;
+                                accountId: string;
+                                externalCampaignId: string;
+                                currency: string;
+                                timezone: string;
+                            };
+                            id: string & (string);
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        campaigns: {
+                            source: string;
+                            medium: string;
+                            name: string;
+                            term?: string;
+                            content?: string;
+                            sourcePlatform?: string;
+                            creativeFormat?: string;
+                            marketingTactic?: string;
+                            /** @enum {string} */
+                            channel: "organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral";
+                            label: string;
+                            /** Format: uri */
+                            destination: string;
+                            /** @default [] */
+                            legacyAliases: string[];
+                            costBinding?: {
+                                source: string;
+                                accountId: string;
+                                externalCampaignId: string;
+                                currency: string;
+                                timezone: string;
+                            };
+                            id: string & (string);
+                        }[];
+                        canManage: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_analytics_sites__siteId_campaign_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    source: string;
+                    medium: string;
+                    name: string;
+                    term?: string;
+                    content?: string;
+                    sourcePlatform?: string;
+                    creativeFormat?: string;
+                    marketingTactic?: string;
+                    /** @enum {string} */
+                    channel: "organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral";
+                    label: string;
+                    destination: string;
+                    /** @default [] */
+                    legacyAliases?: string[];
+                    costBinding?: {
+                        source: string;
+                        accountId: string;
+                        externalCampaignId: string;
+                        currency: string;
+                        timezone: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        source: string;
+                        medium: string;
+                        name: string;
+                        term?: string;
+                        content?: string;
+                        sourcePlatform?: string;
+                        creativeFormat?: string;
+                        marketingTactic?: string;
+                        /** @enum {string} */
+                        channel: "organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral";
+                        label: string;
+                        /** Format: uri */
+                        destination: string;
+                        /** @default [] */
+                        legacyAliases: string[];
+                        costBinding?: {
+                            source: string;
+                            accountId: string;
+                            externalCampaignId: string;
+                            currency: string;
+                            timezone: string;
+                        };
+                        id: string & (string);
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_analytics_sites__siteId_campaign_catalog__campaignId_link: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+                campaignId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destination?: string;
+                    /** @default false */
+                    replaceExisting?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        /** Format: uuid */
+                        campaignId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                        /** Format: uuid */
+                        campaignId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_analytics_sites__siteId_attribution: {
+        parameters: {
+            query?: {
+                metricDefinition?: "orbit-attribution-v1";
+                startDate?: string;
+                endDate?: string;
+                from?: string;
+                to?: string;
+                model?: "session_source" | "first_touch" | "last_non_direct";
+                dimension?: "campaign" | "source" | "country" | "region";
+                source?: "organic_search" | "paid_search" | "paid_social" | "paid_other" | "social" | "email" | "referral" | "direct";
+                campaignId?: string;
+                macroGoalId?: string;
+                page?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["def-0"];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["def-0"];
                 };
             };
             /** @description Default Response */
@@ -76219,7 +76976,12 @@ export interface operations {
     };
     GET__api_projects__projectId_cms_articles__articleId_analytics: {
         parameters: {
-            query?: never;
+            query?: {
+                campaignId?: string;
+                attributionModel?: "session_source" | "first_touch" | "last_non_direct";
+                attributionDimension?: "campaign" | "source" | "country" | "region";
+                macroGoalId?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -76236,6 +76998,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -76247,6 +77011,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -261851,6 +262617,133 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_seo_websites__websiteId_analytics_attribution: {
+        parameters: {
+            query: {
+                startDate: string;
+                endDate: string;
+                page?: string;
+                campaignId?: string;
+                attributionDimension?: "campaign" | "source" | "country" | "region";
+                macroGoalId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                websiteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attribution: components["schemas"]["def-0"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        attribution: components["schemas"]["def-0"];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_seo_websites__websiteId_analytics_goals: {
         parameters: {
             query?: never;
@@ -267855,7 +268748,12 @@ export interface operations {
     };
     GET__api_projects__projectId_social_website_analytics: {
         parameters: {
-            query?: never;
+            query?: {
+                campaignId?: string;
+                attributionModel?: "session_source" | "first_touch" | "last_non_direct";
+                attributionDimension?: "campaign" | "source" | "country" | "region";
+                macroGoalId?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -267871,6 +268769,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -267882,6 +268782,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -289356,7 +290258,12 @@ export interface operations {
     };
     GET__api_projects__projectId_marketing_website_analytics: {
         parameters: {
-            query?: never;
+            query?: {
+                campaignId?: string;
+                attributionModel?: "session_source" | "first_touch" | "last_non_direct";
+                attributionDimension?: "campaign" | "source" | "country" | "region";
+                macroGoalId?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -289372,6 +290279,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };
@@ -289383,6 +290292,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        attribution?: components["schemas"]["def-0"];
+                    } & {
                         [key: string]: unknown;
                     };
                 };

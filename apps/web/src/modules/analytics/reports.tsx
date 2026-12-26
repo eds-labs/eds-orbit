@@ -12,6 +12,8 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { attributionText } from "@/platform/analytics/attribution-labels";
+import { AppLink } from "@/platform/ui/app-link";
 import { useShell } from "@/platform/shell/shell-context";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import {
@@ -83,7 +85,7 @@ export function AnalyticsReportPage({ view }: { view: ReportView }) {
 }
 function ReportWorkspace({ view }: { view: ReportView }) {
   const { project, locale, refresh: refreshWorkspace } = useWorkspace();
-  const { features } = useShell();
+  const { features, hrefOf } = useShell();
   const search = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -196,6 +198,20 @@ function ReportWorkspace({ view }: { view: ReportView }) {
         title={t[view]}
         description={view === "realtime" ? t.realtimeHint : t.intro}
       >
+        {chosen && (view === "dashboard" || view === "campaigns" || view === "sources") && (
+          <Button asChild variant="outline">
+            <AppLink
+              href={`${hrefOf("analytics-attribution")}?${new URLSearchParams({
+                site: chosen.id,
+                startDate: selection.startDate,
+                endDate: selection.endDate,
+                dimension: view === "sources" ? "source" : "campaign",
+              })}`}
+            >
+              {attributionText(locale)("title")}
+            </AppLink>
+          </Button>
+        )}
         <Button
           variant="outline"
           disabled={!chosen || (view !== "dashboard" && resource.loading)}

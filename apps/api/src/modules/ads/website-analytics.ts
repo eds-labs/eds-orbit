@@ -3,6 +3,7 @@ import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { ADS_ANALYTICS_READ } from "./permissions.ts";
 import {
   websiteAnalyticsQuery,
+  websiteAttributionSchema,
   queryBinding,
   type WebsiteAnalyticsResult,
 } from "../../platform/analytics/providers.ts";
@@ -111,7 +112,14 @@ export const adsWebsiteAnalyticsRoutes: RoutesContribution = ({
 }) => {
   app.get(
     "/api/projects/:projectId/ads/website-analytics",
-    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    {
+      attachValidation: true,
+      config: {
+        rateLimit: { max: 30, timeWindow: "1 minute" },
+        openApiResponse: "declared",
+      },
+      schema: websiteAttributionSchema,
+    },
     async (req, reply) => {
       const { projectId } = req.params as { projectId: string };
       const scope = await scopeFor(auth, req, projectId, ADS_ANALYTICS_READ);
@@ -122,8 +130,9 @@ export const adsWebsiteAnalyticsRoutes: RoutesContribution = ({
         "ads",
         ADS_ANALYTICS_READ,
         queryBinding(query),
-        query,
+        { ...query, includeCampaignCosts: true },
       );
+      if (report.attribution) return report;
       return {
         ...report,
         performance: campaignPerformance(report, scope, query.campaign, null),

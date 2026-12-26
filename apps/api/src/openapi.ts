@@ -1,3 +1,4 @@
+import { attributionResponseSchema } from "./platform/analytics/attribution-http-schema.ts";
 import type { SwaggerTransformObject } from "@fastify/swagger";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -35,6 +36,7 @@ const entity = {
   },
 };
 export function installOpenApiSchemas(app: FastifyInstance) {
+  app.addSchema(attributionResponseSchema);
   app.addHook("onRoute", (route) => {
     if (!route.url.startsWith("/api/")) return;
     if (route.url.startsWith("/api/auth/")) {

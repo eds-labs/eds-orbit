@@ -6,7 +6,9 @@ type ReportMetric =
   | "conversions"
   | "bounceRate"
   | "averageDurationSeconds";
-export type AnalyticsSites = { sites: { id: string; name: string }[] };
+export type AnalyticsSites = {
+  sites: { id: string; name: string; trafficClass?: "measurement" | "test" }[];
+};
 export const analyticsPath = (projectId: string, suffix: string) =>
   `/projects/${encodeURIComponent(projectId)}/analytics${suffix}`;
 export const dateLabel = (value: string | null, locale: string) =>

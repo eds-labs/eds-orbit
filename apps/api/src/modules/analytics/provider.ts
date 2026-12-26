@@ -1,3 +1,9 @@
+import {
+  attributedCampaignPerformance,
+  readCampaignCosts,
+} from "./campaign-costs.ts";
+import { hasAttributionSelection } from "../../platform/analytics/providers.ts";
+import { readAnalyticsAttribution } from "./attribution.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { conversionConfigSchema } from "../../../../../packages/analytics-store/src/index.ts";
@@ -75,6 +81,60 @@ export const nativeAnalyticsProvider: WebsiteAnalyticsProvider = {
   async read(scope, binding, request) {
     if (binding.provider !== "native")
       throw new DomainError("ANALYTICS_BINDING_INVALID", 400);
+    if (hasAttributionSelection(request)) {
+      const attribution = await readAnalyticsAttribution(
+        scope,
+        binding.siteId,
+        {
+          startDate: request.startDate,
+          endDate: request.endDate,
+          model: request.attributionModel,
+          dimension: request.attributionDimension,
+          campaignId: request.campaignId,
+          macroGoalId: request.macroGoalId,
+          page: request.page,
+          source: request.source,
+        },
+      );
+      const cost =
+        request.includeCampaignCosts && attribution.campaignId
+          ? await readCampaignCosts(
+              scope,
+              binding.siteId,
+              attribution.campaignId,
+              attribution.period,
+            )
+          : null;
+      return {
+        binding,
+        source: attribution.source,
+        ...(request.includeCampaignCosts && {
+          performance: attributedCampaignPerformance(attribution, cost),
+        }),
+        metricDefinition: attribution.metricDefinition,
+        attribution,
+        period: attribution.period,
+        dataThrough: attribution.dataThrough,
+        quality: { ...attribution.quality, missingDays: [] },
+        // Attributed groups overlap at visitor and session level.
+        metrics: {
+          pageviews: null,
+          sessions: null,
+          visitors: null,
+          conversions: null,
+          convertedSessions: null,
+          revenue: null,
+        },
+        rows: attribution.rows.map((row) => ({
+          key: row.key,
+          label: row.label,
+          pageviews: row.pageviews,
+          sessions: row.sessions,
+          visitors: row.visitors,
+          events: row.events,
+        })),
+      };
+    }
     const query = {
       startDate: request.startDate,
       endDate: request.endDate,

@@ -21,6 +21,14 @@ const configuration = z.object({
   ANALYTICS_RATE_LIMIT: z.coerce.number().int().min(1).max(10000).default(120),
   ANALYTICS_METRICS_TOKEN: z.string().min(32).optional(),
   ANALYTICS_EXCLUDED_IPS: z.string().default(""),
+  ANALYTICS_GEO_MODE: z.enum(["off", "direct", "proxy"]).default("off"),
+  ANALYTICS_GEO_DATABASE_FILE: z.string().min(1).optional(),
+  ANALYTICS_GEO_TRUSTED_PEERS: z.string().default(""),
+  ANALYTICS_GEO_SITE_IDS: z.string().default("").transform((value) => {
+    const ids = value.split(",").map((id) => id.trim().toLowerCase());
+    const uuid = z.uuid();
+    return new Set(ids.every((id) => uuid.safeParse(id).success) ? ids : []);
+  }),
 });
 export function collectorConfig(env: NodeJS.ProcessEnv = process.env) {
   const result = configuration.safeParse(env);

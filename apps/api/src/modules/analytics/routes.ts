@@ -1,3 +1,5 @@
+import { analyticsAttributionRoutes } from "./attribution.ts";
+import { analyticsCampaignRoutes } from "./campaign-routes.ts";
 import { analyticsAssessmentRoutes } from "./assessment-routes.ts";
 import { analyticsComparisonRoutes } from "./comparison-routes.ts";
 import { analyticsImportRoutes } from "./import-routes.ts";
@@ -30,6 +32,8 @@ const sitesQuery = z.strictObject({
 });
 export const analyticsRoutes: RoutesContribution = (context) => {
   analyticsImportRoutes(context);
+  analyticsCampaignRoutes(context);
+  analyticsAttributionRoutes(context);
   analyticsComparisonRoutes(context);
   analyticsReportRoutes(context);
   analyticsAssessmentRoutes(context);

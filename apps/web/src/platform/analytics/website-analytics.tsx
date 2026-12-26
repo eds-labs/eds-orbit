@@ -29,6 +29,17 @@ import {
   exactCurrencyValue,
   type ConversionV2Breakdown,
 } from "./conversions";
+import { attributionText, performanceReason } from "./attribution-labels";
+import {
+  AttributionDates,
+  AttributionFacts,
+  AttributionFields,
+  defaultAttributionFilters,
+  moduleAttributionQuery,
+  type AttributionFilters,
+  type AttributionReport,
+} from "./attribution-report";
+import { CampaignLinks } from "./campaign-links";
 import styles from "./website-analytics.module.css";
 export type AnalyticsBinding =
   | {
@@ -272,6 +283,7 @@ export type WebsiteAnalyticsResult = {
     convertedSessions: number | null;
     revenue: { currency: string; revenueMicros: number }[] | null;
   };
+  attribution?: AttributionReport;
   performance?: {
     costMicros: number | null;
     currency: string | null;
@@ -437,39 +449,10 @@ export function WebsiteAnalyticsFacts({
         {t.missingDays}: {report.quality.missingDays.length}
       </p>
       {report.performance && (
-        <div>
-          <h3>
-            {providerText(locale).cpc} / {providerText(locale).cpa} /{" "}
-            {providerText(locale).roas}
-          </h3>
-          <dl className={styles.coverage}>
-            {(["cpcMicros", "cpaMicros", "roas"] as const).map((key) => (
-              <div key={key}>
-                <dt>
-                  {key === "cpcMicros"
-                    ? providerText(locale).cpc
-                    : key === "cpaMicros"
-                      ? providerText(locale).cpa
-                      : providerText(locale).roas}
-                </dt>
-                <dd>
-                  {report.performance![key] === null
-                    ? "—"
-                    : key === "roas"
-                      ? new Intl.NumberFormat(locale, {
-                          maximumFractionDigits: 2,
-                        }).format(report.performance![key]!)
-                      : report.performance!.currency
-                        ? new Intl.NumberFormat(locale, {
-                            style: "currency",
-                            currency: report.performance!.currency,
-                          }).format(report.performance![key]! / 1000000)
-                        : "—"}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+        <WebsiteAnalyticsPerformance
+          performance={report.performance}
+          locale={locale}
+        />
       )}
       {report.rows.length ? (
         <div
@@ -503,15 +486,87 @@ export function WebsiteAnalyticsFacts({
     </>
   );
 }
-export function WebsiteAnalyticsPanel({
-  module,
-  articleId,
-  cmsSites = [],
+function WebsiteAnalyticsPerformance({
+  performance,
+  locale,
 }: {
+  performance: NonNullable<WebsiteAnalyticsResult["performance"]>;
+  locale: "de" | "en";
+}) {
+  const t = providerText(locale);
+  const a = attributionText(locale);
+  const metrics = {
+    costMicros: a("cost"),
+    cpcMicros: t.cpc,
+    cpaMicros: t.cpa,
+    roas: t.roas,
+  };
+  return (
+    <div>
+      <h3>
+        {t.cpc} / {t.cpa} / {t.roas}
+      </h3>
+      <dl className={styles.coverage}>
+        {(Object.keys(metrics) as (keyof typeof metrics)[]).map((key) => {
+          const value = performance[key];
+          const formatter =
+            key === "roas"
+              ? new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+              : performance.currency
+                ? new Intl.NumberFormat(locale, {
+                    style: "currency",
+                    currency: performance.currency,
+                  })
+                : null;
+          return (
+            <div key={key}>
+              <dt>{metrics[key]}</dt>
+              <dd>
+                {value == null || !formatter
+                  ? "—"
+                  : formatter.format(key === "roas" ? value : value / 1000000)}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {!!performance.reasons.length && (
+        <details>
+          <summary>{reportText(locale).limitations}</summary>
+          <ul>
+            {performance.reasons.map((reason) => (
+              <li key={reason}>
+                {performanceReason(reason, locale) ??
+                  reasonText(reason, locale)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+type WebsiteAnalyticsPanelProps = {
   cmsSites?: { id: string; name: string }[];
   module: "marketing" | "social" | "ads" | "cms";
   articleId?: string;
-}) {
+};
+
+export function WebsiteAnalyticsPanel(props: WebsiteAnalyticsPanelProps) {
+  const { project } = useWorkspace();
+  return (
+    <ScopedWebsiteAnalyticsPanel
+      key={`${project.id}:${props.module}:${props.articleId ?? ""}`}
+      {...props}
+    />
+  );
+}
+
+function ScopedWebsiteAnalyticsPanel({
+  module,
+  articleId,
+  cmsSites = [],
+}: WebsiteAnalyticsPanelProps) {
   const { project, locale } = useWorkspace();
   const rt = reportText(locale);
   const t = providerText(locale);
@@ -519,13 +574,22 @@ export function WebsiteAnalyticsPanel({
   const [binding, setBinding] = useState<AnalyticsBinding | null>(null);
   const [dates, setDates] = useState(() => defaultPeriod(project.timezone));
   const [campaign, setCampaign] = useState("");
+  const [attribution, setAttribution] = useState<AttributionFilters | null>(
+    null,
+  );
+  const at = attributionText(locale);
   const [goalId, setGoalId] = useState("");
   const goals = useResource<{
-    goals: { id: string; name: string; classification?: string }[];
+    goals: {
+      id: string;
+      name: string;
+      classification?: string;
+      kind: string;
+    }[];
   }>(
     module === "ads" &&
       binding?.provider === "native" &&
-      binding.conversionDefinition &&
+      (binding.conversionDefinition || attribution) &&
       binding.siteId
       ? analyticsPath(
           project.id,
@@ -538,6 +602,29 @@ export function WebsiteAnalyticsPanel({
   const [invalid, setInvalid] = useState(false);
   const result = useResource<WebsiteAnalyticsResult>(path);
   const report = result.path === path && !result.error ? result.data : null;
+  const reportPath = `/projects/${encodeURIComponent(project.id)}/${module}/${module === "cms" ? `articles/${encodeURIComponent(articleId ?? "")}/analytics` : "website-analytics"}`;
+  const nativeSiteId =
+    binding?.provider === "native" ? binding.siteId : undefined;
+  const activeCampaign = path
+    ? (new URLSearchParams(path.slice(path.indexOf("?") + 1)).get(
+        "campaignId",
+      ) ?? "")
+    : "";
+
+  function drillDown(campaignId: string) {
+    if (!path || !report?.attribution) return;
+    const query = new URLSearchParams(path.slice(path.indexOf("?") + 1));
+    if (campaignId) query.set("campaignId", campaignId);
+    else query.delete("campaignId");
+    setAttribution({
+      ...defaultAttributionFilters,
+      model: report.attribution.model,
+      dimension: report.attribution.dimension,
+      campaignId,
+    });
+    setPath(`${reportPath}?${query}`);
+  }
+
   return (
     <section className="panel">
       <div className="panel-head">
@@ -562,18 +649,18 @@ export function WebsiteAnalyticsPanel({
               ...binding,
               ...dates,
               dimension: module === "cms" ? "page" : "campaign",
-              ...(campaign ? { campaign } : {}),
-              ...(module === "ads" &&
-              binding.provider === "native" &&
-              binding.conversionDefinition &&
-              goalId
-                ? { goalId, conversionClass: "macro" }
+              ...(!attribution && campaign ? { campaign } : {}),
+              ...moduleAttributionQuery(nativeSiteId ? attribution : null),
+              ...(module === "ads" && binding.provider === "native" && goalId
+                ? attribution
+                  ? { macroGoalId: goalId }
+                  : binding.conversionDefinition
+                    ? { goalId, conversionClass: "macro" }
+                    : {}
                 : {}),
               ...(module === "cms" && cmsSiteId ? { cmsSiteId } : {}),
             });
-            setPath(
-              `/projects/${encodeURIComponent(project.id)}/${module}/${module === "cms" ? `articles/${encodeURIComponent(articleId ?? "")}/analytics` : "website-analytics"}?${query}`,
-            );
+            setPath(`${reportPath}?${query}`);
           }}
         >
           <AnalyticsBindingFields
@@ -581,13 +668,14 @@ export function WebsiteAnalyticsPanel({
             onChange={(value) => {
               setBinding(value);
               setGoalId("");
+              setAttribution(null);
               setPath(null);
             }}
           />
           <div className={styles.filters}>
             {module === "ads" &&
               binding?.provider === "native" &&
-              binding.conversionDefinition && (
+              (binding.conversionDefinition || attribution) && (
                 <Field>
                   <FieldLabel htmlFor={`${id}-goal`}>
                     {conversionText(locale).macro} · {t.cpa}
@@ -599,7 +687,11 @@ export function WebsiteAnalyticsPanel({
                   >
                     <option value="">{conversionText(locale).allGoals}</option>
                     {goals.data?.goals
-                      .filter((goal) => goal.classification === "macro")
+                      .filter(
+                        (goal) =>
+                          goal.classification === "macro" &&
+                          (!attribution || goal.kind === "business"),
+                      )
                       .map((goal) => (
                         <option key={goal.id} value={goal.id}>
                           {goal.name}
@@ -626,37 +718,8 @@ export function WebsiteAnalyticsPanel({
                 </select>
               </Field>
             )}
-            <Field>
-              <FieldLabel htmlFor={`${id}-start`}>{rt.start}</FieldLabel>
-              <Input
-                id={`${id}-start`}
-                type="date"
-                required
-                value={dates.startDate}
-                onChange={(event) =>
-                  setDates((value) => ({
-                    ...value,
-                    startDate: event.target.value,
-                  }))
-                }
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${id}-end`}>{rt.end}</FieldLabel>
-              <Input
-                id={`${id}-end`}
-                type="date"
-                required
-                value={dates.endDate}
-                onChange={(event) =>
-                  setDates((value) => ({
-                    ...value,
-                    endDate: event.target.value,
-                  }))
-                }
-              />
-            </Field>
-            {module !== "cms" && (
+            <AttributionDates {...dates} locale={locale} onChange={setDates} />
+            {module !== "cms" && !attribution && (
               <Field>
                 <FieldLabel htmlFor={`${id}-campaign`}>{t.campaign}</FieldLabel>
                 <Input
@@ -667,18 +730,70 @@ export function WebsiteAnalyticsPanel({
                 />
               </Field>
             )}
+          </div>
+          {nativeSiteId && (
+            <Field>
+              <FieldLabel htmlFor={`${id}-attribution`}>
+                <input
+                  id={`${id}-attribution`}
+                  type="checkbox"
+                  checked={attribution !== null}
+                  onChange={(event) => {
+                    setAttribution(
+                      event.target.checked ? defaultAttributionFilters : null,
+                    );
+                    setGoalId("");
+                  }}
+                />{" "}
+                {at("analysis")}
+              </FieldLabel>
+            </Field>
+          )}
+          {nativeSiteId && attribution && (
+            <div className={styles.filters}>
+              <AttributionFields
+                projectId={project.id}
+                siteId={nativeSiteId}
+                locale={locale}
+                selection={attribution}
+                onChange={setAttribution}
+              />
+            </div>
+          )}
+          <div className={styles.actions}>
             <Button type="submit" disabled={!binding}>
               {rt.apply}
             </Button>
           </div>
         </form>
         {invalid && <Alert kind="error">{rt.invalidDates}</Alert>}
-        <ResourceError error={result.error} retry={result.refresh} />
+        <ResourceError
+          error={path && result.errorPath === path ? result.error : null}
+          retry={result.refresh}
+        />
         {result.loading && path && <Loading />}
-        {report && (
-          <WebsiteAnalyticsFacts report={report} locale={locale} />
-        )}{" "}
-        {module === "ads" && <Alert>{t.cost}</Alert>}
+        {report?.attribution ? (
+          <>
+            <AttributionFacts
+              report={report.attribution}
+              locale={locale}
+              activeCampaign={activeCampaign}
+              onCampaignChange={drillDown}
+            />
+            {report.performance && (
+              <WebsiteAnalyticsPerformance
+                performance={report.performance}
+                locale={locale}
+              />
+            )}
+          </>
+        ) : (
+          report && <WebsiteAnalyticsFacts report={report} locale={locale} />
+        )}
+        {module === "ads" && (
+          <Alert>{report?.attribution ? at("noCost") : t.cost}</Alert>
+        )}
+        {module !== "cms" && <CampaignLinks />}
       </div>
     </section>
   );

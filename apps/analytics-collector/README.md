@@ -1,4 +1,4 @@
-# Independent Analytics Collector (AP01 development)
+# Independent Analytics Collector
 
 Run from repository root with the pinned Node runtime and existing dependencies:
 
@@ -18,7 +18,7 @@ HTTP process requires `ANALYTICS_DATABASE_URL` with the dedicated ingest role. W
 
 `POST /v1/server-events` uses the same strict body and a site-specific `Authorization: Bearer <secret>` issued once by Orbit administration. It does not require a browser Origin, but every event URL must still belong to the configured site. Missing, revoked or cross-site credentials fail. The collector stamps `source: server`; public input cannot choose provenance. Store the key only on the backend, never in the browser SDK. Keep each event UUID stable across retries. Successful retries return 202 without duplicate facts. Consent remains explicit and required where site policy requires it.
 
-Optional `visitorId` and `sessionId` require consent. Device classifications accept only coarse enum values, never a raw user agent; campaign fields are bounded labels. SDK safe-route/event allowlists are publisher controls and are documented in its README. Geographic location is not inferred from IP or browser language.
+Optional `visitorId` and `sessionId` require consent. Device classifications accept only coarse enum values, never a raw user agent; campaign fields are bounded labels. SDK safe-route/event allowlists are publisher controls and are documented in its README. Optional local geographic enrichment is disabled by default.
 
 The worker performs bounded automatic retention; partition maintenance has a separate administrative process. Operational counters now include queue depth/age/quarantine and configuration expiry. See [independent installation, monitoring and restore](../../../infra/analytics/OPERATIONS.md) and [local validation](../../../docs/plans/orbit-analytics/VALIDATION.md).
 
@@ -35,3 +35,61 @@ For confirmed business outcomes, add `businessVersion: 2` and `consentPurpose: "
 A successful v2 submission returns 202 with `received`, `accepted` and `duplicates`. Replaying an outcome with the same key and the same canonical outcome, occurrence time, origin and money returns a duplicate even if the transport UUID differs. A changed canonical outcome under the same key or a reused transport UUID for a different new key returns 409 and rolls back the batch. Keep event timestamps and opaque keys stable when retrying, including retries after a lost response. The eligibility marker and context do not update a previously accepted business outcome.
 
 Optional `browserContext: {eventId, origin, boundAt}` refers to the raw UUID of an acknowledged, identified AP01 v2 observation from the same exact origin and site. That observation must have opted in to use for conversions with `conversionEligible: true`. The worker links only retained and eligible observations, with the observation no more than 30 minutes before binding and the outcome no more than 24 hours after binding. Missing or unusable context still permits the consented business outcome. The publisher must discard context when permission is withdrawn. Do not send browser identity, URL queries, campaign fields or raw business identifiers in the business payload.
+
+
+## Versioned campaign collection
+
+AP04 browser publishers send `attributionVersion: 1` on consented v2 observations.
+Only the observed document entry can carry `attributionEntry: true`, `campaignV2`,
+a label-free `campaignMalformed` marker or a separate geographic grant. The
+collector validates exact Origin, strips query strings and credentials, and
+checks the campaign ID, landing and supplied codes against the synchronized
+site catalogue. A registered legacy alias may replace the campaign name on
+the configured landing when the supplied source and medium also match. It
+resolves to the canonical campaign ID. Only the canonical result or the
+limited reason `unknown` or `invalid` crosses the durable boundary. Campaign
+observations are browser evidence. Confirmed outcomes still use the
+authenticated AP02 protocol and its consented browser reference.
+
+## Optional offline geographic enrichment
+
+Keep `ANALYTICS_GEO_MODE=off` until the data source, update process, network
+boundary, log policy and publisher consent have been approved. The collector
+runs without a data file or a GeoIP provider connection. Geography is only
+looked up on acquisition observations sent within five minutes of their
+reported event time, with explicit analytics and separate geographic permission. Legacy geographical values from authorized
+server events retain their existing provenance.
+
+### Modes and settings
+
+- `direct` uses the real remote TCP peer address. Use this only when no
+  intermediary terminates the client TCP connection. The app ignores all
+  forwarded address headers in this mode.
+- `proxy` accepts a single `X-Orbit-Client-IP` value only from one of the
+  configured immediate TCP peers in `ANALYTICS_GEO_TRUSTED_PEERS`. Configure
+  exact addresses, separated by commas. The trusted edge must overwrite that
+  header from its independently verified client address and keep direct traffic
+  from reaching the collector. Verify the policy for both IPv4 and IPv6 and
+  avoid full client IP recording across proxy and runtime logs. Other forwarded
+  headers have no effect on geographic enrichment.
+- `ANALYTICS_GEO_SITE_IDS` is a comma-separated list of operator-approved
+  analytics site UUIDs. An empty or malformed list disables geographic
+  lookup for every site. Inventory exactly which sites have the required
+  separate publisher consent before adding their IDs.
+- `ANALYTICS_GEO_DATABASE_FILE` points to a read-only UTF-8 JSON file, loaded at
+  startup from the approved, licensed GeoIP dataset. The collector expects
+  `{ "version": "...", "generatedAt": "<ISO date-time>", "networks": [ {
+  "cidr": "...", "country": "<ISO country code>", "region": "<optional ISO
+  subdivision code>" } ] }`. It limits files to 64 MiB and one million
+  networks, rejects ambiguous or invalid entries, and chooses the longest
+  matching network prefix. Certify the actual dataset and country/region
+  codes before use. Replace the mounted file and restart the collector to
+  load an updated edition.
+
+Files dated in the future or older than 45 days yield unknown geography.
+Missing, unreadable or uncovered data, nonpublic addresses and untrusted
+peer evidence also yield unknown geography. An absent region remains
+unknown. Durable data contains the country, optional region, lookup source
+and dataset version. The process does not cache client address lookups or
+persist an IP or the browser grant. Explicitly disable the mode to roll back
+enrichment while preserving collected history.

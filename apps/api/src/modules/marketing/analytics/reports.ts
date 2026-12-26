@@ -1,3 +1,4 @@
+import { taggedCampaignUrl } from "../../../../../../packages/module-contracts/src/analytics-campaigns.ts";
 import { reportEvidenceCurrent } from "./report-evidence.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
@@ -35,12 +36,12 @@ const DAY = 86400000;
 export const attributionCampaign = (planId: string) =>
   `orbit-${hash(planId).slice(0, 20)}`;
 export function proposedAttributionUrl(raw: string, planId: string) {
-  const url = new URL(raw);
-  if (url.searchParams.has("utm_campaign")) return { url: raw, conflict: true };
-  url.searchParams.set("utm_source", "orbit");
-  url.searchParams.set("utm_medium", "organic_social");
-  url.searchParams.set("utm_campaign", attributionCampaign(planId));
-  return { url: url.toString(), conflict: false };
+  const url = taggedCampaignUrl(new URL(raw), {
+    source: "orbit",
+    medium: "organic_social",
+    name: attributionCampaign(planId),
+  });
+  return { url: url ?? raw, conflict: url === null };
 }
 function period(input: z.infer<typeof reportInput>, zone: string, now: Date) {
   if (

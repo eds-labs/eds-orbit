@@ -52,6 +52,43 @@ describe("provider-discriminated measured website facts", () => {
       }).success,
     ).toBe(false);
   });
+  it("keeps explicit attribution selectors tied to native provider and stable ID", () => {
+    const query = {
+      startDate: "2026-12-01",
+      endDate: "2026-12-02",
+      campaignId: id,
+      attributionModel: "first_touch",
+      attributionDimension: "campaign",
+    };
+    expect(
+      websiteAnalyticsQuery.parse({ ...query, provider: "native", siteId: id }),
+    ).toMatchObject(query);
+    expect(
+      websiteAnalyticsQuery.safeParse({
+        ...query,
+        provider: "native",
+        siteId: id,
+        campaign: "legacy-name",
+      }).success,
+    ).toBe(false);
+    expect(
+      websiteAnalyticsQuery.safeParse({
+        ...query,
+        provider: "native",
+        siteId: id,
+        conversionDefinition: "orbit-conversions-v2",
+        goalId: id,
+      }).success,
+    ).toBe(false);
+    expect(
+      websiteAnalyticsQuery.safeParse({
+        ...query,
+        provider: "matomo",
+        siteId: "2",
+        connectionId: id,
+      }).success,
+    ).toBe(false);
+  });
   it("does not sum daily unique visitors or mix Matomo report denominators", () => {
     const base = {
       reportMethod: "Referrers.getCampaigns",
@@ -224,16 +261,23 @@ describe("provider-discriminated measured website facts", () => {
         attributionComplete: true,
       },
     };
-    expect(campaignPerformance(confirmed, scope, "spring", cost)).toMatchObject({
-      cpaMicros: 1_000_000,
-      roas: 4,
-    });
+    expect(campaignPerformance(confirmed, scope, "spring", cost)).toMatchObject(
+      {
+        cpaMicros: 1_000_000,
+        roas: 4,
+      },
+    );
     for (const selection of [
       { goalId: id, classification: "micro", attributionComplete: true },
       { ...confirmed.conversionSelection, attributionComplete: false },
     ] as NonNullable<WebsiteAnalyticsResult["conversionSelection"]>[]) {
       expect(
-        campaignPerformance({ ...confirmed, conversionSelection: selection }, scope, "spring", cost),
+        campaignPerformance(
+          { ...confirmed, conversionSelection: selection },
+          scope,
+          "spring",
+          cost,
+        ),
       ).toMatchObject({ cpaMicros: null, roas: null });
     }
   });

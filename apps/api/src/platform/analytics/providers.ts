@@ -1,4 +1,10 @@
+import { attributionResponseRef } from "./attribution-http-schema.ts";
 import { z } from "zod";
+import {
+  attributionDimensions,
+  attributionModels,
+  type AnalyticsSiteAttributionReport,
+} from "../../../../../packages/module-contracts/src/analytics-attribution.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { registeredWebsiteAnalytics } from "../modules/contributions.ts";
@@ -29,6 +35,44 @@ const label = z
   .min(1)
   .max(100)
   .regex(/^[^\p{C}]+$/u);
+export const attributionSelection = {
+  campaignId: z.uuid().optional(),
+  attributionModel: z.enum(attributionModels).optional(),
+  attributionDimension: z.enum(attributionDimensions).optional(),
+  macroGoalId: z.uuid().optional(),
+};
+export const websiteAttributionSchema = {
+  querystring: {
+    type: "object",
+    properties: {
+      campaignId: { type: "string", format: "uuid" },
+      attributionModel: { type: "string", enum: attributionModels },
+      attributionDimension: { type: "string", enum: attributionDimensions },
+      macroGoalId: { type: "string", format: "uuid" },
+    },
+  },
+  response: {
+    200: {
+      type: "object",
+      additionalProperties: true,
+      properties: {
+        attribution: attributionResponseRef,
+      },
+    },
+  },
+};
+
+export type AttributionSelection = z.output<
+  z.ZodObject<typeof attributionSelection>
+>;
+export function hasAttributionSelection(query: AttributionSelection) {
+  return Boolean(
+    query.campaignId ||
+    query.attributionModel ||
+    query.attributionDimension ||
+    query.macroGoalId,
+  );
+}
 export const websiteAnalyticsQuery = z
   .strictObject({
     provider: z.enum(["native", "matomo"]),
@@ -38,6 +82,7 @@ export const websiteAnalyticsQuery = z
     endDate: z.iso.date(),
     campaign: label.optional(),
     ...conversionFilters,
+    ...attributionSelection,
     goalId: z.uuid().optional(),
     goalRevision: z.coerce.number().int().positive().optional(),
     page: z.string().url().max(2048).optional(),
@@ -56,6 +101,20 @@ export const websiteAnalyticsQuery = z
     });
     if (!b.success)
       ctx.addIssue({ code: "custom", message: "ANALYTICS_BINDING_INVALID" });
+    if (
+      hasAttributionSelection(v) &&
+      (v.provider !== "native" ||
+        v.campaign ||
+        v.conversionClass ||
+        v.conversionSource ||
+        v.outcomeKind ||
+        v.goalId ||
+        v.goalRevision)
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "NATIVE_ATTRIBUTION_SELECTION_REQUIRED",
+      });
     if (v.provider === "matomo" && v.conversionDefinition)
       ctx.addIssue({
         code: "custom",
@@ -88,18 +147,30 @@ export const websiteAnalyticsQuery = z
         });
     }
   });
-export type WebsiteAnalyticsRequest = ConversionSelection & {
-  startDate: string;
-  endDate: string;
-  campaign?: string;
-  page?: string;
-  dimension?: "date" | "page" | "entry" | "source" | "campaign" | "event";
-  source?: string;
+export type WebsiteAnalyticsRequest = ConversionSelection &
+  AttributionSelection & {
+    startDate: string;
+    endDate: string;
+    campaign?: string;
+    page?: string;
+    dimension?: "date" | "page" | "entry" | "source" | "campaign" | "event";
+    source?: string;
+    includeCampaignCosts?: boolean;
+  };
+export type CampaignEfficiency = {
+  costMicros: number | null;
+  currency: string | null;
+  cpcMicros: number | null;
+  cpaMicros: number | null;
+  roas: number | null;
+  reasons: string[];
 };
 export type WebsiteAnalyticsResult = {
   source: "orbit-native" | "matomo";
   metricDefinition: string;
   conversionDefinition?: typeof conversionV2;
+  attribution?: AnalyticsSiteAttributionReport;
+  performance?: CampaignEfficiency;
   conversionBreakdown?: ConversionV2Breakdown;
   conversionSelection?: {
     goalId?: string;

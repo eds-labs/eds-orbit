@@ -62,6 +62,68 @@ function facts(metricDefinition = "orbit-native-v1") {
     },
   };
 }
+const attributionFixture = (input: {
+  model?: string;
+  dimension?: string;
+  campaignId?: string;
+  macroGoalId?: string;
+  page?: string;
+  source?: string;
+}) => ({
+  source: "orbit-native",
+  metricDefinition: "orbit-attribution-v1",
+  model: input.model ?? "last_non_direct",
+  dimension: input.dimension ?? "campaign",
+  campaignId: input.campaignId ?? null,
+  macroGoalId: input.macroGoalId ?? null,
+  page: input.page ?? null,
+  sourceFilter: input.source ?? null,
+  lookbackDays: 30,
+  period: facts().period,
+  dataThrough: facts().dataThrough,
+  quality: {
+    status: "partial",
+    reasons: ["UNKNOWN_ACQUISITION"],
+    observedEvents: 4,
+    historicalBrowserEvents: 0,
+    unknownAcquisitionEvents: 1,
+    unknownIdentityEvents: 0,
+    ambiguousIdentityEvents: 0,
+    unknownCampaignEntries: 0,
+    invalidCampaignEntries: 0,
+    unknownGeographyEvents: null,
+    samePeriodConfirmedAcquisition: input.campaignId ? true : null,
+    paidRevenueComplete: true,
+    lateArrivalWindowOpen: false,
+    macroGoalConfigured: input.macroGoalId ? true : null,
+    unattributedConfirmedOutcomes: 0,
+    pendingEvents: 0,
+    quarantinedEvents: 0,
+    pendingMaterializations: 0,
+  },
+  rows: [
+    {
+      key: input.campaignId ?? "unknown",
+      label: "Family newsletter",
+      campaignId: input.campaignId ?? null,
+      channel: "email",
+      platform: null,
+      visitors: 1,
+      sessions: 1,
+      pageviews: 1,
+      events: 0,
+      microConversions: 0,
+      macroConversions: 1,
+      macroEligibleSessions: 1,
+      macroConvertedSessions: 1,
+      macroConversionRate: 1,
+      grossPaidByCurrency: [
+        { currency: "KWD", amountMinor: "1299", minorUnitExponent: 3 },
+      ],
+    },
+  ],
+  totalRows: 1,
+});
 vi.mock("../src/modules/analytics/store.ts", () => ({
   analyticsReportStore: () => ({
     getSite: async ({ siteId }: { siteId: string }) => remote.sites.get(siteId),
@@ -71,6 +133,13 @@ vi.mock("../src/modules/analytics/store.ts", () => ({
     ) => {
       remote.reads++;
       return facts(input.metricDefinition);
+    },
+    readAttribution: async (
+      _scope: unknown,
+      input: Parameters<typeof attributionFixture>[0],
+    ) => {
+      remote.reads++;
+      return attributionFixture(input);
     },
     readDataQuality: async (
       _scope: unknown,
@@ -243,6 +312,7 @@ const required = [
   "analytics_landing_pages",
   "analytics_sources",
   "analytics_campaigns",
+  "analytics_attribution",
   "analytics_events",
   "analytics_goals",
   "analytics_conversions",
@@ -579,6 +649,66 @@ describe.skipIf(
         )
       ).result.structuredContent.code,
     ).toBe("INSUFFICIENT_SCOPE");
+  });
+  it("shares versioned attribution between REST and both MCP campaign tools", async () => {
+    const selection = {
+      metricDefinition: "orbit-attribution-v1",
+      startDate: "2026-12-01",
+      endDate: "2026-12-02",
+      model: "first_touch",
+      campaignId: randomUUID(),
+      macroGoalId: randomUUID(),
+    };
+    const path = `/analytics/sites/${siteId}/attribution`;
+    const rest = await project.call(
+      "viewer",
+      "GET",
+      `${path}?${new URLSearchParams(selection)}`,
+    );
+    expect(rest.statusCode).toBe(200);
+    for (const name of ["analytics_attribution", "analytics_campaigns"]) {
+      const mcp = (await call(name, { siteId, ...selection })).result;
+      expect(mcp.isError).not.toBe(true);
+      expect(mcp.structuredContent.result).toEqual(rest.json());
+      expect(rest.json()).toMatchObject({
+        model: "first_touch",
+        rows: [
+          {
+            grossPaidByCurrency: [
+              { currency: "KWD", amountMinor: "1299", minorUnitExponent: 3 },
+            ],
+          },
+        ],
+      });
+    }
+    const reads = remote.reads;
+    expect(
+      (
+        await call(
+          "analytics_attribution",
+          { siteId, ...selection },
+          limitedToken,
+        )
+      ).result.structuredContent.code,
+    ).toBe("INSUFFICIENT_SCOPE");
+    expect(
+      (await call("analytics_attribution", { siteId: foreignId, ...selection }))
+        .result.isError,
+    ).toBe(true);
+    expect(
+      (await project.call("viewer", "GET", `${path}?startDate=2026-12-01`))
+        .statusCode,
+    ).toBe(400);
+    expect(
+      (
+        await call("analytics_campaigns", {
+          siteId,
+          ...selection,
+          filterCampaign: "legacy-choice",
+        })
+      ).result.isError,
+    ).toBe(true);
+    expect(remote.reads).toBe(reads);
   });
   it("refuses missing consent, foreign site and extra tenant arguments before report reads", async () => {
     const reads = remote.reads;

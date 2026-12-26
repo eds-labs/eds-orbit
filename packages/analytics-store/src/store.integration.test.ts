@@ -1,4 +1,5 @@
-import { randomUUID, randomBytes } from "node:crypto";
+import { createHash, randomUUID, randomBytes } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import { Client } from "pg";
 import { describe, it, expect } from "vitest";
 import {
@@ -39,8 +40,58 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
         const empty = createAnalyticsStore(dbUrl.toString());
         expect(await empty.health()).toBe(false);
         await empty.close();
+        // Exercise the real append-only upgrade against a populated AP03 schema.
+        const migrationDir = new URL("../migrations/", import.meta.url);
+        const previous = (await readdir(migrationDir))
+          .filter((file) => /^00[1-8]_[a-z_]+\.sql$/.test(file))
+          .sort();
+        await db.query(`CREATE TABLE public.orbit_analytics_migrations(
+          version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
+        for (const file of previous) {
+          const sql = await readFile(new URL(file, migrationDir), "utf8");
+          await db.query(sql);
+          await db.query(
+            "INSERT INTO public.orbit_analytics_migrations(version,checksum) VALUES($1,$2)",
+            [file, createHash("sha256").update(sql).digest("hex")],
+          );
+        }
+        const legacyScope = [randomUUID(), randomUUID(), randomUUID()];
+        const legacyId = randomUUID();
+        const legacyPayload = {
+          id: legacyId,
+          source: "browser",
+          type: "pageview",
+          url: "https://legacy.example.test/",
+          occurredAt: new Date().toISOString(),
+          campaign: { source: "legacy", name: "historic" },
+        };
+        await db.query(
+          `INSERT INTO analytics.sites(workspace_id,project_id,site_id,tracking_id,allowed_origins,consent_required,enabled,retention_days,config_version,valid_until)
+          VALUES($1,$2,$3,$4,ARRAY['https://legacy.example.test'],true,true,730,1,now()+interval '1 day')`,
+          [...legacyScope, randomUUID()],
+        );
+        await db.query(
+          "INSERT INTO analytics.events VALUES($1,$2,$3,$4,$5,now(),$6)",
+          [...legacyScope, legacyId, legacyPayload.occurredAt, legacyPayload],
+        );
         await migrateAnalyticsStore(dbUrl.toString());
         await migrateAnalyticsStore(dbUrl.toString());
+        expect(
+          (
+            await db.query(
+              "SELECT payload FROM analytics.events WHERE event_id=$1",
+              [legacyId],
+            )
+          ).rows,
+        ).toEqual([{ payload: legacyPayload }]);
+        expect(
+          (
+            await db.query(
+              "SELECT campaign_catalog,attribution_internal_hosts FROM analytics.sites WHERE site_id=$1",
+              [legacyScope[2]],
+            )
+          ).rows,
+        ).toEqual([{ campaign_catalog: [], attribution_internal_hosts: [] }]);
         const make = async (kind: string) => {
           const role =
             "analytics_test_" + kind + "_" + suffix + "_" + roles.length;
@@ -628,7 +679,7 @@ describe.skipIf(process.env.ORBIT_ANALYTICS_DB_TEST !== "1")(
               "SELECT count(*)::integer n FROM public.orbit_analytics_migrations",
             )
           ).rows[0].n,
-        ).toBe(8);
+        ).toBe(9);
       } finally {
         await Promise.all(stores.map((s) => s.close()));
         await db?.end();

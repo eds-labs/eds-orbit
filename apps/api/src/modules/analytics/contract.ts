@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attributionInternalHostsSchema } from "../../../../../packages/module-contracts/src/analytics-attribution.ts";
 const origin = z
   .string()
   .max(512)
@@ -33,6 +34,9 @@ export const siteInput = z
       .max(20)
       .transform((v) => [...new Set(v)]),
     timezone: timezone.default("UTC"),
+    attributionInternalHosts: attributionInternalHostsSchema
+      .removeDefault()
+      .optional(),
     consentRequired: z.boolean().default(true),
     retentionDays: z.int().min(1).max(730).default(90),
     enabled: z.boolean().default(false),
@@ -60,6 +64,7 @@ export const sitePatch = z
       .max(20)
       .transform((v) => [...new Set(v)]),
     timezone,
+    attributionInternalHosts: attributionInternalHostsSchema.removeDefault(),
     consentRequired: z.boolean(),
     retentionDays: z.int().min(1).max(730),
     enabled: z.boolean(),

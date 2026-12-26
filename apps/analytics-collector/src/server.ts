@@ -3,6 +3,12 @@ import rateLimit from "@fastify/rate-limit";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import {
+  campaignAliasSchema,
+  campaignTagsSchema,
+  campaignUtmFields,
+} from "../../../packages/module-contracts/src/analytics-campaigns.ts";
+import type { LocalGeographyLookup } from "./geoip.ts";
+import {
   analyticsGeographySchema,
   serverConversionSchema,
 } from "../../../packages/analytics-store/src/index.ts";
@@ -40,6 +46,9 @@ export interface CollectorStore {
   recordRejectedRequest?(site: AnalyticsSite): Promise<void>;
 }
 
+// A delayed replay may arrive through a different network than the original entry.
+const geoObservationMaxAgeMs = 5 * 60 * 1000;
+
 const label = z
   .string()
   .min(1)
@@ -58,6 +67,11 @@ const inputEvent = z
     observationVersion,
     sessionSequence,
     conversionEligible: z.literal(true).optional(),
+    attributionVersion: z.literal(1).optional(),
+    attributionEntry: z.literal(true).optional(),
+    campaignV2: z.union([campaignTagsSchema, campaignAliasSchema]).optional(),
+    campaignMalformed: z.literal(true).optional(),
+    geoConsent: z.literal(true).optional(),
     conversion: serverConversionSchema.optional(),
     geography: z
       .strictObject({
@@ -87,7 +101,13 @@ const inputEvent = z
       })
       .optional(),
   })
-  .refine(validBrowserObservation);
+  .refine(validBrowserObservation)
+  .refine((event) =>
+    (!event.attributionVersion || event.observationVersion === 2) &&
+    (!event.attributionEntry || event.attributionVersion === 1) &&
+    (!(event.campaignV2 || event.campaignMalformed || event.geoConsent) || event.attributionEntry === true) &&
+    !(event.campaignV2 && event.campaignMalformed),
+  );
 const batchInput = z.strictObject({
   trackingId: z.string().regex(/^[A-Za-z0-9_-]{16,128}$/),
   consent: z.boolean(),
@@ -112,6 +132,35 @@ function sanitizedUrl(input: string): string {
   url.search = "";
   url.hash = "";
   return url.href;
+}
+
+function campaignEvidence(
+  { campaignV2, campaignMalformed }: z.output<typeof inputEvent>,
+  catalogue: AnalyticsSite["campaignCatalog"],
+  landing: string,
+): Pick<SanitizedEvent, "campaignV2" | "campaignEvidence"> {
+  if (campaignMalformed) return { campaignEvidence: "invalid" };
+  if (!campaignV2) return {};
+  const registered = catalogue?.find((row) =>
+    "id" in campaignV2 ? row.id === campaignV2.id : row.legacyAliases?.includes(campaignV2.alias),
+  );
+  if (!registered) return { campaignEvidence: "unknown" };
+  let tags: z.output<typeof campaignTagsSchema>;
+  if ("alias" in campaignV2) {
+    const { alias: _alias, ...supplied } = campaignV2;
+    tags = { ...supplied, id: registered.id };
+    if (registered.name) tags.name = registered.name;
+  } else {
+    tags = campaignV2;
+  }
+  const keys = Object.keys(campaignUtmFields) as Array<keyof typeof campaignUtmFields>;
+  if (registered.landing !== landing || keys.some((key) =>
+    tags[key] !== undefined && tags[key] !== registered[key],
+  )) return { campaignEvidence: "invalid" };
+  return {
+    campaignEvidence: "matched",
+    campaignV2: { ...tags, channel: registered.channel },
+  };
 }
 
 function exactOrigin(input: unknown): string | null {
@@ -140,6 +189,8 @@ export async function buildCollector(options: {
   metricsToken?: string;
   excludedIps?: ReadonlySet<string>;
   sdk?: string;
+  geoLookup?: LocalGeographyLookup;
+  geoSiteIds?: ReadonlySet<string>;
 }) {
   const app = Fastify({
     logger: false,
@@ -390,7 +441,23 @@ export async function buildCollector(options: {
               // that permit anonymous cookieless page/event counts.
               if ((event.sessionId || event.visitorId) && !parsed.data.consent)
                 return reject(403, "IDENTIFIER_CONSENT_REQUIRED");
+              if (event.attributionVersion && !parsed.data.consent)
+                return reject(403, "CONSENT_REQUIRED");
               const v2 = event.observationVersion === 2;
+              const url = sanitizedUrl(event.url);
+              const geography =
+                options.geoLookup &&
+                options.geoSiteIds?.has(site.id) &&
+                event.geoConsent &&
+                event.attributionEntry &&
+                parsed.data.consent &&
+                receivedAt - Date.parse(event.timestamp) <= geoObservationMaxAgeMs
+                  ? options.geoLookup(
+                      req.raw.socket.remoteAddress,
+                      req.headers["x-orbit-client-ip"],
+                      new Date(receivedAt),
+                    )
+                  : undefined;
               const sessionId =
                 v2 && event.sessionId && origin
                   ? scopedBrowserId(scope, origin, "session", event.sessionId)
@@ -406,11 +473,16 @@ export async function buildCollector(options: {
                     : event.id,
                 type: event.type,
                 occurredAt: new Date(event.timestamp).toISOString(),
-                url: sanitizedUrl(event.url),
+                url,
                 ...(event.referrer
                   ? { referrer: sanitizedUrl(event.referrer) }
                   : {}),
                 ...(event.campaign ? { campaign: event.campaign } : {}),
+                ...(event.attributionVersion ? { attributionVersion: event.attributionVersion } : {}),
+                ...(event.attributionEntry ? {
+                  attributionEntry: true as const,
+                  ...campaignEvidence(event, site.campaignCatalog, url),
+                } : {}),
                 ...(event.conversion ? { conversion: event.conversion } : {}),
                 ...(event.name ? { name: event.name } : {}),
                 ...(sessionId ? { sessionId } : {}),
@@ -430,7 +502,7 @@ export async function buildCollector(options: {
                         source: "server" as const,
                       },
                     }
-                  : {}),
+                  : geography ? { geography } : {}),
                 source: server ? "server" : "browser",
               });
             }

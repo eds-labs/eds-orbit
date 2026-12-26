@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { WebModule } from "@/platform/shell/types";
 import { AnalyticsConversionConfiguration } from "./conversion-config";
+import { AnalyticsAttribution } from "./attribution";
 import { AnalyticsDataQuality } from "./data-quality";
 import { AnalyticsProviderComparison } from "./provider-comparison";
 import { assessmentText } from "./assessment-labels";
@@ -135,6 +136,17 @@ export const analyticsWeb: WebModule = {
       component: () => <AnalyticsReportPage view={view} />,
       nav: { label: reportLabel(view), icon, section, order: index * 10 },
     })),
+    {
+      key: "analytics-attribution",
+      path: "attribution",
+      component: AnalyticsAttribution,
+      nav: {
+        label: { en: "Attribution", de: "Attribution" },
+        icon: Target,
+        section: group("acquisitionGroup"),
+        order: 131,
+      },
+    },
     {
       key: "analytics-data-quality",
       path: "data-quality",

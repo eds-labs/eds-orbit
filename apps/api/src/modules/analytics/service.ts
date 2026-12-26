@@ -2,7 +2,7 @@ import {
   goalSemantics,
   funnelSemantics,
 } from "../../../../../packages/analytics-store/src/conversion-contract.ts";
-import { randomBytes, createHash } from "node:crypto";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -35,6 +35,12 @@ import {
   versionInput,
   CONFIG_LEASE_MS,
 } from "./contract.ts";
+import {
+  campaignCreateInput,
+  campaignLinkInput,
+  savedCampaigns,
+} from "./campaign-contract.ts";
+import { taggedCampaignUrl } from "../../../../../packages/module-contracts/src/analytics-campaigns.ts";
 import { analyticsProvisionStore } from "./store.ts";
 export const SITE_KIND = "analytics_sites";
 export const SYNC_QUEUE = "analytics_config_sync";
@@ -155,6 +161,137 @@ export async function changeSite(
   await audit(tx, scope, "analytics.site_updated", id, { version });
   return publicSite(changed);
 }
+function campaignDestination(value: string, origins: string[]) {
+  const url = z
+    .url()
+    .max(2048)
+    .transform((url) => new URL(url))
+    .parse(value);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    !origins.includes(url.origin)
+  )
+    throw new DomainError("ANALYTICS_CAMPAIGN_DESTINATION_NOT_APPROVED", 400);
+  if (url.origin.length + url.pathname.length > 512)
+    throw new DomainError("ANALYTICS_CAMPAIGN_DESTINATION_TOO_LONG", 400);
+  return url;
+}
+export async function readAnalyticsCampaigns(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
+  const state = data(await entity(tx, scope, SITE_KIND, id));
+  const canManage = can(moduleScope(scope, "analytics"), ANALYTICS_MANAGE);
+  return {
+    campaigns: savedCampaigns
+      .parse(state.campaigns ?? [])
+      .map(({ costBinding, ...campaign }) =>
+        canManage && costBinding ? { ...campaign, costBinding } : campaign,
+      ),
+    canManage,
+  };
+}
+export async function readAnalyticsCampaignCostBinding(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  campaignId: string,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
+  const state = data(await entity(tx, scope, SITE_KIND, id));
+  return savedCampaigns
+    .parse(state.campaigns ?? [])
+    .find((item) => item.id === campaignId)?.costBinding;
+}
+export async function appendAnalyticsCampaign(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  raw: unknown,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_MANAGE);
+  const input = campaignCreateInput.parse(raw);
+  await lockSiteConfiguration(tx, scope);
+  const row = await entity(tx, scope, SITE_KIND, id);
+  const state = data(row);
+  const config = siteInput.parse(state.config);
+  const url = campaignDestination(input.destination, config.allowedOrigins);
+  if (url.search || url.hash)
+    throw new DomainError("ANALYTICS_CAMPAIGN_REGISTER_CLEAN_DESTINATION", 400);
+  const campaigns = savedCampaigns.parse(state.campaigns ?? []);
+  if (campaigns.length >= 100)
+    throw new DomainError("ANALYTICS_CAMPAIGN_LIMIT", 409);
+  const legacyAliases = [...new Set(input.legacyAliases)];
+  if (
+    campaigns.some((campaign) =>
+      campaign.legacyAliases.some((alias) => legacyAliases.includes(alias)),
+    )
+  )
+    throw new DomainError("ANALYTICS_CAMPAIGN_ALIAS_ALREADY_ASSIGNED", 409);
+  const binding = input.costBinding;
+  if (binding) {
+    const sites = await list(tx, scope, SITE_KIND);
+    const alreadyBound = sites.some((site) =>
+      savedCampaigns
+        .parse(data(site).campaigns ?? [])
+        .some(
+          ({ costBinding }) =>
+            costBinding?.source === binding.source &&
+            costBinding.accountId === binding.accountId &&
+            costBinding.externalCampaignId === binding.externalCampaignId,
+        ),
+    );
+    if (alreadyBound)
+      throw new DomainError("ANALYTICS_CAMPAIGN_COST_ALREADY_ASSIGNED", 409);
+  }
+  const campaign = {
+    ...input,
+    id: randomUUID(),
+    legacyAliases,
+    destination: url.origin + url.pathname,
+  };
+  const changed = await update(tx, scope, row, {
+    ...state,
+    campaigns: [...campaigns, campaign],
+    configVersion: state.configVersion + 1,
+    syncState: "pending",
+    syncError: null,
+    requestedBy: scope.userId,
+  });
+  await queue(tx, scope, changed);
+  await audit(tx, scope, "analytics.campaign_created", id, {
+    campaignId: campaign.id,
+  });
+  return campaign;
+}
+export async function linkAnalyticsCampaign(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  campaignId: string,
+  raw: unknown,
+) {
+  await requireAnalyticsAccess(tx, scope, ANALYTICS_READ);
+  const input = campaignLinkInput.parse(raw);
+  const state = data(await entity(tx, scope, SITE_KIND, id));
+  const campaign = savedCampaigns
+    .parse(state.campaigns ?? [])
+    .find((item) => item.id === campaignId.toLowerCase());
+  if (!campaign) throw new DomainError("ANALYTICS_CAMPAIGN_NOT_FOUND", 404);
+  const url = campaignDestination(
+    input.destination ?? campaign.destination,
+    siteInput.parse(state.config).allowedOrigins,
+  );
+  if (url.origin + url.pathname !== campaign.destination)
+    throw new DomainError("ANALYTICS_CAMPAIGN_DESTINATION_MISMATCH", 400);
+  const result = taggedCampaignUrl(url, campaign, input.replaceExisting);
+  if (!result) throw new DomainError("ANALYTICS_CAMPAIGN_TAG_CONFLICT", 409);
+  return { url: result, campaignId };
+}
 export async function changeCredential(
   tx: DbTx,
   scope: Scope,
@@ -214,6 +351,17 @@ export async function syncSite(scope: Scope, id: string, at = new Date()) {
         projectId: scope.projectId,
         ...config,
         ...conversionConfigSchema.parse(d.conversionConfig ?? {}),
+        campaignCatalog: savedCampaigns
+          .parse(d.campaigns ?? [])
+          .filter(({ destination }) =>
+            config.allowedOrigins.includes(new URL(destination).origin),
+          )
+          .map(
+            ({ label: _label, costBinding: _cost, destination, ...tags }) => ({
+              ...tags,
+              landing: destination,
+            }),
+          ),
         trackingId: d.trackingId,
         configVersion: d.configVersion,
         validUntil,

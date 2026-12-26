@@ -1,5 +1,10 @@
 import { z } from "zod";
 import {
+  analyticsAttributionQueryFields,
+  attributionMetricDefinition,
+} from "../../../../../packages/module-contracts/src/analytics-attribution.ts";
+import { readAnalyticsAttribution } from "./attribution.ts";
+import {
   defineTool,
   type OrbitTool,
 } from "../../platform/agents/tools/registry.ts";
@@ -7,6 +12,7 @@ import {
   modelParameters,
   serviceArgs,
 } from "../../platform/tasks/operation-tools.ts";
+import { DomainError } from "../../platform/shared.ts";
 import { userScoped } from "../../platform/tenancy/scope.ts";
 import { ANALYTICS_READ_SCOPE } from "../../platform/mcp/scopes.ts";
 import { ANALYTICS_READ } from "./permissions.ts";
@@ -72,6 +78,9 @@ const reportInput = siteInput.extend({
 });
 const nativeReportInput = reportInput.extend(analyticsRealtimeQuery.shape);
 const realtimeInput = siteInput.extend(analyticsRealtimeQuery.shape);
+const attributionModelInput = analyticsAttributionQueryFields.extend({
+  page: z.string().optional(),
+});
 // The model schema has plain UUID inputs; the service normalizes their case on read.
 const savedDatasetArguments = {
   ...siteInput.shape,
@@ -113,7 +122,6 @@ const reporting = [
   ["pages", "page", "Pages", "Seiten"],
   ["landing_pages", "entry", "Landing pages", "Einstiegsseiten"],
   ["sources", "source", "Acquisition sources", "Besucherquellen"],
-  ["campaigns", "campaign", "Campaign performance", "Kampagnenleistung"],
   [
     "events",
     "event",
@@ -146,6 +154,79 @@ export const analyticsTools = [
       (ctx, { siteId, ...input }) =>
         readAnalyticsReport(ctx.scope, siteId, { ...input, dimension }),
     ),
+  ),
+  tool(
+    "analytics_campaigns",
+    { en: "Campaign performance", de: "Kampagnenleistung" },
+    "Read native campaign performance. Legacy metrics remain the default. Select orbit-attribution-v1 to choose an attribution model, public campaign ID or confirmed macro goal. Revenue amounts are exact minor units by currency.",
+    nativeReportInput.extend({
+      ...attributionModelInput.pick({
+        model: true,
+        campaignId: true,
+        macroGoalId: true,
+        source: true,
+        page: true,
+      }).shape,
+      metricDefinition: z
+        .union([
+          analyticsRealtimeQuery.shape.metricDefinition.unwrap(),
+          z.literal(attributionMetricDefinition),
+        ])
+        .optional(),
+    }),
+    (
+      ctx,
+      { siteId, model, campaignId, macroGoalId, source, page, ...input },
+    ) => {
+      if (
+        input.metricDefinition === attributionMetricDefinition ||
+        model ||
+        campaignId ||
+        macroGoalId ||
+        source ||
+        page
+      ) {
+        const {
+          metricDefinition,
+          startDate,
+          endDate,
+          limit,
+          offset,
+          ...legacyOnly
+        } = input;
+        if (
+          (metricDefinition &&
+            metricDefinition !== attributionMetricDefinition) ||
+          Object.values(legacyOnly).some((filter) => filter !== undefined)
+        )
+          throw new DomainError("ANALYTICS_ATTRIBUTION_SELECTOR_CONFLICT", 400);
+        return readAnalyticsAttribution(ctx.scope, siteId, {
+          metricDefinition: attributionMetricDefinition,
+          dimension: "campaign",
+          model,
+          campaignId,
+          macroGoalId,
+          source,
+          page,
+          startDate,
+          endDate,
+          limit,
+          offset,
+        });
+      }
+      return readAnalyticsReport(ctx.scope, siteId, {
+        ...input,
+        dimension: "campaign",
+      });
+    },
+  ),
+  tool(
+    "analytics_attribution",
+    { en: "Read native attribution", de: "Native Attribution lesen" },
+    "Read versioned campaign, source or geographic attribution for one authorized site, including observation coverage and unassigned confirmed outcomes. This read uses stored data only.",
+    siteInput.extend(attributionModelInput.shape),
+    (ctx, { siteId, ...input }) =>
+      readAnalyticsAttribution(ctx.scope, siteId, input),
   ),
   tool(
     "analytics_realtime",

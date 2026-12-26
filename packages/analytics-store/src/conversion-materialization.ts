@@ -7,6 +7,7 @@ export async function materializeConversion(c: PoolClient, eventId: string) {
       SELECT * FROM analytics.events WHERE event_id=$1
     ), verified_context AS MATERIALIZED (
       SELECT b.event_id,
+             CASE WHEN a.payload @> '{"attributionVersion":1}'::jsonb THEN a.event_id END attribution_browser_event_id,
              (a.payload->>'sessionId')::uuid session_id,
              (a.payload->>'visitorId')::uuid visitor_id,
              b.payload->>'name' outcome_kind,
@@ -40,13 +41,13 @@ export async function materializeConversion(c: PoolClient, eventId: string) {
         AND (b.payload#>>'{browserContext,boundAt}')::timestamptz>=b.occurred_at-interval '24 hours'
       WHERE b.payload @> '{"businessVersion":2,"source":"server"}'::jsonb
     ), inserted AS (
-      INSERT INTO analytics.conversion_facts(workspace_id,project_id,site_id,event_id,goal_id,goal_revision,occurred_at,received_at,session_id,visitor_id,value_minor,currency,source,currency_mismatch,definition_snapshot,business_version,outcome_kind,currency_exponent)
+      INSERT INTO analytics.conversion_facts(workspace_id,project_id,site_id,event_id,goal_id,goal_revision,occurred_at,received_at,session_id,visitor_id,value_minor,currency,source,currency_mismatch,definition_snapshot,business_version,outcome_kind,currency_exponent,attribution_browser_event_id)
       SELECT e.workspace_id,e.project_id,e.site_id,e.event_id,g.goal_id,g.revision,e.occurred_at,e.received_at,
         coalesce(v.session_id,(e.payload->>'sessionId')::uuid),coalesce(v.visitor_id,(e.payload->>'visitorId')::uuid),
         CASE WHEN e.payload->>'source'='server' THEN (e.payload#>>'{conversion,amountMinor}')::bigint END,
         CASE WHEN e.payload->>'source'='server' THEN e.payload#>>'{conversion,currency}' END,
         coalesce(e.payload->>'source','browser'),coalesce(g.definition->>'currency'<>e.payload#>>'{conversion,currency}',false),g.definition,
-        CASE WHEN v.event_id IS NOT NULL THEN 2 END,v.outcome_kind,v.currency_exponent
+        CASE WHEN v.event_id IS NOT NULL THEN 2 END,v.outcome_kind,v.currency_exponent,v.attribution_browser_event_id
       FROM candidate e
       JOIN analytics.goal_windows w
         ON (e.workspace_id,e.project_id,e.site_id)=(w.workspace_id,w.project_id,w.site_id)

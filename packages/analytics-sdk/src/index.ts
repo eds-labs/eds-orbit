@@ -6,6 +6,47 @@ export const browserStandardEvents = [
   "cart_abandoned",
 ] as const;
 export type BrowserStandardEvent = (typeof browserStandardEvents)[number];
+// The standalone browser artifact and vendored source share this wire map with
+// the server contract through a parity test.
+export const campaignUtmFields = {
+  id: "utm_id",
+  source: "utm_source",
+  medium: "utm_medium",
+  name: "utm_campaign",
+  term: "utm_term",
+  content: "utm_content",
+  sourcePlatform: "utm_source_platform",
+  creativeFormat: "utm_creative_format",
+  marketingTactic: "utm_marketing_tactic",
+} as const;
+
+type CampaignField = keyof typeof campaignUtmFields;
+type CampaignTags = { id: string } & Partial<Record<Exclude<CampaignField, "id">, string>>;
+type CampaignAlias = Omit<CampaignTags, "id" | "name"> & { alias: string; source: string; medium: string };
+const legacyCampaignAlias = /^orbit-[a-f0-9]{20}$/;
+const campaignFields = Object.keys(campaignUtmFields) as CampaignField[];
+const campaignCode = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const campaignId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/;
+
+export function readCampaignTags(params: URLSearchParams): CampaignTags | CampaignAlias | "invalid" | undefined {
+  const tags: Partial<CampaignTags> = {};
+  for (const [parameter, value] of params) {
+    const field = campaignFields.find((key) => campaignUtmFields[key] === parameter.toLowerCase());
+    if (!field) continue;
+    if (
+      parameter !== campaignUtmFields[field] || tags[field] !== undefined ||
+      !(field === "id" ? campaignId : campaignCode).test(value)
+    ) return "invalid";
+    tags[field] = value;
+  }
+  if (tags.id) return { ...tags, id: tags.id };
+  const { name, source, medium, ...extra } = tags;
+  if (name && legacyCampaignAlias.test(name) && source && medium) {
+    return { ...extra, alias: name, source, medium };
+  }
+  if (Object.keys(tags).length) return "invalid";
+}
+
 /** Browser-only, dependency-free native analytics client. */
 export type AnalyticsEvent = {
   id: string;
@@ -21,6 +62,11 @@ export type AnalyticsEvent = {
   visitorId?: string;
   device?: DeviceClassification;
   campaign?: { source?: string; medium?: string; name?: string };
+  attributionVersion?: 1;
+  attributionEntry?: true;
+  campaignV2?: CampaignTags | CampaignAlias;
+  campaignMalformed?: true;
+  geoConsent?: true;
 };
 export type AnalyticsOptions = {
   /** Publisher-controlled hooks may disable automatic navigation/click capture. */
@@ -38,6 +84,12 @@ export type AnalyticsOptions = {
   identityConsent?: () => string | null;
   /** Optional live grant for AP02. Never sent to the collector. */
   conversionConsent?: () => string | null;
+  /** Enable versioned acquisition observations with explicit analytics consent. */
+  campaignTracking?: boolean;
+  /** Disable acquisition on private app surfaces while retaining observation version. */
+  observeAcquisition?: boolean;
+  /** Separate live grant for geographic enrichment of eligible document entries. */
+  geoConsent?: () => boolean;
   /** Accept and canonicalize an approved pathname. Returning null excludes it. */
   normalizePathname?: (pathname: string) => string | null;
   /** Consent is required by default, including in cookieless mode. */
@@ -119,6 +171,7 @@ type Pending = {
   attempts: number;
   conversionGrant?: string;
   contextRequest?: true;
+  geoRevision?: number;
 };
 const CONVERSION_RECEIPT_WAIT_MS = 750;
 const BATCH_SIZE = 20;
@@ -239,6 +292,7 @@ export function createAnalytics(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active: AbortController | undefined;
   let activeBatchSize = 0;
+  let activeWithGeo = false;
   let sessionId: string | undefined;
   let visitorId: string | undefined;
   let sessionLastSeen = 0;
@@ -246,6 +300,7 @@ export function createAnalytics(
   let lastPageEventId: string | undefined;
   let lastPageSent = false;
   let generation = 0;
+  let geoRevision = 0;
   let consentGeneration: string | null = null;
   let preparing = Promise.resolve();
   let preparingCount = 0;
@@ -279,6 +334,15 @@ export function createAnalytics(
       const token = options.conversionConsent?.();
       return typeof token === "string" && token.length > 0 && token.length <= 128 ? token : null;
     } catch { return null; }
+  }
+  function geographyAllowed() {
+    if (!granted || !allowed()) return false;
+    try { return options.geoConsent?.() === true; } catch { return false; }
+  }
+  function revokeGeography() {
+    geoRevision++;
+    for (const { event } of queue) delete event.geoConsent;
+    if (activeWithGeo) active?.abort();
   }
   function resetIdentity(force = true, revokedGeneration?: string | null) {
     if (!versionTwo) return;
@@ -328,6 +392,16 @@ export function createAnalytics(
   let entryAvailable =
     versionTwo && documentEntry !== undefined &&
     navigation?.type !== "reload" && navigation?.type !== "back_forward";
+  function currentDocumentEntry(location: URL) {
+    // A publisher may initialize the SDK after an SPA query or route change.
+    // Compare with the real document navigation without retaining the query.
+    if (!navigation?.name || navigation.type !== "navigate") return false;
+    try {
+      const initial = new URL(navigation.name);
+      return initial.origin === location.origin && initial.pathname === location.pathname &&
+        initial.search === location.search;
+    } catch { return false; }
+  }
 
   function capture(type: AnalyticsEvent["type"], name?: string, url = pageUrl(), conversionGrant?: string): string | undefined {
     resetIdentity(false);
@@ -345,10 +419,15 @@ export function createAnalytics(
       return undefined;
     const now = Date.now();
     const entry = !versionTwo || (entryAvailable && url === documentEntry);
+    const attributionVersion = versionTwo && options.campaignTracking === true && granted;
+    const location = new URL(browser.location.href);
+    const attributionEntry =
+      attributionVersion && options.observeAcquisition !== false && entry && currentDocumentEntry(location);
+    const entryGeoRevision = attributionEntry && geographyAllowed() ? geoRevision : undefined;
     entryAvailable = false;
     const campaign: NonNullable<AnalyticsEvent["campaign"]> = {};
     if (entry) {
-      const params = new URL(browser.location.href).searchParams;
+      const params = location.searchParams;
       for (const [key, parameter] of [
         ["source", "utm_source"],
         ["medium", "utm_medium"],
@@ -364,6 +443,7 @@ export function createAnalytics(
           campaign[key] = value;
       }
     }
+    const tags = attributionEntry ? readCampaignTags(location.searchParams) : undefined;
     const cleanReferrer = entry ? sanitizedUrl(browser.document.referrer) : undefined;
     const referrer = cleanReferrer && options.referrerPolicy === "origin"
       ? new URL(cleanReferrer).origin + "/" : cleanReferrer;
@@ -374,6 +454,10 @@ export function createAnalytics(
       url,
       ...(referrer ? { referrer } : {}),
       ...(Object.keys(campaign).length ? { campaign } : {}),
+      ...(attributionVersion ? { attributionVersion: 1 as const } : {}),
+      ...(attributionEntry ? { attributionEntry: true as const } : {}),
+      ...(tags === "invalid" ? { campaignMalformed: true as const } : tags ? { campaignV2: tags } : {}),
+      ...(entryGeoRevision !== undefined ? { geoConsent: true as const } : {}),
       ...(name ? { name: name.trim() } : {}),
       device: classifyDevice(browser.navigator?.userAgent),
     };
@@ -417,6 +501,7 @@ export function createAnalytics(
           queue.push({
             attempts: 0,
             event,
+            geoRevision: entryGeoRevision,
             ...(event.conversionEligible && { conversionGrant: eligibility! }),
             ...(conversionGrant && { contextRequest: true }),
           });
@@ -437,7 +522,7 @@ export function createAnalytics(
         event.visitorId = visitorId;
       }
     }
-    queue.push({ attempts: 0, event });
+    queue.push({ attempts: 0, event, geoRevision: entryGeoRevision });
     schedule();
     return event.id;
   }
@@ -507,10 +592,13 @@ export function createAnalytics(
       items = items.filter(({ contextRequest, conversionGrant }) => !contextRequest || conversionGrant === grant);
       for (const item of items) {
         if (item.conversionGrant !== grant) delete item.event.conversionEligible;
+        if (item.event.geoConsent && (item.geoRevision !== geoRevision || !geographyAllowed()))
+          delete item.event.geoConsent;
       }
       if (!items.length) return [];
       if (controller.signal.aborted || transportPaused) return items;
       try {
+        activeWithGeo = items.some(({ event }) => event.geoConsent);
         if (items.some(({ event }) => event.id === lastPageEventId)) lastPageSent = true;
         const response = await browser.fetch(sendUrl, {
           method: "POST",
@@ -552,6 +640,8 @@ export function createAnalytics(
       } catch {
         transportPaused = true;
         return items.filter((item) => ++item.attempts < MAX_ATTEMPTS);
+      } finally {
+        if (active === controller) activeWithGeo = false;
       }
     }
     const timeout = setTimeout(() => controller.abort(), 10000);
@@ -629,6 +719,7 @@ export function createAnalytics(
     active?.abort();
     active = undefined;
     activeBatchSize = 0;
+    activeWithGeo = false;
     sessionId = undefined;
     visitorId = undefined;
     if (!preservePageview) {
@@ -654,6 +745,7 @@ export function createAnalytics(
       if (versionTwo) resetIdentity(true, previous);
       else clear();
     },
+    revokeGeography,
     resetIdentity() { resetIdentity(); },
     standardEvent(name: BrowserStandardEvent) {
       if (!browserStandardEvents.includes(name))

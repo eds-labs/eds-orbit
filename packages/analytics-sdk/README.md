@@ -22,7 +22,7 @@ Consent is required by default, including cookieless operation. Explicit `consen
 
 Automatic capture: one initial page after consent, pathname changes via history push/replace/popstate, and outbound HTTP(S) link clicks. Query-only transitions and, by default, hash-only transitions are intentionally ignored. Outbound URL remains the source page and name is the destination hostname; no destination query/path is transmitted. Custom events use `event(name)`. `pageview()` records a changed sanitized URL. Opt into `hashRouting: true` for `#/path` routing. A route is appended to the host pathname (for example `/app#/settings` becomes `/app/settings`); hash query/fragment data is dropped. Absolute/cross-origin hash routes are not treated as routes. No automatic download/conversion classification is claimed.
 
-URLs lose credentials, complete query and fragment. UTM source/medium/campaign are separately retained only as exact values in configured per-dimension allowlists, with 100-character alphanumeric/dot/underscore/hyphen limits. Other UTM dimensions are not collected. Publishers must keep URL **paths**, custom event names, campaign codes and destination hostnames free of personal information. Only coarse device kind, browser family and OS family are emitted; the user agent is inspected transiently and never transmitted in an event. Unknown families stay unknown/other. These classifications can be inaccurate when browsers mask their identity; they are not identifiers.
+URLs lose credentials, complete query and fragment. The legacy campaign fields retain source, medium and campaign only as exact values in configured per-dimension allowlists. Versioned campaign capture has a separate registry-based contract. Publishers must keep URL **paths**, custom event names, campaign codes and destination hostnames free of personal information. Only coarse device kind, browser family and OS family are emitted; the user agent is inspected transiently and never transmitted in an event. Unknown families stay unknown/other. These classifications can be inaccurate when browsers mask their identity; they are not identifiers.
 
 Transport: cross-origin POST `/v1/events`, `{trackingId, consent, events}`; CORS must permit the website's exact origin and Content-Type. Cookies are omitted and referrer headers suppressed. IDs remain stable across retries. The queue is memory-only (100 events, batches of at most 20 and 60,000 UTF-8 bytes); up to four attempts with bounded exponential delay on network failure, timeout, 408, 429 or 5xx. Other HTTP failures are dropped. Overflow and exhausted events are dropped, so this SDK does not promise lossless delivery. Call `flush()` explicitly when useful; page-unload delivery is not guaranteed. Collector acknowledgement establishes durable buffering; browser queueing does not. Revocation clears pending work, aborts in-flight requests and discards identifiers, but cannot undo events the server already received. Destroy also removes event listeners and restores history hooks when still owned by this client.
 
@@ -39,7 +39,7 @@ Use HTTPS (or localhost during development) and a browser with `crypto.randomUUI
 
 Named browser events: `analytics.standardEvent('registration' | 'download' | 'store_click' | 'lead_created' | 'cart_abandoned')` follows the same consent, allowlist and transport controls as `event(name)`. Arbitrary ordinary safe custom event names remain supported. Purchases, payments, orders and subscriptions must be emitted by the authenticated backend integration when the corresponding business operation actually completes; no workflow is inferred from a click and no money/business key is accepted by the browser helper.
 
-AP04 publisher integration can set `automaticPageviews:false` and `automaticOutbound:false` when an existing application owns approved navigation/event hooks. Call `pageview()` explicitly after consent in that mode. `referrerPolicy:'origin'` minimizes the referring URL to its origin. `captureAllowed:()=>boolean` is an optional live publisher policy checked before capture, transport and retries; a false return or thrown exception fails closed. Publishers must still call `revokeConsent()`/`destroy()` on withdrawal (including cross-tab storage events) to abort active requests and discard pending events. These options preserve previous defaults.
+Publishers can set `automaticPageviews:false` and `automaticOutbound:false` when an existing application owns approved navigation/event hooks. Call `pageview()` explicitly after consent in that mode. `referrerPolicy:'origin'` minimizes the referring URL to its origin. `captureAllowed:()=>boolean` is an optional live publisher policy checked before capture, transport and retries; a false return or thrown exception fails closed. Publishers must still call `revokeConsent()`/`destroy()` on withdrawal (including cross-tab storage events) to abort active requests and discard pending events. These options preserve previous defaults.
 
 ## Version 2 browser observations
 
@@ -68,3 +68,36 @@ origin. Hand it only to the same publisher's authorized backend with a valid pur
 If the receipt is absent, unavailable, or no longer permitted, continue the product
 flow without attribution. A receipt carries no order, payment, account or campaign data
 and does not authorize or confirm a business outcome.
+
+
+## Campaign and geographic observation
+
+Use `campaignTracking: true` together with `observationVersion: 2` after the
+compatible collector and worker are running. The SDK requires explicit
+analytics consent. It includes the AP04 acquisition fields only for the first
+eligible observation at a verified document navigation. A reload, restored
+history entry or SPA route/query update does not replay the campaign. If browser
+navigation evidence is unavailable, the SDK still measures the permitted
+interaction without labelling it as an acquisition.
+
+Supported tags are `utm_id`, `utm_source`, `utm_medium`, `utm_campaign`,
+`utm_term`, `utm_content`, `utm_source_platform`, `utm_creative_format` and
+`utm_marketing_tactic`. Use a registered Orbit campaign ID and public campaign
+codes generated for the registered landing. Exact legacy aliases require
+their source and medium. The SDK drops duplicate or malformed values, leaving
+only an invalid-evidence marker. The collector confirms eligible labels against
+the site's campaign catalogue before storage. URLs are stripped of their query
+and fragment before transport. Use `observeAcquisition: false` on private
+application surfaces whose fixed events may still share an authorized,
+same-origin AP01 identity or session. Do not copy campaign parameters or
+browser identifiers into internal application links.
+
+Optional `geoConsent: () => boolean` reflects a live, separate publisher
+decision for an eligible document entry. Keep it unset unless the approved
+collector runs a trusted local lookup. Persist a user's updated choice before
+calling `revokeGeography()` when geographic permission is withdrawn, including
+changes made in another tab. The SDK strips geographic permission from pending
+work and attempts to abort a request carrying it. A retry can still deliver
+the consented event without that permission. Already accepted entries remain
+subject to retention. The browser never supplies a geographic value or IP
+address in the event.

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classifyDevice, createAnalytics, sanitizedUrl, type AnalyticsEvent } from "./index";
+import { campaignUtmFields, classifyDevice, createAnalytics, readCampaignTags, sanitizedUrl, type AnalyticsEvent } from "./index";
+import {
+  campaignAliasSchema,
+  campaignTagsSchema,
+  campaignUtmFields as serverUtmFields,
+} from "../../module-contracts/src/analytics-campaigns.ts";
 
 function fixture() {
   const target = new EventTarget();
@@ -485,4 +490,141 @@ it("preserves an already sent pageview across identity-only consent changes", as
   await client.flush();
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(payload(fetch, 1).events).toMatchObject([{ url: "https://site.test/next" }]);
+});
+
+const campaignId = "00000000-0000-4000-8000-000000000042";
+const allTags = {
+  id: campaignId, source: "google", medium: "cpc", name: "spring",
+  term: "group_1", content: "clip-2", sourcePlatform: "ads",
+  creativeFormat: "video", marketingTactic: "prospecting",
+};
+const tagQuery = new URLSearchParams(Object.entries(allTags).map(([field, value]) => [
+  campaignUtmFields[field as keyof typeof campaignUtmFields], value,
+])).toString();
+
+function acquisitionFixture(type: "navigate" | "reload" | "back_forward" = "navigate") {
+  const state = fixture();
+  state.location.search = tagQuery + "&email=never-track%40example.test";
+  const navigation = { name: state.location.href, type };
+  Object.assign(state.browser, { performance: { getEntriesByType: () => [navigation] } });
+  return state;
+}
+
+describe("versioned acquisition tracking", () => {
+  it("uses the same nine safe public fields as the authority", () => {
+    expect(campaignUtmFields).toEqual(serverUtmFields);
+    const decoded = readCampaignTags(new URLSearchParams(tagQuery + "&utm_term_other=private"));
+    expect(decoded).toEqual(allTags);
+    expect(campaignTagsSchema.parse(decoded)).toEqual(allTags);
+    const alias = "orbit-0123456789abcdef0123";
+    const fromAlias = readCampaignTags(new URLSearchParams({
+      utm_campaign: alias, utm_source: "google", utm_medium: "cpc",
+    }));
+    expect(campaignAliasSchema.parse(fromAlias)).toEqual({ alias, source: "google", medium: "cpc" });
+  });
+
+  it.each([
+    "&utm_id=" + campaignId,
+    "&UTM_SOURCE=google",
+    "&utm_source=another",
+    "&utm_content=other%40example.test",
+    "&utm_marketing_tactic=",
+  ])("turns ambiguous or private campaign data into a label-free marker (%s)", async (query) => {
+    const state = acquisitionFixture();
+    state.location.search = tagQuery + query;
+    Object.assign(state.browser, { performance: { getEntriesByType: () => [{ name: state.location.href, type: "navigate" }] } });
+    const { client, fetch } = make({ campaignTracking: true, observationVersion: 2 }, state);
+    client.grantConsent();
+    await client.flush();
+    const [entry] = payload(fetch).events;
+    expect(entry).toMatchObject({ attributionVersion: 1, attributionEntry: true, campaignMalformed: true });
+    expect(entry.campaignV2).toBeUndefined();
+    expect(JSON.stringify(entry)).not.toContain("example.test");
+  });
+
+  it("captures campaign once on a consented document entry and strips revoked location before upload", async () => {
+    const state = acquisitionFixture();
+    let geo = true;
+    const { client, fetch, history } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => geo,
+    }, state);
+    await client.flush();
+    expect(fetch).not.toHaveBeenCalled();
+    client.grantConsent();
+    history.pushState(null, "", "/next?" + tagQuery);
+    geo = false;
+    client.revokeGeography();
+    geo = true;
+    await client.flush();
+    const [entry, next] = payload(fetch).events;
+    expect(entry).toMatchObject({ attributionVersion: 1, attributionEntry: true, campaignV2: allTags });
+    expect(entry.geoConsent).toBeUndefined();
+    expect(next.attributionVersion).toBe(1);
+    expect(next.attributionEntry).toBeUndefined();
+    expect(next.campaignV2).toBeUndefined();
+    expect(next.geoConsent).toBeUndefined();
+    expect(JSON.stringify(payload(fetch))).not.toContain("never-track");
+  });
+
+  it.each(["reload", "back_forward"] as const)("does not observe %s as a new acquisition", async (type) => {
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture(type));
+    client.grantConsent();
+    await client.flush();
+    const [entry] = payload(fetch).events;
+    expect(entry.attributionVersion).toBe(1);
+    expect(entry.attributionEntry).toBeUndefined();
+    expect(entry.campaignV2).toBeUndefined();
+    expect(entry.geoConsent).toBeUndefined();
+  });
+
+  it("does not treat a query inserted before consent as document acquisition", async () => {
+    const { client, fetch, history } = make({
+      campaignTracking: true, observationVersion: 2,
+    }, acquisitionFixture());
+    history.pushState(null, "", "/start?" + tagQuery + "&utm_other=inserted");
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toMatchObject({ attributionVersion: 1 });
+    expect(payload(fetch).events[0].attributionEntry).toBeUndefined();
+  });
+
+  it("aborts in-flight geography while preserving a permitted retry", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture());
+    let signal: AbortSignal | undefined;
+    fetch.mockImplementationOnce((_url, options: RequestInit) => {
+      signal = options.signal ?? undefined;
+      return new Promise((_resolve, reject) =>
+        signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true }),
+      );
+    });
+    client.grantConsent();
+    const pending = client.flush();
+    expect(payload(fetch).events[0]).toHaveProperty("geoConsent", true);
+    client.revokeGeography();
+    expect(signal?.aborted).toBe(true);
+    await pending;
+    await vi.runAllTimersAsync();
+    expect(payload(fetch, 1).events[0]).toMatchObject({ attributionEntry: true });
+    expect(payload(fetch, 1).events[0].geoConsent).toBeUndefined();
+  });
+
+  it("keeps the explicit geographic grant out of retries after withdrawal", async () => {
+    vi.useFakeTimers();
+    const { client, fetch } = make({
+      campaignTracking: true, observationVersion: 2, geoConsent: () => true,
+    }, acquisitionFixture());
+    fetch.mockResolvedValueOnce({ status: 503 });
+    client.grantConsent();
+    await client.flush();
+    expect(payload(fetch).events[0]).toHaveProperty("geoConsent", true);
+    client.revokeGeography();
+    await vi.runAllTimersAsync();
+    expect(payload(fetch, 1).events[0].geoConsent).toBeUndefined();
+    expect(payload(fetch, 1).events[0].id).toBe(payload(fetch).events[0].id);
+  });
 });

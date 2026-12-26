@@ -1,3 +1,5 @@
+import { readModuleWebsiteAnalytics } from "../../platform/analytics/consumer.ts";
+import type { WebsiteAnalyticsRequest } from "../../platform/analytics/providers.ts";
 import { z } from "zod";
 import {
   scoped,
@@ -729,4 +731,44 @@ export async function loadSeoOutcomeAnalytics(
   return scopedRead(current.workspaceId, current.projectId, (tx) =>
     readSeoOutcomeAnalytics(tx, current, websiteId, input, proof),
   );
+}
+
+/** The website's stored analytics binding and canonical URL constrain this report. */
+export async function loadSeoAttribution(
+  scope: Scope,
+  websiteId: string,
+  request: Omit<WebsiteAnalyticsRequest, "source" | "attributionModel">,
+) {
+  async function currentBinding() {
+    const current = await currentSeoActor(scope);
+    return scopedRead(current.workspaceId, current.projectId, async (tx) => {
+      await requireSeoAccess(tx, current, SEO_READ);
+      const site = await seoSite(tx, current, websiteId);
+      const binding = seoSettings.parse(
+        site.intelligence?.settings ?? {},
+      ).analytics;
+      if (binding?.provider !== "native")
+        throw new DomainError("SEO_NATIVE_ATTRIBUTION_BINDING_REQUIRED", 409);
+      const page = request.page ? ownUrl(request.page, site.url) : undefined;
+      return { binding, page, authority: hash([binding, site.url]) };
+    });
+  }
+  const { binding, page, authority } = await currentBinding();
+  const report = await readModuleWebsiteAnalytics(
+    scope,
+    "seo",
+    SEO_READ,
+    binding,
+    {
+      ...request,
+      page,
+      source: "organic_search",
+      attributionModel: "session_source",
+    },
+  );
+  if ((await currentBinding()).authority !== authority)
+    throw new DomainError("SEO_ATTRIBUTION_BINDING_CHANGED", 409);
+  if (!report.attribution)
+    throw new DomainError("SEO_NATIVE_ATTRIBUTION_UNAVAILABLE", 503);
+  return { attribution: report.attribution };
 }

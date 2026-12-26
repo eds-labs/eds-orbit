@@ -1,3 +1,5 @@
+import { attributionResponseRef } from "../../platform/analytics/attribution-http-schema.ts";
+import { attributionSelection } from "../../platform/analytics/providers.ts";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { scoped } from "../../../../../packages/db/src/index.ts";
@@ -7,6 +9,7 @@ import { SEO_MANAGE, SEO_READ } from "./permissions.ts";
 import {
   archiveSeoOutcomeGoal,
   loadSeoOutcomeAnalytics,
+  loadSeoAttribution,
   readSeoOutcomeGoalCatalog,
   saveSeoOutcomeGoal,
 } from "./strategy-analytics.ts";
@@ -23,6 +26,19 @@ const limited = (max: number) => ({
   bodyLimit: 12_000,
 });
 
+const seoAttributionQuery = z.strictObject({
+  startDate: z.iso.date(),
+  endDate: z.iso.date(),
+  page: z.url().max(2048).optional(),
+  campaignId: attributionSelection.campaignId,
+  attributionDimension: attributionSelection.attributionDimension,
+  macroGoalId: attributionSelection.macroGoalId,
+});
+const seoAttributionResponse = {
+  type: "object",
+  required: ["attribution"],
+  properties: { attribution: attributionResponseRef },
+};
 export const strategyAnalyticsRoutes: RoutesContribution = ({ app, auth }) => {
   const authorize = async (
     req: FastifyRequest,
@@ -44,6 +60,29 @@ export const strategyAnalyticsRoutes: RoutesContribution = ({ app, auth }) => {
     );
   });
 
+  app.get(
+    base + "/attribution",
+    {
+      ...limited(35),
+      attachValidation: true,
+      config: { ...limited(35).config, openApiResponse: "declared" },
+      schema: {
+        querystring: z.toJSONSchema(seoAttributionQuery, {
+          target: "draft-7",
+          io: "input",
+        }),
+        response: {
+          200: seoAttributionResponse,
+        },
+      },
+    },
+    async (req, reply) => {
+      const { websiteId, scope } = await authorize(req, SEO_READ);
+      const query = seoAttributionQuery.parse(req.query);
+      reply.header("cache-control", "no-store");
+      return loadSeoAttribution(scope, websiteId, query);
+    },
+  );
   app.get(base + "/goals", limited(35), async (req) => {
     const { websiteId, scope } = await authorize(req, SEO_READ);
     return scoped(scope.workspaceId, scope.projectId, (tx) =>
