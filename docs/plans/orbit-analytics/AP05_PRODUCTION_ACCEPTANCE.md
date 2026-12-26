@@ -69,7 +69,7 @@ pnpm typecheck
 pnpm build
 ```
 
-Against the locally running Orbit app, set `PLAYWRIGHT_BASE_URL` to that local origin and run `pnpm exec playwright test apps/web/tests/analytics-{admin,attribution,conversions,imports,reports}.spec.ts apps/web/tests/{marketing-matomo,matomo-sync,studio-dashboards}.spec.ts` in Chromium and again with `PLAYWRIGHT_BROWSER=webkit` for the targeted Analytics browser coverage. In the FamilyPlan worktree follow the approved synthetic fixture commands in `docs/analytics/ORBIT_CONVERSIONS.md`, `docs/analytics/ORBIT_CONVERSIONS_BACKEND.md` and `docs/analytics/ORBIT_PILOT.md`. Keep credentials and fixtures limited to the isolated environment.
+Against the locally running Orbit app, set `PLAYWRIGHT_BASE_URL` to that local origin and run `pnpm exec playwright test apps/web/tests/analytics-{admin,attribution,conversions,imports,reports}.spec.ts apps/web/tests/{marketing-matomo,matomo-sync,studio-dashboards}.spec.ts` in Chromium and again with `PLAYWRIGHT_BROWSER=webkit` for the targeted Analytics browser coverage. In the FamilyPlan worktree follow the approved synthetic fixture commands in [FamilyPlan conversions guide](https://github.com/eds-labs/FamilyPlan/blob/c02c8f2abb457f0d065f436b3b08997e5e16a546/docs/analytics/ORBIT_CONVERSIONS.md), [backend handoff](https://github.com/eds-labs/FamilyPlan/blob/c02c8f2abb457f0d065f436b3b08997e5e16a546/docs/analytics/ORBIT_CONVERSIONS_BACKEND.md) and [browser pilot guide](https://github.com/eds-labs/FamilyPlan/blob/c02c8f2abb457f0d065f436b3b08997e5e16a546/docs/analytics/ORBIT_PILOT.md). Keep credentials and fixtures limited to the isolated environment.
 
 ## Implementation verification
 
