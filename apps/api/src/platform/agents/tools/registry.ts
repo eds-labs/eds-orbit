@@ -79,7 +79,16 @@ export type ToolContext = {
 };
 /** An image a tool returns to an outside client (MCP image content), base64. */
 export type ToolImage = { data: string; mimeType: "image/png" | "image/jpeg" };
+export type AgentTestPreview = {
+  title: string;
+  locale?: string;
+  excerpt?: string;
+  text?: string;
+};
 export type ToolResult = {
+  /** An authorized test-run intent that was never dispatched to the tool. */
+  simulated?: true;
+  testPreview?: AgentTestPreview;
   output: unknown;
   cards: ChatCard[];
   /** Sent over MCP next to the JSON output; the assistant never sees them. */
@@ -164,6 +173,8 @@ export type OrbitTool = {
    * as Support's AI triage and draft, may run from mode "draft".
    */
   agentMinMode?: "read" | "draft" | "execute";
+  /** Pure projection of validated simulated intent. The tool is never executed. */
+  agentTestPreview?(input: unknown): AgentTestPreview | undefined;
   execute(context: ToolContext, args: unknown): Promise<ToolResult>;
 };
 

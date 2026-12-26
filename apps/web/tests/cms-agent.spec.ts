@@ -40,6 +40,8 @@ async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) 
     draftHash: null,
     scheduling: scheduling.scheduling,
   };
+  let manual: { goal: string } | undefined;
+  let polls = 0;
   await page.addInitScript(() => localStorage.setItem("orbit.locale", "de"));
   await page.route("**/api/**", async (route) => {
     const req = route.request(),
@@ -132,6 +134,10 @@ async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) 
       });
     if (req.method() !== "GET") {
       writes.push({ path, body: req.postDataJSON() });
+      if (path === `${root}/agents/saved-agent/runs` && saved?.status === "active") {
+        manual = req.postDataJSON();
+        return reply({ id: "local-test-order" });
+      }
       if (path === `${root}/agents`) {
         const config = req.postDataJSON().config;
         saved = {
@@ -149,6 +155,38 @@ async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) 
       return route.fulfill({
         status: 500,
         json: { error: { code: "UNEXPECTED_WRITE" } },
+      });
+    }
+    if (path === `${root}/agent-work-orders/local-test-order` && manual) {
+      const completed = ++polls >= 2;
+      return reply({
+        id: "local-test-order",
+        agentId: "saved-agent",
+        agentVersion: 1,
+        origin: "manual",
+        mode: "test",
+        status: completed ? "succeeded" : "running",
+        ceilingMicros: 1_000_000,
+        spentMicros: completed ? 20_000 : 0,
+        costUnknown: false,
+        createdAt: "2026-12-24T12:00:00.000Z",
+        startedAt: "2026-12-24T12:00:01.000Z",
+        finishedAt: completed ? "2026-12-24T12:00:05.000Z" : null,
+        goal: manual.goal,
+        onBehalfOf: { sponsorUserId: "synthetic-user", requesterUserId: "synthetic-user" },
+        result: completed ? { testPreviews: [{ title: "Ferien gemeinsam planen", text: "In drei Schritten einen Plan aufstellen." }] } : null,
+        steps: [{ index: 1, tool: "cms_editorial_context", risk: "R0_read", outcome: "succeeded", outputBytes: 1200 }],
+        progress: {
+          spend: { settledMicros: completed ? 20_000 : 0, reservedMicros: completed ? 0 : 25_000, unknownMicros: 0 },
+          calls: [{
+            attempt: 1, model: "fixture-model", phase: completed ? "succeeded" : "preflight",
+            inputBytes: 6000, estimatedInputTokens: 7000, inputLimitTokens: 64000,
+            maxOutputTokens: 7000, inputTokens: completed ? 3200 : null,
+            outputTokens: completed ? 40 : null, reasoningTokens: null, contextWindowTokens: null,
+            toolOutputBytes: 1200, rawToolOutputBytes: 1200, compactedGroups: 0,
+            bytesBeforeCompaction: 6000, errorCode: null, costMicros: completed ? 20_000 : null,
+          }],
+        },
       });
     }
     if (path === `${root}/agents/saved-agent`) return reply(saved);
@@ -322,4 +360,41 @@ test("Agent overview and detail distinguish lifecycle, missed slots and linked r
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   expect(writes).toEqual([]);
+});
+
+test("starts a test from a schedule-only agent and polls its execution", async ({ page }) => {
+  const { projectId, writes } = await fixture(page, 0, {
+    lifecycle: "active",
+    scheduling: {
+      state: "ready", reasonCode: null, timeZone: "Europe/Berlin",
+      nextSlotAt: "2026-12-26T08:00:00.000Z", overdueSince: null,
+      lastSuccessfulSweepAt: "2026-12-24T11:59:00.000Z",
+    },
+    lastPlannedAt: null, lastCreatedAt: null, lastStartedAt: null, lastSucceededAt: null,
+    latestWorkOrderStatus: null,
+    operations: { workDueAt: "2026-12-26T08:00:00.000Z", schedulerLagSeconds: null, outboxLast24h: { pending: 0, dispatched: 0 } },
+    counts: { queued: 0, recovered: 0, missed: 0, blocked: 0, skipped: 0 },
+    items: [], nextCursor: null,
+  });
+  const base = `/p/${projectId}/agents`;
+  await page.goto(base);
+  await expect(page.getByRole("button", { name: "Jetzt ausführen" })).toBeVisible();
+  await page.getByRole("link", { name: "Blog- und SEO-Agent für Familienorganisation" }).click();
+  await page.getByRole("button", { name: "Jetzt ausführen" }).click();
+  await expect(page.getByLabel("Testmodus")).toBeChecked();
+  const goal = "Eine Vorschau zur Ferienplanung erstellen";
+  await page.getByRole("textbox", { name: "Aufgabenanweisung (optional)" }).fill(goal);
+  await page.getByRole("button", { name: "Test starten" }).click();
+  await expect(page).toHaveURL(`${base}/saved-agent/executions/local-test-order`);
+  await expect(page.getByRole("status").filter({ hasText: "Testlauf" })).toBeVisible();
+  await expect(page.getByText("cms_editorial_context", { exact: true })).toBeVisible();
+  const preview = page.getByText("Testvorschau · Ferien gemeinsam planen");
+  await expect(preview).toBeVisible();
+  await preview.click();
+  await expect(page.getByText("In drei Schritten einen Plan aufstellen.")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "fixture-model" })).toBeVisible();
+  expect(writes).toEqual([{
+    path: `/api/projects/${projectId}/agents/saved-agent/runs`,
+    body: { expectedActivationVersion: 1, requestId: expect.any(String), mode: "test", goal },
+  }]);
 });

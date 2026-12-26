@@ -186,7 +186,10 @@ function reportTool(kind: SeoReportKind) {
     },
     async execute(ctx, raw) {
       const input = serviceArgs(seoReportInput, raw);
-      return { output: await readSeoReport(ctx.scope, kind, input), cards: [] };
+      return {
+        output: await readSeoReport(ctx.scope, kind, input, { compactAgentPage: Boolean(ctx.principal) }),
+        cards: [],
+      };
     },
   });
 }

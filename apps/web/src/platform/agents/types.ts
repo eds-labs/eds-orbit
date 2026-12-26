@@ -159,6 +159,34 @@ export type WorkOrderStep = {
   risk: string;
   outcome: "succeeded" | "failed";
   code?: string;
+  rawOutputBytes?: number;
+  outputBytes?: number;
+};
+
+export type ModelDiagnostic = {
+  attempt: number;
+  phase: "preflight" | "succeeded" | "blocked" | "failed" | "unknown";
+  model: string | null;
+  provider: string | null;
+  routeVersion?: number | null;
+  cachedTokens?: number | null;
+  cacheWriteTokens?: number | null;
+  durationMs?: number | null;
+  estimateMethod?: "utf8_bytes_plus_overhead" | null;
+  inputBytes: number;
+  estimatedInputTokens: number | null;
+  inputLimitTokens: number | null;
+  contextWindowTokens: number | null;
+  maxOutputTokens: number | null;
+  rawToolOutputBytes: number;
+  toolOutputBytes: number;
+  compactedGroups: number;
+  bytesBeforeCompaction: number;
+  costMicros: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  reasoningTokens: number | null;
+  errorCode: string | null;
 };
 
 export type WorkOrderView = {
@@ -175,6 +203,13 @@ export type WorkOrderView = {
   depth: number;
   goal: string;
   status: WorkOrderStatus;
+  mode?: "live" | "test";
+  retryable?: boolean;
+  retryMode?: "live" | "test";
+  progress?: {
+    calls: ModelDiagnostic[];
+    spend: { settledMicros: number; reservedMicros: number; unknownMicros: number };
+  };
   errorCode: string | null;
   ceilingMicros: number;
   spentMicros: number;
@@ -183,6 +218,7 @@ export type WorkOrderView = {
     outcome?: string;
     summary?: string;
     actionRequestIds?: string[];
+    testPreviews?: Array<{ title: string; locale?: string; excerpt?: string; text?: string }>;
   } | null;
   steps: WorkOrderStep[] | null;
   createdAt: string;
