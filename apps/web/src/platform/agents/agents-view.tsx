@@ -21,9 +21,10 @@ import { useShell } from "@/platform/shell/shell-context";
 import { PageHead } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
 import { NotFound } from "@/platform/shell/not-found";
-import { agentPaths, errorCode, requestId, useAgentAction } from "./api";
+import { agentPaths, errorCode, useAgentAction } from "./api";
 import { AgentBuilder, ReviewActivate } from "./builder";
 import { ExecutionDetail, ExecutionList, personText } from "./executions";
+import { canStartManually, RunNowButton } from "./manual-run";
 import {
   activationBody,
   agentFigures,
@@ -48,7 +49,6 @@ import type {
   AgentView,
   Catalog,
   WorkOrderPage,
-  WorkOrderView,
 } from "./types";
 
 export function AgentsView() {
@@ -114,7 +114,7 @@ const head = (locale: Locale) => ({
 });
 
 function AgentsOverview() {
-  const { project, locale, isOwner } = useWorkspace();
+  const { project, locale, isOwner, canEdit } = useWorkspace();
   const shell = useShell();
   const de = locale === "de";
   const base = shell.hrefOf("agents");
@@ -185,6 +185,7 @@ function AgentsOverview() {
                   </th>
                   <th scope="col">{de ? "Fehler 24 h" : "Failures 24 h"}</th>
                   <th scope="col">{de ? "Diesen Monat" : "This month"}</th>
+                  {canEdit && <th scope="col">{de ? "Aktion" : "Action"}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -259,6 +260,7 @@ function AgentsOverview() {
                           </small>
                         )}
                       </td>
+                      {canEdit && <td><RunNowButton agent={agent} compact /></td>}
                     </tr>
                   );
                 })}
@@ -390,6 +392,7 @@ function AgentDetail({ agentId }: { agentId: string }) {
             }
           >
             <AgentStatusBadge status={agent.status} locale={locale} />
+            <RunNowButton agent={agent} />
           </PageHead>
           <Tabs
             tabs={tabs}
@@ -417,7 +420,7 @@ function AgentDetail({ agentId }: { agentId: string }) {
   );
 }
 
-type Confirm = "duplicate" | "disable" | "run" | null;
+type Confirm = "duplicate" | "disable" | null;
 
 function AgentOverviewTab({
   agent,
@@ -432,14 +435,9 @@ function AgentOverviewTab({
   const de = locale === "de";
   const base = shell.hrefOf("agents");
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [goal, setGoal] = useState("");
   const action = useAgentAction();
   const catalog = useResource<Catalog>(agentPaths.catalog(project.id));
   const config = agent.active ?? agent.draft;
-  const manual = Boolean(
-    agent.active?.triggers.some((t) => t.kind === "manual"),
-  );
-  const canStart = canEdit && agent.status === "active" && manual;
 
   async function status(kind: "pause" | "resume" | "disable") {
     const done = await action.run(() =>
@@ -457,15 +455,6 @@ function AgentOverviewTab({
       post<AgentView>(agentPaths.action(project.id, agent.id, "duplicate"), {}),
     );
     if (copy) router.push(agentHref(base, copy.id, "configuration"));
-  }
-  async function run() {
-    const started = await action.run(() =>
-      post<WorkOrderView>(agentPaths.runs(project.id, agent.id), {
-        requestId: requestId(),
-        ...(goal.trim() ? { goal: goal.trim() } : {}),
-      }),
-    );
-    if (started) router.push(executionHref(base, agent.id, started.id));
   }
 
   return (
@@ -489,11 +478,6 @@ function AgentOverviewTab({
             </p>
           </div>
           <div className="page-actions agents-wrap">
-            {canStart && (
-              <Button onClick={() => setConfirm("run")}>
-                {de ? "Jetzt ausführen" : "Run now"}
-              </Button>
-            )}
             {isOwner &&
               (agent.status === "active" ||
                 agent.status === "budget_exhausted") && (
@@ -533,7 +517,7 @@ function AgentOverviewTab({
         </div>
         <div className="agents-section-body">
           {!confirm && <AgentError code={action.code} locale={locale} />}
-          {canEdit && agent.status === "active" && !manual && (
+          {canEdit && agent.status === "active" && !canStartManually(agent) && (
             <p className="agents-note">
               {de ? "Für diesen Agenten ist kein manueller Start eingerichtet." : "Manual starts are not configured for this agent."}
             </p>
@@ -598,49 +582,6 @@ function AgentOverviewTab({
         </div>
       </section>
       <AgentScheduling key={agent.version} agentId={agent.id} base={base} />
-      {confirm === "run" && (
-        <Modal
-          title={de ? "Agent jetzt ausführen" : "Run the agent now"}
-          description={
-            de
-              ? `Die Ausführung handelt für dich und den Sponsor und kostet höchstens ${usd(agent.active?.budget.runCeilingMicros)}.`
-              : `The execution acts for you and the sponsor and costs at most ${usd(agent.active?.budget.runCeilingMicros)}.`
-          }
-          onClose={() => setConfirm(null)}
-        >
-          <form
-            className="agents-modal-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run();
-            }}
-          >
-            <label className="agents-field">
-              <span>{de ? "Ziel (optional)" : "Goal (optional)"}</span>
-              <textarea
-                className="input textarea"
-                rows={4}
-                maxLength={2000}
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-              />
-            </label>
-            <AgentError code={action.code} locale={locale} />
-            <div className="agents-actions">
-              <Button type="submit" disabled={action.pending}>
-                {de ? "Ausführen" : "Run"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setConfirm(null)}
-              >
-                {de ? "Abbrechen" : "Cancel"}
-              </Button>
-            </div>
-          </form>
-        </Modal>
-      )}
       {confirm === "duplicate" && (
         <Modal
           title={de ? "Agent duplizieren?" : "Duplicate the agent?"}

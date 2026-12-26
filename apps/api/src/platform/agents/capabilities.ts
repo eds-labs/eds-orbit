@@ -9,6 +9,7 @@ import { assertModuleEnabledFor } from "../modules/enforcement.ts";
  * work orders, quotas) stay with their channel and narrow this set further;
  * nothing here can widen what the member may do in the UI.
  */
+import { DomainError } from "../shared.ts";
 import { platformFeatures } from "./features.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type { AssistantContribution } from "../assistant/types.ts";
@@ -151,6 +152,23 @@ async function agentArgs(tool: OrbitTool, raw: unknown) {
   return validateCapabilityArgs(tool, dropNullFields(raw));
 }
 
+// Tools are risk-classed for approval purposes. That label alone does not
+// guarantee a read has no secondary writes, provider spend, or external effects.
+const agentTestReads = new Set([
+  "cms_editorial_context", "cms_sites", "cms_entries", "cms_entry_get",
+  "cms_media", "cms_publication_status",
+  "knowledge_sources", "knowledge_facts",
+  "seo_websites_list", "seo_audit", "seo_recommendations", "seo_integrations_get",
+  "social_accounts", "social_validate",
+  "support_similar_tickets",
+  "work_list_initiatives", "work_search_tasks", "work_get_task", "work_progress",
+]);
+
+export function availableInAgentTest(tool: OrbitTool) {
+  return tool.risk === "W0_internal" || tool.risk === "P_proposal" ||
+    (tool.risk === "R0_read" && agentTestReads.has(tool.name));
+}
+
 /**
  * Runs one tool call of a configured agent (ADR 0021 §2). The principal is
  * checked first (authorizeAgentTool: allowlist, mode, module, sponsor and
@@ -168,6 +186,16 @@ export async function executeAgentCapability(
 ): Promise<ToolResult> {
   const scope = await authorizeAgentTool(principal, context.scope, tool, options);
   const input = await agentArgs(tool, args);
+  if (principal.runMode === "test") {
+    if (!availableInAgentTest(tool))
+      throw new DomainError("AGENT_TEST_TOOL_UNAVAILABLE", 403);
+    if (tool.risk !== "R0_read") return {
+      output: { status: "simulated", performed: false, tool: tool.name },
+      cards: [],
+      simulated: true,
+      testPreview: tool.agentTestPreview?.(input),
+    };
+  }
   const store = {
     principal,
     agentRunId: context.runId,

@@ -54,7 +54,7 @@ import { ARCHIVE_QUEUE, archiveInboundEmail } from "../email/archive.ts";
 import { eventJob, eventRetention } from "../events/events.ts";
 import { linkPrune } from "../links/links.ts";
 
-import { agentWorkJob } from "../agents/work-orders/execute.ts";
+import { agentTestWorkJob, agentWorkJob } from "../agents/work-orders/execute.ts";
 import { agentMcpActionTypes } from "../agents/mcp-operations.ts";
 import { agentRoutes } from "../agents/routes.ts";
 import { assistantRoutes } from "../assistant/routes.ts";
@@ -260,6 +260,7 @@ export const platformContributions: ModuleContributions = {
   jobs: [
     // Agent work orders (ADR 0021): the worker runs them on behalf of their sponsor.
     agentWorkJob,
+    agentTestWorkJob,
     // Signed outbound webhook deliveries (ADR 0029, CH1.3).
     webhookDeliveryJob,
     {
