@@ -5,8 +5,8 @@ import {
 } from "../../../packages/studio/src/dashboard";
 import { analyticsReportTable } from "../../../packages/studio/src/table-references";
 
-import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions";
-import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality";
+import { conversionBreakdownFixture } from "../../../packages/module-contracts/test-fixtures/native-analytics-conversions";
+import { sessionQualityFixtureMetrics } from "../../../packages/module-contracts/test-fixtures/native-analytics-session-quality";
 
 // Real shell, native module, Studio runtime and widgets; scoped API facts are synthetic.
 const projectId = "11111111-1111-4111-8111-111111111111";

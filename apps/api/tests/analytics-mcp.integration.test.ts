@@ -19,8 +19,8 @@ import { createSite } from "../src/modules/analytics/service.ts";
 import { analyticsTools } from "../src/modules/analytics/tools.ts";
 import type { AnalyticsDataQuality } from "../../../packages/analytics-store/src/data-quality.ts";
 import { lacksModuleConsent } from "../src/platform/mcp/scopes.ts";
-import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions.ts";
-import { sessionQualityFixtureMetrics } from "../../../tests/fixtures/native-analytics-session-quality.ts";
+import { conversionBreakdownFixture } from "../../../packages/module-contracts/test-fixtures/native-analytics-conversions.ts";
+import { sessionQualityFixtureMetrics } from "../../../packages/module-contracts/test-fixtures/native-analytics-session-quality.ts";
 const remote = vi.hoisted(() => ({
   sites: new Map<string, any>(),
   reads: 0,

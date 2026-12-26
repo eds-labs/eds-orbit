@@ -1,7 +1,7 @@
 import type {
   ConversionV2Breakdown,
   ConversionV2Counts,
-} from "../../packages/module-contracts/src/analytics-conversions";
+} from "../src/analytics-conversions";
 
 const macro: ConversionV2Counts = {
   outcomes: 2,

@@ -21,7 +21,7 @@ import {
 } from "../../platform/entitlements/entitlements.ts";
 import { createSite, SITE_KIND } from "./service.ts";
 import { entity, data, update } from "../../shared.ts";
-import { sessionQualityFixtureMetrics } from "../../../../../tests/fixtures/native-analytics-session-quality.ts";
+import { sessionQualityFixtureMetrics } from "../../../../../packages/module-contracts/test-fixtures/native-analytics-session-quality.ts";
 const fake = vi.hoisted(() => ({
   sites: new Map<string, any>(),
   reportCalls: [] as any[],

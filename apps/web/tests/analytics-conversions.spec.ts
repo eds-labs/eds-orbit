@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "./fixtures";
-import { conversionBreakdownFixture } from "../../../tests/fixtures/native-analytics-conversions";
+import { conversionBreakdownFixture } from "../../../packages/module-contracts/test-fixtures/native-analytics-conversions";
 import {
   analyticsConversionsTable,
   analyticsFunnelsTable,
