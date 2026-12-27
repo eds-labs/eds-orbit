@@ -11987,22 +11987,26 @@
     {
       "requirementId": "EC-001",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "implemented",
+        "backend": "implemented",
+        "frontend": "implemented",
+        "tests": "implemented"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-001"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-001",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Connection holds generic provider grants without a commerce channel or shop/account role.",
         "Gap or follow-up — Define project-scoped channel type, stable account identity and authorization across Orbit and Commerce Hub.",
-        "Audit dependencies — commerce, ARC-003"
+        "Audit dependencies — commerce, ARC-003",
+        "AP06.01 registers and locally checks the Commerce module and activation gates. Channel, account and installation data and workflows remain in AP06.02.",
+        "AP06.02 implements Orbit installation, account and channel identities, owner-managed activation, authorization and Studio views."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-002",
@@ -12429,102 +12433,114 @@
     {
       "requirementId": "EC-023",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-023"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-023",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Existing update and tracking times are native record facts without a channel synchronization watermark.",
         "Gap or follow-up — Track last successful/attempted reconciliation by channel/data domain and expose an operator snapshot.",
-        "Audit dependencies — EC-001, EC-025"
+        "Audit dependencies — EC-001, EC-025",
+        "AP06.02 adds project-scoped channel-profile watermarks and operator status. Other domain streams follow in their owning packages."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-024",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-024"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-024",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Carrier booking has its own lifecycle and generic jobs can fail. The Commerce registry does not own failure records.",
         "Gap or follow-up — Store typed retryable/permanent channel errors and expose a redacted repair and retry surface.",
-        "Audit dependencies — EC-019, EC-023, EC-027"
+        "Audit dependencies — EC-019, EC-023, EC-027",
+        "AP06.02 reports redacted channel-profile errors and connector retry times. Discovery jobs reuse bounded retries and expose durable outcomes."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-025",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-025"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-025",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory optimistic versions and historical Sales revisions are local source versions.",
         "Gap or follow-up — Track synchronized source and target versions separately to reject stale replay.",
-        "Audit dependencies — EC-002, EC-023, EC-027"
+        "Audit dependencies — EC-002, EC-023, EC-027",
+        "AP06.02 stores discovery source sequences, channel revisions, scoped cursors and monotonic checkpoints for channel profiles."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-026",
       "status": {
-        "database": "missing",
-        "backend": "missing",
+        "database": "partial",
+        "backend": "partial",
         "frontend": "not_applicable",
-        "tests": "missing"
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-026"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-026",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Module boundaries name canonical Inventory, Sales and Logistics objects. There is no per-channel data authority policy.",
         "Gap or follow-up — Agree field-by-field source ownership and reconciliation direction. A separate end-user screen is not required for this policy itself.",
-        "Audit dependencies — EC-002, EC-025, ARC-002"
+        "Audit dependencies — EC-002, EC-025, ARC-002",
+        "AP06.00 defines canonical data ownership and synchronization directions in the approved design. AP06.01 records these contracts. Technical enforcement is assigned to the owning AP06 feature packages.",
+        "AP06.02 enforces Orbit authority over channel profiles, connector authority over reported observations, and owner control of exposure."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-027",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-027"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-027",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Native idempotency exists for Sales, Inventory and Logistics commands without marketplace inbox/outbox, retry or conflict review.",
         "Gap or follow-up — Define queue deduplication, delayed backoff, permanent conflict handling and manual resolution ownership.",
-        "Audit dependencies — EC-019, EC-024, EC-025, EC-032"
+        "Audit dependencies — EC-019, EC-024, EC-025, EC-032",
+        "AP06.02 deduplicates discovery and synchronization reports across key replacement and enforces stale-event protections. Other domain operations retain independent idempotency contracts."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-028",
@@ -12532,19 +12548,23 @@
         "database": "partial",
         "backend": "partial",
         "frontend": "not_applicable",
-        "tests": "missing"
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-028"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-028",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Platform has API v1 authentication, keys and an owner/module scope gate with no published Commerce routes.",
         "Gap or follow-up — Publish versioned Products, Availability, Reservation, Orders and callbacks, plus compatibility/retry tests. The API itself is a machine surface.",
-        "Audit dependencies — ARC-003, EC-015, EC-018"
+        "Audit dependencies — ARC-003, EC-015, EC-018",
+        "AP06.01 exercises the Commerce gate in the existing v1 frame and checks compatibility of the existing v1 operations. Public Commerce routes remain in the subsequent package acceptance scope.",
+        "AP06.02 publishes the machine installation and channel control-plane routes, with auth, type definitions, retries and synchronization in v1."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
     {
       "requirementId": "EC-029",

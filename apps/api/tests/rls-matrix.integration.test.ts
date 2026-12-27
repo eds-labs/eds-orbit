@@ -303,6 +303,18 @@ const PROJECT_TABLES = [
   "WebmailMailbox",
   "WebmailMailboxGrant",
   "WebmailSession",
+  // Commerce (AP06.02).
+  "CommerceInstallation",
+  "CommercePlatformAccount",
+  "CommerceChannel",
+  "CommerceKeyBinding",
+  "CommerceKeyChannelGrant",
+  "CommerceDiscoveryProposal",
+  "CommerceInboxReceipt",
+  "CommerceSyncState",
+  "CommerceChannelChange",
+  "CommerceSyncSnapshot",
+  "CommerceSyncCursor",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
   // Content module (ADR 0029, CH1.6).
@@ -567,6 +579,17 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ImageProvenance: [true, true, false, false],
     // CH1.2: a stored v1 answer is written once and removed by retention.
     ApiIdempotencyKey: [true, true, false, true],
+    CommerceInstallation: [true, true, true, false],
+    CommercePlatformAccount: [true, true, true, false],
+    CommerceChannel: [true, true, true, false],
+    CommerceKeyBinding: [true, true, true, false],
+    CommerceKeyChannelGrant: [true, true, true, false],
+    CommerceDiscoveryProposal: [true, true, true, false],
+    CommerceInboxReceipt: [true, true, true, false],
+    CommerceSyncState: [true, true, true, false],
+    CommerceChannelChange: [true, true, false, true],
+    CommerceSyncSnapshot: [true, true, false, true],
+    CommerceSyncCursor: [true, true, false, true],
     // CH1.6: content records are archived or closed; revisions and attempts
     // are insert-only (project deletion cascades).
     CmsAsset: [true, true, true, false],
@@ -957,6 +980,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           createdBy: s.userId,
         },
       });
+      await seedCommerce(tx, s, apiKey.id);
       await tx.apiIdempotencyKey.create({
         data: {
           id: randomUUID(),
@@ -2135,6 +2159,39 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   }
 
   // One row in every project management table (ADR 0016).
+  async function seedCommerce(tx: DbTx, scope: Scope, keyId: string) {
+    const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+    const installation = await tx.commerceInstallation.create({
+      data: { ...tenant, name: "Synthetic RLS connector", connectorType: "fixture" },
+    });
+    const account = await tx.commercePlatformAccount.create({
+      data: {
+        ...tenant, installationId: installation.id,
+        platformType: "fixture", providerNamespace: "orbit-rls", externalAccountId: "account", name: "Fixture account",
+      },
+    });
+    const channel = await tx.commerceChannel.create({
+      data: {
+        ...tenant, accountId: account.id, externalChannelId: "shop", kind: "shop", name: "Fixture shop", locale: "de", currency: "EUR",
+      },
+    });
+    const identity = { ...tenant, installationId: installation.id };
+    const profile = { ...tenant, channelId: channel.id, stream: "channel-profile" };
+    await tx.commerceKeyBinding.create({ data: { ...identity, keyId } });
+    await tx.commerceKeyChannelGrant.create({ data: { ...tenant, keyId, channelId: channel.id } });
+    await tx.commerceDiscoveryProposal.create({
+      data: { ...identity, identity: "a".repeat(64), kind: "account", sourceRevision: "v1", sequence: 1n, payload: {} },
+    });
+    await tx.commerceInboxReceipt.create({
+      data: { ...identity, keyId, kind: "discovery", requestRef: "report", payloadHash: "a".repeat(64) },
+    });
+    await tx.commerceSyncState.create({ data: profile });
+    await tx.commerceChannelChange.create({ data: { ...profile, revision: 1, operation: "tombstone" } });
+    const position = { ...profile, revision: 1, contextHash: "a".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) };
+    const cursor = await tx.commerceSyncCursor.create({ data: position });
+    await tx.commerceSyncSnapshot.create({ data: { ...position, cursorId: cursor.id, payload: {} } });
+  }
+
   async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {
     const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
     const definitionId = randomUUID();

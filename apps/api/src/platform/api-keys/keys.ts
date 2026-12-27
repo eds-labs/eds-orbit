@@ -1,10 +1,10 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { authDb, scoped } from "../../../../../packages/db/src/index.ts";
+import { authDb, scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { audit, DomainError } from "../shared.ts";
-import { moduleAvailable, registeredApiScopes } from "../modules/contributions.ts";
+import { moduleAvailable, registeredApiScopes, registeredCommerceCredentialAccess, registeredCommerceResourceAccess } from "../modules/contributions.ts";
 
 // Project API keys (ADR 0029, CH1.1): machine credentials for the versioned
 // /api/v1 routes. A key belongs to one project, carries scopes that modules
@@ -44,6 +44,8 @@ const resourceFilter = z
     salesChannelIds: z.array(z.uuid().toLowerCase()).min(1).max(20).optional(),
   })
   .strict();
+
+const storedResourceFilter = resourceFilter.extend({ commerceInstallationId: z.uuid().optional() });
 
 const createInput = z
   .object({
@@ -94,17 +96,28 @@ const requireOwner = (scope: Scope) => {
 };
 
 /** Scopes a new key may carry: registered by a module available now. */
-export function grantableApiScopes() {
+export function grantableApiScopes(purpose: "project" | "commerce" = "project") {
   return [...registeredApiScopes().values()]
-    .filter((def) => moduleAvailable(def.owner))
+    .filter((def) => moduleAvailable(def.owner) && (purpose === "project"
+      ? def.owner !== "commerce"
+      : def.owner === "commerce" || def.key === COMMERCE_PRICING_READ || def.key === "inventory:media.read"))
     .map((def) => ({ key: def.key, module: def.owner, access: def.access, description: def.description }));
 }
 
 /** Creates a key; the token is in this answer only. Audited without secrets. */
 export async function createApiKey(scope: Scope, raw: unknown) {
+  return issueApiKey(scope, raw);
+}
+
+/** Called only by the Commerce owner path, after validating the installation and grants. */
+export async function createCommerceApiKey(scope: Scope, installationId: string, raw: unknown) {
+  return issueApiKey(scope, raw, z.uuid().parse(installationId));
+}
+
+async function issueApiKey(scope: Scope, raw: unknown, commerceInstallationId?: string) {
   requireOwner(scope);
   const input = createInput.parse(raw);
-  const grantable = new Map(grantableApiScopes().map((def) => [def.key, def]));
+  const grantable = new Map(grantableApiScopes(commerceInstallationId ? "commerce" : "project").map((def) => [def.key, def]));
   const scopes = [...new Set(input.scopes)].sort();
   const unknown = scopes.filter((key) => !grantable.has(key));
   if (unknown.length) throw new DomainError("API_KEY_SCOPE_UNKNOWN", 400);
@@ -121,13 +134,16 @@ export async function createApiKey(scope: Scope, raw: unknown) {
       prefix,
       secretHash,
       scopes,
-      resourceFilter: input.resourceFilter,
+      resourceFilter: {
+        ...input.resourceFilter,
+        ...(commerceInstallationId ? { commerceInstallationId } : {}),
+      },
       createdBy: scope.userId,
       createdAt: now,
       expiresAt: input.expiresInDays === null ? null : new Date(now.getTime() + input.expiresInDays * 86_400_000),
     },
   });
-  await scoped(scope.workspaceId, scope.projectId, (tx) =>
+  if (!commerceInstallationId) await scoped(scope.workspaceId, scope.projectId, (tx) =>
     audit(tx, scope, "api_key.created", row.id, {
       prefix,
       scopes,
@@ -157,10 +173,15 @@ export async function revokeApiKey(scope: Scope, id: string) {
   });
   if (!row) throw new DomainError("NOT_FOUND", 404);
   if (row.revokedAt) return view(row);
-  const revoked = await authDb.apiKey.update({
-    where: { id },
+  const filter = storedResourceFilter.safeParse(row.resourceFilter);
+  const commerce = filter.data?.commerceInstallationId && registeredCommerceCredentialAccess();
+  if (commerce) await scoped(scope.workspaceId, scope.projectId, (tx) => commerce.revoke(tx, scope, id));
+  const changed = await authDb.apiKey.updateMany({
+    where: { id, workspaceId: scope.workspaceId, projectId: scope.projectId, revokedAt: null },
     data: { revokedAt: new Date(), revokedBy: scope.userId },
   });
+  const revoked = await authDb.apiKey.findFirstOrThrow({ where: { id, workspaceId: scope.workspaceId, projectId: scope.projectId } });
+  if (!changed.count) return view(revoked);
   await scoped(scope.workspaceId, scope.projectId, (tx) =>
     audit(tx, scope, "api_key.revoked", id, { prefix: row.prefix }),
   );
@@ -175,6 +196,7 @@ export type ApiPrincipal = {
   projectId: string;
   scopes: readonly string[];
   resourceFilter: z.infer<typeof resourceFilter>;
+  commerceInstallationId?: string;
   /** A project scope for `scoped()`: never a member, never an owner. */
   scope: Scope;
 };
@@ -204,15 +226,32 @@ export async function resolveApiKey(authorization: string | undefined, now = new
     await authDb.apiKey.update({ where: { id: row.id }, data: { lastUsedAt: now } });
   // A stored filter this version cannot read restricts nothing it could
   // name, so the key is refused rather than widened to every resource.
-  const filter = resourceFilter.safeParse(row.resourceFilter);
+  return keyPrincipal(row);
+}
+
+/** Reload current authority for a queued machine operation without reading its token. */
+export async function readActiveApiPrincipal(scope: Pick<Scope, "workspaceId" | "projectId">, keyId: string) {
+  if (!apiV1Enabled()) throw new DomainError("NOT_FOUND", 404);
+  const row = await authDb.apiKey.findFirst({
+    where: { id: keyId, workspaceId: scope.workspaceId, projectId: scope.projectId, revokedAt: null },
+    select: { id: true, prefix: true, workspaceId: true, projectId: true, scopes: true, resourceFilter: true, expiresAt: true },
+  });
+  if (!row || (row.expiresAt && row.expiresAt <= new Date())) throw unauthenticated();
+  return keyPrincipal(row);
+}
+
+function keyPrincipal(row: Pick<ApiPrincipal, "prefix" | "workspaceId" | "projectId"> & Pick<KeyRow, "id" | "scopes" | "resourceFilter">): ApiPrincipal {
+  const filter = storedResourceFilter.safeParse(row.resourceFilter);
   if (!filter.success) throw unauthenticated();
+  const { commerceInstallationId, ...resources } = filter.data;
   return {
     keyId: row.id,
     prefix: row.prefix,
     workspaceId: row.workspaceId,
     projectId: row.projectId,
     scopes: row.scopes,
-    resourceFilter: filter.data,
+    resourceFilter: resources,
+    ...(commerceInstallationId ? { commerceInstallationId } : {}),
     scope: {
       workspaceId: row.workspaceId,
       projectId: row.projectId,
@@ -220,6 +259,26 @@ export async function resolveApiKey(authorization: string | undefined, now = new
       role: "viewer",
     },
   };
+}
+
+/** Marked credentials never fall through to a legacy project key. */
+export async function assertBoundApiPrincipal(tx: DbTx, principal: ApiPrincipal) {
+  if (!principal.commerceInstallationId) return;
+  const authority = registeredCommerceCredentialAccess();
+  if (!authority) throw unauthenticated();
+  await authority.authorize(tx, principal);
+}
+
+/** Legacy keys retain their original domain-specific checks. */
+export async function assertCommerceApiResource(
+  tx: DbTx,
+  principal: ApiPrincipal,
+  resource: { channelId?: string; capability: "pricing.read" | "media.read"; resourceId?: string },
+) {
+  if (!principal.commerceInstallationId) return;
+  const authority = registeredCommerceResourceAccess();
+  if (!authority) throw new DomainError("NOT_FOUND", 404);
+  await authority(tx, principal, resource);
 }
 
 /**

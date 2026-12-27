@@ -1,0 +1,298 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { authDb, scoped, scopedRead } from "../../../packages/db/src/index.ts";
+import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { makeAuth } from "../src/auth.ts";
+import { buildServer } from "../src/server.ts";
+import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import { commerceDiscoveryJob } from "../src/modules/commerce/discovery.ts";
+import { commerceScopes } from "../src/modules/commerce/scopes.ts";
+import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
+import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
+import { data, list } from "../src/platform/shared.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL);
+const prefix = "/api/v1/commerce";
+const discovery = prefix + "/installation/discovery-reports";
+const capabilities = ["channel.read", "sync.read", "sync.report", "pricing.read", "media.read"];
+const keyScopes = [...Object.values(commerceScopes), COMMERCE_PRICING_READ, "inventory:media.read"];
+const accountIdentity = { platformType: "fixture-shop", providerNamespace: "commerce-test", externalAccountId: "account-a" } as const;
+
+describe.skipIf(!enabled)("Commerce channel identity, authority and synchronization", () => {
+  let app: Awaited<ReturnType<typeof buildServer>>;
+  let primary: Scope;
+  let foreign: Scope;
+  const users: string[] = [];
+  const workspaces: string[] = [];
+  const cookies = { owner: "", editor: "" };
+  const origin = process.env.APP_ORIGIN!;
+  const ip = () => `198.18.${randomBytes(1)[0]}.${randomBytes(1)[0] % 254 + 1}`;
+  type RequestMethod = "GET" | "POST" | "PUT" | "PATCH";
+  type Identity = { id: string; status: string; revision: number };
+  type Key = { id: string; token: string };
+  type Receipt = { id: string; revision: number; state: string };
+
+  const member = (path: string, method: RequestMethod = "GET", payload?: object, scope = primary, who: keyof typeof cookies = "owner") =>
+    app.inject({
+      url: `/api/projects/${scope.projectId}${path}`, method, payload,
+      headers: { origin, cookie: cookies[who], [CLIENT_IP_HEADER]: ip() },
+    });
+  const machine = (token: string, url: string, method: RequestMethod = "GET", payload?: object, idempotencyKey = payload ? randomUUID() : undefined) =>
+    app.inject({
+      method, url, payload,
+      headers: {
+        authorization: `Bearer ${token}`, [CLIENT_IP_HEADER]: ip(),
+        ...(idempotencyKey && { "idempotency-key": idempotencyKey }),
+      },
+    });
+
+  function expectStatus(response: Awaited<ReturnType<typeof member>>, status: number) {
+    // Includes no tokens or request headers if an assertion fails.
+    expect(response.statusCode, response.statusCode >= 400 ? (response.json()?.error?.code ?? response.body) : undefined).toBe(status);
+  }
+
+  async function activate(type: string, row: Identity, scope = primary) {
+    expect(row.status).toBe("inactive");
+    const response = await member(`/commerce/${type}/${row.id}/status`, "POST", { status: "active", expectedRevision: row.revision }, scope);
+    expectStatus(response, 200);
+    return response.json<Identity>();
+  }
+
+  async function setup() {
+    const { id: workspaceId } = await authDb.workspace.create({
+      data: { name: "Synthetic Commerce", members: { create: [{ userId: users[0]!, role: "owner" }, { userId: users[1]!, role: "viewer" }] } },
+    });
+    workspaces.push(workspaceId);
+    await authDb.organizationModule.create({ data: { workspaceId, moduleId: "commerce", enabled: true } });
+    const { id: projectId } = await authDb.project.create({ data: { workspaceId, name: "Synthetic Commerce" } });
+    await authDb.projectMember.create({ data: { workspaceId, projectId, userId: users[1]!, role: "editor" } });
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.createMany({
+      data: ["commerce", "sales", "inventory"].map((moduleId) => ({ moduleId, moduleVersion: "1.0.0", workspaceId, projectId, enabled: true })),
+    }));
+    return { workspaceId, projectId, userId: users[0]!, role: "owner" } as const;
+  }
+
+  beforeAll(async () => {
+    for (const [key, value] of Object.entries({
+      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
+      ORBIT_ENTITLEMENT_MODE: "internal", EXECUTION_MODE: "test", ENABLE_EXTERNAL_WRITES: "false",
+    })) vi.stubEnv(key, value);
+    setEntitlementsResolver(() => {
+      const defaults = defaultEntitlements();
+      return { ...defaults, modulesAllowed: new Set([...defaults.modulesAllowed!, "commerce"]) };
+    });
+    app = await buildServer();
+    for (const who of ["owner", "editor"] as const) {
+      const email = `commerce-${randomUUID()}@example.invalid`;
+      const password = randomBytes(24).toString("base64url");
+      users.push((await makeAuth().api.signUpEmail({ body: { email, password, name: `Synthetic ${who}` } })).user.id);
+      const signIn = await app.inject({
+        method: "POST", url: "/api/auth/sign-in/email", headers: { origin, [CLIENT_IP_HEADER]: ip() }, payload: { email, password },
+      });
+      expectStatus(signIn, 200);
+      const set = signIn.headers["set-cookie"];
+      cookies[who] = (Array.isArray(set) ? set : [set]).map((value) => value!.split(";")[0]).join("; ");
+    }
+    primary = await setup();
+    foreign = await setup();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await authDb.workspace.deleteMany({ where: { id: { in: workspaces } } });
+    await authDb.user.deleteMany({ where: { id: { in: users } } });
+    setEntitlementsResolver();
+    vi.unstubAllEnvs();
+  });
+
+  async function installation(name: string, scope = primary) {
+    const created = await member("/commerce/installations", "POST", { name, connectorType: "test-fixture" }, scope);
+    expectStatus(created, 201);
+    return activate("installations", created.json<Identity>(), scope);
+  }
+
+  const issue = async (target: Identity, channelIds: string[] = [], extras: object = {}, scope = primary) => {
+    const response = await member(`/commerce/installations/${target.id}/keys`, "POST", {
+      name: "Synthetic connector key", expectedRevision: target.revision,
+      scopes: keyScopes, confirmWrite: true,
+      grants: channelIds.map((channelId) => ({ channelId, capabilities })), ...extras,
+    }, scope);
+    expectStatus(response, 201);
+    return response.json<Key>();
+  };
+
+  const processReceipt = async (receipt: Receipt) => {
+    const job = await scopedRead(primary.workspaceId, primary.projectId, async (tx) =>
+      (await list(tx, primary, "jobs")).find((row) => {
+        const payload = data(row);
+        return payload.topic === "commerce_discovery" && payload.resourceId === receipt.id && payload.revision === String(receipt.revision);
+      }),
+    );
+    expect(job).toBeDefined();
+    await commerceDiscoveryJob.handler({
+      scope: { ...primary, userId: "worker" }, jobId: job!.id, job: data(job!), executionMode: "test",
+    });
+  };
+
+  it("keeps decisions, channel data and sync receipts under live project and installation grants", async () => {
+    const first = await installation("First installation");
+    const second = await installation("Second installation");
+    const other = await installation("Foreign installation", foreign);
+    const discoveryKey = await issue(first);
+    const otherKey = await issue(other, [], {}, foreign);
+
+    const editorList = await member("/commerce/installations", "GET", undefined, primary, "editor");
+    expectStatus(editorList, 200);
+    expect(editorList.json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/installations", "POST", { name: "Denied", connectorType: "test-fixture" }, primary, "editor"), 403);
+    expectStatus(await member(`/commerce/installations/${other.id}`), 404);
+    expectStatus(await member("/api-keys", "POST", { name: "Denied", scopes: [commerceScopes.channelRead] }), 400);
+
+    const request = {
+      protocolVersion: "v1", connectorVersion: "1.0.0",
+      expectedRevision: first.revision, capabilities,
+    };
+    const reported = await machine(discoveryKey.token, prefix + "/installation/capabilities", "PUT", request);
+    expectStatus(reported, 200);
+    expect(reported.json()).toMatchObject({ id: first.id, effectiveCapabilities: [] });
+    const updated = reported.json<Identity>();
+    expectStatus(await machine(discoveryKey.token, prefix + "/installation/capabilities", "PUT", request), 409);
+
+    const report = {
+      reportId: randomUUID(), sourceRevision: "source-1", sequence: 1, observedAt: new Date().toISOString(),
+      items: [
+        { ...accountIdentity, kind: "account", name: "Account A" },
+        { ...accountIdentity, kind: "shop", externalChannelId: "shop-a", name: "Shop A", locale: "de-DE", currency: "EUR", capabilities },
+        { ...accountIdentity, kind: "marketplace", externalChannelId: "market-a", name: "Market A", locale: "en-GB", currency: "GBP", capabilities },
+        { ...accountIdentity, externalAccountId: "account-b", kind: "account", name: "Account B" },
+      ],
+    };
+    const reportResponse = await machine(discoveryKey.token, discovery, "POST", report);
+    expectStatus(reportResponse, 202);
+    const receipt = reportResponse.json<Receipt>();
+    expect(receipt.state).toBe("accepted");
+    expectStatus(await machine(otherKey.token, `${discovery}/${receipt.id}`), 404);
+    expect((await machine(discoveryKey.token, discovery, "POST", report)).json().id).toBe(receipt.id);
+    await processReceipt(receipt);
+    expect((await machine(discoveryKey.token, `${discovery}/${receipt.id}`)).json().state).toBe("applied");
+
+    const proposals = (await member("/commerce/proposals")).json().items as (Identity & { kind: string; payload: { name: string } })[];
+    expect(proposals).toHaveLength(4);
+    const decide = (row: typeof proposals[number], who: keyof typeof cookies = "owner") =>
+      member(`/commerce/proposals/${row.id}/decision`, "POST", { decision: "accept", expectedRevision: row.revision }, primary, who);
+    const shopProposal = proposals.find((row) => row.kind === "shop")!;
+    expectStatus(await decide(shopProposal), 409);
+    expectStatus(await decide(shopProposal, "editor"), 403);
+    for (const proposal of proposals.filter((row) => row.kind === "account")) {
+      const accepted = await decide(proposal);
+      expectStatus(accepted, 200);
+      const account = await member(`/commerce/accounts/${accepted.json().targetId}`);
+      await activate("accounts", account.json<Identity>());
+    }
+    const channelIds: string[] = [];
+    for (const proposal of proposals.filter((row) => row.kind !== "account")) {
+      const accepted = await decide(proposal);
+      expectStatus(accepted, 200);
+      const channel = await member(`/commerce/channels/${accepted.json().targetId}`);
+      channelIds.push((await activate("channels", channel.json<Identity>())).id);
+    }
+    expect((await member("/commerce/proposals")).json().items).toEqual([]);
+    expect((await member("/commerce/accounts")).json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/accounts", "POST", { ...accountIdentity, installationId: second.id, name: "Duplicate identity" }), 409);
+    expect((await machine(discoveryKey.token, prefix + "/channels")).json().items).toEqual([]);
+    const [channelId, alternate] = channelIds as [string, string];
+    const channel = `${prefix}/channels/${channelId}`;
+    const sync = channel + "/sync";
+    const preGrant = await member(`/commerce/installations/${first.id}/keys`, "POST", {
+      name: "Undeclared capability", expectedRevision: updated.revision, scopes: keyScopes, confirmWrite: true,
+      grants: [{ channelId, capabilities: ["orders.write"] }],
+    });
+    expectStatus(preGrant, 422);
+    expect(preGrant.json().error.code).toBe("COMMERCE_GRANT_UNDECLARED");
+    const channelKey = await issue(updated, [channelId, alternate], { replacesKeyId: discoveryKey.id });
+    expectStatus(await machine(discoveryKey.token, prefix + "/installation"), 404);
+    expect((await machine(channelKey.token, discovery, "POST", report)).json()).toMatchObject({ id: receipt.id, state: "applied" });
+
+    const page = await machine(channelKey.token, prefix + "/channels?limit=1");
+    expectStatus(page, 200);
+    expect(page.json().items).toHaveLength(1);
+    expect((await machine(channelKey.token, prefix + `/channels?limit=1&cursor=${page.json().nextCursor}`)).json().items).toHaveLength(1);
+    const profile = await machine(channelKey.token, channel);
+    expectStatus(profile, 200);
+    expect(profile.json().effectiveCapabilities).toEqual(["channel.read", "sync.read", "sync.report"]);
+    expectStatus(await machine(otherKey.token, channel), 404);
+    expectStatus(await machine(channelKey.token, `/api/v1/inventory/media/${randomUUID()}?channelId=${channelId}`), 404);
+    expectStatus(await machine(channelKey.token, `/api/v1/sales/commerce-pricing/lists?on=2026-12-27&currency=EUR&channelId=${channelId}`), 404);
+    await scopedRead(primary.workspaceId, primary.projectId, (tx) => assertSalesPriceChannels(tx, primary, [channelId]));
+    await expect(scopedRead(foreign.workspaceId, foreign.projectId, (tx) =>
+      assertSalesPriceChannels(tx, foreign, [channelId]))).rejects.toMatchObject({ code: "SALES_PRICE_CHANNEL_UNAVAILABLE" });
+
+    const snapshotRequest = { stream: "channel-profile", schemaRevision: 1 };
+    const snapshotIdempotency = randomUUID();
+    const snapshot = await machine(channelKey.token, sync + "/snapshots", "POST", snapshotRequest, snapshotIdempotency);
+    expectStatus(snapshot, 202);
+    const { id: snapshotId, baseCursor } = snapshot.json();
+    const prior = profile.json();
+    const patch = await member(`/commerce/channels/${channelId}`, "PATCH", {
+      name: "Updated channel", locale: prior.locale, currency: prior.currency, expectedRevision: prior.revision,
+    });
+    expectStatus(patch, 200);
+    const items = await machine(channelKey.token, sync + `/snapshots/${snapshotId}/items`);
+    expect(items.json().items[0].payload.name).toBe(prior.name);
+    const changesUrl = `${sync}/changes?stream=channel-profile&cursor=`;
+    const changes = await machine(channelKey.token, changesUrl + baseCursor);
+    expectStatus(changes, 200);
+    expect(changes.json().items).toMatchObject([{ resourceId: channelId, operation: "upsert", revision: prior.revision + 1 }]);
+    const appliedCursor = changes.json().highWatermark;
+    expectStatus(await machine(channelKey.token,
+      `${prefix}/channels/${alternate}/sync/changes?stream=channel-profile&cursor=${baseCursor}`), 410);
+    const failure = {
+      stream: "channel-profile", eventRef: randomUUID(), expectedRevision: prior.revision + 1,
+      errorCode: "CONNECTOR_UNAVAILABLE", retryAfterSeconds: 30,
+    };
+    expectStatus(await machine(channelKey.token, sync + "/status", "PUT", failure), 200);
+    expect((await machine(channelKey.token, channel)).json().sync).toMatchObject({
+      errorCode: "CONNECTOR_UNAVAILABLE", nextRetryAt: expect.any(String),
+    });
+    expectStatus(await machine(channelKey.token, sync + "/checkpoints", "POST", {
+      stream: "channel-profile", checkpointRef: randomUUID(), appliedCursor: baseCursor,
+    }), 200);
+    expect((await machine(channelKey.token, channel)).json().sync.errorCode).toBe("CONNECTOR_UNAVAILABLE");
+    const checkpoint = { stream: "channel-profile", checkpointRef: randomUUID(), appliedCursor };
+    expectStatus(await machine(channelKey.token, sync + "/checkpoints", "POST", checkpoint), 200);
+    expectStatus(await machine(channelKey.token, sync + "/status", "PUT", { ...failure, eventRef: randomUUID() }), 409);
+    expect((await machine(channelKey.token, channel)).json().sync).toMatchObject({ errorCode: null, nextRetryAt: null });
+
+    const rotated = await issue(updated, channelIds, { replacesKeyId: channelKey.id, overlapHours: 1 });
+    expectStatus(await machine(channelKey.token, channel), 200);
+    expect((await machine(rotated.token, sync + "/snapshots", "POST", snapshotRequest, snapshotIdempotency)).json().id).toBe(snapshotId);
+    expectStatus(await machine(rotated.token, sync + "/checkpoints", "POST", checkpoint), 200);
+    const reconciliation = await machine(rotated.token, sync + "/reconciliations", "POST", {
+      stream: "channel-profile", reconciliationRef: randomUUID(), appliedCursor,
+    });
+    expectStatus(reconciliation, 202);
+    expect(reconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
+
+    const inactive = await member(`/commerce/channels/${channelId}/status`, "POST", { status: "inactive", expectedRevision: prior.revision + 1 });
+    expectStatus(inactive, 200);
+    expectStatus(await machine(rotated.token, channel), 404);
+    const withdrawal = await machine(rotated.token, changesUrl + baseCursor);
+    expectStatus(withdrawal, 200);
+    expect(withdrawal.json().items).toEqual([expect.objectContaining({ resourceId: channelId, operation: "tombstone" })]);
+    expect(withdrawal.json().items[0]).not.toHaveProperty("payload");
+    await activate("channels", inactive.json<Identity>());
+    expectStatus(await machine(rotated.token, changesUrl + baseCursor), 410);
+
+    const newReport = { ...report, reportId: randomUUID(), sourceRevision: "source-2", sequence: 2, items: [{ ...report.items[0], name: "New proposal" }] };
+    const pending = await machine(rotated.token, discovery, "POST", newReport);
+    expectStatus(pending, 202);
+    expectStatus(await member(`/commerce/keys/${rotated.id}/channels/${channelId}/revoke`, "POST", { expectedRevision: 1 }), 200);
+    expectStatus(await machine(rotated.token, channel), 404);
+    expectStatus(await member(`/commerce/keys/${rotated.id}/revoke`, "POST", {}), 200);
+    await processReceipt(pending.json<Receipt>());
+    expect((await machine(channelKey.token, `${discovery}/${pending.json().id}`)).json()).toMatchObject({
+      state: "rejected", reasonCodes: ["COMMERCE_AUTHORITY_UNAVAILABLE"],
+    });
+  });
+});

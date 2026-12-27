@@ -121,6 +121,10 @@ A module plugs in through its manifest (`ServerModule`) and its contributions (`
 
 Writes to the generic collection route stay per-kind code; a module writes through its own actions and routes. Tests add modules with `registerTestModules()`; production never calls it.
 
+## Commerce (AP06.02 local)
+
+The registered Commerce foundation uses `ORBIT_COMMERCE` in the API and worker processes. Its default is `false`. A `module:commerce` entitlement, organization activation and explicit project activation are required independently. The internal compatibility grants do not include Commerce. The existing module administration handles activation. Once enabled, Commerce contributes the installation, account, channel, proposal and channel synchronization interfaces. See the [AP06.02 contract and evidence](erp/requirements/orbit-erp-ap06/AP06.02.md).
+
 ## Purchasing (AP02 local)
 
 [ADR 0031](adr/0031-optional-purchasing.md) defines the independent Purchasing module. `ORBIT_PURCHASING` defaults to false. A commercial entitlement for `module:purchasing` plus organization and explicit project activation are required. The frozen internal compatibility grant set remains unchanged, so enabling the installation switch alone does not grant Purchasing. Local tests use explicitly signed synthetic evidence without a billing provider.

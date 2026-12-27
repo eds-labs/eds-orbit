@@ -9,6 +9,7 @@ import { SalesWorkProvider } from "./sales/work-tabs";
 import { inventoryWeb } from "./inventory/manifest";
 import { SalesArticleCreateDialog } from "./inventory/sales-article-creation";
 import { purchasingWeb } from "./purchasing/manifest";
+import { commerceWeb } from "./commerce/manifest";
 import { logisticsWeb } from "./logistics/manifest";
 import { contractsWeb } from "./contracts/manifest";
 import { customer_portalWeb } from "./customer-portal/manifest";
@@ -496,6 +497,7 @@ export const webRegistry: WebRegistry = {
       minAccess: "editor",
       views: [],
     },
+    commerceWeb,
     logisticsWeb,
     contractsWeb,
     customer_portalWeb,

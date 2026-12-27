@@ -11,6 +11,8 @@ import { purchasingModule } from "./purchasing/manifest.ts";
 import { purchasingContributions } from "./purchasing/contributions.ts";
 import { representativesModule } from "./representatives/manifest.ts";
 import { representativesContributions } from "./representatives/contributions.ts";
+import { commerceModule } from "./commerce/manifest.ts";
+import { commerceContributions } from "./commerce/contributions.ts";
 import { logisticsModule } from "./logistics/manifest.ts";
 import { logisticsContributions } from "./logistics/contributions.ts";
 import { directFulfillmentRoutes } from "./logistics/direct-fulfillment-routes.ts";
@@ -79,6 +81,8 @@ import {
   salesOrderDetailStudioView,
   salesOrderQuickStudioView,
 } from "../../../../packages/studio/src/sales-order-record.ts";
+import { commerceStudioDetails } from "../../../../packages/studio/src/commerce-details.ts";
+import { COMMERCE_MANAGE, COMMERCE_READ } from "./commerce/permissions.ts";
 import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import {
@@ -126,6 +130,7 @@ const implementations: readonly ServerModule[] = [
   inventoryModule,
   purchasingModule,
   representativesModule,
+  commerceModule,
   logisticsModule,
   contractsModule,
   customer_portalModule,
@@ -203,11 +208,14 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   } = context.config;
   const forms: StudioViewRegistration[] = [
     ...(ORBIT_STUDIO_TABLES === "true"
-      ? [warehouseDetailStudioView, warehouseLocationStudioView].map((view) => ({
-          view,
-          runtimeRead: inventoryRead,
-          runtimeWrite: inventoryWrite,
-        }))
+      ? [
+          ...[warehouseDetailStudioView, warehouseLocationStudioView].map((view) => ({
+            view, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite,
+          })),
+          ...Object.values(commerceStudioDetails).map((view) => ({
+            view, runtimeRead: COMMERCE_READ, runtimeWrite: COMMERCE_MANAGE,
+          })),
+        ]
       : []),
     ...(ORBIT_STUDIO_ARTICLE === "true"
       ? [{
@@ -271,6 +279,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
       : []),
   ];
   const formKeys = new Set([
+    ...Object.values(commerceStudioDetails).map(({ key }) => key),
     warehouseDetailStudioView.key,
     warehouseLocationStudioView.key,
     articleStudioView.key,
@@ -348,6 +357,7 @@ export function registerModules(): ValidatedRegistry {
     "inventory": inventoryContributions,
     "purchasing": purchasingContributions,
     representatives: representativesContributions,
+    commerce: commerceContributions,
     "logistics": logisticsContributions,
     "contracts": contractsContributions,
     "customer-portal": customer_portalContributions,

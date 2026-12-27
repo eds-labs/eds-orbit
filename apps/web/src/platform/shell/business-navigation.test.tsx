@@ -139,6 +139,7 @@ describe("business navigation projection", () => {
       "Variantengruppen",
       "Lager und Lagerplätze",
       "Versand & Retouren",
+      "E-Commerce",
     ]);
     expect(labels("finance-contracts", "de")).toEqual([
       "Übersicht",
@@ -197,6 +198,7 @@ describe("business navigation projection", () => {
       "ads",
       "analytics",
       "cms",
+      "commerce",
       "issues",
       "knowledge",
       "marketing",
@@ -272,6 +274,7 @@ describe("business navigation projection", () => {
       "inventory-variant-groups",
       "inventory-warehouses",
       "logistics",
+      "commerce-overview",
     ]);
     expect(businessActiveKey(nav, route("content"))).toBeUndefined();
     expect(

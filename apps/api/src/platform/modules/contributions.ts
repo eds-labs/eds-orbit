@@ -114,6 +114,15 @@ export type RepresentativeNativeSource =
       allocations: readonly { id: string; invoiceId: string }[];
     };
 
+export type CommerceChannelActor =
+  | { kind: "member"; scope: import("../../../../../packages/schemas/src/index.ts").Scope }
+  | { kind: "machine"; principal: import("../api-keys/keys.ts").ApiPrincipal };
+
+export type CommerceCredentialAccess = {
+  authorize(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal): Promise<void>;
+  revoke(tx: DbTx, scope: Scope, keyId: string): Promise<void>;
+};
+
 export type ModuleContributions = {
   /** Owners project only the permitted amounts for an existing Inventory page. */
   articleTableSalesPrices?: ArticleTableSalesPrices;
@@ -132,7 +141,14 @@ export type ModuleContributions = {
     tx: DbTx,
     scope: Scope,
     channelIds: readonly string[],
+    actor?: CommerceChannelActor,
   ) => Promise<ReadonlySet<string>>;
+  commerceCredentialAccess?: CommerceCredentialAccess;
+  commerceResourceAccess?: (
+    tx: DbTx,
+    principal: import("../api-keys/keys.ts").ApiPrincipal,
+    query: { channelId?: string; capability: "pricing.read" | "media.read"; resourceId?: string },
+  ) => Promise<void>;
   /** The Commerce owner checks module activation, entitlement and the
    * project, actor, shop, channel and exact approved mappings. Read only. */
   commerceSalesOrderImport?: (
@@ -1716,6 +1732,14 @@ export function registeredProductRecallTrace(owner: string) {
 
 export function registeredWorkMilestoneBilling() {
   return current().byModule.get("work")?.workMilestoneBilling;
+}
+
+export function registeredCommerceCredentialAccess() {
+  return registered?.byModule.get("commerce")?.commerceCredentialAccess;
+}
+
+export function registeredCommerceResourceAccess() {
+  return registered?.byModule.get("commerce")?.commerceResourceAccess;
 }
 
 export function registeredCommerceSalesChannels() {

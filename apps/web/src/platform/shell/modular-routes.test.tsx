@@ -33,8 +33,16 @@ describe("modular architecture compatibility routes", () => {
     expect(table.moduleIds).toContain("representatives");
     expect(table.routes.some(({ moduleId }) => moduleId === "representatives")).toBe(false);
   });
-  it("has no future module views and separates operating assets from media", () => {
-    for (const id of ["commerce", "service"]) expect(table.moduleIds).not.toContain(id);
+  it("registers the four Commerce views and keeps Service uninstalled", () => {
+    expect(webRegistry.modules.find(({ id }) => id === "commerce")).toMatchObject({
+      optIn: true,
+      minAccess: "editor",
+    });
+    expect(table.moduleIds).toContain("commerce");
+    expect(table.routes.filter(({ moduleId }) => moduleId === "commerce").map(({ path }) => path)).toEqual(expect.arrayContaining(["", "channels", "accounts", "installations"]));
+    expect(table.moduleIds).not.toContain("service");
+  });
+  it("separates operating assets from media", () => {
     expect(table.routes.find(route => route.key === "assets")?.moduleId).toBe("marketing");
     expect(table.routes.find(route => route.key === "assets.home")?.moduleId).toBe("assets");
   });
