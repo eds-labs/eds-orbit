@@ -1,16 +1,18 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { closeDatabase } from "../../../../../packages/db/src/index.ts";
+import { authDb, closeDatabase } from "../../../../../packages/db/src/index.ts";
 import {
   createAdsProject,
   type AdsProject,
 } from "../../../tests/support/ads-fixtures.ts";
 import { buildServer } from "../../server.ts";
+import { CLIENT_IP_HEADER } from "../../client-ip.ts";
 import {
   defaultEntitlements,
   setEntitlementsResolver,
 } from "../../platform/entitlements/entitlements.ts";
 import { data } from "../../shared.ts";
+import { setMemberModuleRoles } from "../../platform/tenancy/module-roles.ts";
 import { createSite, SITE_KIND } from "./service.ts";
 import {
   pilotOutcomes,
@@ -177,12 +179,57 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
     let foreign: AdsProject;
     let siteId: string;
     let path: string;
+    let analyticsEntitled = true;
+    const config = {
+      action: "start",
+      version: 1,
+      dataset: {
+        datasetKind: "marketing",
+        connectionId: fake.connectionId,
+        externalSiteId: "2",
+        timezone,
+      },
+      release: { orbit: "a".repeat(40), familyPlan: "b".repeat(40) },
+      pilotReadinessSha256: "c".repeat(64),
+      sessionScope: {
+        evidenceSha256: "d".repeat(64),
+        matchedConsentCohort: true,
+        matchedSessionRules: true,
+        matchedPageAndSegmentScope: true,
+      },
+    };
+    const reconciliation = (version: number) => ({
+      version,
+      startDate,
+      endDate,
+      sourceEvidenceSha256: "e".repeat(64),
+      grossPaidByCurrency: paid,
+      outcomes: Object.fromEntries(
+        fake.goals.map((goal) => [
+          goal.match,
+          { goalId: goal.id, goalRevision: 1, eligibleCount: 1 },
+        ]),
+      ),
+    });
+    function seedSite(name: string) {
+      return project.run((tx) =>
+        createSite(tx, project.owner, {
+          name,
+          allowedOrigins: ["https://ap05.invalid"],
+          timezone,
+          enabled: true,
+          consentRequired: true,
+        }),
+      );
+    }
     beforeAll(async () => {
       vi.stubEnv("ORBIT_ANALYTICS", "true");
       vi.stubEnv("ORBIT_MODULES", "true");
+      vi.stubEnv("ORBIT_MODULE_ROLES", "true");
+      vi.stubEnv("ORBIT_ADMINISTRATION", "true");
       setEntitlementsResolver(() => ({
         ...defaultEntitlements(),
-        modulesAllowed: new Set(["analytics"]),
+        modulesAllowed: new Set(analyticsEntitled ? ["analytics"] : []),
       }));
       server = await buildServer();
       project = await createAdsProject({ app: server, enabled: false });
@@ -201,15 +248,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
           }),
         );
       }
-      const site = await project.run((tx) =>
-        createSite(tx, project.owner, {
-          name: "AP05 synthetic site",
-          allowedOrigins: ["https://ap05.invalid"],
-          timezone,
-          enabled: true,
-          consentRequired: true,
-        }),
-      );
+      const site = await seedSite("AP05 synthetic site");
       siteId = site.id;
       path = `/analytics/sites/${siteId}/production-acceptance`;
       fake.goals = pilotOutcomes.map((match) => ({ id: randomUUID(), match }));
@@ -223,29 +262,116 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
       await closeDatabase();
     });
 
+    it("limits all production acceptance operations to their authorized project and Analytics role", async () => {
+      const site = await seedSite("AP05 synthetic access review");
+      const targetPath = `/analytics/sites/${site.id}/production-acceptance`;
+      await authDb.user.update({
+        where: { id: foreign.viewer.userId },
+        data: { role: "admin" },
+      });
+      const identity = await server.inject({
+        method: "GET",
+        url: "/api/me",
+        headers: { cookie: foreign.cookies.viewer },
+      });
+      expect(identity.json()).toMatchObject({ systemAdmin: true });
+      const manage = [
+        ["PUT", targetPath, config],
+        ["POST", `${targetPath}/reconciliation`, reconciliation(1)],
+        ["POST", `${targetPath}/run`],
+      ] as const;
+      const requests = [["GET", targetPath], ...manage] as const;
+
+      const initial = await project.call("owner", "GET", targetPath);
+      expect(initial.statusCode).toBe(200);
+      expect(initial.headers["cache-control"]).toBe("no-store");
+      expect(initial.json()).toMatchObject({ configured: false, version: 1 });
+      for (const role of ["editor", "viewer"] as const) {
+        const read = await project.call(role, "GET", targetPath);
+        expect(read.statusCode, role).toBe(200);
+        expect(read.json(), role).toEqual(initial.json());
+        for (const [method, target, payload] of manage) {
+          const response = await project.call(role, method, target, payload);
+          expect(response.statusCode, `${role} ${method} ${target}`).toBe(403);
+          expect(response.json()).toMatchObject({
+            error: { code: "FORBIDDEN" },
+          });
+        }
+      }
+
+      const outside = [
+        { cookie: undefined, status: 401, code: "UNAUTHENTICATED" },
+        { cookie: foreign.cookies.owner, status: 404, code: "NOT_FOUND" },
+        { cookie: foreign.cookies.viewer, status: 404, code: "NOT_FOUND" },
+      ] as const;
+      for (const [index, { cookie, status, code }] of outside.entries()) {
+        for (const [method, target, payload] of requests) {
+          const response = await server.inject({
+            method,
+            url: `/api/projects/${project.projectId}${target}`,
+            headers: {
+              origin: process.env.APP_ORIGIN!,
+              [CLIENT_IP_HEADER]: `198.18.35.${index + 1}`,
+              ...(cookie ? { cookie } : {}),
+            },
+            ...(payload ? { payload } : {}),
+          });
+          expect(response.statusCode, `${code} ${method} ${target}`).toBe(
+            status,
+          );
+          expect(response.json()).toMatchObject({ error: { code } });
+        }
+      }
+
+      // The site's real ID is still unavailable inside another authorized project.
+      for (const [method, target, payload] of requests) {
+        const response = await foreign.call("owner", method, target, payload);
+        expect(response.statusCode, `foreign site ${method} ${target}`).toBe(
+          404,
+        );
+        expect(response.json()).toMatchObject({ error: { code: "NOT_FOUND" } });
+      }
+
+      await setMemberModuleRoles(project.owner, project.editor.userId, {
+        roles: { analytics: "none" },
+      });
+      try {
+        for (const [method, target, payload] of requests) {
+          const response = await project.call(
+            "editor",
+            method,
+            target,
+            payload,
+          );
+          expect(response.statusCode).toBe(404);
+          expect(response.json()).toMatchObject({
+            error: { code: "MODULE_NOT_AVAILABLE" },
+          });
+        }
+      } finally {
+        await setMemberModuleRoles(project.owner, project.editor.userId, {
+          roles: { analytics: null },
+        });
+      }
+
+      analyticsEntitled = false;
+      try {
+        for (const [method, target, payload] of requests) {
+          const response = await project.call("owner", method, target, payload);
+          expect(response.statusCode).toBe(403);
+          expect(response.json()).toMatchObject({
+            error: { code: "ANALYTICS_ENTITLEMENT_REQUIRED" },
+          });
+        }
+      } finally {
+        analyticsEntitled = true;
+      }
+      expect((await project.call("owner", "GET", targetPath)).json()).toEqual(
+        initial.json(),
+      );
+    });
+
     it("fails closed, records revisioned stored comparisons, revalidates Go and retains archived evidence", async () => {
-      const config = {
-        action: "start",
-        version: 1,
-        dataset: {
-          datasetKind: "marketing",
-          connectionId: fake.connectionId,
-          externalSiteId: "2",
-          timezone,
-        },
-        release: { orbit: "a".repeat(40), familyPlan: "b".repeat(40) },
-        pilotReadinessSha256: "c".repeat(64),
-        sessionScope: {
-          evidenceSha256: "d".repeat(64),
-          matchedConsentCohort: true,
-          matchedSessionRules: true,
-          matchedPageAndSegmentScope: true,
-        },
-      };
-      expect(
-        (await project.call("viewer", "PUT", path, config)).statusCode,
-      ).toBe(403);
-      expect((await foreign.call("owner", "GET", path)).statusCode).toBe(404);
       fake.nowCovered = false;
       expect(
         (await project.call("owner", "PUT", path, config)).json(),
@@ -287,19 +413,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL || !process.env.REDIS_URL)(
         "owner",
         "POST",
         `${path}/reconciliation`,
-        {
-          version: 2,
-          startDate,
-          endDate,
-          sourceEvidenceSha256: "e".repeat(64),
-          grossPaidByCurrency: paid,
-          outcomes: Object.fromEntries(
-            fake.goals.map((goal) => [
-              goal.match,
-              { goalId: goal.id, goalRevision: 1, eligibleCount: 1 },
-            ]),
-          ),
-        },
+        reconciliation(2),
       );
       expect(reconciled.statusCode).toBe(200);
       const run = async () => {
