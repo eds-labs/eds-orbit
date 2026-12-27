@@ -37,7 +37,11 @@ fn virtual_queue_accepts_a4_and_label() {
         )
         .unwrap();
 
-    for kind in [DocumentType::OtherA4, DocumentType::ShippingLabel] {
+    let capture_dir = std::env::var_os("ORBIT_AP02_CAPTURE_DIR").map(std::path::PathBuf::from);
+    for (index, kind) in [DocumentType::OtherA4, DocumentType::ShippingLabel]
+        .into_iter()
+        .enumerate()
+    {
         let request_id = uuid::Uuid::new_v4().simple().to_string();
         let initial = manager
             .test_print(request_id.clone(), kind, Some("virtual-queue".into()), None)
@@ -70,6 +74,13 @@ fn virtual_queue_accepts_a4_and_label() {
                         .id,
                     initial.id
                 );
+                if let Some(directory) = &capture_dir {
+                    std::fs::write(
+                        directory.join(format!("receipt-{}.json", index + 1)),
+                        serde_json::to_vec(attempt).unwrap(),
+                    )
+                    .expect("save the attempt receipt for the isolated capture comparison");
+                }
                 println!(
                     "{kind:?} accepted with OS job {} and artifact {}",
                     attempt.spool_id.as_deref().unwrap(),

@@ -1,6 +1,6 @@
 use super::*;
 use ::windows::{
-    Data::Pdf::{PdfDocument, PdfPageRenderOptions},
+    Data::Pdf::{PdfDocument, PdfPage, PdfPageRenderOptions},
     Graphics::Imaging::{
         BitmapAlphaMode, BitmapDecoder, BitmapPixelFormat, BitmapTransform, ColorManagementMode,
         ExifOrientationMode,
@@ -362,6 +362,12 @@ pub(super) fn submit(
 fn render(bytes: &[u8], width: u32, height: u32) -> HardwareResult<Vec<u8>> {
     unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(pre_submit)?;
     let _apartment = WinRt;
+    let pdf = load_single_page_pdf(bytes)?;
+    let page = pdf.GetPage(0).map_err(pre_submit)?;
+    render_page(&page, width, height)
+}
+
+fn load_single_page_pdf(bytes: &[u8]) -> HardwareResult<PdfDocument> {
     let source = InMemoryRandomAccessStream::new().map_err(pre_submit)?;
     let writer = DataWriter::CreateDataWriter(&source).map_err(pre_submit)?;
     writer.WriteBytes(bytes).map_err(pre_submit)?;
@@ -379,7 +385,10 @@ fn render(bytes: &[u8], width: u32, height: u32) -> HardwareResult<Vec<u8>> {
     if pdf.PageCount().map_err(pre_submit)? != 1 {
         return Err(HardwareError::InvalidInput);
     }
-    let page = pdf.GetPage(0).map_err(pre_submit)?;
+    Ok(pdf)
+}
+
+fn render_page(page: &PdfPage, width: u32, height: u32) -> HardwareResult<Vec<u8>> {
     let options = PdfPageRenderOptions::new().map_err(pre_submit)?;
     options.SetDestinationWidth(width).map_err(pre_submit)?;
     options.SetDestinationHeight(height).map_err(pre_submit)?;
@@ -447,4 +456,116 @@ pub(super) fn observed_job(name: &str, attempt_id: &str, spool_id: u32) -> Hardw
         && job.Status & (JOB_STATUS_COMPLETE | JOB_STATUS_PRINTED | JOB_STATUS_PRINTING) != 0
         && !job.pDocument.is_null()
         && unsafe { job.pDocument.to_string() }.ok().as_deref() == Some(&title))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hardware::printing::test_artifact;
+
+    #[test]
+    #[ignore = "requires PDFs captured from the isolated Windows IPP test queue"]
+    fn windows_capture_preserves_media_and_content() {
+        let directory = std::path::PathBuf::from(
+            std::env::var_os("ORBIT_AP02_CAPTURE_DIR").expect("isolated IPP capture directory"),
+        );
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.unwrap();
+        let _apartment = WinRt;
+        for (index, kind) in [DocumentType::OtherA4, DocumentType::ShippingLabel]
+            .into_iter()
+            .enumerate()
+        {
+            let parameters = PrintParameters::for_document(kind);
+            let captured =
+                std::fs::read(directory.join(format!("job-{}.spool", index + 1))).unwrap();
+            let pdf =
+                load_single_page_pdf(&captured).expect("a single PDF page from the Windows queue");
+            let page = pdf.GetPage(0).unwrap();
+            let size = page.Size().unwrap();
+            let (width_mm, height_mm) = (
+                f64::from(size.Width) * 25.4 / 96.0,
+                f64::from(size.Height) * 25.4 / 96.0,
+            );
+            assert!(
+                (width_mm - f64::from(parameters.width_mm)).abs() <= 0.8
+                    && (height_mm - f64::from(parameters.height_mm)).abs() <= 0.8,
+                "{kind:?} substituted stock: {width_mm:.2} x {height_mm:.2} mm"
+            );
+
+            let expected = load_single_page_pdf(&test_artifact(kind, &parameters)).unwrap();
+            let expected_page = expected.GetPage(0).unwrap();
+            let width = u32::from(parameters.width_mm) * 4;
+            let height = u32::from(parameters.height_mm) * 4;
+            let reference = dark_pixels(&render_page(&expected_page, width, height).unwrap());
+            let actual = dark_pixels(&render_page(&page, width, height).unwrap());
+            // Check the page frame, header, and barcode bars independently.
+            // Bounding the matching distance rejects content translated or scaled by the driver.
+            assert_region(
+                &reference,
+                &actual,
+                width as usize,
+                (0, 0, width, height),
+                kind,
+                "page",
+            );
+            assert_region(
+                &reference,
+                &actual,
+                width as usize,
+                (12, 16, 280, 44),
+                kind,
+                "test marker",
+            );
+            assert_region(
+                &reference,
+                &actual,
+                width as usize,
+                (16, height - 84, 88, height - 32),
+                kind,
+                "barcode bars",
+            );
+            println!(
+                "Captured {kind:?}: {width_mm:.2} x {height_mm:.2} mm, frame, test marker and barcode bars verified"
+            );
+        }
+    }
+
+    fn dark_pixels(bgra: &[u8]) -> Vec<bool> {
+        bgra.chunks_exact(4)
+            .map(|p| p[0].max(p[1]).max(p[2]) < 170)
+            .collect()
+    }
+
+    fn assert_region(
+        expected: &[bool],
+        observed: &[bool],
+        width: usize,
+        bounds: (u32, u32, u32, u32),
+        kind: DocumentType,
+        label: &str,
+    ) {
+        let (left, top, right, bottom) = bounds;
+        for (reference, counterpart) in [(expected, observed), (observed, expected)] {
+            let mut ink = 0;
+            let mut matches = 0;
+            for y in top as usize..bottom as usize {
+                for x in left as usize..right as usize {
+                    if !reference[y * width + x] {
+                        continue;
+                    }
+                    ink += 1;
+                    let nearby = (y.saturating_sub(3)..=(y + 3).min(reference.len() / width - 1))
+                        .any(|row| {
+                            (x.saturating_sub(3)..=(x + 3).min(width - 1))
+                                .any(|col| counterpart[row * width + col])
+                        });
+                    matches += usize::from(nearby);
+                }
+            }
+            assert!(
+                ink >= 30 && matches * 100 >= 90 * ink,
+                "{kind:?} {label}: {matches} of {ink} ink pixels match within 0.75 mm"
+            );
+        }
+    }
 }
