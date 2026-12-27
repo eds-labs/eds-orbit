@@ -10,6 +10,7 @@ import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import { enqueue } from "../../jobs/enqueue.ts";
 import { requireEntitlement } from "../../entitlements/entitlements.ts";
 import { audit, DomainError } from "../../shared.ts";
+import { resolveLocalTime } from "../../time/zoned-time.ts";
 import { effectiveRole, moduleScope } from "../../tenancy/module-roles.ts";
 import {
   AGENTS_READ,
@@ -56,6 +57,7 @@ export function isNativeWorkOrder(row: { origin: string; startRequestId: string 
 
 const nativeRunMetadata = z.object({
   mode: z.enum(["live", "test"]),
+  testTargetAt: z.iso.datetime().optional(),
   retryOfWorkOrderId: z.uuid().optional(),
   retryRootWorkOrderId: z.uuid().optional(),
 });
@@ -255,6 +257,10 @@ const expectedActivationVersion = z.int().positive().optional();
 const nativeRunInput = manualRunInput.extend({
   mode: z.enum(["live", "test"]).optional(),
   expectedActivationVersion,
+  testTargetLocal: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/).optional(),
+}).refine(({ mode, testTargetLocal }) => !testTargetLocal || mode === "test", {
+  path: ["testTargetLocal"],
+  message: "A target date is only available in test mode",
 });
 const nativeRetryInput = z.strictObject({
   requestId: z.uuid(),
@@ -321,6 +327,20 @@ export async function startManualWorkOrder(
   const origin = mcp ? "mcp" : "manual";
   const old = options?.origin === "manual" ? options.retryOf : undefined;
   const mode = input.mode ?? "live";
+  let testTargetAt = old ? readNativeRun(old).testTargetAt : undefined;
+  if (input.testTargetLocal) {
+    const { timezone } = await tx.project.findUniqueOrThrow({
+      where: { id: scope.projectId },
+      select: { timezone: true },
+    });
+    try {
+      const target = resolveLocalTime(input.testTargetLocal, timezone);
+      if (target.kind === "exact") testTargetAt = target.at.toISOString();
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+    if (!testTargetAt) throw new DomainError("AGENT_TEST_TARGET_INVALID", 400);
+  }
   const originRef = mcp?.originRef ?? old?.id ?? null;
   const { workOrder, created } = await insertWorkOrder(tx, scope, {
     agentId,
@@ -336,6 +356,7 @@ export async function startManualWorkOrder(
       input: {
         [NATIVE_RUN_KEY]: {
           mode,
+          ...(testTargetAt ? { testTargetAt } : {}),
           ...(old ? {
             retryOfWorkOrderId: old.id,
             retryRootWorkOrderId: readNativeRun(old).retryRootWorkOrderId ?? old.id,
@@ -354,7 +375,8 @@ export async function startManualWorkOrder(
     (workOrder.requestedBy as Record<string, unknown>).requesterUserId !== scope.userId ||
     workOrder.originRef !== originRef || workOrder.goal !== (input.goal ?? "") ||
     workOrder.subjectType !== (input.subject?.type ?? null) ||
-    workOrder.subjectId !== (input.subject?.id ?? null) || readNativeRun(workOrder).mode !== mode
+    workOrder.subjectId !== (input.subject?.id ?? null) || readNativeRun(workOrder).mode !== mode ||
+    readNativeRun(workOrder).testTargetAt !== testTargetAt
   )) throw new DomainError("IDEMPOTENCY_KEY_REUSED", 409);
   if (workOrder.agentVersion !== activation.version)
     throw new DomainError("AGENT_VERSION_CHANGED", 409);
@@ -507,13 +529,15 @@ export async function retryWorkOrder(tx: DbTx, scope: Scope, id: string, raw: un
 export function workOrderView(row: WorkOrderRow) {
   const requestedBy = row.requestedBy as Record<string, unknown>;
   const retryMode = workOrderRetryMode(row);
+  const { mode, testTargetAt } = readNativeRun(row);
   return {
     id: row.id,
     agentId: row.agentId,
     agentVersion: row.agentVersion,
     origin: row.origin,
     originRef: row.originRef,
-    mode: readNativeRun(row).mode,
+    mode,
+    ...(mode === "test" && testTargetAt ? { testTargetAt } : {}),
     retryable: retryMode !== null,
     retryMode,
     subject: row.subjectType ? { type: row.subjectType, id: row.subjectId } : null,

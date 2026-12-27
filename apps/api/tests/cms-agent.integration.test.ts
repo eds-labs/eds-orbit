@@ -35,7 +35,7 @@ import {
   type AgentPrincipal,
 } from "../src/platform/agents/principal.ts";
 import { agentTestWorkJob, agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
-import { startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
+import { retryWorkOrder, startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
 import { workOrderProgressView } from "../src/platform/agents/work-orders/progress.ts";
 import { createTask } from "../src/modules/work/tasks.ts";
 import { userActor } from "../src/modules/work/common.ts";
@@ -900,6 +900,7 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     mock.replies.push(...steps, done);
     const order = await p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
       requestId: randomUUID(), mode: "test", goal: editorialTopic,
+      testTargetLocal: "2030-01-04T09:00",
       expectedActivationVersion: who.principal.agentVersion,
     }));
     await agentTestWorkJob.handler({
@@ -911,10 +912,22 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     expect(mock.requests).toHaveLength(rounds);
     expect(Number(result.spentMicros)).toBe(rounds * 7);
     expect((result.result as { actionRequestIds: string[] }).actionRequestIds).toEqual([]);
+    const retry = await p.run((tx) =>
+      retryWorkOrder(tx, p.owner, order.id, { requestId: randomUUID() }),
+    );
+    expect(retry).toMatchObject({ mode: "test", testTargetAt: order.testTargetAt });
   });
 
   it("completes a manual schedule-only blog test beyond eight model calls without product writes", async () => {
     const { who, editorialTopic, reads, related } = await blogWorkflow(12);
+    const context = await op(who, "cms_editorial_context", {});
+    const fact = context.publicFacts[0];
+    const targetLocal = "2030-01-04T09:00";
+    const targetAt = "2030-01-04T08:00:00.000Z";
+    await p.run((tx) => tx.project.update({
+      where: { id: p.owner.projectId },
+      data: { timezone: "Europe/Berlin" },
+    }));
     const before = await p.run((tx) => Promise.all([
       tx.cmsEntry.count({ where: { projectId: p.owner.projectId } }),
       tx.entity.count({ where: { kind: "action_requests", projectId: p.owner.projectId } }),
@@ -925,11 +938,22 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       requestId: randomUUID(),
       mode: "test",
       goal: editorialTopic,
+      testTargetLocal: targetLocal,
       expectedActivationVersion: who.principal.agentVersion,
     };
+    await expect(p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      ...input, mode: "live",
+    }))).rejects.toMatchObject({ name: "ZodError" });
+    await expect(p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      ...input, testTargetLocal: "2030-03-31T02:30",
+    }))).rejects.toMatchObject({ code: "AGENT_TEST_TARGET_INVALID" });
     const start = () => p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, input));
     const [order, duplicate] = await Promise.all([start(), start()]);
     expect(duplicate.id).toBe(order.id);
+    expect(order.testTargetAt).toBe(targetAt);
+    await expect(p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      ...input, testTargetLocal: "2030-01-04T10:00",
+    }))).rejects.toMatchObject({ code: "IDEMPOTENCY_KEY_REUSED" });
     await expect(p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
       ...input, requestId: randomUUID(),
     }))).rejects.toMatchObject({ code: "AGENT_CONCURRENCY_LIMIT" });
@@ -941,8 +965,11 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       functionCall("cms_editorial_context", { q: "checklist" }),
       reads[1]!,
       reads[4]!,
-      functionCall("cms_entry_get", { entryId: related.entryId, includeBody: false, draftVersion: related.draftVersion }),
-      functionCall("cms_draft_create", draft(siteId, editorialTopic)),
+      functionCall("cms_draft_create", { ...draft(siteId, editorialTopic), factIds: [fact.id] }),
+      // Use the real fixture draft for mock approval. A simulated creation has no entry ID.
+      functionCall("cms_publish_propose", {
+        entryId: related.entryId, draftVersion: related.draftVersion, at: targetAt,
+      }),
       done,
     );
     let observedProgress: Awaited<ReturnType<typeof workOrderProgressView>> | undefined;
@@ -976,6 +1003,17 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
       expect.objectContaining({ attempt: 2, inputBytes: expect.any(Number), inputLimitTokens: expect.any(Number) }),
     ]));
     expect(mock.requests).toHaveLength(9);
+    const first = mock.requests[0];
+    expect(JSON.parse(first.input[0].content)).toMatchObject({
+      runMode: "test",
+      manualTest: { startedAt: result.startedAt?.toISOString(), targetAt },
+    });
+    expect(JSON.parse(first.input[0].content)).not.toHaveProperty("schedule");
+    expect(first.instructions).toContain("trusted schedule.plannedAt");
+    expect(JSON.stringify(mock.requests[1].input)).toContain(fact.id);
+    expect(result.steps).toEqual(expect.arrayContaining([
+      expect.objectContaining({ tool: "cms_publish_propose", code: "AGENT_TEST_ACTION_SIMULATED" }),
+    ]));
     expect(Number(result.spentMicros)).toBe(63);
     expect(result.result).toMatchObject({ actionRequestIds: [], testPreviews: [{ title: editorialTopic }] });
     const after = await p.run((tx) => Promise.all([

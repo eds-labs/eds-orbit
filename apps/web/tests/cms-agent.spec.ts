@@ -165,6 +165,7 @@ async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) 
         agentVersion: 1,
         origin: "manual",
         mode: "test",
+        testTargetAt: "2030-01-04T08:00:00.000Z",
         status: completed ? "succeeded" : "running",
         ceilingMicros: 1_000_000,
         spentMicros: completed ? 20_000 : 0,
@@ -174,7 +175,7 @@ async function fixture(page: Page, index = 0, scheduling?: AgentSchedulingView) 
         finishedAt: completed ? "2026-12-24T12:00:05.000Z" : null,
         goal: manual.goal,
         onBehalfOf: { sponsorUserId: "synthetic-user", requesterUserId: "synthetic-user" },
-        result: completed ? { testPreviews: [{ title: "Ferien gemeinsam planen", text: "In drei Schritten einen Plan aufstellen." }] } : null,
+        result: completed ? { outcome: "needs_human", summary: "Vorschau bereit zur Prüfung.", testPreviews: [{ title: "Ferien gemeinsam planen", text: "In drei Schritten einen Plan aufstellen." }] } : null,
         steps: [{ index: 1, tool: "cms_editorial_context", risk: "R0_read", outcome: "succeeded", outputBytes: 1200 }],
         progress: {
           spend: { settledMicros: completed ? 20_000 : 0, reservedMicros: completed ? 0 : 25_000, unknownMicros: 0 },
@@ -390,10 +391,19 @@ test("starts a test from a schedule-only agent and polls its execution", async (
   await expect(dialog.getByLabel("Testmodus")).toBeChecked();
   const goal = "Eine Vorschau zur Ferienplanung erstellen";
   await dialog.getByRole("textbox", { name: "Aufgabenanweisung (optional)" }).fill(goal);
+  const testTargetLocal = "2030-01-04T09:00";
+  const targetInput = dialog.getByLabel(/Zieltermin für die Vorschau/);
+  await targetInput.fill(testTargetLocal);
+  await dialog.getByLabel("Testmodus").uncheck();
+  await expect(targetInput).toHaveCount(0);
+  await dialog.getByLabel("Testmodus").check();
+  await expect(targetInput).toHaveValue(testTargetLocal);
   await dialog.getByRole("button", { name: "Test starten" }).click();
   await expect(page).toHaveURL(`${base}/saved-agent/executions/local-test-order`);
   await expect(page.getByRole("status").filter({ hasText: "Testlauf" })).toBeVisible();
   await expect(page.getByText("cms_editorial_context", { exact: true })).toBeVisible();
+  await expect(page.getByText("Entscheidung nötig")).toBeVisible();
+  await expect(page.locator('time[datetime="2030-01-04T08:00:00.000Z"]')).toContainText("09:00");
   const preview = page.getByText("Testvorschau · Ferien gemeinsam planen");
   await expect(preview).toBeVisible();
   await preview.click();
@@ -401,6 +411,6 @@ test("starts a test from a schedule-only agent and polls its execution", async (
   await expect(page.getByRole("row").filter({ hasText: "fixture-model" })).toBeVisible();
   expect(writes).toEqual([{
     path: `/api/projects/${projectId}/agents/saved-agent/runs`,
-    body: { expectedActivationVersion: 1, requestId: expect.any(String), mode: "test", goal },
+    body: { expectedActivationVersion: 1, requestId: expect.any(String), mode: "test", goal, testTargetLocal },
   }]);
 });

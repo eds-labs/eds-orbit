@@ -56,6 +56,7 @@ function ConfirmRun({ agent, onClose }: { agent: AgentView; onClose(): void }) {
   const de = locale === "de";
   const [goal, setGoal] = useState("");
   const [test, setTest] = useState(true);
+  const [testTargetLocal, setTestTargetLocal] = useState("");
   const [id, setId] = useState(requestId);
   const action = useAgentAction();
   return (
@@ -78,6 +79,7 @@ function ConfirmRun({ agent, onClose }: { agent: AgentView; onClose(): void }) {
               expectedActivationVersion: agent.activation?.version,
               mode: test ? "test" : "live",
               ...(goal.trim() ? { goal: goal.trim() } : {}),
+              ...(test && testTargetLocal ? { testTargetLocal } : {}),
             }),
           );
           if (started)
@@ -122,6 +124,23 @@ function ConfirmRun({ agent, onClose }: { agent: AgentView; onClose(): void }) {
               ? "Testet mit echten Modellaufrufen. Schreibaktionen und Freigabeanträge werden simuliert."
               : "Uses real model calls. Write actions and approval requests are simulated."}
           </p>
+        )}
+        {test && (
+          <label className="agents-field">
+            <span>
+              {de ? "Zieltermin für die Vorschau" : "Test preview target"} ({project.timezone}, optional)
+            </span>
+            <input
+              type="datetime-local"
+              className="input"
+              value={testTargetLocal}
+              disabled={action.pending}
+              onChange={(event) => {
+                setTestTargetLocal(event.target.value);
+                setId(requestId());
+              }}
+            />
+          </label>
         )}
         <AgentError code={action.code} locale={locale} />
         <div className="agents-actions">

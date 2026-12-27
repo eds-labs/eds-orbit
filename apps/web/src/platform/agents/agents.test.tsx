@@ -613,7 +613,12 @@ describe("execution detail", () => {
           status: "running",
           errorCode: null,
           spentMicros: 0,
-          result: { testPreviews: [{ title: "Test article", text: "Useful text" }] },
+          testTargetAt: "2030-01-04T08:00:00.000Z",
+          result: {
+            outcome: "needs_human",
+            summary: "Review the proposed article.",
+            testPreviews: [{ title: "Test article", text: "Useful text" }],
+          },
           progress: {
             spend: { settledMicros: 50_000, reservedMicros: 30_000, unknownMicros: 0 },
             calls: [{
@@ -632,7 +637,7 @@ describe("execution detail", () => {
         onChanged={() => {}}
       />,
     );
-    for (const value of ["Test run", "Test article", "fixture-model", "3,000 / 64,000", "12,000 B", "$0.05 of $0.50", "$0.03"]) {
+    for (const value of ["Test run", "Test article", "Test preview target", "2030-01-04T08:00:00.000Z", "Decision required", "fixture-model", "3,000 / 64,000", "12,000 B", "$0.05 of $0.50", "$0.03"]) {
       expect(html).toContain(value);
     }
   });

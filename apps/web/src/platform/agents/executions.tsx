@@ -34,6 +34,12 @@ import type {
   WorkOrderView,
 } from "./types";
 
+const outcomeLabels: Record<string, Record<Locale, string>> = {
+  done: { de: "Aufgabe abgeschlossen", en: "Task complete" },
+  needs_human: { de: "Entscheidung nötig", en: "Decision required" },
+  nothing_to_do: { de: "Kein Handlungsbedarf", en: "No action needed" },
+};
+
 /** "$0.12 of $0.50", or the unclear note. */
 export function costText(
   item: Pick<WorkOrderView, "spentMicros" | "ceilingMicros" | "costUnknown">,
@@ -390,6 +396,12 @@ export function ExecutionView({
                 </dd>
               </div>
             )}
+            {item.testTargetAt && (
+              <div>
+                <dt>{de ? "Zieltermin für die Vorschau" : "Test preview target"}</dt>
+                <dd><time dateTime={item.testTargetAt}>{when(item.testTargetAt, locale, project.timezone)}</time> · {project.timezone}</dd>
+              </div>
+            )}
             {item.originRef && (
               <div>
                 <dt>{de ? "Bezug" : "Refers to"}</dt>
@@ -423,7 +435,9 @@ export function ExecutionView({
           {item.result?.summary ? (
             <>
               {item.result.outcome && (
-                <p className="agents-note">{item.result.outcome}</p>
+                <p className="agents-note">
+                  {outcomeLabels[item.result.outcome]?.[locale] ?? item.result.outcome}
+                </p>
               )}
               <p className="agents-prose">{item.result.summary}</p>
             </>
