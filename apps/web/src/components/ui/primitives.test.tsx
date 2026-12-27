@@ -160,6 +160,26 @@ describe("ODS primitives", () => {
     }
   });
 
+  it("describes the initial ISO date of an uncontrolled field", () => {
+    const html = renderToStaticMarkup(
+      <DateField
+        label="Expiry date"
+        locale="de"
+        id="expiry"
+        name="expiresOn"
+        form="receipt"
+        defaultValue="2026-03-16"
+        aria-describedby="validation"
+      />,
+    );
+
+    expect(html).toContain('form="receipt"');
+    expect(html).toContain('name="expiresOn"');
+    expect(html).toContain('value="2026-03-16"');
+    expect(html).toMatch(/aria-describedby="validation [^"]+"/);
+    expect(html).toContain("Datum in Orbit: 16.03.2026");
+  });
+
   it("renders native controls with their form names, values, and state", () => {
     const options = renderToStaticMarkup(
       <form>
