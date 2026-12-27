@@ -419,6 +419,9 @@ test(
         "Quick Edit tabs and active form control",
       );
       if (width <= limit(shellMobile)) {
+        const identity = details.locator('[data-studio-node="master-identity"]');
+        await expect(identity).toHaveAttribute("data-mobile-span", "8");
+        await expect(identity).toHaveCSS("grid-column-start", "span 8");
         const jump = page.getByRole("button", { name: "Go to quick details" });
         await expectTapTarget(jump, 24, "Jump to Quick Edit");
         await jump.press("Enter");

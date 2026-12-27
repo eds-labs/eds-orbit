@@ -199,6 +199,13 @@ test("quick article tabs keep the active panel reachable by keyboard", async ({
 }, info) => {
   await openOrbit(page, orbit.articles);
   await openQuickEdit(page, orbit);
+  const tree = page.getByRole("navigation", { name: "Category tree" });
+  await expect(
+    tree.getByRole("button", { name: /^All articles [\d,]+$/ }),
+  ).toBeVisible();
+  await expect(
+    tree.getByRole("button", { name: /^Uncategorized [\d,]+$/ }),
+  ).toBeVisible();
   const stock = page.getByRole("tab", { name: "Stock", exact: true });
   const master = page.getByRole("tab", { name: "Master data", exact: true });
   const name = page.getByRole("textbox", { name: "Name", exact: true });

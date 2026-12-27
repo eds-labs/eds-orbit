@@ -1,4 +1,5 @@
 import {
+  attachAccessibilityEvidence,
   expectMobileTarget,
   expectNoPageOverflow,
   renderedTextContrast,
@@ -41,8 +42,10 @@ test("ERP Save stays reachable with the Assistant open and closed", async ({
   await expect(launcher).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await settle(page);
+  const screenshot = info.outputPath("erp-quick-1363x926.png");
+  await page.screenshot({ path: screenshot, animations: "disabled" });
   await info.attach("erp-quick-1363x926", {
-    body: await page.screenshot({ animations: "disabled" }),
+    path: screenshot,
     contentType: "image/png",
   });
 
@@ -179,8 +182,5 @@ test("the six historical contrast targets remain readable in both appearances", 
       samples.push({ appearance, target, ...contrast });
     }
   }
-  await info.attach("historical-contrast-targets", {
-    body: JSON.stringify(samples, null, 2),
-    contentType: "application/json",
-  });
+  await attachAccessibilityEvidence(info, "historical-contrast-targets", samples);
 });

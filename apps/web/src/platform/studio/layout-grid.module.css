@@ -201,6 +201,11 @@ details:not([open]) > .railHeading > svg {
   .inlineWorkspace { grid-template-columns: minmax(0, 1fr); }
   .railDesktop { display: none; }
   .railMobile { display: grid; gap: 0.375rem; }
+
+  /* A lone full-width runtime node can flow without a nested track layout. */
+  .grid:has(> .item[data-studio-node][data-span="12"]:only-child:not([data-tablet-span], [data-mobile-span])) {
+    display: flow-root;
+  }
 }
 
 @container (--orbit-studio-form-compact) {

@@ -307,12 +307,21 @@ export function CategoryNavigation({
         size="sm"
         className={styles.categorySelect}
         aria-current={selected === id ? "true" : undefined}
-        aria-label={`${name} ${countText(count)}${info ? `, ${info}` : ""}`}
+        aria-label={
+          category
+            ? `${name} ${countText(count)}${info ? `, ${info}` : ""}`
+            : undefined
+        }
         aria-description={category?.categoryNumber}
         onClick={() => onSelect(id)}
       >
         <span>{name}</span>
-        {!category && <span className={styles.count}>{countText(count)}</span>}
+        {!category && (
+          <>
+            {" "}
+            <span className={styles.count}>{countText(count)}</span>
+          </>
+        )}
       </Button>
     );
   }

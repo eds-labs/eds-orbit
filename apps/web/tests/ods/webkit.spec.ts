@@ -2,7 +2,6 @@ import {
   expectCategoryDialogFocusReturn,
   expectMobileTarget,
   expectNoPageOverflow,
-  revealCategoryNavigation,
 } from "./accessibility";
 import {
   expect,
@@ -52,7 +51,11 @@ test("WebKit activates category actions and a native select, then reflows Quick 
 }, info) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await openOrbit(page, orbit.articles);
-  const tree = await revealCategoryNavigation(page);
+  const tree = page.getByRole("navigation", {
+    name: "Category tree",
+    exact: true,
+  });
+  await expect(tree).toBeVisible();
   const branch = tree
     .getByRole("button", { name: `Expand ${orbit.category.name}`, exact: true })
     .or(
