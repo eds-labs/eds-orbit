@@ -23,9 +23,10 @@ Apply [`orbit-ui-ux`](../orbit-ui-ux/SKILL.md) first for shared layout, personal
 
 ## Vorgehen
 
-- Consult the [ODS 06 Inventory article reference](../../../docs/evidence/ODS_06_ERP_PILOT.md) before transferring the workspace pattern. Verify the standard and native correction paths, profile continuity, scoped column and pane geometry, and the difference between synthetic preview values and authorized product data.
+- Consult the [ODS 06 Inventory article reference](../../../docs/evidence/ODS_06_ERP_PILOT.md) and the [ODS 06.1 hardening evidence](../../../docs/evidence/ODS_06_1_PILOT_HARDENING.md) before transferring the workspace pattern. Verify the standard and native correction paths, profile continuity, scoped column and pane geometry, and the difference between synthetic preview values and authorized product data.
 
 - New ERP UI uses the [canonical primitives and workspace patterns](../../../docs/DESIGN_SYSTEM.md#canonical-primitives-and-patterns). Use `PageHead` and `Toolbar` above the list, `ConfigurableTable` for configurable columns and the existing Record Workspace and Master–Detail components for quick and full detail. Check the synthetic example in the signed-in `/design-system` catalog. Keep drafts, permission checks, confirmation policy and saving in the owning module.
+- Use the effective content width and the member’s explicit choice for the adjacent context rail. Keep category assignment available by keyboard and verify native pointer drag-and-drop between separately scrolling panes. Localize date and unit presentation while using the existing date-only values and unit codes for writes.
 - Read [Article workspace](references/article-workspace.md) for the approved Inventory list, quick details and full editor.
 - Read [Data contracts](references/data-contracts.md) for identity, categories, identifiers, quantities, bookings and module boundaries.
 - Identify the supporting contract and authorized role for each field, filter and action. Offer functional sections when those contracts exist. When adapting the pattern, use the owning module's record identity, meaningful navigation and lifecycle operations.
