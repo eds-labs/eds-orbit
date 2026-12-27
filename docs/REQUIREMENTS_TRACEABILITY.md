@@ -13,6 +13,12 @@ The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptanc
 ties the native order flow to SAL-002, SAL-004–006, SAL-008, SAL-011, SAL-016,
 SAL-019 and BST-026. Broader requirement status remains in the ERP catalog.
 
+## ERP AP08-WF.08 document output (local)
+
+The [document output contract](erp/requirements/ap08-wf08-document-output.md)
+traces print routing, job evidence and Finance output controls to the shared
+workflow actions, document sources, email outbox and local acceptance cases.
+
 ## ERP AP08-WF.07 workflow designer (local)
 
 The [designer contract](erp/requirements/ap08-wf07-workflow-designer.md) traces

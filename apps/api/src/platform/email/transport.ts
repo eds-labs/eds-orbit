@@ -34,7 +34,7 @@ export type EmailAccount = {
 export type EmailAttachment = {
   filename: string;
   content: Buffer;
-  contentType: "application/pdf";
+  contentType: "application/pdf" | "application/xml";
 };
 
 export type OutgoingMail = {
@@ -47,6 +47,7 @@ export type OutgoingMail = {
   inReplyTo?: string;
   references?: string[];
   attachment?: EmailAttachment;
+  additionalAttachment?: EmailAttachment;
 };
 
 export type SendResult = { accepted: string[]; rejected: string[] };
@@ -247,15 +248,9 @@ export async function smtpSession(
         headers: mail.headers,
         inReplyTo: mail.inReplyTo,
         references: mail.references,
-        attachments: mail.attachment
-          ? [
-              {
-                filename: mail.attachment.filename,
-                content: mail.attachment.content,
-                contentType: mail.attachment.contentType,
-              },
-            ]
-          : undefined,
+        attachments: [mail.attachment, mail.additionalAttachment].filter(
+          (attachment): attachment is EmailAttachment => attachment !== undefined,
+        ),
         disableFileAccess: true,
         disableUrlAccess: true,
       })

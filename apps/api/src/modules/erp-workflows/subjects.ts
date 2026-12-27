@@ -85,8 +85,15 @@ export async function resolveWorkflowSubject(
 
 function dependsOnDelivery(steps: ErpWorkflowStepConfig[]) {
   return (
-    steps.some(({ action }) => action !== "review_order") &&
-    !steps.some(({ action }) => action === "book_delivery")
+    steps.some(
+      ({ action }) =>
+        ![
+          "review_order",
+          "print_confirmation",
+          "print_pick_list",
+          "email_confirmation",
+        ].includes(action),
+    ) && !steps.some(({ action }) => action === "book_delivery")
   );
 }
 

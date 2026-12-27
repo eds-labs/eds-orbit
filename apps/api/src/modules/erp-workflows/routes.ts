@@ -42,6 +42,7 @@ import {
   runDetail,
   startRuns,
 } from "./runs.ts";
+import { erpDocumentOutputRoutes } from "./output/routes.ts";
 import { simulateWorkflow } from "./simulation.ts";
 
 const project = z.object({ projectId: erpWorkflowId });
@@ -79,7 +80,9 @@ function options(
   };
 }
 
-export const erpWorkflowRoutes: RoutesContribution = ({ app, auth }) => {
+export const erpWorkflowRoutes: RoutesContribution = (context) => {
+  const { app, auth } = context;
+  erpDocumentOutputRoutes(context);
   const definitions = "/api/projects/:projectId/erp/workflows";
   const runs = "/api/projects/:projectId/erp/workflow-runs";
 

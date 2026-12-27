@@ -9,8 +9,28 @@ import {
   simulateErpWorkflowAction,
   type ErpWorkflowActionInput,
 } from "../src/modules/erp-workflows/actions.ts";
+import {
+  createOutputRule,
+  setOutputRuleState,
+} from "../src/modules/erp-workflows/output/rules.ts";
+import {
+  acknowledgePrint,
+  claimPrint,
+  listPrintJobs,
+  queuePrint,
+  readPrintPdf,
+  reconcilePrint,
+  reprint,
+  savePrintRoute,
+} from "../src/modules/erp-workflows/output/print.ts";
+import { listSalesDocumentSenders } from "../src/modules/sales/document-dispatch.ts";
+import { listApprovedInvoiceIssuers } from "../src/modules/sales/invoice-issuance.ts";
+import { moveStock } from "../src/modules/inventory/contract.ts";
 import { createPaymentCondition } from "../src/modules/finance/payment-conditions.ts";
-import { prepareManagedShipment } from "../src/modules/logistics/managed-shipment.ts";
+import {
+  prepareManagedShipment,
+  stageManagedShipmentLabel,
+} from "../src/modules/logistics/managed-shipment.ts";
 import {
   saveShippingAccount,
   saveShippingCarrier,
@@ -54,6 +74,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     beforeAll(async () => {
       for (const [key, value] of Object.entries({
         ORBIT_MODULES: "true",
+        ORBIT_ERP_WORKFLOWS: "true",
+        ORBIT_ERP_DOCUMENT_OUTPUT: "true",
+        ORBIT_ERP_DOCUMENT_OUTPUT_TEST_EXECUTOR: "true",
         ORBIT_MODULE_ROLES: "true",
         ORBIT_FINANCE: "true",
         ORBIT_SALES: "true",
@@ -170,11 +193,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.unstubAllEnvs();
     });
 
-    async function bookedDelivery() {
+    async function bookedDelivery(suffix = "06") {
       return fixture.run(async (tx, scope) => {
+        if (suffix !== "06")
+          await moveStock(
+            tx,
+            scope,
+            fixture.offerInput.snapshot.lines[0]!.itemId,
+            {
+              externalKey: randomUUID(),
+              kind: "receipt",
+              delta: 2,
+              reason: "Synthetic WF.08 stock",
+            },
+          );
         const term = await createPaymentCondition(tx, scope, {
           kind: "term",
-          code: "WF06-TERM",
+          code: `WF${suffix}-TERM`,
           name: "Synthetic payment term",
           validFrom: null,
           validUntil: null,
@@ -183,6 +218,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         });
         const offer = await createOffer(tx, scope, {
           ...fixture.offerInput,
+          externalKey: randomUUID(),
           paymentConditions: { termId: term.id },
         });
         await acceptOffer(tx, scope, offer.id);
@@ -192,13 +228,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           lines: [{ lineId: order.lines[0]!.id, quantity: 2 }],
         });
         const carrier = await saveShippingCarrier(tx, scope, {
-          code: "WF06-MANUAL",
+          code: `WF${suffix}-MANUAL`,
           name: "Synthetic manual carrier",
           logoFileId: null,
           trackingUrlTemplate: null,
         });
         const account = await saveShippingAccount(tx, scope, {
-          code: "WF06-MANUAL-ACCOUNT",
+          code: `WF${suffix}-MANUAL-ACCOUNT`,
           name: "Synthetic manual account",
           carrierId: carrier.id,
           contractReference: null,
@@ -209,12 +245,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           capabilities: { tracking: true, pdfLabel: true, insurance: false },
         });
         const sender = await saveShippingSender(tx, scope, {
-          code: "WF06-MANUAL-SENDER",
+          code: `WF${suffix}-MANUAL-SENDER`,
           name: "Synthetic workflow dispatch",
           address: fixture.parcel.sender,
         });
         const method = await saveShippingMethod(tx, scope, {
-          code: "WF06-MANUAL-METHOD",
+          code: `WF${suffix}-MANUAL-METHOD`,
           name: "Synthetic manual parcel",
           type: "standard",
           accountId: account.id,
@@ -266,6 +302,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           externalKey: randomUUID(),
           confirmed: true,
           trackingNumber,
+          ...(parcel.labelFileId && { labelFileId: parcel.labelFileId }),
         });
       });
     }
@@ -436,6 +473,361 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ).toBe(1);
       });
+    });
+    it("uses a stable PDF, workspace routing, and a single explicit browser or test claim", async () => {
+      const { refs } = await bookedDelivery("08P");
+      const { deliveryId } = refs;
+      const location = { site: "Warehouse", workplace: "Pack 1" };
+      const route = {
+        site: location.site,
+        document: "delivery",
+        printer: "Office",
+        copies: 1,
+        available: true,
+        format: "pdf",
+        paper: "a4",
+        template: "native",
+      } as const;
+      const exact = await fixture.run(async (tx, scope) => {
+        await savePrintRoute(tx, scope, route);
+        return savePrintRoute(tx, scope, {
+          ...route,
+          ...location,
+          printer: "Packing",
+          copies: 2,
+          available: false,
+        });
+      });
+      const step: ErpWorkflowActionInput = {
+        action: "print_delivery",
+        trigger: "manual",
+        refs,
+        effectKey: randomUUID(),
+        config: { action: "print_delivery", print: location },
+      };
+      expect(await review(step)).toMatchObject({
+        state: "waiting",
+        code: "ERP_PRINT_PRINTER_UNAVAILABLE",
+      });
+      expect(await fixture.run(listPrintJobs)).toEqual([]);
+      const [workflow, repeated] = await Promise.all([
+        execute(step),
+        fixture.run((tx, s) =>
+          queuePrint(tx, s, randomUUID(), location, [
+            { kind: "delivery", sourceId: deliveryId },
+          ]),
+        ),
+      ]);
+      expect(workflow).toMatchObject({
+        state: "waiting",
+        code: "ERP_PRINT_PRINTER_UNAVAILABLE",
+      });
+      const jobs = await fixture.run(listPrintJobs);
+      expect(jobs).toHaveLength(1);
+      const [job] = jobs;
+      expect(job).toMatchObject({
+        routing: { printer: "Packing", copies: 2 },
+        state: "blocked",
+      });
+      expect(repeated[0]?.id).toBe(job!.id);
+      await expect(
+        fixture.run((tx, s) =>
+          claimPrint(tx, s, job!.id, { executor: "test", routeId: exact.id }),
+        ),
+      ).rejects.toMatchObject({ code: "ERP_PRINT_PRINTER_UNAVAILABLE" });
+      const first = await fixture.run((tx, s) =>
+        claimPrint(tx, s, job!.id, { executor: "browser" }),
+      );
+      await expect(
+        fixture.run((tx) =>
+          claimPrint(tx, editor, job!.id, { executor: "browser" }),
+        ),
+      ).rejects.toMatchObject({ code: "ERP_PRINT_NOT_CLAIMABLE" });
+      const browserAttempt = first.attempts[0]!.id;
+      await fixture.run(async (tx, s) => {
+        const stored = await entity(tx, s, "erp_print_job", job!.id);
+        await update(tx, s, stored, {
+          ...data(stored),
+          attempts: first.attempts.map((attempt) => ({
+            ...attempt,
+            expiresAt: new Date(Date.now() - 1_000).toISOString(),
+          })),
+        });
+      });
+      await expect(
+        fixture.run((tx, s) =>
+          acknowledgePrint(tx, s, job!.id, {
+            attemptId: browserAttempt,
+            outcome: "printed",
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "ERP_PRINT_RECONCILIATION_REQUIRED" });
+      expect(await execute(step)).toMatchObject({
+        state: "reconcile",
+        code: "ERP_PRINT_RESULT_UNKNOWN",
+      });
+      await expect(
+        fixture.run((tx, s) =>
+          reprint(tx, s, job!.id, randomUUID(), "No output found"),
+        ),
+      ).rejects.toMatchObject({ code: "ERP_PRINT_REPRINT_NOT_ALLOWED" });
+      const reissued = await fixture.run(async (tx, s) => {
+        await reconcilePrint(tx, s, job!.id, {
+          attemptId: browserAttempt,
+          outcome: "failed",
+          reason: "No output found",
+        });
+        await savePrintRoute(
+          tx,
+          s,
+          { ...exact.route, available: true },
+          { id: exact.id, expectedRevision: exact.revision },
+        );
+        const key = randomUUID();
+        const newJob = await reprint(tx, s, job!.id, key, "Confirmed failure");
+        expect(
+          (await reprint(tx, s, job!.id, key, "Confirmed failure")).id,
+        ).toBe(newJob.id);
+        const original = await readPrintPdf(tx, s, job!.id);
+        expect(original.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+        expect((await readPrintPdf(tx, s, newJob.id)).bytes).toEqual(
+          original.bytes,
+        );
+        return newJob;
+      });
+      expect(await execute(step)).toMatchObject({
+        state: "waiting",
+        code: "ERP_WORKFLOW_OUTPUT_PRINT_PENDING",
+      });
+      const claimed = await fixture.run((tx, s) =>
+        claimPrint(tx, s, reissued.id, { executor: "test", routeId: exact.id }),
+      );
+      const receipt = {
+        attemptId: claimed.attempts[0]!.id,
+        outcome: "accepted",
+        receipt: "fixture-queue-001",
+      } as const;
+      const accepted = await fixture.run(async (tx, s) => {
+        const firstAck = await acknowledgePrint(tx, s, reissued.id, receipt);
+        expect(await acknowledgePrint(tx, s, reissued.id, receipt)).toEqual(
+          firstAck,
+        );
+        return firstAck;
+      });
+      expect(accepted.state).toBe("accepted");
+      expect(await execute(step)).toMatchObject({
+        state: "succeeded",
+        result: { printJobs: [{ id: reissued.id, state: "accepted" }] },
+      });
+    });
+
+    it("requires independent active Finance rules and validates the rule again before sending", async () => {
+      const { refs, first, second } = await bookedDelivery("08M");
+      const location = {
+        site: "Synthetic dispatch",
+        workplace: "Pack station",
+      };
+      const label = Buffer.from("%PDF-1.4\n% Synthetic manual label\n%%EOF\n");
+      for (const parcelId of [first, second])
+        await stageManagedShipmentLabel(fixture.scope(), parcelId, label);
+      for (const kind of ["delivery", "label"] as const) {
+        const route = await fixture.run((tx, s) =>
+          savePrintRoute(tx, s, {
+            ...location,
+            document: kind,
+            printer: "Synthetic dispatch queue",
+            copies: 1,
+            format: "pdf",
+            paper: kind === "label" ? "label_100x150" : "a4",
+            template: "native",
+            available: true,
+          }),
+        );
+        const action = kind === "label" ? "print_label" : "print_delivery";
+        const step = {
+          action,
+          refs,
+          effectKey: randomUUID(),
+          trigger: "event",
+          config: { action, print: location },
+        } satisfies ErpWorkflowActionInput;
+        expect(await review(step)).toMatchObject({
+          state: "succeeded",
+          result: {
+            plannedDocuments: expect.arrayContaining([
+              expect.objectContaining({ printer: "Synthetic dispatch queue" }),
+            ]),
+          },
+        });
+        const planned = await execute(step);
+        expect(planned).toMatchObject({
+          state: "waiting",
+          code: "ERP_WORKFLOW_OUTPUT_PRINT_PENDING",
+        });
+        const jobs = planned.result?.printJobs as { id: string }[];
+        expect(jobs).toHaveLength(kind === "label" ? 2 : 1);
+        await fixture.run(async (tx, s) => {
+          for (const { id } of jobs) {
+            const job = await claimPrint(tx, s, id, {
+              executor: "test",
+              routeId: route.id,
+            });
+            await acknowledgePrint(tx, s, id, {
+              attemptId: job.attempts[0]!.id,
+              outcome: "accepted",
+              receipt: `test-${id}`,
+            });
+          }
+        });
+        expect(await execute(step)).toMatchObject({ state: "succeeded" });
+      }
+      const draft: ErpWorkflowActionInput = {
+        action: "draft_invoice",
+        refs,
+        effectKey: randomUUID(),
+        trigger: "event",
+      };
+      const draftResult = await execute(draft);
+      expect(draftResult.state).toBe("succeeded");
+      const issuer = (await fixture.run(listApprovedInvoiceIssuers))[0]!;
+      const mailbox = (await fixture.run(listSalesDocumentSenders))[0]!;
+      const rules = await fixture.run(async (tx, s) => {
+        const issue = await createOutputRule(tx, s, {
+          name: "Automation issuance",
+          action: "issue_invoice",
+          issuerReleaseId: issuer.id,
+        });
+        const send = await createOutputRule(tx, s, {
+          name: "Automation email",
+          action: "email_invoice",
+          mail: {
+            senderId: mailbox.id,
+            template: "standard",
+            language: "en",
+            attachment: "pdf",
+          },
+        });
+        return { issue, send };
+      });
+      const issue = {
+        ...draft,
+        action: "issue_invoice",
+        effectKey: randomUUID(),
+        config: { action: "issue_invoice", outputRuleId: rules.issue.id },
+      } satisfies ErpWorkflowActionInput;
+      expect(await execute(issue)).toMatchObject({
+        code: "ERP_WORKFLOW_CONFIRMED_HANDOVER_REQUIRED",
+      });
+      await handover(first, "WF08-MANUAL-1");
+      await handover(second, "WF08-MANUAL-2");
+      expect(await execute(issue)).toMatchObject({
+        code: "ERP_OUTPUT_RULE_INACTIVE",
+      });
+      await expect(
+        fixture.run((tx) =>
+          setOutputRuleState(
+            tx,
+            editor,
+            rules.issue.id,
+            rules.issue.revision,
+            true,
+          ),
+        ),
+      ).rejects.toMatchObject({ status: 403 });
+      await fixture.run((tx, s) =>
+        setOutputRuleState(tx, s, rules.issue.id, rules.issue.revision, true),
+      );
+      expect(await review(issue)).toMatchObject({ state: "succeeded" });
+      const issued = await execute(issue);
+      expect(issued).toMatchObject({
+        state: "succeeded",
+        refs: { invoiceId: expect.any(String) },
+      });
+      expect(await execute(issue)).toMatchObject({
+        refs: { invoiceId: issued.refs?.invoiceId },
+      });
+      const email = {
+        ...draft,
+        action: "email_invoice",
+        effectKey: randomUUID(),
+        refs: { ...refs, ...issued.refs },
+        config: { action: "email_invoice", outputRuleId: rules.send.id },
+      } satisfies ErpWorkflowActionInput;
+      expect(await execute(email)).toMatchObject({
+        code: "ERP_OUTPUT_RULE_INACTIVE",
+      });
+      const approved = await fixture.run((tx, s) =>
+        setOutputRuleState(tx, s, rules.send.id, rules.send.revision, true),
+      );
+      expect(await review(email)).toMatchObject({
+        state: "succeeded",
+        result: { attachment: "pdf" },
+      });
+      const queued = await execute(email);
+      const resultRef = String(queued.result?.resultRef);
+      expect(queued).toMatchObject({
+        result: { status: "planned", resultRef },
+      });
+      expect(await execute(email)).toMatchObject({
+        result: { status: "planned", resultRef },
+      });
+      const another = await execute({ ...email, effectKey: randomUUID() });
+      expect(another).toMatchObject({
+        result: { status: "planned", resultRef },
+      });
+      testDelivery.mockClear();
+      await sendQueuedEmail(fixture.scope(), resultRef);
+      expect(await execute(email)).toMatchObject({
+        state: "succeeded",
+        result: { status: "test", resultRef },
+      });
+      expect(testDelivery).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          to: ["workflow-billing@example.invalid"],
+          subject: expect.stringMatching(/^Invoice /u),
+          attachment: expect.objectContaining({
+            contentType: "application/pdf",
+          }),
+        }),
+      );
+
+      const next = await bookedDelivery("08MB");
+      await handover(next.first, "WF08-REVOKE-1");
+      await handover(next.second, "WF08-REVOKE-2");
+      expect(
+        await execute({ ...draft, refs: next.refs, effectKey: randomUUID() }),
+      ).toMatchObject({ state: "succeeded" });
+      const secondInvoice = await execute({
+        ...issue,
+        refs: next.refs,
+        effectKey: randomUUID(),
+      });
+      expect(secondInvoice.state).toBe("succeeded");
+      const secondMail = {
+        ...email,
+        refs: { ...next.refs, ...secondInvoice.refs },
+        effectKey: randomUUID(),
+      };
+      const secondQueue = await execute(secondMail);
+      const blockedRef = String(secondQueue.result?.resultRef);
+      expect(secondQueue).toMatchObject({
+        result: { status: "planned", resultRef: blockedRef },
+      });
+      await fixture.run((tx, s) =>
+        setOutputRuleState(tx, s, approved.id, approved.revision, false),
+      );
+      testDelivery.mockClear();
+      await sendQueuedEmail(fixture.scope(), blockedRef);
+      expect(await execute(secondMail)).toMatchObject({
+        state: "reconcile",
+        result: {
+          resultRef: blockedRef,
+          status: "failed",
+          receiptCode: "ERP_OUTPUT_RULE_INACTIVE",
+        },
+      });
+      expect(testDelivery).not.toHaveBeenCalled();
+      expect(smtpSend).not.toHaveBeenCalled();
     });
   },
 );

@@ -16,6 +16,16 @@ const emailSourceAttachment = z.strictObject({
   kind: z.string().regex(/^[a-z][a-z0-9._-]{0,40}$/u),
   id: z.uuid(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/u),
+  automation: z
+    .strictObject({
+      ruleId: z.uuid(),
+      workflowRunId: z.uuid().optional(),
+      revision: z.int().positive(),
+      recipient: z.email(),
+      deliveryId: z.uuid().optional(),
+      orderId: z.uuid().optional(),
+    })
+    .optional(),
 });
 
 export type EmailSourceAttachment = z.input<typeof emailSourceAttachment>;
@@ -28,7 +38,11 @@ export type EmailSourceAttachmentResolver = (
   tx: DbTx,
   actor: Scope,
   source: EmailSourceAttachment,
-) => Promise<{ filename: string; bytes: Uint8Array }>;
+) => Promise<{
+  filename: string;
+  bytes: Uint8Array;
+  contentType?: EmailAttachment["contentType"];
+}>;
 
 export async function resolveEmailSourceAttachment(
   tx: DbTx,
@@ -46,8 +60,11 @@ export async function resolveEmailSourceAttachment(
   const actor = await actorScope(scope.workspaceId, scope.projectId, actorId);
   if (!actor) throw new DomainError("EMAIL_SOURCE_ACTOR_UNAVAILABLE", 404);
 
-  const { filename: rawFilename, bytes } = await resolver(tx, actor, source);
-  const contentType = "application/pdf";
+  const {
+    filename: rawFilename,
+    bytes,
+    contentType = "application/pdf",
+  } = await resolver(tx, actor, source);
   const filename = cleanFileName(rawFilename, contentType);
   if (
     !filename ||

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { printLocation } from "./erp-document-output";
 import { parcelInput } from "./customer-shipping";
 import { orderReviewSourceKind } from "./sales-order-review";
 
@@ -24,12 +25,17 @@ export const erpWorkflowAction = z.enum([
   "review_order",
   "book_delivery",
   "print_delivery",
+  "print_confirmation",
+  "print_pick_list",
+  "print_invoice",
   "prepare_shipment",
   "acquire_label",
   "print_label",
   "draft_invoice",
   "issue_invoice",
   "email_invoice",
+  "email_confirmation",
+  "email_delivery",
   "push_tracking",
 ]);
 
@@ -47,15 +53,35 @@ export const erpWorkflowStepConfig = z
   .strictObject({
     action: erpWorkflowAction,
     parcel: parcelInput.omit({ sender: true, recipient: true }).optional(),
+    print: printLocation.optional(),
+    outputRuleId: erpWorkflowId.optional(),
   })
   .refine(({ action, parcel }) => !parcel || action === "prepare_shipment", {
     path: ["parcel"],
     message: "ERP_WORKFLOW_PARCEL_STEP_INVALID",
-  });
+  })
+  .refine(({ action, print }) => !print || action.startsWith("print_"), {
+    path: ["print"],
+    message: "ERP_WORKFLOW_PRINT_SETTINGS_INVALID",
+  })
+  .refine(
+    ({ action, outputRuleId }) =>
+      !outputRuleId ||
+      action === "issue_invoice" ||
+      action.startsWith("email_"),
+    {
+      path: ["outputRuleId"],
+      message: "ERP_WORKFLOW_OUTPUT_RULE_INVALID",
+    },
+  );
 
 const requiredOrder: Partial<Record<ErpWorkflowAction, ErpWorkflowAction[]>> = {
   book_delivery: ["review_order"],
   print_delivery: ["book_delivery"],
+  print_confirmation: ["review_order"],
+  print_invoice: ["issue_invoice"],
+  email_confirmation: ["review_order"],
+  email_delivery: ["book_delivery"],
   prepare_shipment: ["book_delivery"],
   acquire_label: ["prepare_shipment"],
   print_label: ["prepare_shipment", "acquire_label"],
@@ -219,6 +245,8 @@ const nativePrerequisite: Partial<
   Record<ErpWorkflowAction, ErpWorkflowAction>
 > = {
   print_delivery: "book_delivery",
+  email_delivery: "book_delivery",
+  print_invoice: "issue_invoice",
   prepare_shipment: "book_delivery",
   acquire_label: "prepare_shipment",
   print_label: "acquire_label",
@@ -273,7 +301,19 @@ export function erpWorkflowDiagnostics(
         };
         continue;
       }
-      const { action } = node.step;
+      const { action, print, outputRuleId } = node.step;
+      if (
+        ["print_confirmation", "print_pick_list", "print_invoice"].includes(
+          action,
+        ) &&
+        !print?.site.trim()
+      )
+        report(node.id, "ERP_WORKFLOW_OUTPUT_LOCATION_REQUIRED");
+      if (
+        ["email_confirmation", "email_delivery"].includes(action) &&
+        !outputRuleId
+      )
+        report(node.id, "ERP_OUTPUT_RULE_REQUIRED");
       if (path.any.has(action)) report(node.id, "ERP_WORKFLOW_DUPLICATE_STEP");
       const outOfOrder = [...path.any].find((earlier) =>
         requiredOrder[earlier]?.includes(action),
@@ -427,6 +467,7 @@ export const erpWorkflowSimulationView = z.strictObject({
         "reconcile_required",
       ]),
       errorCode: z.string().nullable(),
+      output: facts.optional(),
     }),
   ),
 });

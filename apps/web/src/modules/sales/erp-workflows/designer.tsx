@@ -66,6 +66,11 @@ import {
   StartMarker,
 } from "./designer-fields";
 import styles from "./designer.module.css";
+import {
+  availableWorkflowAction,
+  OutputStepFields,
+  type RuleChoice,
+} from "./output-fields";
 import { ParcelSettings } from "./parcel-settings";
 import { workflowAction, type Localize } from "./text";
 
@@ -126,11 +131,15 @@ export function WorkflowDesigner({
   config,
   onChange,
   catalog,
+  outputEnabled = false,
+  rules = [],
   L,
 }: {
   config: GuidedConfig;
   onChange: (config: GuidedConfig) => void;
   catalog?: WorkflowCatalog;
+  outputEnabled?: boolean;
+  rules?: RuleChoice[];
   L: Localize;
 }) {
   const editorId = useId();
@@ -142,6 +151,9 @@ export function WorkflowDesigner({
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
+  );
+  const actions = erpWorkflowAction.options.filter((action) =>
+    availableWorkflowAction(action, outputEnabled),
   );
   const diagnostics = erpWorkflowDiagnostics(config);
   const paths = guidedPaths(config.nodes, L);
@@ -209,6 +221,9 @@ export function WorkflowDesigner({
   }
 
   const render = {
+    actions,
+    outputEnabled,
+    rules,
     editorId,
     paths,
     diagnostics,
@@ -273,7 +288,7 @@ export function WorkflowDesigner({
             {L("Aktionspalette zum Ziehen", "Drag actions from the palette")}
           </summary>
           <div className="mt-ods-8 flex flex-wrap gap-ods-8">
-            {erpWorkflowAction.options.map((action) => (
+            {actions.map((action) => (
               <PaletteAction
                 key={action}
                 action={action}
@@ -350,6 +365,9 @@ export function WorkflowDesigner({
 }
 
 type Render = {
+  actions: ErpWorkflowAction[];
+  outputEnabled: boolean;
+  rules: RuleChoice[];
   editorId: string;
   paths: ReturnType<typeof guidedPaths>;
   diagnostics: Diagnostic[];
@@ -371,7 +389,7 @@ function Sequence({
   path: Path;
   render: Render;
 }) {
-  const { add, editorId, atLimit, L } = render;
+  const { add, editorId, atLimit, L, actions } = render;
   const id = pathKey(path);
   const end = { path, index: nodes.length };
   return (
@@ -410,7 +428,7 @@ function Sequence({
             }}
           >
             <option value="">{L("Aktion auswählen", "Select action")}</option>
-            {erpWorkflowAction.options.map((action) => (
+            {actions.map((action) => (
               <option key={action} value={action}>
                 {workflowAction(action, L)}
               </option>
@@ -556,7 +574,21 @@ function NodeEditor({
             }
           />
         )}
-        {!branch && <ActionHint action={node.step.action} L={L} />}
+        {!branch && render.outputEnabled && (
+          <OutputStepFields
+            step={node.step}
+            rules={render.rules}
+            L={L}
+            onChange={(step) => replace({ ...node, step }, path)}
+          />
+        )}
+        {!branch && (
+          <ActionHint
+            action={node.step.action}
+            managedPrint={!!node.step.print}
+            L={L}
+          />
+        )}
         {issues.length > 0 && (
           <ul id={issueId} className="grid gap-ods-4">
             {issues.map((issue, index) => (

@@ -6,6 +6,7 @@ import {
   erpWorkflowDiagnostics,
   isErpWorkflowGuided,
   type ErpWorkflowConfig,
+  type ErpWorkflowGuidedNode,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../platform/shared.ts";
@@ -14,6 +15,8 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { erpWorkflowsEnabled } from "../../platform/events/erp-workflow-events.ts";
 import { requireModule } from "../sales/gate.ts";
+import { documentOutputEnabled } from "./output/access.ts";
+import { validateOutputRuleReference } from "./output/rules.ts";
 import { WRITE } from "../sales/permissions.ts";
 
 export const tenant = (s: Scope) => ({
@@ -163,6 +166,48 @@ export async function saveDefinition(
   return definitionView(saved);
 }
 
+function configuredActions(
+  nodes: ErpWorkflowGuidedNode[],
+): ErpWorkflowGuidedNode[] {
+  return nodes.flatMap((node) =>
+    node.kind === "action"
+      ? [node]
+      : [...configuredActions(node.yes), ...configuredActions(node.no)],
+  );
+}
+
+async function validateDocumentOutput(
+  tx: DbTx,
+  s: Scope,
+  config: ErpWorkflowConfig,
+) {
+  const steps = isErpWorkflowGuided(config)
+    ? configuredActions(config.nodes).flatMap((node) =>
+        node.kind === "action" ? [node.step] : [],
+      )
+    : config.steps;
+  for (const step of steps) {
+    const usesPrintQueue = [
+      "print_confirmation",
+      "print_pick_list",
+      "print_invoice",
+    ].includes(step.action);
+    const needsRule = ["email_confirmation", "email_delivery"].includes(
+      step.action,
+    );
+    if (!step.print && !step.outputRuleId && !usesPrintQueue && !needsRule)
+      continue;
+    if (!documentOutputEnabled())
+      throw new DomainError("ERP_WORKFLOW_OUTPUT_DISABLED", 409);
+    if (usesPrintQueue && !step.print)
+      throw new DomainError("ERP_WORKFLOW_OUTPUT_LOCATION_REQUIRED", 409);
+    if (needsRule && !step.outputRuleId)
+      throw new DomainError("ERP_OUTPUT_RULE_REQUIRED", 409);
+    if (step.outputRuleId)
+      await validateOutputRuleReference(tx, s, step.outputRuleId, step.action);
+  }
+}
+
 export async function changeDefinitionState(
   tx: DbTx,
   s: Scope,
@@ -186,6 +231,7 @@ export async function changeDefinitionState(
         throw new DomainError("ERP_WORKFLOW_DESIGN_INVALID", 422);
       }
     }
+    await validateDocumentOutput(tx, s, config);
     const actorId = s.userId;
     await workflowActor(tx, s, actorId);
     const version = await tx.erpWorkflowVersion.create({

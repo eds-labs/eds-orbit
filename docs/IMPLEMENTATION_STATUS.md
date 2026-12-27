@@ -12,6 +12,12 @@ and exposes restricted mock device ports. See [architecture and follow-up
 handoff](desktop/packtisch-foundation.md) and
 [verification](evidence/AP_DESKTOP_01.md).
 
+## ERP AP08-WF.08 document output (local)
+
+WF.08 adds the project print queue and separately activated Finance output
+rules to the existing ERP workflow engine. See the [document output contract](erp/requirements/ap08-wf08-document-output.md)
+for local acceptance, activation and the Tauri/Print Agent handoff.
+
 ## ERP AP08-WF.07 workflow designer (local)
 
 ERP Administration offers a guided workflow editor and run visualization

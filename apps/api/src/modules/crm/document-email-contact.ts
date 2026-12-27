@@ -14,6 +14,7 @@ export async function suggestDocumentEmailForPartner(
   scope: Scope,
   partnerId: string,
   purpose?: "purchasing" | "accounting",
+  requirePurpose = false,
 ) {
   const crm = moduleScope(scope, "crm");
   authorize(crm, READ);
@@ -33,5 +34,6 @@ export async function suggestDocumentEmailForPartner(
   const purposeful = eligible.filter(({ kind }) => kind === purpose);
   if (purposeful.length)
     return unique(purposeful.filter(({ preferred }) => preferred)) ?? unique(purposeful);
+  if (requirePurpose && purpose) return undefined;
   return unique(eligible.filter(({ kind, preferred }) => kind === "general" && preferred));
 }

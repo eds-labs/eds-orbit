@@ -56,6 +56,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_SALES_DISPATCH_WORKSPACE: "true",
         ORBIT_ERP_WORKFLOWS: "true",
         ORBIT_ERP_WORKFLOW_DESIGNER: "true",
+        ORBIT_ERP_DOCUMENT_OUTPUT: "true",
         ORBIT_ENTITLEMENT_MODE: "internal",
         EXECUTION_MODE: "test",
         ENABLE_EXTERNAL_WRITES: "false",
@@ -120,6 +121,42 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(result.statusCode, result.body).toBe(200);
       return result.json();
     }
+
+    it("protects the document output queue, PDF and configuration across roles", async () => {
+      const uri = "/document-output";
+      const missing = randomUUID();
+      await okay(request("GET", uri + "/jobs", undefined, "editor"));
+      for (const resource of [
+        "/jobs",
+        `/jobs/${missing}/pdf`,
+        "/rules",
+        "/routes",
+      ]) {
+        expect(
+          (await request("GET", uri + resource, undefined, "outsider"))
+            .statusCode,
+        ).toBe(404);
+      }
+      expect(
+        (
+          await request(
+            "POST",
+            uri + "/jobs/" + missing + "/claim",
+            {},
+            "outsider",
+          )
+        ).statusCode,
+      ).toBe(404);
+      expect(
+        (await request("GET", uri + "/routes", undefined, "editor")).statusCode,
+      ).toBe(403);
+      expect(
+        (await request("GET", uri + "/rules", undefined, "editor")).statusCode,
+      ).toBe(403);
+      expect(
+        (await request("GET", uri + `/jobs?jobId=${missing}`)).statusCode,
+      ).toBe(404);
+    });
 
     const config = (
       steps: ErpWorkflowLinearConfig["steps"],

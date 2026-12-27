@@ -4,6 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
+import { executeErpWorkflowAction } from "../src/modules/erp-workflows/actions.ts";
+import {
+  acknowledgePrint,
+  claimPrint,
+  readPrintPdf,
+  reprint,
+  savePrintRoute,
+} from "../src/modules/erp-workflows/output/print.ts";
 import {
   changeDefinitionState,
   saveDefinition,
@@ -50,6 +58,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
         ORBIT_LOGISTICS_SHIPMENT_WORKFLOW: "true",
         ORBIT_ERP_WORKFLOWS: "true",
+        ORBIT_ERP_DOCUMENT_OUTPUT: "true",
+        ORBIT_ERP_DOCUMENT_OUTPUT_TEST_EXECUTOR: "true",
         ORBIT_ENTITLEMENT_MODE: "internal",
         EXECUTION_MODE: "test",
         ENABLE_EXTERNAL_WRITES: "false",
@@ -264,6 +274,62 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
             },
           },
         ],
+      });
+      const run = await runStatus(runId);
+      const location = { site: "Synthetic carrier site" };
+      const route = await fixture.run((tx, s) =>
+        savePrintRoute(tx, s, {
+          document: "label",
+          ...location,
+          printer: "Synthetic label route",
+          format: "pdf",
+          paper: "label_100x150",
+          copies: 1,
+          template: "native",
+          available: true,
+        }),
+      );
+      const output = await fixture.run((tx, s) =>
+        executeErpWorkflowAction(tx, s, {
+          action: "print_label",
+          refs: {
+            deliveryId: String(run.refs.deliveryId),
+            orderId: String(run.refs.orderId),
+          },
+          effectKey: randomUUID(),
+          trigger: "manual",
+          config: { action: "print_label", print: location },
+        }),
+      );
+      expect(output).toMatchObject({
+        state: "waiting",
+        code: "ERP_WORKFLOW_OUTPUT_PRINT_PENDING",
+        result: { printJobs: [{ id: expect.any(String), state: "queued" }] },
+      });
+      const job = (output.result?.printJobs as { id: string }[])[0]!;
+      await fixture.run(async (tx, s) => {
+        const claim = await claimPrint(tx, s, job.id, {
+          executor: "test",
+          routeId: route.id,
+        });
+        const attemptId = claim.attempts[0]!.id;
+        await acknowledgePrint(tx, s, job.id, {
+          attemptId,
+          outcome: "printed",
+          receipt: "label-fixture",
+        });
+        const copy = await reprint(
+          tx,
+          s,
+          job.id,
+          randomUUID(),
+          "Synthetic label reprint",
+        );
+        const original = await readPrintPdf(tx, s, job.id);
+        expect(original.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+        expect((await readPrintPdf(tx, s, copy.id)).bytes).toEqual(
+          original.bytes,
+        );
       });
       expect(provider.data().attempts).toBe(1);
     });

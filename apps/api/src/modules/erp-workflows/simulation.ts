@@ -52,6 +52,7 @@ export async function simulateWorkflow(
     const { action } = step;
     let state: ErpWorkflowSimulationView["steps"][number]["state"];
     let errorCode: string | null;
+    let output: Record<string, unknown> | undefined;
     try {
       const outcome = await simulateErpWorkflowAction(tx, s, {
         action,
@@ -62,6 +63,7 @@ export async function simulateWorkflow(
         allowAutomaticBooking: config.allowAutomaticBooking,
       });
       errorCode = outcome.code ?? null;
+      if (step.print || step.outputRuleId) output = outcome.result;
       if (outcome.state === "succeeded") state = "ready";
       else if (outcome.state === "reconcile") state = "reconcile_required";
       else if (
@@ -84,6 +86,7 @@ export async function simulateWorkflow(
       action,
       state,
       errorCode,
+      ...(output && { output }),
       plannedPrerequisiteNodeId: predecessor && predecessors.get(predecessor),
     });
     if (nodeId) predecessors.set(action, nodeId);

@@ -9,7 +9,7 @@ import { salesOutputSendPreviewInput } from "../../../../../packages/schemas/src
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
-import { DomainError } from "../../shared.ts";
+import { audit, DomainError } from "../../shared.ts";
 import { assertFinanceWorkflowConfirmation } from "../finance/contract.ts";
 import {
   readDispatchTransport,
@@ -41,6 +41,8 @@ import {
   type ErpWorkflowActionResult,
 } from "./action-contract.ts";
 
+import { approvedOutputRule } from "./output/rules.ts";
+import { workflowMail, workflowPrint } from "./output/actions.ts";
 import { hasCompleteHandover } from "./handover-coverage.ts";
 
 type Delivery = { id: string; orderId: string };
@@ -194,12 +196,23 @@ async function issueInvoice(
   scope: Scope,
   draft: DraftRecord,
   input: ErpWorkflowActionInput,
+  auto?: {
+    id: string;
+    revision: number;
+    issuerReleaseId: string;
+    simulate: boolean;
+    ruleName: string;
+  },
 ) {
   if (draft.status !== "draft")
     return waiting("ERP_WORKFLOW_INVOICE_DRAFT_REQUIRED");
   const view = await readInvoiceDraft(tx, scope, draft.id);
   const options = await readInvoiceIssueOptions(tx, scope, draft.id);
-  const issuer = options.issuers.length === 1 ? options.issuers[0] : undefined;
+  const issuer = auto
+    ? options.issuers.find(({ id }) => id === auto.issuerReleaseId)
+    : options.issuers.length === 1
+      ? options.issuers[0]
+      : undefined;
   if (!issuer) return waiting("ERP_WORKFLOW_FINANCE_ISSUER_REQUIRED");
   if (!options.dueDate)
     return waiting("ERP_WORKFLOW_FINANCE_DUE_DATE_REQUIRED");
@@ -210,7 +223,13 @@ async function issueInvoice(
     dueDate: options.dueDate,
   };
   const preview = await previewInvoiceIssue(tx, scope, draft.id, selection);
-  if (input.approval?.approvalHash !== preview.approvalHash) {
+  if (auto?.simulate)
+    return succeeded(undefined, {
+      issuer: preview.issuer.name,
+      issueDate: preview.issueDate,
+      ruleName: auto.ruleName,
+    });
+  if (!auto && input.approval?.approvalHash !== preview.approvalHash) {
     return waiting("ERP_WORKFLOW_FINANCE_ISSUE_CONFIRMATION_REQUIRED", {
       approvalHash: preview.approvalHash,
       result: {
@@ -231,6 +250,12 @@ async function issueInvoice(
     confirmed: true,
     approvalHash: preview.approvalHash,
   });
+  if (auto)
+    await audit(tx, scope, "erp.output_rule.invoice_issued", invoice.id, {
+      ruleId: auto.id,
+      ruleRevision: auto.revision,
+      effectKey: input.effectKey,
+    });
   return succeeded({ invoiceId: invoice.id }, { reference: invoice.number });
 }
 
@@ -341,6 +366,14 @@ export async function runInvoiceAction(
     invoiceDraftId: draft.id,
     invoiceId: draft.issuedInvoiceId ?? undefined,
   };
+  if (input.action === "print_invoice") {
+    if (!draft.issuedInvoiceId || !boundToDelivery(draft, delivery))
+      return waiting("ERP_WORKFLOW_ISSUED_INVOICE_REQUIRED", { refs });
+    const result = await workflowPrint(tx, scope, input, simulate, [
+      { kind: "invoice", sourceId: draft.issuedInvoiceId },
+    ]);
+    return { ...result, refs };
+  }
   if (input.action === "email_invoice" && input.refs.mailIntentKey) {
     if (
       !draft.issuedInvoiceId ||
@@ -373,6 +406,53 @@ export async function runInvoiceAction(
   }
   if (input.action === "issue_invoice" && draft.issuedInvoiceId)
     return succeeded(refs);
+  if (input.config?.outputRuleId) {
+    const binding = { deliveryId: delivery.id, orderId: delivery.orderId };
+    if (input.action === "email_invoice") {
+      if (
+        !draft.issuedInvoiceId ||
+        (input.refs.invoiceId && draft.issuedInvoiceId !== input.refs.invoiceId)
+      )
+        return waiting("ERP_WORKFLOW_ISSUED_INVOICE_REQUIRED", { refs });
+      const outcome = await workflowMail(
+        tx,
+        scope,
+        input,
+        simulate,
+        "invoice",
+        draft.issuedInvoiceId,
+        binding,
+      );
+      return { ...outcome, refs: { ...refs, ...outcome.refs } };
+    }
+    let rule;
+    try {
+      rule = await approvedOutputRule(
+        tx,
+        actor,
+        input.config.outputRuleId,
+        input.action,
+        binding,
+      );
+    } catch (error) {
+      if (
+        error instanceof DomainError &&
+        [403, 404, 409].includes(error.status)
+      )
+        return waiting(error.code, { refs });
+      throw error;
+    }
+    if (rule.rule.action !== "issue_invoice")
+      return waiting("ERP_OUTPUT_RULE_ACTION_MISMATCH", { refs });
+    const outcome = await issueInvoice(tx, rule.actor, draft, input, {
+      id: rule.id,
+      revision: rule.revision,
+      ruleName: rule.rule.name,
+      issuerReleaseId: rule.rule.issuerReleaseId,
+      simulate,
+    });
+    return { ...outcome, refs: { ...refs, ...outcome.refs } };
+  }
   // Without a confirmer no external side effect or Finance write may occur.
   // The execution actor can be a Sales/Logistics member without Finance access.
   let confirmer: Scope;

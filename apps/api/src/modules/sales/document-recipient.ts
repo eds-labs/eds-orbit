@@ -75,12 +75,13 @@ export async function suggestSalesOutputRecipient(
   s: Scope,
   kind: SalesOutputKind,
   id: string,
+  requirePurpose = false,
 ) {
   try {
     const companyId = await documentCompany(tx, s, kind, id);
     if (!companyId) return undefined;
     const { counterpartyId } = await companyReference(tx, s, companyId);
-    return await suggestDocumentEmailForPartner(tx, s, counterpartyId, purpose[kind]);
+    return await suggestDocumentEmailForPartner(tx, s, counterpartyId, purpose[kind], requirePurpose);
   } catch (error) {
     if (error instanceof DomainError && [403, 404, 409].includes(error.status))
       return undefined;

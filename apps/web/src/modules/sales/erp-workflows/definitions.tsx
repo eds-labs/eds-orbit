@@ -46,6 +46,13 @@ import {
 } from "./designer-model";
 import styles from "./designer.module.css";
 import { GuidedTrace } from "./guided-trace";
+import {
+  availableWorkflowAction,
+  documentOutputPath,
+  OutputStepFields,
+  OutputSimulation,
+  type RuleChoice,
+} from "./output-fields";
 import { ParcelSettings } from "./parcel-settings";
 import {
   actionLabels,
@@ -75,10 +82,12 @@ const idFields = [
 export function WorkflowDefinitions({
   projectId,
   designerEnabled,
+  outputEnabled,
   L,
 }: {
   projectId: string;
   designerEnabled: boolean;
+  outputEnabled: boolean;
   L: Localize;
 }) {
   const base = workflowPath(projectId);
@@ -159,6 +168,7 @@ export function WorkflowDefinitions({
         key={formKey}
         projectId={projectId}
         designerEnabled={designerEnabled}
+        outputEnabled={outputEnabled}
         selected={selected}
         L={L}
         dirty={dirty}
@@ -177,6 +187,7 @@ export function WorkflowDefinitions({
 function WorkflowDefinitionForm({
   projectId,
   designerEnabled,
+  outputEnabled,
   selected,
   L,
   dirty,
@@ -187,6 +198,7 @@ function WorkflowDefinitionForm({
 }: {
   projectId: string;
   designerEnabled: boolean;
+  outputEnabled: boolean;
   selected?: ErpWorkflowDefinitionView;
   L: Localize;
   dirty: boolean;
@@ -229,6 +241,9 @@ function WorkflowDefinitionForm({
     : false;
   const catalog = useResource<WorkflowCatalog>(
     guided && designerEnabled ? `${base}/catalog` : null,
+  );
+  const outputRules = useResource<RuleChoice[]>(
+    outputEnabled ? `${documentOutputPath(projectId)}/rule-catalog` : null,
   );
   const documents = useResource<SalesDocumentFlow>(
     order && guided && designerEnabled
@@ -619,6 +634,8 @@ function WorkflowDefinitionForm({
               config={guided}
               onChange={updateGuided}
               catalog={catalog.data ?? undefined}
+              outputEnabled={outputEnabled}
+              rules={outputRules.data ?? []}
               L={L}
             />
           </fieldset>
@@ -713,6 +730,20 @@ function WorkflowDefinitionForm({
                       </Button>
                     </div>
                   </div>
+                  {outputEnabled && (
+                    <OutputStepFields
+                      step={legacy.steps[index]!}
+                      rules={outputRules.data ?? []}
+                      L={L}
+                      onChange={(value) =>
+                        updateSteps(
+                          legacy.steps.map((item, i) =>
+                            i === index ? value : item,
+                          ),
+                        )
+                      }
+                    />
+                  )}
                   {action === "prepare_shipment" && (
                     <ParcelSettings
                       parcel={parcel}
@@ -747,6 +778,9 @@ function WorkflowDefinitionForm({
                     {L("Aktion auswählen", "Select action")}
                   </option>
                   {erpWorkflowAction.options
+                    .filter((action) =>
+                      availableWorkflowAction(action, outputEnabled),
+                    )
                     .filter(
                       (action) =>
                         !legacy.steps.some((step) => step.action === action),
@@ -973,6 +1007,7 @@ function WorkflowDefinitionForm({
                             {workflowState(step.state, L)}{" "}
                             {workflowReason(step.errorCode, L)}
                           </p>
+                          <OutputSimulation output={step.output} L={L} />
                           {prerequisite && (
                             <p>
                               <Badge tone="blue">
@@ -999,6 +1034,7 @@ function WorkflowDefinitionForm({
                         {workflowAction(step.action, L)} ·{" "}
                         {workflowState(step.state, L)}{" "}
                         {workflowReason(step.errorCode, L)}
+                        <OutputSimulation output={step.output} L={L} />
                       </li>
                     ))}
                   </ol>

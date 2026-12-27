@@ -486,6 +486,7 @@ export async function actionInput(
     config: stepConfig,
     refs,
     effectKey: step.effectKey ?? effectKey(s, run, action, refs),
+    workflowRunId: run.id,
     trigger: erpWorkflowRunMode.parse(run.mode),
     allowAutomaticBooking: config.allowAutomaticBooking,
     ...(step.approvedBy &&

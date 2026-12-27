@@ -23,6 +23,7 @@ export type ErpWorkflowActionInput = {
   action: ErpWorkflowAction;
   refs: ErpWorkflowRefs;
   effectKey: string;
+  workflowRunId?: string;
   trigger: ErpWorkflowRunMode;
   allowAutomaticBooking?: boolean;
   config?: ErpWorkflowStepConfig;

@@ -30,6 +30,11 @@ import {
 } from "../sales/order-review-processing.ts";
 import { WRITE as SALES_WRITE } from "../sales/permissions.ts";
 import { coversShippableLines } from "./handover-coverage.ts";
+import {
+  currentConfirmation,
+  workflowMail,
+  workflowPrint,
+} from "./output/actions.ts";
 import { runInvoiceAction } from "./invoice-actions.ts";
 
 export type {
@@ -349,6 +354,20 @@ async function shipmentAction(
   }
   if (missingLabel)
     return waiting("ERP_WORKFLOW_MANUAL_LABEL_REQUIRED", { refs });
+  if (input.config?.print) {
+    const outcome = await workflowPrint(
+      tx,
+      moduleScope(actor, "sales"),
+      input,
+      simulate,
+      labelParcels.map(({ id, labelFileId }) => ({
+        kind: "label",
+        sourceId: id,
+        expectedLabelId: labelFileId ?? undefined,
+      })),
+    );
+    return { ...outcome, refs };
+  }
   const labelUrls = labelParcels.map(
     ({ id, labelFileId }) =>
       `/api/projects/${actor.projectId}/finance/shipping/${id}/label?labelFileId=${labelFileId}`,
@@ -419,17 +438,54 @@ async function execute(
       return reviewOrder(tx, scope, input, simulate);
     case "book_delivery":
       return bookDelivery(tx, scope, input, simulate);
+    case "print_pick_list":
+      if (!input.refs.orderId) return waiting("ERP_WORKFLOW_ORDER_REQUIRED");
+      return workflowPrint(tx, scope, input, simulate, [
+        { kind: "pick_list", sourceId: input.refs.orderId },
+      ]);
+    case "print_confirmation":
+    case "email_confirmation": {
+      const confirmation = await currentConfirmation(
+        tx,
+        scope,
+        input.refs.orderId,
+      );
+      if (!confirmation) return waiting("ERP_OUTPUT_CONFIRMATION_REQUIRED");
+      return input.action === "print_confirmation"
+        ? workflowPrint(tx, scope, input, simulate, [
+            { kind: "confirmation", sourceId: confirmation.id },
+          ])
+        : workflowMail(
+            tx,
+            scope,
+            input,
+            simulate,
+            "confirmation",
+            confirmation.id,
+            { orderId: input.refs.orderId },
+          );
+    }
   }
   const delivery = await readDelivery(tx, scope, input.refs);
   if (!delivery) return waiting("ERP_WORKFLOW_DELIVERY_REQUIRED");
   switch (input.action) {
     case "print_delivery":
+      if (input.config?.print)
+        return workflowPrint(tx, scope, input, simulate, [
+          { kind: "delivery", sourceId: delivery.id },
+        ]);
       return printDelivery(tx, scope, delivery.id, input.effectKey);
     case "prepare_shipment":
     case "acquire_label":
     case "print_label":
     case "push_tracking":
       return shipmentAction(tx, actor, delivery.id, input, simulate);
+    case "email_delivery":
+      return workflowMail(tx, scope, input, simulate, "delivery", delivery.id, {
+        deliveryId: delivery.id,
+        orderId: delivery.orderId,
+      });
+    case "print_invoice":
     case "draft_invoice":
     case "issue_invoice":
     case "email_invoice":

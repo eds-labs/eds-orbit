@@ -1,3 +1,4 @@
+import type { SalesPickListPreview } from "../../../../../packages/schemas/src/sales-pick-list.ts";
 import type { SalesInvoiceAdvanceApplication } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesOrderConfirmationSnapshot } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
 import {
@@ -550,6 +551,28 @@ export function salesDeliveryPdf(snapshot: {
     ]),
   ];
   return renderSalesTextPdf(rows, snapshot.language);
+}
+
+export function salesPickListPdf(
+  reference: string,
+  plan: SalesPickListPreview,
+  compact: boolean,
+  state: "preview" | "confirmed",
+) {
+  const rows = [
+    `Pick list / Kommissionierliste — ${reference}`,
+    state === "confirmed" ? "Confirmed / Bestaetigt" : "Preview / Vorschau",
+  ];
+  for (const group of plan.groups) {
+    rows.push("", `${group.warehouseCode} / ${group.binCode}`);
+    for (const position of group.positions) {
+      rows.push(`${position.sku}   ${position.quantity} ${position.unitCode}`);
+      if (!compact) rows.push(position.itemTitle);
+      const trace = [position.lotNumber, position.serialNumber, position.expiryDate].filter(Boolean);
+      if (trace.length) rows.push(trace.join(" / "));
+    }
+  }
+  return renderSalesTextPdf(rows);
 }
 
 function renderSalesTextPdf(rows: string[], contentLanguage?: string) {

@@ -103,12 +103,19 @@ const actionHints: Partial<
 
 export function ActionHint({
   action,
+  managedPrint,
   L,
 }: {
   action: ErpWorkflowAction;
+  managedPrint?: boolean;
   L: Localize;
 }) {
-  const hint = actionHints[action];
+  const hint = managedPrint
+    ? ([
+        "Der Workflow wartet auf eine bestätigte Übernahme oder einen bestätigten Ausdruck.",
+        "The workflow waits for confirmed queue acceptance or confirmed print.",
+      ] as const)
+    : actionHints[action];
   return hint ? <p className="text-ods-label">{L(hint[0], hint[1])}</p> : null;
 }
 

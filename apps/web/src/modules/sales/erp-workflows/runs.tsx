@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
 import { post, useMutation, useResource } from "@/lib/api";
+import { printJobStatus } from "./output";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import {
@@ -676,10 +677,50 @@ function DocumentLinks({
 }
 
 function StepResult({ step, L }: { step: ErpWorkflowStepView; L: Localize }) {
+  const { hrefOf } = useShell();
+  const result = step.result;
+  if (!result) return null;
+  const jobs = Array.isArray(result.printJobs) ? result.printJobs : [];
+  const mailStatus =
+    step.action.startsWith("email_") && typeof result.status === "string"
+      ? result.status
+      : undefined;
+  const emailStates: Record<string, readonly [string, string]> = {
+    planned: ["E-Mail eingeplant", "Email queued"],
+    sent: ["Vom Mailserver angenommen", "Accepted by mail server"],
+    test: ["Testbeleg für die E-Mail", "Email test receipt"],
+    failed: ["E-Mail fehlgeschlagen", "Email failed"],
+    unknown: ["E-Mail-Ergebnis unklar", "Email result unknown"],
+  };
   return (
-    step.result && (
-      <PrintLinks action={step.action} result={step.result} L={L} />
-    )
+    <div className="grid gap-ods-4">
+      <PrintLinks action={step.action} result={result} L={L} />
+      {jobs.flatMap((entry) => {
+        if (!entry || typeof entry !== "object") return [];
+        const job = entry as Record<string, unknown>;
+        const id = erpWorkflowId.safeParse(job.id).data;
+        if (
+          !id ||
+          typeof job.state !== "string" ||
+          typeof job.reference !== "string"
+        )
+          return [];
+        return [
+          <AppLink
+            key={id}
+            href={`${hrefOf("sales-erp-workflows")}?view=output&job=${id}`}
+          >
+            {job.reference} · {printJobStatus(job.state, L)}
+          </AppLink>,
+        ];
+      })}
+      {mailStatus && emailStates[mailStatus] && (
+        <Badge>{L(...emailStates[mailStatus])}</Badge>
+      )}
+      {typeof result.receiptCode === "string" && (
+        <p>{workflowReason(result.receiptCode, L)}</p>
+      )}
+    </div>
   );
 }
 

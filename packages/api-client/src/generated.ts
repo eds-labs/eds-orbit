@@ -4,6 +4,230 @@
  */
 
 export interface paths {
+    "/api/projects/{projectId}/erp/document-output/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/jobs */
+        get: operations["GET__api_projects__projectId_erp_document_output_jobs"];
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/pdf */
+        get: operations["GET__api_projects__projectId_erp_document_output_jobs__id_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/refresh-routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/refresh-routing */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs__id_refresh_routing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/claim */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs__id_claim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/ack */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs__id_ack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/reconcile */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs__id_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/jobs/{id}/reprint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/jobs/:id/reprint */
+        post: operations["POST__api_projects__projectId_erp_document_output_jobs__id_reprint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/routes */
+        get: operations["GET__api_projects__projectId_erp_document_output_routes"];
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/routes */
+        post: operations["POST__api_projects__projectId_erp_document_output_routes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/erp/document-output/routes/:id */
+        patch: operations["PATCH__api_projects__projectId_erp_document_output_routes__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/rule-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/rule-catalog */
+        get: operations["GET__api_projects__projectId_erp_document_output_rule_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/rule-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/rule-options */
+        get: operations["GET__api_projects__projectId_erp_document_output_rule_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/document-output/rules */
+        get: operations["GET__api_projects__projectId_erp_document_output_rules"];
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/rules */
+        post: operations["POST__api_projects__projectId_erp_document_output_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/erp/document-output/rules/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/document-output/rules/:id/state */
+        post: operations["POST__api_projects__projectId_erp_document_output_rules__id_state"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/erp/workflows": {
         parameters: {
             query?: never;
@@ -24210,7 +24434,7 @@ export interface components {
                 kind: "action";
                 step: {
                     /** @enum {string} */
-                    action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                    action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                     parcel?: {
                         weightGrams: number;
                         lengthMm: number;
@@ -24224,6 +24448,12 @@ export interface components {
                             condition: "normal" | "damaged" | "defective";
                         };
                     };
+                    print?: {
+                        site: string;
+                        workplace?: string;
+                    };
+                    /** Format: uuid */
+                    outputRuleId?: string;
                 };
             } | {
                 /** Format: uuid */
@@ -24259,7 +24489,7 @@ export interface components {
                     kind: "action";
                     step: {
                         /** @enum {string} */
-                        action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                         parcel?: {
                             weightGrams: number;
                             lengthMm: number;
@@ -24273,6 +24503,12 @@ export interface components {
                                 condition: "normal" | "damaged" | "defective";
                             };
                         };
+                        print?: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        /** Format: uuid */
+                        outputRuleId?: string;
                     };
                 } | {
                     /** Format: uuid */
@@ -24308,7 +24544,7 @@ export interface components {
                         kind: "action";
                         step: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -24322,6 +24558,12 @@ export interface components {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         };
                     }[];
                     no: {
@@ -24331,7 +24573,7 @@ export interface components {
                         kind: "action";
                         step: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -24345,6 +24587,12 @@ export interface components {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         };
                     }[];
                 })[];
@@ -24355,7 +24603,7 @@ export interface components {
                     kind: "action";
                     step: {
                         /** @enum {string} */
-                        action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                         parcel?: {
                             weightGrams: number;
                             lengthMm: number;
@@ -24369,6 +24617,12 @@ export interface components {
                                 condition: "normal" | "damaged" | "defective";
                             };
                         };
+                        print?: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        /** Format: uuid */
+                        outputRuleId?: string;
                     };
                 } | {
                     /** Format: uuid */
@@ -24404,7 +24658,7 @@ export interface components {
                         kind: "action";
                         step: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -24418,6 +24672,12 @@ export interface components {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         };
                     }[];
                     no: {
@@ -24427,7 +24687,7 @@ export interface components {
                         kind: "action";
                         step: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -24441,6 +24701,12 @@ export interface components {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         };
                     }[];
                 })[];
@@ -24457,6 +24723,3204 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GET__api_projects__projectId_erp_document_output_jobs: {
+        parameters: {
+            query?: {
+                before?: string;
+                jobId?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    site: string;
+                    workplace?: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    /** @enum {string} */
+                    kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                    /** Format: uuid */
+                    sourceId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_document_output_jobs__id_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs__id_refresh_routing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs__id_claim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    executor: "browser";
+                } | {
+                    /** @enum {string} */
+                    executor: "test";
+                    /** Format: uuid */
+                    routeId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs__id_ack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    attemptId: string;
+                    /** @enum {string} */
+                    outcome: "accepted" | "printed" | "failed" | "unknown";
+                    receipt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs__id_reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    attemptId: string;
+                    /** @enum {string} */
+                    outcome: "accepted" | "printed" | "failed";
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_jobs__id_reprint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        /** Format: uuid */
+                        sourceId: string;
+                        reference: string;
+                        sha256: string;
+                        filename: string;
+                        sourceVersion?: string;
+                        documentLanguage?: string;
+                        /** @enum {string} */
+                        pickState?: "preview" | "confirmed";
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        /** Format: uuid */
+                        workflowRunId?: string;
+                        location: {
+                            site: string;
+                            workplace?: string;
+                        };
+                        routing: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        } | null;
+                        /** @enum {string} */
+                        state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        errorCode: null | string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        reprintOf: string | null;
+                        reprintReason?: string;
+                        attempts: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            executor: "browser" | "test";
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                            /** Format: date-time */
+                            at: string;
+                            /** Format: date-time */
+                            expiresAt: string;
+                            /** Format: date-time */
+                            recordedAt?: string;
+                            /** Format: date-time */
+                            reconciledAt?: string;
+                            reconciliationReason?: string;
+                            receipt?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_document_output_routes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_routes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    site: string;
+                    workplace?: string;
+                    /** @enum {string} */
+                    document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                    printer: string;
+                    /** @enum {string} */
+                    format: "pdf" | "zpl";
+                    /** @enum {string} */
+                    paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                    copies: number;
+                    /** @enum {string} */
+                    template: "native" | "pick_compact";
+                    available: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_erp_document_output_routes__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    route: {
+                        site: string;
+                        workplace?: string;
+                        /** @enum {string} */
+                        document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                        printer: string;
+                        /** @enum {string} */
+                        format: "pdf" | "zpl";
+                        /** @enum {string} */
+                        paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                        copies: number;
+                        /** @enum {string} */
+                        template: "native" | "pick_compact";
+                        available: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        route: {
+                            site: string;
+                            workplace?: string;
+                            /** @enum {string} */
+                            document: "delivery" | "invoice" | "confirmation" | "label" | "pick_list";
+                            printer: string;
+                            /** @enum {string} */
+                            format: "pdf" | "zpl";
+                            /** @enum {string} */
+                            paper: "a4" | "letter" | "label_100x150" | "label_102x152";
+                            copies: number;
+                            /** @enum {string} */
+                            template: "native" | "pick_compact";
+                            available: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_document_output_rule_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        action: string;
+                        active: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        action: string;
+                        active: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_document_output_rule_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        issuers: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        senders: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        shippingMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        issuers: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        senders: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        shippingMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_document_output_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_rules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    action: "issue_invoice";
+                    /** Format: uuid */
+                    issuerReleaseId: string;
+                    /** Format: uuid */
+                    shippingMethodId?: string;
+                } | {
+                    name: string;
+                    /** @enum {string} */
+                    action: "email_invoice" | "email_confirmation" | "email_delivery";
+                    /** Format: uuid */
+                    shippingMethodId?: string;
+                    mail: {
+                        /** Format: uuid */
+                        senderId: string;
+                        /** Format: email */
+                        recipient?: string;
+                        /** @enum {string} */
+                        language: "document" | "de" | "en";
+                        /** @enum {string} */
+                        template: "configured" | "standard";
+                        /** @enum {string} */
+                        attachment: "pdf" | "pdf_and_xrechnung";
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_document_output_rules__id_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedRevision: number;
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        active: boolean;
+                        rule: {
+                            name: string;
+                            /** @enum {string} */
+                            action: "issue_invoice";
+                            /** Format: uuid */
+                            issuerReleaseId: string;
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                        } | {
+                            name: string;
+                            /** @enum {string} */
+                            action: "email_invoice" | "email_confirmation" | "email_delivery";
+                            /** Format: uuid */
+                            shippingMethodId?: string;
+                            mail: {
+                                /** Format: uuid */
+                                senderId: string;
+                                /** Format: email */
+                                recipient?: string;
+                                /** @enum {string} */
+                                language: "document" | "de" | "en";
+                                /** @enum {string} */
+                                template: "configured" | "standard";
+                                /** @enum {string} */
+                                attachment: "pdf" | "pdf_and_xrechnung";
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_erp_workflows: {
         parameters: {
             query?: never;
@@ -24495,7 +27959,7 @@ export interface operations {
                                 };
                                 steps: {
                                     /** @enum {string} */
-                                    action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                    action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                     parcel?: {
                                         weightGrams: number;
                                         lengthMm: number;
@@ -24509,6 +27973,12 @@ export interface operations {
                                             condition: "normal" | "damaged" | "defective";
                                         };
                                     };
+                                    print?: {
+                                        site: string;
+                                        workplace?: string;
+                                    };
+                                    /** Format: uuid */
+                                    outputRuleId?: string;
                                 }[];
                             } | components["schemas"]["def-1"];
                             /** Format: uuid */
@@ -24548,7 +28018,7 @@ export interface operations {
                                 };
                                 steps: {
                                     /** @enum {string} */
-                                    action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                    action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                     parcel?: {
                                         weightGrams: number;
                                         lengthMm: number;
@@ -24562,6 +28032,12 @@ export interface operations {
                                             condition: "normal" | "damaged" | "defective";
                                         };
                                     };
+                                    print?: {
+                                        site: string;
+                                        workplace?: string;
+                                    };
+                                    /** Format: uuid */
+                                    outputRuleId?: string;
                                 }[];
                             } | components["schemas"]["def-1"];
                             /** Format: uuid */
@@ -24691,7 +28167,7 @@ export interface operations {
                         };
                         steps: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -24705,6 +28181,12 @@ export interface operations {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         }[];
                     } | components["schemas"]["def-1"];
                 };
@@ -24737,7 +28219,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -24751,6 +28233,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -24788,7 +28276,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -24802,6 +28290,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25074,7 +28568,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25088,6 +28582,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25125,7 +28625,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25139,6 +28639,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25268,7 +28774,7 @@ export interface operations {
                         };
                         steps: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -25282,6 +28788,12 @@ export interface operations {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         }[];
                     } | components["schemas"]["def-1"];
                     expectedVersion: number;
@@ -25315,7 +28827,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25329,6 +28841,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25366,7 +28884,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25380,6 +28898,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25521,7 +29045,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25535,6 +29059,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25572,7 +29102,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25586,6 +29116,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25727,7 +29263,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25741,6 +29277,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25778,7 +29320,7 @@ export interface operations {
                             };
                             steps: {
                                 /** @enum {string} */
-                                action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                                action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                                 parcel?: {
                                     weightGrams: number;
                                     lengthMm: number;
@@ -25792,6 +29334,12 @@ export interface operations {
                                         condition: "normal" | "damaged" | "defective";
                                     };
                                 };
+                                print?: {
+                                    site: string;
+                                    workplace?: string;
+                                };
+                                /** Format: uuid */
+                                outputRuleId?: string;
                             }[];
                         } | components["schemas"]["def-1"];
                         /** Format: uuid */
@@ -25919,7 +29467,7 @@ export interface operations {
                         };
                         steps: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             parcel?: {
                                 weightGrams: number;
                                 lengthMm: number;
@@ -25933,6 +29481,12 @@ export interface operations {
                                     condition: "normal" | "damaged" | "defective";
                                 };
                             };
+                            print?: {
+                                site: string;
+                                workplace?: string;
+                            };
+                            /** Format: uuid */
+                            outputRuleId?: string;
                         }[];
                     } | components["schemas"]["def-1"];
                     /** Format: uuid */
@@ -25970,11 +29524,11 @@ export interface operations {
                             /** @enum {string} */
                             severity: "error" | "warning";
                             /** @enum {string} */
-                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                         }[];
                         steps: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** Format: uuid */
@@ -25982,6 +29536,9 @@ export interface operations {
                             /** @enum {string} */
                             state: "ready" | "waiting" | "approval_required" | "reconcile_required";
                             errorCode: null | string;
+                            output?: {
+                                [key: string]: unknown;
+                            };
                         }[];
                     };
                 };
@@ -26013,11 +29570,11 @@ export interface operations {
                             /** @enum {string} */
                             severity: "error" | "warning";
                             /** @enum {string} */
-                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                         }[];
                         steps: {
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** Format: uuid */
@@ -26025,6 +29582,9 @@ export interface operations {
                             /** @enum {string} */
                             state: "ready" | "waiting" | "approval_required" | "reconcile_required";
                             errorCode: null | string;
+                            output?: {
+                                [key: string]: unknown;
+                            };
                         }[];
                     };
                 };
@@ -26511,7 +30071,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -26591,7 +30151,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -26904,7 +30464,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -26984,7 +30544,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -27168,7 +30728,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -27248,7 +30808,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -27432,7 +30992,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */
@@ -27512,7 +31072,7 @@ export interface operations {
                             id: string;
                             index: number;
                             /** @enum {string} */
-                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            action: "review_order" | "book_delivery" | "print_delivery" | "print_confirmation" | "print_pick_list" | "print_invoice" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "email_confirmation" | "email_delivery" | "push_tracking";
                             /** Format: uuid */
                             nodeId?: string;
                             /** @enum {string} */

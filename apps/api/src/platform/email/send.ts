@@ -90,6 +90,7 @@ export async function queueEmail(
   options: {
     replyingAsPerson?: boolean;
     sourceAttachment?: EmailSourceAttachment;
+    additionalSourceAttachment?: EmailSourceAttachment;
     expectedFrom?: z.input<typeof expectedSourceSender>;
   } = {},
 ) {
@@ -102,6 +103,10 @@ export async function queueEmail(
         actorId: scope.userId,
       })
     : undefined;
+  const additionalSourceAttachment = options.additionalSourceAttachment &&
+    retainedEmailSourceAttachment.parse({ ...options.additionalSourceAttachment, actorId: sourceAttachment?.actorId });
+  if (additionalSourceAttachment && !sourceAttachment)
+    throw new DomainError("EMAIL_SOURCE_ATTACHMENT_INVALID", 409);
   if (sourceAttachment && !input.connectionId)
     throw new DomainError("EMAIL_SOURCE_MAILBOX_REQUIRED", 409);
   const expectedFrom = options.expectedFrom
@@ -128,6 +133,7 @@ export async function queueEmail(
   const row = await create(tx, scope, EMAIL_KIND, {
     ...input,
     ...(sourceAttachment && { sourceAttachment }),
+    ...(additionalSourceAttachment && { additionalSourceAttachment }),
     ...(expectedFrom && { expectedFrom }),
     status: "queued",
     attempts: 0,
@@ -195,6 +201,7 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
       if (!connection)
         return finish({ status: "failed", code: "EMAIL_NOT_CONNECTED" });
       let attachment: EmailAttachment | undefined;
+      let additionalAttachment: EmailAttachment | undefined;
       if (d.sourceAttachment !== undefined) {
         try {
           const owner = mailboxOwner(data(connection));
@@ -206,6 +213,9 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
             d.moduleId,
             d.sourceAttachment,
           );
+          if (d.additionalSourceAttachment !== undefined) {
+            additionalAttachment = await resolveEmailSourceAttachment(tx, scope, d.moduleId, d.additionalSourceAttachment);
+          }
         } catch (error) {
           if (!(error instanceof DomainError)) throw error;
           await audit(tx, scope, "email.attachment_blocked", row.id, {
@@ -241,6 +251,7 @@ export async function sendQueuedEmail(scope: Scope, messageId: string) {
         ...(d.inReplyTo ? { inReplyTo: d.inReplyTo as string } : {}),
         ...(d.references ? { references: d.references as string[] } : {}),
         ...(attachment && { attachment }),
+        ...(additionalAttachment && { additionalAttachment }),
       };
       // Outside live mode: what would have gone out, delivered nowhere.
       if (!liveSending()) {

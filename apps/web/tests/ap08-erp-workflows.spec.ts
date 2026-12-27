@@ -173,7 +173,9 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
   await page.getByRole("button", { name: "Remove Book delivery note" }).click();
   await page.getByRole("button", { name: "Simulate", exact: true }).click();
   await expect(
-    page.getByRole("status").getByText(/Review and release order/),
+    page
+      .getByRole("region", { name: "Simulation" })
+      .getByText(/Review and release order/),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(
@@ -333,4 +335,73 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
     orderId: first.id,
     deliveryId: delivery.id,
   });
+});
+
+test("records browser print confirmation for a booked delivery PDF", async ({
+  page,
+}) => {
+  test.skip(process.env.E2E_AP08_WF08 !== "1", "needs document output enabled");
+  const { projectId, orderRecord } = JSON.parse(readFileSync(SEED, "utf8")) as {
+    projectId: string;
+    orderRecord: { deliveryId: string };
+  };
+  await signIn(page);
+  const headers = { origin: new URL(page.url()).origin };
+  const site = `Synthetic site ${randomUUID().slice(0, 8)}`;
+  const output = `/api/projects/${projectId}/erp/document-output`;
+  await checked(
+    await page.request.post(`${output}/routes`, {
+      headers,
+      data: {
+        document: "delivery",
+        site,
+        printer: "Synthetic browser",
+        copies: 1,
+        format: "pdf",
+        paper: "a4",
+        template: "native",
+        available: true,
+      },
+    }),
+  );
+  let job = await checked<{ id: string; reference: string; state: string }>(
+    await page.request.post(`${output}/jobs`, {
+      headers,
+      data: {
+        requestId: randomUUID(),
+        kind: "delivery",
+        sourceId: orderRecord.deliveryId,
+        site,
+      },
+    }),
+  );
+  if (job.state === "printed") {
+    job = await checked<typeof job>(
+      await page.request.post(`${output}/jobs/${job.id}/reprint`, {
+        headers,
+        data: {
+          requestId: randomUUID(),
+          reason: "Repeat synthetic browser acceptance",
+        },
+      }),
+    );
+  }
+  await page.goto(`/p/${projectId}/sales/workflows?view=output&job=${job.id}`);
+  await expect(
+    page.getByRole("link", { name: "Document output" }),
+  ).toBeVisible();
+  await page.locator("summary").filter({ hasText: job.reference }).click();
+  await page.getByRole("button", { name: "Start browser print" }).click();
+  const pdfLink = page.getByRole("link", { name: "Open PDF and print" });
+  await expect(pdfLink).toHaveAttribute("href", `${output}/jobs/${job.id}/pdf`);
+  const pdf = await page.request.get((await pdfLink.getAttribute("href"))!);
+  expect(pdf.ok()).toBe(true);
+  expect(pdf.headers()["content-type"]).toMatch(/^application\/pdf/u);
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  await page
+    .getByRole("button", { name: "Confirm print", exact: true })
+    .click();
+  await expect(
+    page.locator("summary").getByText("Print confirmed", { exact: true }),
+  ).toBeVisible();
 });

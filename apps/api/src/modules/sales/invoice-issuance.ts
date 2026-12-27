@@ -113,6 +113,19 @@ function approvedIssuer(row: {
   return parsed.success ? parsed.data.legalName : null;
 }
 
+export async function listApprovedInvoiceIssuers(tx: DbTx, s: Scope, issuer?: string) {
+  const rows = await tx.financeIssuerRelease.findMany({
+    where: { ...tenant(s), ...(issuer && { id: issuer }) },
+    select: issuerSelect,
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 100,
+  });
+  return rows.flatMap((row) => {
+    const name = approvedIssuer(row);
+    return name ? [{ id: row.id, name, releasedAt: row.createdAt.toISOString() }] : [];
+  });
+}
+
 export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   await requireModule(tx, s);
   const draft = await findEditableDraft(tx, s, id);
@@ -126,24 +139,13 @@ export async function readInvoiceIssueOptions(tx: DbTx, s: Scope, id: string) {
   const today = new Date().toISOString().slice(0, 10);
   const issueDate = sourceDate > today ? sourceDate : today;
   const term = original.paymentConditions?.term;
-  const rows = await tx.financeIssuerRelease.findMany({
-    where: { ...tenant(s), ...(criteria?.issuer && { id: criteria.issuer }) },
-    select: issuerSelect,
-    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    take: 100,
-  });
   return salesInvoiceIssueOptions.parse({
     issueDate,
     ...(draft.deliveryId && !crossBorder &&
       xrechnungPilotEnabled(s) && { xrechnungPilot: true }),
     ...(crossBorder && { crossBorder }),
     dueDate: term ? paymentCalendarDeadline(issueDate, term.dueDays) : null,
-    issuers: rows.flatMap((row) => {
-      const name = approvedIssuer(row);
-      return name
-        ? [{ id: row.id, name, releasedAt: row.createdAt.toISOString() }]
-        : [];
-    }),
+    issuers: await listApprovedInvoiceIssuers(tx, s, criteria?.issuer ?? undefined),
   });
 }
 

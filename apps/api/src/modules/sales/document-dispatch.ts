@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
+import type { MailSettings } from "../../../../../packages/schemas/src/erp-document-output.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesOutputKind,
@@ -18,13 +19,15 @@ import {
 } from "../../platform/email/connection.ts";
 import { mailboxOwner } from "../../platform/email/ownership.ts";
 import { EMAIL_KIND, queueEmail } from "../../platform/email/send.ts";
-import type { EmailSourceAttachmentResolver } from "../../platform/email/source-attachment.ts";
+import type { EmailSourceAttachment, EmailSourceAttachmentResolver } from "../../platform/email/source-attachment.ts";
 import {
   audit, canonical, constantEqual, create, data, entity, hash, update,
 } from "../../platform/shared.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
+import { approvedOutputRule } from "../erp-workflows/output/rules.ts";
+import { downloadXRechnung } from "./xrechnung.ts";
 import { readSalesDocumentOutput } from "./document-output.ts";
 import { requireModule } from "./gate.ts";
 import { suggestSalesOutputRecipient } from "./document-recipient.ts";
@@ -157,6 +160,10 @@ async function salesMailboxes(tx: DbTx, s: Scope) {
   });
 }
 
+export async function listSalesDocumentSenders(tx: DbTx, s: Scope) {
+  return (await salesMailboxes(tx, s)).map(({ sender }) => sender);
+}
+
 type Mailbox = Awaited<ReturnType<typeof salesMailboxes>>[number];
 
 function mailCopy(kind: SalesOutputKind, reference: string, language: string) {
@@ -221,6 +228,26 @@ export async function readSalesOutput(
   };
 }
 
+type Automation = NonNullable<EmailSourceAttachment["automation"]>;
+type WorkflowMail = { settings: MailSettings; automation: Automation; xmlSha?: string };
+
+export async function prepareWorkflowDocumentMail(
+  tx: DbTx, s: Scope, kind: Exclude<SalesOutputKind, "offer">, id: string, settings: MailSettings,
+) {
+  const { bytes: _bytes, ...document } = await readSalesDocumentOutput(tx, s, kind, id);
+  const recipient = await suggestSalesOutputRecipient(tx, s, kind, id, true);
+  if (!recipient || (settings.recipient && settings.recipient.toLowerCase() !== recipient.toLowerCase())) {
+    throw new DomainError("ERP_OUTPUT_MAIL_RECIPIENT_REQUIRED", 409);
+  }
+  const copy = await composerCopy(tx, s, kind, document, settings);
+  const xmlSha = settings.attachment === "pdf_and_xrechnung" ?
+    (await downloadXRechnung(tx, s, { id, kind: "invoice", documentId: id })).sha256 : undefined;
+  return {
+    payload: { senderId: settings.senderId, recipient, subject: copy.subject, text: copy.text, sha256: document.sha256 },
+    xmlSha,
+  };
+}
+
 function documentScope(s: Scope, kind: SalesOutputKind, id: string) {
   return [s.workspaceId, s.projectId, s.userId, kind, id];
 }
@@ -236,17 +263,18 @@ function normalized(input: SalesOutputSendPreviewInput) {
   };
 }
 
-function payloadDigest(input: SalesOutputSendPreviewInput) {
-  return hash(normalized(input));
+function payloadDigest(input: SalesOutputSendPreviewInput, workflow?: WorkflowMail) {
+  return hash(workflow ? { ...normalized(input), xmlSha: workflow.xmlSha ?? null } : normalized(input));
 }
 
 async function composerCopy(
-  tx: DbTx, s: Scope, kind: SalesOutputKind, document: SalesOutput["document"],
+  tx: DbTx, s: Scope, kind: SalesOutputKind, document: SalesOutput["document"], settings?: MailSettings,
 ) {
-  const saved = await readSalesEmailTemplate(
-    tx, s, kind, document.language, document.reference, document.recipient,
-  );
-  const fallback = mailCopy(kind, document.reference, document.language);
+  const language = settings && settings.language !== "document" ? settings.language : document.language;
+  const saved = settings?.template !== "standard" ? await readSalesEmailTemplate(
+    tx, s, kind, language, document.reference, document.recipient,
+  ) : undefined;
+  const fallback = mailCopy(kind, document.reference, language);
   return {
     subject: saved?.subject ?? fallback.subject,
     text: saved?.text ?? fallback.text,
@@ -255,11 +283,12 @@ async function composerCopy(
 }
 
 function approval(s: Scope, kind: SalesOutputKind, id: string, document: SalesOutput["document"],
-  input: SalesOutputSendPreviewInput, mailbox: Mailbox, templateVersion: string, resendAfter: string | null) {
+  input: SalesOutputSendPreviewInput, mailbox: Mailbox, templateVersion: string, resendAfter: string | null, workflow?: WorkflowMail) {
   return createHmac("sha256", loadConfig().AUTH_SECRET)
     .update(canonical([
-      "sales-document-composer.v1", documentScope(s, kind, id), document, payloadDigest(input),
+      "sales-document-composer.v1", documentScope(s, kind, id), document, payloadDigest(input, workflow),
       mailbox.sender, mailbox.version, templateVersion, resendAfter,
+      ...(workflow ? [workflow.automation] : []),
     ]))
     .digest("hex");
 }
@@ -288,7 +317,7 @@ async function mailboxFor(tx: DbTx, s: Scope, senderId?: string): Promise<Mailbo
 }
 
 export async function previewSalesOutputSend(
-  tx: DbTx, s: Scope, kind: SalesOutputKind, id: string, input: SalesOutputSendPreviewInput,
+  tx: DbTx, s: Scope, kind: SalesOutputKind, id: string, input: SalesOutputSendPreviewInput, workflow?: WorkflowMail,
 ): Promise<SalesOutputSendPreview> {
   const { bytes: _bytes, ...document } = await readSalesDocumentOutput(tx, s, kind, id);
   if (document.sha256 !== input.sha256)
@@ -297,13 +326,13 @@ export async function previewSalesOutputSend(
   const anchor = input.sendAgain
     ? await resendAnchor(tx, s, await priorIntent(tx, s, kind, id, input.recipient, input.sha256))
     : null;
-  const { templateVersion } = await composerCopy(tx, s, kind, document);
+  const { templateVersion } = await composerCopy(tx, s, kind, document, workflow?.settings);
   return {
     ...normalized(input),
     document,
     sender: mailbox.sender,
     templateVersion,
-    approvalHash: approval(s, kind, id, document, input, mailbox, templateVersion, anchor),
+    approvalHash: approval(s, kind, id, document, input, mailbox, templateVersion, anchor, workflow),
   };
 }
 
@@ -313,10 +342,11 @@ export async function planSalesOutputSend(
   kind: SalesOutputKind,
   id: string,
   input: SalesOutputSendInput,
+  workflow?: WorkflowMail,
 ): Promise<SalesOutputSend> {
   const { bytes: _bytes, ...output } = await readSalesDocumentOutput(tx, s, kind, id);
   const modern = "senderId" in input ? input : undefined;
-  const payload = modern ? payloadDigest(modern) : undefined;
+  const payload = modern ? payloadDigest(modern, workflow) : undefined;
   const previous = await intentForKey(tx, s, input.idempotencyKey);
   if (previous) {
     const source = data(previous.original);
@@ -339,12 +369,16 @@ export async function planSalesOutputSend(
 
   // The project's writer lock serializes lookup of the latest attempt and enqueue.
   const prior = await priorIntent(tx, s, kind, id, input.recipient, input.sha256);
+  if (workflow && !prior && await tx.entity.findFirst({
+    where: whereIntent(s, ["documentKind", kind], ["documentId", id]),
+    select: { id: true },
+  })) throw new DomainError("SALES_DISPATCH_ALREADY_ACTIVE", 409);
   let reviewed: { mailbox: Mailbox; templateVersion: string } | undefined;
   if (modern) {
     const mailbox = await mailboxFor(tx, s, modern.senderId);
-    const { templateVersion } = await composerCopy(tx, s, kind, output);
+    const { templateVersion } = await composerCopy(tx, s, kind, output, workflow?.settings);
     const anchor = modern.sendAgain ? await resendAnchor(tx, s, prior) : null;
-    const expected = approval(s, kind, id, output, modern, mailbox, templateVersion, anchor);
+    const expected = approval(s, kind, id, output, modern, mailbox, templateVersion, anchor, workflow);
     if (!constantEqual(expected, modern.approvalHash))
       throw new DomainError("SALES_DISPATCH_REVIEW_CHANGED", 409);
     if (modern.sendAgain && await tx.entity.findFirst({
@@ -357,7 +391,7 @@ export async function planSalesOutputSend(
 
   if (prior && !modern?.sendAgain) {
     const old = await projection(tx, s, prior);
-    if (old.status !== "failed" || data(prior).reconciledStatus !== "failed") {
+    if (workflow || old.status !== "failed" || data(prior).reconciledStatus !== "failed") {
       if (modern && data(prior).payloadDigest !== payload)
         throw new DomainError("SALES_DISPATCH_ALREADY_ACTIVE", 409);
       // A retry under a newly generated key must still resolve to the original.
@@ -382,7 +416,10 @@ export async function planSalesOutputSend(
     s,
     { to: [input.recipient], ...copy, moduleId: "sales", connectionId: sender.id },
     {
-      sourceAttachment: { kind, id, sha256: output.sha256 },
+      sourceAttachment: { kind, id, sha256: output.sha256, ...(workflow && { automation: workflow.automation }) },
+      ...(workflow?.xmlSha && { additionalSourceAttachment: {
+        kind: "invoice.xrechnung", id, sha256: workflow.xmlSha, automation: workflow.automation,
+      } }),
       expectedFrom: { address: sender.address, ...(sender.label && { name: sender.label }) },
     },
   );
@@ -399,13 +436,26 @@ export async function planSalesOutputSend(
     filename: output.filename,
     revision: output.revision,
     ...(modern && { payloadDigest: payload, approvalHash: modern.approvalHash, templateVersion: reviewed?.templateVersion }),
+    ...(workflow?.automation.workflowRunId && { workflowRunId: workflow.automation.workflowRunId }),
   });
   await audit(tx, s, "sales.document.dispatch_planned", intent.id, {
     documentKind: kind,
     documentId: id,
     resultRef: mail.id,
+    ...(workflow && { ruleId: workflow.automation.ruleId, ruleRevision: workflow.automation.revision }),
   });
   return view(intent, mail);
+}
+
+export async function findSalesOutputSend(
+  tx: DbTx, s: Scope, kind: SalesOutputKind, id: string, sendId: string,
+) {
+  const found = await intentForKey(tx, s, sendId);
+  const intent = found?.original;
+  if (!intent) return null;
+  if (data(intent).documentKind !== kind || data(intent).documentId !== id)
+    throw new DomainError("SALES_DISPATCH_REQUEST_CONFLICT", 409);
+  return projection(tx, s, intent);
 }
 
 export async function reconcileSalesOutputSend(
@@ -444,7 +494,22 @@ export const resolveSalesEmailAttachment: EmailSourceAttachmentResolver =
     authorize(s, READ);
     authorize(s, WRITE);
     await requireModule(tx, s);
-    const kind = salesOutputKind.safeParse(source.kind);
+    const isXml = source.kind === "invoice.xrechnung";
+    const kind = salesOutputKind.safeParse(isXml ? "invoice" : source.kind);
     if (!kind.success) throw new DomainError("NOT_FOUND", 404);
+    if (source.automation) {
+      const automation = source.automation;
+      const rule = await approvedOutputRule(tx, s, automation.ruleId, `email_${kind.data}`, automation);
+      if (rule.revision !== automation.revision || rule.actor.userId !== s.userId || !("mail" in rule.rule))
+        throw new DomainError("ERP_OUTPUT_RULE_CHANGED", 409);
+      const recipient = await suggestSalesOutputRecipient(tx, s, kind.data, source.id, true);
+      if (recipient?.toLowerCase() !== automation.recipient.toLowerCase())
+        throw new DomainError("ERP_OUTPUT_MAIL_RECIPIENT_REQUIRED", 409);
+    }
+    if (isXml) {
+      if (!source.automation) throw new DomainError("NOT_FOUND", 404);
+      const artifact = await downloadXRechnung(tx, s, { id: source.id, documentId: source.id, kind: "invoice" });
+      return { filename: artifact.filename, bytes: Buffer.from(artifact.xml, "utf8"), contentType: "application/xml" };
+    }
     return readSalesDocumentOutput(tx, s, kind.data, source.id);
   };

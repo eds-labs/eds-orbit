@@ -83,7 +83,7 @@ type FilesConfig = {
   /** What one project may store in all, files marked deleted included. */
   quotaBytes: number;
   keyHex: string;
-  store: (scope: Scope) => ObjectStore;
+  store: (scope: Scope, readTx?: DbTx) => ObjectStore;
   socialVideoStore: (() => ObjectStore) | null;
 };
 
@@ -129,8 +129,8 @@ export function filesConfig(): FilesConfig | null {
     maxBytes: c.FILES_MAX_BYTES,
     quotaBytes: c.FILES_PROJECT_QUOTA_BYTES,
     keyHex: c.FILES_ENCRYPTION_KEY,
-    store: (scope) =>
-      override ?? (defaultBucket ? s3Store(defaultBucket) : databaseStore(scope)),
+    store: (scope, readTx) =>
+      override ?? (defaultBucket ? s3Store(defaultBucket) : databaseStore(scope, readTx)),
     socialVideoStore: bucket
       ? () => videoOverride ?? (defaultBucket ? override : null) ?? s3Store(bucket)
       : null,
@@ -161,6 +161,7 @@ function contentStore(
   config: FilesConfig,
   scope: Scope,
   file: Pick<FileRow, "moduleId" | "mime">,
+  readTx?: DbTx,
 ) {
   // Social MP4s have always required S3. The immutable metadata also routes
   // reads and retries after deletion, including for videos saved before this change.
@@ -169,7 +170,7 @@ function contentStore(
       throw new DomainError("SOCIAL_VIDEO_STORAGE_REQUIRED", 409);
     return config.socialVideoStore();
   }
-  return config.store(scope);
+  return config.store(scope, readTx);
 }
 
 /** What a client may see of a file: never its object key. */
@@ -380,13 +381,9 @@ export async function fileRow(tx: DbTx, scope: Scope, id: string) {
   return row;
 }
 
-/** A file's metadata and content, checked against its tag and hash. */
-export async function readFile(scope: Scope, id: string) {
+async function readVerifiedFile(scope: Scope, row: FileRow, readTx?: DbTx) {
   const config = requireFiles();
-  const row = await scoped(scope.workspaceId, scope.projectId, (tx) =>
-    fileRow(tx, scope, id),
-  );
-  const sealed = await contentStore(config, scope, row).get(row.key);
+  const sealed = await contentStore(config, scope, row, readTx).get(row.key);
   if (!sealed) throw new DomainError("FILE_CONTENT_MISSING", 404);
   let bytes: Uint8Array;
   try {
@@ -395,14 +392,34 @@ export async function readFile(scope: Scope, id: string) {
     bytes = new Uint8Array();
   }
   if (!bytes.byteLength || !constantEqual(sha256(bytes), row.sha256)) {
-    await scoped(scope.workspaceId, scope.projectId, (tx) =>
-      audit(tx, scope, "file.integrity_failed", row.id, {
-        moduleId: row.moduleId,
-      }),
-    );
     throw new DomainError("FILE_INTEGRITY", 500);
   }
   return { file: fileView(row), bytes };
+}
+
+/** Reads an authenticated artifact in the caller's existing project transaction. */
+export async function readFileForScopedRecord(tx: DbTx, scope: Scope, id: string) {
+  return readVerifiedFile(scope, await fileRow(tx, scope, id), tx);
+}
+
+/** A file's metadata and content, checked against its tag and hash. */
+export async function readFile(scope: Scope, id: string) {
+  requireFiles();
+  const row = await scoped(scope.workspaceId, scope.projectId, (tx) =>
+    fileRow(tx, scope, id),
+  );
+  try {
+    return await readVerifiedFile(scope, row);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "FILE_INTEGRITY") {
+      await scoped(scope.workspaceId, scope.projectId, (tx) =>
+        audit(tx, scope, "file.integrity_failed", row.id, {
+          moduleId: row.moduleId,
+        }),
+      );
+    }
+    throw error;
+  }
 }
 
 /** Removes the object and the row of one marked file; false when that failed. */

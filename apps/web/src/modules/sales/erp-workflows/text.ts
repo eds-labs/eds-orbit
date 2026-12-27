@@ -27,6 +27,17 @@ export const actionLabels = {
   review_order: ["Auftrag prüfen und freigeben", "Review and release order"],
   book_delivery: ["Lieferschein buchen", "Book delivery note"],
   print_delivery: ["Lieferschein drucken", "Print delivery note"],
+  print_confirmation: [
+    "Auftragsbestätigung drucken",
+    "Print order confirmation",
+  ],
+  print_pick_list: ["Kommissionierliste drucken", "Print pick list"],
+  print_invoice: ["Rechnung drucken", "Print invoice"],
+  email_confirmation: [
+    "Auftragsbestätigung per E-Mail senden",
+    "Email order confirmation",
+  ],
+  email_delivery: ["Lieferschein per E-Mail senden", "Email delivery note"],
   prepare_shipment: ["Paket vorbereiten", "Prepare parcel"],
   acquire_label: ["Versandetikett bereitstellen", "Obtain shipping label"],
   print_label: ["Versandetikett drucken", "Print shipping label"],
@@ -253,6 +264,106 @@ const reasonLabels: Record<string, readonly [string, string]> = {
   ERP_WORKFLOW_FINANCE_APPROVER_UNAVAILABLE: [
     "Die berechtigte Person ist für diese Bestätigung nicht verfügbar.",
     "The authorized approver is unavailable.",
+  ],
+  ERP_WORKFLOW_OUTPUT_DISABLED: [
+    "Die Dokumentenausgabe ist deaktiviert.",
+    "Document output is off.",
+  ],
+  ERP_WORKFLOW_OUTPUT_LOCATION_REQUIRED: [
+    "Wähle einen Standort für den Druck.",
+    "Choose a site for the print action.",
+  ],
+  ERP_WORKFLOW_OUTPUT_PRINT_PENDING: [
+    "Der Druckauftrag wartet auf bestätigte Übernahme.",
+    "The print job is awaiting confirmation of acceptance.",
+  ],
+  ERP_PRINT_ROUTE_REQUIRED: [
+    "Für Dokument und Standort fehlt eine Druckerzuordnung.",
+    "Configure a printer for this document and location.",
+  ],
+  ERP_PRINT_ROUTE_CONFLICT: [
+    "Für Dokument und Ort ist bereits eine Druckerzuordnung vorhanden.",
+    "This document and location already have a printer route.",
+  ],
+  ERP_PRINT_PRINTER_UNAVAILABLE: [
+    "Der zugeordnete Drucker ist nicht verfügbar.",
+    "The configured printer is unavailable.",
+  ],
+  ERP_PRINT_FORMAT_UNAVAILABLE: [
+    "Das konfigurierte Ausgabeformat wird aktuell nicht ausgeführt.",
+    "The configured output format cannot be executed yet.",
+  ],
+  ERP_PRINT_PAPER_UNSUPPORTED: [
+    "Das Papierformat passt nicht zur Dokumentart.",
+    "This paper format is unsuitable for the document type.",
+  ],
+  ERP_PRINT_ROUTE_CHANGED: [
+    "Die Druckerzuordnung wurde geändert. Prüfe den Auftrag vor der Ausgabe.",
+    "The printer route changed. Review the job before printing.",
+  ],
+  ERP_PRINT_RESULT_UNKNOWN: [
+    "Der Druckstatus ist unklar. Gleiche das Ergebnis vor einem Nachdruck ab.",
+    "The print result is unknown. Reconcile it before reprinting.",
+  ],
+  ERP_PRINT_EXECUTION_FAILED: [
+    "Der Druck ist fehlgeschlagen.",
+    "Printing failed.",
+  ],
+  ERP_PRINT_REPRINT_ALREADY_EXISTS: [
+    "Für diesen Auftrag gibt es bereits einen Nachdruck.",
+    "A reprint already exists for this job.",
+  ],
+  ERP_PRINT_RECONCILIATION_REQUIRED: [
+    "Der Druckversuch muss zuerst abgeglichen werden.",
+    "Reconcile the print attempt first.",
+  ],
+  ERP_PRINT_NOT_CLAIMABLE: [
+    "Der Auftrag kann zurzeit nicht übernommen werden.",
+    "The job cannot be claimed now.",
+  ],
+  ERP_PRINT_ATTEMPT_CHANGED: [
+    "Der Druckversuch gehört zu einer anderen Übernahme.",
+    "The print attempt belongs to a different claim.",
+  ],
+  ERP_PRINT_LABEL_CHANGED: [
+    "Das Versandetikett wurde geändert oder fehlt.",
+    "The shipping label changed or is missing.",
+  ],
+  ERP_PRINT_PICK_LIST_EMPTY: [
+    "Für den Auftrag gibt es keine offenen Kommissionierpositionen.",
+    "No picking positions remain for the order.",
+  ],
+  ERP_OUTPUT_RULE_REQUIRED: [
+    "Wähle eine Finance-Regel für diese Aktion.",
+    "Select a Finance rule for this action.",
+  ],
+  ERP_OUTPUT_RULE_INACTIVE: [
+    "Die zugeordnete Finance-Regel ist inaktiv.",
+    "The assigned Finance rule is inactive.",
+  ],
+  ERP_OUTPUT_RULE_CHANGED: [
+    "Die Finance-Regel wurde nach der Einplanung geändert.",
+    "The Finance rule changed after the output was queued.",
+  ],
+  ERP_OUTPUT_RULE_SCOPE_MISMATCH: [
+    "Die Versandart passt nicht zur Finance-Regel.",
+    "The shipping method does not match the Finance rule.",
+  ],
+  ERP_OUTPUT_RULE_ACTION_MISMATCH: [
+    "Die Finance-Regel gehört zu einer anderen Aktion.",
+    "The Finance rule belongs to a different action.",
+  ],
+  ERP_OUTPUT_MAIL_RECIPIENT_REQUIRED: [
+    "Es fehlt eine eindeutige passende Empfängeradresse im CRM.",
+    "A single matching CRM email address is required.",
+  ],
+  ERP_OUTPUT_CONFIRMATION_REQUIRED: [
+    "Für die aktuelle Auftragsrevision fehlt eine Auftragsbestätigung.",
+    "The current order revision has no order confirmation.",
+  ],
+  SALES_XRECHNUNG_EXPORT_NOT_AVAILABLE: [
+    "Für die Rechnung fehlt eine validierte XRechnung im Archiv.",
+    "The invoice has no validated XRechnung in the archive.",
   ],
   ERP_WORKFLOW_INVOICE_MAIL_QUEUED: [
     "Der E-Mail-Versand wartet auf einen Versandnachweis.",

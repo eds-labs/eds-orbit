@@ -11,6 +11,7 @@ import { useModuleAccess } from "@/platform/ui/module-access";
 import { erpWorkflowId } from "../../../../../../packages/schemas/src/erp-workflow";
 import { useFinanceAccess } from "../access";
 import { WorkflowDefinitions } from "./definitions";
+import { DocumentOutput } from "./output";
 import { WorkflowRuns } from "./runs";
 import type { Localize } from "./text";
 
@@ -21,7 +22,10 @@ export function SalesErpWorkflows() {
   const finance = useModuleAccess("finance");
   const search = useSearchParams();
   const runId = erpWorkflowId.safeParse(search.get("run")).data;
-  const showRuns = Boolean(runId) || !owner || search.get("view") === "runs";
+  const outputEnabled = features?.erpDocumentOutput === true;
+  const showOutput = outputEnabled && search.get("view") === "output";
+  const showRuns =
+    !showOutput && (Boolean(runId) || !owner || search.get("view") === "runs");
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const href = hrefOf("sales-erp-workflows");
 
@@ -39,23 +43,25 @@ export function SalesErpWorkflows() {
         </Alert>
       ) : (
         <>
-          {owner && (
+          {(owner || outputEnabled) && (
             <nav
               className="flex flex-wrap gap-ods-8"
               aria-label={L("Workflow-Ansichten", "Workflow views")}
             >
-              <Button
-                asChild
-                size="sm"
-                variant={showRuns ? "outline" : "default"}
-              >
-                <AppLink
-                  href={href}
-                  aria-current={showRuns ? undefined : "page"}
+              {owner && (
+                <Button
+                  asChild
+                  size="sm"
+                  variant={showRuns || showOutput ? "outline" : "default"}
                 >
-                  {L("Definitionen", "Definitions")}
-                </AppLink>
-              </Button>
+                  <AppLink
+                    href={href}
+                    aria-current={showRuns || showOutput ? undefined : "page"}
+                  >
+                    {L("Definitionen", "Definitions")}
+                  </AppLink>
+                </Button>
+              )}
               <Button
                 asChild
                 size="sm"
@@ -68,9 +74,34 @@ export function SalesErpWorkflows() {
                   {L("Ausführungen", "Executions")}
                 </AppLink>
               </Button>
+              {outputEnabled && (
+                <Button
+                  asChild
+                  size="sm"
+                  variant={showOutput ? "default" : "outline"}
+                >
+                  <AppLink
+                    href={`${href}?view=output`}
+                    aria-current={showOutput ? "page" : undefined}
+                  >
+                    {L("Dokumentenausgabe", "Document output")}
+                  </AppLink>
+                </Button>
+              )}
             </nav>
           )}
-          {showRuns ? (
+          {showOutput ? (
+            <DocumentOutput
+              key={project.id}
+              projectId={project.id}
+              write={write}
+              settings={owner}
+              finance={finance.write}
+              locale={locale}
+              L={L}
+              selectedId={erpWorkflowId.safeParse(search.get("job")).data}
+            />
+          ) : showRuns ? (
             <WorkflowRuns
               key={project.id}
               projectId={project.id}
@@ -88,6 +119,7 @@ export function SalesErpWorkflows() {
               key={project.id}
               projectId={project.id}
               designerEnabled={features.erpWorkflowDesigner === true}
+              outputEnabled={outputEnabled}
               L={L}
             />
           )}
