@@ -40,11 +40,18 @@ The Windows and macOS matrix runs native builds and smoke on the PR.
 | Web production build | Passed with a 6 GiB Node heap. |
 | API client, Web component and ODS tests | 48 tests passed across seven suites. The ODS token check and report passed and the report contained no findings in the new desktop and shared ODS source scopes. |
 | Analytics container | Local image build passed. |
-| Core container and ERP integration | The local Docker VM ran out of disk while checking these paths. The PR runs the Core image build and existing isolated ERP acceptance on hosted runners. |
-| Windows x64 | The native workflow includes WebView2 launch and IPC smoke on Windows. Platform acceptance requires a successful runner result. |
+| Core container and ERP integration | The local Docker VM ran out of disk on the initial attempt. Both container builds passed in CI. The isolated ERP retry passed 25 tests across the five dispatch, readiness, delivery and shipment suites. |
+| Windows x64 | The pinned CI runner built the native app, passed all five Rust tests and launched the bundled WebView2 with mock IPC. |
 
 The [Packtisch workflow](../../.github/workflows/orbit-packtisch.yml) records
 the native, renderer, container and Web ODS visual/a11y statuses. The existing
 [Orbit acceptance workflow](../../.github/workflows/orbit-ci.yml) covers
 the broader ERP regression. No references were updated,
 and the ODS gate remains in report mode.
+
+The [first full Web parity run](https://github.com/eds-labs/eds-orbit/actions/runs/52102899503/job/161107871151)
+passed 64 of 65 checks. The selected-category article screenshot differed by
+one pixel. On a parity failure, the CI workflow runs the selected-category
+comparison against the exact PR base in a second isolated fixture and retains
+the screenshot differences. The existing Playwright reference and tolerance
+remain in force.

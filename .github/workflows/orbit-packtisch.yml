@@ -118,4 +118,34 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate && pnpm --filter @orbit/web build
       - run: pnpm local:setup && node scripts/test-db-for-worktree.ts
-      - run: pnpm test:design:release
+      - name: Web visual and accessibility acceptance
+        id: parity
+        run: pnpm test:design:release
+      - name: Check out the exact PR base for a category screenshot comparison
+        if: ${{ !cancelled() && steps.parity.outcome == 'failure' && github.event_name == 'pull_request' }}
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .runtime/packtisch-ods-base
+          persist-credentials: false
+      - name: Compare the category screenshot on the unchanged base
+        if: ${{ !cancelled() && steps.parity.outcome == 'failure' && github.event_name == 'pull_request' }}
+        working-directory: .runtime/packtisch-ods-base
+        run: |
+          export ORBIT_CONFIG_FILE="$GITHUB_WORKSPACE/.runtime/local.env"
+          pnpm install --frozen-lockfile
+          pnpm db:generate
+          pnpm --filter @orbit/web build
+          node --env-file "$ORBIT_CONFIG_FILE" --import tsx scripts/test-db-for-worktree.ts
+          pnpm test:design:visual erp-articles-category-light-de
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.parity.outcome == 'failure' }}
+        with:
+          name: packtisch-web-visual-diffs
+          path: |
+            .runtime/ods04/**/*-actual.png
+            .runtime/ods04/**/*-diff.png
+            .runtime/packtisch-ods-base/.runtime/ods04/**/*-actual.png
+            .runtime/packtisch-ods-base/.runtime/ods04/**/*-diff.png
+          include-hidden-files: true
+          retention-days: 7
