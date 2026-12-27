@@ -4320,13 +4320,6 @@ body:has(dialog[open]) {
   .topbar:has(.assistant-bubble) :is(.topbar-actions, .language-control, .erp-topbar-start) {
     gap: var(--ods-space-2);
   }
-  .erp-shell .topbar:has(.assistant-bubble) .erp-menu-toggle {
-    min-inline-size: var(--ods-mobile-touch-target);
-    padding-inline: var(--ods-space-4);
-  }
-  .erp-shell .topbar:has(.assistant-bubble) .erp-menu-toggle > span {
-    display: none;
-  }
 }
 
 
@@ -11417,12 +11410,16 @@ button.drive-file-name {
   }
 }
 
-/* ERP workspace / Compact Orbit switch on narrow phones */
+/* ERP workspace / Compact navigation controls on narrow phones */
 @media (--orbit-shell-narrow) {
-  .erp-topbar-start .erp-orbit-switch {
-    min-inline-size: 44px;
+  .erp-topbar-start :is(.erp-orbit-switch, .erp-menu-toggle) {
+    min-inline-size: var(--ods-mobile-touch-target);
   }
-  .erp-topbar-start .erp-orbit-switch :is(span, svg) {
+  .erp-topbar-start .erp-menu-toggle {
+    padding-inline: var(--ods-space-4);
+  }
+  .erp-topbar-start .erp-orbit-switch :is(span, svg),
+  .erp-topbar-start .erp-menu-toggle > span {
     display: none;
   }
 }
