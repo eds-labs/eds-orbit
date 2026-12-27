@@ -449,15 +449,20 @@ export async function runStructured<O, R = O>(
 
   const model: BudgetedModel = {
     async call(request) {
+      const finalResponseOnly = usesWorkContext && modelCalls + 1 === spec.limits.maxModelCalls;
+      const callInstructions = finalResponseOnly
+        ? `${instructions}
+This is the last available model call. Return the final structured result using existing evidence. Report completed work, any blocker and the next step. If work remains, use needs_human and do not claim a draft or approval that was not recorded.`
+        : instructions;
       // Searches left: priced into the reservation and capped at the
       // provider; none left, no search tool.
-      const searchesLeft = searchable
+      const searchesLeft = searchable && !finalResponseOnly
         ? Math.max(0, spec.limits.maxWebSearches - webSearches)
         : 0;
       const workFunctionTools = toolLoading
         ? [...toolLoading.staticTools, ...(request.loadedTools ?? [])]
         : functionTools;
-      const tools = [
+      const tools = finalResponseOnly ? [] : [
         ...workFunctionTools,
         ...hostedTools.filter((tool) => !isWebSearch(tool) || searchesLeft > 0),
       ];
@@ -468,7 +473,7 @@ export async function runStructured<O, R = O>(
         }));
       }
       const bytes = Buffer.byteLength(
-        JSON.stringify({ input: request.input, instructions, tools, outputSchema }),
+        JSON.stringify({ input: request.input, instructions: callInstructions, tools, outputSchema }),
       );
       if (!usesWorkContext && bytes > (spec.limits.maxInputBytes ?? 64_000))
         throw new DomainError("AGENT_CONTEXT_LIMIT");
@@ -533,8 +538,8 @@ export async function runStructured<O, R = O>(
               const provider = providerOfModel(route.model, runtime.models);
               diagnostic = { ...diagnostic, model: route.model, provider };
               const context = planWorkContext({
-                input: request.input, groups, effects, instructions, tools,
-                outputSchema, route, provider, searchesLeft, searchInputTokens,
+                input: request.input, groups, effects, instructions: callInstructions, tools,
+                outputSchema, route, provider, searchesLeft, searchInputTokens, finalResponseOnly,
               });
               diagnostic = {
                 ...diagnostic,
@@ -598,7 +603,7 @@ export async function runStructured<O, R = O>(
       const [response] = await Promise.allSettled([
         respond({
           route: prepared.route,
-          instructions,
+          instructions: callInstructions,
           input: prepared.input,
           tools,
           outputSchema,

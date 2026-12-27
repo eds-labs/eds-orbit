@@ -1028,6 +1028,44 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     }))).toBe(0);
   });
 
+  it("returns an incomplete blog handoff on the twelfth call after eleven reads", async () => {
+    const { who, editorialTopic, reads } = await blogWorkflow(12);
+    const order = await p.run((tx) => startManualWorkOrder(tx, p.owner, who.active.id, {
+      requestId: randomUUID(), mode: "test", goal: editorialTopic,
+    }));
+    const summary = "Candidate checked. Draft and approval remain open.";
+    mock.replies.push(...reads, ...reads, reads[3]!);
+    mock.beforeRespond = async (request) => {
+      if (mock.requests.length !== 12) return;
+      if (request.tools.length) {
+        mock.replies.push(reads[3]!);
+        return;
+      }
+      mock.replies.push([{
+        type: "message", role: "assistant", content: [{
+          type: "output_text", text: JSON.stringify({ outcome: "needs_human", summary }),
+        }],
+      }]);
+    };
+    await agentTestWorkJob.handler({
+      scope: { ...p.owner, userId: "worker" }, jobId: randomUUID(),
+      job: { resourceId: order.id }, executionMode: "test",
+    });
+    const row = await p.run((tx) => tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } }));
+    expect(row).toMatchObject({
+      status: "succeeded", errorCode: null, spentMicros: 84n,
+      result: { outcome: "needs_human", summary, actionRequestIds: [] },
+    });
+    expect(row.steps).toHaveLength(11);
+    expect(mock.requests).toHaveLength(12);
+    const final = mock.requests.at(-1);
+    expect(final.tools).toEqual([]);
+    expect(final.instructions).toContain("last available model call");
+    expect(final.input).toHaveLength(1);
+    expect(JSON.parse(final.input[0].content).priorCompletedExchanges).toHaveLength(11);
+    expect(final.input[0].content).toContain(editorialTopic);
+  });
+
   it("keeps disabled modules and insufficient roles unavailable in the catalogue", async () => {
     const viewer = await p.run((tx) => agentToolCatalog(tx, p.viewer));
     expect(viewer.find((t) => t.name === "cms_draft_create")).toMatchObject({
