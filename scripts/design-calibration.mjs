@@ -29,14 +29,15 @@ function run() {
     );
   }
   const integratedMain = git("rev-parse", "--verify", main);
+  if (isCI && values.delivery)
+    throw new Error("Delivery preflight is a local check.");
+  const verifyRemote = !isCI && (values.delivery || commit === integratedMain);
+  const remoteMain = verifyRemote
+    ? git("ls-remote", "--exit-code", "origin", "refs/heads/main").split(
+        "\t",
+      )[0]
+    : null;
   if (values.delivery) {
-    if (isCI) throw new Error("Delivery preflight is a local check.");
-    const remoteMain = git(
-      "ls-remote",
-      "--exit-code",
-      "origin",
-      "refs/heads/main",
-    ).split("\t")[0];
     if (remoteMain !== integratedMain) {
       throw new Error(
         "Fetch and integrate the latest origin/main before delivery.",
@@ -60,7 +61,9 @@ function run() {
   }).format(capturedAt);
   const mainSnapshot =
     commit === integratedMain &&
-    (!isCI || process.env.GITHUB_REF === "refs/heads/main");
+    (isCI
+      ? process.env.GITHUB_REF === "refs/heads/main"
+      : commit === remoteMain);
   const scope = values.delivery
     ? "delivery"
     : mainSnapshot
