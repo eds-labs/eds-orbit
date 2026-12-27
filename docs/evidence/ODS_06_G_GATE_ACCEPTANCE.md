@@ -63,7 +63,7 @@ Keep the report and metadata for each date. The exact commit, checker tree, CLI,
 | 4 | Precision, formatting, duplicate counts and exception review | Pending |
 | 5 | Rule freeze, candidate report and preview, and approval evidence | Pending |
 
-`pnpm design:calibrate` records a clean Git revision and exits with the checker's status. The existing Orbit acceptance workflow adds a lightweight inventory job for each main push and the scheduled and manual main runs. The scheduled full acceptance and PR paths remain in place. GitHub artifacts retain paired `measurement.json` and `report.json` files for 30 days. The local command writes to `.runtime/design-calibration/` and can capture evidence before the new job is available on main. The calendar review determines whether a measurement counts.
+`pnpm design:calibrate` records a clean Git revision and exits with the checker's status. The existing Orbit acceptance workflow adds a lightweight inventory job for each main push and the scheduled and manual main runs. The scheduled full acceptance and PR paths remain in place. GitHub artifacts retain paired `measurement.json` and `report.json` files for 30 days. The local command writes to `.runtime/design-calibration/` and can capture evidence before the new job is available on main. Before the job reaches main, open a clean checkout of current `origin/main` with its frozen dependencies installed and run `node /path/to/ods-06-g-calibration/scripts/design-calibration.mjs` from that checkout. This uses the checked-out main revision's checker and records the local snapshot as main only when it matches the live remote tip. A local December 27 run through this path reproduced the 5,738 starting findings. The calendar review determines whether a measurement counts.
 
 ## Acceptance and release boundaries
 
@@ -72,6 +72,21 @@ Keep the report and metadata for each date. The exact commit, checker tree, CLI,
 - **Exact delivery.** `pnpm design:delivery` verifies that the clean candidate integrates the current remote main and uses the same checker as lint and CI. The PR compares to its event base SHA. Main-push CI compares to the event's previous SHA. Scheduled CI remains diagnostic.
 - **Verification.** Final acceptance requires the full repository and ERP browser checks on the approved exact candidate after calibration. Native Safari and VoiceOver, and a read-only production check on the demo article after a separately approved deployment, are separate evidence items.
 - **Rollback.** Preparation changes can be reverted independently, with the report policy still active and no schema or saved Studio changes. Once blocking is active, an ordinary revert to report is rejected. An emergency gate rollback requires Mario's explicit approval, an audited change to the trusted enforcement path, and revalidation of the policy and baseline after recovery. Production rollback uses the separately approved previous image pair and its normal health and smoke checks.
+
+## Preparation verification
+
+| Check | Result on the preparation candidate |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm design:check` | Passed. |
+| `pnpm design:check --preview-block` | Exit 1 for the three exact open findings. No ratchet configuration issues. |
+| Framework and operational checks | Passed. The full schema and YAML check reported zero errors and zero warnings. |
+| Checker and primitive tests | 43 passed. Existing fixtures cover normalization, additional occurrences, unknown tokens, responsive conditions, baseline expansion, pruning, policy downgrade and Studio geometry. New fixtures test untrusted exception additions and edits. |
+| `pnpm design:calibrate`, `pnpm design:delivery` | Both recorded the clean candidate `31bfe8d7a24b357e968b87b3332d060f2357a203` against current main in report mode. These December 27 artifacts are diagnostic. |
+| Main-push CI event simulation | The checker used the event's previous SHA and the collector rejected a checkout/SHA mismatch. Workflow YAML parsed locally. Hosted job execution awaits main delivery. |
+| Analytics access matrix and module registry | Both suites passed with 27 tests and synthetic isolated data. |
+| `pnpm test:design:release` | 65 passed on `31bfe8d7` with the pinned Playwright image. Studio on passed 19 visual, 34 Chromium and nine WebKit cases. Studio off passed two visual and one Chromium case. Existing visual references passed without updates. The new date scenario passed in both engines. |
+| Logistics shipment operations | The isolated ERP browser scenario passed, including a manual PDF return. |
+| Isolated date component probe | Chromium 153 and Playwright WebKit 26.6 kept ISO submission and localized DE/EN descriptions for controlled edits, uncontrolled defaults, and native reset with the opposite browser locale. |
 
 ## ODS 07 reference and recommendation
 
