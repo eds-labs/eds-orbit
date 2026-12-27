@@ -36,7 +36,8 @@ jobs:
     name: Orbit acceptance (${{ matrix.check }})
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The browser job also builds the app and runs the complete design suite.
+    timeout-minutes: ${{ matrix.shard == '' && 75 || 60 }}
     strategy:
       fail-fast: false
       matrix:
