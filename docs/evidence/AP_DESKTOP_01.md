@@ -44,7 +44,7 @@ The Windows and macOS matrix runs native builds and smoke on the PR.
 | Windows x64 | The native workflow includes WebView2 launch and IPC smoke on Windows. Platform acceptance requires a successful runner result. |
 
 The [Packtisch workflow](../../.github/workflows/orbit-packtisch.yml) records
-the native, renderer and container statuses. The existing
+the native, renderer, container and Web ODS visual/a11y statuses. The existing
 [Orbit acceptance workflow](../../.github/workflows/orbit-ci.yml) covers
-broader ERP regression and visual/a11y checks. No references were updated,
+the broader ERP regression. No references were updated,
 and the ODS gate remains in report mode.
