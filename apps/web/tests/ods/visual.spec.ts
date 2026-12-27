@@ -28,6 +28,8 @@ const rasterNoise: Record<
   // The repeated ODS 06.1 captures differ by one RGB level on these edges.
   "erp-articles-category-light-de": { threshold: 0.008 },
   "erp-articles-empty-dark-en": { threshold: 0.008 },
+  "erp-articles-error-light-en": { threshold: 0.008 },
+  "erp-articles-initial-loading-light-en": { threshold: 0.008 },
   "studio-quick-desktop-light-en": { threshold: 0.008 },
 };
 
