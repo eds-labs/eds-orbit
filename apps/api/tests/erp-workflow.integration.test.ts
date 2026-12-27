@@ -35,6 +35,7 @@ import { eventView } from "../src/platform/events/events.ts";
 import { buildServer } from "../src/server.ts";
 import { data } from "../src/platform/shared.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
+import { runErpWorkflowStep } from "./fixtures/erp-workflow.ts";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
   "AP08-WF.06 and WF.07 ERP workflow runtime",
@@ -211,35 +212,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
-    async function runJob(id: string) {
-      const context = await fixture.run(async (tx, s) => {
-        const row = await tx.erpWorkflowRun.findFirstOrThrow({
-          where: { projectId: s.projectId, id },
-        });
-        const job = await tx.entity.findFirstOrThrow({
-          where: { projectId: s.projectId, id: row.jobId!, kind: "jobs" },
-        });
-        const claimed = {
-          ...data(job),
-          status: "running",
-          worker: "test-wf06",
-          attempts: 1,
-          leaseUntil: new Date(Date.now() + 120_000).toISOString(),
-        };
-        await tx.entity.update({
-          where: { id: job.id },
-          data: { data: claimed },
-        });
-        return {
-          scope: { ...s, userId: "worker", role: "owner" as const },
-          job: claimed,
-          jobId: job.id,
-          executionMode: "test" as const,
-        };
-      });
-      await erpWorkflowJob.handler(context);
-      return context;
-    }
+    const runJob = (id: string) => runErpWorkflowStep(fixture, id);
 
     function run(id: string) {
       return okay(request("GET", `/workflow-runs/${id}`)).then((result) =>

@@ -25,7 +25,9 @@ import {
   acceptOffer,
   createOffer,
   createOrder,
+  reserve,
 } from "../src/modules/sales/service.ts";
+import { approveOrderRevision, previewOrderRevision } from "../src/modules/sales/order-revisions.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -330,6 +332,49 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 5 });
     });
+
+    it.each(["amendment", "cancellation"] as const)(
+      "leaves stock released by %s available until the competing backlog is booked manually",
+      async (kind) => {
+        vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "true");
+        try {
+          const itemId = await stock(4);
+          const source = await order(itemId, 4);
+          const sourceLineId = source.lines[0]!.id;
+          await fixture.run((tx, s) =>
+            reserve(tx, s, source.id, {
+              externalKey: randomUUID(),
+              lines: [{ lineId: sourceLineId, quantity: 4 }],
+            }),
+          );
+          const target = select(await order(itemId, 4));
+          expect((await preview([target])).items).toMatchObject([{ allocate: 0 }]);
+          await fixture.run(async (tx, s) => {
+            const { version } = await tx.financeSaleOrder.findFirstOrThrow({
+              where: { projectId: s.projectId, id: source.id },
+            });
+            const revision = {
+              kind, expectedVersion: version, reason: "Synthetic demand reduced",
+              lines: [kind === "amendment" ? { lineId: sourceLineId, openQuantity: 2 } : { lineId: sourceLineId, quantity: 2 }],
+            };
+            const { approvalHash } = await previewOrderRevision(tx, s, source.id, revision);
+            await approveOrderRevision(tx, s, source.id, {
+              ...revision, approvalHash, externalKey: randomUUID(), confirmed: true,
+            });
+          });
+          expect(await warehouse(itemId)).toMatchObject({ onHand: 4, reserved: 2 });
+          const allocation = await preview([target]);
+          expect(allocation.items).toMatchObject([{ ...target, reserved: 0, allocate: 2 }]);
+          const command = { lines: [target], approvalHash: allocation.approvalHash, externalKey: randomUUID() };
+          const first = await book(command);
+          expect(await book(command)).toEqual(first);
+          expect(await warehouse(itemId)).toMatchObject({ onHand: 4, reserved: 4 });
+          expect(await committedLines([target.lineId])).toMatchObject([{ reserved: "2" }]);
+        } finally {
+          vi.stubEnv("ORBIT_SALES_AUTO_RESERVE_RECEIPTS", "false");
+        }
+      },
+    );
 
     it("allocates an exact fractional sale unit from whole physical stock", async () => {
       const itemId = await fixture.run(async (tx, s) => {

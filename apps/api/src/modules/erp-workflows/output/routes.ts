@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { scopedRead } from "../../../../../../packages/db/src/index.ts";
+import { scopedRead, withSavepoint } from "../../../../../../packages/db/src/index.ts";
 import {
   outputId,
   outputRuleInput,
@@ -28,6 +28,7 @@ import { inModule } from "../../sales/http.ts";
 import { READ, SETTINGS, WRITE } from "../../sales/permissions.ts";
 import { requireRunningProject } from "../definitions.ts";
 import { requireDocumentOutput } from "./access.ts";
+import { wakePrintedRuns } from "./print-wake.ts";
 import {
   acknowledgePrint,
   claimPrint,
@@ -194,14 +195,25 @@ export const erpDocumentOutputRoutes: RoutesContribution = ({ app, auth }) => {
     options(printJobView, record, printAck),
     (req) => {
       requireDocumentOutput();
-      return inModule(auth, req, WRITE, (tx, s) =>
-        acknowledgePrint(
+      return inModule(auth, req, WRITE, async (tx, s) => {
+        const job = await acknowledgePrint(
           tx,
           s,
           record.parse(req.params).id,
           printAck.parse(req.body),
-        ),
-      );
+        );
+        if (job.state === "accepted" || job.state === "printed") {
+          await withSavepoint(
+            tx,
+            () => wakePrintedRuns(tx, s, job.id),
+            () => {
+              // Keep the durable acknowledgment. The periodic worker can resume the run.
+              req.log.warn({ printJobId: job.id }, "Workflow print wake deferred");
+            },
+          );
+        }
+        return job;
+      });
     },
   );
   app.post(

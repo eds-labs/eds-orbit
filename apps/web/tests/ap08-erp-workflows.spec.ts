@@ -158,10 +158,24 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
 
   const first = await order();
   const second = await order();
+  const legacyName = `Linear draft ${key}`;
+  await post<ErpWorkflowDefinitionView>(base + "/erp/workflows", {
+    name: legacyName,
+    config: {
+      trigger: "manual",
+      priority: 0,
+      allowAutomaticBooking: false,
+      conditions: {},
+      steps: [{ action: "review_order" }],
+    },
+  });
   await page.goto(`${projectPath}/sales/workflows`);
   await expect(
     page.getByRole("heading", { name: "Workflows", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: legacyName + " Inactive", exact: true })
+    .click();
   await page.getByLabel("Name", { exact: true }).fill(name);
   const actionPicker = page.getByRole("combobox", { name: "Add action" });
   await actionPicker.selectOption("book_delivery");
@@ -337,18 +351,20 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
   });
 });
 
-test("records browser print confirmation for a booked delivery PDF", async ({
+test("continues a workflow after browser print confirmation for a booked PDF", async ({
   page,
 }) => {
   test.skip(process.env.E2E_AP08_WF08 !== "1", "needs document output enabled");
+  test.setTimeout(150_000);
   const { projectId, orderRecord } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
-    orderRecord: { deliveryId: string };
+    orderRecord: { id: string; deliveryId: string };
   };
   await signIn(page);
   const headers = { origin: new URL(page.url()).origin };
   const site = `Synthetic site ${randomUUID().slice(0, 8)}`;
-  const output = `/api/projects/${projectId}/erp/document-output`;
+  const erp = `/api/projects/${projectId}/erp`;
+  const output = erp + "/document-output";
   await checked(
     await page.request.post(`${output}/routes`, {
       headers,
@@ -364,28 +380,50 @@ test("records browser print confirmation for a booked delivery PDF", async ({
       },
     }),
   );
-  let job = await checked<{ id: string; reference: string; state: string }>(
-    await page.request.post(`${output}/jobs`, {
+  const draft = await checked<ErpWorkflowDefinitionView>(
+    await page.request.post(erp + "/workflows", {
       headers,
       data: {
-        requestId: randomUUID(),
-        kind: "delivery",
-        sourceId: orderRecord.deliveryId,
-        site,
+        name: `Print handoff ${site}`,
+        config: {
+          trigger: "manual",
+          priority: 0,
+          allowAutomaticBooking: false,
+          conditions: {},
+          steps: [{ action: "print_delivery", print: { site } }],
+        },
       },
     }),
   );
-  if (job.state === "printed") {
-    job = await checked<typeof job>(
-      await page.request.post(`${output}/jobs/${job.id}/reprint`, {
-        headers,
-        data: {
-          requestId: randomUUID(),
-          reason: "Repeat synthetic browser acceptance",
-        },
-      }),
+  const published = await checked<ErpWorkflowDefinitionView>(
+    await page.request.post(erp + `/workflows/${draft.id}/publish`, {
+      headers,
+      data: { expectedVersion: draft.version },
+    }),
+  );
+  const started = await checked<ErpWorkflowStartView>(
+    await page.request.post(erp + "/workflow-runs", {
+      headers,
+      data: {
+        definitionId: draft.id,
+        requestId: randomUUID(),
+        orderIds: [orderRecord.id],
+        deliveryId: orderRecord.deliveryId,
+      },
+    }),
+  );
+  const runId = started.items[0]?.runId;
+  expect(runId).toBeTruthy();
+  const run = async () =>
+    checked<ErpWorkflowRunDetail>(
+      await page.request.get(erp + `/workflow-runs/${runId}`),
     );
-  }
+  await expect.poll(run, { timeout: 60_000 }).toMatchObject({
+    state: "waiting",
+    errorCode: "ERP_WORKFLOW_OUTPUT_PRINT_PENDING",
+  });
+  const result = (await run()).steps[0]!.result!;
+  const [job] = result.printJobs as [{ id: string; reference: string }];
   await page.goto(`/p/${projectId}/sales/workflows?view=output&job=${job.id}`);
   await expect(
     page.getByRole("link", { name: "Document output" }),
@@ -404,4 +442,14 @@ test("records browser print confirmation for a booked delivery PDF", async ({
   await expect(
     page.locator("summary").getByText("Print confirmed", { exact: true }),
   ).toBeVisible();
+  await expect.poll(run, { timeout: 60_000 }).toMatchObject({
+    versionId: published.activeVersionId,
+    state: "succeeded",
+    steps: [
+      {
+        state: "succeeded",
+        result: { printJobs: [{ id: job.id, state: "printed" }] },
+      },
+    ],
+  });
 });

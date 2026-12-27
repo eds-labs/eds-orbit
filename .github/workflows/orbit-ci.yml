@@ -103,7 +103,7 @@ jobs:
         if: matrix.shard == '' && (github.event_name != 'pull_request' || steps.dependencies.outputs.changed == 'true')
         run: pnpm audit --audit-level high
       - if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium webkit
       - name: Business sidebar browser acceptance
         if: matrix.shard == '' && github.event_name != 'pull_request'
         run: |
@@ -121,6 +121,9 @@ jobs:
           E2E_AP04_STUDIO: '1'
           E2E_STUDIO_PRODUCTION: '1'
         run: pnpm test:e2e:sidebar
+      - name: AP08-WF.10 dispatch browser acceptance
+        if: matrix.shard == '' && github.event_name != 'pull_request'
+        run: bash scripts/check-ap08-wf10-browser.sh
       - name: Browser acceptance
         if: matrix.shard == '' && github.event_name != 'pull_request'
         # Invitations need the administration feature, as in production.
@@ -150,5 +153,6 @@ jobs:
             .runtime/ods04/results-*/**/*.png
             .runtime/ods04/results-*/**/*.json
             .runtime/playwright-results/**/*.png
+            .runtime/playwright-results/**/ap08-ux-audit.json
             .runtime/business-sidebar-playwright/**/*.png
           retention-days: 14

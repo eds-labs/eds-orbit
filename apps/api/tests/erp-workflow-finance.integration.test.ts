@@ -1,8 +1,21 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, type DbTx } from "../../../packages/db/src/index.ts";
 import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data.ts";
+import {
+  printJobView,
+  type PrintAck,
+} from "../../../packages/schemas/src/erp-document-output.ts";
+import {
+  erpWorkflowDefinitionView,
+  erpWorkflowRunDetail,
+  erpWorkflowSimulationView,
+  erpWorkflowStartView,
+  type ErpWorkflowGuidedConfig,
+  type ErpWorkflowStepConfig,
+} from "../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { salesDispatchDetail } from "../../../packages/schemas/src/sales-dispatch-workspace.ts";
 import { changePartnerMaster } from "../src/modules/crm/partner-master.ts";
 import {
   executeErpWorkflowAction,
@@ -25,7 +38,10 @@ import {
 } from "../src/modules/erp-workflows/output/print.ts";
 import { listSalesDocumentSenders } from "../src/modules/sales/document-dispatch.ts";
 import { listApprovedInvoiceIssuers } from "../src/modules/sales/invoice-issuance.ts";
-import { moveStock } from "../src/modules/inventory/contract.ts";
+import {
+  createStockItem,
+  moveStock,
+} from "../src/modules/inventory/contract.ts";
 import { createPaymentCondition } from "../src/modules/finance/payment-conditions.ts";
 import {
   prepareManagedShipment,
@@ -46,25 +62,41 @@ import {
   createOffer,
   createOrder,
   deliver,
+  issueDelivery,
   releaseIssuer,
   reserve,
 } from "../src/modules/sales/service.ts";
 import { connectEmail } from "../src/platform/email/connection.ts";
 import { EMAIL_KIND, sendQueuedEmail } from "../src/platform/email/send.ts";
-import { setMailFactoriesForTests } from "../src/platform/email/transport.ts";
+import {
+  setMailFactoriesForTests,
+  type OutgoingMail,
+} from "../src/platform/email/transport.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
 import { registeredConnectionProvider } from "../src/platform/modules/contributions.ts";
 import { data, entity, update } from "../src/platform/shared.ts";
 import { actorScope } from "../src/platform/tenancy/member-scope.ts";
 import { setMemberModuleRoles } from "../src/platform/tenancy/module-roles.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
+import { runErpWorkflowStep } from "./fixtures/erp-workflow.ts";
+import { buildServer } from "../src/server.ts";
+import { erpWorkflowJob } from "../src/modules/erp-workflows/worker.ts";
+import {
+  changeDefinitionState,
+  saveDefinition,
+} from "../src/modules/erp-workflows/definitions.ts";
+import { runDetail, startRuns } from "../src/modules/erp-workflows/runs.ts";
+import { saveAndReleaseOrderDraft } from "../src/modules/sales/release-order.ts";
+import { readShippingReadiness } from "../src/modules/sales/shipping-readiness.ts";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
   "AP08-WF.06 Finance action adapters",
   () => {
     let fixture: Awaited<ReturnType<typeof shippingFixture>>;
     let editor: Scope;
-    const testDelivery = vi.fn(async () => {});
+    const testDelivery = vi.fn<(mail: OutgoingMail) => Promise<void>>(
+      async () => {},
+    );
     const smtpSend = vi.fn(async () => {
       throw new Error(
         "This test uses the local email receipt, with SMTP disabled",
@@ -75,6 +107,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       for (const [key, value] of Object.entries({
         ORBIT_MODULES: "true",
         ORBIT_ERP_WORKFLOWS: "true",
+        ORBIT_ERP_WORKFLOW_DESIGNER: "true",
+        ORBIT_SALES_DISPATCH_WORKSPACE: "true",
+        ORBIT_SALES_ORDER_REVIEW: "false",
         ORBIT_ERP_DOCUMENT_OUTPUT: "true",
         ORBIT_ERP_DOCUMENT_OUTPUT_TEST_EXECUTOR: "true",
         ORBIT_MODULE_ROLES: "true",
@@ -193,6 +228,52 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.unstubAllEnvs();
     });
 
+    async function manualShippingMethod(
+      tx: DbTx,
+      scope: Scope,
+      suffix: string,
+    ) {
+      const carrier = await saveShippingCarrier(tx, scope, {
+        code: `WF${suffix}-MANUAL`,
+        name: "Synthetic manual carrier",
+        logoFileId: null,
+        trackingUrlTemplate: null,
+      });
+      const account = await saveShippingAccount(tx, scope, {
+        code: `WF${suffix}-MANUAL-ACCOUNT`,
+        name: "Synthetic manual account",
+        carrierId: carrier.id,
+        contractReference: null,
+        customerNumber: null,
+        connectionId: null,
+        environment: "manual",
+        productCodes: ["parcel"],
+        capabilities: { tracking: true, pdfLabel: true, insurance: false },
+      });
+      const sender = await saveShippingSender(tx, scope, {
+        code: `WF${suffix}-MANUAL-SENDER`,
+        name: "Synthetic workflow dispatch",
+        address: fixture.parcel.sender,
+      });
+      return saveShippingMethod(tx, scope, {
+        code: `WF${suffix}-MANUAL-METHOD`,
+        name: "Synthetic manual parcel",
+        type: "standard",
+        accountId: account.id,
+        senderProfileId: sender.id,
+        productCode: "parcel",
+        baseAmount: null,
+        baseCurrency: null,
+        taxClassId: null,
+        transitDays: 2,
+        insuranceText: null,
+        trackingRequired: true,
+        mailEnabled: false,
+        labelFormat: "pdf",
+        defaultPackagingId: null,
+      });
+    }
+
     async function bookedDelivery(suffix = "06") {
       return fixture.run(async (tx, scope) => {
         if (suffix !== "06")
@@ -227,45 +308,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           externalKey: randomUUID(),
           lines: [{ lineId: order.lines[0]!.id, quantity: 2 }],
         });
-        const carrier = await saveShippingCarrier(tx, scope, {
-          code: `WF${suffix}-MANUAL`,
-          name: "Synthetic manual carrier",
-          logoFileId: null,
-          trackingUrlTemplate: null,
-        });
-        const account = await saveShippingAccount(tx, scope, {
-          code: `WF${suffix}-MANUAL-ACCOUNT`,
-          name: "Synthetic manual account",
-          carrierId: carrier.id,
-          contractReference: null,
-          customerNumber: null,
-          connectionId: null,
-          environment: "manual",
-          productCodes: ["parcel"],
-          capabilities: { tracking: true, pdfLabel: true, insurance: false },
-        });
-        const sender = await saveShippingSender(tx, scope, {
-          code: `WF${suffix}-MANUAL-SENDER`,
-          name: "Synthetic workflow dispatch",
-          address: fixture.parcel.sender,
-        });
-        const method = await saveShippingMethod(tx, scope, {
-          code: `WF${suffix}-MANUAL-METHOD`,
-          name: "Synthetic manual parcel",
-          type: "standard",
-          accountId: account.id,
-          senderProfileId: sender.id,
-          productCode: "parcel",
-          baseAmount: null,
-          baseCurrency: null,
-          taxClassId: null,
-          transitDays: 2,
-          insuranceText: null,
-          trackingRequired: true,
-          mailEnabled: false,
-          labelFormat: "pdf",
-          defaultPackagingId: null,
-        });
+        const method = await manualShippingMethod(tx, scope, suffix);
         const lineId = order.lines[0]!.id;
         const delivery = await deliver(tx, scope, order.id, {
           deliveredOn: new Date().toISOString().slice(0, 10),
@@ -828,6 +871,636 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       expect(testDelivery).not.toHaveBeenCalled();
       expect(smtpSend).not.toHaveBeenCalled();
+    });
+    it("ends the pickup workflow at manual handoff and records Finance separately", async () => {
+      const { orderId, lineId, definition } = await fixture.run(
+        async (tx, s) => {
+          const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+          const company = await tx.crmCompany.findFirstOrThrow({
+            where: { ...scope, id: fixture.companies.customerA!.id },
+          });
+          const customer = await tx.salesCustomerProfile.upsert({
+            where: {
+              projectId_partnerId: {
+                projectId: s.projectId,
+                partnerId: company.counterpartyId!,
+              },
+            },
+            create: {
+              ...scope,
+              id: randomUUID(),
+              partnerId: company.counterpartyId!,
+              number: 910,
+            },
+            update: {},
+          });
+          const item = await createStockItem(tx, s, {
+            sku: "WF10-PICKUP",
+            variant: "Synthetic pickup stock",
+            unit: "piece",
+            location: "Test warehouse",
+          });
+          await moveStock(tx, s, item.id, {
+            externalKey: randomUUID(),
+            kind: "receipt",
+            delta: 1,
+            reason: "Synthetic pickup stock",
+          });
+          const { id: orderId } = await saveAndReleaseOrderDraft(tx, s, {
+            requestId: randomUUID(),
+            destinationKind: "pickup",
+            draft: {
+              id: randomUUID(),
+              customerId: customer.id,
+              currency: "EUR",
+              address: {
+                street: "1 Test Street",
+                postalCode: "10115",
+                city: "Berlin",
+                countryCode: "DE",
+              },
+              lines: [
+                {
+                  id: randomUUID(),
+                  itemId: item.id,
+                  description: "Synthetic pickup",
+                  quantity: 1,
+                  unit: "piece",
+                  unitNet: "30.00",
+                  taxBasisPoints: 1900,
+                },
+              ],
+            },
+          });
+          const line = await tx.financeSaleLine.findFirstOrThrow({
+            where: { ...scope, orderId, itemId: item.id },
+          });
+          const draft = await saveDefinition(tx, s, {
+            name: "WF.10 pickup",
+            config: {
+              format: "guided",
+              trigger: "manual",
+              priority: 0,
+              allowAutomaticBooking: false,
+              conditions: {},
+              handoff: "pickup",
+              nodes: [
+                {
+                  id: randomUUID(),
+                  kind: "action",
+                  step: { action: "review_order" },
+                },
+              ],
+            },
+          });
+          const definition = await changeDefinitionState(
+            tx,
+            s,
+            draft.id,
+            draft.version,
+            true,
+          );
+          return { orderId, lineId: line.id, definition };
+        },
+      );
+      expect(
+        await fixture.run((tx, s) => readShippingReadiness(tx, s, orderId)),
+      ).toMatchObject({
+        state: "not_applicable",
+        reasons: ["NOT_WAREHOUSE_SHIPMENT"],
+      });
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+      try {
+        const { items } = await fixture.run((tx, s) =>
+          startRuns(tx, s, {
+            definitionId: definition.id,
+            orderIds: [orderId],
+            requestId: randomUUID(),
+          }),
+        );
+        const runId = items[0]!.runId!;
+        await runErpWorkflowStep(fixture, runId);
+        expect(
+          await fixture.run((tx, s) => runDetail(tx, s, runId)),
+        ).toMatchObject({
+          state: "succeeded",
+          guided: { config: { handoff: "pickup" } },
+          steps: [{ action: "review_order", state: "succeeded" }],
+        });
+      } finally {
+        vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+      }
+
+      await fixture.run(async (tx, s) => {
+        const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+        expect(
+          await tx.financeDelivery.count({ where: { ...scope, orderId } }),
+        ).toBe(0);
+        const date = new Date().toISOString().slice(0, 10);
+        const delivery = await deliver(tx, s, orderId, {
+          externalKey: randomUUID(),
+          deliveredOn: date,
+          destination: { kind: "pickup", country: "DE" },
+          lines: [{ lineId, quantity: 1 }],
+        });
+        expect(
+          await tx.financeShipment.count({
+            where: { ...scope, deliveryId: delivery.id },
+          }),
+        ).toBe(0);
+        const [issuer] = await listApprovedInvoiceIssuers(tx, s);
+        const invoice = await issueDelivery(tx, s, delivery.id, {
+          issuerReleaseId: issuer!.id,
+          issueDate: date,
+          dueDate: date,
+          confirmed: true,
+        });
+        expect(invoice).toMatchObject({
+          snapshot: { orderId, lines: [{ lineId, quantity: 1 }] },
+        });
+        expect(
+          await tx.financeIssuedInvoice.count({
+            where: { ...scope, deliveryId: delivery.id },
+          }),
+        ).toBe(1);
+      });
+    });
+
+    it("fulfills a guided dispatch order through print receipts, handover and the native invoice outbox", async () => {
+      const app = await buildServer();
+      try {
+        const { email, password } = fixture.people.owner!;
+        const origin = process.env.APP_ORIGIN!;
+        const session = await app.inject({
+          method: "POST",
+          url: "/api/auth/sign-in/email",
+          headers: { origin },
+          payload: { email, password },
+        });
+        expect(session.statusCode, session.body).toBe(200);
+        const cookies = session.headers["set-cookie"]!;
+        const cookie = (Array.isArray(cookies) ? cookies : [cookies])
+          .map((value) => value.split(";")[0])
+          .join("; ");
+        const base = `/api/projects/${fixture.projectId}`;
+        async function api(
+          method: "GET" | "POST",
+          path: string,
+          payload?: object,
+        ) {
+          const response = await app.inject({
+            method,
+            url: base + path,
+            headers: { origin, cookie },
+            payload,
+          });
+          expect(response.statusCode, response.body).toBe(200);
+          return response;
+        }
+        const { itemId, customerId, termId, method } = await fixture.run(
+          async (tx, s) => {
+            const scope = {
+              projectId: s.projectId,
+              workspaceId: s.workspaceId,
+            };
+            const company = await tx.crmCompany.findFirstOrThrow({
+              where: { ...scope, id: fixture.companies.customerA!.id },
+            });
+            const customer = await tx.salesCustomerProfile.upsert({
+              where: {
+                projectId_partnerId: {
+                  projectId: s.projectId,
+                  partnerId: company.counterpartyId!,
+                },
+              },
+              create: {
+                ...scope,
+                id: randomUUID(),
+                partnerId: company.counterpartyId!,
+                number: 910,
+              },
+              update: {},
+            });
+            const item = await createStockItem(tx, s, {
+              sku: "WF10-STANDARD",
+              variant: "Synthetic dispatch stock",
+              unit: "piece",
+              location: "Test warehouse",
+            });
+            await moveStock(tx, s, item.id, {
+              externalKey: randomUUID(),
+              kind: "receipt",
+              delta: 2,
+              reason: "Synthetic WF.10 stock",
+            });
+            const term = await createPaymentCondition(tx, s, {
+              kind: "term",
+              code: "WF10-TERM",
+              name: "Synthetic payment term",
+              validFrom: null,
+              validUntil: null,
+              dueDays: 14,
+              discount: null,
+            });
+            return {
+              itemId: item.id,
+              customerId: customer.id,
+              termId: term.id,
+              method: await manualShippingMethod(tx, s, "10"),
+            };
+          },
+        );
+        const sales = "/finance/sales";
+        const erp = "/erp";
+        const orderInput = {
+          requestId: randomUUID(),
+          draft: {
+            id: randomUUID(),
+            customerId,
+            currency: "EUR",
+            address: {
+              street: "1 Test Street",
+              postalCode: "10115",
+              city: "Berlin",
+              countryCode: "DE",
+            },
+            terms: {
+              shippingAddress: "billing",
+              shippingMethodId: method.id,
+              paymentTermId: termId,
+            },
+            lines: [
+              {
+                id: randomUUID(),
+                itemId,
+                description: "Synthetic dispatch stock",
+                quantity: 2,
+                unit: "piece",
+                unitNet: "30.00",
+                taxBasisPoints: 1900,
+              },
+            ],
+          },
+        };
+        const { id: orderId } = (
+          await api(
+            "POST",
+            sales + "/order-drafts/save-and-release",
+            orderInput,
+          )
+        ).json<{ id: string }>();
+        expect(
+          (
+            await api(
+              "POST",
+              sales + "/order-drafts/save-and-release",
+              orderInput,
+            )
+          ).json(),
+        ).toMatchObject({ id: orderId });
+        const readinessPath = sales + `/orders/${orderId}/shipping-readiness`;
+        const readiness = (await api("GET", readinessPath)).json();
+        expect(readiness).toMatchObject({ state: "ready" });
+        await api("POST", readinessPath + "/confirm-pick", {
+          requestId: randomUUID(),
+          readinessToken: readiness.readinessToken,
+        });
+        const dispatch = async () =>
+          salesDispatchDetail.parse(
+            (await api("GET", sales + `/dispatch-workspace/${orderId}`)).json(),
+          );
+
+        const location = { site: "WF.10 dispatch", workplace: "Pack station" };
+        const issuer = (await fixture.run(listApprovedInvoiceIssuers))[0]!;
+        const mailbox = (await fixture.run(listSalesDocumentSenders))[0]!;
+        const jobRoutes = await fixture.run(async (tx, s) => {
+          const route = {
+            site: location.site,
+            printer: "Synthetic site queue",
+            copies: 1,
+            format: "pdf",
+            template: "native",
+            available: true,
+          } as const;
+          await savePrintRoute(tx, s, {
+            ...route,
+            document: "delivery",
+            paper: "a4",
+          });
+          const delivery = await savePrintRoute(tx, s, {
+            ...route,
+            ...location,
+            document: "delivery",
+            paper: "a4",
+            printer: "Synthetic workstation queue",
+          });
+          const label = await savePrintRoute(tx, s, {
+            ...route,
+            document: "label",
+            paper: "label_100x150",
+          });
+          return { delivery, label };
+        });
+        const outputRules = await fixture.run(async (tx, s) => {
+          const issue = await createOutputRule(tx, s, {
+            name: "WF.10 invoice issuance",
+            action: "issue_invoice",
+            issuerReleaseId: issuer.id,
+          });
+          const send = await createOutputRule(tx, s, {
+            name: "WF.10 invoice email",
+            action: "email_invoice",
+            mail: {
+              senderId: mailbox.id,
+              template: "standard",
+              language: "en",
+              attachment: "pdf",
+            },
+          });
+          await setOutputRuleState(tx, s, issue.id, issue.revision, true);
+          await setOutputRuleState(tx, s, send.id, send.revision, true);
+          return { issue, send };
+        });
+        const steps: ErpWorkflowStepConfig[] = [
+          { action: "book_delivery" },
+          { action: "print_delivery", print: location },
+          { action: "prepare_shipment" },
+          { action: "acquire_label" },
+          { action: "print_label", print: location },
+          { action: "draft_invoice" },
+          { action: "issue_invoice", outputRuleId: outputRules.issue.id },
+          { action: "email_invoice", outputRuleId: outputRules.send.id },
+        ];
+        const node = (step: ErpWorkflowStepConfig) => ({
+          id: randomUUID(),
+          kind: "action" as const,
+          step,
+        });
+        const branch = {
+          id: randomUUID(),
+          kind: "branch" as const,
+          condition: {
+            field: "shippingMethod" as const,
+            operator: "is" as const,
+            value: method.id,
+          },
+          yes: steps.map(node),
+          no: [node({ action: "review_order" })],
+        };
+        const config: ErpWorkflowGuidedConfig = {
+          format: "guided",
+          trigger: "manual",
+          priority: 0,
+          allowAutomaticBooking: true,
+          conditions: {},
+          nodes: [branch],
+        };
+        const simulation = erpWorkflowSimulationView.parse(
+          (
+            await api("POST", erp + "/workflows/simulate", { orderId, config })
+          ).json(),
+        );
+        expect(simulation).toMatchObject({
+          guided: { decisions: [{ branch: "yes", value: method.id }] },
+        });
+        expect(await dispatch()).toMatchObject({
+          lines: [{ delivered: 0, shipped: 0 }],
+        });
+        const draft = erpWorkflowDefinitionView.parse(
+          (
+            await api("POST", erp + "/workflows", {
+              name: "WF.10 standard dispatch",
+              config,
+            })
+          ).json(),
+        );
+        const published = erpWorkflowDefinitionView.parse(
+          (
+            await api("POST", erp + `/workflows/${draft.id}/publish`, {
+              expectedVersion: draft.version,
+            })
+          ).json(),
+        );
+        const start = {
+          definitionId: draft.id,
+          requestId: randomUUID(),
+          orderIds: [orderId],
+        };
+        const started = erpWorkflowStartView.parse(
+          (await api("POST", erp + "/workflow-runs", start)).json(),
+        );
+        expect(
+          (await api("POST", erp + "/workflow-runs", start)).json(),
+        ).toEqual(started);
+        const runId = started.items[0]?.runId;
+        if (!runId) throw new Error(JSON.stringify(started));
+        const runPath = erp + `/workflow-runs/${runId}`;
+        const run = async () =>
+          erpWorkflowRunDetail.parse((await api("GET", runPath)).json());
+        const tick = () => runErpWorkflowStep(fixture, runId);
+        const resume = async () =>
+          api("POST", runPath + "/resume", {
+            expectedRevision: (await run()).revision,
+          });
+        const printPath = erp + "/document-output/jobs";
+        async function receipt(jobId: string, routeId: string) {
+          const job = printJobView.parse(
+            (
+              await api("POST", `${printPath}/${jobId}/claim`, {
+                executor: "test",
+                routeId,
+              })
+            ).json(),
+          );
+          const pdf = await api("GET", `${printPath}/${jobId}/pdf`);
+          expect(
+            createHash("sha256").update(pdf.rawPayload).digest("hex"),
+          ).toBe(job.sha256);
+          const input: PrintAck = {
+            attemptId: job.attempts.at(-1)!.id,
+            outcome: "accepted",
+            receipt: `test-${jobId}`,
+          };
+          const ack = () => api("POST", `${printPath}/${jobId}/ack`, input);
+          await ack();
+          return { job, ack };
+        }
+        async function pendingPrint(cursor: number) {
+          await tick();
+          const current = await run();
+          expect(current).toMatchObject({
+            cursor,
+            state: "waiting",
+            errorCode: "ERP_WORKFLOW_OUTPUT_PRINT_PENDING",
+          });
+          return current.steps[cursor]!.result!.printJobs as { id: string }[];
+        }
+
+        const bookingClaim = await tick();
+        const deliveryId = String((await run()).refs.deliveryId);
+        // Replay the old worker claim after the native transaction has committed.
+        await erpWorkflowJob.handler(bookingClaim);
+        expect(await dispatch()).toMatchObject({
+          row: { shipmentState: "pending" },
+          lines: [{ delivered: 2, shipped: 0 }],
+        });
+        const jobs = await pendingPrint(1);
+        expect(jobs).toHaveLength(1);
+        const deliveryPrint = await receipt(jobs[0]!.id, jobRoutes.delivery.id);
+        expect(deliveryPrint.job.routing?.printer).toBe(
+          "Synthetic workstation queue",
+        );
+        const awakened = await run();
+        expect(awakened).toMatchObject({ state: "queued", cursor: 1 });
+        await deliveryPrint.ack();
+        expect((await run()).revision).toBe(awakened.revision);
+        await tick();
+        await tick();
+        expect(await run()).toMatchObject({
+          cursor: 2,
+          state: "waiting",
+          errorCode: "ERP_WORKFLOW_PARCEL_INPUT_REQUIRED",
+        });
+
+        const lineId = (await dispatch()).lines[0]!.lineId;
+        const parcelIds = await fixture.run(async (tx, s) => {
+          const { sender: _sender, ...parcel } = fixture.parcel;
+          const ids = [];
+          for (const _ of [1, 2]) {
+            const shipment = await prepareManagedShipment(tx, s, {
+              externalKey: randomUUID(),
+              deliveryId,
+              methodId: method.id,
+              methodVersion: method.version,
+              parcel,
+              lines: [{ lineId, quantity: 1 }],
+            });
+            ids.push(shipment.shipmentId);
+          }
+          return ids;
+        });
+        await resume();
+        await tick();
+        await tick();
+        expect(await run()).toMatchObject({
+          cursor: 3,
+          state: "waiting",
+          errorCode: "ERP_WORKFLOW_MANUAL_LABEL_REQUIRED",
+        });
+        for (const parcelId of parcelIds)
+          await stageManagedShipmentLabel(
+            fixture.scope(),
+            parcelId,
+            Buffer.from("%PDF-1.4\n% Synthetic WF.10 label\n%%EOF\n"),
+          );
+        await resume();
+        await tick();
+        const labels = await pendingPrint(4);
+        expect(labels).toHaveLength(2);
+        const firstLabel = await receipt(labels[0]!.id, jobRoutes.label.id);
+        expect(firstLabel.job.routing?.printer).toBe("Synthetic site queue");
+        expect(await run()).toMatchObject({ cursor: 4, state: "waiting" });
+        await receipt(labels[1]!.id, jobRoutes.label.id);
+        expect(await run()).toMatchObject({ cursor: 4, state: "queued" });
+        await tick();
+        await tick();
+        await tick();
+        expect(await run()).toMatchObject({
+          cursor: 6,
+          errorCode: "ERP_WORKFLOW_CONFIRMED_HANDOVER_REQUIRED",
+        });
+        await handover(parcelIds[0]!, "WF10-FIRST");
+        expect(await dispatch()).toMatchObject({ lines: [{ shipped: 1 }] });
+        await resume();
+        await tick();
+        expect(await run()).toMatchObject({
+          cursor: 6,
+          errorCode: "ERP_WORKFLOW_CONFIRMED_HANDOVER_REQUIRED",
+        });
+        await handover(parcelIds[1]!, "WF10-SECOND");
+        expect(await dispatch()).toMatchObject({
+          row: { status: "shipped" },
+          lines: [{ shipped: 2 }],
+        });
+        await resume();
+        await tick();
+        await tick();
+        const queued = await run();
+        const mailId = String(queued.steps[7]!.result!.resultRef);
+        expect(queued).toMatchObject({
+          cursor: 7,
+          errorCode: "ERP_WORKFLOW_INVOICE_MAIL_QUEUED",
+          steps: [
+            ...steps
+              .slice(0, 7)
+              .map(({ action }) => ({ action, state: "succeeded" })),
+            {
+              action: "email_invoice",
+              state: "waiting",
+              result: { status: "planned", resultRef: mailId },
+            },
+          ],
+        });
+        testDelivery.mockClear();
+        await sendQueuedEmail(fixture.scope(), mailId);
+        await sendQueuedEmail(fixture.scope(), mailId);
+        await resume();
+        await tick();
+        const completed = await run();
+        expect(completed).toMatchObject({
+          versionId: published.activeVersionId,
+          state: "succeeded",
+          refs: { orderId, deliveryId, invoiceId: expect.any(String) },
+          guided: { decisions: [{ branch: "yes", value: method.id }] },
+        });
+        expect(completed.steps[7]).toMatchObject({
+          result: { status: "test", resultRef: mailId },
+        });
+        expect(testDelivery).toHaveBeenCalledTimes(1);
+        const [message] = testDelivery.mock.calls[0]!;
+        expect(message.to).toEqual(["workflow-billing@example.invalid"]);
+        expect(smtpSend).not.toHaveBeenCalled();
+        await fixture.run(async (tx, s) => {
+          const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+          const invoiceId = String(completed.refs.invoiceId);
+          const allocations = await tx.salesInvoiceAllocation.findMany({
+            where: { ...scope, orderId, deliveryId },
+          });
+          expect(
+            allocations.map(({ invoiceId: id, quantity }) => ({
+              id,
+              quantity: quantity.toNumber(),
+            })),
+          ).toEqual([{ id: invoiceId, quantity: 2 }]);
+          const invoice = await tx.financeIssuedInvoice.findFirstOrThrow({
+            where: { ...scope, id: invoiceId },
+          });
+          expect(
+            createHash("sha256")
+              .update(message.attachment!.content)
+              .digest("hex"),
+          ).toBe(invoice.sha256);
+          expect(
+            await tx.financeDelivery.count({ where: { ...scope, orderId } }),
+          ).toBe(1);
+          expect(
+            await tx.financeShipment.count({ where: { ...scope, deliveryId } }),
+          ).toBe(2);
+          expect(
+            await tx.financeStockMovement.findMany({
+              where: { ...scope, itemId, delta: { lt: 0 } },
+              select: { delta: true },
+            }),
+          ).toEqual([{ delta: -2 }]);
+          expect(
+            await tx.financeStockItem.findFirstOrThrow({
+              where: { ...scope, id: itemId },
+            }),
+          ).toMatchObject({ onHand: 0, reserved: 0 });
+        });
+      } finally {
+        await app.close();
+      }
     });
   },
 );

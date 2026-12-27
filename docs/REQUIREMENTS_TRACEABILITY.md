@@ -7,6 +7,12 @@ print ownership, [the foundation](desktop/packtisch-foundation.md) for the mock
 and security contracts, and [the acceptance evidence](evidence/AP_DESKTOP_01.md)
 for independent builds and platform coverage.
 
+## ERP AP08-WF.10 acceptance
+
+The [internal ERP acceptance matrix](erp/requirements/ap08-wf10-erp-acceptance.md)
+traces scenarios A1–A7, automated evidence, role checks and release criteria.
+It covers AP08-WF.01–08 with isolated fixtures.
+
 ## ERP order workflow acceptance (local)
 
 The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptance.md)

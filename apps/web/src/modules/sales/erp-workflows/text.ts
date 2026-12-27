@@ -274,8 +274,8 @@ const reasonLabels: Record<string, readonly [string, string]> = {
     "Choose a site for the print action.",
   ],
   ERP_WORKFLOW_OUTPUT_PRINT_PENDING: [
-    "Der Druckauftrag wartet auf bestätigte Übernahme.",
-    "The print job is awaiting confirmation of acceptance.",
+    "Der Workflow läuft nach bestätigter Druckübernahme weiter. Beim Browserdruck bestätigst du das Ergebnis in der Dokumentenausgabe.",
+    "The workflow continues when the print job is accepted. For browser printing, confirm the result in Document output.",
   ],
   ERP_PRINT_ROUTE_REQUIRED: [
     "Für Dokument und Standort fehlt eine Druckerzuordnung.",
@@ -306,8 +306,8 @@ const reasonLabels: Record<string, readonly [string, string]> = {
     "The print result is unknown. Reconcile it before reprinting.",
   ],
   ERP_PRINT_EXECUTION_FAILED: [
-    "Der Druck ist fehlgeschlagen.",
-    "Printing failed.",
+    "Der Druck ist fehlgeschlagen. Öffne den Druckauftrag und veranlasse bei Bedarf einen Nachdruck.",
+    "Printing failed. Open the print job to request a reprint if needed.",
   ],
   ERP_PRINT_REPRINT_ALREADY_EXISTS: [
     "Für diesen Auftrag gibt es bereits einen Nachdruck.",

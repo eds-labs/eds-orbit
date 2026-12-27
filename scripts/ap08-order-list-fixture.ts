@@ -11,7 +11,9 @@ const operation = process.argv[2];
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
 const composer = process.env.E2E_AP08_COMPOSER === "1";
 const workflowDesigner = process.env.E2E_AP08_WF07 === "1";
-const erpWorkflows = workflowDesigner || process.env.E2E_AP08_WF06 === "1";
+const documentOutput = process.env.E2E_AP08_WF08 === "1";
+const shipmentWorkflow = documentOutput || process.env.E2E_AP08_WF04 === "1";
+const erpWorkflows = documentOutput || workflowDesigner || process.env.E2E_AP08_WF06 === "1";
 const orderReview = erpWorkflows || process.env.E2E_AP08_WF05 === "1";
 const browserPort = erpWorkflows ? 4336 : 4320;
 const apiPort = erpWorkflows ? 4337 : 4321;
@@ -37,7 +39,7 @@ const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
 const invoiceIssuance =
   xrechnung || process.env.E2E_AP08_INVOICE_ISSUANCE === "1";
 const returns = process.env.E2E_AP08_RETURNS === "1";
-const dispatch = process.env.E2E_AP08_DISPATCH === "1";
+const dispatch = shipmentWorkflow || process.env.E2E_AP08_DISPATCH === "1";
 const output = process.env.E2E_AP08_OUTPUT === "1";
 if (composer && !output) throw new Error("The composer worker requires the synthetic Email module");
 const termsAcceptance = process.env.E2E_AP08_TERMS === "1";
@@ -76,11 +78,16 @@ Object.assign(process.env, {
   ORBIT_PURCHASING: String(procurement),
   ORBIT_LOGISTICS: String(procurement || returns || dispatch || orderReview),
   ORBIT_SALES_DISPATCH_WORKSPACE: String(dispatch || orderReview),
-  ...(returns && {
+  ...((returns || shipmentWorkflow) && {
     ORBIT_FILES: "true",
     FILES_BACKEND: "database",
     FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
-    ORBIT_STUDIO_RETURNS: String(mode !== "native"),
+  }),
+  ...(returns && { ORBIT_STUDIO_RETURNS: String(mode !== "native") }),
+  ...(shipmentWorkflow && { ORBIT_LOGISTICS_SHIPMENT_WORKFLOW: "true" }),
+  ...(documentOutput && {
+    ORBIT_ERP_DOCUMENT_OUTPUT: "true",
+    ORBIT_ERP_DOCUMENT_OUTPUT_TEST_EXECUTOR: "true",
   }),
   ORBIT_STUDIO_SALES_WORKSPACES: String(mode !== "native"),
   ORBIT_STUDIO_ARTICLE: "false",

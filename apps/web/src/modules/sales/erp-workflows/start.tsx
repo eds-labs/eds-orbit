@@ -143,7 +143,7 @@ function WorkflowStartDialog({
     >
       {resource.error ? (
         <Alert kind="error">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-ods-8">
             {workflowError(resource.error, L)}
             <Button
               type="button"
@@ -174,7 +174,7 @@ function WorkflowStartDialog({
             return (
               <li
                 key={item.orderId}
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-ods-8"
               >
                 <span className="break-all">
                   {order?.label ?? item.orderId}
@@ -206,7 +206,7 @@ function WorkflowStartDialog({
                   `${orders.length} orders selected`,
                 )}
           </p>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Workflow", "Workflow")}
             <select
               className="input"
@@ -226,7 +226,7 @@ function WorkflowStartDialog({
             </select>
           </label>
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button type="submit" disabled={!definitionId || mutation.pending}>
               {mutation.pending
                 ? L("Ausführung wird gestartet …", "Starting execution…")

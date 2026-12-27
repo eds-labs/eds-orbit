@@ -21,7 +21,10 @@ async function checked<T>(
   return response.json();
 }
 
-async function orderFixture(page: Page, alreadySignedIn = false) {
+async function orderFixture(
+  page: Page,
+  { alreadySignedIn = false, fullDelivery = false } = {},
+) {
   const { positionProjectId: projectId } = JSON.parse(
     readFileSync(SEED, "utf8"),
   ) as { positionProjectId: string };
@@ -130,7 +133,7 @@ async function orderFixture(page: Page, alreadySignedIn = false) {
             description,
             itemId: item.id,
             unit: "piece",
-            quantity: 10,
+            quantity: fullDelivery ? 6 : 10,
             unitNet: "30.00",
             taxBasisPoints: 1900,
           },
@@ -139,12 +142,22 @@ async function orderFixture(page: Page, alreadySignedIn = false) {
     },
   );
   const path = sales + "/orders/" + order.id;
-  await checked(
-    await page.request.put(path + "/shipping-readiness/policy", {
-      headers,
-      data: { expectedPolicyVersion: 0, partialDeliveryAllowed: true },
-    }),
-  );
+  if (fullDelivery) {
+    const readiness = await get<{ readinessToken: string }>(
+      path + "/shipping-readiness",
+    );
+    await post(path + "/shipping-readiness/confirm-pick", {
+      requestId: randomUUID(),
+      readinessToken: readiness.readinessToken,
+    });
+  } else {
+    await checked(
+      await page.request.put(path + "/shipping-readiness/policy", {
+        headers,
+        data: { expectedPolicyVersion: 0, partialDeliveryAllowed: true },
+      }),
+    );
+  }
   const detailPath = sales + "/dispatch-workspace/" + order.id;
   const { row } = await get<SalesDispatchDetail>(detailPath);
   const list = page.getByTestId("dispatch-list");
@@ -167,7 +180,10 @@ async function orderFixture(page: Page, alreadySignedIn = false) {
     .click();
   const quick = page.getByTestId("dispatch-quick");
   await quick
-    .getByRole("button", { name: "Prepare delivery", exact: true })
+    .getByRole("button", {
+      name: fullDelivery ? "Continue picking" : "Prepare delivery",
+      exact: true,
+    })
     .click();
   const response = page.waitForResponse(
     (response) =>
@@ -238,6 +254,67 @@ async function addParcel(
   await expect(card).toBeVisible();
   return { shipmentId, card };
 }
+
+test("completes a standard delivery from a confirmed pick without leaving dispatch", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await orderFixture(page, { fullDelivery: true });
+  const quick = page.getByTestId("dispatch-quick");
+  const url = page.url();
+  const reserved = await fixture.detail();
+  expect(reserved).toMatchObject({
+    row: { shipmentState: "pending" },
+    lines: [{ outstanding: 0, delivered: 6, shipped: 0 }],
+  });
+  const { card, shipmentId } = await addParcel(page, fixture, "6", "800");
+  await card
+    .getByRole("button", { name: "Store PDF label", exact: true })
+    .click();
+  const upload = card.getByRole("form", { name: "Store shipping label" });
+  await upload.getByLabel("Label file (PDF)").setInputFiles({
+    name: "wf10-synthetic-label.pdf",
+    mimeType: "application/pdf",
+    buffer: await labelPdf("WF.10 test label"),
+  });
+  await upload
+    .getByRole("button", { name: "Save PDF label", exact: true })
+    .click();
+  await expect(card.getByText("PDF stored", { exact: true })).toBeVisible();
+  expect((await fixture.detail()).row.shipmentState).toBe("pending");
+  const labelId = (await fixture.delivery()).items.find(
+    ({ id }) => id === shipmentId,
+  )?.labelFileId;
+  expect(labelId).toBeTruthy();
+
+  await card
+    .getByRole("button", { name: "Record handover", exact: true })
+    .click();
+  const handover = card.getByRole("form", { name: "Confirm handover" });
+  await handover
+    .getByLabel("Tracking number", { exact: true })
+    .fill("WF10-SYNTHETIC");
+  await handover
+    .getByRole("checkbox", { name: "The parcel was handed over." })
+    .check();
+  await handover
+    .getByRole("button", { name: "Confirm handover", exact: true })
+    .click();
+  await expect
+    .poll(async () => (await fixture.detail()).row.shipmentState)
+    .toBe("shipped");
+  expect(await fixture.detail()).toMatchObject({
+    row: { status: "shipped" },
+    lines: [{ outstanding: 0, delivered: 6, shipped: 6 }],
+  });
+  expect((await fixture.delivery()).items).toMatchObject([
+    { id: shipmentId, labelFileId: labelId, trackingNumber: "WF10-SYNTHETIC" },
+  ]);
+  await expect(page).toHaveURL(url);
+  await expect(
+    quick.getByRole("button", { name: "Create invoice draft", exact: true }),
+  ).toBeVisible();
+});
 
 test("shares parcel editing, stored label printing, cancellation and batch handover with the delivery note", async ({
   page,
@@ -416,7 +493,7 @@ test("keeps selected packages from more than one order in the central batch", as
     .getByRole("checkbox", { name: "Select parcel for batch" })
     .check();
 
-  const secondDelivery = await orderFixture(page, true);
+  const secondDelivery = await orderFixture(page, { alreadySignedIn: true });
   const second = await addParcel(page, secondDelivery, "6", "560");
   await second.card
     .getByRole("checkbox", { name: "Select parcel for batch" })
