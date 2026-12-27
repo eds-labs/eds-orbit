@@ -29,3 +29,22 @@ the app's normal CSP and capability config. It checks station and scanner IPC,
 rejects an ungranted plugin command and malformed print input, and opens an
 order from the fixture queue. The smoke probe is compiled only when requested.
 The Windows and macOS matrix runs native builds and smoke on the PR.
+
+## Local evidence
+
+| Check | Result |
+| --- | --- |
+| Desktop TypeScript, source guard and Vite | Passed with Node 24.18.0 and pnpm 11.19.0. Vite reports benign React Server Components directive warnings while building the client-only bundle. |
+| Desktop component and browser coverage | Four desktop contract/auth tests and four Chromium/WebKit scenarios passed. The browser suite includes keyboard and touch targets, theme persistence, both views, offline recovery and axe checks. |
+| macOS 27.0.1 ARM64 with Xcode 27.2 | Bundled WebView smoke passed. Rust checks cover device adapters, origin validation and positive and negative IPC authorization. |
+| Web production build | Passed with a 6 GiB Node heap. |
+| API client, Web component and ODS tests | 48 tests passed across seven suites. The ODS token check and report passed and the report contained no findings in the new desktop and shared ODS source scopes. |
+| Analytics container | Local image build passed. |
+| Core container and ERP integration | The local Docker VM ran out of disk while checking these paths. The PR runs the Core image build and existing isolated ERP acceptance on hosted runners. |
+| Windows x64 | The native workflow includes WebView2 launch and IPC smoke on Windows. Platform acceptance requires a successful runner result. |
+
+The [Packtisch workflow](../../.github/workflows/orbit-packtisch.yml) records
+the native, renderer and container statuses. The existing
+[Orbit acceptance workflow](../../.github/workflows/orbit-ci.yml) covers
+broader ERP regression and visual/a11y checks. No references were updated,
+and the ODS gate remains in report mode.

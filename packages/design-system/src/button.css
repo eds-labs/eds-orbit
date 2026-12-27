@@ -84,3 +84,13 @@
   min-block-size: var(--ods-mobile-touch-target);
   min-inline-size: var(--ods-mobile-touch-target);
 }
+
+.spin {
+  animation: spin var(--ods-motion-spinner-duration)
+    var(--ods-motion-spinner-easing) infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

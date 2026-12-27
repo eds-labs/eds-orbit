@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "typecheck": "tsc --noEmit",
-    "lint": "pnpm typecheck && node ../../scripts/source-check.mjs",
+    "lint": "pnpm typecheck && pnpm --workspace-root exec node scripts/source-check.mjs",
     "test": "vitest run",
     "test:browser": "playwright test",
     "tauri": "tauri"

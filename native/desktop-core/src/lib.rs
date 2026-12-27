@@ -76,7 +76,60 @@ pub trait Printer {
 }
 
 pub trait SecureStore {
+    type Entry;
     fn status(&self) -> DeviceStatus;
+    fn read(&self) -> Result<Option<Self::Entry>, DeviceFault>;
+    fn write(&mut self, entry: Self::Entry) -> Result<(), DeviceFault>;
+    fn clear(&mut self) -> Result<(), DeviceFault>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MockEnrollment {
+    StationFixture,
+}
+
+#[derive(Default)]
+pub struct MockSecureStore {
+    pub disconnected: bool,
+    entry: Option<MockEnrollment>,
+}
+
+impl MockSecureStore {
+    fn require_available(&self) -> Result<(), DeviceFault> {
+        if self.disconnected {
+            return Err(DeviceFault::DeviceUnavailable);
+        }
+        Ok(())
+    }
+}
+
+impl SecureStore for MockSecureStore {
+    type Entry = MockEnrollment;
+
+    fn status(&self) -> DeviceStatus {
+        if self.disconnected {
+            DeviceStatus::Disconnected
+        } else {
+            DeviceStatus::Ready
+        }
+    }
+
+    fn read(&self) -> Result<Option<Self::Entry>, DeviceFault> {
+        self.require_available()?;
+        Ok(self.entry)
+    }
+
+    fn write(&mut self, entry: Self::Entry) -> Result<(), DeviceFault> {
+        self.require_available()?;
+        self.entry = Some(entry);
+        Ok(())
+    }
+
+    fn clear(&mut self) -> Result<(), DeviceFault> {
+        self.require_available()?;
+        self.entry = None;
+        Ok(())
+    }
 }
 
 pub trait CoreConnection {
@@ -110,7 +163,11 @@ impl MockStation {
             scanner: self.status(),
             scale: self.status(),
             printer: self.status(),
-            secure_store: SecureStore::status(self),
+            secure_store: MockSecureStore {
+                disconnected: self.disconnected,
+                ..MockSecureStore::default()
+            }
+            .status(),
         }
     }
 }
@@ -152,12 +209,6 @@ impl Printer for MockStation {
     }
 }
 
-impl SecureStore for MockStation {
-    fn status(&self) -> DeviceStatus {
-        self.status()
-    }
-}
-
 impl CoreConnection for MockStation {
     fn status(&self) -> DeviceStatus {
         self.status()
@@ -182,6 +233,21 @@ mod tests {
             station.submit(LabelFixture::Order102).unwrap().job_id,
             "demo-label-102"
         );
+    }
+
+    #[test]
+    fn mock_enrollment_is_scoped_to_its_store_and_clears_on_request() {
+        let mut store = MockSecureStore::default();
+        assert_eq!(store.read(), Ok(None));
+        store.write(MockEnrollment::StationFixture).unwrap();
+        assert_eq!(store.read(), Ok(Some(MockEnrollment::StationFixture)));
+        assert_eq!(MockSecureStore::default().read(), Ok(None));
+        store.disconnected = true;
+        assert_eq!(store.read(), Err(DeviceFault::DeviceUnavailable));
+        assert_eq!(store.clear(), Err(DeviceFault::DeviceUnavailable));
+        store.disconnected = false;
+        store.clear().unwrap();
+        assert_eq!(store.read(), Ok(None));
     }
 
     #[test]

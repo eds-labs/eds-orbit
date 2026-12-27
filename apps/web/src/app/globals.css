@@ -2105,14 +2105,6 @@ select.input:disabled {
 .skeleton:last-child {
   width: min(var(--ods-skeleton-short-width), 60%);
 }
-.spin {
-  animation: spin var(--ods-motion-spinner-duration) var(--ods-motion-spinner-easing) infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes shimmer {
   to {
     background-position: -200% 0;
