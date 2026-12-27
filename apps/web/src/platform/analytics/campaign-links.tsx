@@ -8,6 +8,7 @@ import {
   FieldLabel,
   Input,
   Loading,
+  Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { post, useMutation, useResource } from "@/lib/api";
@@ -384,8 +385,7 @@ function CampaignLinkEditor({ siteId }: { siteId: string }) {
                   <FieldLabel htmlFor={`${id}-aliases`}>
                     {t("aliases")}
                   </FieldLabel>
-                  <textarea
-                    className="input textarea"
+                  <Textarea
                     id={`${id}-aliases`}
                     name="legacyAliases"
                     rows={2}

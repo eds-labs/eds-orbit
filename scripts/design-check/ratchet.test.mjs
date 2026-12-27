@@ -168,7 +168,7 @@ describe("design debt ratchet", () => {
       ],
       exceptions,
       policy: blocking,
-      previous: previous(emptyBaseline),
+      previous: { ...previous(emptyBaseline), exceptions },
     });
 
     expect(result.findings.map(({ status }) => status)).toEqual([
@@ -191,7 +191,7 @@ describe("design debt ratchet", () => {
       findings: [{ ...css, anchor: "rule:.other" }],
       exceptions: exceptionsFor(css),
       policy: blocking,
-      previous: previous(emptyBaseline),
+      previous: { ...previous(emptyBaseline), exceptions: exceptionsFor(css) },
     });
 
     expect(result.findings[0].status).toBe("new");
@@ -199,6 +199,60 @@ describe("design debt ratchet", () => {
       expect.stringContaining("Exception no longer identifies a finding"),
     ]);
   });
+
+  it.each([report, blocking])(
+    "requires the trusted exception before blocking with the previous $mode mode",
+    (policy) => {
+      const exceptions = exceptionsFor(css);
+      const calibrationBaseline = baselineFromFindings([css]);
+      const untrusted = evaluateRatchet({
+        ...empty,
+        findings: [css, other],
+        exceptions: exceptionsFor(other),
+        policy: blocking,
+        previous: previous(calibrationBaseline, policy),
+        baseline: calibrationBaseline,
+        calibrationBaseline,
+      });
+      expect(untrusted.findings.map(({ status }) => status)).toEqual([
+        "known",
+        "new",
+      ]);
+      expect(untrusted.issues).toEqual([
+        expect.stringContaining("differs from the trusted policy"),
+      ]);
+
+      const trusted = evaluateRatchet({
+        ...empty,
+        findings: [css],
+        exceptions,
+        policy: blocking,
+        previous: { ...previous(calibrationBaseline, policy), exceptions },
+        calibrationBaseline,
+      });
+      expect(trusted.findings.map(({ status }) => status)).toEqual([
+        "exception",
+      ]);
+      expect(trusted.issues).toEqual([]);
+
+      const rewritten = evaluateRatchet({
+        ...empty,
+        findings: [css],
+        exceptions: {
+          version: 1,
+          entries: [{ ...exceptions.entries[0], owner: "Unreviewed" }],
+        },
+        policy: blocking,
+        previous: { ...previous(calibrationBaseline, policy), exceptions },
+        baseline: calibrationBaseline,
+        calibrationBaseline,
+      });
+      expect(rewritten.findings.map(({ status }) => status)).toEqual(["known"]);
+      expect(rewritten.issues).toEqual([
+        expect.stringContaining("differs from the trusted policy"),
+      ]);
+    },
+  );
 
   it("allows reporting before approval and uses the independent calibration scan", () => {
     const calibrationBaseline = baselineFromFindings([css]);

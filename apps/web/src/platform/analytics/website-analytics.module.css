@@ -133,17 +133,17 @@
 
 .campaignTools {
   border-top: 1px solid var(--border);
-  padding-top: 16px;
+  padding-top: var(--ods-space-16);
   min-width: 0;
 }
 .campaignTools > summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--ods-weight-semibold);
 }
 .campaignTools[open] > summary {
-  margin-bottom: 16px;
+  margin-bottom: var(--ods-space-16);
 }
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .filters > div:has(select) {
     overflow: clip;
     overflow-clip-margin: 4px;

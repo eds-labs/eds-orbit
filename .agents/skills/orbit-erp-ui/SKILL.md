@@ -62,6 +62,10 @@ Optional additions belong in the delivered standard where useful. Existing
 custom publications keep their saved placements. Add a compatibility check for
 newly mandatory input. See the [full article integration](../../../docs/ORBIT_STUDIO.md#studio-03-full-article-workspace).
 
+Use shared `DateField` and `DateInput` for date-only editors, movement forms,
+and article filters. Preserve the ISO form value and test the localized Orbit
+description after editing or resetting an uncontrolled filter.
+
 For a Studio-enabled table, register new eligible columns and filters with
 stable IDs, authorized projections and approved formats as part of the owning
 feature. Preserve the native adapter for paging, category navigation, filters,

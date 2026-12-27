@@ -157,13 +157,13 @@
 .providerEvidence {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 20px;
+  gap: var(--ods-space-20);
 }
 .providerEvidence > div {
-  padding: 16px;
+  padding: var(--ods-space-16);
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--ods-space-8);
   overflow-wrap: anywhere;
 }
 .providerEvidence h3 {
@@ -174,15 +174,15 @@
 }
 .trendTrack {
   display: block;
-  margin-top: 6px;
-  border-radius: 4px;
+  margin-top: var(--ods-length-6);
+  border-radius: var(--ods-radius-control);
   overflow: hidden;
   background: var(--border);
 }
 .trendNative,
 .trendMatomo {
   display: block;
-  height: 6px;
+  height: var(--ods-length-6);
 }
 .trendNative {
   background: var(--primary);

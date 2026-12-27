@@ -1,0 +1,95 @@
+# ODS 06.G gate acceptance
+
+**Status as of December 27, 2026. Preparation in report mode. Calibration 0/5. Activation and production acceptance pending.**
+
+## Revisions and measurement
+
+- ODS 06 deployment `b07a72df`.
+- ODS 06.1 merge `7f82f91c`, deployed image tag `ods061-7f82f91c`.
+- Starting main `55a60f29efecc1697ec13220b135a67545ddd644`.
+- Fixed calibration source `ea5d9e4bfe98e2393d21cafbcd5b3669e0e82116`.
+- The version 1 policy is in report mode, the versioned baseline is absent, and the exception list is empty. The proposed baseline is an inventory of surviving debt within the original allowance.
+- December 27 diagnostic. Main reported 5,738 findings, including 5,625 known and 113 additional. The checker found 498 resolved instances relative to the calibration source. The scheduled [weekend run](https://github.com/eds-labs/eds-orbit/actions/runs/52073097029) measured an earlier revision, `80771472`. Weekend measurements provide reference data only.
+
+| Scope | Before ODS 06 | ODS 06 | ODS 06.1 / starting main | Preparation candidate |
+| --- | ---: | ---: | ---: | ---: |
+| Orbit Web | 5,972 | 5,816 | 5,738 | 5,628 |
+| Inventory | 472 | 329 | 265 | 265 |
+| Article core | 272 | 129 | 65 | 65 |
+
+Article core uses the Inventory source-name prefixes `inventory.`, `article-`, `category-navigation.`, and `category-management.`. The preparation scan uses the same source scope and calibration tree. The registry adds named equivalents for three existing 40, 48, and 80 rem conditions. The checker continues to flag unnamed conditions. Knowledge of trusted exceptions changes in blocking mode, while both report measurements have zero exceptions.
+
+| Rule | Starting main | Preparation candidate |
+| --- | ---: | ---: |
+| Literal spacing | 2,694 | 2,639 |
+| Literal typography | 1,072 | 1,047 |
+| Literal size | 1,019 | 1,008 |
+| Literal color | 326 | 326 |
+| Responsive breakpoint | 286 | 274 |
+| Literal radius | 249 | 244 |
+| Literal theme fallback | 45 | 45 |
+| Standard component copy | 31 | 29 |
+| Deprecated token | 16 | 16 |
+
+## Review of the 113 additions
+
+The [occurrence ledger](ods-06-g/calibration-additions.tsv) records the exact key, source location on starting main, classification, and disposition. Shared spacing, typography, radius, and touch-target tokens, existing Button and Textarea variants, and named responsive variants address 110 additions. The three remaining occurrences still fail blocking preview.
+
+| Area | Reviewed | Corrected | Open |
+| --- | ---: | ---: | ---: |
+| Logistics | 51 | 50 | 1 |
+| Sales | 48 | 48 | 0 |
+| Analytics, module and platform | 13 | 11 | 2 |
+| Agents | 1 | 1 | 0 |
+| Total | 113 | 110 | 3 |
+
+| Open geometry | Technical rationale to verify | Owner area |
+| --- | --- | --- |
+| `literal-size` · `reports.module.css` · `.providerEvidence` · `grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr))` | Readable minimum width for provider comparison cards. Compare wrapping and column count around the minimum under zoom and long localized text. | Analytics |
+| `literal-size` · `reports.module.css` · `.trendCell` · `min-width: 110px` | Minimum room for the quantitative trend cell and its bars. Verify table overflow stays local and that the minimum is necessary. | Analytics |
+| `literal-size` · `shipment-workflow-label.tsx` · iframe in `ShipmentWorkflowLabelDialog` · `min-h-40` | Native PDF toolbar and document require vertical room on short viewports. Verify the supported viewer and download fallback before deciding on a token or exception. | Logistics |
+
+No exceptions have been approved. A retained occurrence requires a decision for its exact rule, file, structure, value and occurrence, an accountable owner, and an intended removal date where applicable.
+
+## Working-day ledger
+
+Keep the report and metadata for each date. The exact commit, checker tree, CLI, boundary configuration, token source and lockfile identify the measured input. The report contains complete rule and module counts, occurrences, suggestions and the proposed baseline. Compare successive reports by exact key and count. Review the calendar separately for holidays and non-working days. Record false positives, legitimate runtime geometry, Studio and personalization impact, and rule decisions on each accepted day.
+
+| Day | Main measurement and review | Status |
+| --- | --- | --- |
+| 1 | Starting measurements and rule/module counts | Pending |
+| 2 | Additional and removed occurrences and UI review | Pending |
+| 3 | Responsive geometry, Studio layouts and personal sizes | Pending |
+| 4 | Precision, formatting, duplicate counts and exception review | Pending |
+| 5 | Rule freeze, candidate report and preview, and approval evidence | Pending |
+
+`pnpm design:calibrate` records a clean Git revision and exits with the checker's status. The existing Orbit acceptance workflow adds a lightweight inventory job for each main push and the scheduled and manual main runs. The scheduled full acceptance and PR paths remain in place. GitHub artifacts retain paired `measurement.json` and `report.json` files for 30 days. The local command writes to `.runtime/design-calibration/` and can capture evidence before the new job is available on main. Before the job reaches main, open a clean checkout of current `origin/main` with its frozen dependencies installed and run `node /path/to/ods-06-g-calibration/scripts/design-calibration.mjs` from that checkout. This uses the checked-out main revision's checker and records the local snapshot as main only when it matches the live remote tip. A local December 27 run through this path reproduced the 5,738 starting findings. The calendar review determines whether a measurement counts.
+
+## Acceptance and release boundaries
+
+- **Date input.** Shared `DateInput` reads controlled values and tracks uncontrolled initial values, edits, empty values, and native form reset. It preserves the native date picker, ISO submission, forwarded input behavior, and existing descriptions. Orbit formats its readout independently from the browser locale. The browser and operating system control their native picker presentation.
+- **Trust.** The active ratchet compares counts with the previously accepted Git revision. Newly asserted exception keys and edits to their metadata fail blocking evaluation unless those exact entries already exist in the trusted policy. Reviewed exceptions needed at activation belong in a separately approved report-mode change before activation. In a direct-push workflow, reviewing changes to the checker, policy, tokens, exceptions, and CI definition is part of delivery. The post-push CI job observes the result after GitHub has accepted the commit.
+- **Exact delivery.** `pnpm design:delivery` verifies that the clean candidate integrates the current remote main and uses the same checker as lint and CI. The PR compares to its event base SHA. Main-push CI compares to the event's previous SHA. Scheduled CI remains diagnostic.
+- **Verification.** Final acceptance requires the full repository and ERP browser checks on the approved exact candidate after calibration. Native Safari and VoiceOver, and a read-only production check on the demo article after a separately approved deployment, are separate evidence items.
+- **Rollback.** Preparation changes can be reverted independently, with the report policy still active and no schema or saved Studio changes. Once blocking is active, an ordinary revert to report is rejected. An emergency gate rollback requires Mario's explicit approval, an audited change to the trusted enforcement path, and revalidation of the policy and baseline after recovery. Production rollback uses the separately approved previous image pair and its normal health and smoke checks.
+
+## Preparation verification
+
+| Check | Result on the preparation candidate |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm design:check` | Passed. |
+| `pnpm design:check --preview-block` | Exit 1 for the three exact open findings. No ratchet configuration issues. |
+| Framework and operational checks | Passed. The full schema and YAML check reported zero errors and zero warnings. |
+| Checker and primitive tests | 43 passed. Existing fixtures cover normalization, additional occurrences, unknown tokens, responsive conditions, baseline expansion, pruning, policy downgrade and Studio geometry. New fixtures test untrusted exception additions and edits. |
+| `pnpm design:calibrate`, `pnpm design:delivery` | Both recorded the clean candidate `31bfe8d7a24b357e968b87b3332d060f2357a203` against current main in report mode. These December 27 artifacts are diagnostic. |
+| Main-push CI event simulation | The checker used the event's previous SHA and the collector rejected a checkout/SHA mismatch. Workflow YAML parsed locally. Hosted job execution awaits main delivery. |
+| Analytics access matrix and module registry | Both suites passed with 27 tests and synthetic isolated data. |
+| `pnpm test:design:release` | 65 passed on `31bfe8d7` with the pinned Playwright image. Studio on passed 19 visual, 34 Chromium and nine WebKit cases. Studio off passed two visual and one Chromium case. Existing visual references passed without updates. The new date scenario passed in both engines. |
+| Logistics shipment operations | The isolated ERP browser scenario passed, including a manual PDF return. |
+| Isolated date component probe | Chromium 153 and Playwright WebKit 26.6 kept ISO submission and localized DE/EN descriptions for controlled edits, uncontrolled defaults, and native reset with the opposite browser locale. |
+
+## ODS 07 reference and recommendation
+
+The pilot uses the shared ERP workspace with visible wide-screen context, separate narrow-screen context selection, configurable tables, resizable Quick Edit, section navigation for full details, shared Assistant placement, and localized date-only and unit presentation. Personal layouts, panel heights, column resizing and pinning, and older Studio publications retain their existing contracts. These are the reference patterns proposed for the migration waves. The final per-module priorities and baseline require day-five evidence.
+
+**GO for preparation in report mode. NO-GO for activation and ODS 07 migration.** Complete all five reviewed working days, resolve the three outstanding findings or approve exact exceptions, obtain a clean preview and final test results, and record Mario's explicit activation approval.

@@ -1,0 +1,114 @@
+rule	path	anchor	subject	value	reference_line	reference_column	classification	candidate_status
+literal-size	apps/web/src/modules/analytics/reports.module.css	"["".providerEvidence""]"	grid-template-columns	repeat(auto-fit,minmax(min(100%,300px),1fr))	159	3	technical geometry (pending calibration)	open
+literal-spacing	apps/web/src/modules/analytics/reports.module.css	"["".providerEvidence""]"	gap	20px	160	3	avoidable	corrected
+literal-spacing	apps/web/src/modules/analytics/reports.module.css	"["".providerEvidence>div""]"	padding	16px	163	3	avoidable	corrected
+literal-radius	apps/web/src/modules/analytics/reports.module.css	"["".providerEvidence>div""]"	border-radius	8px	166	3	avoidable	corrected
+literal-size	apps/web/src/modules/analytics/reports.module.css	"["".trendCell""]"	min-width	110px	173	3	technical geometry (pending calibration)	open
+literal-spacing	apps/web/src/modules/analytics/reports.module.css	"["".trendTrack""]"	margin-top	6px	177	3	avoidable	corrected
+literal-radius	apps/web/src/modules/analytics/reports.module.css	"["".trendTrack""]"	border-radius	4px	178	3	avoidable	corrected
+literal-size	apps/web/src/modules/analytics/reports.module.css	"["".trendNative,.trendMatomo""]"	height	6px	185	3	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/delivery-shipment-workflow.tsx	DeliveryParcels/div.className	Tailwind spacing	gap-2	180	12	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/delivery-shipment-workflow.tsx	DeliveryParcels/h3.className	Tailwind typography	font-semibold	181	26	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/delivery-shipment-workflow.tsx	DeliveryParcels/p.className	Tailwind typography	text-sm	196	18	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/parcel-lines.tsx	ParcelQuantityFields/p.className	Tailwind typography	text-sm	185	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/ul.className	Tailwind spacing	space-y-2	118	11	avoidable	corrected
+literal-radius	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/li.className	Tailwind radius	rounded-md	131	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/li.className	Tailwind spacing	p-2	131	15	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/li.className	Tailwind typography	text-sm	131	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/div.className	Tailwind spacing	gap-2	133	20	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	BatchEntries/div.className	Tailwind spacing	gap-2	159	22	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/section.className	Tailwind spacing	p-3	388	7	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/section.className	Tailwind spacing	p-4	388	7	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/section.className	media	(min-width:40rem)	388	7	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	Tailwind spacing	gap-2	394	16	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	Tailwind size	min-h-11	411	16	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	Tailwind size	min-h-9	411	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	Tailwind spacing	gap-2	411	16	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	media	(min-width:40rem)	411	16	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/h4.className	Tailwind typography	font-semibold	491	19	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/h4.className	Tailwind typography	font-semibold	558	15	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/p.className	Tailwind typography	text-sm	572	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-batch.tsx	ShipmentWorkflowBatchPanel/div.className	Tailwind spacing	gap-2	579	16	avoidable	corrected
+literal-radius	apps/web/src/modules/logistics/shipment-workflow-label.tsx	ShipmentWorkflowLabelDialog/iframe.className	Tailwind radius	rounded-md	88	17	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-label.tsx	ShipmentWorkflowLabelDialog/iframe.className	Tailwind size	min-h-40	88	17	technical geometry (pending calibration)	open
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-label.tsx	ShipmentWorkflowLabelDialog/div.className	Tailwind spacing	gap-2	105	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/article.className	Tailwind spacing	p-3	322	7	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/article.className	Tailwind spacing	p-4	322	7	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/article.className	media	(min-width:40rem)	322	7	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind spacing	gap-2	327	12	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/h4.className	Tailwind typography	font-semibold	330	11	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/span.className	Tailwind typography	font-normal	333	17	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/span.className	Tailwind typography	text-sm	333	17	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/label.className	Tailwind size	min-h-11	338	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/dl.className	Tailwind spacing	gap-2	348	11	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/dl.className	Tailwind typography	text-sm	348	11	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/dl.className	media	(min-width:40rem)	348	11	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/h5.className	Tailwind typography	font-medium	434	15	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/h5.className	Tailwind typography	text-sm	434	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/ul.className	Tailwind spacing	pl-5	437	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/ul.className	Tailwind spacing	space-y-1	437	15	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/ul.className	Tailwind typography	text-sm	437	15	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/p.className	Tailwind typography	text-sm	451	12	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/p.className	Tailwind typography	text-sm	456	12	avoidable	corrected
+literal-typography	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/p.className	Tailwind typography	text-sm	470	26	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind size	min-h-11	474	12	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind size	min-h-11	474	12	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind size	min-h-9	474	12	avoidable	corrected
+literal-size	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind size	min-h-9	474	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	Tailwind spacing	gap-2	474	12	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	media	(min-width:40rem)	474	12	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/logistics/shipment-workflow-parcel.tsx	ShipmentWorkflowParcelCard/div.className	media	(min-width:40rem)	474	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-draft.tsx	OrderDraftEditor/div.className	Tailwind spacing	mt-4	1707	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-hold.tsx	ScopedHold/div.className	Tailwind spacing	py-2	85	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-hold.tsx	HoldChange/label.className	Tailwind spacing	gap-1	133	14	avoidable	corrected
+literal-size	apps/web/src/modules/sales/order-review-hold.tsx	HoldChange/textarea.className	Tailwind size	min-h-20	138	11	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-hold.tsx	HoldChange/div.className	Tailwind spacing	gap-2	146	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	OrderReviewReasons/ul.className	Tailwind spacing	gap-1	55	9	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	ReviewActions/div.className	Tailwind spacing	gap-2	192	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	ReviewActions/label.className	Tailwind spacing	gap-1	221	18	avoidable	corrected
+literal-size	apps/web/src/modules/sales/order-review-queue.tsx	ReviewActions/textarea.className	Tailwind size	min-h-20	228	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	ReviewActions/div.className	Tailwind spacing	gap-2	235	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	SalesOrderReviewQueue/div.className	Tailwind spacing	gap-3	300	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	SalesOrderReviewQueue/label.className	Tailwind spacing	gap-1	301	16	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	SalesOrderReviewQueue/nav.className	Tailwind spacing	gap-2	400	11	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-queue.tsx	SalesOrderReviewQueue/h2.className	Tailwind typography	font-semibold	436	19	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-queue.tsx	DraftReviewSummary/div.className	Tailwind spacing	gap-2	500	12	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/div.className	Tailwind spacing	gap-4	130	10	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/div.className	media	(min-width:80rem)	130	10	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/div.className	Tailwind spacing	gap-2	135	14	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/h2.className	Tailwind typography	font-semibold	136	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/ul.className	Tailwind spacing	gap-2	164	15	avoidable	corrected
+literal-radius	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/button.className	Tailwind radius	rounded-md	168	19	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/button.className	Tailwind spacing	p-2	168	19	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RuleWorkspace/span.className	Tailwind typography	text-sm	175	25	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/h2.className	Tailwind typography	font-semibold	328	13	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	Tailwind spacing	gap-3	331	14	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	media	(min-width:48rem)	331	14	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	332	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	353	20	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	378	20	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	393	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	416	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	439	18	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/legend.className	Tailwind typography	font-semibold	471	19	avoidable	corrected
+literal-size	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind size	min-h-11	474	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-2	474	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	Tailwind spacing	gap-2	493	15	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	media	(min-width:48rem)	493	15	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	512	22	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	Tailwind spacing	gap-2	564	14	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/section.className	Tailwind spacing	pt-3	603	9	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/h3.className	Tailwind typography	font-semibold	606	13	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	Tailwind spacing	gap-3	607	14	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/div.className	media	(min-width:48rem)	607	14	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	608	18	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RuleEditor/label.className	Tailwind spacing	gap-1	629	20	avoidable	corrected
+literal-typography	apps/web/src/modules/sales/order-review-rules.tsx	RulePreview/p.className	Tailwind typography	font-semibold	717	10	avoidable	corrected
+literal-spacing	apps/web/src/modules/sales/order-review-rules.tsx	RulePreview/dl.className	Tailwind spacing	gap-2	737	11	avoidable	corrected
+responsive-breakpoint	apps/web/src/modules/sales/order-review-rules.tsx	RulePreview/dl.className	media	(min-width:48rem)	737	11	avoidable	corrected
+standard-component-copy	apps/web/src/platform/agents/manual-run.tsx	ConfirmRun/textarea.className	Textarea	input + textarea	98	13	avoidable	corrected
+standard-component-copy	apps/web/src/platform/analytics/campaign-links.tsx	CampaignLinkEditor/textarea.className	Textarea	input + textarea	388	21	avoidable	corrected
+literal-spacing	apps/web/src/platform/analytics/website-analytics.module.css	"["".campaignTools""]"	padding-top	16px	136	3	avoidable	corrected
+literal-typography	apps/web/src/platform/analytics/website-analytics.module.css	"["".campaignTools>summary""]"	font-weight	600	141	3	avoidable	corrected
+literal-spacing	apps/web/src/platform/analytics/website-analytics.module.css	"["".campaignTools[open]>summary""]"	margin-bottom	16px	144	3	avoidable	corrected
+responsive-breakpoint	apps/web/src/platform/analytics/website-analytics.module.css	[]	media	(max-width:760px)	146	1	avoidable	corrected

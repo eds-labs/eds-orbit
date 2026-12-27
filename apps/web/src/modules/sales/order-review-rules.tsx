@@ -127,13 +127,13 @@ function RuleWorkspace({
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
+    <div className="grid min-w-0 items-start gap-ods-16 orbit-sales-review-split:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
       <section
         className="card work-stack min-w-0"
         aria-label={L("Regelversionen", "Rule versions")}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">
+        <div className="flex flex-wrap items-center justify-between gap-ods-8">
+          <h2 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Regelversionen", "Rule versions")}
           </h2>
           <Button
@@ -161,18 +161,18 @@ function RuleWorkspace({
         ) : !list ? (
           <Loading label={L("Regeln werden geladen …", "Loading rules…")} />
         ) : list.items.length ? (
-          <ul className="grid gap-2">
+          <ul className="grid gap-ods-8">
             {list.items.map((rule) => (
               <li key={rule.id}>
                 <button
-                  className="row-button w-full rounded-md border p-2 text-start break-words [overflow-wrap:anywhere]"
+                  className="row-button w-full rounded-ods-control border p-ods-8 text-start break-words [overflow-wrap:anywhere]"
                   type="button"
                   disabled={dirty}
                   aria-pressed={selected?.id === rule.id}
                   onClick={() => open(rule)}
                 >
                   <span className="block">{scopeName(rule.scope, L)}</span>
-                  <span className="block text-sm muted">
+                  <span className="block text-ods-body muted">
                     {L(ruleStates[rule.state][0], ruleStates[rule.state][1])} ·{" "}
                     {L("Version", "Version")} {rule.version}
                   </span>
@@ -325,11 +325,11 @@ function RuleEditor({
         onSubmit={save}
         aria-label={L("Regel bearbeiten", "Edit rule")}
       >
-        <h2 className="font-semibold break-words [overflow-wrap:anywhere]">
+        <h2 className="[font-weight:var(--ods-weight-semibold)] break-words [overflow-wrap:anywhere]">
           {initial ? scopeName(initial.scope, L) : L("Neue Regel", "New rule")}
         </h2>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          <label className="grid gap-1">
+        <div className="grid min-w-0 gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2">
+          <label className="grid gap-ods-4">
             {L("Geltungsbereich", "Scope")}
             <select
               className="input"
@@ -350,7 +350,7 @@ function RuleEditor({
             </select>
           </label>
           {scopeKind === "source_type" && (
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Quelltyp", "Source type")}
               <select
                 className="input"
@@ -375,7 +375,7 @@ function RuleEditor({
             </label>
           )}
           {scopeKind !== "project" && scopeKind !== "source_type" && (
-            <label className="grid gap-1 min-w-0">
+            <label className="grid gap-ods-4 min-w-0">
               {L("Quellen-ID (UUID)", "Source ID (UUID)")}
               <Input
                 value={key}
@@ -390,7 +390,7 @@ function RuleEditor({
               />
             </label>
           )}
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Freigabemodus", "Release mode")}
             <select
               className="input"
@@ -413,7 +413,7 @@ function RuleEditor({
               </option>
             </select>
           </label>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Bestand", "Stock")}
             <select
               className="input"
@@ -436,7 +436,7 @@ function RuleEditor({
               </option>
             </select>
           </label>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Teillieferung", "Partial delivery")}
             <select
               className="input"
@@ -468,10 +468,10 @@ function RuleEditor({
           </label>
         </div>
         <fieldset className="work-stack min-w-0">
-          <legend className="font-semibold">
+          <legend className="[font-weight:var(--ods-weight-semibold)]">
             {L("Zahlungsarten", "Payment methods")}
           </legend>
-          <label className="flex min-h-11 items-center gap-2">
+          <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
             <input
               type="checkbox"
               checked={conditions.payments !== undefined}
@@ -490,7 +490,7 @@ function RuleEditor({
           </label>
           {conditions.payments?.map((payment, index) => (
             <div
-              className="grid min-w-0 items-start gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
+              className="grid min-w-0 items-start gap-ods-8 orbit-sales-review-fields-wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
               key={index}
             >
               <PaymentConditionChoice
@@ -509,7 +509,7 @@ function RuleEditor({
                 }
                 L={L}
               />
-              <label className="grid gap-1">
+              <label className="grid gap-ods-4">
                 {L("Zahlungsprüfung", "Payment check")}
                 <select
                   className="input"
@@ -561,7 +561,7 @@ function RuleEditor({
           )}
         </fieldset>
         {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-ods-8">
           <Button
             type="submit"
             disabled={
@@ -600,12 +600,12 @@ function RuleEditor({
         </div>
       </form>
       <section
-        className="work-stack min-w-0 border-t pt-3"
+        className="work-stack min-w-0 border-t pt-ods-12"
         aria-label={L("Regeltest", "Rule test")}
       >
-        <h3 className="font-semibold">{L("Regel testen", "Test rule")}</h3>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
-          <label className="grid gap-1">
+        <h3 className="[font-weight:var(--ods-weight-semibold)]">{L("Regel testen", "Test rule")}</h3>
+        <div className="grid min-w-0 gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2">
+          <label className="grid gap-ods-4">
             {L("Testgrundlage", "Test input")}
             <select
               className="input"
@@ -626,7 +626,7 @@ function RuleEditor({
             </select>
           </label>
           {testMode === "scenario" ? (
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Testfall", "Scenario")}
               <select
                 className="input"
@@ -714,7 +714,7 @@ function RulePreview({
       role="status"
       data-testid="sales-review-rule-preview"
     >
-      <p className="font-semibold">
+      <p className="[font-weight:var(--ods-weight-semibold)]">
         {canRelease
           ? L("Automatische Freigabe möglich", "Automatic release possible")
           : waiting && !blocking
@@ -734,7 +734,7 @@ function RulePreview({
           )}
         </Alert>
       )}
-      <dl className="grid gap-2 md:grid-cols-2">
+      <dl className="grid gap-ods-8 orbit-sales-review-fields-wide:grid-cols-2">
         <div>
           <dt className="muted">
             {L("Wirksamer Freigabemodus", "Effective release mode")}

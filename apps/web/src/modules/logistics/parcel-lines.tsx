@@ -182,7 +182,7 @@ export function ParcelQuantityFields({
               {line.separatelyShipped &&
                 ` · ${L("Separat versenden", "Ship separately")}`}
             </p>
-            <p className="muted text-sm">
+            <p className="muted text-ods-body">
               {L("Geliefert", "Delivered")}{" "}
               {labels.format(line.deliveredQuantity)} ·{" "}
               {L("Zugewiesen", "Assigned")}{" "}
