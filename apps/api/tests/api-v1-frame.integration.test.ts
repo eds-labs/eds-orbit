@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerModule } from "../../../packages/module-contracts/src/index.ts";
 import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
@@ -10,6 +10,8 @@ import { registerModules } from "../src/modules/registry.ts";
 import { registerTestModules } from "./support/test-modules.ts";
 import type { ModuleContributions } from "../src/platform/modules/contributions.ts";
 import { createApiKey } from "../src/platform/api-keys/keys.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
+import { assertModuleEnabled } from "../src/platform/modules/enforcement.ts";
 import { idempotencyCleanup, idempotent, inV1, page, pageParams, sendCached, V1_LIMITS, v1RateLimit } from "../src/platform/http/v1.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL);
@@ -43,6 +45,12 @@ const probeContributions: ModuleContributions = {
       });
       return sendCached(req, reply, result);
     });
+    app.get("/api/v1/probe/commerce", { config: v1RateLimit("delivery") }, (req) =>
+      inV1(req, "probe:read", async (tx, principal) => {
+        await assertModuleEnabled(tx, principal.scope, "commerce");
+        return { projectId: principal.projectId, role: principal.scope.role };
+      }),
+    );
     app.post("/api/v1/probe/notes", { config: v1RateLimit("management") }, async (req, reply) =>
       inV1(req, "probe:write", (tx, principal) =>
         idempotent(tx, principal, req, reply, async () => {
@@ -128,6 +136,41 @@ describe.skipIf(!enabled)("/api/v1 frame (CH1.2)", () => {
     expect([response.statusCode, response.json().error.code]).toEqual([403, "API_KEY_SCOPE_MISSING"]);
     const write = await call("POST", "/api/v1/probe/notes", readToken, {}, {});
     expect(write.statusCode).toBe(403);
+  });
+
+  it("runs a Commerce gate within the authenticated key's project", async () => {
+    const probe = "/api/v1/probe/commerce";
+    const otherProject = await authDb.project.create({
+      data: { workspaceId, name: "Synthetic v1 without Commerce" },
+    });
+    const otherToken = (await createApiKey(
+      { workspaceId, projectId: otherProject.id, userId: ownerId, role: "owner" },
+      { name: "other project read", scopes: ["probe:read"] },
+    )).token;
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.create({
+      data: { workspaceId, projectId, moduleId: "commerce", enabled: true, moduleVersion: "1.0.0" },
+    }));
+
+    setEntitlementsResolver(() => {
+      const defaults = defaultEntitlements();
+      return { ...defaults, modulesAllowed: new Set([...defaults.modulesAllowed!, "probe", "commerce"]) };
+    });
+    try {
+      vi.stubEnv("ORBIT_COMMERCE", "false");
+      expect((await call("GET", probe, readToken)).statusCode).toBe(404);
+
+      vi.stubEnv("ORBIT_COMMERCE", "true");
+      expect((await call("GET", probe, writeToken)).json().error.code).toBe("API_KEY_SCOPE_MISSING");
+      const response = await call("GET", probe, readToken);
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ projectId, role: "viewer" });
+      const refused = await call("GET", `${probe}?projectId=${projectId}`, otherToken);
+      expect(refused.statusCode).toBe(404);
+    } finally {
+      vi.unstubAllEnvs();
+      registerTestModules([{ module: probeModule, contributions: probeContributions }]);
+      registerModules();
+    }
   });
 
   it("writes once per Idempotency-Key and refuses a reused key for another request", async () => {

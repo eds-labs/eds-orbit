@@ -10,6 +10,7 @@ import {
 } from "../../platform/files/files.ts";
 import { contentDisposition } from "../../platform/files/routes.ts";
 import type { RouteContext } from "../../platform/http/routes.ts";
+import { assertBoundApiPrincipal, assertCommerceApiResource } from "../../platform/api-keys/keys.ts";
 import { inV1, v1RateLimit, V1_PREFIX } from "../../platform/http/v1.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
@@ -315,21 +316,30 @@ export function registerInventoryMediaFileRoutes(
 
   app.get(
     `${V1_PREFIX}/inventory/media/:releaseId`,
-    { config: v1RateLimit("preview") },
+    {
+      config: v1RateLimit("preview"),
+      schema: { querystring: { type: "object", properties: { channelId: { type: "string", format: "uuid" } } } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
     async (req, reply) => {
-      const { scope, releaseId, version } = await inV1(
+      const { principal, releaseId, channelId, version } = await inV1(
         req,
         INVENTORY_MEDIA_DELIVERY_SCOPE,
         async (tx, principal) => {
           const releaseId = uuid(req, "releaseId");
+          const channelId = principal.commerceInstallationId
+            ? z.object({ channelId: z.uuid().optional() }).parse(req.query ?? {}).channelId
+            : undefined;
+          await assertCommerceApiResource(tx, principal, { channelId, capability: "media.read", resourceId: releaseId });
           const version = await resolveReleasedMedia(
             tx,
             principal.scope,
             releaseId,
           );
-          return { scope: principal.scope, releaseId, version };
+          return { principal, releaseId, channelId, version };
         },
       );
+      const { scope } = principal;
       if (!version.file) throw new DomainError("NOT_FOUND", 404);
       const original = await readFile(scope, version.file.id);
       const data = isInventoryRaster(original.file.mime)
@@ -337,6 +347,8 @@ export function registerInventoryMediaFileRoutes(
         : { bytes: original.bytes, ...original.file };
       await scoped(scope.workspaceId, scope.projectId, async (tx) => {
         await assertModuleEnabled(tx, scope, "inventory");
+        await assertBoundApiPrincipal(tx, principal);
+        await assertCommerceApiResource(tx, principal, { channelId, capability: "media.read", resourceId: releaseId });
         const current = await resolveReleasedMedia(tx, scope, releaseId);
         if (current.id !== version.id) throw new DomainError("NOT_FOUND", 404);
       });

@@ -48,8 +48,12 @@ Existing private/personal tasks remain in the shared Work task domain because mo
 without a unified task contract would duplicate privacy and handoff behavior. Collaboration
 owns meetings/chat/calendar projection; task conversion explicitly requires Work.
 Logistics currently creates Sales-linked packages; standalone carrier input is future scope.
-Service, Representatives and Commerce have future definitions only. Commerce remains a
-separate application using future native Sales/Inventory/Logistics contracts.
+AP06.01 registers the separately licensed Orbit Commerce module.
+[The AP06.01 boundary](../erp/requirements/orbit-erp-ap06/AP06.01.md) assigns
+channel configuration, reviewed mappings and ERP-side synchronization to
+Orbit Commerce. Native CRM, Sales, Inventory, Logistics and Finance own
+their records and workflows. EDS Connect remains a separately operated
+application for external provider adapters. Service remains planned.
 
 An old binary cannot necessarily process new service-only Sales rows or Quality measures
 without tasks. Rollback retains additive schema and requires record preflight/quiescence

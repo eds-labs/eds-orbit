@@ -105,8 +105,8 @@
       "orbitModuleKeys": [
         "commerce"
       ],
-      "alignment": "planned",
-      "alignmentNote": "The Commerce definition is planned for a native Orbit integration of the independent Commerce Hub. The workbook connector architecture is a proposal."
+      "alignment": "corresponds",
+      "alignmentNote": "The registered Commerce foundation owns the Orbit side of channels and ERP synchronization. Native owner contracts and channel-specific operations follow in AP06. EDS Connect remains an independent connector application."
     },
     {
       "id": "representatives",

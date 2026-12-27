@@ -728,6 +728,14 @@ try {
   // CH1.3: webhook endpoints are disabled, not deleted; deliveries go by retention.
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "WebhookEndpoint" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE,DELETE ON "WebhookDelivery" TO orbit_app');
+  // AP06.02: Commerce administrative records are retained. The feed and
+  // synchronization artifacts only allow deletion for bounded retention.
+  await migrator.query(`GRANT SELECT, INSERT, UPDATE ON
+    "CommerceInstallation","CommercePlatformAccount","CommerceChannel","CommerceKeyBinding",
+    "CommerceKeyChannelGrant","CommerceDiscoveryProposal","CommerceInboxReceipt","CommerceSyncState"
+    TO orbit_app`);
+  await migrator.query(`GRANT SELECT, INSERT, DELETE ON
+    "CommerceChannelChange","CommerceSyncSnapshot","CommerceSyncCursor" TO orbit_app`);
   // CH1.2: stored v1 answers are written once and removed by retention.
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "ApiIdempotencyKey" TO orbit_app');
   // ADR 0017: applied plans, handoffs and coding work orders stay as the

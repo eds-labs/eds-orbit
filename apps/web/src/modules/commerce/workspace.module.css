@@ -1,0 +1,12 @@
+.records {
+  contain: inline-size;
+  min-width: 0;
+}
+
+.records thead th {
+  color: var(--ods-color-text);
+}
+
+.records fieldset label {
+  display: block;
+}

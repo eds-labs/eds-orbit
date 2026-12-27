@@ -11,6 +11,7 @@ import {
   createApiKey,
   grantableApiScopes,
   listApiKeys,
+  assertBoundApiPrincipal,
   resolveApiKey,
   revokeApiKey,
 } from "./platform/api-keys/keys.ts";
@@ -1333,6 +1334,8 @@ export async function buildServer(
   // The calling key itself: lets an integration check its key and scopes.
   app.get("/api/v1/key", async (req) => {
     const principal = await resolveApiKey(req.headers.authorization);
+    if (principal.commerceInstallationId)
+      await scoped(principal.workspaceId, principal.projectId, (tx) => assertBoundApiPrincipal(tx, principal));
     return {
       prefix: principal.prefix,
       projectId: principal.projectId,

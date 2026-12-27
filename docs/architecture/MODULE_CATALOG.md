@@ -40,7 +40,7 @@ for route validation and contributed views.
 | issues | existing issues manifest/contributions | issue intake/triage; retained additional module | projects-collaboration |
 | service | future repair/warranty/service orders | **planned, not registered**, logistical returns stay Logistics | service-customers |
 | representatives | future independent representative/commission module, EOP #46 | **planned, not registered**, no Inventory requirement | sales-commerce |
-| commerce | future Orbit integration of separate Commerce Hub | **planned, not registered**, no shop/marketplace connectors | sales-commerce |
+| commerce | Orbit integration for external sales channels | Opt-in module with installation, account, channel and discovery authority plus the v1 channel-profile stream. [AP06.02](../erp/requirements/orbit-erp-ap06/AP06.02.md) | sales-commerce |
 
 ## Shared Platform responsibilities
 

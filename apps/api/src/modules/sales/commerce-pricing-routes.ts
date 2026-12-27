@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
-import { COMMERCE_PRICING_READ } from "../../platform/api-keys/keys.ts";
+import { assertCommerceApiResource, COMMERCE_PRICING_READ } from "../../platform/api-keys/keys.ts";
 import {
   inV1,
   page,
@@ -28,6 +28,7 @@ const listQuery = z.strictObject({
   currency: salesPriceCurrency,
   limit: z.coerce.number().int().min(1).max(20).optional(),
   cursor: z.string().max(512).optional(),
+  channelId: uuid.optional(),
 });
 const listResponse = z.strictObject({
   on: salesPriceDay,
@@ -99,6 +100,9 @@ export const commercePricingRoutes: RoutesContribution = ({ app }) => {
       reply.header("Cache-Control", "private, no-store");
       return inV1(req, COMMERCE_PRICING_READ, async (tx, principal) => {
         const query = listQuery.parse(req.query);
+        if (!principal.commerceInstallationId && query.channelId)
+          throw new DomainError("SALES_PRICE_CHANNEL_UNAVAILABLE", 404);
+        await assertCommerceApiResource(tx, principal, { channelId: query.channelId, capability: "pricing.read" });
         const { limit, after } = pageParams(query, 20);
         let afterId: string | undefined;
         if (after) {

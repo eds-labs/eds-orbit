@@ -1,0 +1,254 @@
+import { scoped, type DbTx, type Prisma } from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { commerceChannelView, commerceCheckpoint, commerceReconciliationRequest, commerceSyncFailure } from "../../../../../packages/schemas/src/commerce.ts";
+import type { ApiPrincipal } from "../../platform/api-keys/keys.ts";
+import type { PeriodicTask } from "../../platform/jobs/types.ts";
+import { audit, DomainError, hash } from "../../platform/shared.ts";
+import { commerceSyncContext, commerceTenant, type AuthorizedCommerceChannel } from "./contract.ts";
+import { receiptView } from "./discovery.ts";
+import { channelPayload, channelProfileStream, commerceConflict, commerceNotFound } from "./records.ts";
+
+const day = 86_400_000;
+const retention = 30 * day;
+const expired = () => new DomainError("CURSOR_EXPIRED", 410);
+
+export function publicChannel(access: AuthorizedCommerceChannel) {
+  const sync = access.channel.sync[0];
+  return commerceChannelView.parse({
+    ...channelPayload(access.channel), effectiveCapabilities: access.effective,
+    sync: sync ? {
+      appliedRevision: sync.appliedRevision,
+      lastAttemptAt: sync.lastAttemptAt?.toISOString() ?? null,
+      lastSuccessAt: sync.lastSuccessAt?.toISOString() ?? null,
+      errorCode: sync.errorCode, nextRetryAt: sync.nextRetryAt?.toISOString() ?? null,
+    } : null,
+  });
+}
+
+function syncKey(access: AuthorizedCommerceChannel) {
+  return { ...commerceTenant(access.channel), channelId: access.channel.id, stream: channelProfileStream };
+}
+
+async function issueCursor(tx: DbTx, access: AuthorizedCommerceChannel, revision: number) {
+  const where = { ...syncKey(access), contextHash: commerceSyncContext(access), revision };
+  const existing = await tx.commerceSyncCursor.findFirst({ where });
+  if (existing && existing.expiresAt > new Date()) return existing.id;
+  if (existing) await tx.commerceSyncCursor.deleteMany({ where: { ...where, id: existing.id } });
+  return (await tx.commerceSyncCursor.create({ data: { ...where, expiresAt: new Date(Date.now() + retention) } })).id;
+}
+
+async function readCursor(tx: DbTx, access: AuthorizedCommerceChannel, id: string) {
+  const cursor = await tx.commerceSyncCursor.findFirst({
+    where: { ...syncKey(access), contextHash: commerceSyncContext(access), id },
+  });
+  if (!cursor || cursor.expiresAt <= new Date()) throw expired();
+  const first = await tx.commerceChannelChange.findFirst({
+    where: syncKey(access), orderBy: { revision: "asc" }, select: { revision: true },
+  });
+  if (cursor.revision < access.channel.revision && (!first || cursor.revision < first.revision - 1))
+    throw expired();
+  return cursor;
+}
+
+export async function makeSnapshot(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, requestRef: string) {
+  const where = receiptKey(principal, access, "snapshot", requestRef);
+  const contextHash = commerceSyncContext(access);
+  const previous = await tx.commerceInboxReceipt.findFirst({ where });
+  if (previous) {
+    if (previous.payloadHash !== contextHash || typeof previous.result !== "object" || previous.result === null ||
+        Array.isArray(previous.result) || typeof previous.result.id !== "string" ||
+        typeof previous.result.expiresAt !== "string" || new Date(previous.result.expiresAt) <= new Date())
+      throw expired();
+    return previous.result;
+  }
+  const revision = access.channel.revision;
+  const snapshot = await tx.commerceSyncSnapshot.create({ data: {
+    ...syncKey(access), contextHash: commerceSyncContext(access), revision,
+    cursorId: await issueCursor(tx, access, revision), payload: publicChannel(access),
+    expiresAt: new Date(Date.now() + day),
+  } });
+  const result = { id: snapshot.id, state: "applied", baseCursor: snapshot.cursorId, expiresAt: snapshot.expiresAt.toISOString(), schemaRevision: 1 };
+  await tx.commerceInboxReceipt.create({ data: {
+    ...where, payloadHash: contextHash, keyId: principal.keyId, state: "applied", result,
+  } });
+  return result;
+}
+
+export async function snapshotItems(tx: DbTx, access: AuthorizedCommerceChannel, snapshotId: string) {
+  const snapshot = await tx.commerceSyncSnapshot.findFirst({
+    where: { ...syncKey(access), contextHash: commerceSyncContext(access), id: snapshotId },
+  });
+  if (!snapshot || snapshot.expiresAt <= new Date()) throw expired();
+  return {
+    items: [{ resourceId: access.channel.id, revision: snapshot.revision, payload: commerceChannelView.parse(snapshot.payload) }],
+    nextCursor: null,
+  };
+}
+
+export async function channelChanges(tx: DbTx, access: AuthorizedCommerceChannel, cursorId: string, limit: number) {
+  const after = await readCursor(tx, access, cursorId);
+  const rows = await tx.commerceChannelChange.findMany({
+    where: {
+      ...syncKey(access), revision: { gt: after.revision },
+      ...(access.channel.status !== "active" && { operation: "tombstone", revision: { gt: after.revision, equals: access.channel.revision } }),
+    },
+    orderBy: { revision: "asc" }, take: limit + 1,
+  });
+  const result = rows.slice(0, limit);
+  const highWatermark = await issueCursor(tx, access, result.at(-1)?.revision ?? after.revision);
+  return {
+    items: result.map((row) => ({
+      eventId: row.id, resourceId: row.channelId, revision: row.revision, operation: row.operation,
+      ...(row.operation === "upsert" ? { payload: {
+        resourceId: row.channelId, revision: row.revision,
+        payload: commerceChannelView.parse({
+          ...(row.payload as Record<string, unknown>), effectiveCapabilities: access.effective, sync: null,
+        }),
+      } } : {}),
+    })),
+    // A client may only checkpoint a position actually returned.
+    highWatermark, nextCursor: rows.length > limit ? highWatermark : null,
+  };
+}
+
+function receiptKey(principal: ApiPrincipal, access: AuthorizedCommerceChannel, kind: string, requestRef: string) {
+  return {
+    ...commerceTenant(principal), installationId: access.installation.id,
+    channelId: access.channel.id, kind, requestRef: hash([access.channel.id, requestRef]),
+  };
+}
+
+export async function saveCheckpoint(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, raw: unknown) {
+  const input = commerceCheckpoint.parse(raw);
+  const cursor = await readCursor(tx, access, input.appliedCursor);
+  const where = receiptKey(principal, access, "checkpoint", input.checkpointRef);
+  const payloadHash = hash(input);
+  const previous = await tx.commerceInboxReceipt.findFirst({ where });
+  if (previous) {
+    if (previous.payloadHash !== payloadHash) throw commerceConflict();
+    return receiptView(previous);
+  }
+  const key = syncKey(access);
+  const state = await tx.commerceSyncState.findFirst({ where: key });
+  if (state && cursor.revision < state.appliedRevision) throw commerceConflict();
+  const now = new Date();
+  const data = {
+    appliedRevision: cursor.revision, lastAttemptAt: now, lastSuccessAt: now,
+    ...(cursor.revision === access.channel.revision && { errorCode: null, nextRetryAt: null }),
+  };
+  await tx.commerceSyncState.upsert({
+    where: { workspaceId_projectId_channelId_stream: key }, create: { ...key, ...data }, update: data,
+  });
+  await tx.commercePlatformAccount.updateMany({
+    where: { ...commerceTenant(principal), id: access.channel.accountId }, data: { lastSuccessAt: now },
+  });
+  const receipt = await tx.commerceInboxReceipt.create({ data: { ...where, payloadHash, keyId: principal.keyId, state: "applied" } });
+  await audit(tx, principal.scope, "commerce.sync.checkpoint", receipt.id, { channelId: access.channel.id, revision: cursor.revision });
+  return receiptView(receipt);
+}
+
+export async function reportSyncFailure(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, raw: unknown) {
+  const input = commerceSyncFailure.parse(raw);
+  const where = receiptKey(principal, access, "failure", input.eventRef);
+  const payloadHash = hash(input);
+  const previous = await tx.commerceInboxReceipt.findFirst({ where });
+  if (previous) {
+    if (previous.payloadHash !== payloadHash) throw commerceConflict();
+    return receiptView(previous);
+  }
+  const key = syncKey(access);
+  const state = await tx.commerceSyncState.findFirst({ where: key });
+  if (input.expectedRevision !== access.channel.revision || (state && state.appliedRevision >= input.expectedRevision))
+    throw commerceConflict();
+  const now = new Date();
+  const status = {
+    lastAttemptAt: now, errorCode: input.errorCode,
+    nextRetryAt: input.retryAfterSeconds ? new Date(now.getTime() + input.retryAfterSeconds * 1_000) : null,
+  };
+  await tx.commerceSyncState.upsert({
+    where: { workspaceId_projectId_channelId_stream: key }, create: { ...key, ...status }, update: status,
+  });
+  const result = await tx.commerceInboxReceipt.create({ data: {
+    ...where, payloadHash, keyId: principal.keyId, state: "applied", errorCode: input.errorCode,
+  } });
+  await audit(tx, principal.scope, "commerce.sync.failure_reported", result.id, { channelId: access.channel.id, errorCode: input.errorCode });
+  return receiptView(result);
+}
+
+type ReconcileResult = { comparedRevision: number; behind: boolean; needsSnapshot: boolean };
+
+export function reconciliationView(row: Parameters<typeof receiptView>[0] & { result: Prisma.JsonValue }) {
+  return { ...receiptView(row), stream: channelProfileStream, result: row.result as ReconcileResult | null };
+}
+
+export async function reconcileChannel(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, raw: unknown) {
+  const input = commerceReconciliationRequest.parse(raw);
+  const where = receiptKey(principal, access, "reconciliation", input.reconciliationRef);
+  const payloadHash = hash(input);
+  const previous = await tx.commerceInboxReceipt.findFirst({ where });
+  if (previous) {
+    if (previous.payloadHash !== payloadHash) throw commerceConflict();
+    return reconciliationView(previous);
+  }
+  let position = 0;
+  let needsSnapshot = !input.appliedCursor;
+  if (input.appliedCursor) {
+    try {
+      position = (await readCursor(tx, access, input.appliedCursor)).revision;
+    } catch (error) {
+      if (!(error instanceof DomainError) || error.code !== "CURSOR_EXPIRED") throw error;
+      needsSnapshot = true;
+    }
+  }
+  const result = { comparedRevision: access.channel.revision, behind: position < access.channel.revision, needsSnapshot };
+  const key = syncKey(access);
+  const status = {
+    lastAttemptAt: new Date(),
+    ...(needsSnapshot ? { errorCode: "CURSOR_EXPIRED", nextRetryAt: null }
+      : !result.behind ? { errorCode: null, nextRetryAt: null } : {}),
+  };
+  await tx.commerceSyncState.upsert({
+    where: { workspaceId_projectId_channelId_stream: key }, create: { ...key, ...status }, update: status,
+  });
+  const receipt = await tx.commerceInboxReceipt.create({ data: { ...where, payloadHash, keyId: principal.keyId, state: "applied", result } });
+  await audit(tx, principal.scope, "commerce.sync.reconciled", receipt.id, { channelId: access.channel.id, ...result });
+  return reconciliationView(receipt);
+}
+
+export async function readReconciliation(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, receiptId: string) {
+  const row = await tx.commerceInboxReceipt.findFirst({
+    where: {
+      ...commerceTenant(principal), id: receiptId, channelId: access.channel.id,
+      installationId: access.installation.id, kind: "reconciliation",
+    },
+  });
+  if (!row) throw commerceNotFound();
+  return reconciliationView(row);
+}
+
+const sweepInterval = 3_600_000;
+export const commerceSyncRetention: PeriodicTask = {
+  name: "commerce-sync-retention",
+  retentionWhileDisabled: true,
+  async nextDueAt(tx, scope) {
+    const tenant = commerceTenant(scope);
+    const [snapshot, cursor, change] = await Promise.all([
+      tx.commerceSyncSnapshot.findFirst({ where: tenant, orderBy: { expiresAt: "asc" } }),
+      tx.commerceSyncCursor.findFirst({ where: tenant, orderBy: { expiresAt: "asc" } }),
+      tx.commerceChannelChange.findFirst({ where: tenant, orderBy: { createdAt: "asc" } }),
+    ]);
+    const times = [snapshot?.expiresAt.getTime(), cursor?.expiresAt.getTime(), change && change.createdAt.getTime() + retention]
+      .filter((time): time is number => typeof time === "number");
+    return times.length ? new Date(Math.min(...times)) : null;
+  },
+  async run(scope: Scope) {
+    const now = new Date();
+    const tenant = commerceTenant(scope);
+    await scoped(scope.workspaceId, scope.projectId, async (tx) => {
+      await tx.commerceSyncSnapshot.deleteMany({ where: { ...tenant, expiresAt: { lte: now } } });
+      await tx.commerceSyncCursor.deleteMany({ where: { ...tenant, expiresAt: { lte: now } } });
+      await tx.commerceChannelChange.deleteMany({ where: { ...tenant, createdAt: { lte: new Date(now.getTime() - retention) } } });
+    });
+    return { wakeAt: new Date(now.getTime() + sweepInterval) };
+  },
+};

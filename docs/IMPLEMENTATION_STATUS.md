@@ -1,3 +1,10 @@
+## ERP AP06.02 Commerce channels (local)
+
+Orbit registers installations, platform accounts, sales channels and key
+bindings. Authorized operators review discovery, activate channels and diagnose
+the channel-profile feed under E-Commerce. See the [AP06.02 contract and local
+acceptance](erp/requirements/orbit-erp-ap06/AP06.02.md).
+
 ## ERP AP08-WF.10 acceptance
 
 The [internal ERP acceptance matrix](erp/requirements/ap08-wf10-erp-acceptance.md)
@@ -863,7 +870,7 @@ Ten business domains extracted from Finance/Work; shared catalog, public contrac
 organization activation, signed entitlement evidence and runtime enforcement implemented
 on `codex/orbit-modular-architecture-v2`. Additive compatibility migrations retain physical
 tables, explicit role denies and existing IDs. Grouped navigation and canonical module
-roots retain old bookmarks. Future Service/Representatives/Commerce remain unregistered.
+roots retain old bookmarks. Service remains planned. Representatives is registered without a project view. Commerce lists its own project views when enabled.
 
 Local validation: 8,555 unit/integration tests passed in the full run plus consolidated
 correction and post-review runs (latest result per file),

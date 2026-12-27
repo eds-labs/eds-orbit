@@ -42,6 +42,32 @@ Status: implemented on the Content Hub branch and switched off by default (`ORBI
 - Rollback: switch the flag off. The tables `ApiKey` and `ApiIdempotencyKey` stay; keys can be revoked individually.
 - Stored idempotent answers are deleted hourly after they expire.
 
+## ERP Commerce installations and channels
+
+Use a key issued by the project owner in E-Commerce for one active installation. Installation read and report scopes are independent. Channel access additionally requires a live per-key grant, the scope for the operation and a compatible capability declaration from the installation and the channel. Orbit supports `channel.read`, `sync.read` and `sync.report` for the channel profile. Externally reported capabilities never grant rights. The native owner decides whether to accept proposals and enable the resulting account or channel.
+
+All operations in the table are under `/api/v1/commerce`. Paths and schema definitions are in the [machine OpenAPI](../packages/schemas/openapi-v1.json).
+
+| Method and path | Scope | Behavior |
+| --- | --- | --- |
+| `GET /installation` | `commerce:installation.read` | Installation identity, connector and API versions, granted effective capabilities and last connection. |
+| `PUT /installation/capabilities` | `commerce:installation.report` | Reports capabilities against the expected current installation revision. |
+| `POST /installation/discovery-reports` | `commerce:installation.report` | Accepts up to 100 account or channel proposals per source event with a 256 KiB body limit and returns a receipt. |
+| `GET /installation/discovery-reports/{receiptId}` | `commerce:installation.read` | Reads the durable receipt and sanitized reason codes from the same installation. |
+| `GET /channels`, `GET /channels/{channelId}` | `commerce:channel.read` | Active authorized profiles and sync status. The list supports `q`, `limit` and `cursor`. |
+| `POST /channels/{channelId}/sync/snapshots` | `commerce:sync.report` | Captures a fixed channel-profile revision and base cursor. |
+| `GET /channels/{channelId}/sync/snapshots/{snapshotId}/items` | `commerce:sync.read` | Reads the immutable profile in the snapshot. |
+| `GET /channels/{channelId}/sync/changes` | `commerce:sync.read` | Reads ordered events after a cursor, with event IDs, revisions and upserts or tombstones. |
+| `POST /channels/{channelId}/sync/checkpoints` | `commerce:sync.report` | Acknowledges an applied cursor and prevents revision regression. |
+| `PUT /channels/{channelId}/sync/status` | `commerce:sync.report` | Reports a typed failure against the current unacknowledged revision and an optional bounded retry delay. |
+| `POST /channels/{channelId}/sync/reconciliations` | `commerce:sync.report` | Compares the connector's applied cursor with the latest known profile. |
+| `GET /channels/{channelId}/sync/reconciliations/{receiptId}` | `commerce:sync.read` | Reads the stored comparison. |
+
+Every sync operation additionally requires `commerce:channel.read`. All Commerce writes require `Idempotency-Key`. A transport replay returns the original response, including the original accepted state. Poll the receipt endpoint for an updated outcome. Discovery `reportId`, sync business references and source revisions remain scoped to the installation across key replacement. Requests outside the installation or grant fail with 404, stale revisions with 409 and expired or incompatible sync cursors with 410. Use a fresh snapshot after 410. Channel deactivation immediately removes the active profile. An existing authorized feed can receive its final tombstone. Installation or account deactivation closes the feed entirely. Reactivating a channel requires a fresh snapshot.
+
+Commerce responses use `Cache-Control: private, no-store`. Delivery operations use the existing delivery rate limit and management operations use the management limit. Discovery work is local to Orbit and never contacts the reported provider.
+
+
 ## ERP Commerce pricing
 
 The two read operations below require the project key scope `sales:commerce_pricing.read` and enabled, entitled Sales. Quotes also require Inventory. A project owner grants the scope through the ordinary key-creation API. A key never supplies a project ID in either request.
@@ -53,7 +79,7 @@ The two read operations below require the project key scope `sales:commerce_pric
 
 Add up to 20 list UUIDs in `resourceFilter.salesPriceListIds` to grant explicit nonstandard lists. With no list selection, a quote uses the standard Sales price decision. A list can use an authorized price formula that depends on another list. Grant the resulting list only if its computed prices are intended for delivery. Archived or out-of-period lists produce no current prices.
 
-A channel key can carry up to 20 `resourceFilter.salesChannelIds`. Such requests require one of the granted channel IDs. Commerce must independently confirm the channel's project and availability through `commerceSalesChannels`. A key issued without this filter may request neutral pricing. Orbit currently has no installed Commerce channel authority, so explicit channel requests are unavailable outside the isolated fixture. There is no shop synchronization or automatic provider call.
+An ordinary project key retains its existing neutral price-list and quote behavior. The Commerce owner can issue an installation-bound key with explicit grants to up to 20 channels. Both existing pricing paths and the existing Inventory media release path check that key's live Commerce rights. The price list and the media release accept an optional `channelId` query parameter. A bound key cannot obtain wider access by omitting the channel. Resource delivery for an installation-bound key awaits the channel publication, exact media release and pricing authorities in AP06.03–05, so these requests currently return 404.
 
 Both operations use `Cache-Control: private, no-store` and the v1 preview request limit. The machine quote uses an anonymous pricing context. Its input accepts concrete articles, sale units and dates. It rejects customer, stock position, manual tax and manual price inputs. Its response is restricted to public price decision values and revision references. Conditions, purchase costs, margin evidence, approval candidates and member identifiers remain internal.
 

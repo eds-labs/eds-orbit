@@ -69,6 +69,13 @@ export type ErpTarget = {
   group?: keyof typeof erpGroups;
 };
 
+export const commerceWorkspaceViews = [
+  { id: "commerce-overview", path: "", label: { en: "E-commerce overview", de: "E-Commerce-Übersicht" } },
+  { id: "commerce-channels", path: "channels", label: { en: "Sales channels", de: "Verkaufskanäle" } },
+  { id: "commerce-accounts", path: "accounts", label: { en: "Platform accounts", de: "Plattformkonten" } },
+  { id: "commerce-installations", path: "installations", label: { en: "Connector installations", de: "Connector-Installationen" } },
+] as const;
+
 const read = (moduleId: string, permission = `${moduleId}.read`) => [
   { moduleId, permission },
 ];
@@ -456,6 +463,9 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("logistics"),
     query: { view: "returns" },
   }),
+  ...commerceWorkspaceViews.map(({ id, label }) => target({
+    id, area: "commerce", routeKey: id, icon: "sales", label, requirements: read("commerce"),
+  })),
   target({
     id: "general-settings",
     area: "administration",
