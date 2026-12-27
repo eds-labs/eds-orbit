@@ -18,10 +18,13 @@ const scope = {
 };
 
 describe("workspace presentation preferences", () => {
-  it("isolates pane and tab preferences by user, workspace, project and view", () => {
+  it("isolates pane, tab and context preferences by user, workspace, project and view", () => {
     const baseline = workspacePreferenceKey("pane", scope);
     expect(baseline).toMatch(/^orbit\.workspace\.pane\.v1\./);
     expect(workspacePreferenceKey("tab", scope)).not.toBe(baseline);
+    expect(workspacePreferenceKey("context", scope)).toMatch(/^orbit\.workspace\.context\.v1\./);
+    expect(workspacePreferenceKey("context", { ...scope, projectId: "another" }))
+      .not.toBe(workspacePreferenceKey("context", scope));
     for (const field of Object.keys(scope) as (keyof typeof scope)[]) {
       expect(workspacePreferenceKey("pane", { ...scope, [field]: "another" })).not.toBe(baseline);
       expect(workspacePreferenceKey("pane", { ...scope, [field]: "" })).toBeNull();
@@ -39,8 +42,12 @@ describe("workspace presentation preferences", () => {
     });
     expect(parsePanePreference('{"height":6000,"collapsed":false}').height).toBe(maximumQuickHeight);
     expect(parsePanePreference('{"height":0,"collapsed":false}').height).toBe(minimumQuickHeight);
+    const compactFallback = { height: 400, collapsed: false };
+    expect(parsePanePreference('{"height":240,"collapsed":true}', compactFallback))
+      .toEqual({ height: 240, collapsed: true });
     for (const invalid of [null, "<invalid>", "[]", '{"height":"330","collapsed":true}', '{"height":300,"collapsed":"true"}']) {
       expect(parsePanePreference(invalid)).toEqual(defaultPanePreference);
+      expect(parsePanePreference(invalid, compactFallback)).toEqual(compactFallback);
     }
   });
 

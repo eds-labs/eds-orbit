@@ -1,5 +1,6 @@
 "use client";
 
+import { DateInput } from "@/components/ui/date-field";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ArticleGroupFilters } from "./article-group-filters";
 import type { StudioTableFilterState } from "../../../../../packages/studio/src/table.ts";
@@ -275,8 +276,8 @@ function MasterFiltersForm({
           <FieldLabel htmlFor={id + "-" + field}>
             {fieldLabel(field)}
           </FieldLabel>
-          <Input
-            type="date"
+          <DateInput
+            locale={locale}
             id={id + "-" + field}
             name={field}
             defaultValue={value[field] ?? ""}

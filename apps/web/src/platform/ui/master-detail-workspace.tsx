@@ -15,9 +15,10 @@ import {
 import { ChevronDown, ChevronUp, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
-import { mediaQueries } from "@/platform/design-tokens/tokens.generated";
+import { controlSizes, mediaQueries } from "@/platform/design-tokens/tokens.generated";
 import { RecordPaneDivider } from "./record-workspace";
 import {
+  defaultPanePreference,
   isWorkspaceTabId,
   maximumQuickHeight,
   minimumQuickHeight,
@@ -109,6 +110,12 @@ export function useWorkspaceTabPreference<Id extends string>(
   ] as const;
 }
 
+export function useWorkspaceContextPreference(scope: WorkspacePreferenceScope | null) {
+  const [stored, save] = useStoredPreference(workspacePreferenceKey("context", scope));
+  const open = stored === "expanded" ? true : stored === "collapsed" ? false : undefined;
+  return [open, (next: boolean) => save(next ? "expanded" : "collapsed")] as const;
+}
+
 const labels = {
   en: {
     resize: "Resize quick details",
@@ -158,6 +165,7 @@ export function MasterDetailWorkspace({
   resizeOnMobile = false,
   mobileDefaultHeight,
   controlsInDetail = false,
+  density = "default",
 }: {
   /** Use null for an ephemeral workspace without preference storage. */
   scope: WorkspacePreferenceScope | null;
@@ -175,6 +183,7 @@ export function MasterDetailWorkspace({
   resizeOnMobile?: boolean;
   mobileDefaultHeight?: number;
   controlsInDetail?: boolean;
+  density?: "default" | "compact";
 }) {
   const scopeKey = workspacePreferenceKey("pane", scope);
   const [storedPreference, savePreference] = useStoredPreference(scopeKey);
@@ -184,11 +193,11 @@ export function MasterDetailWorkspace({
       Boolean(mobileDefaultHeight && window.matchMedia(narrowScreen).matches),
     serverNarrowScreen,
   );
-  const stored = parsePanePreference(storedPreference);
-  const preference =
-    !storedPreference && narrow && mobileDefaultHeight
-      ? { ...stored, height: mobileDefaultHeight }
-      : stored;
+  const baseHeight = density === "compact" ? controlSizes.erpQuickPaneDefault : defaultPanePreference.height;
+  const preference = parsePanePreference(storedPreference, {
+    ...defaultPanePreference,
+    height: narrow && mobileDefaultHeight ? mobileDefaultHeight : baseHeight,
+  });
   const [display, setDisplay] = useState({
     scopeKey,
     maximized: false,
@@ -287,6 +296,7 @@ export function MasterDetailWorkspace({
       ref={workspace}
       className={styles.workspace}
       data-mode={mode}
+      data-density={density === "compact" ? density : undefined}
       data-mobile-resize={resizeOnMobile || undefined}
       style={{ "--detail-height": `${preference.height}px` } as CSSProperties}
     >
@@ -296,7 +306,7 @@ export function MasterDetailWorkspace({
         role={masterLabel ? "region" : undefined}
         aria-label={masterLabel}
         hidden={maximized}
-        tabIndex={masterLabel && split ? 0 : undefined}
+        tabIndex={masterLabel && split && density !== "compact" ? 0 : undefined}
       >
         {master}
       </div>

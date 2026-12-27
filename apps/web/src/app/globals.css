@@ -4397,7 +4397,22 @@ body:has(dialog[open]) {
   }
 }
 @media (--orbit-shell-narrow) {
-  .topbar .mobile-brand .brand span {
+  .topbar .mobile-brand .brand span,
+  .standalone-page > header:has(.assistant-bubble) > .brand span {
+    display: none;
+  }
+  .topbar:has(.assistant-bubble) {
+    gap: var(--ods-space-2);
+    padding-inline: var(--ods-space-8);
+  }
+  .topbar:has(.assistant-bubble) :is(.topbar-actions, .language-control, .erp-topbar-start) {
+    gap: var(--ods-space-2);
+  }
+  .erp-shell .topbar:has(.assistant-bubble) .erp-menu-toggle {
+    min-inline-size: var(--ods-mobile-touch-target);
+    padding-inline: var(--ods-space-4);
+  }
+  .erp-shell .topbar:has(.assistant-bubble) .erp-menu-toggle > span {
     display: none;
   }
 }
@@ -5225,30 +5240,19 @@ body:has(dialog[open]) {
   color: var(--danger);
 }
 .assistant-bubble {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 35;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  border: 0;
-  border-radius: 50%;
-  color: #fff;
-  background: linear-gradient(105deg, light-dark(#0969ff, #0758d4), light-dark(#1685ff, #1969d4));
-  box-shadow: 0 8px 24px #0969ff40;
+  position: relative;
+  flex: none;
 }
-.assistant-bubble:hover {
-  background: linear-gradient(105deg, light-dark(#075ee8, #074db9), light-dark(#0979f0, #1263c9));
-}
-.assistant-bubble svg {
-  width: 22px;
-  height: 22px;
-}
-.assistant-bubble[data-open="true"] {
-  visibility: hidden;
+@media (--orbit-shell-desktop) {
+  .sheet.assistant-panel {
+    inline-size: var(--ods-assistant-sheet-width);
+  }
+  body:has(#assistant-panel) .orbit > .workspace {
+    margin-inline-end: var(--ods-assistant-sheet-width);
+  }
+  body:has(#assistant-panel) .standalone-page {
+    padding-inline-end: calc(var(--page-gutter) + var(--ods-assistant-sheet-width));
+  }
 }
 .assistant-bubble-dot {
   position: absolute;
@@ -5587,17 +5591,6 @@ body:has(dialog[open]) {
   gap: 6px;
 }
 @media (--orbit-shell-mobile) {
-  .assistant-bubble[data-above-nav="true"] {
-    bottom: calc(var(--mobile-nav-height) + 12px);
-  }
-  .assistant-bubble {
-    right: 16px;
-    bottom: 16px;
-  }
-  /* The composer of the project chat stays uncovered while typing. */
-  body:has(#orbit-chat-input:focus) .assistant-bubble {
-    display: none;
-  }
   .sheet {
     top: max(8px, env(safe-area-inset-top));
     left: 0;
@@ -5630,13 +5623,7 @@ body:has(dialog[open]) {
     align-self: flex-end;
   }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .assistant-bubble {
-    box-shadow: none;
-  }
-}
 @media (forced-colors: active) {
-  .assistant-bubble,
   .sheet,
   .project-badge {
     border: 1px solid ButtonText;
@@ -7082,9 +7069,6 @@ svg.agent-graph {
       "text text"
       "action action";
     padding: 12px 14px;
-  }
-  body:has(.assistant-bubble[data-above-nav]) .attention-when {
-    margin-inline-end: 52px;
   }
   .attention-action {
     justify-self: start;

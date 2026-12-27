@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabelForCode } from "./unit-label";
 import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
@@ -14,7 +15,7 @@ import type {
   StockTransferPreview,
   StockTransferResult,
 } from "../../../../../packages/schemas/src/inventory-stock-operations";
-import type { ArticleDetail, StockPosition } from "./api";
+import type { ArticleDetail, InventoryUnit, StockPosition } from "./api";
 import type { TrackingPage } from "@/lib/inventory-tracking";
 import type { WarehouseCatalog } from "./warehouse-api";
 import { useInventoryQuery } from "./use-inventory-query";
@@ -45,12 +46,13 @@ function errorMessage(error: unknown, l: L) {
 
 export function ArticleStockTransfers({
   initiallyOpen = false,
-  base, article, locale, warehouses, positionName, canWrite, onChanged, correctionOnly = false,
+  base, article, locale, unitCatalog, warehouses, positionName, canWrite, onChanged, correctionOnly = false,
 }: {
   initiallyOpen?: boolean;
   base: string;
   article: ArticleDetail;
   locale: Locale;
+  unitCatalog?: readonly InventoryUnit[];
   warehouses: WarehouseCatalog | null;
   positionName: (position: StockPosition) => string;
   canWrite: boolean;
@@ -61,7 +63,7 @@ export function ArticleStockTransfers({
   const title = correctionOnly
     ? l("Bestandskorrektur", "Stock correction")
     : l("Umlagerungen und Korrekturen", "Transfers and corrections");
-  const unit = article.baseUnitCode ?? article.unit;
+  const unit = unitLabelForCode(article.baseUnitCode ?? article.unit, locale, unitCatalog);
   const amount = (quantity: number) => `${new Intl.NumberFormat(locale).format(quantity)} ${unit}`;
   const signed = (quantity: number) => `${new Intl.NumberFormat(locale, { signDisplay: "exceptZero" }).format(quantity)} ${unit}`;
   const [open, setOpen] = useState(initiallyOpen);

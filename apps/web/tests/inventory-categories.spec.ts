@@ -456,3 +456,122 @@ test("adds categories by dragging or keyboard and saves one primary through both
     (await request<Article>(page, "GET", articlePath)).categoryIds,
   ).not.toContain(unused.id);
 });
+
+test("uses a real pointer to drag between independently scrolled ERP panes", async ({
+  page,
+}) => {
+  const { api, view } = paths();
+  const token = "CAT-POINTER-" + Date.now();
+  await page.setViewportSize({ width: 1440, height: 768 });
+  await signIn(page);
+  const parent = await request<Category>(page, "POST", `${api}/categories`, {
+    name: `${token} tree`,
+    parentId: null,
+    sortOrder: 0,
+  });
+  const primary = await request<Category>(page, "POST", `${api}/categories`, {
+    name: `${token} primary`,
+    parentId: parent.id,
+    sortOrder: 0,
+  });
+  for (let index = 1; index <= 9; index++) {
+    await request<Category>(page, "POST", `${api}/categories`, {
+      name: `${token} group ${index}`,
+      parentId: parent.id,
+      sortOrder: index,
+    });
+  }
+  const target = await request<Category>(page, "POST", `${api}/categories`, {
+    name: `${token} target with a long category name`,
+    parentId: parent.id,
+    sortOrder: 10,
+  });
+  for (let index = 1; index <= 10; index++) {
+    await request<Article>(page, "POST", `${api}/articles`, {
+      sku: `${token}-${String(index).padStart(2, "0")}`,
+      name: `Synthetic pointer fixture ${index}`,
+      baseUnitCode: "piece",
+      activate: true,
+    });
+  }
+  const article = await request<Article>(page, "POST", `${api}/articles`, {
+    sku: `${token}-99`,
+    name: "Synthetic category drag source",
+    baseUnitCode: "piece",
+    activate: true,
+  });
+  const articlePath = `${api}/articles/${article.id}`;
+  await request<Article>(page, "PATCH", articlePath, {
+    version: article.version,
+    categoryIds: [primary.id],
+    primaryCategoryId: primary.id,
+  });
+
+  await page.goto(view + "?erpView=articles");
+  await expect(page.getByRole("button", { name: "Hide workspace context" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("searchbox", { name: "Search articles", exact: true })
+    .fill(token);
+  const articles = page.getByRole("region", { name: "Articles", exact: true });
+  const grid = articles.getByRole("table", { name: "Articles", exact: true });
+  await expect(grid.getByRole("row")).toHaveCount(12);
+  const tree = page.getByRole("navigation", { name: "Category tree", exact: true });
+  await tree.getByRole("button", { name: `Expand ${parent.name}`, exact: true })
+    .click();
+  const source = grid.getByRole("row").filter({
+    has: page.getByRole("button", { name: `${article.sku} · ${article.name}`, exact: true }),
+  });
+  const destination = tree.locator("[data-category-drop-target]").filter({
+    has: categoryButton(page, target.name, 0),
+  });
+  await expect(source).toHaveAttribute("draggable", "true");
+
+  const treeOffset = await tree.evaluate((element) => element.scrollTop);
+  await source.evaluate((row) => {
+    const table = row.closest(".table-wrap");
+    if (!table) throw new Error("Missing scrollable article table");
+    table.scrollTop +=
+      row.getBoundingClientRect().top - table.getBoundingClientRect().top - table.clientHeight / 2;
+  });
+  const articleOffset = await articles.evaluate((element) => element.scrollTop);
+  expect(articleOffset).toBeGreaterThan(0);
+  expect(await tree.evaluate((element) => element.scrollTop)).toBe(treeOffset);
+  await destination.evaluate((row) => {
+    const tree = row.closest("nav");
+    if (!tree) throw new Error("Missing scrollable category tree");
+    tree.scrollTop +=
+      row.getBoundingClientRect().top - tree.getBoundingClientRect().top - tree.clientHeight / 2;
+  });
+  expect(await tree.evaluate((element) => element.scrollTop)).toBeGreaterThan(treeOffset);
+  expect(await articles.evaluate((element) => element.scrollTop)).toBe(articleOffset);
+
+  async function pointerPosition(control: Locator) {
+    return control.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      return { x, y, reachable: element.contains(document.elementFromPoint(x, y)) };
+    });
+  }
+
+  const from = await pointerPosition(source.getByRole("cell").first());
+  const to = await pointerPosition(destination.getByRole("button", { name: `${target.name} 0`, exact: true }));
+  expect(from.reachable).toBe(true);
+  expect(to.reachable).toBe(true);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(from.x + 12, from.y, { steps: 4 });
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    // WebKit requires a second move over the drop target to issue dragover.
+    await page.mouse.move(to.x + 1, to.y);
+    await expect(destination).toHaveAttribute("data-drop-active", "true");
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(page.getByText(`The item was assigned to “${target.name}”.`))
+    .toBeVisible();
+  const saved = await request<Article>(page, "GET", articlePath);
+  expect(new Set(saved.categoryIds)).toEqual(new Set([primary.id, target.id]));
+  expect(saved.primaryCategoryId).toBe(primary.id);
+});

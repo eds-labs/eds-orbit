@@ -16,7 +16,7 @@ import {
   writeBubbleHidden,
   type AssistantContextValue,
 } from "./assistant-context";
-import { AssistantBubble, shortcutLabel } from "./assistant-bubble";
+import { AssistantLauncher, shortcutLabel } from "./assistant-bubble";
 import { AssistantPanel } from "./assistant-panel";
 import type { AssistantConversation } from "./use-assistant-conversation";
 
@@ -150,24 +150,33 @@ describe("the assistant across navigation (WP3.8)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the bubble above the phone bar with its state and shortcut", () => {
+  it("renders the header launcher with its state and shortcut", () => {
+    const launcherRef = { current: null };
     const html = renderToStaticMarkup(
-      <AssistantContext.Provider value={context({ unseen: true })}>
-        <AssistantBubble aboveNav />
+      <AssistantContext.Provider value={context({ launcherRef, unseen: true })}>
+        <AssistantLauncher />
       </AssistantContext.Provider>,
     );
-    expect(html).toContain('data-above-nav="true"');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('aria-keyshortcuts="Control+K Meta+K"');
     expect(html).toContain("Open Orbit Assistant (new reply)");
     expect(html).toContain("assistant-bubble-dot");
     expect(
       renderToStaticMarkup(
-        <AssistantContext.Provider value={context()}>
-          <AssistantBubble aboveNav={false} />
+        <AssistantContext.Provider
+          value={context({ launcherRef, isOpen: true })}
+        >
+          <AssistantLauncher />
         </AssistantContext.Provider>,
       ),
-    ).not.toContain("data-above-nav");
+    ).toContain('aria-controls="assistant-panel"');
+    expect(
+      renderToStaticMarkup(
+        <AssistantContext.Provider value={context()}>
+          <AssistantLauncher />
+        </AssistantContext.Provider>,
+      ),
+    ).toBe("");
   });
 
   it("renders the open panel with the focus switch, controls and composer", () => {

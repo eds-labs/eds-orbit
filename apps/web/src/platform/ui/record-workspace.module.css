@@ -1,6 +1,6 @@
 .workspace {
   display: grid;
-  grid-template-columns: clamp(152px, 28%, 232px) minmax(0, 1fr);
+  grid-template-columns: var(--ods-record-context-rail) minmax(0, 1fr);
   gap: var(--page-gutter);
   align-items: start;
   min-inline-size: 0;
@@ -129,6 +129,16 @@
   flex: 0 0 auto;
 }
 
+@media (--orbit-shell-desktop) {
+  .compactTable:not([data-studio-table]) td {
+    padding-block: var(--ods-space-4);
+  }
+
+  .compactTable .sortButton {
+    min-block-size: var(--ods-button-height-small);
+  }
+}
+
 .columnSettings {
   border-block-end: 1px solid var(--ods-color-border-default);
 }
@@ -150,6 +160,10 @@
   max-inline-size: 440px;
   padding: 0 var(--ods-space-12) var(--ods-space-12);
   font-size: var(--ods-font-size-label);
+}
+
+.toolbarColumnControls {
+  padding: 0;
 }
 
 .columnControls > button {

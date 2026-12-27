@@ -89,7 +89,9 @@
 
 /* Workspace context / Local navigation and responsive frame */
 .contextToggle {
-  margin-block-end: 10px;
+  margin-block-end: var(--ods-space-8);
+  max-inline-size: 100%;
+  white-space: normal;
 }
 .workContext:not(:has(.local:not(:empty))) > .contextToggle,
 .local:empty,
@@ -102,12 +104,45 @@
 }
 /* Compact ERP workspaces / Outer gutters and context spacing */
 :global(main.main):has(.compactWorkContext) {
-  padding-block-start: 16px;
-  padding-inline: 16px;
+  padding-block-start: var(--ods-space-16);
+  padding-inline: var(--ods-space-16);
 }
 
 .compactWorkContext > .frame {
-  gap: 12px;
+  gap: var(--ods-space-12);
+}
+
+.workContext[data-erp-context-layout="stacked"] > .frame {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workContext[data-erp-context-layout="rail"]:has(.local:not(:empty)) {
+  display: grid;
+  grid-template-columns: var(--ods-record-context-rail) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: var(--ods-space-12);
+  min-inline-size: 0;
+}
+
+.workContext[data-erp-context-layout="rail"] > .contextToggle {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: start;
+}
+
+.workContext[data-erp-context-layout="rail"]:has(.local:not(:empty)) > .frame {
+  display: contents;
+}
+
+.workContext[data-erp-context-layout="rail"] > .frame > :first-child {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.workContext[data-erp-context-layout="rail"] > .frame > :last-child {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 @media (--orbit-erp-inline-filters-compact) {

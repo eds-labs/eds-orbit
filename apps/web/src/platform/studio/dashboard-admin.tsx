@@ -223,12 +223,12 @@ function DashboardEditor({
         title={definition.title[locale]}
         description={definition.description[locale]}
       >
-        <Button type="button" variant="outline" asChild>
+        <Button variant="outline" asChild>
           <Link href={catalogHref}>
             {l("Alle Dashboards", "All dashboards")}
           </Link>
         </Button>
-        <Button type="button" variant="outline" asChild>
+        <Button variant="outline" asChild>
           <Link href={dashboardRuntimeHref(projectId, definition.id)}>
             {l("Dashboard öffnen", "Open dashboard")}
           </Link>

@@ -1,3 +1,4 @@
+import { openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -589,6 +590,7 @@ test("uses a customized Quick price tab and recovers omitted purchase controls",
     await custom.click();
     await expect(standardNet(page)).toBeEditable();
     await expect(quick.getByRole("button", { name: "Add supplier", exact: true })).toHaveCount(0);
+    await openArticleQuickLayoutOptions(quick);
     const standardPrices = quick.getByRole("button", { name: "Open standard prices", exact: true });
     await expect(standardPrices).toBeEnabled();
     await standardPrices.click();

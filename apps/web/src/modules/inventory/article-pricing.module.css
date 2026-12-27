@@ -1,6 +1,6 @@
 .rows {
   display: grid;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -9,11 +9,11 @@
 
 .card {
   display: grid;
-  gap: 0.5rem;
-  padding: 0.9rem;
+  gap: var(--ods-space-8);
+  padding: var(--ods-space-16);
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--ods-radius-panel);
   overflow-wrap: anywhere;
 }
 
@@ -27,7 +27,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--ods-space-8);
   min-width: 0;
 }
 
@@ -38,7 +38,7 @@
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.65rem 1rem;
+  gap: var(--ods-space-12) var(--ods-space-16);
   margin: 0;
 }
 
@@ -48,15 +48,15 @@
 
 .facts dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: var(--ods-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .advanced {
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding-inline: 0.9rem;
+  border-radius: var(--ods-radius-panel);
+  padding-inline: var(--ods-space-16);
 }
 
 .advanced summary,
@@ -65,16 +65,16 @@
 }
 
 .advanced > summary {
-  padding-block: 0.75rem;
-  font-weight: 600;
+  padding-block: var(--ods-space-12);
+  font-weight: var(--ods-weight-semibold);
 }
 
 .advanced[open] {
-  padding-bottom: 0.9rem;
+  padding-block-end: var(--ods-space-16);
 }
 
 .quoteDetails[open] > summary {
-  margin-bottom: 0.5rem;
+  margin-block-end: var(--ods-space-8);
 }
 
 .priceCurrency {
@@ -85,7 +85,7 @@
 .priceFields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
   min-width: 0;
 }
 
@@ -99,10 +99,10 @@
 
 .taxPreview {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--ods-space-8);
   min-width: 0;
   margin: 0;
-  padding: 0.75rem;
+  padding: var(--ods-space-12);
   border: 1px solid var(--border);
-  border-radius: var(--radius, 0.5rem);
+  border-radius: var(--ods-radius-panel);
 }

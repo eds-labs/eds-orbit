@@ -25,7 +25,6 @@ import {
   type AssistantContextValue,
 } from "./assistant-context";
 import { ChatKitHostProvider } from "./chatkit-host";
-import { AssistantBubble } from "./assistant-bubble";
 import { AssistantPanel } from "./assistant-panel";
 
 // The personal Orbit Assistant in the shell (ADR 0022 D-10, WP3.8): one
@@ -52,7 +51,7 @@ export function AssistantProvider({
   /** The organization whose personal space is used; else the server's default. */
   workspaceId?: string;
   links: AssistantLinks;
-  /** The page has the phone bottom bar: the bubble and sheet sit above it. */
+  /** The page has a phone bottom bar and the sheet sits above it. */
   aboveNav: boolean;
   children: ReactNode;
 }) {
@@ -152,6 +151,7 @@ export function AssistantProvider({
       ),
     [identity.projects, data?.workspaceId],
   );
+  const onPage = pathname === ASSISTANT_PAGE;
   const value: AssistantContextValue = {
     available,
     enabled,
@@ -166,21 +166,18 @@ export function AssistantProvider({
     projects,
     input,
     setInput,
+    launcherRef: available && !onPage && !bubbleHidden ? bubbleRef : undefined,
     bubbleHidden,
     setBubbleHidden,
     unseen,
     identity,
     refreshStatus: status.refresh,
   };
-  const onPage = pathname === ASSISTANT_PAGE;
   return (
     <AssistantLinkContext.Provider value={links}>
       <AssistantContext.Provider value={value}>
         <ChatKitHostProvider>
           {children}
-          {available && !onPage && !bubbleHidden && (
-            <AssistantBubble ref={bubbleRef} aboveNav={aboveNav} />
-          )}
           {available && !onPage && (
             <AssistantPanel aboveNav={aboveNav} returnFocus={bubbleRef} />
           )}

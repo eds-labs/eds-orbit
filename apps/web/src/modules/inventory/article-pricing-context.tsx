@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Alert, Button, Input } from "@/components/ui/primitives";
 import {
   PricingCurrencySelect,
@@ -149,7 +150,7 @@ export function ArticlePricingContext({
   return (
     <form className="work-stack" onSubmit={submit}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field name={L("Stichtag", "Price date")}><Input type="date" required value={draft.on} onChange={(event) => update({ on: event.target.value })} /></Field>
+        <DateField label={L("Stichtag", "Price date")} locale={locale} required value={draft.on} onChange={(event) => update({ on: event.target.value })} />
         <Field name={L("Menge", "Quantity")}><Input inputMode="decimal" required maxLength={26} value={draft.quantity} onChange={(event) => update({ quantity: event.target.value })} /></Field>
         <Field name={L("Verkaufseinheit", "Sales unit")}>
           <select className={pricingControl} value={draft.unit ?? ""} onChange={(event) => update({ unit: event.target.value })}>

@@ -1,3 +1,4 @@
+import { DateField } from "./date-field";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -34,16 +35,28 @@ describe("ODS primitives", () => {
   });
 
   it("renders disabled links as named placeholders without a navigation target", () => {
-    for (const props of [
-      { disabled: true },
-      { "aria-disabled": true },
+    for (const [disabled, outerAria, linkAria] of [
+      [true, false, false],
+      [undefined, true, false],
+      [false, "true", false],
+      [false, false, true],
+      [undefined, undefined, "true"],
+      [true, true, true],
     ] as const) {
       const markup = renderToStaticMarkup(
-        <Button asChild variant="secondary" {...props}>
+        <Button
+          asChild
+          variant="secondary"
+          disabled={disabled}
+          aria-disabled={outerAria}
+        >
           <a
             href="/export"
             target="_blank"
+            aria-disabled={linkAria}
+            aria-label="Export record"
             aria-describedby="reason"
+            aria-description="Report required"
             tabIndex={0}
           >
             Export
@@ -51,10 +64,48 @@ describe("ODS primitives", () => {
         </Button>,
       );
       expect(markup).toContain('<span role="link" aria-disabled="true"');
+      expect(markup).toContain('aria-label="Export record"');
       expect(markup).toContain('aria-describedby="reason"');
+      expect(markup).toContain('aria-description="Report required"');
+      expect(markup).toContain('class="button button-outline"');
       expect(markup).toContain(">Export</span>");
       expect(markup).not.toMatch(/<a\b|href=|target=|tabindex=/i);
     }
+
+    const enabled = renderToStaticMarkup(
+      <Button asChild disabled={false} aria-disabled="false">
+        <a href="/export" aria-disabled={false}>
+          Export
+        </a>
+      </Button>,
+    );
+    expect(enabled).toMatch(/^<a\b/);
+    expect(enabled).toContain('href="/export"');
+  });
+
+  it("distinguishes focusable aria-disabled buttons from native disabled buttons", () => {
+    const focusable = renderToStaticMarkup(
+      <Button
+        type="submit"
+        aria-disabled="true"
+        aria-label="Save record"
+        aria-describedby="reason"
+      >
+        Save
+      </Button>,
+    );
+    expect(focusable).toContain('aria-disabled="true"');
+    expect(focusable).toContain('aria-label="Save record"');
+    expect(focusable).toContain('aria-describedby="reason"');
+    expect(focusable).not.toMatch(/\sdisabled=|\stabindex=/i);
+
+    const native = renderToStaticMarkup(
+      <Button disabled aria-disabled={false}>
+        Save
+      </Button>,
+    );
+    expect(native).toContain(' disabled=""');
+    expect(native).not.toContain('aria-disabled="false"');
   });
 
   it("blocks native loading actions and retains their accessible names", () => {
@@ -74,6 +125,39 @@ describe("ODS primitives", () => {
     );
     expect(icon).toContain('type="button"');
     expect(icon).toContain('aria-label="Close"');
+  });
+
+  it("describes a native date in the Orbit language while keeping its ISO value", () => {
+    for (const [locale, languageTag, date] of [
+      ["de", "de-DE", "16.03.2026"],
+      ["en", "en-US", "Mar 16, 2026"],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <DateField
+          label="Date"
+          locale={locale}
+          id="date"
+          name="day"
+          value="2026-03-16"
+          aria-describedby="validation"
+          min="2026-03-01"
+          required
+          readOnly
+        />,
+      );
+      expect(html).toContain('<label for="date"');
+      expect(html).toContain('type="date"');
+      expect(html).toContain(`lang="${languageTag}"`);
+      expect(html).toContain('name="day"');
+      expect(html).toContain('value="2026-03-16"');
+      expect(html).toContain('min="2026-03-01"');
+      expect(html).toContain('required=""');
+      expect(html).toMatch(/readonly=""/i);
+      const readoutId = /aria-describedby="validation ([^"]+)"/.exec(html)?.[1];
+      expect(readoutId).toBeTruthy();
+      expect(html).toContain(`id="${readoutId}"`);
+      expect(html).toContain(date);
+    }
   });
 
   it("renders native controls with their form names, values, and state", () => {

@@ -1,4 +1,4 @@
-import { openArticleListOption } from "./article-list-options-helpers";
+import { openArticleListOption, openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -87,7 +87,7 @@ async function selectArticle(
   );
   await page.goto(list);
   if (profile === "quick") {
-    await openArticleListOption(page, "Orbit Studio");
+    await openArticleListOption(page, "Columns and sorting");
     await expect(
       page.getByRole("button", { name: "Customize columns", exact: true }),
     ).toBeVisible();
@@ -311,6 +311,7 @@ test("designer publishes a quick layout without changing list or full article re
     ),
   );
   await selectArticle(page, list, first, key);
+  await openArticleQuickLayoutOptions(page.getByRole("region", { name: "Article quick details" }));
   await page.getByRole("link", { name: "Edit layout", exact: true }).click();
   const name = page.getByLabel("Layout name", { exact: true });
   await expect(name).toBeVisible();

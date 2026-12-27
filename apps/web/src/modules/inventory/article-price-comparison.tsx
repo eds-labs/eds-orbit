@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
+import { DateField } from "@/components/ui/date-field";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -266,15 +268,13 @@ export function ArticlePriceComparison({
             onChange={(event) => setCurrency(event.target.value)}
           />
         </label>
-        <label>
-          {de ? "Preisdatum" : "Price date"}
-          <Input
-            type="date"
-            required
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </label>
+        <DateField
+          label={de ? "Preisdatum" : "Price date"}
+          locale={locale}
+          required
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
         <label>
           {de ? "Lieferweg" : "Delivery mode"}
           <select
@@ -521,8 +521,8 @@ export function ArticlePriceComparison({
                                 </span>
                               )}
                               <span>
-                                {quote.validFrom}
-                                {quote.validUntil && ` – ${quote.validUntil}`}
+                                {formatDateOnly(quote.validFrom, locale)}
+                                {quote.validUntil && ` – ${formatDateOnly(quote.validUntil, locale)}`}
                               </span>
                             </div>
                           ) : (

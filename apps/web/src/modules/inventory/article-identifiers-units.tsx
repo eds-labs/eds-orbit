@@ -12,7 +12,7 @@ import type {
   ArticleUnitDraft,
   IdentifierDraft,
 } from "./article-draft-collections";
-import { unitLabel } from "./unit-label";
+import { unitLabel, unitLabelForCode } from "./unit-label";
 import styles from "./article-details.module.css";
 
 type Localize = (de: string, en: string) => string;
@@ -43,6 +43,8 @@ export function ArticleIdentifiers({
   write,
   saving,
   L,
+  locale,
+  catalog,
   fieldId,
   errorId,
 }: {
@@ -52,6 +54,8 @@ export function ArticleIdentifiers({
   write: boolean;
   saving: boolean;
   L: Localize;
+  locale: Locale;
+  catalog: readonly InventoryUnit[];
   fieldId: string;
   errorId?: string;
 }) {
@@ -148,12 +152,12 @@ export function ArticleIdentifiers({
                         {row.unitCode &&
                           !packagingCodes.includes(row.unitCode) && (
                             <option value={row.unitCode} disabled>
-                              {row.unitCode}
+                              {unitLabelForCode(row.unitCode, locale, catalog)}
                             </option>
                           )}
                         {packagingCodes.map((code) => (
                           <option key={code} value={code}>
-                            {code}
+                            {unitLabelForCode(code, locale, catalog)}
                           </option>
                         ))}
                       </Select>
@@ -185,7 +189,7 @@ export function ArticleIdentifiers({
                 {row.unitCode && (
                   <div>
                     <dt>{L("Verpackungseinheit", "Packaging unit")}</dt>
-                    <dd>{row.unitCode}</dd>
+                    <dd>{unitLabelForCode(row.unitCode, locale, catalog)}</dd>
                   </div>
                 )}
               </dl>
@@ -253,6 +257,7 @@ export function ArticleUnits({
   const choices = new Map(catalog.map((unit) => [unit.code, unit]));
   const roleLabels = roles(L);
   const baseUnit = baseUnitCode ? choices.get(baseUnitCode) : undefined;
+  const displayUnit = (code: string) => unitLabelForCode(code, locale, catalog);
   function usableUnits(except?: string) {
     const physicalDimension =
       baseUnit?.dimension === "package"
@@ -291,8 +296,8 @@ export function ArticleUnits({
               `Base unit: ${unitLabel(baseUnit, locale)}`,
             )
           : L(
-              `Bestehende Einheit: ${legacyUnit}`,
-              `Existing unit: ${legacyUnit}`,
+              `Bestehende Einheit: ${displayUnit(legacyUnit)}`,
+              `Existing unit: ${displayUnit(legacyUnit)}`,
             )}
       </FieldHint>
       {!baseUnitCode && (
@@ -344,7 +349,7 @@ export function ArticleUnits({
                     {row.unitCode &&
                       !alternatives.some(
                         ({ code }) => code === row.unitCode,
-                      ) && <option value={row.unitCode}>{row.unitCode}</option>}
+                      ) && <option value={row.unitCode}>{displayUnit(row.unitCode)}</option>}
                     {alternatives.map((unit) => (
                       <option key={unit.code} value={unit.code}>
                         {unitLabel(unit, locale)}
@@ -414,7 +419,7 @@ export function ArticleUnits({
                   chosen && (
                     <FieldHint>
                       {row.numerator && row.denominator
-                        ? `1 ${row.unitCode} = ${row.numerator}/${row.denominator} ${baseUnitCode}`
+                        ? `1 ${displayUnit(row.unitCode)} = ${row.numerator}/${row.denominator} ${displayUnit(baseUnitCode ?? legacyUnit)}`
                         : L(
                             "Der Faktor ergibt sich aus dem Einheitenstamm.",
                             "The ratio is derived from the unit catalog.",
@@ -441,14 +446,14 @@ export function ArticleUnits({
             ) : (
               <dl className={styles.facts} key={row.clientKey}>
                 <div>
-                  <dt>{chosen ? unitLabel(chosen, locale) : row.unitCode}</dt>
+                  <dt>{displayUnit(row.unitCode)}</dt>
                   <dd>
                     {row.roles.map((role) => roleLabels[role]).join(", ")}
                   </dd>
                 </div>
                 <div>
                   <dt>{L("Umrechnung", "Conversion")}</dt>
-                  <dd>{`1 ${row.unitCode} = ${row.numerator}/${row.denominator} ${baseUnitCode ?? legacyUnit}`}</dd>
+                  <dd>{`1 ${displayUnit(row.unitCode)} = ${row.numerator}/${row.denominator} ${displayUnit(baseUnitCode ?? legacyUnit)}`}</dd>
                 </div>
               </dl>
             );

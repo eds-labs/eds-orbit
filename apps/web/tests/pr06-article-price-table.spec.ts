@@ -42,7 +42,7 @@ test("persists optional pricing columns and compares only visible page values", 
   const search = page.getByLabel("Search articles", { exact: true });
   const articles = page.getByRole("table", { name: "Articles", exact: true });
   async function searchFixtures() {
-    await expect(page.getByRole("button", { name: "Orbit Studio", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Columns and sorting", exact: true })).toBeVisible();
     await search.fill(prefix);
     await search.press("Enter");
     await expect(articles.getByRole("row")).toHaveCount(4);
@@ -59,7 +59,7 @@ test("persists optional pricing columns and compares only visible page values", 
   }, "PUT"));
   await page.reload();
   await searchFixtures();
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await page.getByRole("button", { name: "Customize columns" }).click();
   const edit = page.getByRole("dialog", { name: "Customize columns" });
   await edit.getByRole("checkbox", { name: "Selected Sales list net", exact: true }).check();

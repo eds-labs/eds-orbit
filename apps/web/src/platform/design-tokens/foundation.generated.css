@@ -271,6 +271,14 @@
   --ods-modal-width: 540px;
   --ods-modal-width-wide: 780px;
   --ods-sheet-width: 420px;
+  --ods-assistant-sheet-width: min(var(--ods-sheet-width), 32vi);
+  --ods-record-fact-column-minimum: 9.375rem;
+  --ods-record-context-rail: clamp(152px, 28%, 232px);
+  --ods-record-split-list-minimum: 12rem;
+  --ods-record-split-list-maximum: 22rem;
+  --ods-record-split-chrome-reserve: 21rem;
+  --ods-dialog-impact-list-height: 10rem;
+  --ods-record-context-tree-height: min(52dvh, 500px);
   --ods-sheet-shadow: -18px 0 60px var(--ods-color-navy-shadow-sheet);
   --ods-sheet-shadow-mobile: 0 -12px 48px
     var(--ods-color-navy-shadow-sheet-mobile);

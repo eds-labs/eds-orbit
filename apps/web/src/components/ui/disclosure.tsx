@@ -6,13 +6,20 @@ export function Disclosure({
   title,
   children,
   className,
+  density = "default",
   ...details
 }: Omit<ComponentPropsWithoutRef<"details">, "title" | "children"> & {
   title: ReactNode;
   children: ReactNode;
+  density?: "default" | "compact";
 }) {
   return (
-    <details {...details} data-disclosure-style="custom" className={className ? `${styles.disclosure} ${className}` : styles.disclosure}>
+    <details
+      {...details}
+      data-disclosure-style="custom"
+      data-density={density === "compact" ? density : undefined}
+      className={className ? `${styles.disclosure} ${className}` : styles.disclosure}
+    >
       <summary>
         <span>{title}</span>
         <ChevronDown className={styles.disclosureChevron} aria-hidden="true" />

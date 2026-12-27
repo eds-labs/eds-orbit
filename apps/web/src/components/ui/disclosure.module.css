@@ -20,6 +20,14 @@
   overflow-wrap: anywhere;
 }
 
+@media (--orbit-shell-desktop) {
+  .disclosure[data-density="compact"] > summary {
+    min-block-size: var(--ods-button-height-small);
+    padding-block: var(--ods-space-4);
+    font-size: var(--ods-button-font-size-compact);
+  }
+}
+
 .disclosure > summary::-webkit-details-marker {
   display: none;
 }
@@ -93,6 +101,13 @@
   font-weight: var(--ods-weight-semibold);
   text-align: start;
   overflow-wrap: anywhere;
+}
+
+.listOptionActions {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: auto;
 }
 
 .listOptionButton:hover,

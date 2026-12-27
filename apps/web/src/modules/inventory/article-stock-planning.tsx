@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabelForCode } from "./unit-label";
 import Link from "next/link";
 import type { output } from "zod";
 import { useId, useRef, useState, type FormEvent } from "react";
@@ -15,7 +16,7 @@ import type {
   planningProcurementOptions,
   planningProcurementResult,
 } from "../../../../../packages/schemas/src/purchasing-replenishment";
-import type { ArticleDetail } from "./api";
+import type { ArticleDetail, InventoryUnit } from "./api";
 import type { WarehouseCatalog } from "./warehouse-api";
 import { useInventoryQuery } from "./use-inventory-query";
 
@@ -37,6 +38,7 @@ export function ArticleStockPlanning({
   projectId,
   warehouses,
   locale,
+  unitCatalog,
   write,
   purchasingWrite,
 }: {
@@ -46,6 +48,7 @@ export function ArticleStockPlanning({
   projectId: string;
   warehouses: WarehouseCatalog | null;
   locale: Locale;
+  unitCatalog?: readonly InventoryUnit[];
   write: boolean;
   purchasingWrite: boolean;
 }) {
@@ -95,10 +98,11 @@ export function ArticleStockPlanning({
   const purchasing = useInventoryQuery<
     output<typeof planningProcurementOptions>
   >(open && purchasePath ? `${purchasePath}/options` : null);
+  const unit = unitLabelForCode(result?.unitCode ?? article.baseUnitCode ?? article.unit, locale, unitCatalog);
   const amount = (quantity: number | undefined | null) =>
     quantity == null
       ? L("Unbekannt", "Unknown")
-      : `${number.format(quantity)} ${result?.unitCode ?? article.baseUnitCode ?? article.unit}`;
+      : `${number.format(quantity)} ${unit}`;
   const allowed =
     article.master.stockMode === "tracked" &&
     ["stock", "packaging"].includes(article.master.articleType);

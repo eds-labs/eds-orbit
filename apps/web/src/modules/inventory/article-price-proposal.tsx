@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
 import { useState, type FormEvent } from "react";
 import { Alert, Button, Input, Loading, Modal } from "@/components/ui/primitives";
 import { PricingField as Field, pricingControl } from "@/components/erp/sales-pricing-editors";
@@ -122,7 +123,7 @@ export function ArticlePriceProposal({
   return (
     <Modal title={L("Geprüfte Preisrevision freigeben", "Publish reviewed price revision")} closeLabel={L("Dialog schließen", "Close dialog")} onClose={() => { if (!saving) onClose(); }}>
       <form className="work-stack" onSubmit={(event) => void reviewTarget(event)}>
-        <p><strong>{proposal && formatPrice(proposal.net, input.currency, locale)}</strong> / {formatPriceUnit(result.context.unit, locale)} · {L("gültig ab", "valid from")} {input.on}</p>
+        <p><strong>{proposal && formatPrice(proposal.net, input.currency, locale)}</strong> / {formatPriceUnit(result.context.unit, locale)} · {L("gültig ab", "valid from")} {formatDateOnly(input.on, locale)}</p>
         <Field name={L("Preisliste suchen", "Find price list")}>
           <Input type="search" maxLength={120} disabled={saving} value={listSearch} onChange={(event) => {
             setListSearch(event.target.value);
@@ -144,7 +145,7 @@ export function ArticlePriceProposal({
           <Field name={L("Preisregel im Ziel", "Target price rule")}>
             <select className={pricingControl} disabled={saving} value={ruleId} onChange={(event) => { setRuleId(event.target.value); changeTarget(); }}>
               <option value="">{L("Neue Festpreisregel", "New fixed price rule")}</option>
-              {candidates?.map((row) => <option key={row.ruleId} value={row.ruleId}>{L("Version", "Revision")} {row.version} · {row.value.kind === "price" && formatPrice(row.value.net, row.currency, locale)} · {row.validFrom}</option>)}
+              {candidates?.map((row) => <option key={row.ruleId} value={row.ruleId}>{L("Version", "Revision")} {row.version} · {row.value.kind === "price" && formatPrice(row.value.net, row.currency, locale)} · {formatDateOnly(row.validFrom, locale)}</option>)}
             </select>
           </Field>
         )}

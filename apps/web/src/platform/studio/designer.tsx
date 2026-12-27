@@ -529,7 +529,7 @@ export function StudioDesigner({
         }
         description={detail.view.label[locale]}
       >
-        <Button type="button" variant="outline" asChild>
+        <Button variant="outline" asChild>
           <Link href={returnTo} data-record-navigation="reset">
             <ArrowLeft aria-hidden="true" size={16} />{" "}
             {t("Editor verlassen", "Exit editor")}

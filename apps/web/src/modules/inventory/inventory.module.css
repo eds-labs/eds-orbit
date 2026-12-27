@@ -13,12 +13,19 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.listHeading,
 .detailIdentity h2 {
   margin: 0;
   overflow-wrap: anywhere;
   font-size: var(--ods-font-size-mobile-field);
   line-height: var(--ods-line-height-mobile-field);
+}
+
+.main[data-density="compact"] {
+  gap: var(--ods-space-8);
+}
+
+.main[data-density="compact"] .results {
+  gap: var(--ods-space-4);
 }
 
 .listToolbar,
@@ -104,7 +111,7 @@
 
 .categoryTree {
   min-inline-size: 0;
-  max-block-size: min(52vh, 500px);
+  max-block-size: var(--ods-record-context-tree-height);
   overflow: auto;
   scrollbar-gutter: stable;
   padding: var(--ods-focus-outline-offset);
@@ -114,9 +121,13 @@
 .categoryRow {
   display: grid;
   align-items: center;
-  grid-template-columns: var(--ods-space-32) minmax(0, 1fr) auto;
+  grid-template-columns: var(--category-toggle-track, 0px) minmax(0, 1fr) auto;
   gap: var(--ods-space-2);
   padding-inline-start: calc(var(--category-depth, 0) * var(--ods-space-8));
+}
+
+.categoryRow[data-category-branch] {
+  --category-toggle-track: var(--ods-space-32);
 }
 
 .categoryRow[data-drop-active] {
@@ -149,6 +160,7 @@
 }
 
 .categorySelect > span:first-child {
+  min-inline-size: 0;
   hyphens: auto;
 }
 
@@ -212,8 +224,8 @@
 }
 
 .assignmentButton {
-  justify-self: start;
   max-inline-size: 100%;
+  white-space: normal;
 }
 
 .detailIdentity {
@@ -225,8 +237,8 @@
 }
 
 @media (--orbit-touch-target) {
-  .categoryRow {
-    grid-template-columns: var(--ods-mobile-touch-target) minmax(0, 1fr) auto;
+  .categoryRow[data-category-branch] {
+    --category-toggle-track: var(--ods-mobile-touch-target);
   }
 
   .categoryRow .categoryToggle {
@@ -237,7 +249,9 @@
 
 @media (--orbit-shell-mobile) {
   .main,
-  .results {
+  .results,
+  .main[data-density="compact"],
+  .main[data-density="compact"] .results {
     gap: var(--ods-space-12);
   }
 

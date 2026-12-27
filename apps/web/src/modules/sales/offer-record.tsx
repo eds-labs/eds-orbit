@@ -1289,7 +1289,7 @@ export function OfferDocument({
         />,
       );
     const editorLink = editionLink && (
-      <Button asChild type="button" size="sm" variant="outline">
+      <Button asChild size="sm" variant="outline">
         <AppLink
           href={editionLink}
           onNavigate={presentation === "quick" ? beforeOpenFull : undefined}

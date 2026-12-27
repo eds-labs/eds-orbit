@@ -199,6 +199,13 @@ test("quick article tabs keep the active panel reachable by keyboard", async ({
 }, info) => {
   await openOrbit(page, orbit.articles);
   await openQuickEdit(page, orbit);
+  const tree = page.getByRole("navigation", { name: "Category tree" });
+  await expect(
+    tree.getByRole("button", { name: /^All articles [\d,]+$/ }),
+  ).toBeVisible();
+  await expect(
+    tree.getByRole("button", { name: /^Uncategorized [\d,]+$/ }),
+  ).toBeVisible();
   const stock = page.getByRole("tab", { name: "Stock", exact: true });
   const master = page.getByRole("tab", { name: "Master data", exact: true });
   const name = page.getByRole("textbox", { name: "Name", exact: true });
@@ -512,6 +519,27 @@ test("reduced motion and forced colors preserve usable shell controls", async ({
   await expect(
     page.getByRole("dialog", { name: "Workspace navigation" }),
   ).toBeVisible();
+});
+
+test("ERP Quick Edit keeps keyboard actions visible with forced colors and reduced motion", async ({
+  page,
+  orbit,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+  await openOrbit(page, orbit.articles);
+  await openQuickEdit(page, orbit);
+  const pane = page.getByRole("region", { name: "Article quick details" });
+  const field = pane.getByRole("textbox", { name: "Name", exact: true });
+  await field.fill(`${orbit.article.name} draft`);
+  const save = pane.getByRole("button", { name: "Save changes", exact: true });
+  await expect(save).toBeEnabled();
+  await expect(save).toHaveCSS("transition-duration", "0s");
+  await page.keyboard.press("Tab");
+  await save.focus();
+  await expectVisibleFocus(save);
+  await save.click({ trial: true });
+  await expectNoPageOverflow(page);
 });
 
 test("reduced transparency replaces the shell glass with opaque readable surfaces", async ({

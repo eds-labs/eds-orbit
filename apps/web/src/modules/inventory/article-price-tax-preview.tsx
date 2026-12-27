@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { Alert, Input } from "@/components/ui/primitives";
 import {
   PricingField as Field,
@@ -108,13 +109,12 @@ export function ArticlePriceTaxControls({
                 <CountryOptions locale={locale} />
               </select>
             </Field>
-            <Field name={L("Steuerstichtag", "VAT date")}>
-              <Input
-                type="date"
-                value={on}
-                onChange={(event) => onDate(event.currentTarget.value)}
-              />
-            </Field>
+            <DateField
+              label={L("Steuerstichtag", "VAT date")}
+              locale={locale}
+              value={on}
+              onChange={(event) => onDate(event.currentTarget.value)}
+            />
           </>
         ) : (
           <Field

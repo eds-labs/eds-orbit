@@ -36,7 +36,7 @@
 .facts,
 .quantities {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--ods-record-fact-column-minimum), 100%), 1fr));
   gap: var(--ods-space-12) var(--ods-space-16);
 }
 
@@ -208,6 +208,14 @@
 .embeddedActions:global(.form-actions),
 .embeddedToolbar {
   margin-block: 0;
+}
+
+.compactQuick {
+  gap: var(--ods-space-4);
+}
+
+.embeddedToolbar :global(.button) {
+  white-space: normal;
 }
 
 @media (--orbit-shell-mobile) {

@@ -1,32 +1,24 @@
 "use client";
-import type { Ref } from "react";
 import { Sparkles } from "lucide-react";
+import { IconButton } from "@/components/ui/button";
 import { useAssistantPanel } from "./assistant-context";
 import { badgeLabel, useNotificationSummary } from "./notification-summary";
 
-// The floating button that opens the personal assistant (WP3.8). It sits
-// bottom right, above the phone bottom bar where there is one, and shows a
-// dot while a reply runs or when one finished with the panel closed.
+// The shell header launcher shows a dot for current or unseen replies.
 
 /** The shortcut as shown to the user on this platform. */
 export function shortcutLabel(platform: string) {
   return /mac|iphone|ipad/i.test(platform) ? "⌘K" : "Ctrl+K";
 }
 
-export function AssistantBubble({
-  ref,
-  aboveNav,
-}: {
-  ref?: Ref<HTMLButtonElement>;
-  aboveNav: boolean;
-}) {
+export function AssistantLauncher() {
   const assistant = useAssistantPanel();
   // Unread notices across projects (ADR 0023); nothing while that is off.
   const summary = useNotificationSummary(
     assistant?.status?.workspaceId,
-    Boolean(assistant?.enabled),
+    Boolean(assistant?.launcherRef && assistant.enabled),
   );
-  if (!assistant) return null;
+  if (!assistant?.launcherRef) return null;
   const unread = summary.off ? 0 : (summary.data?.unread ?? 0);
   const de = assistant.locale === "de";
   const working = Boolean(assistant.conversation.activeRunId);
@@ -36,12 +28,11 @@ export function AssistantBubble({
   );
   const name = de ? "Orbit Assistant öffnen" : "Open Orbit Assistant";
   return (
-    <button
-      ref={ref}
-      type="button"
+    <IconButton
+      ref={assistant.launcherRef}
+      variant="primary"
       className="assistant-bubble"
-      data-above-nav={aboveNav ? "true" : undefined}
-      data-open={assistant.isOpen ? "true" : undefined}
+      aria-controls={assistant.isOpen ? "assistant-panel" : undefined}
       aria-label={`${
         assistant.unseen
           ? `${name} (${de ? "neue Antwort" : "new reply"})`
@@ -69,6 +60,6 @@ export function AssistantBubble({
           aria-hidden="true"
         />
       )}
-    </button>
+    </IconButton>
   );
 }

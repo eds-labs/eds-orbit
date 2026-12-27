@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Loading, Modal } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
@@ -260,7 +261,7 @@ export function ArticleStockCounts({
                 <option value="cycle">{L("Rollierend", "Cycle count")}</option>
               </select>
             </label>
-            <label className="field-label">{L("Zähltermin", "Count date")}<Input type="date" name="scheduledOn" required /></label>
+            <DateField label={L("Zähltermin", "Count date")} locale={locale} name="scheduledOn" required />
             {kind === "cycle" && <label className="field-label">{L("Intervall in Tagen", "Frequency in days")}<Input name="frequencyDays" type="number" min={1} max={365} required /></label>}
             <label className="field-label">{L("Zugewiesen an", "Assigned to")}
               <select className="input" name="assigneeId">

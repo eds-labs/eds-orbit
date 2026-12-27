@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Alert, Badge, Button, Empty, Loading } from "@/components/ui/primitives";
@@ -99,7 +100,7 @@ export function ArticlePriceQuote({
         <details className={styles.quoteDetails}>
           <summary>{L("Preisdetails", "Price details")}</summary>
           <dl className={styles.facts}>
-            {result.validity && <div><dt>{L("Gültig", "Valid")}</dt><dd>{result.validity.validFrom} – {result.validity.validUntil ?? L("offen", "open")}</dd></div>}
+            {result.validity && <div><dt>{L("Gültig", "Valid")}</dt><dd>{formatDateOnly(result.validity.validFrom, locale)} – {result.validity.validUntil ? formatDateOnly(result.validity.validUntil, locale) : L("offen", "open")}</dd></div>}
             {result.evidence?.rule && <div><dt>{L("Preisrevision", "Price revision")}</dt><dd>{result.evidence.rule.version}</dd></div>}
             {result.evidence?.tier && <div><dt>{L("Staffel ab", "Tier from")}</dt><dd>{result.evidence.tier}</dd></div>}
             {result.evidence?.derivation?.length ? <div><dt>{L("Listenformel", "List formula")}</dt><dd>{result.evidence.derivation.map(({ formula }) => formula.version).join(" → ")}</dd></div> : null}
@@ -159,7 +160,7 @@ export function ArticleRuleHistory({
                       : row.historyStatus === "archived" ? L("Archiviert", "Archived") : L("Historisch", "Historical")}
                   </Badge>
                 </div>
-                <p>{row.listCode && `${row.listCode} · `}{L("Version", "Version")} {row.version} · {row.validFrom} – {row.validUntil ?? L("offen", "open")}</p>
+                <p>{row.listCode && `${row.listCode} · `}{L("Version", "Version")} {row.version} · {formatDateOnly(row.validFrom, locale)} – {row.validUntil ? formatDateOnly(row.validUntil, locale) : L("offen", "open")}</p>
                 {row.value.kind === "price" && (
                   <div className={styles.meta}>
                     {row.value.campaign && <Badge>{L("Aktion", "Campaign")}</Badge>}
@@ -235,7 +236,7 @@ export function ArticleSalesPrices({
                   {list.standard && <Badge>{L("Standard", "Default")}</Badge>}
                 </div>
                 <p><QuoteAmount quote={quote} currency={list.currency} locale={locale} L={L} /></p>
-                <p>{L("Listenversion", "List version")} {list.version} · {list.validFrom} – {list.validUntil ?? L("offen", "open")}</p>
+                <p>{L("Listenversion", "List version")} {list.version} · {formatDateOnly(list.validFrom, locale)} – {list.validUntil ? formatDateOnly(list.validUntil, locale) : L("offen", "open")}</p>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" aria-pressed={safeSelection === list.listId} onClick={() => setSelection((selected) => selected === list.listId ? undefined : list.listId)}>{L("Artikelrevisionen", "Article revisions")}</Button>
                   {capabilities.prepare && (

@@ -55,11 +55,12 @@ export function PrimitiveExamples({ locale }: { locale: Locale }) {
 
 function ActionExamples({ copy }: { copy: Copy }) {
   const [selected, setSelected] = useState("");
+  const actionHelp = useId();
   const primary = copy("Create example", "Beispieldatensatz erstellen");
   return (
     <Panel as="h3" title={copy("Actions", "Aktionen")} data-catalog="actions">
       <div className={styles.stack}>
-        <p>
+        <p id={actionHelp}>
           {copy(
             "Use Primary for the next step, Secondary for alternatives, Ghost for incidental actions, and Destructive when something will be removed.",
             "Primary führt zum nächsten Schritt, Secondary bietet Alternativen, Ghost steht für begleitende Aktionen und Destructive für das Entfernen.",
@@ -98,7 +99,13 @@ function ActionExamples({ copy }: { copy: Copy }) {
             {copy("Remove", "Entfernen")}
           </Button>
         </div>
-        <div className={styles.row}>
+        <form
+          className={styles.row}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSelected(copy("Example submitted", "Beispiel gesendet"));
+          }}
+        >
           <Button
             type="button"
             size="sm"
@@ -107,7 +114,12 @@ function ActionExamples({ copy }: { copy: Copy }) {
           >
             {copy("Compact", "Kompakt")}
           </Button>
-          <Button type="button" disabled>
+          <Button
+            type="submit"
+            aria-disabled="true"
+            aria-describedby={actionHelp}
+            onClick={() => setSelected(copy("Example activated", "Beispiel aktiviert"))}
+          >
             {copy("Disabled", "Deaktiviert")}
           </Button>
           <Button type="button" loading>
@@ -179,12 +191,12 @@ function ActionExamples({ copy }: { copy: Copy }) {
               {copy("View patterns", "Layoutmuster ansehen")}
             </a>
           </Button>
-          <Button asChild disabled variant="secondary">
-            <a href="#patterns">
+          <Button asChild variant="secondary">
+            <a href="#patterns" aria-disabled="true" aria-describedby={actionHelp}>
               {copy("Patterns unavailable", "Layoutmuster nicht verfügbar")}
             </a>
           </Button>
-        </div>
+        </form>
         <output>{selected}</output>
         <ExampleCode>
           {'<Button type="submit" variant="primary">Save</Button>'}

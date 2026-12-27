@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
 import { ApiError, post } from "@/lib/api";
@@ -510,19 +511,13 @@ export function ArticleManualMovement({
                           />
                         </label>
                       )}
-                      <label className="field-label">
-                        {L("MHD", "Expiry date")}
-                        <Input
-                          name="expiresOn"
-                          type="date"
-                          required={tracking.fresh?.policy.expiryRequired}
-                          defaultValue={
-                            draft?.kind === "receipt"
-                              ? draft.expiresOn
-                              : undefined
-                          }
-                        />
-                      </label>
+                      <DateField
+                        label={L("MHD", "Expiry date")}
+                        locale={locale}
+                        name="expiresOn"
+                        required={tracking.fresh?.policy.expiryRequired}
+                        defaultValue={draft?.kind === "receipt" ? draft.expiresOn : undefined}
+                      />
                     </>
                   )}
                   {tracked && !receipt && position && (

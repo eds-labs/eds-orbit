@@ -307,12 +307,21 @@ export function CategoryNavigation({
         size="sm"
         className={styles.categorySelect}
         aria-current={selected === id ? "true" : undefined}
-        aria-label={`${name} ${countText(count)}${info ? `, ${info}` : ""}`}
+        aria-label={
+          category
+            ? `${name} ${countText(count)}${info ? `, ${info}` : ""}`
+            : undefined
+        }
         aria-description={category?.categoryNumber}
         onClick={() => onSelect(id)}
       >
         <span>{name}</span>
-        {!category && <span className={styles.count}>{countText(count)}</span>}
+        {!category && (
+          <>
+            {" "}
+            <span className={styles.count}>{countText(count)}</span>
+          </>
+        )}
       </Button>
     );
   }
@@ -336,6 +345,7 @@ export function CategoryNavigation({
         <div
           className={styles.categoryRow}
           style={{ "--category-depth": Math.min(depth, 7) } as CSSProperties}
+          data-category-branch={node.children.length > 0 || undefined}
           data-category-drop-target={node.id}
           data-drop-active={dropTarget === node.id || undefined}
           onDragOver={(event) => {
@@ -419,6 +429,7 @@ export function CategoryNavigation({
       </Field>
       <nav
         className={styles.categoryTree}
+        tabIndex={0}
         aria-label={L("Kategoriebaum", "Category tree")}
       >
         <ul className={styles.categoryItems}>

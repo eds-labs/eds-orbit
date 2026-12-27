@@ -100,7 +100,7 @@ async function availableProfiles(page: Page, path: string, nameSuffix = "") {
 }
 
 async function pick(page: Page, id: string) {
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await page
     .getByRole("button", { name: "Layout profile", exact: true })
     .click();

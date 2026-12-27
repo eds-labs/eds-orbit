@@ -126,8 +126,8 @@ async function render(approve = true, revision = 0, prepare = true) {
 
 function field(label: string, scope: Element = container) {
   const match = [...scope.querySelectorAll("label")].find((item) => item.textContent?.trim() === label);
-  const input = match?.querySelector("input");
-  if (!input) throw new Error(`Missing field ${label}`);
+  const input = match?.control;
+  if (!(input instanceof HTMLInputElement)) throw new Error(`Missing field ${label}`);
   return input;
 }
 

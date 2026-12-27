@@ -5,7 +5,7 @@ import {
   quickArticleStudioViewKey,
 } from "../../../packages/studio/src/inventory-quick.ts";
 import { walkStudioNodes } from "../../../packages/studio/src/layout.ts";
-import { openArticleListOption } from "./article-list-options-helpers";
+import { openArticleListOption, openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -379,7 +379,7 @@ test("computed design and layout values match the reference production build", a
     }
   }
 
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, /^(Columns and sorting|Orbit Studio)$/);
   await expect(
     page.getByRole("button", { name: "Customize columns", exact: true }),
   ).toBeVisible();
@@ -417,6 +417,7 @@ test("computed design and layout values match the reference production build", a
   await settle(page);
   await capture("studio/quick/resized-panel", quick, { geometry: true });
 
+  if (await quick.locator("[data-article-layout-options]").count()) await openArticleQuickLayoutOptions(quick);
   await quick.getByRole("link", { name: "Edit layout", exact: true }).click();
   const frame = page
     .locator("[data-studio-designer-editor]")

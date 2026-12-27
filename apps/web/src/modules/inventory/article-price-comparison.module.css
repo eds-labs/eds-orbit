@@ -1,8 +1,8 @@
 .panel {
   display: grid;
   min-inline-size: 0;
-  gap: var(--space-3, 0.75rem);
-  padding-block-end: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
+  padding-block-end: var(--ods-space-12);
   border-block-end: 1px solid var(--border);
 }
 
@@ -14,17 +14,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
 }
 
 .form label,
 .cell {
   display: grid;
-  gap: var(--space-1, 0.25rem);
+  gap: var(--ods-space-4);
   overflow-wrap: anywhere;
 }
 
-.form label {
+.form > :is(label, [data-slot="field"]) {
   flex: 1 1 9rem;
   min-inline-size: 0;
 }
@@ -41,7 +41,7 @@
 }
 
 .table :is(th, td) {
-  padding: var(--space-2, 0.5rem);
+  padding: var(--ods-space-8);
   border-block-end: 1px solid var(--border);
   text-align: start;
   vertical-align: top;
@@ -57,21 +57,21 @@
   text-underline-offset: 0.18em;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .form button {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 
   .table th:first-child {
-    min-inline-size: 9rem;
+    min-inline-size: var(--ods-record-fact-column-minimum);
   }
 }
 
 .costPanel {
   display: grid;
   min-inline-size: 0;
-  gap: var(--space-3, 0.75rem);
-  padding-block-start: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
+  padding-block-start: var(--ods-space-12);
   border-block-start: 1px solid var(--border);
 }
 
@@ -82,17 +82,17 @@
 .costGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-3, 0.75rem);
+  gap: var(--ods-space-12);
 }
 
 .costGrid > article {
   display: grid;
   align-content: start;
   min-inline-size: 0;
-  gap: var(--space-2, 0.5rem);
-  padding: var(--space-3, 0.75rem);
+  gap: var(--ods-space-8);
+  padding: var(--ods-space-12);
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: var(--ods-radius-panel);
   overflow-wrap: anywhere;
 }
 
@@ -103,7 +103,7 @@
 
 .costDetails summary {
   cursor: pointer;
-  padding-block: var(--space-2, 0.5rem);
+  padding-block: var(--ods-space-8);
 }
 
 .costGrid a {
@@ -115,7 +115,7 @@
 .costEditor,
 .costEditor label {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--ods-space-8);
 }
 
 .costBreakdown {
@@ -129,14 +129,14 @@
 
 .costHistory {
   display: grid;
-  gap: var(--space-2, 0.5rem);
-  padding-inline-start: 1.5rem;
+  gap: var(--ods-space-8);
+  padding-inline-start: var(--ods-space-24);
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .costPanel button,
   .costDetails summary {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 }

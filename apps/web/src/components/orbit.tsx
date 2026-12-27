@@ -129,6 +129,7 @@ import { drivePaths, type DriveStatus } from "@/platform/drive/api";
 import { driveFeature, type DriveFeature } from "@/platform/drive/feature";
 import { OrganizationAgents } from "@/platform/agents/org-agents";
 import { AssistantProvider } from "@/platform/assistant/assistant-provider";
+import { AssistantLauncher } from "@/platform/assistant/assistant-bubble";
 import type { AssistantLinks } from "@/platform/assistant/links";
 import {
   centerState,
@@ -1057,6 +1058,7 @@ function OrbitSession({
         <Brand />
         <div className="topbar-actions">
           {languageControl}
+          <AssistantLauncher />
           {userMenu()}
         </div>
       </header>
@@ -1560,13 +1562,14 @@ function OrbitSession({
                   className="erp-menu-toggle"
                   variant="outline"
                   size="sm"
+                  aria-label={erpMenuLabel}
                   aria-haspopup="dialog"
                   aria-expanded={erpMenu}
                   aria-controls={erpNavigationId}
                   onClick={(event) => openMenu(event.currentTarget, "erp")}
                 >
                   <Menu size={16} aria-hidden="true" />
-                  {erpMenuLabel}
+                  <span>{erpMenuLabel}</span>
                 </Button>
               </div>
             ) : (
@@ -1616,6 +1619,7 @@ function OrbitSession({
             <div className="topbar-actions">
               <NotificationBell project={project} locale={locale} />
               {languageControl}
+              <AssistantLauncher />
               {userMenu(role)}
             </div>
           </header>
@@ -1744,7 +1748,7 @@ function OrbitSession({
         )}
       </div>,
     ),
-    true,
+    !erpPage,
   );
 }
 export function ModuleOff({

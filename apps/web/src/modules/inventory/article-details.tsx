@@ -83,7 +83,7 @@ import { RelationPanel } from "./relation-panel";
 import { SafetyPanel } from "./safety-panel";
 import { restrictionsPath } from "./safety-restrictions";
 import type { SafetyDraft } from "./safety-draft";
-import { unitLabel } from "./unit-label";
+import { unitLabel, unitLabelForCode } from "./unit-label";
 import styles from "./article-details.module.css";
 
 type Localize = (de: string, en: string) => string;
@@ -513,6 +513,7 @@ function DraftFeedback({
 
 function Overview({
   article,
+  displayUnit,
   location,
   stockScope,
   locale,
@@ -520,6 +521,7 @@ function Overview({
   showStock = true,
 }: {
   article: ArticleDetail;
+  displayUnit: string;
   location: string;
   stockScope?: StockScope;
   locale: Locale;
@@ -543,7 +545,7 @@ function Overview({
         </div>
         <div>
           <dt>{L("Einheit", "Unit")}</dt>
-          <dd>{article.unit}</dd>
+          <dd>{displayUnit}</dd>
         </div>
       </dl>
       {showStock && <ArticleStockOverview article={article} location={location} stockScope={stockScope} locale={locale} />}
@@ -560,6 +562,7 @@ function isStockColumn(id: string): id is StockColumnId {
 
 function Positions({
   article,
+  unitCatalog,
   operation,
   locations,
   base,
@@ -574,6 +577,7 @@ function Positions({
   L,
 }: {
   article: ArticleDetail;
+  unitCatalog: UnitCatalog["items"];
   operation: StockOperation | null;
   locations: string[];
   base: string;
@@ -587,6 +591,7 @@ function Positions({
   onDraftStateChange?: (state: VariantChildDraftState) => void;
   L: Localize;
 }) {
+  const displayUnit = unitLabelForCode(article.unit, locale, unitCatalog);
   const id = useId();
   const show = (section: StockOperation) => operation === null || operation === section;
   const studio = useStudioTable(projectId, articleStockTable.id, studioEnabled);
@@ -688,7 +693,7 @@ function Positions({
                     {stockColumns.map(({ id, column, config, style }) => (
                       <td key={id} style={style} data-studio-pin={config.pin} data-studio-format={config.format}>
                         <StudioTableCell column={column} config={config} value={id === "location" ? positionName(position) : position[id]}
-                          locale={locale} unit={id !== "location" && config.format !== "number" ? article.unit : undefined} />
+                          locale={locale} unit={id !== "location" && config.format !== "number" ? displayUnit : undefined} />
                       </td>
                     ))}
                   </tr>
@@ -729,7 +734,7 @@ function Positions({
                         <span className={styles.mobileLabel} aria-hidden="true">
                           {quantityLabels(L)[index]}
                         </span>
-                        {quantity(value, article.unit, locale)}
+                        {quantity(value, displayUnit, locale)}
                       </td>
                     ),
                   )}
@@ -762,7 +767,7 @@ function Positions({
           key={`planning:${article.id}`}
           initiallyOpen={operation === "replenishment"}
           article={article} base={base} projectId={projectId} warehouses={warehouses}
-          locale={locale} write={write} purchasingWrite={purchasingWrite}
+          unitCatalog={unitCatalog} locale={locale} write={write} purchasingWrite={purchasingWrite}
         />
       )}
       {show("counts") && (
@@ -783,6 +788,7 @@ function Positions({
           initiallyOpen={operation === "transfers"}
           base={base}
           article={article}
+          unitCatalog={unitCatalog}
           locale={locale}
           warehouses={warehouseOptions.fresh}
           positionName={positionName}
@@ -802,7 +808,7 @@ function Positions({
       {show("movements") && article.positions.length > 0 && (
         <ArticleStockOperations
           initiallyOpen={operation === "movements"}
-          base={base} article={article} locale={locale} write={write && (!article.trackingMode || article.trackingMode === "none")}
+          base={base} article={article} unitCatalog={unitCatalog} locale={locale} write={write && (!article.trackingMode || article.trackingMode === "none")}
           positionName={positionName} historyRevision={historyRevision} onChanged={() => onChanged()}
         />
       )}
@@ -886,6 +892,7 @@ function Positions({
 
 function BookingFeedback({
   booking,
+  displayUnit,
   write,
   locale,
   L,
@@ -893,6 +900,7 @@ function BookingFeedback({
   booking: ArticleBooking;
   write: boolean;
   locale: Locale;
+  displayUnit: (code: string) => string;
   L: Localize;
 }) {
   const result = booking.result;
@@ -952,7 +960,7 @@ function BookingFeedback({
         <p>
           <strong>{operation.sku}</strong> · {operation.location} ·{" "}
           {movementLabels(L)[kind]} ·{" "}
-          {signedQuantity(delta, operation.unit, locale)}
+          {signedQuantity(delta, displayUnit(operation.unit), locale)}
         </p>
         <p className={styles.operationReason}>
           {L("Begründung", "Reason")} · {reason}
@@ -996,6 +1004,7 @@ function BookingFeedback({
 
 function BookingForm({
   article,
+  unitCatalog,
   base,
   booking,
   write,
@@ -1004,6 +1013,7 @@ function BookingForm({
   L,
 }: {
   article: ArticleDetail;
+  unitCatalog: UnitCatalog["items"];
   base: string;
   booking: ArticleBooking;
   write: boolean;
@@ -1011,12 +1021,13 @@ function BookingForm({
   onChanged: () => void;
   L: Localize;
 }) {
+  const displayUnit = unitLabelForCode(article.unit, locale, unitCatalog);
   const id = useId();
   const warehouseOptions = useInventoryQuery<WarehouseCatalog>(write ? warehousesPath(base) : null);
   const catalog = warehouseOptions.data;
   const correction = write && article.positions.length > 0 && (
     <ArticleStockTransfers
-      base={base} article={article} locale={locale} warehouses={warehouseOptions.fresh}
+      base={base} article={article} unitCatalog={unitCatalog} locale={locale} warehouses={warehouseOptions.fresh}
       positionName={(position) => stockPositionLocationLabel(position, catalog)}
       canWrite={write} onChanged={onChanged} correctionOnly
     />
@@ -1119,7 +1130,7 @@ function BookingForm({
           </Field>
           <Field>
             <FieldLabel htmlFor={`${id}-delta`}>
-              {L("Mengenänderung", "Quantity change")} ({article.unit})
+              {L("Mengenänderung", "Quantity change")} ({displayUnit})
             </FieldLabel>
             <Input
               id={`${id}-delta`}
@@ -1175,14 +1186,14 @@ function BookingForm({
             <p>
               {L("Vorschau", "Preview")} · {article.sku} · {stockPositionLocationLabel(position, catalog)} ·{" "}
               {kinds[draft.kind]} ·{" "}
-              {signedQuantity(delta, article.unit, locale)}
+              {signedQuantity(delta, displayUnit, locale)}
               <br />
               {L("Bestand", "On hand")}{" "}
-              {quantity(position.onHand + delta, article.unit, locale)} ·{" "}
+              {quantity(position.onHand + delta, displayUnit, locale)} ·{" "}
               {L("Reserviert", "Reserved")}{" "}
-              {quantity(position.reserved, article.unit, locale)} ·{" "}
+              {quantity(position.reserved, displayUnit, locale)} ·{" "}
               {L("Verfügbar", "Available")}{" "}
-              {quantity(position.available + delta, article.unit, locale)}
+              {quantity(position.available + delta, displayUnit, locale)}
             </p>
           )}
         </Alert>
@@ -1967,6 +1978,7 @@ export function ArticleDetails({
     showIdentifiers ||
     showUnits;
   const units = unitCatalog.data?.items ?? [];
+  const formatUnit = (code: string) => unitLabelForCode(code, locale, units);
   const baseUnit = units.find(({ code }) => code === detail?.baseUnitCode);
 
   async function save(event: FormEvent<HTMLFormElement>, targetId: string) {
@@ -1974,7 +1986,7 @@ export function ArticleDetails({
     if (write && (await draft.save())) setSavedId(targetId);
   }
   const feedback = (
-    <BookingFeedback booking={booking} write={write} locale={locale} L={L} />
+    <BookingFeedback booking={booking} displayUnit={formatUnit} write={write} locale={locale} L={L} />
   );
   if (!detail) return feedback;
   const retainNative = Boolean(privateDraftControls);
@@ -2127,7 +2139,7 @@ export function ArticleDetails({
   );
 
   const panels = {
-    overview: () => <Overview article={detail} location={location} stockScope={stockScope} locale={locale} L={L} showStock={!fullLayout} />,
+    overview: () => <Overview article={detail} displayUnit={formatUnit(detail.unit)} location={location} stockScope={stockScope} locale={locale} L={L} showStock={!fullLayout} />,
     stockOverview: () => <ArticleStockOverview article={detail} location={location} stockScope={stockScope} locale={locale} />,
     classification: (controlId = id) => <ArticleClassificationFields base={base} draft={draft} id={controlId} locale={locale} write={write} />,
     eligibility: () => <ArticleEligibility article={detail} locale={locale} base={base} unsaved={draft.dirty} />,
@@ -2141,7 +2153,7 @@ export function ArticleDetails({
     ),
     identifiers: (controlId = id) => (
       <ArticleIdentifiers rows={draft.identifiers} units={draft.units} onChange={draft.setIdentifiers}
-        write={write} saving={draft.saving} L={L} fieldId={`${controlId}-identifiers`}
+        write={write} saving={draft.saving} locale={locale} catalog={units} L={L} fieldId={`${controlId}-identifiers`}
         errorId={field === "identifiers" ? `${controlId}-error` : undefined} />
     ),
     units: (controlId = id) => (
@@ -2168,7 +2180,7 @@ export function ArticleDetails({
         {operation && <h2 className="font-semibold">{stockOperationTargets[operation].label[locale]}</h2>}
         {stockNotice}
         <Positions key={`${detail.id}:${privateDraftControls?.reset ?? 0}`}
-          article={detail} operation={operation} locations={locations} base={base}
+          article={detail} unitCatalog={units} operation={operation} locations={locations} base={base}
           projectId={projectId} studioEnabled={controlId === studioId && features?.studioTables === true}
           returnTo={quickWorkspace?.returnTo ?? (articleHref(projectId, detail.id) + (params.size ? `?${params}` : ""))}
           write={write && !stockRestriction && !quickReadOnlyComponent(controlId)}
@@ -2180,7 +2192,7 @@ export function ArticleDetails({
     stockBooking: () => (
       <>
         {stockNotice}
-        <BookingForm article={detail} base={base} booking={booking} write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
+        <BookingForm article={detail} unitCatalog={units} base={base} booking={booking} write={write && !stockRestriction} locale={locale} onChanged={onChanged} L={L} />
       </>
     ),
     bundleAvailability: () => <BundleOverview draft={bundleDraft} locale={locale} projectId={projectId} />,
@@ -2274,6 +2286,7 @@ export function ArticleDetails({
           <Button
             type="button"
             variant="secondary"
+            size={quickStudioEnabled ? "sm" : "default"}
             disabled={draft.saving}
             onClick={(event) => {
               const actions = event.currentTarget.closest<HTMLElement>("[data-article-draft-actions]");
@@ -2285,7 +2298,7 @@ export function ArticleDetails({
             {L("Entwurf verwerfen", "Discard draft")}
           </Button>
         )}
-        <Button type="submit" loading={draft.saving} disabled={!draft.dirty || draft.issue?.kind === "conflict"}>
+        <Button type="submit" size={quickStudioEnabled ? "sm" : "default"} loading={draft.saving} disabled={!draft.dirty || draft.issue?.kind === "conflict"}>
           <span>{L("Änderungen speichern", "Save changes")}</span>
         </Button>
       </FormActions>
@@ -2500,30 +2513,48 @@ export function ArticleDetails({
       (pricingAccess?.sales === true && !reachableStudioPath(findStudioComponent(quickLayout.nodes, componentIds.pricingOverview))) ||
       (canReadPurchase && !reachableStudioPath(findStudioComponent(quickLayout.nodes, componentIds.supplierSources)))
     );
+    const canRestoreLayout = !quickLayout && activeStudioLayout && !requiresNativeRepair &&
+      !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId;
+    const showLayoutOptions = editLayout || studioLayout.data?.profile || missingQuickPrice ||
+      quickLayout || canRestoreLayout;
     return (
-      <div className={styles.stack}>
+      <div className={`${styles.stack} ${styles.compactQuick}`}>
         {feedback}
-        <div className={`${styles.stack} ${workspaceStyles.detailActions}`}>
+        <div className={workspaceStyles.detailActionRow} role="group" aria-label={L("Artikelaktionen", "Article actions")}>
           <Toolbar
             className={styles.embeddedToolbar}
-            label={L("Artikelaktionen", "Article actions")}
             actions={
               <>
                 {navigation?.action}
-                {editLayout}
-                {profileControls}
-                {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
-                  setNativeWorkspace(detail.id);
-                  setTab({ articleId: detail.id, tab: "pricing-overview" });
-                }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
-                {quickLayout ? (
-                  <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
-                    {L("Standardbereiche öffnen", "Open standard sections")}
-                  </Button>
-                ) : activeStudioLayout && !requiresNativeRepair && !nativeOnlyQuickDraft && !sectionFromLink && !safetyOrderLineId && (
-                  <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
-                    {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
-                  </Button>
+                {showLayoutOptions && (
+                  <Disclosure
+                    density="compact"
+                    data-article-layout-options=""
+                    title={L("Layoutoptionen", "Layout options")}
+                  >
+                    <Toolbar
+                      className={styles.embeddedToolbar}
+                      search={profileControls}
+                      actions={
+                        <>
+                          {editLayout}
+                          {missingQuickPrice && <Button type="button" size="sm" variant="outline" disabled={pricingDraftControls?.busy} onClick={() => {
+                            setNativeWorkspace(detail.id);
+                            setTab({ articleId: detail.id, tab: "pricing-overview" });
+                          }}>{L("Standardpreise öffnen", "Open standard prices")}</Button>}
+                          {quickLayout ? (
+                            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(detail.id)}>
+                              {L("Standardbereiche öffnen", "Open standard sections")}
+                            </Button>
+                          ) : canRestoreLayout && (
+                            <Button type="button" variant="outline" size="sm" disabled={pricingDraftControls?.busy} onClick={() => setNativeWorkspace(null)}>
+                              {L("Zum Schnellbearbeitungslayout", "Return to quick edit layout")}
+                            </Button>
+                          )}
+                        </>
+                      }
+                    />
+                  </Disclosure>
                 )}
               </>
             }

@@ -14,13 +14,15 @@ type DisclosureOption = {
 export function DisclosureTabs({
   label,
   items,
+  actions,
 }: {
   label: string;
   items: readonly DisclosureOption[];
+  actions?: ReactNode;
 }) {
   const toolbarId = useId();
   const [active, setActive] = useState<string | null>(null);
-  if (!items.length) return null;
+  if (!items.length && !actions) return null;
 
   return (
     <div className={styles.listOptions}>
@@ -40,6 +42,7 @@ export function DisclosureTabs({
             <ChevronDown className={styles.disclosureChevron} aria-hidden="true" />
           </button>
         ))}
+        {actions && <div className={styles.listOptionActions}>{actions}</div>}
       </div>
       {items.map(({ id, content }) => (
         <div

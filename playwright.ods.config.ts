@@ -68,6 +68,7 @@ export default defineConfig({
         "**/layout.spec.ts",
         "**/a11y.spec.ts",
         "**/catalog-a11y.spec.ts",
+        "**/erp-hardening.spec.ts",
       ],
       use: {
         ...devices["Desktop Chrome"],
@@ -76,7 +77,11 @@ export default defineConfig({
     },
     {
       name: "webkit",
-      testMatch: ["**/webkit.spec.ts", "**/catalog-webkit.spec.ts"],
+      testMatch: [
+        "**/webkit.spec.ts",
+        "**/catalog-webkit.spec.ts",
+        "**/erp-hardening.spec.ts",
+      ],
       use: {
         ...devices["Desktop Safari"],
         viewport: { width: 1440, height: 900 },

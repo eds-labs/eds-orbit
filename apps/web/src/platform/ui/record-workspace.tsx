@@ -120,6 +120,8 @@ export function ConfigurableTable<Row, Id extends string>({
   locale,
   scrollKey,
   presentation,
+  density = "default",
+  renderSettings,
 }: {
   label: string;
   rows: Row[];
@@ -142,6 +144,9 @@ export function ConfigurableTable<Row, Id extends string>({
   locale: Locale;
   scrollKey?: string;
   presentation?: TablePresentation<Id>;
+  density?: "default" | "compact";
+  /** Place the table's controls in the workspace toolbar with other list options. */
+  renderSettings?: (controls: ReactNode) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const restored = useRef<string | undefined>(undefined);
@@ -204,123 +209,129 @@ export function ConfigurableTable<Row, Id extends string>({
     }
   } else groups.push({ key: "", rows });
 
-  return (
-    <div className={styles.tableSurface}>
-      {onViewChange && (!presentation || sortableColumns.length > 0) && (
-      <details className={styles.columnSettings}>
-        <summary>
-          <SlidersHorizontal aria-hidden="true" size={16} />
-          {presentation
-            ? L("Sortierung", "Sorting")
-            : L("Spalten und Sortierung", "Columns and sorting")}
-        </summary>
-        <div className={styles.columnControls}>
-          <div className={styles.sortControls}>
-            <label>
-              {L("Sortieren nach", "Sort by")}
-              <select
-                className="input"
-                value={view.sort.id}
-                onChange={(event) =>
-                  sort(event.currentTarget.value as Id, view.sort.direction)
-                }
-              >
-                {sortableColumns.map(({ id, label: title }) => (
-                  <option key={id} value={id}>
-                    {title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {L("Sortierreihenfolge", "Sort direction")}
-              <select
-                className="input"
-                value={view.sort.direction}
-                onChange={(event) =>
-                  sort(
-                    view.sort.id,
-                    event.currentTarget.value === "desc" ? "desc" : "asc",
-                  )
-                }
-              >
-                <option value="asc">{L("Aufsteigend", "Ascending")}</option>
-                <option value="desc">{L("Absteigend", "Descending")}</option>
-              </select>
-            </label>
-          </div>
-          {!presentation && <>
-          <ul className={styles.columnList}>
-            {configured.map(({ id, width, visible: shown }, index) => {
-              const title = byId.get(id)!.label;
-              return (
-                <li key={id}>
-                  <label className={styles.visibility}>
-                    <input
-                      type="checkbox"
-                      checked={shown}
-                      disabled={shown && visible.length === 1}
-                      onChange={(event) =>
-                        updateColumn(id, {
-                          visible: event.currentTarget.checked,
-                        })
-                      }
-                    />
-                    {title}
-                  </label>
-                  <ColumnWidth
-                    width={width}
-                    label={L(
-                      `Mindestbreite in Pixeln: ${title}`,
-                      `Minimum width in pixels: ${title}`,
-                    )}
-                    onChange={(value) => updateColumn(id, { width: value })}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    disabled={index === 0}
-                    aria-label={L(
-                      `${title} nach oben verschieben`,
-                      `Move ${title} up`,
-                    )}
-                    onClick={() => moveColumn(index, -1)}
-                  >
-                    <ArrowUp aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    disabled={index === configured.length - 1}
-                    aria-label={L(
-                      `${title} nach unten verschieben`,
-                      `Move ${title} down`,
-                    )}
-                    onClick={() => moveColumn(index, 1)}
-                  >
-                    <ArrowDown aria-hidden="true" />
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onViewChange(defaults)}
+  const settings = onViewChange && (!presentation || sortableColumns.length > 0) && (
+    <div className={cn(styles.columnControls, renderSettings && styles.toolbarColumnControls)}>
+      <div className={styles.sortControls}>
+        <label>
+          {L("Sortieren nach", "Sort by")}
+          <select
+            className="input"
+            value={view.sort.id}
+            onChange={(event) =>
+              sort(event.currentTarget.value as Id, view.sort.direction)
+            }
           >
-            {L(
-              "Standardeinstellungen wiederherstellen",
-              "Restore default columns",
-            )}
-          </Button>
-          </>}
-        </div>
-      </details>
-      )}
+            {sortableColumns.map(({ id, label: title }) => (
+              <option key={id} value={id}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {L("Sortierreihenfolge", "Sort direction")}
+          <select
+            className="input"
+            value={view.sort.direction}
+            onChange={(event) =>
+              sort(
+                view.sort.id,
+                event.currentTarget.value === "desc" ? "desc" : "asc",
+              )
+            }
+          >
+            <option value="asc">{L("Aufsteigend", "Ascending")}</option>
+            <option value="desc">{L("Absteigend", "Descending")}</option>
+          </select>
+        </label>
+      </div>
+      {!presentation && <>
+      <ul className={styles.columnList}>
+        {configured.map(({ id, width, visible: shown }, index) => {
+          const title = byId.get(id)!.label;
+          return (
+            <li key={id}>
+              <label className={styles.visibility}>
+                <input
+                  type="checkbox"
+                  checked={shown}
+                  disabled={shown && visible.length === 1}
+                  onChange={(event) =>
+                    updateColumn(id, {
+                      visible: event.currentTarget.checked,
+                    })
+                  }
+                />
+                {title}
+              </label>
+              <ColumnWidth
+                width={width}
+                label={L(
+                  `Mindestbreite in Pixeln: ${title}`,
+                  `Minimum width in pixels: ${title}`,
+                )}
+                onChange={(value) => updateColumn(id, { width: value })}
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                disabled={index === 0}
+                aria-label={L(
+                  `${title} nach oben verschieben`,
+                  `Move ${title} up`,
+                )}
+                onClick={() => moveColumn(index, -1)}
+              >
+                <ArrowUp aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                disabled={index === configured.length - 1}
+                aria-label={L(
+                  `${title} nach unten verschieben`,
+                  `Move ${title} down`,
+                )}
+                onClick={() => moveColumn(index, 1)}
+              >
+                <ArrowDown aria-hidden="true" />
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => onViewChange(defaults)}
+      >
+        {L(
+          "Standardeinstellungen wiederherstellen",
+          "Restore default columns",
+        )}
+      </Button>
+      </>}
+    </div>
+  );
+
+  return (
+    <>
+      {renderSettings?.(settings)}
+      <div className={styles.tableSurface}>
+        {!renderSettings && settings && (
+          <details className={styles.columnSettings}>
+            <summary>
+              <SlidersHorizontal aria-hidden="true" size={16} />
+              {presentation
+                ? L("Sortierung", "Sorting")
+                : L("Spalten und Sortierung", "Columns and sorting")}
+            </summary>
+            {settings}
+          </details>
+        )}
       <div
         ref={box}
         className={`table-wrap ${styles.tableScroll}`}
@@ -342,6 +353,7 @@ export function ConfigurableTable<Row, Id extends string>({
             "table-plain-head",
             styles.table,
             presentation?.className,
+            density === "compact" && styles.compactTable,
             stacked && "stacked-table",
             stacked && styles.stackedTable,
           )}
@@ -496,7 +508,8 @@ export function ConfigurableTable<Row, Id extends string>({
         </table>
         {!rows.length && empty}
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import { openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
@@ -96,6 +97,7 @@ test("edits and resets a private form layout without publishing or writing busin
         exact: true,
       })
       .click();
+    await openArticleQuickLayoutOptions(page.getByRole("region", { name: "Article quick details" }));
     const personal = page.getByRole("link", {
       name: "Personal form layout",
       exact: true,
