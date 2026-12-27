@@ -18,6 +18,8 @@ jobs:
           actual=$(find apps packages scripts infra/Dockerfile infra/backup package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json patches .dockerignore -type f -exec sha256sum {} + | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)
           test "$actual" = 73201472fa949115bbed4f612d5af13487c799b16cf2ea026a90b0ed93d7833a
           ORBIT_APPROVED_SCHEMA_SHA256=fd92c03f3a42cd83c3a218d54ee05dba3328429011511e789ef1cb7e9353daeb sh scripts/check-pve-schema.sh
+      - name: Install artifact encryption
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends age
       - name: Build and verify the runner image
         shell: bash
         run: |
@@ -27,8 +29,8 @@ jobs:
           test "$(docker image inspect "$runner" --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
           mkdir artifact
           docker image inspect "$runner" --format '{{.Id}}' > artifact/image.id
-          docker save "$runner" | gzip -1 > artifact/runner.tar.gz
-          (cd artifact && sha256sum runner.tar.gz > runner.tar.gz.sha256)
+          docker save "$runner" | gzip -1 | age --recipient age1vvcwnzhzuamj2j7xlges0r286cphparxcq7m6tcrhcc4ww0zmayqztpltw > artifact/runner.tar.gz.age
+          (cd artifact && sha256sum runner.tar.gz.age > runner.tar.gz.age.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: wf06-c485617c-runner
