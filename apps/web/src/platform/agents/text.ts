@@ -29,6 +29,10 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
     en: "The agent is not active. Activate or resume it first.",
     de: "Der Agent ist nicht aktiv. Aktiviere ihn oder setze ihn zuerst fort.",
   },
+  AGENT_TEST_TARGET_INVALID: {
+    de: "Diese Uhrzeit ist am gewählten Datum in der Projektzeitzone ungültig oder mehrdeutig.",
+    en: "That time is invalid or ambiguous on this date in the project time zone.",
+  },
   AGENT_VERSION_CHANGED: {
     en: "The agent changed since you opened it. Reload and review the current version.",
     de: "Der Agent wurde geändert, seit du ihn geöffnet hast. Lade neu und prüfe die aktuelle Version.",

@@ -204,6 +204,7 @@ export type WorkOrderView = {
   goal: string;
   status: WorkOrderStatus;
   mode?: "live" | "test";
+  testTargetAt?: string;
   retryable?: boolean;
   retryMode?: "live" | "test";
   progress?: {
