@@ -317,7 +317,29 @@ test.describe("compact touch workflow editor", () => {
       "data-appearance",
       "dark",
     );
+    const picker = page.getByTestId("workflow-template-picker");
+    const dropdown = picker.getByLabel("Select a template");
+    await expect(dropdown.locator("option")).toHaveCount(7);
+    await dropdown.selectOption("digital");
+    await picker.getByRole("button", { name: "Use template for draft" }).tap();
+    await expect(designer.getByText(/Fulfil the item manually/)).toBeVisible();
+    await expect(
+      designer.getByRole("button", { name: "Drag: Review and release order" }),
+    ).toBeVisible();
+    expect(
+      await designer.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth + 1,
+      ),
+    ).toBe(true);
+    await checkDesignerAccessibility(page);
+    await expect(
+      page.getByRole("button", { name: "Publish", exact: true }),
+    ).toHaveCount(0);
     if (browserName === "chromium") {
+      await page
+        .getByRole("button", { name: "Discard changes", exact: true })
+        .tap();
+      await expect(dropdown).toBeEnabled();
       await designer
         .getByText("Drag actions from the palette", { exact: true })
         .tap();
@@ -380,27 +402,6 @@ test.describe("compact touch workflow editor", () => {
           name: "Drag: Send tracking to Connect",
         }),
       ).toBeVisible();
-      await page
-        .getByRole("button", { name: "Discard changes", exact: true })
-        .tap();
     }
-    const picker = page.getByTestId("workflow-template-picker");
-    const dropdown = picker.getByLabel("Select a template");
-    await expect(dropdown.locator("option")).toHaveCount(7);
-    await dropdown.selectOption("digital");
-    await picker.getByRole("button", { name: "Use template for draft" }).tap();
-    await expect(designer.getByText(/Fulfil the item manually/)).toBeVisible();
-    await expect(
-      designer.getByRole("button", { name: "Drag: Review and release order" }),
-    ).toBeVisible();
-    expect(
-      await designer.evaluate(
-        (element) => element.scrollWidth <= element.clientWidth + 1,
-      ),
-    ).toBe(true);
-    await checkDesignerAccessibility(page);
-    await expect(
-      page.getByRole("button", { name: "Publish", exact: true }),
-    ).toHaveCount(0);
   });
 });
