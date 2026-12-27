@@ -15375,14 +15375,6 @@
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
   },
-  "GET /api/projects/{projectId}/analytics/sites/{siteId}/production-acceptance": {
-    "anonymous": "unauthenticated",
-    "outsider": "not_found",
-    "viewer": "not_found:MODULE_DISABLED",
-    "editor": "not_found:MODULE_DISABLED",
-    "sysadmin": "not_found",
-    "owner": "not_found:MODULE_DISABLED"
-  },
   "GET /api/projects/{projectId}/erp/workflow-runs": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -15424,22 +15416,6 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "PATCH /api/projects/{projectId}/erp/workflows/{id}": {
-    "anonymous": "unauthenticated",
-    "outsider": "not_found",
-    "viewer": "not_found:MODULE_DISABLED",
-    "editor": "not_found:MODULE_DISABLED",
-    "sysadmin": "not_found",
-    "owner": "not_found:MODULE_DISABLED"
-  },
-  "POST /api/projects/{projectId}/analytics/sites/{siteId}/production-acceptance/reconciliation": {
-    "anonymous": "unauthenticated",
-    "outsider": "not_found",
-    "viewer": "not_found:MODULE_DISABLED",
-    "editor": "not_found:MODULE_DISABLED",
-    "sysadmin": "not_found",
-    "owner": "not_found:MODULE_DISABLED"
-  },
-  "POST /api/projects/{projectId}/analytics/sites/{siteId}/production-acceptance/run": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",
@@ -15504,14 +15480,6 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "POST /api/projects/{projectId}/erp/workflows/{id}/publish": {
-    "anonymous": "unauthenticated",
-    "outsider": "not_found",
-    "viewer": "not_found:MODULE_DISABLED",
-    "editor": "not_found:MODULE_DISABLED",
-    "sysadmin": "not_found",
-    "owner": "not_found:MODULE_DISABLED"
-  },
-  "PUT /api/projects/{projectId}/analytics/sites/{siteId}/production-acceptance": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",
