@@ -1,16 +1,40 @@
 name: Orbit acceptance
 on:
   pull_request:
+  push:
+    branches: [main]
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: orbit-${{ github.event_name }}-${{ github.ref }}
+  group: orbit-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'run' }}
   cancel-in-progress: true
 jobs:
+  design-inventory:
+    name: Orbit design inventory
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.18.0'}
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm design:tokens:check && pnpm design:calibrate
+      - name: Preserve design measurements
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: orbit-design-measurement
+          path: .runtime/design-calibration/
+          include-hidden-files: true
+          retention-days: 30
   isolated-acceptance:
     name: Orbit acceptance (${{ matrix.check }})
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
