@@ -25,8 +25,10 @@ const rasterNoise: Record<
   "settings-appearance-dark-de": { threshold: 0.012 },
   // Chromium rounds the dialog surface and focus outline by up to two RGB levels.
   "shared-category-dialog-light-en": { threshold: 0.008, maxDiffPixels: 2 },
+  // The pinned Chromium captures alternate at one antialiased pixel of
+  // the mandate footer, both on GitHub Actions and locally.
+  "erp-articles-category-light-de": { threshold: 0.008, maxDiffPixels: 1 },
   // The repeated ODS 06.1 captures differ by one RGB level on these edges.
-  "erp-articles-category-light-de": { threshold: 0.008 },
   "erp-articles-empty-dark-en": { threshold: 0.008 },
   "erp-articles-error-light-en": { threshold: 0.008 },
   "erp-articles-initial-loading-light-en": { threshold: 0.008 },
