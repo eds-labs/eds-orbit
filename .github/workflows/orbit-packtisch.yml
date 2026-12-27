@@ -23,6 +23,11 @@ on:
       - '.dockerignore'
       - '.github/workflows/orbit-packtisch.yml'
   workflow_dispatch:
+    inputs:
+      virtual_print:
+        description: Run the isolated OS virtual PDF queue proof
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -91,6 +96,14 @@ jobs:
         run: cargo test --locked --workspace --target "${{ matrix.target }}"
       - name: Launch bundled WebView without a dev server
         run: node apps/desktop-packtisch/tests/run-native-smoke.mjs "${{ matrix.target }}"
+      - name: Prove PDF dispatch and capture through an isolated OS queue
+        if: inputs.virtual_print
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            python apps/desktop-packtisch/tests/run-virtual-print.py "${{ matrix.target }}"
+          else
+            python3 apps/desktop-packtisch/tests/run-virtual-print.py "${{ matrix.target }}"
+          fi
 
   containers:
     runs-on: ubuntu-latest

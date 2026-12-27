@@ -95,6 +95,8 @@ application shell imports.
 
 ## Follow-up handoff
 
+See [Packtisch device management](packtisch-hardware.md) for the AP DESKTOP 02 implementation and compatibility evidence.
+
 | Package | Inputs from AP01 | Acceptance work |
 | --- | --- | --- |
 | AP DESKTOP 02 | TypeScript and Rust ports, mock fault contracts, app identity, CI targets and fixture UI | Choose Windows x64 reference station and macOS support profile. Verify scanner framing and focus, scale readings and units, approved PDF print/spool path, observed versus physical outcomes, and hot-plug behavior. Record the device, driver, runtime, and label dimensions. |

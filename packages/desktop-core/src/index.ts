@@ -8,7 +8,7 @@ export const stationStatus = z.object({
   printer: deviceStatus,
   secureStore: deviceStatus,
 });
-export const scanReading = z.object({ code: z.string().regex(/^[0-9]{7}$/) });
+export const scanReading = z.object({ code: z.string().min(1).max(1024) });
 export const scaleReading = z.object({ grams: z.number().int().positive() });
 export const printReceipt = z.object({
   jobId: z.enum(["demo-label-101", "demo-label-102"]),
@@ -96,3 +96,6 @@ export function browserMockStation(): StationPorts {
     },
   };
 }
+
+export * from "./hardware";
+export { browserHardware } from "./hardware-fixtures";

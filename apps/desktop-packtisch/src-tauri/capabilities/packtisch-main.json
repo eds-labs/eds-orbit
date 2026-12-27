@@ -1,6 +1,6 @@
 {
   "identifier": "packtisch-main",
-  "description": "Local Packtisch station mock commands",
+  "description": "Local Packtisch station and device commands",
   "webviews": ["main"],
   "local": true,
   "platforms": ["macOS", "windows"],
@@ -8,6 +8,7 @@
     "allow-station-status",
     "allow-mock-scan",
     "allow-mock-scale",
-    "allow-mock-print"
+    "allow-mock-print",
+    "allow-hardware-request"
   ]
 }

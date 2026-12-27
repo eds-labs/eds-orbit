@@ -179,3 +179,96 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.hardware-settings,
+.hardware-stack {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ods-space-12);
+}
+
+.hardware-nav {
+  align-items: center;
+}
+
+.hardware-fields {
+  display: grid;
+  gap: var(--ods-space-12);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  min-inline-size: 0;
+}
+
+.hardware-fields fieldset,
+.hardware-expert {
+  margin: 0;
+}
+
+.hardware-expert,
+.hardware-test {
+  min-inline-size: 0;
+  padding: var(--ods-space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--ods-radius-control);
+}
+
+.hardware-expert summary {
+  display: list-item;
+  min-block-size: var(--ods-mobile-touch-target);
+  cursor: pointer;
+}
+
+.hardware-expert fieldset {
+  margin-block: var(--ods-space-12);
+  border: 1px solid var(--border);
+}
+
+.hardware-info,
+.hardware-list {
+  display: grid;
+  gap: var(--ods-space-8);
+  padding: 0;
+  margin: 0;
+}
+
+.hardware-list {
+  list-style: none;
+}
+
+.hardware-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ods-space-12);
+  padding-block: var(--ods-space-8);
+  border-block-end: 1px solid var(--border);
+}
+
+.hardware-info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hardware-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-8);
+  min-block-size: var(--ods-mobile-touch-target);
+}
+
+.hardware-check input {
+  inline-size: 1.25rem;
+  min-block-size: 1.25rem;
+}
+
+.hardware-sample {
+  display: block;
+  padding: var(--ods-space-8);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-family: var(--ods-font-family-mono);
+}
+
+.hardware-capture {
+  padding-block: var(--ods-space-8);
+}
