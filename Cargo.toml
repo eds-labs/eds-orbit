@@ -1,0 +1,11 @@
+[workspace]
+resolver = "3"
+members = ["apps/desktop-packtisch/src-tauri", "native/desktop-core"]
+default-members = ["native/desktop-core"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.92"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }

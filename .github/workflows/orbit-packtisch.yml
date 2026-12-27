@@ -1,0 +1,132 @@
+name: Orbit Packtisch
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop-packtisch/**'
+      - 'apps/web/src/app/globals.css'
+      - 'apps/web/src/components/ui/button.tsx'
+      - 'apps/web/src/platform/appearance/**'
+      - 'packages/design-system/**'
+      - 'packages/desktop-core/**'
+      - 'packages/api-client/**'
+      - 'native/**'
+      - 'Cargo.*'
+      - 'rust-toolchain.toml'
+      - 'package.json'
+      - 'pnpm-workspace.yaml'
+      - 'pnpm-lock.yaml'
+      - 'scripts/boundaries*'
+      - 'scripts/design-*'
+      - 'infra/Dockerfile'
+      - 'infra/analytics/Dockerfile'
+      - '.dockerignore'
+      - '.github/workflows/orbit-packtisch.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packtisch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  renderer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.18.0'}
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm design:tokens:check && pnpm --filter @orbit/desktop-packtisch lint
+      - run: pnpm --filter @orbit/desktop-packtisch test
+      - run: pnpm --filter @orbit/desktop-packtisch build
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm --filter @orbit/desktop-packtisch test:browser
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: packtisch-renderer-failures
+          path: apps/desktop-packtisch/test-results/
+          retention-days: 7
+
+  native:
+    name: Native smoke (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      RUST_BACKTRACE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.18.0'}
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - name: Pinned Rust toolchain
+        run: |
+          rustup show active-toolchain
+          rustup target add "${{ matrix.target }}"
+          rustc --version
+          cargo fmt --all -- --check
+      - name: Build bundled assets and native smoke executable
+        run: pnpm --filter @orbit/desktop-packtisch tauri build --debug --no-bundle --features ipc-smoke --target "${{ matrix.target }}"
+      - name: Native core and mock IPC tests
+        run: cargo test --locked --workspace --target "${{ matrix.target }}"
+      - name: Launch bundled WebView without a dev server
+        run: node apps/desktop-packtisch/tests/run-native-smoke.mjs "${{ matrix.target }}"
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - name: Build Web and Core container without a native toolchain
+        run: docker build --target runner -t orbit-packtisch-check-core -f infra/Dockerfile .
+      - name: Build independent Analytics container
+        run: docker build -t orbit-packtisch-check-analytics -f infra/analytics/Dockerfile .
+
+  web-ods:
+    name: Web ODS browser parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.18.0'}
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate && pnpm --filter @orbit/web build
+      - run: pnpm local:setup && node scripts/test-db-for-worktree.ts
+      - name: Web visual and accessibility acceptance
+        id: parity
+        run: pnpm test:design:release
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() && steps.parity.outcome == 'failure' }}
+        with:
+          name: packtisch-web-visual-diffs
+          path: |
+            .runtime/ods04/**/*-actual.png
+            .runtime/ods04/**/*-diff.png
+          include-hidden-files: true
+          retention-days: 7

@@ -10,6 +10,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY patches ./patches
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
+COPY packages/design-system/package.json ./packages/design-system/package.json
 COPY packages/connectors/package.json ./packages/connectors/package.json
 COPY packages/creative/package.json ./packages/creative/package.json
 COPY packages/db/package.json ./packages/db/package.json

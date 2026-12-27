@@ -78,7 +78,13 @@ const idOf = (zone) => zone?.split(":")[1] ?? null;
 export function ruleFor(fromZone, toZone, toFile, config) {
   const from = kindOf(fromZone),
     to = kindOf(toZone);
-  if (!from || !to || from === "root") return null;
+  if (!from || !to) return null;
+  const portable = ["package:desktop-core", "package:design-system", "package:api-client"];
+  if ((to === "desktop-app" || toZone === "package:desktop-core") &&
+      from !== "desktop-app" && fromZone !== "package:desktop-core") return "imports-desktop";
+  if ((from === "desktop-app" || portable.includes(fromZone)) &&
+      !portable.includes(toZone) && to !== "desktop-app") return "desktop-imports-nonportable";
+  if (from === "root") return null;
   if (from === "package" && toFile.startsWith("apps/"))
     return "package-imports-app";
   if (from === "platform" && to === "module") return "platform-imports-module";
@@ -127,8 +133,13 @@ export function workspacePackages(root) {
     const manifest = join(root, "packages", name, "package.json");
     if (!existsSync(manifest)) continue;
     const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-    const entry = typeof pkg.exports === "string" ? pkg.exports : pkg.exports?.["."];
-    if (pkg.name && entry) map[pkg.name] = normalize(join("packages", name, entry));
+    if (!pkg.name) continue;
+    const entries = typeof pkg.exports === "string" ? { ".": pkg.exports } : pkg.exports;
+    for (const [subpath, entry] of Object.entries(entries ?? {})) {
+      if (typeof entry !== "string") continue;
+      const specifier = subpath === "." ? pkg.name : pkg.name + subpath.slice(1);
+      map[specifier] = normalize(join("packages", name, entry));
+    }
   }
   return map;
 }
@@ -158,6 +169,9 @@ export function checkBoundaries(files, config, { exists, packages }) {
       continue;
     }
     for (const { specifier } of parseImports(source)) {
+      if (specifier.startsWith("@tauri-apps/") && fromZone !== "desktop-app") {
+        violations.add(`imports-tauri: ${file} -> ${specifier}`);
+      }
       const target = resolveImport(file, specifier, { exists, packages });
       if (!target) {
         if (internal(specifier) && !ASSET.test(specifier))

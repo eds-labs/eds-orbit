@@ -14,14 +14,15 @@ The master authorizes implementation without a design approval stop. These are i
 
 ## Tokens
 
-The [typed Orbit token source](../apps/web/src/platform/design-tokens/tokens.source.ts) is the authoritative technical contract. The [ODS roadmap](plans/ORBIT_DESIGN_SYSTEM.md) records the analysis, decisions, and migration order. Primitive tokens define values, semantic tokens name their intent, and component aliases preserve established values where a component has a distinct role. Use semantic roles and the existing shared components when adopting the foundation.
+The [typed Orbit token source](../packages/design-system/src/tokens/tokens.source.ts) is the authoritative technical contract. The [ODS roadmap](plans/ORBIT_DESIGN_SYSTEM.md) records the analysis, decisions, and migration order. Primitive tokens define values, semantic tokens name their intent, and component aliases preserve established values where a component has a distinct role. Use semantic roles and the existing shared components when adopting the foundation.
 
 Edit the source and run `pnpm design:tokens:generate`. Commit the updated source and generated outputs together. `pnpm design:tokens:check` renders the same outputs in memory and reports any missing or different file. It runs first in `pnpm lint`.
 
 | Generated output | Consumer |
 | --- | --- |
 | `appearance.generated.css` | `appearance.css` loads color roles and legacy aliases before applying the existing Light, Dark and System selectors. |
-| `foundation.generated.css` | `globals.css` loads the properties and Tailwind 4 mappings after Tailwind and Appearance. New utilities use names such as `p-ods-4` or `text-ods-body`. |
+| `foundation.generated.css` | Web and Packtisch load the same plain CSS foundation properties. |
+| `tailwind.generated.css` | Web loads the Tailwind 4 mappings after the foundation. New utilities use names such as `p-ods-4` or `text-ods-body`. |
 | `responsive.generated.css` | Tailwind builds named variants such as `orbit-shell-mobile:` for opt-in utility consumers. |
 | `responsive.generated.cjs` | Orbit's PostCSS plugin expands authored `@media (--orbit-shell-mobile)` and `@container (--orbit-studio-form-wide)` aliases in place before Tailwind. It preserves native condition kinds, selectors and order. |
 | `tokens.generated.ts` | TypeScript consumers import the typed token references, responsive query strings, and shared numeric dimensions they need. |
@@ -52,7 +53,7 @@ Record creates a local reference under `.runtime`. Compare reads that reference 
 
 ### Design inventory and local gate
 
-Run `pnpm design:check` for the Orbit-owned production web inventory. The same checker runs during `pnpm lint`. It reads CSS, CSS Modules, statically evaluable JSX classes and styles, and literal responsive queries. Use ODS-backed classes in governed Tailwind families, including spacing, size, radius, color and typography. Structural classes such as `w-full` remain available. Register responsive conditions by role and keep their media or container kind and inclusive or exclusive operators. The generated token freshness check owns the five registered outputs. Review any future generated or vendored assets by exact path before excluding them from this inventory.
+Run `pnpm design:check` for the Orbit-owned production Web, shared ODS, and Packtisch inventory. The same checker runs during `pnpm lint`. It reads CSS, CSS Modules, statically evaluable JSX classes and styles, and literal responsive queries. Use ODS-backed classes in governed Tailwind families, including spacing, size, radius, color and typography. Structural classes such as `w-full` remain available. Register responsive conditions by role and keep their media or container kind and inclusive or exclusive operators. The generated token freshness check owns the six registered outputs. Review any future generated or vendored assets by exact path before excluding them from this inventory.
 
 ```sh
 pnpm design:check --format json --output .runtime/design-report.json

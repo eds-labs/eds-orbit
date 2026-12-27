@@ -2,13 +2,23 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
-const sourceDirectory = "apps/web/src/";
+const sourceDirectories = [
+  "apps/web/src/",
+  "packages/design-system/src/",
+  "apps/desktop-packtisch/src/",
+];
 const generatedTokenOutputs = new Set([
   "platform/design-tokens/appearance.generated.css",
   "platform/design-tokens/foundation.generated.css",
   "platform/design-tokens/responsive.generated.cjs",
   "platform/design-tokens/responsive.generated.css",
   "platform/design-tokens/tokens.generated.ts",
+  "tokens/appearance.generated.css",
+  "tokens/foundation.generated.css",
+  "tokens/tailwind.generated.css",
+  "tokens/responsive.generated.cjs",
+  "tokens/responsive.generated.css",
+  "tokens/tokens.generated.ts",
 ]);
 const maxBuffer = 128 * 1024 * 1024;
 const shaPattern = /^[a-f0-9]{40}$/i;
@@ -47,7 +57,10 @@ export function comparisonRef(
 }
 
 function included(path: string) {
-  if (!path.startsWith(sourceDirectory)) return false;
+  const sourceDirectory = sourceDirectories.find((directory) =>
+    path.startsWith(directory),
+  );
+  if (!sourceDirectory) return false;
   const relative = path.slice(sourceDirectory.length);
   if (
     generatedTokenOutputs.has(relative) ||
@@ -157,7 +170,7 @@ export class DesignRepository {
         "--others",
         "--exclude-standard",
         "--",
-        sourceDirectory,
+        ...sourceDirectories,
       ])
         .toString()
         .split("\0")
@@ -191,7 +204,7 @@ export class DesignRepository {
       "-z",
       sha,
       "--",
-      sourceDirectory,
+      ...sourceDirectories,
     ])
       .toString()
       .split("\0")

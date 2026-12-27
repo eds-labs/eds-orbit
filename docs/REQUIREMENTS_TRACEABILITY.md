@@ -1,5 +1,12 @@
 # Requirements traceability
 
+## AP DESKTOP 01 Packtisch foundation
+
+See [ADR 0032](adr/0032-warehouse-execution-boundary.md) for orchestration and
+print ownership, [the foundation](desktop/packtisch-foundation.md) for the mock
+and security contracts, and [the acceptance evidence](evidence/AP_DESKTOP_01.md)
+for independent builds and platform coverage.
+
 ## ERP order workflow acceptance (local)
 
 The [six-step acceptance record](erp/requirements/sales-order-workflow-acceptance.md)

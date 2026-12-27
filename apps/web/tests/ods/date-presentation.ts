@@ -67,7 +67,9 @@ export async function verifyArticleDatePresentation(
       ) {
         await masterData.click();
       }
-      const filterDate = page.getByLabel(label, { exact: true });
+      const filterDate = page
+        .getByLabel(label, { exact: true })
+        .and(page.locator('input[type="date"][name="releaseDate"]'));
       const emptyHint =
         locale === "de" ? /^Das Datumsfeld folgt/ : /^The date field follows/;
       await expect(filterDate).toHaveValue("");

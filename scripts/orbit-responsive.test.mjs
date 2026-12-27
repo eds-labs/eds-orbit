@@ -11,7 +11,7 @@ const postcss = requireTailwind("postcss");
 const tailwind = requireWeb("@tailwindcss/postcss");
 const orbitResponsive = requireWeb("./orbit-responsive.postcss.cjs");
 const queries = requireWeb(
-  "./src/platform/design-tokens/responsive.generated.cjs",
+  "@orbit/design-system/responsive",
 );
 
 const native = postcss([tailwind({ optimize: false })]);
