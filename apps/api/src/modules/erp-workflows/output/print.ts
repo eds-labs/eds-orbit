@@ -36,10 +36,12 @@ import {
   type PrintSource,
 } from "./artifacts.ts";
 
-const routes = "erp_print_route";
-const jobs = "erp_print_job";
-const artifacts = "erp_print_artifact";
-const requests = "erp_print_request";
+import {
+  ERP_PRINT_ARTIFACT_KIND as artifacts,
+  ERP_PRINT_JOB_KIND as jobs,
+  ERP_PRINT_REQUEST_KIND as requests,
+  ERP_PRINT_ROUTE_KIND as routes,
+} from "./kinds.ts";
 const leaseMs = 10 * 60 * 1000;
 
 const routeData = z.object({ route: printRouteInput });

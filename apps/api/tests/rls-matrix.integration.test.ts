@@ -66,6 +66,17 @@ const STUDIO_TABLES = [
   "StudioOrganizationTemplate",
 ];
 
+const ERP_WORKFLOW_UPDATES = {
+  ErpWorkflowDefinition: ["activeVersionId", "draftConfig", "name", "updatedAt", "version"],
+  ErpWorkflowVersion: [],
+  ErpWorkflowRun: ["cursor", "errorCode", "finishedAt", "jobId", "refs", "revision", "state", "updatedAt"],
+  ErpWorkflowStep: ["approvalHash", "approvedAt", "approvedBy", "attempt", "effectKey", "errorCode", "result", "state", "updatedAt"],
+  ErpWorkflowAttempt: [],
+  ErpWorkflowConflict: [],
+  ErpWorkflowReadiness: ["epoch", "nextCheckAt", "ready", "snapshotKey", "updatedAt"],
+};
+const ERP_WORKFLOW_TABLES = Object.keys(ERP_WORKFLOW_UPDATES);
+
 const PROJECT_TABLES = [
   "SalesOrderDraftCounter",
   "SalesPriceList",
@@ -104,6 +115,7 @@ const PROJECT_TABLES = [
   "ErpTransferRun",
   "ErpTransferTemplate",
   "ErpTransferIdentity",
+  ...ERP_WORKFLOW_TABLES,
   "InventoryArticle",
   "InventoryWarehouse",
   "InventoryStockLocation",
@@ -446,6 +458,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ErpTransferRun: [true, true, false, false],
     ErpTransferTemplate: [true, true, false, false],
     ErpTransferIdentity: [true, true, false, false],
+    ...Object.fromEntries(
+      ERP_WORKFLOW_TABLES.map((table) => [table, [true, true, false, false]]),
+    ),
     InventoryArticle: [true, true, true, false],
     InventoryWarehouse: [true, true, true, false],
     InventoryStockLocation: [true, true, true, false],
@@ -1396,6 +1411,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       const traceOrder = await tx.financeSaleOrder.create({
         data: { ...projectScope, id: randomUUID(), externalKey: "fixture:trace-order", offerId: traceOffer.id },
       });
+      await seedErpWorkflow(tx, s, traceOrder.id);
       const packaging = await tx.logisticsPackaging.create({
         data: {
           ...projectScope, id: randomUUID(), code: "RLS-BOX", name: "Synthetic carton", type: "carton",
@@ -2119,6 +2135,43 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   }
 
   // One row in every project management table (ADR 0016).
+  async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {
+    const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
+    const definitionId = randomUUID();
+    const versionId = randomUUID();
+    const runId = randomUUID();
+    const stepId = randomUUID();
+    const subjectKey = `order:${orderId}:0`;
+
+    await tx.erpWorkflowDefinition.create({
+      data: { ...scope, id: definitionId, name: "RLS fixture", draftConfig: {}, createdBy: s.userId },
+    });
+    await tx.erpWorkflowVersion.create({
+      data: { ...scope, id: versionId, definitionId, version: 1, config: {}, actorId: s.userId },
+    });
+    await tx.erpWorkflowRun.create({
+      data: {
+        ...scope, id: runId, definitionId, versionId, subjectKey, startKey: subjectKey,
+        trigger: "manual", mode: "manual", state: "waiting", refs: { orderId }, actorId: s.userId,
+      },
+    });
+    await tx.erpWorkflowStep.create({
+      data: { ...scope, id: stepId, runId, index: 0, state: "waiting", action: "review_order" },
+    });
+    await tx.erpWorkflowAttempt.create({
+      data: { ...scope, id: randomUUID(), stepId, number: 1, outcome: "waiting" },
+    });
+    await tx.erpWorkflowConflict.create({
+      data: {
+        ...scope, id: randomUUID(), eventId: randomUUID(), trigger: "order_ready",
+        subjectKey, candidateVersionIds: [versionId, randomUUID()],
+      },
+    });
+    await tx.erpWorkflowReadiness.create({
+      data: { ...scope, orderId, epoch: 1, ready: true },
+    });
+  }
+
   async function seedWebmail(tx: DbTx, s: Scope, connectionId: string) {
     const owner = { workspaceId: s.workspaceId, projectId: s.projectId };
     const mailbox = await tx.webmailMailbox.create({
@@ -3416,6 +3469,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
 
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
+      ...ERP_WORKFLOW_UPDATES,
       ErpTag: ["active", "color", "description", "name"],
       ErpTaxClass: ["active", "name", "pricePreviewTaxBasisPoints", "updatedAt", "version"],
       ErpTaxClassRate: [],
@@ -3775,6 +3829,34 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         table,
         rows: true,
       });
+  });
+
+  it("blocks foreign workflow writes across project and workspace boundaries", async () => {
+    for (const target of [b, c]) {
+      for (const [table, [column]] of Object.entries(ERP_WORKFLOW_UPDATES)) {
+        const [row] = await asScope(target, (tx) =>
+          tx.$queryRawUnsafe<{ data: unknown }[]>(
+            `SELECT to_jsonb(row) AS data FROM "${table}" AS row LIMIT 1`,
+          ),
+        );
+        expect(row, table).toBeDefined();
+        const inserted = await attempt(
+          a,
+          `INSERT INTO "${table}" SELECT * FROM jsonb_populate_record(NULL::"${table}", $1::jsonb)`,
+          JSON.stringify(row!.data),
+        );
+        expect(inserted.error, table).toMatch(/row-level security policy/);
+
+        if (column) {
+          const updated = await attempt(
+            a,
+            `UPDATE "${table}" SET "${column}" = "${column}" WHERE "projectId" = $1::uuid`,
+            target.projectId,
+          );
+          expect(updated, table).toEqual({ count: 0 });
+        }
+      }
+    }
   });
 
   it("cannot insert rows into another project", async () => {
@@ -4290,6 +4372,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t === "AgentWorkOrder" ||
         t === "SalesOrderDraftCounter" ||
         t === "ErpTaxClassRate" ||
+        ERP_WORKFLOW_TABLES.includes(t) ||
         t === "ProjectCompanyData",
     ))
       expect({ table, rows: await visible(doomed, table, doomed) }).toEqual({

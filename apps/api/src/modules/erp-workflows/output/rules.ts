@@ -23,7 +23,7 @@ import { WRITE } from "../../sales/permissions.ts";
 import { tenant } from "../action-contract.ts";
 import { requireDocumentOutput } from "./access.ts";
 
-const rules = "erp_output_rule";
+import { ERP_OUTPUT_RULE_KIND as rules } from "./kinds.ts";
 const ruleData = z.object({
   rule: outputRuleInput,
   approvedBy: z.string().optional(),

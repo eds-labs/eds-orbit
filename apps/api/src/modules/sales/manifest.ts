@@ -1,4 +1,11 @@
 import type { ServerModule } from "../../../../../packages/module-contracts/src/index.ts";
+import {
+  ERP_OUTPUT_RULE_KIND,
+  ERP_PRINT_ARTIFACT_KIND,
+  ERP_PRINT_JOB_KIND,
+  ERP_PRINT_REQUEST_KIND,
+  ERP_PRINT_ROUTE_KIND,
+} from "../erp-workflows/output/kinds.ts";
 import { permissions } from "./permissions.ts";
 
 export const SALES_DOCUMENT_DISPATCH_KIND = "sales_document_dispatch";
@@ -45,6 +52,31 @@ export const salesModule: ServerModule = {
     {
       kind: SALES_SHIPPING_READINESS_POLICY_KIND,
       description: "Private per-order partial delivery policy for warehouse dispatch",
+      exported: false,
+    },
+    {
+      kind: ERP_OUTPUT_RULE_KIND,
+      description: "Private document issuance and email automation rule",
+      exported: false,
+    },
+    {
+      kind: ERP_PRINT_ROUTE_KIND,
+      description: "Private project print routing configuration",
+      exported: false,
+    },
+    {
+      kind: ERP_PRINT_JOB_KIND,
+      description: "Private document print job and executor receipts",
+      exported: false,
+    },
+    {
+      kind: ERP_PRINT_ARTIFACT_KIND,
+      description: "Private immutable document payload for printing",
+      exported: false,
+    },
+    {
+      kind: ERP_PRINT_REQUEST_KIND,
+      description: "Private print request deduplication receipt",
       exported: false,
     },
   ],

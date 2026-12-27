@@ -129,6 +129,7 @@ describe("module contributions", () => {
         "email_archive",
         "email_send",
         "embedding",
+        "erp-workflow-step",
         "finance_extract",
         "finance_mail_receipt",
         "generation",
@@ -171,6 +172,14 @@ describe("module contributions", () => {
     expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
     expect(registeredJobOwner("sales_order_review")).toBe("sales");
+    expect(registeredJobOwner("erp-workflow-step")).toBe("sales");
+    expect(jobs.get("erp-workflow-step")).toMatchObject({
+      finalizeOnlyCurrentClaim: true,
+      onLeaseExpired: expect.any(Function),
+      onBlockedByPause: expect.any(Function),
+      onBlockedByModule: expect.any(Function),
+    });
+    expect(jobs.get("erp-workflow-step")?.runWhilePaused).toBeUndefined();
     expect(registeredJobOwner("agent_work_test")).toBe("platform");
     expect(jobs.get("sales_delivery_followup")).toMatchObject({
       finalizeOnlyCurrentClaim: true,
@@ -205,6 +214,13 @@ describe("module contributions", () => {
       "sales_shipping_readiness_policy",
       "sales_xrechnung",
     ];
+    const privateWorkflowOutputKinds = [
+      "erp_output_rule",
+      "erp_print_artifact",
+      "erp_print_job",
+      "erp_print_request",
+      "erp_print_route",
+    ];
     const privateWorkKind = "work_milestone_billing_acceptance";
     expect([...unexportedKinds()].sort()).toEqual([
       "agent_failure_notices",
@@ -222,6 +238,7 @@ describe("module contributions", () => {
       "email_inbound_backlog",
       "email_inbound_state",
       "email_messages",
+      ...privateWorkflowOutputKinds,
       "evidence",
       // Raw provider webhooks (WP4.2a): operational data, never exported.
       "inbound_emails",
@@ -260,7 +277,7 @@ describe("module contributions", () => {
       "workflow_runs",
     ]);
     const { kindOwner, collectionKinds } = registeredRegistry();
-    for (const kind of privateSalesKinds) {
+    for (const kind of [...privateSalesKinds, ...privateWorkflowOutputKinds]) {
       expect(kindOwner.get(kind)).toBe("sales");
       expect(collectionKinds).not.toContain(kind);
     }
