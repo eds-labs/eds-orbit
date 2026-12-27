@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { salesOrderCustomerReferences, type SalesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, automaticDocumentTaxContext, issuerDispatchCountry, resolveDocumentTaxes, shippingMethodDispatchCountry } from "./document-tax.ts";
 import { salesLineTaxEvidence, salesTaxContext } from "../../../../../packages/schemas/src/sales-tax.ts";
@@ -1368,6 +1369,9 @@ export async function createOrder(
   await audit(tx, s, "sales.order.created", order.id, { offerId });
   const released = await orderView(tx, s, order.id);
   await queueSalesDeliveryFollowup(tx, s, released);
+  const eventEvidence = { orderId: released.id, orderVersion: released.version };
+  await publishErpWorkflowEvent(tx, s, "order_created", "sales.order", released.id, eventEvidence);
+  await publishErpWorkflowEvent(tx, s, "order_released", "sales.order", released.id, eventEvidence);
   return { ...released, offerId: offer.id };
 }
 type Quantity = SalesQuantity | { toString(): string };
@@ -2068,6 +2072,9 @@ export async function deliver(
     },
   });
   await audit(tx, s, "sales.delivered", row.id, { orderId });
+  await publishErpWorkflowEvent(tx, s, "delivery_booked", "sales.delivery", row.id, {
+    orderId, deliveryId: row.id,
+  });
   return row;
 }
 export type OrderLine = Awaited<ReturnType<typeof orderView>>["lines"][number];

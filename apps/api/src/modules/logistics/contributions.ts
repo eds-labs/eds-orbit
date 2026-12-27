@@ -1,3 +1,4 @@
+import { erpLogisticsEvents } from "../../platform/events/erp-workflow-events.ts";
 import { returnLabelRoutes } from "./return-label-routes.ts";
 import { tariffAdminRoutes } from "./tariff-routes.ts";
 import { shippingMasterRoutes } from "./shipping-master-routes.ts";
@@ -11,6 +12,7 @@ import { routes } from "./routes.ts";
 import { shipmentWorkflowTrackingTask } from "./workflow-tracking.ts";
 import { productRecallTrace } from "./regulatory-recall-trace.ts";
 export const logisticsContributions: ModuleContributions = {
+  events: { publishes: erpLogisticsEvents },
   unavailableCode: "LOGISTICS_DISABLED",
   routes(context) {
     routes(context);

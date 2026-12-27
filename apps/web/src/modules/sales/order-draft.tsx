@@ -4,6 +4,7 @@ import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-
 import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
 import { ShippingMethodChoice } from "./delivery-details";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
@@ -1611,6 +1612,14 @@ function OrderDraftEditor({
               >
                 {L("Zur Prüfung einreichen", "Submit for review")}
               </Button>
+            )}
+            {saved && (
+              <WorkflowStartAction
+                canWrite={
+                  canWrite && !directSale && !dirty && !saving && !conflict
+                }
+                orders={[{ id: saved.id, label: saved.reference ?? undefined }]}
+              />
             )}
             {(!quick || onClose) && (
               <>

@@ -55,6 +55,7 @@ import { useFinanceAccess } from "./access";
 import { deliveryBillingState } from "./billing-header";
 import { useSourceInvoices } from "./source-invoices";
 import { DocumentHeader } from "./document-header";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import { OrderNet } from "./order-indicators";
 import { invoiceRecordHref, newInvoiceDraftHref } from "./invoice-record";
 import {
@@ -385,8 +386,21 @@ function DeliveryLayout({
                   "No quantity remains. Check the linked invoices.",
                 )
               : null;
+  const workflowOrder =
+    write && features?.erpWorkflows === true && !consolidatedSources &&
+    !record.noChargeReplacement && record.deliveryKind === "delivery" &&
+    record.source?.kind === "order"
+      ? record.source
+      : undefined;
   const followup = (
     <>
+      {workflowOrder && (
+        <WorkflowStartAction
+          canWrite={write}
+          orders={[{ id: workflowOrder.id, label: workflowOrder.reference }]}
+          delivery={{ id: record.id, label: record.reference }}
+        />
+      )}
       {activeDraft && createInvoiceDraft}
       {sourceInvoices.error && (
         <Button type="button" variant="outline" size="sm" onClick={sourceInvoices.refresh}>
@@ -403,6 +417,7 @@ function DeliveryLayout({
     </>
   );
   const showFollowup = Boolean(
+    workflowOrder ||
     activeDraft ||
     sourceInvoices.error ||
     otherDrafts.length ||

@@ -1,7 +1,8 @@
 # AP DESKTOP 01 verification
 
-The feature runs on an isolated branch from AP DESKTOP 00's main revision
-`9e3b87e7ad409e10182af90492fe86947201cef3`. See the
+The feature started on an isolated branch from AP DESKTOP 00's main revision
+`9e3b87e7ad409e10182af90492fe86947201cef3`. The branch also incorporates
+main revision `757d1078` with AP08-WF.06. See the
 [foundation and handoff](../desktop/packtisch-foundation.md) and
 [ADR 0032](../adr/0032-warehouse-execution-boundary.md).
 

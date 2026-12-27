@@ -1,3 +1,4 @@
+import { publishParcelWorkflowEvent } from "./erp-events.ts";
 import { actualShippingCostInput } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
 import { shipmentViewForOperator, visibleActualShippingCost } from "./shipping-cost-access.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
@@ -614,6 +615,7 @@ export async function recordTracking(
   s: Scope,
   id: string,
   raw: unknown,
+  source: "manual" | "carrier" = "manual",
 ) {
   await requireModule(tx, s);
   const i = trackingInput.parse(raw),
@@ -632,7 +634,7 @@ export async function recordTracking(
     (i.state === "label_created" || !row.trackingNumber)
   )
     conflict("SHIPMENT_MANUAL_TRACKING_INVALID");
-  return appendTrackingEvent(tx, s, row, i, occurredAt);
+  return appendTrackingEvent(tx, s, row, i, occurredAt, source);
 }
 
 /** Record the real handoff in the same native timeline as existing carrier facts. */
@@ -642,6 +644,7 @@ export async function appendTrackingEvent(
   row: BookingRecord,
   i: Pick<z.infer<typeof trackingInput>, "state" | "externalKey">,
   occurredAt: Date,
+  source: "manual" | "carrier" = "manual",
 ) {
   assertShipmentActive(row);
   if (occurredAt.getTime() > Date.now() + 300000)
@@ -685,6 +688,9 @@ export async function appendTrackingEvent(
       },
     });
     await audit(tx, s, "shipping.tracking_advanced", id, { state: i.state });
+    if (source === "carrier" && rank[i.state]! >= rank.in_transit! && rank[row.status]! < rank.in_transit!) {
+      await publishParcelWorkflowEvent(tx, s, "shipment_confirmed", row);
+    }
   }
   return event;
 }
@@ -713,7 +719,7 @@ export async function syncTracking(s: Scope, id: string) {
       current.providerReference !== row.providerReference
     )
       conflict("SHIPMENT_NOT_BOOKED");
-    for (const event of events) await recordTracking(tx, s, id, event);
+    for (const event of events) await recordTracking(tx, s, id, event, "carrier");
     return shipment(tx, s, id);
   });
 }

@@ -59,6 +59,7 @@ import {
   type StudioTableLayout,
 } from "../../../../../packages/studio/src/table";
 import { financePath } from "./api";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import {
   dispatchDate,
   DispatchQuickRecord,
@@ -537,6 +538,14 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
                 ? L("Auswahl wird geprüft …", "Checking selection…")
                 : L("Auswahl prüfen", "Check selection")}
             </Button>
+            <WorkflowStartAction
+              canWrite={canSelect}
+              orders={[...selected].map((id) => ({
+                id,
+                label: list?.items.find((row) => row.orderId === id)
+                  ?.orderReference,
+              }))}
+            />
             <Button
               type="button"
               size="sm"

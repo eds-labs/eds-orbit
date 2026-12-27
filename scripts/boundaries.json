@@ -170,6 +170,7 @@
     ],
     "module:sales": [
       "apps/api/src/modules/sales/",
+      "apps/api/src/modules/erp-workflows/",
       "apps/api/src/modules/finance/sales/service.ts",
       "apps/api/src/modules/finance/sales/pdf.ts",
       "apps/api/src/modules/finance/sales/routes.ts"

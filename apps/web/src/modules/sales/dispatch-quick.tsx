@@ -36,6 +36,7 @@ import { useFinanceAccess } from "./access";
 import { financePath } from "./api";
 import { deliveryBillingState } from "./billing-header";
 import { DeliveryAssistantAction } from "./delivery-assistant";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import { deliveryRecordHref } from "./delivery-record";
 import { useSalesDocumentOutput, useSalesDocumentPdf } from "./document-output";
 import { SalesDocumentPdfAction, SalesDocumentPdfViewer } from "./document-pdf";
@@ -230,6 +231,10 @@ export function DispatchQuickRecord({
               onBooked={({ booking }) => setBookedId(booking.id)}
               onChange={onChanged}
             />
+            <WorkflowStartAction
+              canWrite={write}
+              orders={[{ id, label: row.orderReference }]}
+            />
             <Button asChild size="sm" variant="outline">
               <AppLink href={orderHref}>
                 {L("Auftrag öffnen", "Open order")}
@@ -286,6 +291,8 @@ export function DispatchQuickRecord({
           />
           <DispatchDocuments
             deliveries={record.deliveries}
+            order={{ id, label: row.orderReference }}
+            canWrite={write}
             bookedId={bookedId}
             returnTo={returnTo}
             prepareShipment={prepareShipment}
@@ -376,12 +383,16 @@ type Delivery = SalesDispatchDetail["deliveries"][number];
 
 function DispatchDocuments({
   deliveries,
+  order,
+  canWrite,
   bookedId,
   returnTo,
   prepareShipment,
   onChanged,
 }: {
   deliveries: Delivery[];
+  order: { id: string; label: string };
+  canWrite: boolean;
   bookedId?: string;
   returnTo: string;
   onChanged: () => void;
@@ -437,6 +448,8 @@ function DispatchDocuments({
           <DispatchDelivery
             key={active.id}
             delivery={active}
+            order={order}
+            canWrite={canWrite}
             returnTo={returnTo}
             prepareShipment={prepareShipment}
             onChanged={onChanged}
@@ -454,12 +467,16 @@ function DispatchDocuments({
 
 function DispatchDelivery({
   delivery,
+  order,
+  canWrite,
   returnTo,
   prepareShipment: PrepareShipment,
   onChanged,
   booked,
 }: {
   delivery: Delivery;
+  order: { id: string; label: string };
+  canWrite: boolean;
   returnTo: string;
   onChanged: () => void;
   booked: boolean;
@@ -487,6 +504,11 @@ function DispatchDelivery({
             {L("Lieferschein öffnen", "Open delivery note")}
           </AppLink>
         </Button>
+        <WorkflowStartAction
+          canWrite={canWrite}
+          orders={[order]}
+          delivery={{ id: delivery.id, label: delivery.reference }}
+        />
         <SalesDocumentPdfAction pdf={pdf} variant="outline" />
         <SalesDocumentPdfAction pdf={pdf} intent="print" variant="outline" />
       </div>

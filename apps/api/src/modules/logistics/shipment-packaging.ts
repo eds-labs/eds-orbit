@@ -1,3 +1,4 @@
+import { publishParcelWorkflowEvent } from "./erp-events.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   ids,
@@ -466,6 +467,7 @@ export async function confirmShipmentPackaging(
     packagingId: packaging.id,
     consumptionMovementId,
   });
+  await publishParcelWorkflowEvent(tx, scope, "package_packed", row);
   return shipmentPackagingDetails(tx, scope, id);
 }
 

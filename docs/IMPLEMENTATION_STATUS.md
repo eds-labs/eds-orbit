@@ -12,6 +12,14 @@ and exposes restricted mock device ports. See [architecture and follow-up
 handoff](desktop/packtisch-foundation.md) and
 [verification](evidence/AP_DESKTOP_01.md).
 
+## ERP AP08-WF.06 workflow engine (local)
+
+ERP Administration can configure, simulate and publish ordered workflows.
+The dispatch workspace and order records can start runs under the same
+Sales, Inventory, Logistics and Finance rules. The
+[workflow contract](erp/requirements/ap08-wf06-erp-workflows.md) records
+the pilot switch, durable run behavior and adapter boundaries.
+
 ## ERP AP08-WF.05 order review (local)
 
 Sales can review new warehouse-order drafts and retain imported exceptions.

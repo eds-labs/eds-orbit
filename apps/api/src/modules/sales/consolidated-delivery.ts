@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -514,6 +515,9 @@ export async function bookConsolidatedDelivery(
   await audit(tx, s, "sales.delivered", row.id, {
     orderId: anchor.id,
     orderIds: plans.map(({ order }) => order.id),
+  });
+  await publishErpWorkflowEvent(tx, s, "delivery_booked", "sales.delivery", row.id, {
+    orderId: anchor.id, deliveryId: row.id,
   });
   return bookingView(tx, s, row);
 }

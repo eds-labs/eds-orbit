@@ -10,11 +10,14 @@ import {
 const operation = process.argv[2];
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
 const composer = process.env.E2E_AP08_COMPOSER === "1";
-const orderReview = process.env.E2E_AP08_WF05 === "1";
+const erpWorkflows = process.env.E2E_AP08_WF06 === "1";
+const orderReview = erpWorkflows || process.env.E2E_AP08_WF05 === "1";
+const browserPort = erpWorkflows ? 4336 : 4320;
+const apiPort = erpWorkflows ? 4337 : 4321;
 if (operation !== "seed" && operation !== "serve" && operation !== "worker")
   throw new Error("Use seed, serve or worker");
 if (operation === "worker" && !deliveryFollowup && !composer && !orderReview)
-  throw new Error("The worker requires a synthetic delivery, composer, or order review fixture");
+  throw new Error("The worker requires a synthetic delivery, composer, order review, or ERP workflow fixture");
 if (loadWorktreeTestEnv() !== worktreeTestDatabase(process.cwd()))
   throw new Error("Prepare this worktree's isolated test database first");
 for (const key of testUrlKeys) process.env[key.slice(5)] = process.env[key];
@@ -26,7 +29,7 @@ const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
 const recurring = process.env.E2E_AP08_RECURRING === "1";
 const milestone = process.env.E2E_AP08_MILESTONE === "1";
 const workspaceScale = process.env.E2E_AP08_UX21 === "1";
-const fixtureFile = `${directory}/${workspaceScale ? "browser-ux21-user.json" : milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const fixtureFile = `${directory}/${erpWorkflows ? "browser-workflows-user.json" : workspaceScale ? "browser-ux21-user.json" : milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -46,7 +49,7 @@ const optionalModules = [
 if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
 Object.assign(process.env, {
-  APP_ORIGIN: "http://localhost:4320",
+  APP_ORIGIN: `http://localhost:${browserPort}`,
   REDIS_URL: "redis://127.0.0.1:56379",
   AUTH_SECRET: randomBytes(32).toString("base64url"),
   ORBIT_SETUP_TOKEN: randomBytes(32).toString("base64url"),
@@ -61,6 +64,7 @@ Object.assign(process.env, {
   ORBIT_SALES: "true",
   ...(deliveryFollowup && { ORBIT_SALES_DELIVERY_FOLLOWUP: "true" }),
   ...(orderReview && { ORBIT_SALES_ORDER_REVIEW: "true" }),
+  ...(erpWorkflows && { ORBIT_ERP_WORKFLOWS: "true" }),
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",
@@ -852,7 +856,7 @@ if (operation === "seed") {
     };
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(workspaceId))
       throw new Error("Missing synthetic isolated worker workspace");
-    const namespace = `ap08-${composer ? "composer" : orderReview ? "order-review" : "followup"}-${workspaceId.slice(0, 8)}`;
+    const namespace = `ap08-${erpWorkflows ? "erp-workflows" : composer ? "composer" : orderReview ? "order-review" : "followup"}-${workspaceId.slice(0, 8)}`;
     Object.assign(process.env, {
       QUEUE_NAMESPACE: namespace,
       PUBLISHER_INSTANCE_ID: namespace,
@@ -954,7 +958,7 @@ if (operation === "seed") {
   } else {
     const { buildServer } = await import("../apps/api/src/server.ts");
     const api = await buildServer();
-    await api.listen({ port: 4321, host: "127.0.0.1" });
+    await api.listen({ port: apiPort, host: "127.0.0.1" });
     console.log(`AP08 browser fixture ready (${mode})`);
     let stopping = false;
     for (const signal of ["SIGINT", "SIGTERM"] as const)

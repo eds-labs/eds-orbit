@@ -73,7 +73,7 @@ function routeOptions(body?: typeof mutation): RouteShorthandOptions {
   };
 }
 
-type ErpFeatureConfig = Pick<Config, "ORBIT_SALES_DISPATCH_WORKSPACE"> & Partial<Pick<Config, "ORBIT_SALES_ORDER_REVIEW">>;
+type ErpFeatureConfig = Pick<Config, "ORBIT_SALES_DISPATCH_WORKSPACE"> & Partial<Pick<Config, "ORBIT_SALES_ORDER_REVIEW" | "ORBIT_ERP_WORKFLOWS">>;
 
 export function availableErpTargets(
   scope: Scope,
@@ -82,6 +82,7 @@ export function availableErpTargets(
 ) {
   const features: Readonly<Record<string, boolean>> = {
     salesOrderReview: config?.ORBIT_SALES_ORDER_REVIEW === "true",
+    erpWorkflows: config?.ORBIT_ERP_WORKFLOWS === "true",
     dispatchWorkspace: config?.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
   };
   const available = new Set<string>(

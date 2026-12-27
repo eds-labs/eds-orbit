@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { z } from "zod";
 import { Prisma, scoped, withSavepoint, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids, json } from "../../../../../packages/module-contracts/src/domain-values.ts";
@@ -520,6 +521,9 @@ export async function acceptCommerceOrderReview(
   });
   const result = legacy ? created : await queueReview(tx, scope, created, "imported");
   await recordDecision(tx, scope, result, legacy ? "legacy_linked" : "imported", null, unavailable([]));
+  if (!legacy) await publishErpWorkflowEvent(tx, scope, "order_imported", "sales.order_review", result.id, {
+    orderId: result.orderId ?? undefined, reviewId: result.id,
+  });
   return projectView(tx, scope, result);
 }
 

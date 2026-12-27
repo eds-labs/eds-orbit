@@ -6,6 +6,7 @@ import { SalesRecordView } from "./sales-record";
 import { CustomerWorkspace } from "./customer-workspace";
 import { SalesOrdersView } from "./order-workspace";
 import { SalesOrderReviewRules } from "./order-review-rules";
+import { SalesErpWorkflows } from "./erp-workflows/view";
 import { SalesOffersView } from "./offer-workspace";
 import { SalesDeliveriesView } from "./delivery-workspace";
 import { SalesBacklogView } from "./backlog-workspace";
@@ -51,6 +52,13 @@ export const salesWeb: WebModule = {
       component: SalesOrderReviewRules,
       navKey: "sales",
       title: { en: "Order review rules", de: "Auftragsprüfung" },
+    },
+    {
+      key: "sales-erp-workflows",
+      path: "workflows",
+      component: SalesErpWorkflows,
+      navKey: "sales",
+      title: { en: "Workflows", de: "Workflows" },
     },
     {
       key: "sales-deliveries",

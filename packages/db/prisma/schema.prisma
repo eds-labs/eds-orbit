@@ -8154,3 +8154,133 @@ model ErpTransferIdentity {
 
   @@id([projectId, dataset, sourceSystem, sourceId])
 }
+
+/// Editable ERP workflow draft and active publication pointer. The migration
+/// owns scoped foreign keys and state constraints.
+model ErpWorkflowDefinition {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  name            String
+  draftConfig     Json
+  version         Int      @default(1)
+  activeVersionId String?  @db.Uuid
+  createdBy       String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "erp_workflow_definition_scope_key")
+  @@index([projectId, updatedAt(sort: Desc), id], map: "erp_workflow_definition_project_idx")
+}
+
+/// Immutable publication and the actor whose current authority is checked.
+model ErpWorkflowVersion {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  definitionId String   @db.Uuid
+  version      Int
+  config       Json
+  actorId      String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, definitionId, id], map: "erp_workflow_version_scope_key")
+  @@unique([projectId, definitionId, version], map: "erp_workflow_version_number_key")
+}
+
+/// Pinned workflow run and the optimistic cursor used for resume and approval.
+model ErpWorkflowRun {
+  id            String    @id @db.Uuid
+  workspaceId   String    @db.Uuid
+  projectId     String    @db.Uuid
+  definitionId  String    @db.Uuid
+  versionId     String    @db.Uuid
+  subjectKey    String
+  startKey      String
+  trigger       String
+  mode          String
+  state         String
+  refs          Json
+  cursor        Int       @default(0)
+  revision      Int       @default(1)
+  jobId         String?   @db.Uuid
+  actorId       String
+  sourceEventId String?   @db.Uuid
+  errorCode     String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  finishedAt    DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "erp_workflow_run_scope_key")
+  @@unique([projectId, startKey], map: "erp_workflow_run_start_key")
+  @@index([projectId, state, updatedAt, id], map: "erp_workflow_run_state_idx")
+  @@index([projectId, subjectKey, createdAt, id], map: "erp_workflow_run_subject_idx")
+}
+
+/// Step state is mutable. Completed attempts and published versions have no
+/// UPDATE privilege in the application role.
+model ErpWorkflowStep {
+  id           String    @id @db.Uuid
+  workspaceId  String    @db.Uuid
+  projectId    String    @db.Uuid
+  runId        String    @db.Uuid
+  index        Int
+  state        String
+  action       String
+  effectKey    String?   @db.Uuid
+  attempt      Int       @default(0)
+  result       Json?
+  errorCode    String?
+  approvalHash String?
+  approvedBy   String?
+  approvedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "erp_workflow_step_scope_key")
+  @@unique([projectId, runId, index], map: "erp_workflow_step_order_key")
+  @@index([projectId, effectKey], map: "erp_workflow_step_effect_idx")
+}
+
+model ErpWorkflowAttempt {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  stepId      String   @db.Uuid
+  number      Int
+  outcome     String
+  errorCode   String?
+  result      Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, stepId, number], map: "erp_workflow_attempt_number_key")
+}
+
+model ErpWorkflowConflict {
+  id                  String   @id @db.Uuid
+  workspaceId         String   @db.Uuid
+  projectId           String   @db.Uuid
+  eventId             String   @db.Uuid
+  trigger             String
+  subjectKey          String
+  candidateVersionIds String[] @db.Uuid
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([projectId, eventId, subjectKey], map: "erp_workflow_conflict_event_key")
+  @@index([projectId, createdAt(sort: Desc), id], map: "erp_workflow_conflict_project_idx")
+}
+
+/// Deduplication of actual Sales shipping readiness transitions and waves.
+model ErpWorkflowReadiness {
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  orderId     String    @db.Uuid
+  epoch       Int       @default(0)
+  ready       Boolean   @default(false)
+  snapshotKey String?
+  nextCheckAt DateTime? @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  @@id([projectId, orderId])
+  @@index([projectId, nextCheckAt, orderId], map: "erp_workflow_readiness_due_idx")
+}
