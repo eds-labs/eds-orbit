@@ -8,6 +8,7 @@ import {
   Button,
   Empty,
   Loading,
+  Textarea,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
@@ -52,7 +53,7 @@ export function OrderReviewReasons({
     payment: L("Zahlbetrag", "Payment amount"),
   };
   return (
-    <ul className="grid gap-1">
+    <ul className="grid gap-ods-4">
       {reasons.map(({ code, level, lineId, amounts }, index) => (
         <li
           key={`${code}:${lineId ?? ""}:${index}`}
@@ -189,7 +190,7 @@ function ReviewActions({
 
   return (
     <div className="work-stack min-w-0">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         {hasDraft && <ReviewOrderLink row={review} L={L} />}
         {canRecheck && (
           <Button
@@ -218,21 +219,22 @@ function ReviewActions({
       </div>
       {canRelease && confirming && (
         <form className="work-stack min-w-0" onSubmit={release}>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L(
               "Begründung für die manuelle Freigabe",
               "Reason for manual release",
             )}
-            <textarea
+            <Textarea
               autoFocus
-              className="input min-h-20"
+              density="compact"
+              rows={3}
               required
               maxLength={500}
               value={reason}
               onChange={(event) => setReason(event.currentTarget.value)}
             />
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               type="submit"
               size="sm"
@@ -297,8 +299,8 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
       aria-label={L("Auftragsprüfung", "Order review")}
       data-testid="sales-order-review-queue"
     >
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1">
+      <div className="flex flex-wrap items-end gap-ods-12">
+        <label className="grid gap-ods-4">
           {L("Prüfstatus", "Review status")}
           <select
             className="input"
@@ -397,7 +399,7 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
       )}
       {(cursors.length > 0 || list?.nextCursor) && (
         <nav
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-ods-8"
           aria-label={L("Seiten der Prüfvorgänge", "Review result pages")}
         >
           <Button
@@ -433,7 +435,7 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
             <Alert kind="error">{orderReviewError(detail.error, L)}</Alert>
           ) : review && detailPath ? (
             <>
-              <h2 className="font-semibold break-words">
+              <h2 className="[font-weight:var(--ods-weight-semibold)] break-words">
                 {reviewReference(review, L)}
               </h2>
               <div>
@@ -497,7 +499,7 @@ export function DraftReviewSummary({
       className="work-stack min-w-0"
       aria-label={L("Auftragsprüfung", "Order review")}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-ods-8">
         <ReviewStatusBadge status={latest.status} L={L} />
         <AppLink className="text-link" href={href} prefetch={false}>
           {L("Prüfvorgang öffnen", "Open review")}

@@ -66,6 +66,24 @@
   }
 }
 
+@custom-variant orbit-shipment-parcel-wide {
+  @media (min-width: 40rem) {
+    @slot;
+  }
+}
+
+@custom-variant orbit-sales-review-fields-wide {
+  @media (min-width: 48rem) {
+    @slot;
+  }
+}
+
+@custom-variant orbit-sales-review-split {
+  @media (min-width: 80rem) {
+    @slot;
+  }
+}
+
 @custom-variant orbit-studio-table-compact {
   @media (max-width: 1180px) {
     @slot;

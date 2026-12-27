@@ -115,7 +115,7 @@ function BatchEntries({
         </Button>
       )}
       {printIssue && <Alert kind="error">{printIssue}</Alert>}
-      <ul className="space-y-2">
+      <ul className="space-y-ods-8">
         {entries.map((entry) => {
           const href =
             print && entry.status === "succeeded" && entry.labelFileId
@@ -128,9 +128,9 @@ function BatchEntries({
           return (
             <li
               key={entry.shipmentId}
-              className="work-stack min-w-0 rounded-md border p-2 text-sm"
+              className="work-stack min-w-0 rounded-ods-control border p-ods-8 text-ods-body"
             >
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-ods-8">
                 <span className="min-w-0 [overflow-wrap:anywhere]">
                   {entry.shipmentId}
                 </span>
@@ -156,7 +156,7 @@ function BatchEntries({
                 </Alert>
               )}
               {href && (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-ods-8">
                   <Button
                     size="sm"
                     type="button"
@@ -385,13 +385,13 @@ export function ShipmentWorkflowBatchPanel({
 
   return (
     <section
-      className="work-stack min-w-0 rounded-lg border p-3 sm:p-4"
+      className="work-stack min-w-0 rounded-ods-panel border p-ods-12 orbit-shipment-parcel-wide:p-ods-16"
       aria-label={L("Stapelverarbeitung", "Batch processing")}
     >
       {issue && <Alert kind="error">{issue}</Alert>}
       {!lockNew && selected.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-ods-8">
             <Badge>
               {L(
                 `${selected.length} Pakete ausgewählt`,
@@ -408,7 +408,7 @@ export function ShipmentWorkflowBatchPanel({
               {L("Auswahl aufheben", "Clear selection")}
             </Button>
           </div>
-          <div className="flex flex-wrap gap-2 [&>button]:min-h-11 sm:[&>button]:min-h-9">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               size="sm"
               variant="outline"
@@ -488,7 +488,7 @@ export function ShipmentWorkflowBatchPanel({
           )}
           {plan && (
             <>
-              <h4 className="font-semibold">
+              <h4 className="[font-weight:var(--ods-weight-semibold)]">
                 {localize(L, names[plan.input.action])} ·{" "}
                 {L("Vorschau", "Preview")}
               </h4>
@@ -555,7 +555,7 @@ export function ShipmentWorkflowBatchPanel({
       )}
       {pendingId && (
         <>
-          <h4 className="font-semibold">
+          <h4 className="[font-weight:var(--ods-weight-semibold)]">
             {result
               ? localize(L, names[result.action])
               : L("Stapelstatus", "Batch status")}
@@ -569,14 +569,14 @@ export function ShipmentWorkflowBatchPanel({
               L={L}
             />
           ) : (
-            <p className="text-sm">
+            <p className="text-ods-body">
               {L(
                 "Prüfe das Ergebnis des gestarteten Stapels.",
                 "Check the outcome of the submitted batch.",
               )}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               size="sm"
               variant="outline"

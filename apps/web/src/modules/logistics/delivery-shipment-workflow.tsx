@@ -177,8 +177,8 @@ function DeliveryParcels({
 
   return (
     <section className="work-stack min-w-0" aria-labelledby={heading} data-testid="delivery-shipment-workflow">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={heading} className="font-semibold">{L("Sendungen und Pakete", "Shipments and parcels")}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-ods-8">
+        <h3 id={heading} className="[font-weight:var(--ods-weight-semibold)]">{L("Sendungen und Pakete", "Shipments and parcels")}</h3>
         {delivery && (
           <Button size="sm" type="button" variant="ghost" disabled={resource.loading || batchBusy} onClick={changed}>
             {L("Versandstatus aktualisieren", "Refresh shipping status")}
@@ -193,7 +193,7 @@ function DeliveryParcels({
           {!delivery && !error && <Loading label={L("Pakete werden geladen …", "Loading parcels…")} />}
           {delivery && (
             <>
-              <p className="text-sm">{L("Warenausgang mit Lieferschein gebucht", "Goods issue booked with delivery note")} · {reference}</p>
+              <p className="text-ods-body">{L("Warenausgang mit Lieferschein gebucht", "Goods issue booked with delivery note")} · {reference}</p>
               {canWrite && assignable && (
                 <PrepareManagedShipment
                   base={shippingBase}

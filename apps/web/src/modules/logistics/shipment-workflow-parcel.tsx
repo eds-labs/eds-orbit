@@ -319,23 +319,25 @@ export function ShipmentWorkflowParcelCard({
 
   return (
     <article
-      className="work-stack min-w-0 rounded-lg border p-3 sm:p-4"
+      className="work-stack min-w-0 rounded-ods-panel border p-ods-12 orbit-shipment-parcel-wide:p-ods-16"
       aria-labelledby={headingId}
       data-testid="shipment-workflow-parcel"
       data-parcel-id={parcel.id}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-ods-8">
         <h4
           id={headingId}
-          className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+          className="min-w-0 [overflow-wrap:anywhere]"
         >
-          {L("Paket", "Parcel")}{" "}
-          <span className="font-normal text-sm">{parcel.id}</span>
+          <span className="[font-weight:var(--ods-weight-semibold)]">
+            {L("Paket", "Parcel")}
+          </span>{" "}
+          <span className="text-ods-body">{parcel.id}</span>
         </h4>
         <ParcelStatus parcel={parcel} L={L} />
       </div>
       {selection && (
-        <label className="support-check min-h-11">
+        <label className="support-check min-h-[var(--ods-mobile-touch-target)]">
           <input
             type="checkbox"
             checked={selection.checked}
@@ -345,7 +347,7 @@ export function ShipmentWorkflowParcelCard({
           {L("Paket für Stapel auswählen", "Select parcel for batch")}
         </label>
       )}
-      <dl className="grid min-w-0 grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+      <dl className="grid min-w-0 grid-cols-1 gap-ods-8 text-ods-body orbit-shipment-parcel-wide:grid-cols-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <dt className="muted">{L("Versandart", "Shipping method")}</dt>
           <dd>
@@ -431,10 +433,10 @@ export function ShipmentWorkflowParcelCard({
       </dl>
       {parcel.lines.length > 0 && (
         <div className="min-w-0">
-          <h5 className="font-medium text-sm">
+          <h5 className="[font-weight:var(--ods-weight-medium)] text-ods-body">
             {L("Paketinhalt", "Parcel contents")}
           </h5>
-          <ul className="list-disc space-y-1 pl-5 text-sm">
+          <ul className="list-disc space-y-ods-4 pl-ods-20 text-ods-body">
             {parcel.lines.map(({ lineId, quantity }) => {
               const line = descriptions.get(lineId);
               return (
@@ -448,12 +450,12 @@ export function ShipmentWorkflowParcelCard({
         </div>
       )}
       {parcel.replacesShipmentId && (
-        <p className="text-sm [overflow-wrap:anywhere]">
+        <p className="text-ods-body [overflow-wrap:anywhere]">
           {L("Ersatz für Paket", "Replaces parcel")} {parcel.replacesShipmentId}
         </p>
       )}
       {parcel.cancellationReason && (
-        <p className="text-sm [overflow-wrap:anywhere]">
+        <p className="text-ods-body [overflow-wrap:anywhere]">
           {L("Stornogrund", "Cancellation reason")} ·{" "}
           {parcel.cancellationReason}
         </p>
@@ -467,11 +469,11 @@ export function ShipmentWorkflowParcelCard({
         </Alert>
       )}
       {notice && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-ods-body">
           {notice}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 [&>button]:min-h-11 [&>a]:min-h-11 sm:[&>button]:min-h-9 sm:[&>a]:min-h-9">
+      <div className="flex flex-wrap gap-ods-8">
         {write && parcel.canEdit && (
           <Button
             type="button"

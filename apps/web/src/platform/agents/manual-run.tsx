@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Modal } from "@/components/ui/primitives";
+import { Button, Modal, Textarea } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { post, usd } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
@@ -94,8 +94,7 @@ function ConfirmRun({ agent, onClose }: { agent: AgentView; onClose(): void }) {
               ? "Aufgabenanweisung (optional)"
               : "Run instructions (optional)"}
           </span>
-          <textarea
-            className="input textarea"
+          <Textarea
             rows={4}
             maxLength={2000}
             value={goal}

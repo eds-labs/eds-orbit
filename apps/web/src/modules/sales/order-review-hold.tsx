@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Badge, Button, Loading } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Loading, Textarea } from "@/components/ui/primitives";
 import { put, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import type {
@@ -82,7 +82,7 @@ function ScopedHold({
         {title}{" "}
         {hold.active && <Badge tone="warning">{L("Aktiv", "Active")}</Badge>}
       </summary>
-      <div className="work-stack min-w-0 py-2">
+      <div className="work-stack min-w-0 py-ods-8">
         {hold.active && hold.reason && (
           <p className="break-words">{hold.reason}</p>
         )}
@@ -130,12 +130,13 @@ function HoldChange({
   }
   return (
     <form className="work-stack min-w-0" onSubmit={change}>
-      <label className="grid gap-1">
+      <label className="grid gap-ods-4">
         {hold.active
           ? L("Grund für die Aufhebung", "Reason for lifting the hold")
           : L("Sperrgrund", "Reason for the hold")}
-        <textarea
-          className="input min-h-20"
+        <Textarea
+          density="compact"
+          rows={3}
           value={reason}
           onChange={(event) => setReason(event.currentTarget.value)}
           maxLength={500}
@@ -143,7 +144,7 @@ function HoldChange({
         />
       </label>
       {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <Button
           type="submit"
           size="sm"

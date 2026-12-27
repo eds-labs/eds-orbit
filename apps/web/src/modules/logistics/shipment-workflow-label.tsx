@@ -85,7 +85,7 @@ export function ShipmentWorkflowLabelDialog({
             {embedded && (
               <iframe
                 src={pdf.url}
-                className="h-[50vh] min-h-40 w-full rounded-md border"
+                className="h-[50vh] min-h-40 w-full rounded-ods-control border"
                 title={L("Versandetikett als PDF", "Shipping label PDF")}
               />
             )}
@@ -102,7 +102,7 @@ export function ShipmentWorkflowLabelDialog({
                     )}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-ods-8">
               {embedded && (
                 <Button asChild size="sm" variant="outline">
                   <a href={pdf.url} target="_blank" rel="noopener noreferrer">

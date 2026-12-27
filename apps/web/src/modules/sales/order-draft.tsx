@@ -1704,7 +1704,7 @@ function OrderDraftEditor({
       {transition.dialog}
     </form>
     {reviewEnabled && saved && (
-      <div className="mt-4"><OrderReviewHold kind="order" id={saved.id} /></div>
+      <div className="mt-ods-16"><OrderReviewHold kind="order" id={saved.id} /></div>
     )}
     </>
   );
