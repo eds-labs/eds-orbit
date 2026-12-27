@@ -273,6 +273,25 @@ export function evaluateRatchet({
       : (calibrationBaseline ?? emptyBaseline);
   const allowance = countsByKey(allowed);
 
+  const trustedExceptions = new Map(
+    previous?.exceptions.entries.map((entry) => [keyId(entry.key), entry]),
+  );
+  const acceptedExceptions =
+    policy.mode === "blocking" || previous?.policy.mode === "blocking"
+      ? exceptions.entries.filter((entry) => {
+          const trusted = trustedExceptions.get(keyId(entry.key));
+          if (
+            trusted?.reason === entry.reason &&
+            trusted.owner === entry.owner &&
+            trusted.decision === entry.decision
+          )
+            return true;
+          issues.push(
+            `Exception is absent from or differs from the trusted policy: ${keyId(entry.key)}`,
+          );
+          return false;
+        })
+      : exceptions.entries;
   const observed = countsByKey(baselineFromFindings(findings));
   for (const { key } of exceptions.entries) {
     const count = observed.get(keyId(key)) ?? 0;
@@ -283,7 +302,10 @@ export function evaluateRatchet({
         `Exception identifies ${count} occurrences and covers only one: ${keyId(key)}`,
       );
   }
-  const current = baselineFromFindings(findings, exceptions);
+  const current = baselineFromFindings(findings, {
+    ...exceptions,
+    entries: acceptedExceptions,
+  });
   const expectedBaseline = pruneBaseline(allowed, current);
   const supplied = countsByKey(baseline);
   const expected = countsByKey(expectedBaseline);
@@ -310,7 +332,7 @@ export function evaluateRatchet({
   }
 
   const exceptionsLeft = new Set(
-    exceptions.entries.map(({ key }) => keyId(key)),
+    acceptedExceptions.map(({ key }) => keyId(key)),
   );
   const classified = [...findings]
     .sort(
