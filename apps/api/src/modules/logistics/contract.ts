@@ -18,3 +18,11 @@ export {
   readDispatchTransport,
   type DispatchTransport,
 } from "./dispatch-workspace.ts";
+export { managedShippingOptions, prepareManagedShipment } from "./managed-shipment.ts";
+export {
+  bookWorkflowShipment,
+  readShipmentWorkflow,
+  reconcileWorkflowBooking,
+} from "./workflow-shipment.ts";
+export { WRITE as LOGISTICS_WRITE } from "./permissions.ts";
+export { previewShipmentTariffs } from "./shipment-tariff.ts";

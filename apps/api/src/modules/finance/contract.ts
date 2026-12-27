@@ -463,3 +463,10 @@ export async function accountingReferenceOptions(tx: DbTx, s: Scope) {
     select: { id: true, name: true, kind: true },
   });
 }
+
+/** Resolve Finance authority against the current member's module permissions. */
+export async function assertFinanceWorkflowConfirmation(tx: DbTx, actor: Scope) {
+  const finance = moduleScope(actor, "finance");
+  authorize(finance, FINANCE_WRITE);
+  await requireFinance(tx, finance);
+}

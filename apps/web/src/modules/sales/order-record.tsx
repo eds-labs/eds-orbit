@@ -3,6 +3,7 @@
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import { orderHeaderPlan, orderProgress, orderBlockers } from "./order-header";
 import { OrderInvoiceSources } from "./order-invoice-sources";
 import { OrderShippingReadiness } from "./order-shipping-readiness";
@@ -1618,6 +1619,12 @@ function OrderLayout({
                 )}
                 {secondary("direct")}
                 {secondary("delivery")}
+                <WorkflowStartAction
+                  canWrite={
+                    write && goodsFulfillment && !noChargeReplacement && !canceled
+                  }
+                  orders={[{ id: record.id, label: orderRecordReference(record) }]}
+                />
                 {actions.followup}
                 {secondary("service")}
                 {secondary("createInvoice")}

@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -471,6 +472,9 @@ export async function completeDirectOrder(
   await audit(tx, scope, "sales.delivered", deliveryId, {
     orderId: order.id,
     directFulfillment: true,
+  });
+  await publishErpWorkflowEvent(tx, scope, "delivery_booked", "sales.delivery", deliveryId, {
+    orderId: order.id, deliveryId,
   });
   return { deliveryId, companyId, lines, shipmentLines };
 }

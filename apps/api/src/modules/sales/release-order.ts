@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -898,6 +899,9 @@ async function commitOrderRelease(
     released = await orderView(tx, s, order.id);
   }
   await queueSalesDeliveryFollowup(tx, s, released);
+  await publishErpWorkflowEvent(tx, s, "order_released", "sales.order", released.id, {
+    orderId: released.id, orderVersion: released.version,
+  });
   return released;
 }
 

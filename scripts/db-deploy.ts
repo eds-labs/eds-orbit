@@ -367,6 +367,18 @@ try {
   await migrator.query('GRANT UPDATE (state) ON "SalesOrderReviewRule" TO orbit_app');
   await migrator.query('GRANT UPDATE ("orderId","orderVersion","actorId","sourceRevision","payloadHash",source,"normalizedInput","paymentEvidence",submitted,status,version,result,"jobId","stockItemIds","retryAt","updatedAt") ON "SalesOrderReview" TO orbit_app');
   await migrator.query('GRANT UPDATE (version,active,reason,"updatedBy","updatedAt") ON "SalesOrderReviewHold" TO orbit_app');
+  // WF.06 publications, attempts and conflicts are append-only for the application.
+  await migrator.query(`DO $$ BEGIN
+    IF to_regclass('public."ErpWorkflowDefinition"') IS NOT NULL THEN
+      GRANT SELECT,INSERT ON "ErpWorkflowDefinition","ErpWorkflowVersion","ErpWorkflowRun","ErpWorkflowStep",
+        "ErpWorkflowAttempt","ErpWorkflowConflict","ErpWorkflowReadiness" TO orbit_app;
+      GRANT UPDATE (name,"draftConfig",version,"activeVersionId","updatedAt") ON "ErpWorkflowDefinition" TO orbit_app;
+      GRANT UPDATE (state,refs,cursor,revision,"jobId","errorCode","updatedAt","finishedAt") ON "ErpWorkflowRun" TO orbit_app;
+      GRANT UPDATE (state,"effectKey",attempt,result,"errorCode","approvalHash","approvedBy","approvedAt","updatedAt")
+        ON "ErpWorkflowStep" TO orbit_app;
+      GRANT UPDATE (epoch,ready,"snapshotKey","nextCheckAt","updatedAt") ON "ErpWorkflowReadiness" TO orbit_app;
+    END IF;
+  END $$`);
   await migrator.query('GRANT SELECT,INSERT ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "FinanceDeliveryBatch" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "FinanceSaleOffer","FinanceStockItem","FinanceSaleOrder","FinanceSaleLine","FinanceContract","FinanceContractRevision","FinanceSubscription","FinanceLicenseSeat","WorkHrGrant","WorkEmployee","WorkAttendance","WorkTimeCorrection","WorkAbsence","WorkEquipment","WorkQualityCheck","WorkQualityMeasure" TO orbit_app');

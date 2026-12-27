@@ -518,6 +518,15 @@ export const erpTargets: readonly ErpTarget[] = [
     query: { pricingView: "drafts" },
   }),
   target({
+    id: "erp-workflows",
+    area: "administration",
+    routeKey: "sales-erp-workflows",
+    icon: "settings",
+    feature: "erpWorkflows",
+    label: { en: "Workflows", de: "Workflows" },
+    requirements: read("sales"),
+  }),
+  target({
     id: "order-review-rules",
     area: "administration",
     routeKey: "sales-order-review-rules",

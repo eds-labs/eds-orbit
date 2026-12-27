@@ -325,10 +325,12 @@ export async function bookWorkflowShipment(
   scope: Scope,
   id: string,
   expectedVersion: number,
+  guard?: (tx: DbTx) => Promise<void>,
 ) {
   await bookShipment(scope, id, {
     expectedVersion,
     async validate(tx, row, phase) {
+      await guard?.(tx);
       await requireWorkflowWrite(tx, scope);
       outboundOnly(row);
       const binding = (await bindings(tx, scope, [id])).methods.get(id);

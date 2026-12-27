@@ -1,3 +1,4 @@
+import { publishParcelWorkflowEvent } from "./erp-events.ts";
 import {
   authorizeActualShippingCost,
   visibleActualShippingCost,
@@ -413,6 +414,7 @@ export async function dispatchManagedShipment(
     where: { id: binding.id },
     data: { dispatchedAt, dispatchKey },
   });
+  if (!pickup) await publishParcelWorkflowEvent(tx, scope, "shipment_confirmed", completed);
   await audit(
     tx,
     scope,

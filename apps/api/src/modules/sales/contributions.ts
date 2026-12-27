@@ -1,3 +1,7 @@
+import { erpSalesEvents } from "../../platform/events/erp-workflow-events.ts";
+import { erpWorkflowRoutes } from "../erp-workflows/routes.ts";
+import { erpWorkflowPeriodic, erpWorkflowSubscriber } from "../erp-workflows/triggers.ts";
+import { erpWorkflowJob } from "../erp-workflows/worker.ts";
 import { articleTableSalesPrices } from "./article-table-pricing.ts";
 import { COMMERCE_PRICING_READ } from "../../platform/api-keys/keys.ts";
 import { commercePricingRoutes } from "./commerce-pricing-routes.ts";
@@ -59,7 +63,10 @@ export const salesContributions: ModuleContributions = {
   representativeInvoiceSource,
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
-  events: { publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED] },
+  events: {
+    publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED, ...erpSalesEvents],
+    subscribes: [erpWorkflowSubscriber],
+  },
   apiScopes: [{
     key: COMMERCE_PRICING_READ,
     access: "read",
@@ -68,8 +75,8 @@ export const salesContributions: ModuleContributions = {
       de: "Veröffentlichte Preislisten und anonyme Handelspreisauskünfte lesen",
     },
   }],
-  jobs: [salesDeliveryFollowupJob, orderReviewJob],
-  periodic: [orderReviewReceiptTask],
+  jobs: [salesDeliveryFollowupJob, orderReviewJob, erpWorkflowJob],
+  periodic: [orderReviewReceiptTask, erpWorkflowPeriodic],
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {
     ...Object.fromEntries(
@@ -87,6 +94,7 @@ export const salesContributions: ModuleContributions = {
   routes: (context) => {
     routes(context);
     orderReviewRoutes(context);
+    erpWorkflowRoutes(context);
     documentOutputRoutes(context);
     documentEmailTemplateRoutes(context);
     crossBorderEvidenceRoutes(context);

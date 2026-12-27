@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
 import { automaticDocumentTaxContext, resolveDocumentTaxes } from "./document-tax.ts";
 import { randomUUID } from "node:crypto";
@@ -519,6 +520,9 @@ async function persistOrderDraft(
     version: created.version,
   });
   await auditPriceOverrides(tx, s, created.id, prepared.snapshot.lines);
+  await publishErpWorkflowEvent(tx, s, "order_created", "sales.order", created.id, {
+    orderId: created.id, orderVersion: created.version,
+  });
   // INSERT RETURNING only reflects the row before the allocation trigger runs.
   const persisted = created.draftReference ? created : await findDraft(tx, s, id);
   return draftView(tx, s, persisted);

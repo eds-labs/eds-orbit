@@ -1,3 +1,4 @@
+import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -354,6 +355,9 @@ export async function createCustomerReplacement(
       originalOrderLineId,
     },
   );
+  const evidence = { orderId: replacementOrderId, orderVersion: 2 };
+  await publishErpWorkflowEvent(tx, s, "order_created", "sales.order", replacementOrderId, evidence);
+  await publishErpWorkflowEvent(tx, s, "order_released", "sales.order", replacementOrderId, evidence);
   return {
     replacementOrderId,
     replacementOrderLineId,
