@@ -241,7 +241,9 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
     .getByRole("link", { name: "Open execution" })
     .click();
   const details = page.getByRole("region", { name: "Execution details" });
-  await expect(details.getByText(/Review and release order/)).toBeVisible();
+  await expect(
+    details.getByText("1. Review and release order", { exact: true }),
+  ).toBeVisible();
   await expect
     .poll(async () => {
       const run = await checked<ErpWorkflowRunDetail>(
