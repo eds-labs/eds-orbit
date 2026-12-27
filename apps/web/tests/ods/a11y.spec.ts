@@ -514,6 +514,27 @@ test("reduced motion and forced colors preserve usable shell controls", async ({
   ).toBeVisible();
 });
 
+test("ERP Quick Edit keeps keyboard actions visible with forced colors and reduced motion", async ({
+  page,
+  orbit,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+  await openOrbit(page, orbit.articles);
+  await openQuickEdit(page, orbit);
+  const pane = page.getByRole("region", { name: "Article quick details" });
+  const field = pane.getByRole("textbox", { name: "Name", exact: true });
+  await field.fill(`${orbit.article.name} draft`);
+  const save = pane.getByRole("button", { name: "Save changes", exact: true });
+  await expect(save).toBeEnabled();
+  await expect(save).toHaveCSS("transition-duration", "0s");
+  await page.keyboard.press("Tab");
+  await save.focus();
+  await expectVisibleFocus(save);
+  await save.click({ trial: true });
+  await expectNoPageOverflow(page);
+});
+
 test("reduced transparency replaces the shell glass with opaque readable surfaces", async ({
   page,
   orbit,

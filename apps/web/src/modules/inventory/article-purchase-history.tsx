@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
 import { useState } from "react";
 import { Badge, Empty, Loading } from "@/components/ui/primitives";
 import { PricingField as Field, pricingControl } from "@/components/erp/sales-pricing-editors";
@@ -79,7 +80,7 @@ export function ArticlePurchaseHistory({ projectId, articleId, locale, context }
                   <strong>{formatPrice(row.net, row.currency, locale)} / {formatPriceUnit(row.unitCode, locale)}</strong>
                   {row.status && <Badge>{statuses[row.status]}</Badge>}
                 </div>
-                <p>{L("Quellenversion", "Source version")} {row.sourceVersion} · {row.validFrom} – {row.validUntil ?? L("offen", "open")}</p>
+                <p>{L("Quellenversion", "Source version")} {row.sourceVersion} · {formatDateOnly(row.validFrom, locale)} – {row.validUntil ? formatDateOnly(row.validUntil, locale) : L("offen", "open")}</p>
                 {row.priceList && <p>{row.priceList.code} · {row.priceList.name} · {L("Version", "Revision")} {row.priceList.revision}</p>}
                 <details>
                   <summary>{L("Revisionsnachweis", "Revision evidence")}</summary>

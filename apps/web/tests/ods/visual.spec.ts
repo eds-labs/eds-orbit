@@ -290,7 +290,7 @@ test(
     });
     await openQuickEdit(page, orbit);
     await expect(
-      details(page).getByRole("link", { name: "Edit layout", exact: true }),
+      details(page).getByText("Layout options", { exact: true }),
     ).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(

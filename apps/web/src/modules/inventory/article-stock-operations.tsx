@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabelForCode } from "./unit-label";
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -11,7 +12,7 @@ import {
 import { ApiError, post, useMutation } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { ManualMovementDetails } from "../../../../../packages/schemas/src/inventory-manual-movements";
-import type { ArticleDetail, StockPosition } from "./api";
+import type { ArticleDetail, InventoryUnit, StockPosition } from "./api";
 import styles from "./article-details.module.css";
 import { useInventoryQuery } from "./use-inventory-query";
 import { locationZones } from "./warehouse-api";
@@ -104,6 +105,7 @@ function StockActivity({
   article,
   position,
   locale,
+  unitLabel,
   write,
   positionName,
   historyRevision,
@@ -113,6 +115,7 @@ function StockActivity({
   article: ArticleDetail;
   position: StockPosition | undefined;
   locale: Locale;
+  unitLabel: string;
   write: boolean;
   positionName: (position: StockPosition) => string;
   historyRevision?: number;
@@ -243,7 +246,7 @@ function StockActivity({
                 {holds.data.items.map((hold) => (
                   <li
                     key={hold.id}
-                    className="flex flex-wrap items-center gap-2"
+                    className="flex flex-wrap items-center gap-ods-8"
                   >
                     <strong>{hold.reference}</strong>
                     <span>
@@ -253,7 +256,7 @@ function StockActivity({
                             "Befristete Reservierung",
                             "Temporary reservation",
                           )}{" "}
-                      · {number.format(hold.quantity)} {article.unit}
+                      · {number.format(hold.quantity)} {unitLabel}
                       {" · "}
                       {hold.status === "active"
                         ? L("Aktiv", "Active")
@@ -355,7 +358,7 @@ function StockActivity({
                   <li
                     key={movement.id}
                     id={`stock-movement-${movement.id}`}
-                    className="rounded-md border p-3"
+                    className="rounded-ods-control border p-ods-12"
                   >
                     <strong>{label}</strong>
                     {" · "}
@@ -370,7 +373,7 @@ function StockActivity({
                         .filter(([, delta]) => delta !== 0)
                         .map(
                           ([title, delta]) =>
-                            `${title} ${signed.format(delta)} ${article.unit}`,
+                            `${title} ${signed.format(delta)} ${unitLabel}`,
                         )
                         .join(" · ") ||
                         L("Ohne Bestandsänderung", "No quantity change")}
@@ -389,13 +392,13 @@ function StockActivity({
                         <p>
                           {L("Soll", "Expected")}{" "}
                           {number.format(manual.expectedQuantity)}{" "}
-                          {article.unit}
+                          {unitLabel}
                           {" · "}
                           {L("Ist", "Actual")}{" "}
-                          {number.format(manual.actualQuantity)} {article.unit}
+                          {number.format(manual.actualQuantity)} {unitLabel}
                           {" · "}
                           {L("Abweichung", "Discrepancy")}{" "}
-                          {signed.format(manual.discrepancy)} {article.unit}
+                          {signed.format(manual.discrepancy)} {unitLabel}
                         </p>
                         <p>{movement.reason}</p>
                       </>
@@ -420,7 +423,7 @@ function StockActivity({
             <p>{L("Keine Bestandsbewegungen.", "No stock movements.")}</p>
           ))}
         {(pages.length > 0 || ledger.data?.nextCursor) && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             {pages.length > 0 && (
               <Button
                 type="button"
@@ -514,11 +517,11 @@ function StockActivity({
             ) : (
               <p>
                 {editing.reference} · {number.format(editing.quantity)}{" "}
-                {article.unit}
+                {unitLabel}
               </p>
             )}
             {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-ods-8">
               <Button
                 type="button"
                 variant="outline"
@@ -545,6 +548,7 @@ export function ArticleStockOperations({
   base,
   article,
   locale,
+  unitCatalog,
   write,
   positionName,
   historyRevision,
@@ -554,6 +558,7 @@ export function ArticleStockOperations({
   base: string;
   article: ArticleDetail;
   locale: Locale;
+  unitCatalog?: readonly InventoryUnit[];
   write: boolean;
   positionName: (position: StockPosition) => string;
   historyRevision?: number;
@@ -602,6 +607,7 @@ export function ArticleStockOperations({
             article={article}
             position={position}
             locale={locale}
+            unitLabel={unitLabelForCode(article.baseUnitCode ?? article.unit, locale, unitCatalog)}
             write={write}
             positionName={positionName}
             historyRevision={historyRevision}

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
+import { DateField } from "@/components/ui/date-field";
 import { useState } from "react";
 import {
   PriceRuleEditor,
@@ -227,15 +229,12 @@ export function ArticleVariantPrices({
             }}
           />
         </PricingField>
-        <PricingField
-          name={L("Stichtag für Variantenpreise", "Variant pricing date")}
-        >
-          <Input
-            type="date"
-            value={on}
-            onChange={(event) => setOn(event.target.value)}
-          />
-        </PricingField>
+        <DateField
+          label={L("Stichtag für Variantenpreise", "Variant pricing date")}
+          locale={locale}
+          value={on}
+          onChange={(event) => setOn(event.target.value)}
+        />
       </div>
       {kind === "price" && (
         <div className="grid gap-3 md:grid-cols-2">
@@ -301,7 +300,7 @@ export function ArticleVariantPrices({
               <ul>
                 {policy.data.recent.map((revision) => (
                   <li key={revision.id}>
-                    {revision.validFrom} · {modeText(revision.mode, L)} ·{" "}
+                    {formatDateOnly(revision.validFrom, locale)} · {modeText(revision.mode, L)} ·{" "}
                     {revision.reason}
                   </li>
                 ))}
@@ -360,7 +359,7 @@ export function ArticleVariantPrices({
                 >
                   <span>
                     {"net" in rule.value ? formatPrice(rule.value.net, rule.currency, locale) : "–"} ·{" "}
-                    {rule.unitCode && formatPriceUnit(rule.unitCode, locale)} · {rule.validFrom} · {L("Version", "Revision")} {rule.version}
+                    {rule.unitCode && formatPriceUnit(rule.unitCode, locale)} · {formatDateOnly(rule.validFrom, locale)} · {L("Version", "Revision")} {rule.version}
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {write && (
@@ -412,7 +411,7 @@ export function ArticleVariantPrices({
                   {ruleHistory.data.items.map((row) => (
                     <li key={row.id}>
                       {L("Version", "Revision")} {row.version} · {"net" in row.value ? formatPrice(row.value.net, row.currency, locale, true) : "–"} ·{" "}
-                      {row.validFrom} · {row.recordedBy}
+                      {formatDateOnly(row.validFrom, locale)} · {row.recordedBy}
                       {row.archived && ` · ${L("Archiviert", "Archived")}`}
                     </li>
                   ))}

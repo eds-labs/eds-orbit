@@ -1,3 +1,4 @@
+import { formatDateOnly } from "@/lib/date-only";
 import { patch, post } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail } from "./api";
@@ -405,10 +406,7 @@ export function articleMasterMessage(code: string, locale: Locale) {
 }
 
 export function formatArticleDay(day: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(day + "T00:00:00Z"));
+  return formatDateOnly(day, locale);
 }
 
 export function masterStoredValueLabel(

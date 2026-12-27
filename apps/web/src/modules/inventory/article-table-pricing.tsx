@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { PricingReferenceChooser } from "@/components/erp/sales-pricing-editors";
+import { DateInput } from "@/components/ui/date-field";
 import { Button, Field, FieldError, FieldLabel, Input, Select, Status } from "@/components/ui/primitives";
 import { decimalToMicros } from "../../../../../packages/money/src/index.ts";
 import type { Locale } from "@/lib/i18n";
@@ -121,7 +122,7 @@ export function ArticlePriceContextControls({
       {!readOnly && <form className={styles.filters} onSubmit={apply}>
         <Field className={styles.searchField}>
           <FieldLabel htmlFor={`${id}-day`}>{L("Preisstichtag", "Price effective on")}</FieldLabel>
-          <Input id={`${id}-day`} type="date" value={day} onChange={(event) => setDay(event.target.value)} />
+          <DateInput id={`${id}-day`} locale={locale} value={day} onChange={(event) => setDay(event.target.value)} />
         </Field>
         <Field className={styles.searchField}>
           <FieldLabel htmlFor={`${id}-currency`}>{L("Preiswährung", "Price currency")}</FieldLabel>

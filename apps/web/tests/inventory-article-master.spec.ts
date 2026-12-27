@@ -88,7 +88,9 @@ test("shares the general ERP draft, reviews activation quality, and persists fil
   await quick
     .getByLabel("Item condition", { exact: true })
     .selectOption("refurbished");
-  await quick.getByLabel("Release date", { exact: true }).fill("2035-09-10");
+  const releaseDate = quick.getByLabel("Release date", { exact: true });
+  await releaseDate.fill("2035-09-10");
+  await expect(releaseDate).toHaveAccessibleDescription(/Date in Orbit: Sep 10, 2035/);
   await quick
     .getByLabel("Discontinuation date", { exact: true })
     .fill("2036-10-11");

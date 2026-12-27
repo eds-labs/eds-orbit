@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -264,16 +265,14 @@ function ManualCostDialog({
             />
           </label>
         )}
-        <label>
-          {de ? "Wirksam ab" : "Effective on"}
-          <Input
-            type="date"
-            required
-            disabled={pending}
-            value={effectiveOn}
-            onChange={(event) => setEffectiveOn(event.target.value)}
-          />
-        </label>
+        <DateField
+          label={de ? "Wirksam ab" : "Effective on"}
+          locale={locale}
+          required
+          disabled={pending}
+          value={effectiveOn}
+          onChange={(event) => setEffectiveOn(event.target.value)}
+        />
         <label>
           {de ? "Begründung" : "Reason"}
           <Input

@@ -287,6 +287,7 @@ function RecordExampleWorkspace({
             </Panel>
           ) : (
             <MasterDetailWorkspace
+              density="compact"
               scope={null}
               locale={locale}
               masterLabel={copy("Preview records", "Vorschau-Datensätze")}
@@ -348,6 +349,7 @@ function RecordExampleWorkspace({
                     }
                   />
                   <ConfigurableTable
+                    density="compact"
                     label={copy("Example records", "Beispieldatensätze")}
                     rows={filtered}
                     columns={columns}
@@ -408,7 +410,7 @@ function RecordExampleWorkspace({
         </RecordWorkspace>
         <ExampleCode>
           {
-            "<Toolbar search={search} filters={filters} actions={actions} />\n<ConfigurableTable rows={rows} columns={columns} {...tableProps} />"
+            "<Toolbar search={search} filters={filters} actions={actions} />\n<ConfigurableTable density=\"compact\" rows={rows} columns={columns} {...tableProps} />"
           }
         </ExampleCode>
       </div>

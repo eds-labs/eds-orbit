@@ -12,7 +12,7 @@ export const maximumQuickHeight = 560;
 export const defaultPanePreference: PanePreference = { height: 330, collapsed: false };
 
 export function workspacePreferenceKey(
-  type: "pane" | "tab",
+  type: "pane" | "tab" | "context",
   scope: WorkspacePreferenceScope | null,
 ): string | null {
   if (!scope) return null;
@@ -21,23 +21,26 @@ export function workspacePreferenceKey(
   return `orbit.workspace.${type}.v1.${encodeURIComponent(JSON.stringify(identifiers))}`;
 }
 
-export function parsePanePreference(raw: string | null): PanePreference {
-  if (!raw) return defaultPanePreference;
+export function parsePanePreference(
+  raw: string | null,
+  fallback: PanePreference = defaultPanePreference,
+): PanePreference {
+  if (!raw) return fallback;
   try {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object" || !("height" in value) || !("collapsed" in value)) {
-      return defaultPanePreference;
+      return fallback;
     }
     const { height, collapsed } = value;
     if (typeof height !== "number" || !Number.isFinite(height) || typeof collapsed !== "boolean") {
-      return defaultPanePreference;
+      return fallback;
     }
     return {
       height: Math.min(maximumQuickHeight, Math.max(minimumQuickHeight, Math.round(height))),
       collapsed,
     };
   } catch {
-    return defaultPanePreference;
+    return fallback;
   }
 }
 

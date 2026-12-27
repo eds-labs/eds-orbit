@@ -28,6 +28,7 @@ import {
   ArticleConditionField,
 } from "./article-master-fields";
 import styles from "./article-details.module.css";
+import { unitLabelForCode } from "./unit-label";
 
 type Localize = (de: string, en: string) => string;
 
@@ -38,6 +39,7 @@ function ArticleMasterFields({
   id,
   write,
   L,
+  locale,
   baseUnitLabel,
   renderLayout,
 }: {
@@ -46,6 +48,7 @@ function ArticleMasterFields({
   id: string;
   write: boolean;
   L: Localize;
+  locale: Locale;
   baseUnitLabel?: string;
   renderLayout?: (
     render: (
@@ -97,7 +100,7 @@ function ArticleMasterFields({
   const controls = {
     sku: (text: StudioControlText) => stockField("sku", article.sku, text),
     baseUnit: (text: StudioControlText) =>
-      stockField("unit", baseUnitLabel ?? article.unit, text),
+      stockField("unit", baseUnitLabel ?? unitLabelForCode(article.baseUnitCode ?? article.unit, locale), text),
     name: ({ label, helpText }: StudioControlText, editable = write) => (
       <Field>
         <FieldLabel htmlFor={`${id}-name`}>{label}</FieldLabel>
@@ -231,6 +234,7 @@ export function ArticleGeneralFields({
     id,
     write,
     baseUnitLabel,
+    locale,
     L: (de: string, en: string) => (locale === "de" ? de : en),
   };
   const makerProps = { article, draft, base, id, write, locale };

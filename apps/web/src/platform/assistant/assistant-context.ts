@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type RefObject } from "react";
 import type { Identity, Project } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import type { AssistantStatus } from "./api";
@@ -32,6 +32,8 @@ export type AssistantContextValue = {
   projects: Project[];
   input: string;
   setInput(value: string): void;
+  /** The shell header launcher and the sheet’s fallback focus target. */
+  launcherRef?: RefObject<HTMLButtonElement | null>;
   bubbleHidden: boolean;
   setBubbleHidden(hidden: boolean): void;
   /** A reply finished while the panel was closed. */

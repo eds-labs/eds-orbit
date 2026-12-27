@@ -1,3 +1,5 @@
+import { verifyArticleDatePresentation } from "./date-presentation";
+import { verifyDisabledActionContract } from "./button-contract";
 import type { Identity } from "../../src/lib/api";
 import {
   attachAccessibilityEvidence,
@@ -242,31 +244,8 @@ test("menu, tooltip, tabs and dialog use their keyboard interaction", async ({
   await expect(dialogTrigger).toBeFocused();
 });
 
-test("disabled link actions stay named and skip keyboard and pointer activation", async ({
-  page,
-}) => {
-  await openOrbit(page, path);
-  const enabled = page.getByRole("link", {
-    name: "View patterns",
-    exact: true,
-  });
-  const disabled = page.getByRole("link", { name: "Patterns unavailable" });
-  await expect(disabled).toHaveAttribute("aria-disabled", "true");
-  await expect(disabled).not.toHaveAttribute("href");
-  await enabled.focus();
-  await page.keyboard.press("Tab");
-  await expect(disabled).not.toBeFocused();
-  await disabled.scrollIntoViewIfNeeded();
-  const bounds = await disabled.boundingBox();
-  expect(bounds).not.toBeNull();
-  const { x, y, width, height } = bounds!;
-  await page.mouse.click(x + width / 2, y + height / 2);
-  await page.mouse.click(x + width / 2, y + height / 2, { button: "middle" });
-  await expect(page).toHaveURL(/\/design-system$/);
-  expect(page.context().pages()).toHaveLength(1);
-  await enabled.focus();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/#patterns$/);
+test("disabled native and slotted actions preserve the focus and activation contract", async ({ browserName, page }) => {
+  await verifyDisabledActionContract(page, browserName);
 });
 
 test("validation and quick–full editing preserve keyboard access and draft", async ({
@@ -349,4 +328,10 @@ test("catalog respects reduced motion and forced colors", async ({ page }) => {
   await expectVisibleFocus(primary);
   const spinner = page.getByRole("button", { name: "Saving…" }).locator("svg");
   await expect(spinner).toHaveCSS("animation-name", "none");
+});
+
+
+test("article keeps the ISO date and localizes the readout independently from the browser locale", async ({ browser, orbit, storageState }) => {
+  // The worker has seeded an authorized synthetic article and storage state.
+  await verifyArticleDatePresentation(browser, storageState, `${orbit.home}/inventory/articles/${orbit.article.id}`);
 });

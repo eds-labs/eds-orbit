@@ -1,3 +1,4 @@
+import { openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "./fixtures";
@@ -77,7 +78,7 @@ test("insets ERP quick actions without padding the panel or tabs", async ({
     name: "Save changes",
     exact: true,
   });
-  const articleActions = openArticle.locator("../..");
+  const articleActions = articleBody.getByRole("group", { name: "Article actions" });
   await expectActionInset(articleActions, openArticle);
   await expect(articleActions).toHaveCSS("padding-block-start", "12px");
   await expect(
@@ -86,6 +87,7 @@ test("insets ERP quick actions without padding the panel or tabs", async ({
   await expect(saveArticle).toBeDisabled();
   await expect(articleBody).toHaveCSS("padding-inline-start", "0px");
   await expect(page.getByRole("row").filter({ has: article })).toBeVisible();
+  await openArticleQuickLayoutOptions(articlePane);
   const standardSections = articleBody.getByRole("button", {
     name: "Open standard sections",
   });

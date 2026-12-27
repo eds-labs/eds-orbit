@@ -9,7 +9,7 @@
 }
 
 .impact ul {
-  max-block-size: 10rem;
+  max-block-size: var(--ods-dialog-impact-list-height);
   overflow: auto;
   padding-inline-start: var(--ods-space-24);
   overflow-wrap: anywhere;

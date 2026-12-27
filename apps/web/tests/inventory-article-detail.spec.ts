@@ -185,7 +185,7 @@ test("the full article and quick details share one draft and return to the origi
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Article list", level: 2 }),
+    page.getByRole("heading", { name: "Inventory", level: 1 }),
   ).toBeFocused();
   await expect(
     page.getByRole("button", { name: `${category.name} 0`, exact: true }),

@@ -172,7 +172,7 @@ test("projects logistics through Studio table columns and the read-only quick wo
   const search = page.getByLabel("Search articles", { exact: true });
   await search.fill(sku);
   await search.press("Enter");
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await page.getByRole("button", { name: "Customize columns", exact: true }).click();
   const columns = page.getByRole("dialog", { name: "Customize columns" });
   await columns.getByRole("checkbox", { name: "Volume (mm³)", exact: true }).check();

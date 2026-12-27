@@ -58,7 +58,7 @@ test("Studio shows authorized prices and Quick edit uses the native price revisi
   });
 
   await page.goto(root + "/inventory?erpView=articles");
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await expect(page.getByRole("button", { name: "Customize columns" })).toBeVisible();
   const search = page.getByLabel("Search articles", { exact: true });
   await search.fill(sku);

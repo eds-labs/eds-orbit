@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
 import { GovernedPriceActions } from "./sales-price-review";
@@ -368,26 +369,23 @@ export function PricingDateFields({
     values: Partial<Pick<SalesPriceListInput, "validFrom" | "validUntil">>,
   ) => void;
 }) {
+  const locale = L("de", "en") === "de" ? "de" : "en";
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field name={L("Gültig ab (UTC)", "Effective from (UTC)")}>
-        <Input
-          type="date"
-          required
-          value={draft.validFrom}
-          onChange={(event) => update({ validFrom: event.target.value })}
-        />
-      </Field>
-      <Field name={L("Gültig bis einschließlich", "Valid through")}>
-        <Input
-          type="date"
-          min={draft.validFrom}
-          value={draft.validUntil ?? ""}
-          onChange={(event) =>
-            update({ validUntil: event.target.value || null })
-          }
-        />
-      </Field>
+      <DateField
+        label={L("Gültig ab (UTC)", "Effective from (UTC)")}
+        locale={locale}
+        required
+        value={draft.validFrom}
+        onChange={(event) => update({ validFrom: event.target.value })}
+      />
+      <DateField
+        label={L("Gültig bis einschließlich", "Valid through")}
+        locale={locale}
+        min={draft.validFrom}
+        value={draft.validUntil ?? ""}
+        onChange={(event) => update({ validUntil: event.target.value || null })}
+      />
     </div>
   );
 }

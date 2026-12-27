@@ -1,5 +1,6 @@
 "use client";
 
+import { unitLabelForCode } from "./unit-label";
 import { ErpPageStar, useErpExplicitOpen } from "@/platform/erp/workspace";
 import { isStockOperation, stockOperationTargets } from "../../../../../packages/module-contracts/src/erp-navigation";
 import {
@@ -217,6 +218,7 @@ function ArticleWorkspace({
   const operationParam = params.get("stockOperation");
   const stockOperation = stockOverview && isStockOperation(operationParam) ? operationParam : null;
   const categoryOverview = params.get("view") === "categories";
+  const compactList = !stockOverview && !categoryOverview;
   const canonical = params.has("erpView");
   const explicitOpen = useErpExplicitOpen();
   const visit = articleVisit(scopeKey);
@@ -327,7 +329,6 @@ function ArticleWorkspace({
   const warehouseId = useId();
   const warehouseLocationId = useId();
   const taxonomyFilterId = useId();
-  const listHeadingId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listSection = useRef<HTMLElement>(null);
   const returning = useRef(fromEditor ? visit : undefined);
@@ -923,7 +924,11 @@ function ArticleWorkspace({
       align: "end" as const,
     })),
     { id: "ean", label: "EAN/GTIN", render: (row) => row.ean ?? "—" },
-    { id: "unit", label: L("Einheit", "Unit"), render: (row) => row.unit },
+    {
+      id: "unit",
+      label: L("Einheit", "Unit"),
+      render: (row) => unitLabelForCode(row.unit, locale, unitCatalog.data?.items),
+    },
     {
       id: "primaryCategoryName",
       label: L("Hauptkategorie", "Primary category"),
@@ -1244,6 +1249,7 @@ function ArticleWorkspace({
           <Input
             id={searchId}
             type="search"
+            density={compactList ? "compact" : "default"}
             aria-describedby={`${searchId}-hint`}
             value={search}
             onChange={(event) => {
@@ -1265,6 +1271,7 @@ function ArticleWorkspace({
           <Button
             type="button"
             variant="ghost"
+            size={compactList ? "sm" : "default"}
             loading={lookup.pending}
             disabled={!isInventoryCode(trimInventoryCode(search))}
             onClick={() => void findExactCode()}
@@ -1273,7 +1280,7 @@ function ArticleWorkspace({
               ? L("Kennung wird gesucht …", "Looking up code…")
               : L("Kennung exakt suchen", "Find exact code")}
           </Button>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" size={compactList ? "sm" : "default"}>
             {L("Suchen", "Search")}
           </Button>
         </div>
@@ -1284,6 +1291,7 @@ function ArticleWorkspace({
             <FieldLabel htmlFor={warehouseId}>{L("Lager", "Warehouse")}</FieldLabel>
             <Select
               id={warehouseId}
+              density={compactList ? "compact" : "default"}
               value={context.warehouseId ?? ""}
               onChange={(event) =>
                 changeFilters({ warehouseId: event.currentTarget.value || undefined, locationId: undefined, location: "" })
@@ -1302,6 +1310,7 @@ function ArticleWorkspace({
             <FieldLabel htmlFor={warehouseLocationId}>{L("Lagerplatz", "Warehouse location")}</FieldLabel>
             <Select
               id={warehouseLocationId}
+              density={compactList ? "compact" : "default"}
               value={context.locationId ?? ""}
               onChange={(event) =>
                 changeFilters({ locationId: event.currentTarget.value || undefined, location: "" })
@@ -1325,6 +1334,7 @@ function ArticleWorkspace({
           <FieldLabel htmlFor={locationId}>{L("Lagerort", "Stock location")}</FieldLabel>
           <Select
             id={locationId}
+            density={compactList ? "compact" : "default"}
             value={context.location}
             onChange={(event) =>
               changeFilters({ location: event.currentTarget.value, warehouseId: undefined, locationId: undefined })
@@ -1343,10 +1353,30 @@ function ArticleWorkspace({
     </StudioNativeFilters>
   );
 
+  const assignmentControl = canAssign && article && categories.some(({ effectiveActive }) => effectiveActive) && (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      className={styles.assignmentButton}
+      disabled={assignment.pending}
+      onClick={() =>
+        transition.run(() => {
+          assignment.clear();
+          setAssignedCategory(null);
+          setAssignmentOpen(true);
+        })
+      }
+    >
+      {L("Kategorie zuordnen", "Assign to category")}
+    </Button>
+  );
+
   return (
     <RecordWorkspace navigation={categoryNavigation}>
-      <div className={styles.main}>
+      <div className={styles.main} data-density={compactList ? "compact" : undefined}>
         <PageHead
+          headingProps={{ tabIndex: -1, ref: listHeading }}
           title={
             stockOperation
               ? stockOperationTargets[stockOperation].label[locale]
@@ -1360,7 +1390,7 @@ function ArticleWorkspace({
           }
           description={stockOperation
             ? L("Wähle einen Artikel, um die Lagerpositionen zu bearbeiten.", "Select an article to work with its stock positions.")
-            : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
+            : compactList ? undefined : L("Artikel, Lagerbestände und Bestandsbuchungen", "Articles, stock and stock bookings")}
           actions={
             <>
               <ErpPageStar />
@@ -1370,6 +1400,7 @@ function ArticleWorkspace({
                     <Button
                       type="button"
                       variant="secondary"
+                      size={compactList ? "sm" : "default"}
                       onClick={() => setUnitCatalogOpen(true)}
                     >
                       {L("Einheiten verwalten", "Manage units")}
@@ -1378,6 +1409,7 @@ function ArticleWorkspace({
                   <Button
                     type="button"
                     variant="primary"
+                    size={compactList ? "sm" : "default"}
                     onClick={() => transition.run(() => setCreateOpen(true))}
                   >
                     <Plus aria-hidden="true" />
@@ -1390,6 +1422,7 @@ function ArticleWorkspace({
         />
         <WorkspacePanes
           scope={quickScope}
+          density={compactList ? "compact" : "default"}
           locale={locale}
           masterLabel={L("Artikelergebnisse", "Article results")}
           detailLabel={L("Artikelschnelldetails", "Article quick details")}
@@ -1416,16 +1449,13 @@ function ArticleWorkspace({
         <Section
           ref={listSection}
           className={styles.results}
-          headingId={listHeadingId}
-          headingProps={{ tabIndex: -1, ref: listHeading, className: styles.listHeading }}
-          title={L("Artikelübersicht", "Article list")}
+          aria-label={L("Artikelübersicht", "Article list")}
         >
           <Toolbar
             className={styles.listToolbar}
             label={L("Artikelsuche und Filter", "Article search and filters")}
-            search={searchControls}
+            search={<>{searchControls}{!unavailable && primaryFilters.map(filterRegion)}</>}
           />
-          {!unavailable && primaryFilters.map(filterRegion)}
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">
               {L(
@@ -1531,73 +1561,6 @@ function ArticleWorkspace({
               locale={locale}
             />
           )}
-          <DisclosureTabs
-            label={L("Optionen für die Artikelliste", "Article list options")}
-            items={[
-              ...(!unavailable && additionalFilters.length > 0 ? [{
-                id: "filters",
-                label: L("Weitere Filter", "More filters"),
-                content: (
-                  <div className={styles.additionalFilterGroups}>
-                    {additionalFilters.map(filterRegion)}
-                  </div>
-                ),
-              }] : []),
-              ...(studioLayout && priceColumns.length > 0 ? [{
-                id: "price-context",
-                label: L("Preisbezug", "Price context"),
-                status: list.data?.pricing ? `${list.data.pricing.on} · ${list.data.pricing.currency}` : undefined,
-                content: (
-                  <ArticlePriceContextControls
-                    key={JSON.stringify([studio.profile?.profileId, studio.preferences.activeId, priceContext])}
-                    projectId={projectId}
-                    context={priceContext}
-                    pricing={list.data?.pricing}
-                    columns={priceColumns}
-                    locale={locale}
-                    busy={studio.pending || !studio.canSavePreferences}
-                    readOnly={studio.profile?.policy.tableFilters === false}
-                    onApply={(next) => {
-                      transition.run(() => {
-                        void studio.saveLayout(changeArticleTablePriceContext(studioLayout, next)).catch(() => undefined);
-                      });
-                    }}
-                  />
-                ),
-              }] : []),
-              ...(list.data?.pricing && priceColumns.length > 0 ? [{
-                id: "price-comparison",
-                label: L("Preisvergleich", "Price comparison"),
-                content: (
-                  <ArticlePriceComparisonControls
-                    columns={priceColumns.flatMap((id) => {
-                      const column = columns.find((column) => column.id === id);
-                      return column ? [{ id, label: column.label }] : [];
-                    })}
-                    comparison={comparison}
-                    onChange={(value) => setComparison({ scope: comparisonScope, value })}
-                    rowsShown={visibleItems.length}
-                    pageRows={pageItems.length}
-                    locale={locale}
-                  />
-                ),
-              }] : []),
-              ...(studioActive || features?.studioProfiles ? [{
-                id: "studio",
-                label: "Orbit Studio",
-                content: (
-                  <Toolbar
-                    className={styles.listToolbar}
-                    search={studioActive && (
-                      <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
-                        guardViewChange={quickEnabled ? transition.run : undefined} />
-                    )}
-                    actions={features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
-                  />
-                ),
-              }] : []),
-            ]}
-          />
           <ConfigurableTable<ArticleRow, ArticleDisplayColumn>
             label={L("Artikel", "Articles")}
             rows={visibleItems}
@@ -1642,19 +1605,96 @@ function ArticleWorkspace({
             }
             locale={locale}
             scrollKey={scopeKey}
+            density={compactList ? "compact" : "default"}
+            renderSettings={(tableSettings) => (
+              <DisclosureTabs
+                label={L("Optionen für die Artikelliste", "Article list options")}
+                actions={compactList && assignmentControl}
+                items={[
+                  ...(!unavailable && additionalFilters.length > 0 ? [{
+                    id: "filters",
+                    label: L("Weitere Filter", "More filters"),
+                    content: (
+                      <div className={styles.additionalFilterGroups}>
+                        {additionalFilters.map(filterRegion)}
+                      </div>
+                    ),
+                  }] : []),
+                  ...(studioLayout && priceColumns.length > 0 ? [{
+                    id: "price-context",
+                    label: L("Preisbezug", "Price context"),
+                    status: list.data?.pricing ? `${list.data.pricing.on} · ${list.data.pricing.currency}` : undefined,
+                    content: (
+                      <ArticlePriceContextControls
+                        key={JSON.stringify([studio.profile?.profileId, studio.preferences.activeId, priceContext])}
+                        projectId={projectId}
+                        context={priceContext}
+                        pricing={list.data?.pricing}
+                        columns={priceColumns}
+                        locale={locale}
+                        busy={studio.pending || !studio.canSavePreferences}
+                        readOnly={studio.profile?.policy.tableFilters === false}
+                        onApply={(next) => {
+                          transition.run(() => {
+                            void studio.saveLayout(changeArticleTablePriceContext(studioLayout, next)).catch(() => undefined);
+                          });
+                        }}
+                      />
+                    ),
+                  }] : []),
+                  ...(list.data?.pricing && priceColumns.length > 0 ? [{
+                    id: "price-comparison",
+                    label: L("Preisvergleich", "Price comparison"),
+                    content: (
+                      <ArticlePriceComparisonControls
+                        columns={priceColumns.flatMap((id) => {
+                          const column = columns.find((column) => column.id === id);
+                          return column ? [{ id, label: column.label }] : [];
+                        })}
+                        comparison={comparison}
+                        onChange={(value) => setComparison({ scope: comparisonScope, value })}
+                        rowsShown={visibleItems.length}
+                        pageRows={pageItems.length}
+                        locale={locale}
+                      />
+                    ),
+                  }] : []),
+                  ...(tableSettings || studioActive || features?.studioProfiles ? [{
+                    id: "table",
+                    label: L("Spalten und Sortierung", "Columns and sorting"),
+                    content: (
+                      <>
+                        {tableSettings}
+                        {(studioActive || features?.studioProfiles) && (
+                          <Toolbar
+                            className={styles.listToolbar}
+                            search={studioActive && (
+                              <StudioTableTools model={studio} returnTo={returnTo} locale={locale}
+                                guardViewChange={quickEnabled ? transition.run : undefined} />
+                            )}
+                            actions={features?.studioProfiles && <StudioProfilePicker projectId={projectId} locale={locale} />}
+                          />
+                        )}
+                      </>
+                    ),
+                  }] : []),
+                ]}
+              />
+            )}
           />
-          {list.data && (
+          {(list.data || (!compactList && assignmentControl)) && (
             <Toolbar
               className={styles.pagination}
               label={L("Artikelseiten", "Article pages")}
-              search={
+              search={list.data &&
                 <span className={styles.pageCount} role="status">
                   {format.format(pageFrom)}–{format.format(pageTo)}{" "}
                   {L("von", "of")} {format.format(total)}
                 </span>
               }
-              actions={pageCount > 1 && (
+              actions={(pageCount > 1 || (!compactList && assignmentControl)) && (
                 <>
+                  {pageCount > 1 && <>
                   <Button
                     type="button"
                     size="sm"
@@ -1677,30 +1717,12 @@ function ArticleWorkspace({
                   >
                     {L("Weiter", "Next")}
                   </Button>
+                  </>}
+                  {!compactList && assignmentControl}
                 </>
               )}
             />
           )}
-          {canAssign &&
-            article &&
-            categories.some(({ effectiveActive }) => effectiveActive) && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className={styles.assignmentButton}
-                disabled={assignment.pending}
-                onClick={() =>
-                  transition.run(() => {
-                    assignment.clear();
-                    setAssignedCategory(null);
-                    setAssignmentOpen(true);
-                  })
-                }
-              >
-                {L("Kategorie zuordnen", "Assign to category")}
-              </Button>
-            )}
           {article && (
             <Button
               className={styles.mobileDetailsLink}

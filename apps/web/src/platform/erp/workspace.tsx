@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +44,7 @@ import {
   controlSizes,
   mediaQueries,
 } from "@/platform/design-tokens/tokens.generated";
+import { useWorkspaceContextPreference } from "../ui/master-detail-workspace";
 import { PageHead } from "../ui/collection";
 import { RecordNavigationSlot, RecordWorkspace } from "../ui/record-workspace";
 import {
@@ -392,7 +394,7 @@ export function ErpRouteWorkspace({
   children: ReactNode;
 }) {
   const screen = useContext(ErpScreenContext);
-  const { locale } = useWorkspace();
+  const { identity, locale, project } = useWorkspace();
   const params = useSearchParams();
   // Other Sales lists retain their existing context placement. Orders own their filters.
   const active = screen?.active;
@@ -447,21 +449,57 @@ export function ErpRouteWorkspace({
   const [context, chooseContext] = useState<{ key: string; local: boolean }>();
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [compactContext, setCompactContext] = useState(false);
-  const local = context?.key === routeScope
-    ? context.local
-    : localByDefault && !compactContext;
+  const contextFrame = useRef<HTMLDivElement>(null);
+  const contextToggle = useRef<HTMLButtonElement>(null);
+  const [articleRailWide, setArticleRailWide] = useState(false);
+  const [storedArticleContext, saveArticleContext] = useWorkspaceContextPreference(
+    articleOverview ? {
+      userId: identity.user.id,
+      workspaceId: project.workspaceId,
+      projectId: project.id,
+      viewKey: "inventory-article-list",
+    } : null,
+  );
+  useLayoutEffect(() => {
+    const frame = contextFrame.current;
+    if (!articleOverview || !frame) return;
+    const measure = () => {
+      const wideEnough = frame.clientWidth >= controlSizes.erpContextRailMinimum;
+      if (!wideEnough && storedArticleContext === undefined && host?.contains(document.activeElement))
+        contextToggle.current?.focus({ preventScroll: true });
+      setArticleRailWide(wideEnough);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [articleOverview, host, storedArticleContext]);
+
+  const local = articleOverview
+    ? storedArticleContext ?? (articleRailWide && !compactContext)
+    : context?.key === routeScope ? context.local : localByDefault && !compactContext;
+  const articleRail = articleOverview && local && articleRailWide;
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const contextId = useId();
   return (
-    <div className={cn(styles.workContext, compactWorkspace && styles.compactWorkContext)}>
+    <div
+      ref={contextFrame}
+      className={cn(styles.workContext, compactWorkspace && styles.compactWorkContext)}
+      data-erp-context-layout={articleOverview ? (articleRail ? "rail" : "stacked") : undefined}
+    >
       {!sales && (
         <Button
+          ref={contextToggle}
           className={styles.contextToggle}
           variant="outline"
+          size={articleOverview ? "sm" : "default"}
           type="button"
           aria-expanded={local}
           aria-controls={contextId}
-          onClick={() => chooseContext({ key: routeScope, local: !local })}
+          onClick={() => {
+            if (articleOverview) saveArticleContext(!local);
+            else chooseContext({ key: routeScope, local: !local });
+          }}
         >
           {local
             ? L("Arbeitskontext ausblenden", "Hide workspace context")

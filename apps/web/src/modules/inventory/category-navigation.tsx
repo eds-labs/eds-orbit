@@ -336,6 +336,7 @@ export function CategoryNavigation({
         <div
           className={styles.categoryRow}
           style={{ "--category-depth": Math.min(depth, 7) } as CSSProperties}
+          data-category-branch={node.children.length > 0 || undefined}
           data-category-drop-target={node.id}
           data-drop-active={dropTarget === node.id || undefined}
           onDragOver={(event) => {
@@ -419,6 +420,7 @@ export function CategoryNavigation({
       </Field>
       <nav
         className={styles.categoryTree}
+        tabIndex={0}
         aria-label={L("Kategoriebaum", "Category tree")}
       >
         <ul className={styles.categoryItems}>

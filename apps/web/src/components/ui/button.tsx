@@ -1,6 +1,11 @@
 "use client";
 
-import { isValidElement, type ComponentProps } from "react";
+import type {
+  ComponentProps,
+  KeyboardEvent,
+  ReactElement,
+  SyntheticEvent,
+} from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
@@ -20,46 +25,79 @@ const buttonVariants = cva("button", {
   },
   defaultVariants: { variant: "default", size: "default" },
 });
+type ButtonVariants = VariantProps<typeof buttonVariants>;
 type NativeButtonProps = ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { loading?: boolean };
+  ButtonVariants & { asChild?: false; loading?: boolean };
+type AnchorProps = ComponentProps<"a">;
+type LinkButtonProps = Omit<AnchorProps, "children" | "href" | "type"> &
+  ButtonVariants & {
+    asChild: true;
+    children: ReactElement<AnchorProps>;
+    disabled?: boolean;
+    href?: never;
+    loading?: never;
+    type?: never;
+  };
 
-export function Button({
-  className,
-  variant,
-  size,
-  asChild = false,
-  loading = false,
-  disabled,
-  "aria-disabled": ariaDisabled,
-  children,
-  ...props
-}: NativeButtonProps &
-  ({ asChild?: false } | { asChild: true; loading?: never })) {
-  const buttonClass = cn(buttonVariants({ variant, size }), className);
+export type ButtonProps = NativeButtonProps | LinkButtonProps;
 
-  if (asChild) {
-    if (disabled || ariaDisabled === true || ariaDisabled === "true") {
-      const link = isValidElement<ComponentProps<"a">>(children)
-        ? children.props
-        : undefined;
+function isAriaDisabled(value: AnchorProps["aria-disabled"]) {
+  return value === true || value === "true";
+}
+
+function stopActivation(event: SyntheticEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function isActivationKey(event: KeyboardEvent<HTMLButtonElement>) {
+  return event.key === "Enter" || event.key === " ";
+}
+
+export function Button(button: ButtonProps) {
+  const buttonClass = cn(
+    buttonVariants({ variant: button.variant, size: button.size }),
+    button.className,
+  );
+  if (button.asChild) {
+    const {
+      className,
+      variant,
+      size,
+      asChild,
+      disabled,
+      children,
+      "aria-disabled": ariaDisabled,
+      ...props
+    } = button;
+    const link = children.props;
+    if (
+      disabled ||
+      isAriaDisabled(ariaDisabled) ||
+      isAriaDisabled(link["aria-disabled"])
+    ) {
       return (
         <span
           role="link"
           aria-disabled="true"
-          aria-label={props["aria-label"] ?? link?.["aria-label"]}
-          aria-labelledby={
-            props["aria-labelledby"] ?? link?.["aria-labelledby"]
-          }
+          aria-label={props["aria-label"] ?? link["aria-label"]}
+          aria-labelledby={props["aria-labelledby"] ?? link["aria-labelledby"]}
           aria-describedby={
-            props["aria-describedby"] ?? link?.["aria-describedby"]
+            props["aria-describedby"] ?? link["aria-describedby"]
           }
-          aria-current={props["aria-current"] ?? link?.["aria-current"]}
-          id={props.id ?? link?.id}
-          title={props.title ?? link?.title}
+          aria-description={
+            props["aria-description"] ?? link["aria-description"]
+          }
+          aria-details={props["aria-details"] ?? link["aria-details"]}
+          aria-current={props["aria-current"] ?? link["aria-current"]}
+          id={props.id ?? link.id}
+          title={props.title ?? link.title}
           data-slot="button"
-          className={cn(buttonClass, link?.className)}
+          className={cn(buttonClass, link.className)}
+          onClickCapture={stopActivation}
+          onAuxClickCapture={stopActivation}
         >
-          {link ? link.children : children}
+          {link.children}
         </span>
       );
     }
@@ -76,15 +114,43 @@ export function Button({
     );
   }
 
+  const {
+    className,
+    variant,
+    size,
+    asChild,
+    loading = false,
+    disabled,
+    children,
+    "aria-disabled": ariaDisabled,
+    onClickCapture,
+    onAuxClickCapture,
+    onKeyDownCapture,
+    onKeyUpCapture,
+    ...props
+  } = button;
+  const nativeDisabled = disabled || loading;
+  const inactive = nativeDisabled || isAriaDisabled(ariaDisabled);
+
   return (
     <button
       {...props}
       data-slot="button"
       className={buttonClass}
-      disabled={disabled || loading}
-      aria-disabled={ariaDisabled}
+      disabled={nativeDisabled}
+      aria-disabled={nativeDisabled ? undefined : ariaDisabled}
       aria-busy={loading || props["aria-busy"]}
       data-loading={loading || undefined}
+      onClickCapture={inactive ? stopActivation : onClickCapture}
+      onAuxClickCapture={inactive ? stopActivation : onAuxClickCapture}
+      onKeyDownCapture={(event) => {
+        if (inactive && isActivationKey(event)) stopActivation(event);
+        else onKeyDownCapture?.(event);
+      }}
+      onKeyUpCapture={(event) => {
+        if (inactive && isActivationKey(event)) stopActivation(event);
+        else onKeyUpCapture?.(event);
+      }}
     >
       {loading && <LoaderCircle aria-hidden="true" className="spin" />}
       {(!loading || size !== "icon") && children}

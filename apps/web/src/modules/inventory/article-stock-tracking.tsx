@@ -1,5 +1,7 @@
 "use client";
 
+import { formatDateOnly } from "@/lib/date-only";
+import { DateField } from "@/components/ui/date-field";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
 import { ApiError, patch, post } from "@/lib/api";
@@ -187,6 +189,7 @@ function MovementForm({
   policy,
   traces,
   L,
+  locale,
   positionName,
   onBooked,
 }: {
@@ -195,6 +198,7 @@ function MovementForm({
   policy: TrackingPolicy;
   traces: StockTrace[];
   L: Labels;
+  locale: Locale;
   positionName: (position: StockPosition) => string;
   onBooked: () => void;
 }) {
@@ -370,14 +374,12 @@ function MovementForm({
                 <Input name="serial" required maxLength={160} />
               </label>
             )}
-            <label className="field-label">
-              {L("MHD", "Expiry date")}
-              <Input
-                name="expiresOn"
-                type="date"
-                required={policy.expiryRequired}
-              />
-            </label>
+            <DateField
+              label={L("MHD", "Expiry date")}
+              locale={locale}
+              name="expiresOn"
+              required={policy.expiryRequired}
+            />
           </>
         )}
         {needsOrigin && (
@@ -399,7 +401,7 @@ function MovementForm({
                   .map((trace) => (
                     <option key={trace.id} value={trace.id}>
                       {trace.serial ?? trace.lotCode ?? trace.id} ·{" "}
-                      {trace.receivedAt.slice(0, 10)} · {trace.id.slice(0, 8)}
+                      {formatDateOnly(trace.receivedAt.slice(0, 10), locale)} · {trace.id.slice(0, 8)}
                     </option>
                   ))}
               </select>
@@ -695,6 +697,7 @@ export function ArticleStockTracking({
                         policy={policy}
                         traces={data.items}
                         L={L}
+                        locale={locale}
                         positionName={positionName}
                         onBooked={refresh}
                       />

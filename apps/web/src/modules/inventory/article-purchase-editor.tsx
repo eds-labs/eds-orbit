@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/ui/date-field";
 import Link from "next/link";
 import {
   useEffect,
@@ -201,8 +202,8 @@ function PurchasePriceFields({
           {L("Mehr Nachkommastellen", "More decimal places")}
         </Button>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1">
+      <div className="grid gap-ods-12 sm:grid-cols-2">
+        <label className="grid gap-ods-4">
           <span className="field-label">{L("Nettopreis", "Net price")}</span>
           <Input
             required
@@ -217,7 +218,7 @@ function PurchasePriceFields({
             }}
           />
         </label>
-        <label className="grid gap-1">
+        <label className="grid gap-ods-4">
           <span className="field-label">{L("Währung", "Currency")}</span>
           <select
             className="input"
@@ -236,7 +237,7 @@ function PurchasePriceFields({
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
+        <label className="grid gap-ods-4">
           <span className="field-label">
             {L("Einkaufseinheit", "Purchasing unit")}
           </span>
@@ -257,7 +258,7 @@ function PurchasePriceFields({
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
+        <label className="grid gap-ods-4">
           <span className="field-label">
             {L("Mindestbestellmenge", "Minimum order quantity")}
           </span>
@@ -278,7 +279,7 @@ function PurchasePriceFields({
           />
         </label>
       </div>
-      <label className="grid gap-1">
+      <label className="grid gap-ods-4">
         <span className="field-label">
           {L("Änderungsgrund", "Reason for change")}
         </span>
@@ -296,33 +297,25 @@ function PurchasePriceFields({
           {L("Gültigkeit und Staffelpreise", "Validity and tier prices")}
         </summary>
         <div className="work-stack">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1">
-              <span className="field-label">
-                {L("Gültig ab", "Valid from")}
-              </span>
-              <Input
-                required
-                type="date"
-                value={draft.validFrom}
-                onChange={(event) =>
-                  onChange({ ...draft, validFrom: event.target.value })
-                }
-              />
-            </label>
-            <label className="grid gap-1">
-              <span className="field-label">
-                {L("Gültig bis", "Valid until")}
-              </span>
-              <Input
-                type="date"
-                min={draft.validFrom}
-                value={draft.validUntil}
-                onChange={(event) =>
-                  onChange({ ...draft, validUntil: event.target.value })
-                }
-              />
-            </label>
+          <div className="grid gap-ods-12 sm:grid-cols-2">
+            <DateField
+              label={L("Gültig ab", "Valid from")}
+              locale={locale}
+              required
+              value={draft.validFrom}
+              onChange={(event) =>
+                onChange({ ...draft, validFrom: event.target.value })
+              }
+            />
+            <DateField
+              label={L("Gültig bis", "Valid until")}
+              locale={locale}
+              min={draft.validFrom}
+              value={draft.validUntil}
+              onChange={(event) =>
+                onChange({ ...draft, validUntil: event.target.value })
+              }
+            />
           </div>
           <SupplierPriceConditionsEditor
             value={draft.conditions}
@@ -481,7 +474,7 @@ export function ArticleSupplierSourceForm({
 
   return (
     <form className="work-stack" onSubmit={submit}>
-      <label className="grid gap-1">
+      <label className="grid gap-ods-4">
         <span className="field-label">
           {L("Lieferantenartikelnummer", "Supplier item number")}
         </span>

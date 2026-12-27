@@ -8,7 +8,10 @@ import { resolve } from "node:path";
 
 function account() {
   return JSON.parse(
-    readFileSync(resolve(".runtime/e2e-user.json"), "utf8"),
+    readFileSync(
+      resolve(process.env.E2E_SEED ?? ".runtime/e2e-user.json"),
+      "utf8",
+    ),
   ) as { email: string; password: string; projectId: string };
 }
 
@@ -158,7 +161,7 @@ test("the bubble opens the panel, streams an answer and opens a linked record", 
   await expect(page).toHaveURL(new RegExp(`/p/${user.projectId}/knowledge$`));
 });
 
-test("on a phone the bubble stays above the bottom bar without horizontal scroll", async ({
+test("on a phone the header launcher and bottom bar stay clear of the Assistant", async ({
   page,
 }) => {
   const user = await signIn(page);

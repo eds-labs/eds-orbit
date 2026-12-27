@@ -1,3 +1,5 @@
+import { verifyArticleDatePresentation } from "./date-presentation";
+import { verifyDisabledActionContract } from "./button-contract";
 import { expect, openOrbit, test } from "./fixtures";
 import { expectNoHorizontalOverflow } from "./geometry";
 
@@ -32,4 +34,15 @@ test("catalog controls work in WebKit at mobile width", async ({ page }) => {
     page.getByRole("dialog", { name: "Example dialog" }),
   ).toBeHidden();
   await expect(dialog).toBeFocused();
+});
+
+
+test("disabled actions preserve the native and slotted contracts in WebKit", async ({ browserName, page }) => {
+  await verifyDisabledActionContract(page, browserName);
+});
+
+
+test("article keeps the ISO date and localizes the readout independently from the browser locale", async ({ browser, orbit, storageState }) => {
+  // The worker has seeded an authorized synthetic article and storage state.
+  await verifyArticleDatePresentation(browser, storageState, `${orbit.home}/inventory/articles/${orbit.article.id}`);
 });

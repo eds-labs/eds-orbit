@@ -1,7 +1,8 @@
 "use client";
 
 import { Activity, createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
-import { Button, Input } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
+import { Button } from "@/components/ui/primitives";
 import { PricingCurrencySelect, PricingField as Field } from "@/components/erp/sales-pricing-editors";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleCalculationCostBasis } from "../../../../../packages/schemas/src/sales-article-calculation";
@@ -212,10 +213,10 @@ export function ArticlePricing({
           {!access.sales && purchasing && (
             <PricingDisclosure label={L("Stichtag und Währung", "Date and currency")}>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field name={L("Stichtag", "Price date")}><Input type="date" value={context.on} onChange={(event) => {
+                <DateField label={L("Stichtag", "Price date")} locale={locale} value={context.on} onChange={(event) => {
                   const on = event.target.value;
                   if (on) setContext((current) => ({ ...current, on }));
-                }} /></Field>
+                }} />
                 <Field name={L("Währung", "Currency")}><PricingCurrencySelect value={context.currency} onChange={setCurrency} /></Field>
               </div>
             </PricingDisclosure>

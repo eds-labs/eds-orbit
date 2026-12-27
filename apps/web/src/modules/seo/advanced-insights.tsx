@@ -117,7 +117,7 @@ function InsightWorkspace({ website, canManage }: SelectedWebsite) {
                 />
                 <div className={styles.actions}>
                   {measureId ? (
-                    <Button type="button" asChild variant="outline">
+                    <Button asChild variant="outline">
                       <AppLink href={measurePath(measureId)}>
                         {c("openMeasure")}
                       </AppLink>

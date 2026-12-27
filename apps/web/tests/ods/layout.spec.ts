@@ -1,7 +1,9 @@
+import { writeFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
 import { articleListTable } from "../../../../packages/studio/src/table-references";
 import {
   containerQueries,
+  controlSizes,
   mediaQueries,
 } from "../../src/platform/design-tokens/tokens.generated";
 import {
@@ -9,6 +11,7 @@ import {
   openOrbit,
   openQuickEdit,
   savedSkuWidth,
+  settle,
   test,
 } from "./fixtures";
 import {
@@ -235,17 +238,33 @@ test(
     await openOrbit(page, orbit.articles);
     const row = articleRow(page, orbit.article.sku);
     await expect(row).toBeVisible();
-    const context = page.getByRole("button", {
+    const contextClosed = page.getByRole("button", {
       name: "Workspace context",
       exact: true,
     });
-    await context.click();
     const contextOpen = page.getByRole("button", {
       name: "Hide workspace context",
       exact: true,
     });
     await expect(contextOpen).toHaveAttribute("aria-expanded", "true");
-    const frame = contextOpen.locator("xpath=following-sibling::div[1]");
+    const contextLayout = page.locator("[data-erp-context-layout]");
+    await expect(contextLayout).toHaveAttribute("data-erp-context-layout", "rail");
+    await page.getByRole("searchbox", { name: "Search categories", exact: true }).focus();
+    await size(page, 390);
+    await expect(contextClosed).toBeFocused();
+    await size(page, 1280);
+    await expect(contextOpen).toBeVisible();
+    const sidebarWidth = page.getByRole("separator", { name: "ERP navigation width" });
+    await sidebarWidth.press("End");
+    await expect(contextClosed).toBeVisible();
+    await sidebarWidth.press("Home");
+    await expect(contextOpen).toBeVisible();
+    await size(page, 1440);
+    await contextOpen.click();
+    await expect(contextClosed).toHaveAttribute("aria-expanded", "false");
+    await page.reload();
+    await expect(contextClosed).toHaveAttribute("aria-expanded", "false");
+    await contextClosed.click();
     const sidebar = page.locator(".erp-sidebar");
     const toggle = page.getByRole("button", { name: "ERP menu", exact: true });
     const list = page.getByRole("region", { name: "Articles", exact: true });
@@ -275,7 +294,12 @@ test(
           page.getByRole("main"),
           "Scrollable article table",
         );
-        await expectGridTracks(frame, compact ? 1 : 2);
+        const wideContext = await contextLayout.evaluate(
+          (element, minimum) => element.clientWidth >= minimum,
+          controlSizes.erpContextRailMinimum,
+        );
+        await expect(contextLayout).toHaveAttribute("data-erp-context-layout", wideContext ? "rail" : "stacked");
+        if (wideContext) await expectGridTracks(contextLayout, 2);
         if (drawer) {
           await expect(sidebar).toBeHidden();
           await expect(toggle).toBeVisible();
@@ -313,7 +337,7 @@ test(
 test(
   "Studio Quick Edit controls remain aligned in the split workspace",
   { tag: "@quick" },
-  async ({ page, orbit }) => {
+  async ({ page, orbit }, info) => {
     await size(page, 1440);
     await openOrbit(page, orbit.articles);
     await openQuickEdit(page, orbit);
@@ -330,6 +354,57 @@ test(
       .filter({ has: page.getByRole("button", { name: "SKU", exact: true }) });
     await expect(skuHeader).toHaveAttribute("data-studio-pin", "left");
     await expect(skuHeader).toHaveCSS("width", savedSkuWidth + "px");
+
+    const articleTable = page.getByRole("table", { name: "Articles", exact: true });
+    const quickSku = details.locator('[data-studio-field="erp.article.sku"]').getByRole("textbox");
+    const save = details.getByRole("button", { name: "Save changes", exact: true });
+    for (const [width, height] of [[1363, 926], [1366, 900]] as const) {
+      await test.step(`visible rows and Quick Edit fields at ${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await settle(page);
+        const list = await articleTable.evaluate((table) => {
+          const scrollbox = table.parentElement!.getBoundingClientRect();
+          const head = table.querySelector("thead")!.getBoundingClientRect();
+          const fullyVisibleRows = Array.from(table.querySelectorAll("tbody > tr")).filter((row) => {
+            const rect = row.getBoundingClientRect();
+            return rect.height > 0 &&
+              rect.top >= Math.max(0, scrollbox.top, head.bottom) - 1 &&
+              rect.bottom <= Math.min(window.innerHeight, scrollbox.bottom) + 1;
+          }).length;
+          return { top: scrollbox.top, fullyVisibleRows };
+        });
+        await expect(quickSku).toHaveValue(orbit.article.sku);
+        await expect(input).toHaveValue(orbit.article.name);
+        const targets = [
+          ["SKU", quickSku],
+          ["Name", input],
+          ["Save", save],
+        ] as const;
+        const controls = await Promise.all(targets.map(async ([label, control]) => {
+          const geometry = await control.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const x = bounds.left + bounds.width / 2;
+            return {
+              top: bounds.top,
+              bottom: bounds.bottom,
+              hit: bounds.top >= 0 && bounds.bottom <= window.innerHeight &&
+                element.contains(document.elementFromPoint(x, bounds.top + 2)) &&
+                element.contains(document.elementFromPoint(x, bounds.bottom - 2)),
+            };
+          });
+          return { label, ...geometry };
+        }));
+        const evidence = { width, height, list, controls };
+        const path = info.outputPath(`erp-quick-density-${width}x${height}.json`);
+        await writeFile(path, JSON.stringify(evidence, null, 2));
+        await info.attach("ERP Quick Edit density", { path, contentType: "application/json" });
+        expect(list.fullyVisibleRows).toBeGreaterThanOrEqual(3);
+        for (const control of controls) {
+          expect(control.hit, `${control.label} spans y=${control.top} to y=${control.bottom}`).toBe(true);
+        }
+      });
+    }
     for (const width of [1440, 390, 320]) {
       await size(page, width);
       await expectNoHorizontalOverflow(page);

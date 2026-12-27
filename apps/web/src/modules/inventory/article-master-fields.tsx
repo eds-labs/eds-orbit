@@ -16,6 +16,7 @@ import {
   Loading,
   Textarea,
 } from "@/components/ui/primitives";
+import { DateInput } from "@/components/ui/date-field";
 import type { Locale } from "@/lib/i18n";
 import type { StudioControlText } from "@/platform/studio/layout-runtime";
 import type { ArticleAdditionalStudioMasterKey } from "../../../../../packages/studio/src/inventory-full-fields.ts";
@@ -576,8 +577,8 @@ export function ArticleAdditionalMasterField({
         }
       }
       control = (
-        <Input
-          type="date"
+        <DateInput
+          locale={locale}
           {...scope}
           value={day ?? ""}
           readOnly={disabled}

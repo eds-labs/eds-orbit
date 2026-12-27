@@ -43,6 +43,51 @@
   padding: var(--ods-space-12);
 }
 
+.detailActionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ods-space-4) var(--ods-space-8);
+  padding: var(--ods-space-12) var(--ods-space-12) var(--ods-space-4);
+}
+
+.detailActionRow > * {
+  min-inline-size: 0;
+}
+
+.detailActionRow :global(.form-actions) {
+  margin-block: 0;
+}
+
+.detailActionRow > form {
+  margin-inline-start: auto;
+}
+
+@media (--orbit-shell-desktop) {
+  .detailActionRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .detailActionRow > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .workspace[data-density="compact"][data-mode="split"] > .master {
+    --record-table-max-height: clamp(
+      var(--ods-record-split-list-minimum),
+      100dvh - var(--pane-height) - var(--ods-record-split-chrome-reserve),
+      var(--ods-record-split-list-maximum)
+    );
+    max-block-size: none;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+}
+
+
 .header {
   display: flex;
   align-items: center;
@@ -86,6 +131,10 @@
 }
 
 @media (--orbit-shell-mobile) {
+  .detailActionRow > form {
+    flex-basis: 100%;
+  }
+
   .workspace[data-mode="split"] {
     gap: var(--ods-space-12);
   }

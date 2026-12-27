@@ -1,4 +1,4 @@
-import { openArticleListOption } from "./article-list-options-helpers";
+import { openArticleListOption, openArticleQuickLayoutOptions } from "./article-list-options-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -73,7 +73,7 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   });
 
   await page.goto(articleList);
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await expect(page.getByRole("button", { name: "Customize columns", exact: true })).toBeVisible();
   const search = page.getByLabel("Search articles", { exact: true });
   const filtered = page.waitForResponse((response) => {
@@ -91,13 +91,15 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   await quickName.fill(changed);
   const leaveDialog = page.getByRole("dialog", { name: "Unsaved changes", exact: true });
 
-  await page.getByRole("button", { name: "Workspace context", exact: true }).press("Enter");
+  const showContext = page.getByRole("button", { name: "Workspace context", exact: true });
+  if (await showContext.isVisible()) await showContext.press("Enter");
   const categoryTree = page.getByRole("navigation", { name: "Category tree", exact: true });
   await expect(categoryTree).toBeVisible();
   await categoryTree.getByRole("button", { name: /^Uncategorized/ }).press("Enter");
   await leaveDialog.getByRole("button", { name: "Keep editing", exact: true }).click();
   await expect(quickName).toHaveValue(changed);
 
+  await openArticleQuickLayoutOptions(quick);
   await quick.getByRole("link", { name: "Edit layout", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/studio/${quickArticleStudioViewKey}\\?`));
   await expect(leaveDialog).toHaveCount(0);
@@ -112,6 +114,7 @@ test("shared drafts survive the studio editor and full article, and stock drafts
   await expect(quickName).toHaveValue(changed);
   await expect(leaveDialog).toHaveCount(0);
 
+  await openArticleQuickLayoutOptions(quick);
   await quick.getByRole("button", { name: "Open standard sections", exact: true }).click();
   await quick.getByRole("tab", { name: "Stock", exact: true }).click();
   await quick.getByText("Add stock position", { exact: true }).click();

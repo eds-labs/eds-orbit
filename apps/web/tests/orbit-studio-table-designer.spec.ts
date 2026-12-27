@@ -140,7 +140,7 @@ test("configures columns and publishes a revision without changes to article dat
   const articleTable = page.getByRole("table", { name: "Articles" });
   await expect(articleTable.locator('th[data-studio-pin="left"]').first()).toHaveCSS("width", `${publishedWidth}px`);
   const listReadyMs = Math.round(performance.now() - started);
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   const callsBeforeResize = articleRequests.length;
   await page.getByRole("button", { name: "Customize columns" }).click();
   const quick = page.getByRole("dialog", { name: "Customize columns" });
@@ -188,7 +188,7 @@ test("configures columns and publishes a revision without changes to article dat
   ).toHaveCount(1);
   await capture(page, "table-saved-views");
   await page.reload();
-  await openArticleListOption(page, "Orbit Studio");
+  await openArticleListOption(page, "Columns and sorting");
   await page.getByRole("button", { name: "Saved views" }).click();
   await expect(
     saved.getByRole("option", { name: "Stock workstation · Default" }),
