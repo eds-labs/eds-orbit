@@ -40,6 +40,7 @@ type ContextSpec = {
   provider: ProviderId;
   searchesLeft: number;
   searchInputTokens: number;
+  finalResponseOnly?: boolean;
 };
 
 export type WorkContextPlan = {
@@ -206,11 +207,14 @@ export function planWorkContext(spec: ContextSpec): WorkContextPlan {
   const groups = spec.groups;
   // When the approved provider budget fallback changes provider, the old
   // provider's native item IDs and signed blocks cannot cross the boundary.
-  const switchBoundary =
-    groups.findLastIndex((group) => group.provider !== spec.provider) + 1;
+  // A tool-free final call also needs plain data in place of native tool
+  // exchanges, since their tool definitions are no longer in the request.
+  const requiredGroups = spec.finalResponseOnly
+    ? groups.length
+    : groups.findLastIndex((group) => group.provider !== spec.provider) + 1;
   const initial = spec.input.slice();
   let input = initial;
-  let metrics = switchBoundary ? null : measurements(spec, route, input);
+  let metrics = requiredGroups ? null : measurements(spec, route, input);
   const bytesBeforeCompaction =
     metrics?.inputBytes ??
     byteLength({
@@ -222,10 +226,10 @@ export function planWorkContext(spec: ContextSpec): WorkContextPlan {
   const compacted: unknown[] = [];
   let compactedGroups = 0;
   let start = 1;
-  const maxGroups = Math.max(groups.length - 1, switchBoundary);
+  const maxGroups = Math.max(groups.length - 1, requiredGroups);
   for (const group of groups.slice(0, maxGroups)) {
     if (
-      compacted.length >= switchBoundary &&
+      compacted.length >= requiredGroups &&
       metrics &&
       metrics.estimatedInputTokens <= softLimit
     )
@@ -247,7 +251,7 @@ export function planWorkContext(spec: ContextSpec): WorkContextPlan {
       ...initial.slice(group.end),
     ];
     start = group.end;
-    if (compacted.length < switchBoundary) continue;
+    if (compacted.length < requiredGroups) continue;
     const next = measurements(spec, route, nextInput);
     if (!metrics || next.estimatedInputTokens < metrics.estimatedInputTokens) {
       input = nextInput;

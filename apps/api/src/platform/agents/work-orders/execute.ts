@@ -468,6 +468,7 @@ async function execute(base: Scope, row: WorkOrderRow) {
         test && TEST_INSTRUCTIONS,
         schedule && "Use schedule.plannedAt and schedule.timeZone for schedule-relative dates. Use schedule.startedAt to check whether the intended date or required lead time is still valid.",
         manualTest && "This manual test has no scheduled slot. Use manualTest.startedAt as the actual start and manualTest.targetAt, when provided, as the intended target for this preview. Apply the workflow's lead-time rules. If a target is needed and missing, ask for one instead of reusing a historical slot. For a test with no target, preview steps that do not require a date.",
+        `This run allows at most ${config.limits.maxModelCalls} model calls. The last call is reserved for the result. Prioritize the required checks and requested deliverable over optional exploration.`,
         templateGuard?.lockedInstructions,
         config.instructions,
       ]
