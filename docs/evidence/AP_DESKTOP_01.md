@@ -50,8 +50,14 @@ the broader ERP regression. No references were updated,
 and the ODS gate remains in report mode.
 
 The [first full Web parity run](https://github.com/eds-labs/eds-orbit/actions/runs/52102899503/job/161107871151)
-passed 64 of 65 checks. The selected-category article screenshot differed by
-one pixel. On a parity failure, the CI workflow runs the selected-category
-comparison against the exact PR base in a second isolated fixture and retains
-the screenshot differences. The existing Playwright reference and tolerance
-remain in force.
+passed 64 of 65 checks. The selected-category article screenshot differed
+from the repository reference by one pixel. The
+[isolated comparison](https://github.com/eds-labs/eds-orbit/actions/runs/52104244650/job/161112113970)
+reproduced the difference on the exact PR base. The PR and base actual PNGs
+were byte-identical (`3a6564380a2788d8eccc1772b33ed2734a0aec04b3adc2da1a25a8f788a5ebbf`).
+Their diff PNGs were also byte-identical. The snapshot and tolerance are
+unchanged and the existing screenshot mismatch still fails the visual check.
+
+The second run also exposed an ambiguous label in the date-filter test when
+the column visibility controls were present. The test now locates the named
+date input and retains its accessible label and description assertions.
