@@ -62,6 +62,7 @@ Follow the [approved workspace pattern](../../../docs/DESIGN_SYSTEM.md#business-
 ### Review and verify
 
 - Run `pnpm design:check` and review new findings using the [Orbit design gate](../../../docs/DESIGN_SYSTEM.md#design-inventory-and-local-gate). Use ODS tokens, existing primitives and named responsive conditions. Review the current mode when reporting verification or delivering changes.
+- Use shared `DateField` or `DateInput` for date-only values. Verify ISO form submission and the Orbit-localized description for initial values, edits, empty values, and native reset. Use a different browser locale when verifying the localized Orbit readout.
 - Run `pnpm test:design:quick` for UI, token and fixture changes. Use the full [visual and accessibility gate](../../../docs/DESIGN_SYSTEM.md#visual-and-accessibility-verification) for shared shell or reference changes. Review expected, actual and diff images before updating references.
 
 - For a reported layout issue, reproduce it in the affected route with the relevant data state. Check the rendered view and its containers before changing CSS. For a broad audit, record coverage by route and viewport, including the shell, administration/settings and affected module views. Report what you observed and identify gaps in coverage.
