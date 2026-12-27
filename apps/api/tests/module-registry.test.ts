@@ -1,5 +1,14 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { moduleRegistry, modules } from "../src/modules/registry.ts";
 import { SALES_DOCUMENT_DISPATCH_KIND } from "../src/modules/sales/manifest.ts";
@@ -14,71 +23,185 @@ function sources(dir: string): string[] {
   });
 }
 
-/** Kinds from same-file filter builders passed as a raw entity query's where. */
-function entityFilterKinds(text: string, constants: ReadonlyMap<string, string>) {
-  const filters = new Map<string, string>();
-  // A filter can spread its tenant scope before declaring the kind.
-  for (const match of text.matchAll(
-    /\bconst\s+(\w+)\s*=\s*\([^)]*\)\s*=>\s*\(\{\s*(?:\.\.\.\w+\([^)]*\)\s*,\s*)*kind:\s*(?:"([a-z_]+)"|([A-Z_]+))(?=\s*[,}])/g,
-  )) {
-    const [, filter, literal, name] = match;
-    filters.set(filter!, literal ?? constants.get(name!) ?? `<unknown constant ${name}>`);
+const entityHelpers = new Set(["create", "list", "entity"]);
+const entityMethods = new Set([
+  "create",
+  "findFirst",
+  "findFirstOrThrow",
+  "findMany",
+  "count",
+  "updateMany",
+  "deleteMany",
+]);
+const entityHelperFile = "apps/api/src/platform/shared.ts";
+
+function unwrap(expression: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
+  )
+    expression = expression.expression;
+  return expression;
+}
+
+function property(object: ts.ObjectLiteralExpression, name: string) {
+  const match = object.properties.find(
+    (candidate) =>
+      candidate.name &&
+      (ts.isIdentifier(candidate.name) || ts.isStringLiteral(candidate.name)) &&
+      candidate.name.text === name,
+  );
+  if (match && ts.isPropertyAssignment(match)) return match.initializer;
+  if (match && ts.isShorthandPropertyAssignment(match)) return match.name;
+}
+
+/**
+ * Scan repository source with syntax and binding information only. Loading
+ * dependencies or computing application types is unnecessary for literal kinds.
+ */
+function findUsedKinds(files: string[], helperFile: string) {
+  const program = ts.createProgram(files, {
+    noLib: true,
+    noResolve: true,
+    module: ts.ModuleKind.NodeNext,
+  });
+  const checker = program.getTypeChecker();
+  const helperPath = resolve(helperFile);
+  const kinds = new Set<string>();
+
+  function binding(expression: ts.Expression) {
+    const parent = expression.parent;
+    let symbol =
+      ts.isShorthandPropertyAssignment(parent) && parent.name === expression
+        ? checker.getShorthandAssignmentValueSymbol(parent)
+        : checker.getSymbolAtLocation(expression);
+    if (symbol && (symbol.flags & ts.SymbolFlags.Alias))
+      symbol = checker.getAliasedSymbol(symbol);
+    return symbol?.valueDeclaration;
   }
 
-  const kinds = [];
-  for (const match of text.matchAll(
-    /\.entity\.(?:findFirst|findFirstOrThrow|findMany|count|updateMany|deleteMany)\(\s*\{\s*where:\s*(\w+)\s*\(/g,
-  )) {
-    const kind = filters.get(match[1]!);
-    if (kind) kinds.push(kind);
+  function addLiteral(expression: ts.Expression) {
+    const visited = new Set<ts.Node>();
+    while (!visited.has(expression)) {
+      visited.add(expression);
+      expression = unwrap(expression);
+      if (ts.isStringLiteralLike(expression)) {
+        kinds.add(expression.text);
+        return;
+      }
+      const declaration = binding(expression);
+      if (
+        !declaration ||
+        !ts.isVariableDeclaration(declaration) ||
+        !ts.isVariableDeclarationList(declaration.parent) ||
+        !(declaration.parent.flags & ts.NodeFlags.Const) ||
+        !declaration.initializer
+      )
+        return;
+      expression = declaration.initializer;
+    }
+  }
+
+  function filterResult(expression: ts.Expression): ts.Expression {
+    expression = unwrap(expression);
+    if (!ts.isCallExpression(expression)) return expression;
+    const declaration = binding(expression.expression);
+    if (!declaration) return expression;
+    const fn = ts.isVariableDeclaration(declaration)
+      ? declaration.initializer
+      : declaration;
+    if (
+      fn &&
+      (ts.isArrowFunction(fn) ||
+        ts.isFunctionExpression(fn) ||
+        ts.isFunctionDeclaration(fn)) &&
+      fn.body
+    ) {
+      if (!ts.isBlock(fn.body)) return unwrap(fn.body);
+      const returned = fn.body.statements.find(ts.isReturnStatement);
+      if (returned?.expression) return unwrap(returned.expression);
+    }
+    return expression;
+  }
+
+  function readEntityFilter(expression: ts.Expression) {
+    const object = filterResult(expression);
+    if (!ts.isObjectLiteralExpression(object)) return;
+    const kind = property(object, "kind");
+    if (kind) {
+      const value = unwrap(kind);
+      if (ts.isObjectLiteralExpression(value)) {
+        const choices = property(value, "in");
+        if (choices && ts.isArrayLiteralExpression(choices)) {
+          for (const choice of choices.elements) addLiteral(choice);
+        }
+      } else {
+        addLiteral(value);
+      }
+    }
+  }
+
+  function visit(node: ts.Node) {
+    if (ts.isCallExpression(node)) {
+      const target = node.expression;
+      const [input, , kind] = node.arguments;
+      if (kind) {
+        const declaration = binding(target);
+        if (
+          declaration &&
+          ts.isFunctionDeclaration(declaration) &&
+          declaration.name &&
+          entityHelpers.has(declaration.name.text) &&
+          resolve(declaration.getSourceFile().fileName) === helperPath
+        )
+          addLiteral(kind);
+      }
+      if (
+        input &&
+        ts.isPropertyAccessExpression(target) &&
+        ts.isPropertyAccessExpression(target.expression) &&
+        target.expression.name.text === "entity" &&
+        entityMethods.has(target.name.text) &&
+        ts.isObjectLiteralExpression(input)
+      ) {
+        const filter = property(
+          input,
+          target.name.text === "create" ? "data" : "where",
+        );
+        if (filter && ts.isCallExpression(unwrap(filter)))
+          readEntityFilter(filter);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  for (const file of program.getSourceFiles()) {
+    visit(file);
+    // Keep literal Prisma query coverage alongside binding-aware helper and
+    // named filter coverage.
+    for (const query of file.text.matchAll(
+      /\.entity\.(?:create|findFirst|findFirstOrThrow|findMany|count|updateMany|deleteMany)\(\s*\{[\s\S]{0,400}?\bkind:\s*(?:"([a-z_]+)"|\{\s*in:\s*\[([^\]]+)\])/g,
+    )) {
+      if (query[1]) kinds.add(query[1]);
+      for (const kind of (query[2] ?? "").matchAll(/"([a-z_]+)"/g))
+        kinds.add(kind[1]!);
+    }
   }
   return kinds;
 }
 
-/**
- * Entity kinds the code reads or writes: literal kind arguments of the entity
- * helpers, string constants passed to them, and kind filters of raw
- * tx.entity queries.
- */
+/** Kinds used by the shared entity helpers and Prisma entity queries. */
 function usedKinds() {
-  const kinds = new Set<string>();
-  const files = [
-    ...sources("apps/api/src"),
-    ...sources("apps/worker/src"),
-    ...sources("packages/knowledge/src"),
-  ];
-  // Exported kind constants, such as CONNECTION_KIND, are used elsewhere.
-  const exported = new Map(
-    files.flatMap((file) =>
-      [
-        ...readFileSync(file, "utf8").matchAll(
-          /\bexport const ([A-Z_]+)\s*=\s*"([a-z_]+)";/g,
-        ),
-      ].map((m) => [m[1]!, m[2]!] as const),
-    ),
+  return findUsedKinds(
+    [
+      ...sources("apps/api/src"),
+      ...sources("apps/worker/src"),
+      ...sources("packages/knowledge/src"),
+    ],
+    entityHelperFile,
   );
-  for (const file of files) {
-    const text = readFileSync(file, "utf8");
-    const constants = new Map([
-      ...exported,
-      ...[...text.matchAll(/\bconst ([A-Z_]+) = "([a-z_]+)";/g)].map(
-        (m) => [m[1]!, m[2]!] as const,
-      ),
-    ]);
-    for (const m of text.matchAll(
-      /\b(?:create|list|entity)\(\s*\w+\s*,\s*[^,()]+,\s*("([a-z_]+)"|([A-Z_]+))\s*[,)]/g,
-    ))
-      kinds.add(m[2] ?? constants.get(m[3]!) ?? `<unknown constant ${m[3]}>`);
-    for (const kind of entityFilterKinds(text, constants)) kinds.add(kind);
-    for (const query of text.matchAll(
-      /\.entity\.(?:create|findFirst|findFirstOrThrow|findMany|count|updateMany|deleteMany)\(\s*\{[\s\S]{0,400}?\bkind:\s*(?:"([a-z_]+)"|\{\s*in:\s*\[([^\]]+)\])/g,
-    )) {
-      if (query[1]) kinds.add(query[1]);
-      for (const k of (query[2] ?? "").matchAll(/"([a-z_]+)"/g))
-        kinds.add(k[1]!);
-    }
-  }
-  return kinds;
 }
 
 /** Table names of the Prisma schema (the @@map name where set). */
@@ -91,6 +214,7 @@ function schemaTables() {
 
 describe("static module registry", () => {
   const registry = moduleRegistry();
+  let used: Set<string>;
 
   it("validates and orders marketing after knowledge", () => {
     expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
@@ -174,36 +298,74 @@ describe("static module registry", () => {
     ).toMatchObject({ defaultRoles: ["owner"] });
   });
 
-  it("counts a named filter only when used by an entity query", () => {
-    const text = `
-      const used = (scope: Scope) => ({
-        ...tenant(scope),
-        kind: TEMPLATE_KIND,
-      });
-      const unrelated = (scope: Scope) => ({
-        ...tenant(scope),
-        kind: "unrelated",
-      });
-      const unused = (scope: Scope) => ({ kind: "unused" });
-      tx.entity.findMany({
-        where: used(scope),
-        take: 20,
-      });
-      tx.workMilestone.findMany({ where: unrelated(scope) });
-    `;
-    const constants = new Map([["TEMPLATE_KIND", "sales_recurring_template"]]);
-    expect(entityFilterKinds(text, constants)).toEqual(["sales_recurring_template"]);
+  it("resolves entity kinds at their use sites and ignores unused or dynamic bindings", () => {
+    const fixture = mkdtempSync(join(tmpdir(), "orbit-module-kinds-"));
+    const helper = join(fixture, "shared.ts");
+    const constants = join(fixture, "constants.ts");
+    const source = join(fixture, "consumer.ts");
+    try {
+      writeFileSync(helper, "export function create(tx, scope, kind, value) {}");
+      writeFileSync(
+        constants,
+        `
+          export const lowerCamel = "imported_kind";
+          export const unused = "unused_export";
+          export const shadowed = "unused_shadowed_export";
+        `,
+      );
+      writeFileSync(
+        source,
+        `
+          import { lowerCamel as imported, shadowed } from "./constants.ts";
+          import { create as persist } from "./shared.ts";
+          const lowerCamel = "local_kind";
+          const UPPER_KIND = "filter_kind";
+          const unused = "unused_local";
+          const used = (scope: Scope) => ({ ...tenant(scope), kind: UPPER_KIND });
+          function byKind() {
+            return { kind: { in: [lowerCamel, imported, "literal_kind"] } };
+          }
+          function shadow(shadowed: string) {
+            persist(tx, scope, shadowed, {});
+          }
+          function localBinding() {
+            const lowerCamel = "shadowed_kind";
+            persist(tx, scope, lowerCamel, {});
+          }
+          persist(tx, scope, imported, {});
+          persist(tx, scope, "unregistered_kind", {});
+          tx.entity.findMany({ where: used(scope) });
+          tx.entity.findFirst({ where: byKind() });
+          tx.entity.findFirst({ where: { kind: "raw_kind" } });
+          tx.workMilestone.findMany({ where: { kind: unused } });
+          other.create(tx, scope, "unrelated_call", {});
+        `,
+      );
+      expect(findUsedKinds([helper, constants, source], helper)).toEqual(
+        new Set([
+          "filter_kind",
+          "imported_kind",
+          "literal_kind",
+          "local_kind",
+          "raw_kind",
+          "shadowed_kind",
+          "unregistered_kind",
+        ]),
+      );
+    } finally {
+      rmSync(fixture, { recursive: true, force: true });
+    }
   });
 
   it("gives every entity kind the code uses an owner", () => {
-    const unowned = [...usedKinds()]
+    const unowned = [...(used ??= usedKinds())]
       .filter((kind) => !registry.kindOwner.has(kind))
       .sort();
     expect(unowned).toEqual([]);
   });
 
   it("declares no kind the code never uses", () => {
-    const used = usedKinds();
+    used ??= usedKinds();
     expect(
       [...registry.kindOwner.keys()].filter((kind) => !used.has(kind)).sort(),
     ).toEqual([]);
