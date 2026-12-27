@@ -931,6 +931,7 @@ export async function buildServer(
         shipmentWorkflow: config.ORBIT_LOGISTICS_SHIPMENT_WORKFLOW === "true",
         salesOrderReview: config.ORBIT_SALES_ORDER_REVIEW === "true",
         erpWorkflows: config.ORBIT_ERP_WORKFLOWS === "true",
+        erpWorkflowDesigner: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_WORKFLOW_DESIGNER === "true",
         dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",

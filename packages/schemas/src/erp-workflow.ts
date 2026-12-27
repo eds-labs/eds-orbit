@@ -72,12 +72,16 @@ const requiredOrder: Partial<Record<ErpWorkflowAction, ErpWorkflowAction[]>> = {
 
 // A predecessor may already exist on the trigger target. When both steps
 // are included in a definition, however, their order must be explicit.
-export const erpWorkflowConfig = z
+const definitionSettings = {
+  trigger: erpWorkflowTrigger,
+  priority: z.int().min(-1000).max(1000),
+  allowAutomaticBooking: z.boolean(),
+  conditions: erpWorkflowConditions,
+};
+
+export const erpWorkflowLinearConfig = z
   .strictObject({
-    trigger: erpWorkflowTrigger,
-    priority: z.int().min(-1000).max(1000),
-    allowAutomaticBooking: z.boolean(),
-    conditions: erpWorkflowConditions,
+    ...definitionSettings,
     steps: z
       .array(erpWorkflowStepConfig)
       .min(1)
@@ -106,6 +110,276 @@ export const erpWorkflowConfig = z
       }
     }
   });
+
+export const erpWorkflowGuidedNodeLimit = 64;
+export const erpWorkflowGuidedBranchDepth = 2;
+const comparison = z.enum(["is", "is_not"]);
+const branchCondition = z.discriminatedUnion("field", [
+  z.strictObject({
+    field: z.literal("shippingMethod"),
+    operator: comparison,
+    value: erpWorkflowId,
+  }),
+  z.strictObject({
+    field: z.literal("salesChannel"),
+    operator: comparison,
+    value: orderReviewSourceKind,
+  }),
+  z.strictObject({
+    field: z.literal("paymentMethod"),
+    operator: comparison,
+    value: erpWorkflowId,
+  }),
+]);
+const actionNode = z.strictObject({
+  id: erpWorkflowId,
+  kind: z.literal("action"),
+  step: erpWorkflowStepConfig,
+});
+export type ErpWorkflowStepConfig = z.infer<typeof erpWorkflowStepConfig>;
+export type ErpWorkflowGuidedCondition = z.infer<typeof branchCondition>;
+export type ErpWorkflowGuidedFacts = Partial<
+  Record<ErpWorkflowGuidedCondition["field"], string | null>
+>;
+export type ErpWorkflowGuidedNode =
+  | z.infer<typeof actionNode>
+  | {
+      id: string;
+      kind: "branch";
+      condition: ErpWorkflowGuidedCondition;
+      yes: ErpWorkflowGuidedNode[];
+      no: ErpWorkflowGuidedNode[];
+    };
+
+function guidedNode(depth: number): z.ZodType<ErpWorkflowGuidedNode> {
+  if (!depth) return actionNode;
+  const children = z
+    .array(guidedNode(depth - 1))
+    .max(erpWorkflowGuidedNodeLimit);
+  return z.discriminatedUnion("kind", [
+    actionNode,
+    z.strictObject({
+      id: erpWorkflowId,
+      kind: z.literal("branch"),
+      condition: branchCondition,
+      yes: children,
+      no: children,
+    }),
+  ]);
+}
+
+export const erpWorkflowGuidedConfig = z.strictObject({
+  ...definitionSettings,
+  format: z.literal("guided"),
+  nodes: z
+    .array(guidedNode(erpWorkflowGuidedBranchDepth))
+    .max(erpWorkflowGuidedNodeLimit),
+  handoff: z.enum(["pickup", "digital"]).optional(),
+});
+export type ErpWorkflowGuidedConfig = z.infer<typeof erpWorkflowGuidedConfig>;
+export type ErpWorkflowLinearConfig = z.infer<typeof erpWorkflowLinearConfig>;
+export const erpWorkflowConfig = z.union([
+  erpWorkflowLinearConfig,
+  erpWorkflowGuidedConfig,
+]);
+
+export function isErpWorkflowGuided(
+  config: ErpWorkflowConfig,
+): config is ErpWorkflowGuidedConfig {
+  return "format" in config;
+}
+
+const guidedDiagnostics = z.array(
+  z.strictObject({
+    nodeId: z.string(),
+    code: z.string(),
+    severity: z.enum(["error", "warning"]),
+    predecessor: erpWorkflowAction.optional(),
+  }),
+);
+export type ErpWorkflowDiagnostic = z.infer<typeof guidedDiagnostics>[number];
+
+type PathSummary = {
+  any: Set<ErpWorkflowAction>;
+  every: Set<ErpWorkflowAction>;
+  hasEmptyPath: boolean;
+};
+
+function triggerProvides(
+  trigger: ErpWorkflowTrigger,
+  predecessor: ErpWorkflowAction,
+) {
+  if (predecessor === "book_delivery") {
+    return trigger === "delivery_booked" || trigger === "shipment_confirmed";
+  }
+  return predecessor === "prepare_shipment" && trigger === "shipment_confirmed";
+}
+
+const nativePrerequisite: Partial<
+  Record<ErpWorkflowAction, ErpWorkflowAction>
+> = {
+  print_delivery: "book_delivery",
+  prepare_shipment: "book_delivery",
+  acquire_label: "prepare_shipment",
+  print_label: "acquire_label",
+  draft_invoice: "book_delivery",
+  issue_invoice: "draft_invoice",
+  email_invoice: "issue_invoice",
+  push_tracking: "prepare_shipment",
+};
+
+export function erpWorkflowDiagnostics(
+  config: ErpWorkflowConfig,
+): ErpWorkflowDiagnostic[] {
+  if (!isErpWorkflowGuided(config)) return [];
+  const diagnostics: ErpWorkflowDiagnostic[] = [];
+  const seen = new Set<string>();
+  let nodeCount = 0;
+  const report = (
+    nodeId: string,
+    code: string,
+    severity: ErpWorkflowDiagnostic["severity"] = "error",
+    predecessor?: ErpWorkflowAction,
+  ) =>
+    diagnostics.push({
+      nodeId,
+      code,
+      severity,
+      ...(predecessor && { predecessor }),
+    });
+
+  function visit(
+    nodes: ErpWorkflowGuidedNode[],
+    before: PathSummary,
+  ): PathSummary {
+    let path = {
+      any: new Set(before.any),
+      every: new Set(before.every),
+      hasEmptyPath: before.hasEmptyPath,
+    };
+    for (const node of nodes) {
+      nodeCount++;
+      if (seen.has(node.id)) report(node.id, "ERP_WORKFLOW_DUPLICATE_NODE");
+      seen.add(node.id);
+      if (node.kind === "branch") {
+        const yes = visit(node.yes, path);
+        const no = visit(node.no, path);
+        path = {
+          any: new Set([...yes.any, ...no.any]),
+          every: new Set(
+            [...yes.every].filter((action) => no.every.has(action)),
+          ),
+          hasEmptyPath: yes.hasEmptyPath || no.hasEmptyPath,
+        };
+        continue;
+      }
+      const { action } = node.step;
+      if (path.any.has(action)) report(node.id, "ERP_WORKFLOW_DUPLICATE_STEP");
+      const outOfOrder = [...path.any].find((earlier) =>
+        requiredOrder[earlier]?.includes(action),
+      );
+      if (outOfOrder) report(node.id, "ERP_WORKFLOW_STEP_ORDER_INVALID");
+      const predecessor = nativePrerequisite[action];
+      if (
+        predecessor &&
+        !path.every.has(predecessor) &&
+        !triggerProvides(config.trigger, predecessor)
+      ) {
+        if (path.any.has(predecessor)) {
+          report(
+            node.id,
+            "ERP_WORKFLOW_PREREQUISITE_MISSING_ON_PATH",
+            "error",
+            predecessor,
+          );
+        } else {
+          report(
+            node.id,
+            "ERP_WORKFLOW_NATIVE_PREREQUISITE",
+            "warning",
+            predecessor,
+          );
+        }
+      }
+      path.any.add(action);
+      path.every.add(action);
+      path.hasEmptyPath = false;
+    }
+    return path;
+  }
+
+  const path = visit(config.nodes, {
+    any: new Set(),
+    every: new Set(),
+    hasEmptyPath: true,
+  });
+  const rootId = config.nodes[0]?.id ?? "";
+  if (nodeCount > erpWorkflowGuidedNodeLimit)
+    report(rootId, "ERP_WORKFLOW_GUIDED_LIMIT");
+  if (path.hasEmptyPath && !config.handoff)
+    report(rootId, "ERP_WORKFLOW_GUIDED_EMPTY_PATH");
+  return diagnostics;
+}
+
+const guidedPath = z.strictObject({
+  nodeIds: z.array(erpWorkflowId),
+  blockedNodeId: erpWorkflowId.nullable(),
+  decisions: z.array(
+    z.strictObject({
+      nodeId: erpWorkflowId,
+      field: z.enum(["shippingMethod", "salesChannel", "paymentMethod"]),
+      value: z.string().nullable(),
+      branch: z.enum(["yes", "no", "unknown"]),
+    }),
+  ),
+});
+export type ErpWorkflowGuidedPath = z.infer<typeof guidedPath>;
+
+export function resolveErpWorkflowPath(
+  config: ErpWorkflowGuidedConfig,
+  facts: ErpWorkflowGuidedFacts,
+): ErpWorkflowGuidedPath & {
+  steps: { nodeId: string; step: ErpWorkflowStepConfig }[];
+} {
+  const path: ErpWorkflowGuidedPath = {
+    nodeIds: [],
+    blockedNodeId: null,
+    decisions: [],
+  };
+  const steps: { nodeId: string; step: ErpWorkflowStepConfig }[] = [];
+  function visit(nodes: ErpWorkflowGuidedNode[]): boolean {
+    for (const node of nodes) {
+      path.nodeIds.push(node.id);
+      if (node.kind === "action") {
+        steps.push({ nodeId: node.id, step: node.step });
+        continue;
+      }
+      const { field, operator, value: expected } = node.condition;
+      const value = facts[field] || null;
+      const matches =
+        operator === "is" ? value === expected : value !== expected;
+      const branch = value === null ? "unknown" : matches ? "yes" : "no";
+      path.decisions.push({ nodeId: node.id, field, value, branch });
+      if (branch === "unknown") {
+        path.blockedNodeId = node.id;
+        return false;
+      }
+      if (!visit(node[branch])) return false;
+    }
+    return true;
+  }
+
+  return visit(config.nodes) ? { ...path, steps } : { ...path, steps: [] };
+}
+
+export const erpWorkflowCatalog = z.strictObject({
+  shippingMethods: z.array(
+    z.strictObject({ id: erpWorkflowId, label: z.string() }),
+  ),
+  paymentMethods: z.array(
+    z.strictObject({ id: erpWorkflowId, label: z.string() }),
+  ),
+});
 
 export const erpWorkflowDefinitionInput = z.strictObject({
   name,
@@ -139,9 +413,13 @@ export const erpWorkflowSimulationInput = z
 
 export const erpWorkflowSimulationView = z.strictObject({
   matches: z.boolean(),
+  guided: guidedPath.optional(),
+  diagnostics: guidedDiagnostics.optional(),
   steps: z.array(
     z.strictObject({
       action: erpWorkflowAction,
+      nodeId: erpWorkflowId.optional(),
+      plannedPrerequisiteNodeId: erpWorkflowId.optional(),
       state: z.enum([
         "ready",
         "waiting",
@@ -234,6 +512,7 @@ export const erpWorkflowStepView = z.strictObject({
   id: erpWorkflowId,
   index: z.int().nonnegative(),
   action: erpWorkflowAction,
+  nodeId: erpWorkflowId.optional(),
   state: erpWorkflowStepState,
   attempt: z.int().nonnegative(),
   errorCode: z.string().nullable(),
@@ -243,6 +522,7 @@ export const erpWorkflowStepView = z.strictObject({
 });
 
 export const erpWorkflowRunDetail = erpWorkflowRunView.extend({
+  guided: guidedPath.extend({ config: erpWorkflowGuidedConfig }).optional(),
   steps: z.array(erpWorkflowStepView),
   attempts: z
     .array(

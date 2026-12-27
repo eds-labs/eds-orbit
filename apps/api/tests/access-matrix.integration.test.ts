@@ -94,6 +94,7 @@ Object.assign(process.env, {
   ORBIT_LOGISTICS_SHIPMENT_WORKFLOW: "true",
   ORBIT_SALES_ORDER_REVIEW: "true",
   ORBIT_ERP_WORKFLOWS: "true",
+  ORBIT_ERP_WORKFLOW_DESIGNER: "true",
   // Agent mandates (ADR 0019): owner-only routes; nothing is granted here.
   ORBIT_AGENT_MANDATES: "true",
   // Agent platform (ADR 0021): routes answer 404 while it is off.

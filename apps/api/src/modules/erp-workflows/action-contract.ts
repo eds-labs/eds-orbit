@@ -1,7 +1,7 @@
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type {
   ErpWorkflowAction,
-  ErpWorkflowConfig,
+  ErpWorkflowStepConfig,
   ErpWorkflowRunMode,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 
@@ -25,7 +25,7 @@ export type ErpWorkflowActionInput = {
   effectKey: string;
   trigger: ErpWorkflowRunMode;
   allowAutomaticBooking?: boolean;
-  config?: ErpWorkflowConfig["steps"][number];
+  config?: ErpWorkflowStepConfig;
   includeConfirmationDetails?: boolean;
   confirmationActorId?: string;
   approval?: { actorId: string; approvalHash: string };

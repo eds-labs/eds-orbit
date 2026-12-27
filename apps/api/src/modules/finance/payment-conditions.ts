@@ -111,6 +111,33 @@ export async function listPaymentConditions(tx: DbTx, s: Scope, raw: unknown) {
   };
 }
 
+function availableConditions(s: Scope, kind: "method" | "term", on: string) {
+  const effectiveDate = utcDate(on)!;
+  return {
+    ...scopeWhere(s),
+    kind,
+    archivedAt: null,
+    AND: [
+      { OR: [{ validFrom: null }, { validFrom: { lte: effectiveDate } }] },
+      { OR: [{ validUntil: null }, { validUntil: { gte: effectiveDate } }] },
+    ],
+  } satisfies Prisma.FinancePaymentConditionWhereInput;
+}
+
+/** Project-scoped payment labels for the authorized commercial workflow editor. */
+export async function listWorkflowPaymentMethods(tx: DbTx, s: Scope) {
+  if (!(await financeActive(tx, s))) return [];
+  return tx.financePaymentCondition.findMany({
+    where: availableConditions(
+      s,
+      "method",
+      new Date().toISOString().slice(0, 10),
+    ),
+    orderBy: { code: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
 /**
  * An authorized commercial editor may choose a scoped definition while
  * Finance is active. The option list excludes ledger and payment-execution data.
@@ -131,16 +158,7 @@ export async function listOfferPaymentConditionOptions(
   },
 ) {
   if (!(await financeActive(tx, s))) return null;
-  const effectiveDate = utcDate(on)!;
-  const available = {
-    ...scopeWhere(s),
-    kind,
-    archivedAt: null,
-    AND: [
-      { OR: [{ validFrom: null }, { validFrom: { lte: effectiveDate } }] },
-      { OR: [{ validUntil: null }, { validUntil: { gte: effectiveDate } }] },
-    ],
-  } satisfies Prisma.FinancePaymentConditionWhereInput;
+  const available = availableConditions(s, kind, on);
   const labels = { id: true, code: true, name: true } as const;
   const [matches, current] = await Promise.all([
     tx.financePaymentCondition.findMany({

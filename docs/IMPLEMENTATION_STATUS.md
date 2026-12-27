@@ -12,6 +12,12 @@ and exposes restricted mock device ports. See [architecture and follow-up
 handoff](desktop/packtisch-foundation.md) and
 [verification](evidence/AP_DESKTOP_01.md).
 
+## ERP AP08-WF.07 workflow designer (local)
+
+ERP Administration offers a guided workflow editor and run visualization
+using the WF.06 engine. The [designer contract](erp/requirements/ap08-wf07-workflow-designer.md)
+documents branch decisions, editable templates and the controlled rollout.
+
 ## ERP AP08-WF.06 workflow engine (local)
 
 ERP Administration can configure, simulate and publish ordered workflows.

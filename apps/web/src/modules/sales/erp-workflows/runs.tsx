@@ -17,6 +17,9 @@ import type { SalesOrderListItem } from "../../../../../../packages/schemas/src/
 import { financePath } from "../api";
 import { orderListReference } from "../order-reference";
 import { SalesSearchPicker } from "../sales-search-picker";
+import type { WorkflowCatalog } from "./designer-model";
+import styles from "./designer.module.css";
+import { GuidedTrace } from "./guided-trace";
 import {
   workflowTrigger,
   workflowAction,
@@ -57,7 +60,7 @@ function LoadError({
 }) {
   return (
     <Alert kind="error">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-ods-8">
         {workflowError(error, L)}
         <Button type="button" size="sm" variant="outline" onClick={refresh}>
           {L("Erneut laden", "Reload")}
@@ -94,6 +97,7 @@ export function WorkflowRuns({
   runId,
   canResume,
   canApprove,
+  mayReadDesignerCatalog,
   L,
   locale,
 }: {
@@ -101,6 +105,7 @@ export function WorkflowRuns({
   runId?: string;
   canResume: boolean;
   canApprove: boolean;
+  mayReadDesignerCatalog: boolean;
   L: Localize;
   locale: string;
 }) {
@@ -137,6 +142,9 @@ export function WorkflowRuns({
           locale={locale}
           L={L}
           base={base}
+          catalogPath={
+            mayReadDesignerCatalog ? `${workflowPath(projectId)}/catalog` : null
+          }
           runId={runId}
           names={names}
           refreshList={refresh}
@@ -146,8 +154,8 @@ export function WorkflowRuns({
         className="card work-stack"
         aria-label={L("Ausführungen", "Executions")}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{L("Ausführungen", "Executions")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-ods-8">
+          <h2 className={styles.heading}>{L("Ausführungen", "Executions")}</h2>
           <Button
             type="button"
             size="sm"
@@ -158,7 +166,7 @@ export function WorkflowRuns({
             {L("Aktualisieren", "Refresh")}
           </Button>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-ods-8">
           <SalesSearchPicker
             base={`${financePath(projectId)}/sales/orders`}
             label={L("Nach Auftrag filtern", "Filter by order")}
@@ -195,10 +203,10 @@ export function WorkflowRuns({
           <>
             {!!rows.conflicts.length && (
               <div className="work-stack">
-                <h3 className="font-semibold">
+                <h3 className={styles.heading}>
                   {L("Prioritätskonflikte", "Priority conflicts")}
                 </h3>
-                <ul className="grid gap-2">
+                <ul className="grid gap-ods-8">
                   {rows.conflicts.map((conflict) => (
                     <li key={conflict.id}>
                       <Alert>
@@ -221,7 +229,7 @@ export function WorkflowRuns({
                           fallback={conflict.subjectKey}
                           L={L}
                         />
-                        <ul className="grid gap-1">
+                        <ul className="grid gap-ods-4">
                           {conflict.candidateVersionIds.map((id) => (
                             <li className="break-all" key={id}>
                               {activeNames.get(id) ?? id}
@@ -288,6 +296,7 @@ export function WorkflowRuns({
 
 function WorkflowRun({
   base,
+  catalogPath,
   runId,
   names,
   canResume,
@@ -297,6 +306,7 @@ function WorkflowRun({
   refreshList,
 }: {
   base: string;
+  catalogPath: string | null;
   runId: string;
   names: ReadonlyMap<string, string>;
   canResume: boolean;
@@ -310,6 +320,9 @@ function WorkflowRun({
   const [confirm, setConfirm] = useState<"approve" | "cancel">();
   const mutation = useMutation();
   const run = resource.data;
+  const catalog = useResource<WorkflowCatalog>(
+    run?.guided ? catalogPath : null,
+  );
   const approvalStep = run?.steps.find(
     ({ state }) => state === "approval_required",
   );
@@ -359,8 +372,8 @@ function WorkflowRun({
       className="card work-stack"
       aria-label={L("Ausführungsdetails", "Execution details")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-ods-8">
+        <h2 className={styles.heading}>
           {(run && names.get(run.definitionId)) ??
             L("Ausführungsdetails", "Execution details")}
         </h2>
@@ -380,39 +393,49 @@ function WorkflowRun({
         <Loading />
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <RunBadge state={run.state} L={L} />
+          <div className="flex flex-wrap items-center gap-ods-8">
+            {run.state === "succeeded" && run.guided?.config.handoff ? (
+              <Badge tone="warning">
+                {L("Manuelle Übergabe ausstehend", "Manual handoff pending")}
+              </Badge>
+            ) : (
+              <RunBadge state={run.state} L={L} />
+            )}
             <span>{workflowTrigger(run.trigger, L)}</span>
             <span>{workflowDate(run.updatedAt, locale)}</span>
             <OrderLink id={run.refs.orderId} fallback={run.subjectKey} L={L} />
           </div>
-          <p className="break-all text-sm">
+          <p className="break-all text-ods-body">
             {L("Workflow-Version", "Workflow version")} {run.versionId}
           </p>
           <DocumentLinks refs={run.refs} L={L} />
           {run.errorCode && <Alert>{workflowReason(run.errorCode, L)}</Alert>}
-          <ol className="grid gap-2">
-            {run.steps.map((step) => (
-              <li key={step.id} className="grid gap-1 border-b pb-2">
-                <div className="flex flex-wrap items-center gap-2">
+          {run.guided ? (
+            <GuidedTrace
+              config={run.guided.config}
+              selection={run.guided}
+              catalog={catalog.data ?? undefined}
+              L={L}
+              outcome={(nodeId) => {
+                const step = run.steps.find((entry) => entry.nodeId === nodeId);
+                return step && <RunStepDetails step={step} L={L} />;
+              }}
+            />
+          ) : (
+            <ol className="grid gap-ods-8">
+              {run.steps.map((step) => (
+                <li key={step.id} className="grid gap-ods-4 border-b pb-ods-8">
                   <span>
                     {step.index + 1}. {workflowAction(step.action, L)}
                   </span>
-                  <RunBadge state={step.state} L={L} />
-                  {step.attempt > 0 && (
-                    <span className="text-sm">
-                      {L(`Versuch ${step.attempt}`, `Attempt ${step.attempt}`)}
-                    </span>
-                  )}
-                </div>
-                {step.errorCode && <p>{workflowReason(step.errorCode, L)}</p>}
-                <StepResult step={step} L={L} />
-              </li>
-            ))}
-          </ol>
+                  <RunStepDetails step={step} L={L} />
+                </li>
+              ))}
+            </ol>
+          )}
           <AttemptHistory run={run} locale={locale} L={L} />
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             {canResume && resumable && (
               <Button
                 type="button"
@@ -457,7 +480,7 @@ function WorkflowRun({
                     "Work already completed remains booked. The remaining steps will be cancelled.",
                   )}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-ods-8">
                   <Button
                     type="button"
                     variant="destructive"
@@ -480,14 +503,14 @@ function WorkflowRun({
           )}
           {confirm === "approve" && approvalStep && (
             <section
-              className="work-stack border-t pt-3"
+              className="work-stack border-t pt-ods-12"
               aria-label={
                 printApproval
                   ? L("Manueller Druck", "Manual printing")
                   : L("Finance-Freigabe", "Finance approval")
               }
             >
-              <h3 className="font-semibold">
+              <h3 className={styles.heading}>
                 {workflowAction(approvalStep.action, L)}
               </h3>
               {preview.errorPath === previewPath && preview.error ? (
@@ -515,7 +538,7 @@ function WorkflowRun({
                     ))}
                 </>
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-ods-8">
                 <Button
                   type="button"
                   disabled={
@@ -546,6 +569,29 @@ function WorkflowRun({
   );
 }
 
+function RunStepDetails({
+  step,
+  L,
+}: {
+  step: ErpWorkflowStepView;
+  L: Localize;
+}) {
+  return (
+    <div className="grid gap-ods-4">
+      <div className="flex flex-wrap items-center gap-ods-8">
+        <RunBadge state={step.state} L={L} />
+        {step.attempt > 0 && (
+          <span className="text-ods-label">
+            {L(`Versuch ${step.attempt}`, `Attempt ${step.attempt}`)}
+          </span>
+        )}
+      </div>
+      {step.errorCode && <p>{workflowReason(step.errorCode, L)}</p>}
+      <StepResult step={step} L={L} />
+    </div>
+  );
+}
+
 function AttemptHistory({
   run,
   locale,
@@ -559,25 +605,25 @@ function AttemptHistory({
   const steps = new Map(run.steps.map((step) => [step.id, step.action]));
   return (
     <details className="min-w-0">
-      <summary className="cursor-pointer font-medium">
+      <summary className={`cursor-pointer ${styles.medium}`}>
         {L("Versuchsverlauf", "Attempt history")}
       </summary>
-      <ol className="mt-2 grid gap-2">
+      <ol className="mt-ods-8 grid gap-ods-8">
         {run.attempts.map((attempt) => {
           const action = steps.get(attempt.stepId);
           const reference = attempt.result?.reference;
           return (
             <li
-              className="grid gap-1 border-b pb-2"
+              className="grid gap-ods-4 border-b pb-ods-8"
               key={`${attempt.stepId}:${attempt.number}`}
             >
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-ods-8">
                 {action && <span>{workflowAction(action, L)}</span>}
                 <span>
                   {L(`Versuch ${attempt.number}`, `Attempt ${attempt.number}`)}
                 </span>
                 <RunBadge state={attempt.outcome} L={L} />
-                <span className="text-sm">
+                <span className="text-ods-body">
                   {workflowDate(attempt.createdAt, locale)}
                 </span>
               </div>
@@ -608,7 +654,7 @@ function DocumentLinks({
   const invoiceDraftId = erpWorkflowId.safeParse(refs.invoiceDraftId).data;
   const invoiceDocumentId = invoiceId ?? invoiceDraftId;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-ods-8">
       {deliveryId && (
         <AppLink
           href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: "delivery", id: deliveryId })}`}
@@ -660,7 +706,7 @@ function PrintLinks({
   );
   if (!printable.length) return null;
   return (
-    <ul className="grid gap-1">
+    <ul className="grid gap-ods-4">
       {printable.map((url, index) => (
         <li key={url}>
           <a href={url} target="_blank" rel="noreferrer">
@@ -703,11 +749,11 @@ function ApprovalDetails({
     [L("Nachricht", "Message"), result.text],
   ] as const;
   return (
-    <dl className="grid gap-2">
+    <dl className="grid gap-ods-8">
       {rows.map(([label, value]) =>
         typeof value === "string" && value ? (
-          <div key={label} className="grid gap-1">
-            <dt className="font-medium">{label}</dt>
+          <div key={label} className="grid gap-ods-4">
+            <dt className={styles.medium}>{label}</dt>
             <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">
               {value}
             </dd>

@@ -2,10 +2,12 @@ import { z } from "zod";
 import {
   erpWorkflowApprovalPreview,
   erpWorkflowApproveInput,
+  erpWorkflowCatalog,
   erpWorkflowDefinitionInput,
   erpWorkflowDefinitionList,
   erpWorkflowDefinitionUpdateInput,
   erpWorkflowDefinitionView,
+  erpWorkflowGuidedConfig,
   erpWorkflowId,
   erpWorkflowRunDetail,
   erpWorkflowRunList,
@@ -19,9 +21,10 @@ import {
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../platform/shared.ts";
+import { listWorkflowPaymentMethods } from "../finance/contract.ts";
+import { salesShippingMethodOptions } from "../sales/delivery-details.ts";
 import { inModule } from "../sales/http.ts";
 import { READ, SETTINGS, WRITE } from "../sales/permissions.ts";
-import { simulateErpWorkflowAction } from "./actions.ts";
 import {
   activeVersion,
   changeDefinitionState,
@@ -29,6 +32,7 @@ import {
   findDefinition,
   listDefinitions,
   requireErpWorkflows,
+  requireWorkflowDesigner,
   saveDefinition,
 } from "./definitions.ts";
 import {
@@ -38,12 +42,13 @@ import {
   runDetail,
   startRuns,
 } from "./runs.ts";
-import { matchesConditions, resolveWorkflowSubject } from "./subjects.ts";
+import { simulateWorkflow } from "./simulation.ts";
 
 const project = z.object({ projectId: erpWorkflowId });
 const record = project.extend({ id: erpWorkflowId });
 const orderQuery = z.strictObject({ orderId: erpWorkflowId.optional() });
 const readOnly = { readOnly: true } as const;
+const guidedContractId = "OrbitErpWorkflowGuidedConfig";
 
 function options(
   view: z.ZodType,
@@ -54,6 +59,11 @@ function options(
     const { $schema: _draft, ...schema } = z.toJSONSchema(value, {
       target: "draft-7",
       io,
+      override({ zodSchema, jsonSchema }) {
+        if (zodSchema !== erpWorkflowGuidedConfig) return;
+        for (const key of Object.keys(jsonSchema)) delete jsonSchema[key];
+        jsonSchema.$ref = `${guidedContractId}#`;
+      },
     });
     return schema;
   }
@@ -73,6 +83,16 @@ export const erpWorkflowRoutes: RoutesContribution = ({ app, auth }) => {
   const definitions = "/api/projects/:projectId/erp/workflows";
   const runs = "/api/projects/:projectId/erp/workflow-runs";
 
+  const { $schema: _draft, ...guidedContract } = z.toJSONSchema(
+    erpWorkflowGuidedConfig,
+    { target: "draft-7" },
+  );
+  app.addSchema({
+    ...guidedContract,
+    $id: guidedContractId,
+    title: guidedContractId,
+  });
+
   app.get(
     definitions,
     options(erpWorkflowDefinitionList, project),
@@ -84,6 +104,35 @@ export const erpWorkflowRoutes: RoutesContribution = ({ app, auth }) => {
         req,
         READ,
         (tx, s) => listDefinitions(tx, s, can(s, SETTINGS)),
+        readOnly,
+      );
+    },
+  );
+  app.get(
+    `${definitions}/catalog`,
+    options(erpWorkflowCatalog, project),
+    (req, reply) => {
+      requireErpWorkflows();
+      requireWorkflowDesigner();
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(
+        auth,
+        req,
+        SETTINGS,
+        async (tx, s) => {
+          const [shipping, payments] = await Promise.all([
+            salesShippingMethodOptions(tx, s),
+            listWorkflowPaymentMethods(tx, s),
+          ]);
+          const option = ({ id, name }: { id: string; name: string }) => ({
+            id,
+            label: name,
+          });
+          return {
+            shippingMethods: shipping.map(option),
+            paymentMethods: payments.map(option),
+          };
+        },
         readOnly,
       );
     },
@@ -170,59 +219,8 @@ export const erpWorkflowRoutes: RoutesContribution = ({ app, auth }) => {
         auth,
         req,
         SETTINGS,
-        async (tx, s) => {
-          const { config, orderId, deliveryId } =
-            erpWorkflowSimulationInput.parse(req.body);
-          const subject =
-            orderId &&
-            (await resolveWorkflowSubject(
-              tx,
-              s,
-              { orderId, deliveryId },
-              config.steps.some(({ action }) => action !== "review_order") &&
-                !config.steps.some(({ action }) => action === "book_delivery"),
-            ));
-          if (orderId && !subject) throw new DomainError("NOT_FOUND", 404);
-          const refs = subject ? subject.refs : {};
-          const matches = await matchesConditions(tx, s, config, refs);
-          const steps = [];
-          for (const step of config.steps) {
-            try {
-              const outcome = await simulateErpWorkflowAction(tx, s, {
-                action: step.action,
-                config: step,
-                refs,
-                effectKey: "00000000-0000-8000-8000-000000000000",
-                trigger: config.trigger === "manual" ? "manual" : "event",
-                allowAutomaticBooking: config.allowAutomaticBooking,
-              });
-              const state =
-                outcome.state === "succeeded"
-                  ? "ready"
-                  : outcome.state === "reconcile"
-                    ? "reconcile_required"
-                    : outcome.approvalHash ||
-                        outcome.code?.startsWith(
-                          "ERP_WORKFLOW_FINANCE_APPROVER",
-                        )
-                      ? "approval_required"
-                      : "waiting";
-              steps.push({
-                action: step.action,
-                state,
-                errorCode: outcome.code ?? null,
-              });
-            } catch (error) {
-              if (!(error instanceof DomainError)) throw error;
-              steps.push({
-                action: step.action,
-                state: "waiting",
-                errorCode: error.code,
-              });
-            }
-          }
-          return { matches, steps };
-        },
+        (tx, s) =>
+          simulateWorkflow(tx, s, erpWorkflowSimulationInput.parse(req.body)),
         readOnly,
       );
     },

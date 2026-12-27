@@ -22,6 +22,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/erp/workflows/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/erp/workflows/catalog */
+        get: operations["GET__api_projects__projectId_erp_workflows_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/erp/workflows/{id}": {
         parameters: {
             query?: never;
@@ -24167,6 +24184,270 @@ export interface components {
                 timezone: string;
             };
         };
+        /** OrbitErpWorkflowGuidedConfig */
+        "def-1": {
+            /** @enum {string} */
+            trigger: "manual" | "order_created" | "order_imported" | "order_released" | "order_ready" | "package_packed" | "delivery_booked" | "shipment_confirmed";
+            priority: number;
+            allowAutomaticBooking: boolean;
+            conditions: {
+                /** @enum {string} */
+                sourceKind?: "orbit" | "shop" | "marketplace" | "import";
+                /** Format: uuid */
+                sourceId?: string;
+                /** Format: uuid */
+                shopId?: string;
+                /** Format: uuid */
+                marketplaceId?: string;
+                ready?: boolean;
+            };
+            /** @enum {string} */
+            format: "guided";
+            nodes: ({
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "action";
+                step: {
+                    /** @enum {string} */
+                    action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                    parcel?: {
+                        weightGrams: number;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                        transport?: {
+                            /** @enum {string} */
+                            mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                            packaging: string;
+                            /** @enum {string} */
+                            condition: "normal" | "damaged" | "defective";
+                        };
+                    };
+                };
+            } | {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                kind: "branch";
+                condition: {
+                    /** @enum {string} */
+                    field: "shippingMethod";
+                    /** @enum {string} */
+                    operator: "is" | "is_not";
+                    /** Format: uuid */
+                    value: string;
+                } | {
+                    /** @enum {string} */
+                    field: "salesChannel";
+                    /** @enum {string} */
+                    operator: "is" | "is_not";
+                    /** @enum {string} */
+                    value: "orbit" | "shop" | "marketplace" | "import";
+                } | {
+                    /** @enum {string} */
+                    field: "paymentMethod";
+                    /** @enum {string} */
+                    operator: "is" | "is_not";
+                    /** Format: uuid */
+                    value: string;
+                };
+                yes: ({
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "action";
+                    step: {
+                        /** @enum {string} */
+                        action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        parcel?: {
+                            weightGrams: number;
+                            lengthMm: number;
+                            widthMm: number;
+                            heightMm: number;
+                            transport?: {
+                                /** @enum {string} */
+                                mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                packaging: string;
+                                /** @enum {string} */
+                                condition: "normal" | "damaged" | "defective";
+                            };
+                        };
+                    };
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "branch";
+                    condition: {
+                        /** @enum {string} */
+                        field: "shippingMethod";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** Format: uuid */
+                        value: string;
+                    } | {
+                        /** @enum {string} */
+                        field: "salesChannel";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** @enum {string} */
+                        value: "orbit" | "shop" | "marketplace" | "import";
+                    } | {
+                        /** @enum {string} */
+                        field: "paymentMethod";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** Format: uuid */
+                        value: string;
+                    };
+                    yes: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "action";
+                        step: {
+                            /** @enum {string} */
+                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            parcel?: {
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                };
+                            };
+                        };
+                    }[];
+                    no: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "action";
+                        step: {
+                            /** @enum {string} */
+                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            parcel?: {
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                };
+                            };
+                        };
+                    }[];
+                })[];
+                no: ({
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "action";
+                    step: {
+                        /** @enum {string} */
+                        action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        parcel?: {
+                            weightGrams: number;
+                            lengthMm: number;
+                            widthMm: number;
+                            heightMm: number;
+                            transport?: {
+                                /** @enum {string} */
+                                mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                packaging: string;
+                                /** @enum {string} */
+                                condition: "normal" | "damaged" | "defective";
+                            };
+                        };
+                    };
+                } | {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    kind: "branch";
+                    condition: {
+                        /** @enum {string} */
+                        field: "shippingMethod";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** Format: uuid */
+                        value: string;
+                    } | {
+                        /** @enum {string} */
+                        field: "salesChannel";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** @enum {string} */
+                        value: "orbit" | "shop" | "marketplace" | "import";
+                    } | {
+                        /** @enum {string} */
+                        field: "paymentMethod";
+                        /** @enum {string} */
+                        operator: "is" | "is_not";
+                        /** Format: uuid */
+                        value: string;
+                    };
+                    yes: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "action";
+                        step: {
+                            /** @enum {string} */
+                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            parcel?: {
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                };
+                            };
+                        };
+                    }[];
+                    no: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        kind: "action";
+                        step: {
+                            /** @enum {string} */
+                            action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            parcel?: {
+                                weightGrams: number;
+                                lengthMm: number;
+                                widthMm: number;
+                                heightMm: number;
+                                transport?: {
+                                    /** @enum {string} */
+                                    mode: "road" | "rail" | "air" | "sea" | "inland_waterway";
+                                    packaging: string;
+                                    /** @enum {string} */
+                                    condition: "normal" | "damaged" | "defective";
+                                };
+                            };
+                        };
+                    }[];
+                })[];
+            })[];
+            /** @enum {string} */
+            handoff?: "pickup" | "digital";
+        };
     };
     responses: never;
     parameters: never;
@@ -24229,7 +24510,7 @@ export interface operations {
                                         };
                                     };
                                 }[];
-                            };
+                            } | components["schemas"]["def-1"];
                             /** Format: uuid */
                             id: string;
                             version: number;
@@ -24282,7 +24563,7 @@ export interface operations {
                                         };
                                     };
                                 }[];
-                            };
+                            } | components["schemas"]["def-1"];
                             /** Format: uuid */
                             id: string;
                             version: number;
@@ -24425,7 +24706,7 @@ export interface operations {
                                 };
                             };
                         }[];
-                    };
+                    } | components["schemas"]["def-1"];
                 };
             };
         };
@@ -24471,7 +24752,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -24522,13 +24803,150 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
                         activeVersionId: string | null;
                         /** Format: date-time */
                         updatedAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_erp_workflows_catalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        shippingMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        paymentMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        shippingMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
+                        paymentMethods: {
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        }[];
                     };
                 };
             };
@@ -24671,7 +25089,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -24722,7 +25140,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -24865,7 +25283,7 @@ export interface operations {
                                 };
                             };
                         }[];
-                    };
+                    } | components["schemas"]["def-1"];
                     expectedVersion: number;
                 };
             };
@@ -24912,7 +25330,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -24963,7 +25381,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -25118,7 +25536,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -25169,7 +25587,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -25324,7 +25742,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -25375,7 +25793,7 @@ export interface operations {
                                     };
                                 };
                             }[];
-                        };
+                        } | components["schemas"]["def-1"];
                         /** Format: uuid */
                         id: string;
                         version: number;
@@ -25516,7 +25934,7 @@ export interface operations {
                                 };
                             };
                         }[];
-                    };
+                    } | components["schemas"]["def-1"];
                     /** Format: uuid */
                     orderId?: string;
                     /** Format: uuid */
@@ -25533,9 +25951,34 @@ export interface operations {
                 content: {
                     "application/json": {
                         matches: boolean;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                        };
+                        diagnostics?: {
+                            nodeId: string;
+                            code: string;
+                            /** @enum {string} */
+                            severity: "error" | "warning";
+                            /** @enum {string} */
+                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        }[];
                         steps: {
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
+                            /** Format: uuid */
+                            plannedPrerequisiteNodeId?: string;
                             /** @enum {string} */
                             state: "ready" | "waiting" | "approval_required" | "reconcile_required";
                             errorCode: null | string;
@@ -25551,9 +25994,34 @@ export interface operations {
                 content: {
                     "application/json": {
                         matches: boolean;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                        };
+                        diagnostics?: {
+                            nodeId: string;
+                            code: string;
+                            /** @enum {string} */
+                            severity: "error" | "warning";
+                            /** @enum {string} */
+                            predecessor?: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                        }[];
                         steps: {
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
+                            /** Format: uuid */
+                            plannedPrerequisiteNodeId?: string;
                             /** @enum {string} */
                             state: "ready" | "waiting" | "approval_required" | "reconcile_required";
                             errorCode: null | string;
@@ -26024,12 +26492,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26088,12 +26572,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26385,12 +26885,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26449,12 +26965,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26617,12 +27149,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26681,12 +27229,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26849,12 +27413,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;
@@ -26913,12 +27493,28 @@ export interface operations {
                         /** Format: date-time */
                         updatedAt: string;
                         finishedAt: string | null;
+                        guided?: {
+                            nodeIds: string[];
+                            blockedNodeId: string | null;
+                            decisions: {
+                                /** Format: uuid */
+                                nodeId: string;
+                                /** @enum {string} */
+                                field: "shippingMethod" | "salesChannel" | "paymentMethod";
+                                value: null | string;
+                                /** @enum {string} */
+                                branch: "yes" | "no" | "unknown";
+                            }[];
+                            config: components["schemas"]["def-1"];
+                        };
                         steps: {
                             /** Format: uuid */
                             id: string;
                             index: number;
                             /** @enum {string} */
                             action: "review_order" | "book_delivery" | "print_delivery" | "prepare_shipment" | "acquire_label" | "print_label" | "draft_invoice" | "issue_invoice" | "email_invoice" | "push_tracking";
+                            /** Format: uuid */
+                            nodeId?: string;
                             /** @enum {string} */
                             state: "pending" | "running" | "waiting" | "approval_required" | "reconcile_required" | "failed" | "succeeded" | "skipped";
                             attempt: number;

@@ -4,6 +4,7 @@ import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   erpWorkflowConfig,
   erpWorkflowId,
+  isErpWorkflowGuided,
   type ErpWorkflowTrigger,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -18,6 +19,7 @@ import type { PeriodicTask } from "../../platform/jobs/types.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { tenant, workflowActor } from "./definitions.ts";
 import { advanceQueue, createRun } from "./runs.ts";
+import { planGuidedPath } from "./guided.ts";
 import {
   matchesConditions,
   resolveWorkflowSubject,
@@ -95,6 +97,7 @@ export const erpWorkflowSubscriber: EventSubscription = {
       orderId: evidence.orderId,
       reviewId: evidence.reviewId,
       deliveryId: evidence.deliveryId,
+      parcelId: evidence.parcelId,
     });
     if (!subject) return;
     if (
@@ -127,7 +130,7 @@ export const erpWorkflowSubscriber: EventSubscription = {
           subject.refs,
         )
       ) {
-        matching.push({ version, priority: config.priority });
+        matching.push({ version, config, actor, priority: config.priority });
       }
     }
     const topPriority = Math.max(...matching.map(({ priority }) => priority));
@@ -171,8 +174,12 @@ export const erpWorkflowSubscriber: EventSubscription = {
       )
         return;
     }
+    const guidedPath = isErpWorkflowGuided(chosen.config)
+      ? await planGuidedPath(tx, chosen.actor, chosen.config, subject.refs)
+      : undefined;
     await createRun(tx, s, {
       ...subject,
+      guidedPath,
       startKey,
       version: chosen.version,
       trigger,

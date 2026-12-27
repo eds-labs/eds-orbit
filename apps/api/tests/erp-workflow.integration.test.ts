@@ -8,6 +8,8 @@ import {
   erpWorkflowSimulationView,
   erpWorkflowStartView,
   type ErpWorkflowConfig,
+  type ErpWorkflowGuidedConfig,
+  type ErpWorkflowLinearConfig,
 } from "../../../packages/schemas/src/erp-workflow.ts";
 import {
   erpWorkflowPeriodic,
@@ -24,6 +26,10 @@ import {
   createOrder,
   reserve,
 } from "../src/modules/sales/service.ts";
+import {
+  createOrderDraft,
+  patchOrderDraft,
+} from "../src/modules/sales/order-drafts.ts";
 import { erpEvents } from "../src/platform/events/erp-workflow-events.ts";
 import { eventView } from "../src/platform/events/events.ts";
 import { buildServer } from "../src/server.ts";
@@ -31,7 +37,7 @@ import { data } from "../src/platform/shared.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
-  "AP08-WF.06 ERP workflow runtime",
+  "AP08-WF.06 and WF.07 ERP workflow runtime",
   () => {
     let app: Awaited<ReturnType<typeof buildServer>>;
     let fixture: Awaited<ReturnType<typeof shippingFixture>>;
@@ -49,6 +55,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_SALES_ORDER_REVIEW: "true",
         ORBIT_SALES_DISPATCH_WORKSPACE: "true",
         ORBIT_ERP_WORKFLOWS: "true",
+        ORBIT_ERP_WORKFLOW_DESIGNER: "true",
         ORBIT_ENTITLEMENT_MODE: "internal",
         EXECUTION_MODE: "test",
         ENABLE_EXTERNAL_WRITES: "false",
@@ -115,9 +122,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     }
 
     const config = (
-      steps: ErpWorkflowConfig["steps"],
-      options: Partial<ErpWorkflowConfig> = {},
-    ): ErpWorkflowConfig => ({
+      steps: ErpWorkflowLinearConfig["steps"],
+      options: Partial<ErpWorkflowLinearConfig> = {},
+    ): ErpWorkflowLinearConfig => ({
       trigger: "manual",
       priority: 0,
       allowAutomaticBooking: false,
@@ -247,6 +254,466 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect((await request("GET", "/workflows")).statusCode).toBe(404);
       } finally {
         vi.stubEnv("ORBIT_ERP_WORKFLOWS", "true");
+      }
+    });
+
+    function guidedConfig(
+      ...nodes: ErpWorkflowGuidedConfig["nodes"]
+    ): ErpWorkflowGuidedConfig {
+      return {
+        format: "guided",
+        trigger: "manual",
+        priority: 0,
+        allowAutomaticBooking: false,
+        conditions: {},
+        nodes,
+      };
+    }
+
+    it("simulates, starts and displays the same branch against its published version", async () => {
+      const orderId = (await order()).id;
+      const selected = randomUUID();
+      const alternative = randomUUID();
+      const decision = randomUUID();
+      const guided = guidedConfig({
+        id: decision,
+        kind: "branch",
+        condition: { field: "salesChannel", operator: "is", value: "orbit" },
+        yes: [
+          { id: selected, kind: "action", step: { action: "review_order" } },
+        ],
+        no: [
+          {
+            id: alternative,
+            kind: "action",
+            step: { action: "book_delivery" },
+          },
+        ],
+      });
+      const outcome = erpWorkflowSimulationView.parse(
+        await okay(
+          request("POST", "/workflows/simulate", { config: guided, orderId }),
+        ),
+      );
+      expect(outcome).toMatchObject({
+        matches: true,
+        steps: [{ nodeId: selected, action: "review_order" }],
+        guided: {
+          nodeIds: [decision, selected],
+          decisions: [{ branch: "yes", value: "orbit" }],
+        },
+      });
+      const definition = await define("Guided revision", guided);
+      const input = {
+        definitionId: definition.id,
+        requestId: randomUUID(),
+        orderIds: [orderId, randomUUID()],
+      };
+      const result = erpWorkflowStartView.parse(
+        await okay(request("POST", "/workflow-runs", input, "editor")),
+      );
+      const runId = result.items[0]?.runId!;
+      expect(runId).toBeTruthy();
+      expect(result.items[1]).toMatchObject({
+        runId: null,
+        errorCode: "NOT_FOUND",
+      });
+      expect(
+        await okay(request("POST", "/workflow-runs", input, "editor")),
+      ).toEqual(result);
+      const changed = await okay(
+        request("PATCH", `/workflows/${definition.id}`, {
+          name: definition.name,
+          expectedVersion: definition.version,
+          config: {
+            ...guided,
+            nodes: [
+              {
+                ...guided.nodes[0],
+                condition: {
+                  field: "salesChannel",
+                  operator: "is",
+                  value: "shop",
+                },
+              },
+            ],
+          },
+        }),
+      );
+      await okay(
+        request("POST", `/workflows/${definition.id}/publish`, {
+          expectedVersion: changed.version,
+        }),
+      );
+      const entry = await run(runId);
+      expect(entry).toMatchObject({
+        versionId: definition.activeVersionId,
+        mode: "batch",
+        guided: { ...outcome.guided, config: guided },
+        steps: [{ nodeId: selected, action: "review_order" }],
+      });
+      if (entry.state === "queued") await runJob(runId);
+      expect(await run(runId)).toMatchObject({
+        guided: { nodeIds: [decision, selected] },
+      });
+    });
+
+    it("holds for a missing fact before side effects and exposes the hold on the pinned version", async () => {
+      const orderId = (await order()).id;
+      const branchId = randomUUID();
+      const guided = guidedConfig(
+        { id: randomUUID(), kind: "action", step: { action: "review_order" } },
+        {
+          id: branchId,
+          kind: "branch",
+          condition: {
+            field: "shippingMethod",
+            operator: "is_not",
+            value: randomUUID(),
+          },
+          yes: [],
+          no: [],
+        },
+      );
+      const simulation = erpWorkflowSimulationView.parse(
+        await okay(
+          request("POST", "/workflows/simulate", { config: guided, orderId }),
+        ),
+      );
+      expect(simulation).toMatchObject({
+        steps: [],
+        guided: {
+          blockedNodeId: branchId,
+          decisions: [{ branch: "unknown", value: null }],
+        },
+      });
+      const definition = await define("Unknown shipping method", guided);
+      const started = erpWorkflowStartView.parse(
+        await okay(
+          request("POST", "/workflow-runs", {
+            definitionId: definition.id,
+            requestId: randomUUID(),
+            orderIds: [orderId],
+          }),
+        ),
+      );
+      const runId = started.items[0]?.runId!;
+      const held = await run(runId);
+      expect(held).toMatchObject({
+        state: "waiting",
+        errorCode: "ERP_WORKFLOW_BRANCH_FACT_REQUIRED",
+        versionId: definition.activeVersionId,
+        steps: [],
+        guided: { ...simulation.guided, config: guided },
+      });
+      await okay(
+        request("POST", `/workflow-runs/${runId}/resume`, {
+          expectedRevision: held.revision,
+        }),
+      );
+      expect(await run(runId)).toMatchObject({
+        state: "waiting",
+        guided: { blockedNodeId: branchId },
+        steps: [],
+      });
+      await fixture.run(async (tx, s) => {
+        expect(
+          await tx.financeDelivery.count({
+            where: { projectId: s.projectId, orderId },
+          }),
+        ).toBe(0);
+        const row = await tx.erpWorkflowRun.findUniqueOrThrow({
+          where: { id: runId },
+        });
+        expect(row.jobId).toBeNull();
+      });
+    });
+
+    it("pins a previously missing payment comparison once and survives later order changes", async () => {
+      const firstMethod = randomUUID();
+      const secondMethod = randomUUID();
+      const selected = randomUUID();
+      const skipped = randomUUID();
+      const branchId = randomUUID();
+      const draft = await fixture.run(async (tx, s) => {
+        const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+        const company = await tx.crmCompany.findUniqueOrThrow({
+          where: { id: fixture.companies.customerA!.id },
+        });
+        const customer = await tx.salesCustomerProfile.create({
+          data: {
+            ...tenant,
+            id: randomUUID(),
+            partnerId: company.counterpartyId!,
+            number: 640,
+          },
+        });
+        await tx.financePaymentCondition.createMany({
+          data: [firstMethod, secondMethod].map((id, index) => ({
+            ...tenant,
+            id,
+            kind: "method",
+            code: `GUIDED-PAY-${index}`,
+            name: `Synthetic payment ${index}`,
+          })),
+        });
+        return createOrderDraft(tx, s, {
+          id: randomUUID(),
+          customerId: customer.id,
+          currency: "EUR",
+          address: {
+            street: "14 Synthetic Lane",
+            postalCode: "10115",
+            city: "Berlin",
+            countryCode: "DE",
+          },
+          lines: [
+            {
+              id: randomUUID(),
+              itemId: fixture.itemId,
+              description: "Synthetic order item",
+              unit: "piece",
+              quantity: 1,
+              unitNet: "30.00",
+              taxBasisPoints: 1900,
+            },
+          ],
+        });
+      });
+      const config = guidedConfig({
+        id: branchId,
+        kind: "branch",
+        condition: {
+          field: "paymentMethod",
+          operator: "is",
+          value: firstMethod,
+        },
+        yes: [
+          { id: selected, kind: "action", step: { action: "review_order" } },
+        ],
+        no: [
+          { id: skipped, kind: "action", step: { action: "book_delivery" } },
+        ],
+      });
+      const definition = await define("Resolve payment hold", config);
+      const started = erpWorkflowStartView.parse(
+        await okay(
+          request("POST", "/workflow-runs", {
+            definitionId: definition.id,
+            requestId: randomUUID(),
+            orderIds: [draft.id],
+          }),
+        ),
+      );
+      const id = started.items[0]?.runId!;
+      const held = await run(id);
+      expect(held).toMatchObject({
+        state: "waiting",
+        guided: { blockedNodeId: branchId },
+        steps: [],
+      });
+      const updated = await fixture.run((tx, s) =>
+        patchOrderDraft(tx, s, draft.id, {
+          expectedVersion: draft.version,
+          terms: { paymentMethodId: firstMethod },
+        }),
+      );
+      await okay(
+        request("POST", `/workflow-runs/${id}/resume`, {
+          expectedRevision: held.revision,
+        }),
+      );
+      const pinned = await run(id);
+      expect(pinned).toMatchObject({
+        versionId: definition.activeVersionId,
+        guided: {
+          blockedNodeId: null,
+          nodeIds: [branchId, selected],
+          decisions: [
+            { field: "paymentMethod", branch: "yes", value: firstMethod },
+          ],
+        },
+        steps: [{ nodeId: selected, action: "review_order" }],
+      });
+      await fixture.run((tx, s) =>
+        patchOrderDraft(tx, s, draft.id, {
+          expectedVersion: updated.version,
+          terms: { paymentMethodId: secondMethod },
+        }),
+      );
+      const newSimulation = erpWorkflowSimulationView.parse(
+        await okay(
+          request("POST", "/workflows/simulate", { config, orderId: draft.id }),
+        ),
+      );
+      expect(newSimulation.guided).toMatchObject({
+        nodeIds: [branchId, skipped],
+        decisions: [{ branch: "no", value: secondMethod }],
+      });
+      await runJob(id);
+      expect(await run(id)).toMatchObject({
+        guided: pinned.guided,
+        steps: [{ nodeId: selected, action: "review_order", attempt: 1 }],
+      });
+    });
+
+    it("rejects invalid publication and keeps WF.06 available with the designer switched off", async () => {
+      const guided = guidedConfig(
+        {
+          id: randomUUID(),
+          kind: "branch",
+          condition: { field: "salesChannel", operator: "is", value: "shop" },
+          yes: [
+            {
+              id: randomUUID(),
+              kind: "action",
+              step: { action: "book_delivery" },
+            },
+          ],
+          no: [],
+        },
+        { id: randomUUID(), kind: "action", step: { action: "draft_invoice" } },
+      );
+      const blocked = await request("POST", "/workflows", {
+        name: "Missing branch prerequisite",
+        config: guided,
+      });
+      if (blocked.statusCode === 200) {
+        const draft = erpWorkflowDefinitionView.parse(blocked.json());
+        const publication = await request(
+          "POST",
+          `/workflows/${draft.id}/publish`,
+          {
+            expectedVersion: draft.version,
+          },
+        );
+        expect(publication.statusCode, publication.body).toBeGreaterThanOrEqual(
+          400,
+        );
+        expect(publication.statusCode, publication.body).toBeLessThan(500);
+      } else {
+        expect(blocked.statusCode, blocked.body).toBeGreaterThanOrEqual(400);
+        expect(blocked.statusCode, blocked.body).toBeLessThan(500);
+      }
+      const catalog = await request("GET", "/workflows/catalog");
+      expect(catalog.statusCode, catalog.body).toBe(200);
+      expect(catalog.json()).toMatchObject({
+        shippingMethods: expect.any(Array),
+        paymentMethods: expect.any(Array),
+      });
+      expect(
+        (await request("GET", "/workflows/catalog", undefined, "editor"))
+          .statusCode,
+      ).toBe(403);
+      expect(
+        (await request("GET", "/workflows/catalog", undefined, "outsider"))
+          .statusCode,
+      ).toBe(404);
+      vi.stubEnv("ORBIT_ERP_WORKFLOW_DESIGNER", "false");
+      try {
+        expect((await request("GET", "/workflows/catalog")).statusCode).toBe(
+          404,
+        );
+        expect(
+          (
+            await request("POST", "/workflows", {
+              name: "Disabled",
+              config: guided,
+            })
+          ).statusCode,
+        ).toBe(404);
+        await define(
+          "Linear with designer disabled",
+          config([{ action: "review_order" }]),
+        );
+      } finally {
+        vi.stubEnv("ORBIT_ERP_WORKFLOW_DESIGNER", "true");
+      }
+    });
+
+    it("simulates prerequisites supplied by earlier actions without booking a delivery", async () => {
+      const orderId = (await order()).id;
+      const booking = randomUUID();
+      const printing = randomUUID();
+      const guided = guidedConfig(
+        { id: booking, kind: "action", step: { action: "book_delivery" } },
+        { id: printing, kind: "action", step: { action: "print_delivery" } },
+      );
+      const result = erpWorkflowSimulationView.parse(
+        await okay(
+          request("POST", "/workflows/simulate", { config: guided, orderId }),
+        ),
+      );
+      expect(result.steps[1]).toMatchObject({
+        action: "print_delivery",
+        nodeId: printing,
+        state: "waiting",
+        errorCode: "ERP_WORKFLOW_DELIVERY_REQUIRED",
+        plannedPrerequisiteNodeId: booking,
+      });
+      await fixture.run(async (tx, s) => {
+        expect(
+          await tx.financeDelivery.count({
+            where: { projectId: s.projectId, orderId },
+          }),
+        ).toBe(0);
+        expect(
+          await tx.erpWorkflowRun.count({
+            where: {
+              projectId: s.projectId,
+              refs: { path: ["orderId"], equals: orderId },
+            },
+          }),
+        ).toBe(0);
+      });
+    });
+
+    it("starts a guided event once, using the existing trigger and execution worker", async () => {
+      const review = randomUUID();
+      const fallback = randomUUID();
+      const condition = randomUUID();
+      const guided = {
+        ...guidedConfig({
+          id: condition,
+          kind: "branch",
+          condition: { field: "salesChannel", operator: "is", value: "orbit" },
+          yes: [
+            { id: review, kind: "action", step: { action: "review_order" } },
+          ],
+          no: [
+            { id: fallback, kind: "action", step: { action: "book_delivery" } },
+          ],
+        }),
+        trigger: "order_released" as const,
+        priority: 200,
+      };
+      const definition = await define("Guided event start", guided);
+      try {
+        const orderId = (await order()).id;
+        await processEvent(orderId);
+        await processEvent(orderId);
+        const listing = erpWorkflowRunList.parse(
+          await okay(request("GET", `/workflow-runs?orderId=${orderId}`)),
+        );
+        expect(listing.items).toMatchObject([
+          {
+            definitionId: definition.id,
+            versionId: definition.activeVersionId,
+            mode: "event",
+          },
+        ]);
+        const id = listing.items[0]!.id;
+        await runJob(id);
+        expect(await run(id)).toMatchObject({
+          guided: { nodeIds: [condition, review] },
+          steps: [{ nodeId: review, action: "review_order", attempt: 1 }],
+        });
+      } finally {
+        await okay(
+          request("POST", `/workflows/${definition.id}/pause`, {
+            expectedVersion: definition.version,
+          }),
+        );
       }
     });
 

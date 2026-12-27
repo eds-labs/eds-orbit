@@ -10,7 +10,8 @@ import {
 const operation = process.argv[2];
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
 const composer = process.env.E2E_AP08_COMPOSER === "1";
-const erpWorkflows = process.env.E2E_AP08_WF06 === "1";
+const workflowDesigner = process.env.E2E_AP08_WF07 === "1";
+const erpWorkflows = workflowDesigner || process.env.E2E_AP08_WF06 === "1";
 const orderReview = erpWorkflows || process.env.E2E_AP08_WF05 === "1";
 const browserPort = erpWorkflows ? 4336 : 4320;
 const apiPort = erpWorkflows ? 4337 : 4321;
@@ -65,6 +66,7 @@ Object.assign(process.env, {
   ...(deliveryFollowup && { ORBIT_SALES_DELIVERY_FOLLOWUP: "true" }),
   ...(orderReview && { ORBIT_SALES_ORDER_REVIEW: "true" }),
   ...(erpWorkflows && { ORBIT_ERP_WORKFLOWS: "true" }),
+  ORBIT_ERP_WORKFLOW_DESIGNER: String(workflowDesigner),
   ORBIT_CRM: "true",
   ORBIT_INVENTORY: "true",
   ORBIT_FINANCE: "true",

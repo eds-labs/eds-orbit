@@ -41,7 +41,7 @@ export function SalesErpWorkflows() {
         <>
           {owner && (
             <nav
-              className="flex flex-wrap gap-2"
+              className="flex flex-wrap gap-ods-8"
               aria-label={L("Workflow-Ansichten", "Workflow views")}
             >
               <Button
@@ -78,12 +78,16 @@ export function SalesErpWorkflows() {
               locale={locale}
               canResume={write}
               canApprove={write && finance.write}
+              mayReadDesignerCatalog={
+                owner && features.erpWorkflowDesigner === true
+              }
               runId={runId}
             />
           ) : (
             <WorkflowDefinitions
               key={project.id}
               projectId={project.id}
+              designerEnabled={features.erpWorkflowDesigner === true}
               L={L}
             />
           )}

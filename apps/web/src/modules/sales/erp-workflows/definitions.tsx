@@ -7,28 +7,46 @@ import {
   Button,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, patch, post, useMutation, useResource } from "@/lib/api";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import {
   erpWorkflowAction,
-  erpWorkflowConfig as erpWorkflowConfigSchema,
+  erpWorkflowGuidedConfig,
+  erpWorkflowLinearConfig,
+  erpWorkflowDiagnostics,
+  isErpWorkflowGuided,
   erpWorkflowDefinitionInput,
   erpWorkflowTrigger,
   type ErpWorkflowAction,
   type ErpWorkflowConditions,
   type ErpWorkflowConfig,
+  type ErpWorkflowLinearConfig,
+  type ErpWorkflowStepConfig,
   type ErpWorkflowDefinitionView,
   type ErpWorkflowTrigger,
   type ErpWorkflowSimulationView,
 } from "../../../../../../packages/schemas/src/erp-workflow";
 import { orderReviewSourceKind } from "../../../../../../packages/schemas/src/sales-order-review";
+import type { SalesDocumentFlow } from "../../../../../../packages/schemas/src/sales-document-flow";
 import type { SalesOrderListItem } from "../../../../../../packages/schemas/src/sales-order-list";
 import { financePath } from "../api";
 import { orderListReference } from "../order-reference";
 import { orderReviewSourceName } from "../order-review-text";
 import { SalesSearchPicker } from "../sales-search-picker";
+import { WorkflowDesigner } from "./designer";
+import {
+  createTemplateConfig,
+  newAction,
+  workflowTemplates,
+  type GuidedConfig,
+  type WorkflowCatalog,
+} from "./designer-model";
+import styles from "./designer.module.css";
+import { GuidedTrace } from "./guided-trace";
+import { ParcelSettings } from "./parcel-settings";
 import {
   actionLabels,
   workflowTrigger,
@@ -40,22 +58,13 @@ import {
   workflowState,
 } from "./text";
 
-const initialConfig: ErpWorkflowConfig = {
+const initialConfig: ErpWorkflowLinearConfig = {
   trigger: "manual",
   priority: 0,
   allowAutomaticBooking: false,
   conditions: {},
   steps: [{ action: "review_order" }],
 };
-
-const parcelFields = [
-  ["weightGrams", 70000, "Gewicht (g)", "Weight (g)"],
-  ["lengthMm", 3000, "Länge (mm)", "Length (mm)"],
-  ["widthMm", 3000, "Breite (mm)", "Width (mm)"],
-  ["heightMm", 3000, "Höhe (mm)", "Height (mm)"],
-] as const;
-
-const emptyParcel = { weightGrams: 0, lengthMm: 0, widthMm: 0, heightMm: 0 };
 
 const idFields = [
   ["sourceId", "Auftragsquellen-ID", "Order source ID"],
@@ -65,9 +74,11 @@ const idFields = [
 
 export function WorkflowDefinitions({
   projectId,
+  designerEnabled,
   L,
 }: {
   projectId: string;
+  designerEnabled: boolean;
   L: Localize;
 }) {
   const base = workflowPath(projectId);
@@ -84,13 +95,13 @@ export function WorkflowDefinitions({
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
+    <div className="grid min-w-0 items-start gap-ods-16 orbit-sales-review-split:grid-cols-[minmax(16rem,1fr)_minmax(0,2fr)]">
       <section
         className="card work-stack min-w-0"
         aria-label={L("Definitionen", "Definitions")}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{L("Definitionen", "Definitions")}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-ods-8">
+          <h2 className={styles.heading}>{L("Definitionen", "Definitions")}</h2>
           <Button
             type="button"
             variant="outline"
@@ -121,12 +132,12 @@ export function WorkflowDefinitions({
               <li key={definition.id}>
                 <button
                   type="button"
-                  className="input flex w-full flex-wrap items-center justify-between gap-2 p-2 text-start"
+                  className="input flex w-full flex-wrap items-center justify-between gap-ods-8 p-ods-8 text-start"
                   aria-pressed={selected?.id === definition.id}
                   disabled={dirty || busy}
                   onClick={() => open(definition)}
                 >
-                  <span className="break-all font-medium">
+                  <span className={`break-all ${styles.medium}`}>
                     {definition.name}
                   </span>
                   {definition.activeVersionId ? (
@@ -147,6 +158,7 @@ export function WorkflowDefinitions({
       <WorkflowDefinitionForm
         key={formKey}
         projectId={projectId}
+        designerEnabled={designerEnabled}
         selected={selected}
         L={L}
         dirty={dirty}
@@ -164,6 +176,7 @@ export function WorkflowDefinitions({
 
 function WorkflowDefinitionForm({
   projectId,
+  designerEnabled,
   selected,
   L,
   dirty,
@@ -173,6 +186,7 @@ function WorkflowDefinitionForm({
   onSaved,
 }: {
   projectId: string;
+  designerEnabled: boolean;
   selected?: ErpWorkflowDefinitionView;
   L: Localize;
   dirty: boolean;
@@ -183,14 +197,46 @@ function WorkflowDefinitionForm({
 }) {
   const { locale } = useWorkspace();
   const [name, setName] = useState(selected?.name ?? "");
-  const [config, setConfig] = useState(selected?.config ?? initialConfig);
+  const [config, setConfig] = useState<ErpWorkflowConfig>(
+    () =>
+      selected?.config ??
+      (designerEnabled
+        ? {
+            format: "guided",
+            trigger: "manual",
+            priority: 0,
+            allowAutomaticBooking: false,
+            conditions: {},
+            nodes: [],
+          }
+        : initialConfig),
+  );
   const [priority, setPriority] = useState(String(config.priority));
   const [order, setOrder] = useState<SalesOrderListItem>();
+  const [deliveryId, setDeliveryId] = useState("");
   const [simulation, setSimulation] = useState<ErpWorkflowSimulationView>();
   const [invalid, setInvalid] = useState<string>();
   const [confirmPublish, setConfirmPublish] = useState(false);
   const mutation = useMutation();
   const base = workflowPath(projectId);
+  const guided = isErpWorkflowGuided(config) ? config : undefined;
+  const legacy = isErpWorkflowGuided(config) ? undefined : config;
+  const readOnlyGuided = !!guided && !designerEnabled;
+  const designErrors = guided
+    ? erpWorkflowDiagnostics(guided).some(
+        ({ severity }) => severity === "error",
+      )
+    : false;
+  const catalog = useResource<WorkflowCatalog>(
+    guided && designerEnabled ? `${base}/catalog` : null,
+  );
+  const documents = useResource<SalesDocumentFlow>(
+    order && guided && designerEnabled
+      ? `${financePath(projectId)}/sales/orders/${order.id}/document-flow`
+      : null,
+  );
+  const deliveries =
+    documents.data?.nodes.filter(({ kind }) => kind === "delivery") ?? [];
 
   function changed() {
     onDirty(true);
@@ -200,7 +246,14 @@ function WorkflowDefinitionForm({
     mutation.clear();
   }
 
-  function updateConfig(values: Partial<ErpWorkflowConfig>) {
+  function updateConfig(
+    values: Partial<
+      Pick<
+        ErpWorkflowConfig,
+        "trigger" | "priority" | "allowAutomaticBooking" | "conditions"
+      >
+    >,
+  ) {
     setConfig({ ...config, ...values });
     changed();
   }
@@ -209,31 +262,57 @@ function WorkflowDefinitionForm({
     updateConfig({ conditions: { ...config.conditions, ...values } });
   }
 
-  function updateParcel(parcel: ErpWorkflowConfig["steps"][number]["parcel"]) {
-    updateConfig({
-      steps: config.steps.map((step) =>
-        step.action === "prepare_shipment" ? { ...step, parcel } : step,
-      ),
+  function updateSteps(steps: ErpWorkflowStepConfig[]) {
+    if (!legacy) return;
+    setConfig({ ...legacy, steps });
+    changed();
+  }
+
+  function updateGuided(value: GuidedConfig) {
+    setConfig(value);
+    changed();
+  }
+
+  function convertToGuided() {
+    if (!legacy) return;
+    const { steps, ...settings } = legacy;
+    updateGuided({
+      ...settings,
+      format: "guided",
+      nodes: steps.map((step) => ({ ...newAction(step.action), step })),
     });
+  }
+
+  function useTemplate(template: (typeof workflowTemplates)[number]) {
+    setPriority("0");
+    setName(L(template.title[0], template.title[1]));
+    updateGuided(createTemplateConfig(template));
   }
 
   function moveStep(index: number, offset: number) {
-    const steps = config.steps.slice();
+    if (!legacy) return;
+    const steps = legacy.steps.slice();
     const [item] = steps.splice(index, 1);
     if (!item) return;
     steps.splice(index + offset, 0, item);
-    updateConfig({ steps });
+    updateSteps(steps);
   }
 
   function validatedConfig() {
-    const result = erpWorkflowConfigSchema.safeParse({
+    const input = {
       ...config,
       priority: priority.trim() ? Number(priority) : undefined,
-    });
+    };
+    const schema = guided ? erpWorkflowGuidedConfig : erpWorkflowLinearConfig;
+    const result = schema.safeParse(input);
     if (result.success) return result.data;
     const issue = result.error.issues[0];
     const subject = issue?.path[0];
     const errors: Record<string, string> = {
+      nodes: L(
+        "Prüfe die Werte der Bedingungen und die Einstellungen der Aktionen.",
+        "Check the condition values and action settings.",
+      ),
       steps: L(
         "Prüfe die Schrittfolge. Jeder Schritt darf einmal vorkommen und seine Voraussetzungen müssen davor stehen.",
         "Check step order. Each action can appear once and prerequisites must come first.",
@@ -304,7 +383,12 @@ function WorkflowDefinitionForm({
   }
 
   async function changeState(action: "publish" | "pause") {
-    if (!selected || dirty) return;
+    if (
+      !selected ||
+      dirty ||
+      (action === "publish" && (readOnlyGuided || designErrors))
+    )
+      return;
     const saved = await request(() =>
       post<ErpWorkflowDefinitionView>(`${base}/${selected.id}/${action}`, {
         expectedVersion: selected.version,
@@ -321,6 +405,7 @@ function WorkflowDefinitionForm({
       post<ErpWorkflowSimulationView>(`${base}/simulate`, {
         config: valid,
         ...(order ? { orderId: order.id } : {}),
+        ...(deliveryId ? { deliveryId } : {}),
       }),
     );
     if (result) setSimulation(result);
@@ -351,13 +436,13 @@ function WorkflowDefinitionForm({
           if (dirty) void save();
         }}
       >
-        <h2 className="font-semibold">
+        <h2 className={styles.heading}>
           {selected
             ? L("Workflow bearbeiten", "Edit workflow")
             : L("Neuer Workflow", "New workflow")}
         </h2>
         {selected && (
-          <p className="text-sm opacity-80">
+          <p className="text-ods-body opacity-80">
             {L(
               `Änderungsstand ${selected.version}`,
               `Revision ${selected.version}`,
@@ -365,18 +450,25 @@ function WorkflowDefinitionForm({
           </p>
         )}
         {selected?.activeVersionId && (
-          <p className="text-sm">
+          <p className="text-ods-body">
             {L(
               "Gespeicherte Änderungen gelten für neue Ausführungen ab der nächsten Veröffentlichung.",
               "Saved changes apply to new runs when you publish a new version.",
             )}
           </p>
         )}
+        {designerEnabled && !selected && (
+          <WorkflowTemplatePicker
+            disabled={mutation.pending || dirty}
+            L={L}
+            onChoose={useTemplate}
+          />
+        )}
         <fieldset
-          className="grid gap-3 md:grid-cols-2"
-          disabled={mutation.pending}
+          className="grid gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2"
+          disabled={mutation.pending || readOnlyGuided}
         >
-          <label className="grid gap-1 md:col-span-2">
+          <label className="grid gap-ods-4 orbit-sales-review-fields-wide:col-span-2">
             {L("Name", "Name")}
             <Input
               required
@@ -388,7 +480,7 @@ function WorkflowDefinitionForm({
               }}
             />
           </label>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Auslöser", "Trigger")}
             <select
               className="input"
@@ -406,7 +498,7 @@ function WorkflowDefinitionForm({
               ))}
             </select>
           </label>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Priorität", "Priority")}
             <Input
               type="number"
@@ -421,7 +513,7 @@ function WorkflowDefinitionForm({
               }}
             />
           </label>
-          <label className="flex items-start gap-2 md:col-span-2">
+          <label className="flex items-start gap-ods-8 orbit-sales-review-fields-wide:col-span-2">
             <input
               type="checkbox"
               checked={config.allowAutomaticBooking}
@@ -438,13 +530,13 @@ function WorkflowDefinitionForm({
           </label>
         </fieldset>
         <fieldset
-          className="grid gap-3 md:grid-cols-2"
-          disabled={mutation.pending}
+          className="grid gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2"
+          disabled={mutation.pending || readOnlyGuided}
         >
-          <legend className="mb-2 font-semibold">
+          <legend className={`mb-ods-8 ${styles.heading}`}>
             {L("Bedingungen", "Conditions")}
           </legend>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Quelltyp", "Source type")}
             <select
               className="input"
@@ -464,7 +556,7 @@ function WorkflowDefinitionForm({
               ))}
             </select>
           </label>
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Versandbereitschaft", "Shipping readiness")}
             <select
               className="input"
@@ -488,7 +580,7 @@ function WorkflowDefinitionForm({
             </select>
           </label>
           {idFields.map(([key, de, en]) => (
-            <label className="grid gap-1" key={key}>
+            <label className="grid gap-ods-4" key={key}>
               {L(de, en)}
               <Input
                 value={config.conditions[key] ?? ""}
@@ -501,145 +593,182 @@ function WorkflowDefinitionForm({
             </label>
           ))}
         </fieldset>
-        <fieldset className="work-stack" disabled={mutation.pending}>
-          <legend className="mb-2 font-semibold">
-            {L("Aktionsfolge", "Action sequence")}
-          </legend>
-          <ol className="grid gap-2">
-            {config.steps.map(({ action, parcel }, index) => (
-              <li className="grid gap-2 border-b pb-2" key={action}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {index + 1}. {workflowAction(action, L)}
-                  </span>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={L(
-                        `${actionLabels[action][0]} nach oben`,
-                        `Move ${actionLabels[action][1]} up`,
-                      )}
-                      disabled={index === 0}
-                      onClick={() => moveStep(index, -1)}
-                    >
-                      {L("Nach oben", "Move up")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={L(
-                        `${actionLabels[action][0]} nach unten`,
-                        `Move ${actionLabels[action][1]} down`,
-                      )}
-                      disabled={index === config.steps.length - 1}
-                      onClick={() => moveStep(index, 1)}
-                    >
-                      {L("Nach unten", "Move down")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      aria-label={L(
-                        `${actionLabels[action][0]} entfernen`,
-                        `Remove ${actionLabels[action][1]}`,
-                      )}
-                      onClick={() =>
-                        updateConfig({
-                          steps: config.steps.filter(
-                            (step) => step.action !== action,
-                          ),
-                        })
-                      }
-                    >
-                      {L("Entfernen", "Remove")}
-                    </Button>
-                  </div>
-                </div>
-                {action === "prepare_shipment" && (
-                  <div className="grid gap-2">
-                    <label className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={!!parcel}
-                        onChange={(event) =>
-                          updateParcel(
-                            event.currentTarget.checked
-                              ? emptyParcel
-                              : undefined,
+        {guided && !readOnlyGuided && (
+          <fieldset className="work-stack min-w-0" disabled={mutation.pending}>
+            <legend className={`mb-ods-8 ${styles.heading}`}>
+              {L("Visueller Workflow-Designer", "Visual workflow designer")}
+            </legend>
+            {catalog.error && (
+              <Alert kind="warning">
+                {L(
+                  "Versand- und Zahlungsarten konnten nicht geladen werden.",
+                  "Shipping and payment methods could not be loaded.",
+                )}{" "}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={catalog.refresh}
+                >
+                  {L("Erneut laden", "Reload")}
+                </Button>
+              </Alert>
+            )}
+            {catalog.loading && <Loading />}
+            <WorkflowDesigner
+              config={guided}
+              onChange={updateGuided}
+              catalog={catalog.data ?? undefined}
+              L={L}
+            />
+          </fieldset>
+        )}
+        {guided && readOnlyGuided && (
+          <>
+            <Alert>
+              {L(
+                "Der visuelle Designer ist deaktiviert. Dieser Entwurf ist schreibgeschützt.",
+                "The visual designer is off. This draft is read-only.",
+              )}
+            </Alert>
+            <GuidedTrace config={guided} L={L} />
+          </>
+        )}
+        {legacy && designerEnabled && (
+          <div className="work-stack">
+            <p>
+              {L(
+                "Beim Umwandeln entsteht ein visueller Entwurf. Die aktive Version gilt weiter, bis du den Entwurf veröffentlichst.",
+                "Conversion creates a visual draft. The active version stays in use until you publish the draft.",
+              )}
+            </p>
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={mutation.pending}
+                onClick={convertToGuided}
+              >
+                {L("Visuellen Entwurf erstellen", "Create visual draft")}
+              </Button>
+            </div>
+          </div>
+        )}
+        {legacy && (
+          <fieldset className="work-stack" disabled={mutation.pending}>
+            <legend className={`mb-ods-8 ${styles.heading}`}>
+              {L("Aktionsfolge", "Action sequence")}
+            </legend>
+            <ol className="grid gap-ods-8">
+              {legacy.steps.map(({ action, parcel }, index) => (
+                <li className="grid gap-ods-8 border-b pb-ods-8" key={action}>
+                  <div className="flex flex-wrap items-center justify-between gap-ods-8">
+                    <span>
+                      {index + 1}. {workflowAction(action, L)}
+                    </span>
+                    <div className="flex flex-wrap gap-ods-4">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={L(
+                          `${actionLabels[action][0]} nach oben`,
+                          `Move ${actionLabels[action][1]} up`,
+                        )}
+                        disabled={index === 0}
+                        onClick={() => moveStep(index, -1)}
+                      >
+                        {L("Nach oben", "Move up")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={L(
+                          `${actionLabels[action][0]} nach unten`,
+                          `Move ${actionLabels[action][1]} down`,
+                        )}
+                        disabled={index === legacy.steps.length - 1}
+                        onClick={() => moveStep(index, 1)}
+                      >
+                        {L("Nach unten", "Move down")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={L(
+                          `${actionLabels[action][0]} entfernen`,
+                          `Remove ${actionLabels[action][1]}`,
+                        )}
+                        onClick={() =>
+                          updateSteps(
+                            legacy.steps.filter(
+                              (step) => step.action !== action,
+                            ),
                           )
                         }
-                      />
-                      {L(
-                        "Standardpaket mit festen Maßen verwenden",
-                        "Use a standard parcel with fixed dimensions",
-                      )}
-                    </label>
-                    {parcel && (
-                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                        {parcelFields.map(([key, max, de, en]) => (
-                          <label key={key} className="grid gap-1">
-                            {L(de, en)}
-                            <Input
-                              type="number"
-                              min={1}
-                              max={max}
-                              step={1}
-                              required
-                              value={parcel[key] || ""}
-                              onChange={(event) =>
-                                updateParcel({
-                                  ...parcel,
-                                  [key]: Number(event.currentTarget.value),
-                                })
-                              }
-                            />
-                          </label>
-                        ))}
-                      </div>
-                    )}
+                      >
+                        {L("Entfernen", "Remove")}
+                      </Button>
+                    </div>
                   </div>
-                )}
-              </li>
-            ))}
-          </ol>
-          {config.steps.length < erpWorkflowAction.options.length && (
-            <label className="grid gap-1">
-              {L("Aktion hinzufügen", "Add action")}
-              <select
-                className="input"
-                value=""
-                onChange={(event) => {
-                  const action = event.currentTarget.value as ErpWorkflowAction;
-                  if (action)
-                    updateConfig({ steps: [...config.steps, { action }] });
-                }}
-              >
-                <option value="">
-                  {L("Aktion auswählen", "Select action")}
-                </option>
-                {erpWorkflowAction.options
-                  .filter(
-                    (action) =>
-                      !config.steps.some((step) => step.action === action),
-                  )
-                  .map((action) => (
-                    <option key={action} value={action}>
-                      {workflowAction(action, L)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-        </fieldset>
+                  {action === "prepare_shipment" && (
+                    <ParcelSettings
+                      parcel={parcel}
+                      L={L}
+                      onChange={(value) =>
+                        updateSteps(
+                          legacy.steps.map((step) =>
+                            step.action === action
+                              ? { ...step, parcel: value }
+                              : step,
+                          ),
+                        )
+                      }
+                    />
+                  )}
+                </li>
+              ))}
+            </ol>
+            {legacy.steps.length < erpWorkflowAction.options.length && (
+              <label className="grid gap-ods-4">
+                {L("Aktion hinzufügen", "Add action")}
+                <select
+                  className="input"
+                  value=""
+                  onChange={(event) => {
+                    const action = event.currentTarget
+                      .value as ErpWorkflowAction;
+                    if (action) updateSteps([...legacy.steps, { action }]);
+                  }}
+                >
+                  <option value="">
+                    {L("Aktion auswählen", "Select action")}
+                  </option>
+                  {erpWorkflowAction.options
+                    .filter(
+                      (action) =>
+                        !legacy.steps.some((step) => step.action === action),
+                    )
+                    .map((action) => (
+                      <option key={action} value={action}>
+                        {workflowAction(action, L)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+          </fieldset>
+        )}
         {(invalid || mutation.error) && (
           <Alert kind="error">{invalid ?? mutation.error}</Alert>
         )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={!dirty || mutation.pending}>
+        <div className="flex flex-wrap gap-ods-8">
+          <Button
+            type="submit"
+            disabled={!dirty || mutation.pending || readOnlyGuided}
+          >
             {L("Entwurf speichern", "Save draft")}
           </Button>
           {dirty && (
@@ -656,7 +785,9 @@ function WorkflowDefinitionForm({
             <Button
               type="button"
               variant="outline"
-              disabled={dirty || mutation.pending}
+              disabled={
+                dirty || mutation.pending || readOnlyGuided || designErrors
+              }
               onClick={() => setConfirmPublish(true)}
             >
               {L("Veröffentlichen", "Publish")}
@@ -684,14 +815,14 @@ function WorkflowDefinitionForm({
         </div>
         {confirmPublish && (
           <Alert>
-            <div className="grid gap-2">
+            <div className="grid gap-ods-8">
               <p>
                 {L(
                   "Die Veröffentlichung aktiviert diese Version für neue Ausführungen.",
                   "Publishing activates this version for new runs.",
                 )}
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-ods-8">
                 <Button
                   type="button"
                   disabled={mutation.pending}
@@ -711,86 +842,230 @@ function WorkflowDefinitionForm({
             </div>
           </Alert>
         )}
-        <section
-          className="work-stack border-t pt-3"
-          aria-label={L("Simulation", "Simulation")}
-        >
-          <h3 className="font-semibold">{L("Simulation", "Simulation")}</h3>
-          <p>
-            {L(
-              "Simuliere die aktuelle Konfiguration optional mit einem vorhandenen Auftrag. Dabei werden keine Aktionen ausgeführt.",
-              "Preview the current configuration with or without an existing order. Simulation executes no actions.",
+        {!readOnlyGuided && (
+          <section
+            className="work-stack border-t pt-ods-12"
+            aria-label={L("Simulation", "Simulation")}
+          >
+            <h3 className={styles.heading}>{L("Simulation", "Simulation")}</h3>
+            <p>
+              {L(
+                "Simuliere die aktuelle Konfiguration optional mit einem vorhandenen Auftrag. Dabei werden keine Aktionen ausgeführt.",
+                "Preview the current configuration with or without an existing order. Simulation executes no actions.",
+              )}
+            </p>
+            <SalesSearchPicker
+              base={`${financePath(projectId)}/sales/orders`}
+              label={L("Auftrag suchen", "Find order")}
+              placeholder={L(
+                "Auftragsnummer oder Kunde",
+                "Order number or customer",
+              )}
+              selected={order && orderListReference(order)}
+              disabled={mutation.pending}
+              onSelect={(value: SalesOrderListItem) => {
+                setOrder(value);
+                setDeliveryId("");
+                setSimulation(undefined);
+              }}
+              option={(value) => ({
+                key: value.id,
+                label: orderListReference(value),
+                detail: value.customerName ?? undefined,
+              })}
+              empty={L("Keine passenden Aufträge", "No matching orders")}
+              L={L}
+            />
+            {documents.error && (
+              <Alert kind="warning">
+                {L(
+                  "Die zugehörigen Lieferscheine konnten nicht geladen werden.",
+                  "The related delivery notes could not be loaded.",
+                )}{" "}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={documents.refresh}
+                >
+                  {L("Erneut laden", "Reload")}
+                </Button>
+              </Alert>
             )}
-          </p>
-          <SalesSearchPicker
-            base={`${financePath(projectId)}/sales/orders`}
-            label={L("Auftrag suchen", "Find order")}
-            placeholder={L(
-              "Auftragsnummer oder Kunde",
-              "Order number or customer",
+            {deliveries.length > 0 && (
+              <label className="grid gap-ods-4">
+                {L(
+                  "Lieferschein für die Simulation",
+                  "Delivery note for simulation",
+                )}
+                <Select
+                  value={deliveryId}
+                  disabled={mutation.pending}
+                  onChange={(event) => {
+                    setDeliveryId(event.currentTarget.value);
+                    setSimulation(undefined);
+                  }}
+                >
+                  <option value="">
+                    {L("Auftragskontext verwenden", "Use order context")}
+                  </option>
+                  {deliveries.map(({ id, reference }) => (
+                    <option key={id} value={id}>
+                      {reference}
+                    </option>
+                  ))}
+                </Select>
+              </label>
             )}
-            selected={order && orderListReference(order)}
-            disabled={mutation.pending}
-            onSelect={(value: SalesOrderListItem) => {
-              setOrder(value);
-              setSimulation(undefined);
-            }}
-            option={(value) => ({
-              key: value.id,
-              label: orderListReference(value),
-              detail: value.customerName ?? undefined,
-            })}
-            empty={L("Keine passenden Aufträge", "No matching orders")}
-            L={L}
-          />
-          <div className="flex flex-wrap gap-2">
-            {order && (
+            <div className="flex flex-wrap gap-ods-8">
+              {order && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={mutation.pending}
+                  onClick={() => {
+                    setOrder(undefined);
+                    setDeliveryId("");
+                    setSimulation(undefined);
+                  }}
+                >
+                  {L("Auftrag entfernen", "Remove order")}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 disabled={mutation.pending}
-                onClick={() => {
-                  setOrder(undefined);
-                  setSimulation(undefined);
-                }}
+                onClick={() => void simulate()}
               >
-                {L("Auftrag entfernen", "Remove order")}
+                {L("Simulieren", "Simulate")}
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={mutation.pending}
-              onClick={() => void simulate()}
-            >
-              {L("Simulieren", "Simulate")}
-            </Button>
-          </div>
-          {simulation && (
-            <div className="work-stack" role="status">
-              <p>
-                {simulation.matches
-                  ? L("Die Bedingungen treffen zu.", "The conditions match.")
-                  : L(
-                      "Die Bedingungen treffen nicht zu.",
-                      "The conditions do not match.",
-                    )}
-              </p>
-              <ol className="grid gap-2">
-                {simulation.steps.map((step) => (
-                  <li key={step.action}>
-                    {workflowAction(step.action, L)} ·{" "}
-                    {workflowState(step.state, L)}{" "}
-                    {workflowReason(step.errorCode, L)}
-                  </li>
-                ))}
-              </ol>
             </div>
-          )}
-        </section>
+            {simulation && (
+              <div className="work-stack" aria-live="polite">
+                <p>
+                  {simulation.matches
+                    ? L("Die Bedingungen treffen zu.", "The conditions match.")
+                    : L(
+                        "Die Bedingungen treffen nicht zu.",
+                        "The conditions do not match.",
+                      )}
+                </p>
+                {guided && simulation.guided ? (
+                  <GuidedTrace
+                    config={guided}
+                    selection={simulation.guided}
+                    catalog={catalog.data ?? undefined}
+                    L={L}
+                    outcome={(nodeId) => {
+                      const step = simulation.steps.find(
+                        (entry) => entry.nodeId === nodeId,
+                      );
+                      if (!step) return null;
+                      const prerequisite = simulation.steps.find(
+                        ({ nodeId }) =>
+                          nodeId && nodeId === step.plannedPrerequisiteNodeId,
+                      );
+                      return (
+                        <div className="work-stack">
+                          <p>
+                            {workflowState(step.state, L)}{" "}
+                            {workflowReason(step.errorCode, L)}
+                          </p>
+                          {prerequisite && (
+                            <p>
+                              <Badge tone="blue">
+                                {L(
+                                  "Im Ablauf vorgesehen",
+                                  "Planned in this path",
+                                )}
+                              </Badge>{" "}
+                              {L(
+                                "Diese Voraussetzung soll ein früherer Schritt liefern:",
+                                "An earlier step is planned to provide this prerequisite:",
+                              )}{" "}
+                              {workflowAction(prerequisite.action, L)}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    }}
+                  />
+                ) : (
+                  <ol className="grid gap-ods-8">
+                    {simulation.steps.map((step) => (
+                      <li key={step.nodeId ?? step.action}>
+                        {workflowAction(step.action, L)} ·{" "}
+                        {workflowState(step.state, L)}{" "}
+                        {workflowReason(step.errorCode, L)}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </form>
       {transition.dialog}
     </>
+  );
+}
+
+function WorkflowTemplatePicker({
+  disabled,
+  L,
+  onChoose,
+}: {
+  disabled: boolean;
+  L: Localize;
+  onChoose: (template: (typeof workflowTemplates)[number]) => void;
+}) {
+  const [key, setKey] = useState("");
+  const template = workflowTemplates.find(({ id }) => id === key);
+  return (
+    <fieldset
+      className="work-stack"
+      disabled={disabled}
+      data-testid="workflow-template-picker"
+    >
+      <legend className={`mb-ods-8 ${styles.heading}`}>
+        {L("Vorlagen", "Templates")}
+      </legend>
+      <label className="grid gap-ods-4">
+        {L("Vorlage auswählen", "Select a template")}
+        <Select
+          value={key}
+          onChange={(event) => setKey(event.currentTarget.value)}
+        >
+          <option value="">
+            {L("Ohne Vorlage beginnen", "Start without a template")}
+          </option>
+          {workflowTemplates.map(({ id, title }) => (
+            <option value={id} key={id}>
+              {L(title[0], title[1])}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {template && (
+        <p className="text-ods-body">
+          {L(template.description[0], template.description[1])}
+        </p>
+      )}
+      <div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!template}
+          onClick={() => {
+            if (template) onChoose(template);
+          }}
+        >
+          {L("Vorlage als Entwurf übernehmen", "Use template for draft")}
+        </Button>
+      </div>
+    </fieldset>
   );
 }

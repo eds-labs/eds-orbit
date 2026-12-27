@@ -4,8 +4,10 @@ import {
   erpWorkflowAction,
   erpWorkflowConfig,
   erpWorkflowRunMode,
+  isErpWorkflowGuided,
   type ErpWorkflowAction,
   type ErpWorkflowRunMode,
+  type ErpWorkflowStepConfig,
   type ErpWorkflowTrigger,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -24,9 +26,17 @@ import {
   tenant,
   workflowActor,
 } from "./definitions.ts";
-import { matchesConditions, resolveWorkflowSubject } from "./subjects.ts";
+import { matchesConditions, resolveWorkflowStart } from "./subjects.ts";
+import {
+  guidedNodes,
+  guidedTrace,
+  pinGuidedPath,
+  type GuidedPath,
+  type PinnedGuidedPath,
+} from "./guided.ts";
 
 export const queueClass = "erp-workflow-step";
+const branchFactRequired = "ERP_WORKFLOW_BRANCH_FACT_REQUIRED";
 export const terminalStates = ["succeeded", "cancelled"];
 type Run = NonNullable<
   Awaited<ReturnType<DbTx["erpWorkflowRun"]["findFirst"]>>
@@ -38,8 +48,10 @@ type Version = NonNullable<
   Awaited<ReturnType<DbTx["erpWorkflowVersion"]["findFirst"]>>
 >;
 
-export function workflowRefs(run: { refs: unknown }): ErpWorkflowRefs {
-  return run.refs as ErpWorkflowRefs;
+type StoredRefs = ErpWorkflowRefs & { _guided?: PinnedGuidedPath };
+
+export function workflowRefs(run: { refs: unknown }): StoredRefs {
+  return run.refs as StoredRefs;
 }
 
 function digest(value: unknown) {
@@ -95,6 +107,12 @@ async function currentRunForActions(
       state: { notIn: terminalStates },
       OR: [
         { subjectKey: input.subjectKey },
+        {
+          refs: {
+            path: ["_guided", "resolvedSubjectKey"],
+            equals: input.subjectKey,
+          },
+        },
         ...(input.refs.deliveryId
           ? [{ refs: { path: ["deliveryId"], equals: input.refs.deliveryId } }]
           : []),
@@ -119,6 +137,25 @@ async function currentRunForActions(
   return related.find(({ id }) => blockingIds.has(id))?.id;
 }
 
+async function addRunSteps(
+  tx: DbTx,
+  s: Scope,
+  runId: string,
+  steps: ErpWorkflowStepConfig[],
+) {
+  if (steps.length)
+    await tx.erpWorkflowStep.createMany({
+      data: steps.map(({ action }, index) => ({
+        ...tenant(s),
+        id: randomUUID(),
+        runId,
+        index,
+        state: "pending",
+        action,
+      })),
+    });
+}
+
 export async function createRun(
   tx: DbTx,
   s: Scope,
@@ -131,6 +168,7 @@ export async function createRun(
     mode: ErpWorkflowRunMode;
     trigger: ErpWorkflowTrigger;
     sourceEventId?: string;
+    guidedPath?: GuidedPath;
   },
 ) {
   const old = await tx.erpWorkflowRun.findFirst({
@@ -138,11 +176,28 @@ export async function createRun(
   });
   if (old) return old;
   const config = erpWorkflowConfig.parse(input.version.config);
-  const related = await currentRunForActions(tx, s, {
-    subjectKey: input.subjectKey,
-    refs: input.refs,
-    actions: config.steps.map(({ action }) => action),
-  });
+  const path = input.guidedPath;
+  if (isErpWorkflowGuided(config) !== !!path)
+    throw new DomainError("ERP_WORKFLOW_PATH_REQUIRED", 409);
+  const held = !!path?.blockedNodeId;
+  const steps = isErpWorkflowGuided(config)
+    ? held
+      ? []
+      : path!.steps.map(({ step }) => step)
+    : config.steps;
+  const related = steps.length
+    ? await currentRunForActions(tx, s, {
+        subjectKey: input.subjectKey,
+        refs: input.refs,
+        actions: steps.map(({ action }) => action),
+      })
+    : undefined;
+  const errorCode = held
+    ? branchFactRequired
+    : related
+      ? "ERP_WORKFLOW_SUBJECT_BUSY"
+      : null;
+  const state = errorCode ? "waiting" : steps.length ? "queued" : "succeeded";
   if (related && input.mode !== "event")
     throw new DomainError("ERP_WORKFLOW_SUBJECT_BUSY", 409);
   const run = await tx.erpWorkflowRun.create({
@@ -153,25 +208,21 @@ export async function createRun(
       versionId: input.version.id,
       subjectKey: input.subjectKey,
       startKey: input.startKey,
-      refs: json({ ...input.refs, ...(related && { blockingRunId: related }) }),
+      refs: json({
+        ...input.refs,
+        ...(path && { _guided: pinGuidedPath(path) }),
+        ...(related && { blockingRunId: related }),
+      }),
       actorId: input.actorId,
       mode: input.mode,
       trigger: input.trigger,
       sourceEventId: input.sourceEventId,
-      state: related ? "waiting" : "queued",
-      errorCode: related ? "ERP_WORKFLOW_SUBJECT_BUSY" : null,
+      state,
+      errorCode,
+      ...(state === "succeeded" && { finishedAt: new Date() }),
     },
   });
-  await tx.erpWorkflowStep.createMany({
-    data: config.steps.map(({ action }, index) => ({
-      ...tenant(s),
-      id: randomUUID(),
-      runId: run.id,
-      index,
-      state: "pending",
-      action,
-    })),
-  });
+  await addRunSteps(tx, s, run.id, steps);
   await audit(
     tx,
     { ...s, userId: input.actorId },
@@ -184,7 +235,7 @@ export async function createRun(
       mode: run.mode,
     },
   );
-  return related ? run : queueRun(tx, s, run);
+  return state === "queued" ? queueRun(tx, s, run) : run;
 }
 
 export async function startRuns(
@@ -230,15 +281,10 @@ export async function startRuns(
     try {
       if (!version || !config)
         throw new DomainError("ERP_WORKFLOW_PAUSED", 409);
-      const dependsOnDelivery =
-        config.steps.some(({ action }) => action !== "review_order") &&
-        !config.steps.some(({ action }) => action === "book_delivery");
-      const subject = await resolveWorkflowSubject(
-        tx,
-        s,
-        { orderId, deliveryId: input.deliveryId },
-        dependsOnDelivery,
-      );
+      const subject = await resolveWorkflowStart(tx, s, config, {
+        orderId,
+        deliveryId: input.deliveryId,
+      });
       if (!subject) throw new DomainError("NOT_FOUND", 404);
       if (!(await matchesConditions(tx, s, config, subject.refs)))
         throw new DomainError("ERP_WORKFLOW_CONDITIONS_NOT_MET", 409);
@@ -268,11 +314,11 @@ function runView(run: Run) {
     trigger,
     mode,
     state,
-    refs,
     cursor,
     revision,
     errorCode,
   } = run;
+  const { _guided: _path, ...refs } = workflowRefs(run);
   return {
     id,
     definitionId,
@@ -301,6 +347,8 @@ export async function findRun(tx: DbTx, s: Scope, id: string) {
 
 export async function runDetail(tx: DbTx, s: Scope, id: string) {
   const run = await findRun(tx, s, id);
+  const path = workflowRefs(run)._guided;
+  const config = path ? await runConfig(tx, s, run) : undefined;
   const steps = await tx.erpWorkflowStep.findMany({
     where: { ...tenant(s), runId: id },
     orderBy: { index: "asc" },
@@ -312,6 +360,11 @@ export async function runDetail(tx: DbTx, s: Scope, id: string) {
   });
   return {
     ...runView(run),
+    ...(path &&
+      config &&
+      isErpWorkflowGuided(config) && {
+        guided: { config, ...guidedTrace(path) },
+      }),
     attempts: attempts.map(
       ({ stepId, number, outcome, errorCode, result, createdAt }) => ({
         stepId,
@@ -335,6 +388,7 @@ export async function runDetail(tx: DbTx, s: Scope, id: string) {
       }) => ({
         id,
         index,
+        nodeId: path?.actionNodeIds[index],
         action,
         state,
         attempt,
@@ -397,21 +451,39 @@ export async function currentStep(tx: DbTx, s: Scope, run: Run) {
   });
 }
 
+async function runConfig(tx: DbTx, s: Scope, run: Run) {
+  const version = await tx.erpWorkflowVersion.findFirstOrThrow({
+    where: { ...tenant(s), id: run.versionId, definitionId: run.definitionId },
+  });
+  return erpWorkflowConfig.parse(version.config);
+}
+
 export async function actionInput(
   tx: DbTx,
   s: Scope,
   run: Run,
   step: Step,
 ): Promise<ErpWorkflowActionInput> {
-  const version = await tx.erpWorkflowVersion.findFirstOrThrow({
-    where: { ...tenant(s), id: run.versionId, definitionId: run.definitionId },
-  });
-  const config = erpWorkflowConfig.parse(version.config);
+  const config = await runConfig(tx, s, run);
   const action = erpWorkflowAction.parse(step.action);
-  const refs = workflowRefs(run);
+  const { _guided: path, ...refs } = workflowRefs(run);
+  let stepConfig: ErpWorkflowStepConfig | undefined;
+  if (isErpWorkflowGuided(config)) {
+    const nodeId = path?.actionNodeIds[step.index];
+    for (const node of guidedNodes(config.nodes)) {
+      if (node.kind === "action" && node.id === nodeId) {
+        stepConfig = node.step;
+        break;
+      }
+    }
+  } else {
+    stepConfig = config.steps[step.index];
+  }
+  if (!stepConfig || stepConfig.action !== action)
+    throw new DomainError("ERP_WORKFLOW_STEP_CONFIG_INVALID", 409);
   return {
     action,
-    config: config.steps[step.index],
+    config: stepConfig,
     refs,
     effectKey: step.effectKey ?? effectKey(s, run, action, refs),
     trigger: erpWorkflowRunMode.parse(run.mode),
@@ -475,8 +547,8 @@ export async function changeRun(
   if (operation === "cancel") {
     if (
       !["failed", "waiting", "approval_required"].includes(run.state) ||
-      ((await currentStep(tx, s, run)).action === "email_invoice" &&
-        workflowRefs(run).mailIntentKey)
+      (workflowRefs(run).mailIntentKey &&
+        (await currentStep(tx, s, run)).action === "email_invoice")
     ) {
       throw new DomainError("ERP_WORKFLOW_CANNOT_CANCEL", 409);
     }
@@ -492,29 +564,93 @@ export async function changeRun(
   } else {
     await requireRunningProject(tx, s);
     await activeVersion(tx, s, await findDefinition(tx, s, run.definitionId));
-    await workflowActor(tx, s, run.actorId);
-    const step = await currentStep(tx, s, run);
+    const actor = await workflowActor(tx, s, run.actorId);
     if (operation === "approve") {
       const current = await approvalPreview(tx, s, id);
       if (!approvalHash || approvalHash !== current.approvalHash) {
         throw new DomainError("ERP_WORKFLOW_APPROVAL_CHANGED", 409);
       }
+      const step = await currentStep(tx, s, run);
       await tx.erpWorkflowStep.update({
         where: { id: step.id },
         data: { approvalHash, approvedBy: s.userId, approvedAt: new Date() },
       });
-    } else if (
-      !["failed", "waiting", "reconcile_required"].includes(run.state)
-    ) {
-      throw new DomainError("ERP_WORKFLOW_CANNOT_RESUME", 409);
+      await advanceQueue(tx, s, run);
+    } else {
+      if (!["failed", "waiting", "reconcile_required"].includes(run.state))
+        throw new DomainError("ERP_WORKFLOW_CANNOT_RESUME", 409);
+      if (workflowRefs(run)._guided?.blockedNodeId) {
+        await resumeGuidedPath(tx, actor, run);
+      } else {
+        await advanceQueue(tx, s, run);
+      }
     }
-    await advanceQueue(tx, s, run);
   }
   await audit(tx, s, `sales.erp_workflow.${operation}`, id, {
     cursor: run.cursor,
     revision,
   });
   return runDetail(tx, s, id);
+}
+
+async function resumeGuidedPath(tx: DbTx, s: Scope, run: Run) {
+  const config = await runConfig(tx, s, run);
+  if (!isErpWorkflowGuided(config))
+    throw new DomainError("ERP_WORKFLOW_PATH_REQUIRED", 409);
+  const old = workflowRefs(run);
+  const subject = await resolveWorkflowStart(
+    tx,
+    s,
+    config,
+    old,
+    run.mode !== "event",
+  );
+  if (!subject?.guidedPath)
+    throw new DomainError("ERP_WORKFLOW_SUBJECT_CHANGED", 409);
+  if (
+    old.orderId &&
+    old.deliveryCount !== subject.refs.deliveryCount &&
+    !old.deliveryId
+  )
+    throw new DomainError("ERP_WORKFLOW_DELIVERY_WAVE_CHANGED", 409);
+  const { guidedPath: path, refs, subjectKey } = subject;
+  const steps = path.blockedNodeId ? [] : path.steps.map(({ step }) => step);
+  const related = steps.length
+    ? await currentRunForActions(tx, s, {
+        subjectKey,
+        refs,
+        actions: steps.map(({ action }) => action),
+      })
+    : undefined;
+  const errorCode = path.blockedNodeId
+    ? branchFactRequired
+    : related
+      ? "ERP_WORKFLOW_SUBJECT_BUSY"
+      : null;
+  const state = errorCode ? "waiting" : steps.length ? "queued" : "succeeded";
+  const updated = await tx.erpWorkflowRun.update({
+    where: { id: run.id },
+    data: {
+      refs: json({
+        ...refs,
+        // The enrollment subject is immutable. Keep the resolved business
+        // subject for duplicate checks if an imported review acquired an order.
+        _guided: {
+          ...pinGuidedPath(path),
+          ...(subjectKey !== run.subjectKey && {
+            resolvedSubjectKey: subjectKey,
+          }),
+        },
+        ...(related && { blockingRunId: related }),
+      }),
+      revision: { increment: 1 },
+      errorCode,
+      state,
+      ...(state === "succeeded" && { finishedAt: new Date() }),
+    },
+  });
+  await addRunSteps(tx, s, run.id, steps);
+  if (state === "queued") await queueRun(tx, s, updated);
 }
 
 export async function advanceQueue(tx: DbTx, s: Scope, run: Run) {

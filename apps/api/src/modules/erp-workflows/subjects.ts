@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
-import type { ErpWorkflowConfig } from "../../../../../packages/schemas/src/erp-workflow.ts";
+import {
+  isErpWorkflowGuided,
+  type ErpWorkflowConfig,
+  type ErpWorkflowStepConfig,
+} from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { reviewSourceForOrder } from "../sales/order-review-processing.ts";
 import { readDispatchDeliveryAssistant } from "../sales/delivery-assistant.ts";
@@ -8,6 +12,7 @@ import { DomainError } from "../../platform/shared.ts";
 import { readShippingReadiness } from "../sales/shipping-readiness.ts";
 import type { ErpWorkflowRefs } from "./actions.ts";
 import { tenant } from "./definitions.ts";
+import { planGuidedPath } from "./guided.ts";
 
 const sourceSchema = z.object({
   kind: z.string(),
@@ -76,6 +81,44 @@ export async function resolveWorkflowSubject(
       : `order:${order.id}:${deliveries.length}`,
     refs,
   };
+}
+
+function dependsOnDelivery(steps: ErpWorkflowStepConfig[]) {
+  return (
+    steps.some(({ action }) => action !== "review_order") &&
+    !steps.some(({ action }) => action === "book_delivery")
+  );
+}
+
+export async function resolveWorkflowStart(
+  tx: DbTx,
+  s: Scope,
+  config: ErpWorkflowConfig,
+  evidence: ErpWorkflowRefs,
+  bindExistingDelivery = true,
+) {
+  if (!isErpWorkflowGuided(config)) {
+    const subject = await resolveWorkflowSubject(
+      tx,
+      s,
+      evidence,
+      bindExistingDelivery && dependsOnDelivery(config.steps),
+    );
+    return subject && { ...subject, guidedPath: undefined };
+  }
+  const subject = await resolveWorkflowSubject(tx, s, evidence);
+  if (!subject) return null;
+  const guidedPath = await planGuidedPath(tx, s, config, subject.refs);
+  // Without an explicit delivery, branch facts come from the order. The selected
+  // path then determines whether it can use an existing delivery or start a wave.
+  const selected =
+    bindExistingDelivery &&
+    !subject.refs.deliveryId &&
+    !guidedPath.blockedNodeId &&
+    dependsOnDelivery(guidedPath.steps.map(({ step }) => step))
+      ? await resolveWorkflowSubject(tx, s, evidence, true)
+      : subject;
+  return selected && { ...selected, guidedPath };
 }
 
 export async function workflowReady(tx: DbTx, s: Scope, orderId: string) {

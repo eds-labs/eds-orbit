@@ -1,0 +1,71 @@
+.sequence {
+  display: grid;
+  gap: var(--ods-space-12);
+  min-width: 0;
+}
+
+.node,
+.marker,
+.lane,
+.dropZone {
+  min-width: 0;
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  padding: var(--ods-space-12);
+}
+
+.node,
+.marker {
+  background: var(--ods-color-panel);
+}
+
+.node[data-over="true"],
+.dropZone[data-over="true"] {
+  outline: 2px solid var(--ods-color-focus);
+  outline-offset: -2px;
+}
+
+.lane,
+.dropZone {
+  background: var(--ods-color-muted-surface);
+}
+
+.laneGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ods-space-12);
+}
+
+.lane {
+  flex: 1 1 15rem;
+  max-width: 100%;
+}
+
+.dropZone {
+  border-style: dashed;
+  text-align: center;
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.connector {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-8);
+  color: var(--ods-color-muted-text);
+}
+
+.heading {
+  font-weight: var(--ods-weight-semibold);
+}
+
+.medium {
+  font-weight: var(--ods-weight-medium);
+}

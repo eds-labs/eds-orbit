@@ -35,6 +35,7 @@ export { readSalesCustomerFinanceMetrics } from "./sales-customer-metrics.ts";
 export { readSalesRefundProgress } from "./refund-intents.ts";
 export {
   listOfferPaymentConditionOptions,
+  listWorkflowPaymentMethods,
   paymentCalendarDeadline,
   paymentInstallmentSchedule,
   resolvePaymentCondition,

@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import {
   erpWorkflowConfig,
+  erpWorkflowDiagnostics,
+  isErpWorkflowGuided,
   type ErpWorkflowConfig,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -22,6 +25,12 @@ export const json = (value: object) =>
 
 export function requireErpWorkflows() {
   if (!erpWorkflowsEnabled()) throw new DomainError("NOT_FOUND", 404);
+}
+
+export function requireWorkflowDesigner() {
+  if (loadConfig().ORBIT_ERP_WORKFLOW_DESIGNER !== "true") {
+    throw new DomainError("ERP_WORKFLOW_DESIGNER_DISABLED", 404);
+  }
 }
 
 export async function requireRunningProject(tx: DbTx, s: Scope) {
@@ -124,6 +133,7 @@ export async function saveDefinition(
   input: { name: string; config: ErpWorkflowConfig },
   update?: { id: string; expectedVersion: number },
 ) {
+  if (isErpWorkflowGuided(input.config)) requireWorkflowDesigner();
   if (update)
     versionMatches(
       (await findDefinition(tx, s, update.id)).version,
@@ -166,6 +176,16 @@ export async function changeDefinitionState(
   if (publish) {
     await requireRunningProject(tx, s);
     const config = erpWorkflowConfig.parse(definition.draftConfig);
+    if (isErpWorkflowGuided(config)) {
+      requireWorkflowDesigner();
+      if (
+        erpWorkflowDiagnostics(config).some(
+          ({ severity }) => severity === "error",
+        )
+      ) {
+        throw new DomainError("ERP_WORKFLOW_DESIGN_INVALID", 422);
+      }
+    }
     const actorId = s.userId;
     await workflowActor(tx, s, actorId);
     const version = await tx.erpWorkflowVersion.create({

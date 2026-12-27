@@ -66,6 +66,46 @@ export function workflowState(state: string, L: Localize) {
 }
 
 const reasonLabels: Record<string, readonly [string, string]> = {
+  ERP_WORKFLOW_DESIGNER_DISABLED: [
+    "Der visuelle Workflow-Designer ist derzeit deaktiviert.",
+    "The visual workflow designer is currently disabled.",
+  ],
+  ERP_WORKFLOW_DESIGN_INVALID: [
+    "Behebe die markierten Fehler im Ablauf, bevor du diese Version veröffentlichst.",
+    "Fix the highlighted workflow errors before publishing this version.",
+  ],
+  ERP_WORKFLOW_BRANCH_FACT_REQUIRED: [
+    "Für diese Bedingung fehlt ein Wert im Auftrag oder in der Lieferung. Ergänze die fehlende Angabe im Beleg.",
+    "A value required by this condition is missing from the order or delivery. Fill it in on the source record.",
+  ],
+  ERP_WORKFLOW_GUIDED_EMPTY_PATH: [
+    "Mindestens ein Pfad endet ohne Aktion oder manuelle Übergabe.",
+    "At least one path ends without an action or a manual handoff.",
+  ],
+  ERP_WORKFLOW_GUIDED_LIMIT: [
+    "Der Ablauf enthält zu viele Schritte.",
+    "The workflow has too many steps.",
+  ],
+  ERP_WORKFLOW_DUPLICATE_NODE: [
+    "Dieser Schritt wurde mehrfach eingefügt. Entferne eine Kopie.",
+    "This step was inserted more than once. Remove one copy.",
+  ],
+  ERP_WORKFLOW_DUPLICATE_STEP: [
+    "Diese Aktion kommt auf mindestens einem Pfad mehrfach vor.",
+    "This action appears more than once on at least one path.",
+  ],
+  ERP_WORKFLOW_STEP_ORDER_INVALID: [
+    "Verschiebe diese Aktion vor den Schritt, der sie voraussetzt.",
+    "Move this action before the step that requires it.",
+  ],
+  ERP_WORKFLOW_PREREQUISITE_MISSING_ON_PATH: [
+    "Davor fehlt in mindestens einem Pfad die Aktion:",
+    "An action is missing before this step on at least one path:",
+  ],
+  ERP_WORKFLOW_NATIVE_PREREQUISITE: [
+    "Die Ausführung erfordert ein vorhandenes Ergebnis der Aktion:",
+    "Execution requires a result from the action:",
+  ],
   ERP_WORKFLOW_CONDITIONS_NOT_MET: [
     "Die Bedingungen passen nicht zu diesem Auftrag.",
     "The conditions do not match this order.",
