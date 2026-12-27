@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import responsiveQueries from "./src/platform/design-tokens/responsive.generated.cjs";
+import responsiveQueries from "@orbit/design-system/responsive";
 
 const responsivePlugin = fileURLToPath(
   new URL("./orbit-responsive.postcss.cjs", import.meta.url),

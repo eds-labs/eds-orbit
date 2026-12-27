@@ -5,6 +5,13 @@ covered by a single order lifecycle, supported by focused regression and
 browser checks. See the [acceptance record](erp/requirements/sales-order-workflow-acceptance.md)
 for the six criteria, fixes, verification results and pilot boundaries.
 
+## AP DESKTOP 01 Orbit Packtisch foundation
+
+The local Tauri station runs two synthetic packing views, shares ODS with Web,
+and exposes restricted mock device ports. See [architecture and follow-up
+handoff](desktop/packtisch-foundation.md) and
+[verification](evidence/AP_DESKTOP_01.md).
+
 ## ERP AP08-WF.05 order review (local)
 
 Sales can review new warehouse-order drafts and retain imported exceptions.

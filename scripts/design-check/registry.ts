@@ -1,7 +1,7 @@
 import {
   containerQueries,
   mediaQueries,
-} from "../../apps/web/src/platform/design-tokens/tokens.source";
+} from "../../packages/design-system/src/tokens/tokens.source";
 import { renderTokenFiles } from "../design-tokens";
 import type { Registry } from "./types";
 
@@ -142,7 +142,10 @@ const deprecatedVariables = new Map([
 export async function designRegistry(): Promise<Registry> {
   const files = await renderTokenFiles();
   const appearance = files["appearance.generated.css"] ?? "";
-  const foundation = files["foundation.generated.css"] ?? "";
+  const foundation = [
+    files["foundation.generated.css"],
+    files["tailwind.generated.css"],
+  ].join("\n");
   const declarations = /^\s*(--[a-z][a-z0-9-]*):/gm;
   const variables = new Set(
     [

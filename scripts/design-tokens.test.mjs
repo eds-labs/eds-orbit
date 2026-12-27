@@ -17,11 +17,12 @@ describe("Orbit design token generation", () => {
     expect(Object.keys(files)).toEqual([
       "appearance.generated.css",
       "foundation.generated.css",
+      "tailwind.generated.css",
       "responsive.generated.css",
       "responsive.generated.cjs",
       "tokens.generated.ts",
     ]);
-    expect(files["foundation.generated.css"]).toContain(
+    expect(files["tailwind.generated.css"]).toContain(
       "--radius-lg: var(--radius);",
     );
     expect(files["responsive.generated.css"]).toContain(

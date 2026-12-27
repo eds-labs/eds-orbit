@@ -5,7 +5,8 @@
     "apps/worker/src",
     "apps/web/src",
     "packages",
-    "apps/analytics-collector/src"
+    "apps/analytics-collector/src",
+    "apps/desktop-packtisch/src"
   ],
   "zones": {
     "root:web": [
@@ -121,6 +122,9 @@
     "package:ai": [
       "packages/ai/"
     ],
+    "desktop-app": ["apps/desktop-packtisch/"],
+    "package:desktop-core": ["packages/desktop-core/"],
+    "package:design-system": ["packages/design-system/"],
     "package:api-client": [
       "packages/api-client/"
     ],

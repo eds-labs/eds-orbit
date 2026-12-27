@@ -1,6 +1,7 @@
 # ADR 0032 — Warehouse execution and device boundary
 
-Date 2026-12-20. Status Proposed. Scope AP04.F, architecture only. Builds on [ADR 0030](0030-modular-architecture-licensing.md) and the [AP04 standard warehouse architecture](../erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/ZIELARCHITEKTUR.md).
+Date 2026-12-20. Updated 2026-12-27 for AP DESKTOP 01. Status accepted
+for local desktop foundations. Production execution remains proposed. Builds on [ADR 0030](0030-modular-architecture-licensing.md) and the [AP04 standard warehouse architecture](../erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/ZIELARCHITEKTUR.md).
 
 ## Context
 
@@ -11,23 +12,31 @@ scan cannot grant stock ownership, commit a delivery or authorize a carrier.
 
 ## Decision
 
-Use an independently licensed, explicitly activated WMS capability for future
-execution. Keep WMS task orchestration inside Orbit's existing modular
-architecture. Give the pack station and mobile clients narrow interfaces to the
-same owner commands. Use an outbound local Print Agent for access to site
-printers. Each integration remains a proposal until its own implementation and
-approval.
+Keep pack sessions, station leases and packing attestations in a single ERP
+orchestration capability inside Orbit Core. Orbit Packtisch is a separately
+licensed Tauri application. A future, separately entitled Orbit WMS uses the
+same packing orchestration for its warehouse tasks and owns its wave and queue
+planning. Station and mobile clients submit intents to that capability under
+the original owner permissions.
+
+Run the first print executor locally in Tauri at the station. A future outbound
+site Print Agent implements the same server print job contract and can claim
+jobs for its own authorized device binding. The renderer does not execute
+native print actions directly. AP DESKTOP 01 implements a local fixture for
+this boundary. Durable orchestration and print job enforcement are follow-up
+work.
 
 | Owner | Owns | Handoff |
 | --- | --- | --- |
 | Inventory | Stable warehouse, bin, article, position, lot and serial references. Availability, holds, tracking and stock ledger. | Read scoped position and allocation facts. Call the existing owner command for a change that actually changes stock. |
 | Sales | Order and line readiness, reserved demand, pick confirmation and delivery. | Revalidate exact lines and allocations. Commit a delivery through Sales and use its receipt as the shipping source. |
 | Logistics | Native parcel portions, packaging and method eligibility, shipment intent, carrier booking and label artifacts. | Revalidate shipment and method. Book or reconcile through Logistics. Release only the label version associated with the native result. |
-| Future WMS | Waves, queue ordering, task leases, pack sessions and attestations. | Store ownership references, task revisions and operational events. Inventory remains the sole source of stock truth. |
+| ERP packing orchestration | Pack sessions, station leases, draft revisions, observations and attestations. | Persist scoped owner references and delegate stock, delivery and shipment changes through their owner contracts. |
+| Future WMS | Waves, task assignment and queue ordering. | Use the ERP packing orchestration and its lease rules when a task reaches packing. |
 | Future station, mobile and print clients | Operator input or device execution. | Send scoped intents and acknowledgments. Orbit decides acceptance, state transitions and authorization. |
 
-Independent WMS entitlement, installation and project activation, member role
-and task access are separate gates. The caller needs every relevant owner
+Packtisch and WMS have separate entitlements. Installation, workspace
+entitlement, project activation, member role and task access are separate gates. The caller needs every relevant owner
 permission for the operation. Device enrollment provides a device identity,
 and a short-lived assignment provides task access. Neither grants a project
 administrator role or inherits the rights of the person who enrolled it.
@@ -36,10 +45,10 @@ to native objects. Resolve the scope from the authenticated identity and the
 assigned task on every request. Apply the same checks to background work.
 
 The published roadmap leaves the standard warehouse with its current workflows,
-including the scoped PDF download and manual printing. This ADR introduces
-contracts for review. It adds no app, runtime, route, visible WMS navigation,
-Studio field, database table, device credential, external provider or hardware
-configuration.
+including the scoped PDF download and manual printing. The station pilot uses
+manual shipping with an externally supplied PDF label. AP DESKTOP 01 introduces
+the app, typed mock ports and a restricted native shell. Server routes, station
+enrollment and durable enforcement belong to AP PACK 01 and later packages.
 
 ## Proposed interfaces
 
@@ -102,6 +111,14 @@ task and show any conflicts for operator resolution. Final confirmations,
 stock commits, shipment or print commands require current server access.
 Evict task data at sign-out, expiration or reassignment.
 
+For the pilot, permit one active session claim per project and sales order. Bind
+the claim to a warehouse and workstation and maintain a lease generation and
+draft revision. A stale writer after transfer or expiry must refresh before it
+can submit. Preserve a paused draft and accepted evidence. On finalization,
+validate the existing Sales release, allocation, pick and order revision and
+serialize through the owner guard, including with deliveries booked from Web.
+Reconcile an ambiguous response by the original intent and owner receipt.
+
 ## Label and printer boundary
 
 A future pack-to-label transition persists a native precondition and stable
@@ -112,9 +129,13 @@ is unknown. Reconcile against the original provider intent before retrying.
 A manual label or collection flow follows its existing method rules. A
 warehouse job cannot silently move an order to a live carrier.
 
-A registered site Print Agent connects outbound over an authenticated channel
-and claims only jobs for its enrolled project, station and approved printer.
-No public printer ports are needed. The service signs an expiring job envelope
+The Tauri executor and a future registered site Print Agent use outbound
+authenticated connections and the same claim, receipt, reconciliation and
+reprint operations. Each executor claims only jobs for its enrolled project,
+station and approved printer. The server persists one print job and its attempt
+generations independently of shipments. Both executors use the same lease
+semantics and retain the same artifact reference. No public printer ports are
+needed. The service signs an expiring job envelope
 using an established signing implementation. Bind the stable print job ID,
 device and printer binding, artifact version and digest, authorized format and
 expiry. The agent verifies the job and artifact before printing. Enrollment,

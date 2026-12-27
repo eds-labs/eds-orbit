@@ -1,13 +1,11 @@
-export const appearanceModes = ["light", "dark", "system"] as const;
-export type AppearanceMode = (typeof appearanceModes)[number];
+import { appearanceStorageKey } from "@orbit/design-system/appearance";
 
-export const appearanceStorageKey = "orbit.appearance";
-
-export function appearanceMode(
-  value: string | null | undefined,
-): AppearanceMode {
-  return value === "light" || value === "dark" ? value : "system";
-}
+export {
+  appearanceModes,
+  appearanceMode,
+  appearanceStorageKey,
+  type AppearanceMode,
+} from "@orbit/design-system/appearance";
 
 // Static and independent of React. The browser applies a saved override before
 // painting the page. Without an override, CSS follows the system preference.

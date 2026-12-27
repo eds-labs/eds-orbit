@@ -1,0 +1,13 @@
+{
+  "identifier": "packtisch-main",
+  "description": "Local Packtisch station mock commands",
+  "webviews": ["main"],
+  "local": true,
+  "platforms": ["macOS", "windows"],
+  "permissions": [
+    "allow-station-status",
+    "allow-mock-scan",
+    "allow-mock-scale",
+    "allow-mock-print"
+  ]
+}

@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "./appearance.css";
-@import "../platform/design-tokens/foundation.generated.css";
-@import "../platform/design-tokens/responsive.generated.css";
+@import "@orbit/design-system/foundation.css";
+@import "@orbit/design-system/tailwind.css";
+@import "@orbit/design-system/responsive.css";
+@import "@orbit/design-system/button.css";
 
 /* Foundations / Design tokens and Tailwind theme */
 :root {
@@ -608,88 +610,6 @@ pre {
 }
 
 /* Shared UI / Buttons and links */
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ods-button-gap);
-  white-space: nowrap;
-  min-height: var(--ods-button-height-default);
-  padding: var(--ods-button-padding);
-  border: 1px solid transparent;
-  font-size: var(--ods-button-font-size);
-  font-weight: var(--ods-button-font-weight);
-  line-height: var(--ods-button-line-height);
-  transition:
-    box-shadow var(--ods-button-transition-duration),
-    background var(--ods-button-transition-duration);
-}
-.button svg {
-  width: var(--ods-button-icon-size);
-  height: var(--ods-button-icon-size);
-}
-.button-primary {
-  color: var(--ods-button-primary-text);
-  background: var(--ods-button-primary-background);
-  box-shadow: var(--ods-button-primary-shadow);
-}
-.button-primary:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-primary-background-hover);
-  box-shadow: var(--ods-button-primary-shadow-hover);
-}
-.button-primary:active:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-primary-background-active);
-}
-.button-outline {
-  background: var(--ods-button-outline-background);
-  border-color: var(--ods-button-outline-border);
-  color: var(--ods-button-outline-text);
-}
-.button-outline:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-outline-background-hover);
-  border-color: var(--ods-button-outline-border-hover);
-}
-.button-ghost {
-  background: transparent;
-  color: var(--ods-button-ghost-text);
-}
-.button-ghost:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-ghost-background-hover);
-}
-.button-outline:active:not(:disabled, [aria-disabled="true"]),
-.button-ghost:active:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-neutral-background-active);
-}
-.button-danger {
-  background: var(--ods-button-danger-background);
-  border-color: var(--ods-button-danger-border);
-  color: var(--ods-color-danger);
-}
-.button-danger:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-danger-background-hover);
-}
-.button-danger:active:not(:disabled, [aria-disabled="true"]) {
-  background: var(--ods-button-danger-background-active);
-}
-.button:is(:disabled, [aria-disabled="true"]) {
-  cursor: not-allowed;
-  opacity: var(--ods-control-disabled-opacity);
-}
-.button[data-loading] {
-  cursor: progress;
-  opacity: 1;
-}
-.button-sm {
-  min-height: var(--ods-button-height-small);
-  padding: var(--ods-button-padding-small);
-  font-size: var(--ods-button-font-size-compact);
-}
-.button-icon {
-  padding: var(--ods-button-padding-icon);
-  width: var(--ods-button-height-icon);
-  min-width: var(--ods-button-height-icon);
-  min-height: var(--ods-button-height-icon);
-}
 @media (--orbit-touch-target) {
   .button[data-slot="button"] {
     min-block-size: var(--ods-mobile-touch-target);

@@ -8,3 +8,9 @@ node_modules
 **/test-results
 **/playwright-report
 docs/evidence
+
+# Desktop is built independently on its native platforms.
+apps/desktop-packtisch
+packages/desktop-core
+native
+target

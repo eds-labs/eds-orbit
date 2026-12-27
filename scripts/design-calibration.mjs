@@ -125,7 +125,7 @@ function run() {
     groupingConfig: git("rev-parse", "HEAD:scripts/boundaries.json"),
     tokenSource: git(
       "rev-parse",
-      "HEAD:apps/web/src/platform/design-tokens/tokens.source.ts",
+      "HEAD:packages/design-system/src/tokens/tokens.source.ts",
     ),
     lockfile: git("rev-parse", "HEAD:pnpm-lock.yaml"),
     checkerExitCode: result.status ?? 2,
