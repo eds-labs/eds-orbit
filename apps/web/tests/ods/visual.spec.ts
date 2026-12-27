@@ -25,8 +25,10 @@ const rasterNoise: Record<
   "settings-appearance-dark-de": { threshold: 0.012 },
   // Chromium rounds the dialog surface and focus outline by up to two RGB levels.
   "shared-category-dialog-light-en": { threshold: 0.008, maxDiffPixels: 2 },
-  // Five measured pixels where the ERP filter surface is clipped at the right edge.
-  "erp-articles-category-light-de": { maxDiffPixels: 5 },
+  // The repeated ODS 06.1 captures differ by one RGB level on these edges.
+  "erp-articles-category-light-de": { threshold: 0.008 },
+  "erp-articles-empty-dark-en": { threshold: 0.008 },
+  "studio-quick-desktop-light-en": { threshold: 0.008 },
 };
 
 async function screenshot(page: Page, name: string, region?: Locator) {
