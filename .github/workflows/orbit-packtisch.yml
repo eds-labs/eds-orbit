@@ -91,3 +91,14 @@ jobs:
         run: cargo test --locked --workspace --target "${{ matrix.target }}"
       - name: Launch bundled WebView without a dev server
         run: node apps/desktop-packtisch/tests/run-native-smoke.mjs "${{ matrix.target }}"
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - name: Build Web and Core container without a native toolchain
+        run: docker build --target runner -t orbit-packtisch-check-core -f infra/Dockerfile .
+      - name: Build independent Analytics container
+        run: docker build -t orbit-packtisch-check-analytics -f infra/analytics/Dockerfile .

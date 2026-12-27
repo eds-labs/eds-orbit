@@ -34,10 +34,11 @@ fn allowed_navigation(url: &tauri::Url, dev: bool) -> bool {
     if dev {
         return origin == ("http", Some("127.0.0.1"), Some(4324));
     }
-    matches!(
-        origin,
-        ("tauri", Some("localhost"), None) | ("http", Some("tauri.localhost"), None)
-    )
+    if cfg!(windows) {
+        origin == ("http", Some("tauri.localhost"), None)
+    } else {
+        origin == ("tauri", Some("localhost"), None)
+    }
 }
 
 #[cfg(test)]
@@ -50,9 +51,10 @@ mod tests {
 
     #[test]
     fn exact_local_and_development_origins() {
-        for address in ["tauri://localhost/", "http://tauri.localhost/"] {
-            assert!(allowed_navigation(&address.parse().unwrap(), false));
-        }
+        let custom_protocol = "tauri://localhost/".parse().unwrap();
+        let http_protocol = "http://tauri.localhost/".parse().unwrap();
+        assert_eq!(allowed_navigation(&custom_protocol, false), !cfg!(windows));
+        assert_eq!(allowed_navigation(&http_protocol, false), cfg!(windows));
         let dev = "http://127.0.0.1:4324/".parse().unwrap();
         assert!(allowed_navigation(&dev, true));
         assert!(!allowed_navigation(&dev, false));
