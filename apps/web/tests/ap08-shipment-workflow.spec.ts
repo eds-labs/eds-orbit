@@ -23,12 +23,15 @@ async function checked<T>(
 
 async function orderFixture(
   page: Page,
-  { alreadySignedIn = false, fullDelivery = false } = {},
+  { previousReference, fullDelivery = false }: {
+    previousReference?: string;
+    fullDelivery?: boolean;
+  } = {},
 ) {
   const { positionProjectId: projectId } = JSON.parse(
     readFileSync(SEED, "utf8"),
   ) as { positionProjectId: string };
-  if (!alreadySignedIn) await signIn(page);
+  if (!previousReference) await signIn(page);
   const api = "/api/projects/" + projectId;
   const sales = api + "/finance/sales";
   const shipping = api + "/finance/shipping";
@@ -161,14 +164,17 @@ async function orderFixture(
   const detailPath = sales + "/dispatch-workspace/" + order.id;
   const { row } = await get<SalesDispatchDetail>(detailPath);
   const list = page.getByTestId("dispatch-list");
-  if (alreadySignedIn) {
+  if (previousReference) {
     await page
       .getByTestId("dispatch-quick")
       .getByRole("button", { name: "Close quick view" })
       .click();
-    await list
-      .getByRole("searchbox", { name: "Order or customer" })
-      .fill(row.orderReference);
+    await expect(
+      list.getByRole("button", { name: previousReference, exact: true }),
+    ).toBeFocused();
+    const search = list.getByRole("searchbox", { name: "Order or customer" });
+    await search.fill(row.orderReference);
+    await expect(search).toHaveValue(row.orderReference);
     await list.getByRole("button", { name: "Search", exact: true }).click();
   } else {
     await page.goto(
@@ -197,6 +203,7 @@ async function orderFixture(
   const booked = await checked<SalesDeliveryBooking>(await response);
   expect(booked.lines.map(({ quantity }) => quantity)).toEqual([6]);
   return {
+    reference: row.orderReference,
     detail: () => get<SalesDispatchDetail>(detailPath),
     delivery: () =>
       get<ShipmentWorkflowDelivery>(
@@ -493,7 +500,9 @@ test("keeps selected packages from more than one order in the central batch", as
     .getByRole("checkbox", { name: "Select parcel for batch" })
     .check();
 
-  const secondDelivery = await orderFixture(page, { alreadySignedIn: true });
+  const secondDelivery = await orderFixture(page, {
+    previousReference: firstDelivery.reference,
+  });
   const second = await addParcel(page, secondDelivery, "6", "560");
   await second.card
     .getByRole("checkbox", { name: "Select parcel for batch" })
