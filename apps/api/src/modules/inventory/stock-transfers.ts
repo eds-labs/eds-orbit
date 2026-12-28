@@ -19,6 +19,7 @@ import {
   rememberStockOperation,
 } from "./stock-operation-support.ts";
 import { readTrackingPolicy } from "./tracking-policy.ts";
+import { stockWithdrawalCapacity } from "./stock-balances.ts";
 import {
   activeTransitStatuses,
   stockOperationError,
@@ -90,10 +91,7 @@ async function transferPlan(tx: DbTx, scope: Scope, input: StockTransferInput) {
   assertOperationBalance(source.item, -input.quantity);
   if (input.mode === "direct")
     assertOperationBalance(destination.item, input.quantity);
-  const sourceAvailable = Math.min(
-    source.item.onHand - source.item.reserved - source.item.blocked,
-    trace ? trace.onHand - trace.reserved : Infinity,
-  );
+  const sourceAvailable = await stockWithdrawalCapacity(tx, scope, source.item.id, trace?.id);
   if (sourceAvailable < input.quantity)
     stockOperationError("STOCK_UNAVAILABLE");
   return {

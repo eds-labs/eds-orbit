@@ -5,6 +5,7 @@ import { allocateSalesForReceipt } from "./receipt-allocation.ts";
 import {
   MAX_STOCK_QUANTITY,
   readStockLocations,
+  stockWithdrawalCapacity,
   readTrackingAvailability,
   withStockAvailability,
 } from "./stock-balances.ts";
@@ -244,6 +245,9 @@ export async function appendPhysicalStockMovement(
     fail("STOCK_TRACKING_DETAILS_REQUIRED");
   const onHand = item.onHand + movement.delta;
   if (onHand < item.reserved + item.blocked || onHand > MAX_STOCK_QUANTITY)
+    fail("STOCK_UNAVAILABLE");
+  if (movement.delta < 0 && movement.kind !== "correction" && movement.kind !== "adjustment"
+    && -movement.delta > await stockWithdrawalCapacity(tx, scope, item.id))
     fail("STOCK_UNAVAILABLE");
   const { inspectionDelta } = movement;
   if (inspectionDelta !== undefined) {
@@ -611,6 +615,9 @@ export async function applyStockDelta(
     if (input.delta < 0 && input.reservedDelta === 0 && !eligibility.salesEligible)
       fail("STOCK_LOCATION_NOT_SELLABLE");
   }
+  const newDemand = input.reservedDelta - input.delta;
+  if (newDemand > 0 && newDemand > await stockWithdrawalCapacity(tx, s, item.id))
+    fail("STOCK_UNAVAILABLE");
   const onHand = item.onHand + input.delta,
     reserved = item.reserved + input.reservedDelta;
   if (

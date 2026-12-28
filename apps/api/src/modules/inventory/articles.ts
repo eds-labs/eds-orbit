@@ -127,7 +127,7 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     inTransit,
   );
   const stockLocations = await readStockLocations(tx, scope, positions);
-  const tracked = await readTrackingAvailability(tx, scope, article.trackingMode === "none" ? [] : positions);
+  const availability = await readTrackingAvailability(tx, scope, positions, true);
   const assignments = await tx.inventoryArticleCategory.findMany({
     where,
     select: { categoryId: true, isPrimary: true },
@@ -191,9 +191,13 @@ export async function articleDetails(tx: DbTx, scope: Scope, id: string) {
     inTransit,
     projectPhysicalOnHand,
     positions: positions.map((row) => {
-      const traced = tracked.get(row.id);
-      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations, traced);
-      return { ...withPhysicalStockBalance(position), locationId: stockLocationId, expiredOnHand: traced?.expiredOnHand ?? 0 };
+      const balance = availability.get(row.id);
+      const { stockLocationId, ...position } = withStockAvailability(row, stockLocations, balance);
+      return {
+        ...withPhysicalStockBalance(position), locationId: stockLocationId, expiredOnHand: balance?.expiredOnHand ?? 0,
+        ...(balance?.channelBound ? { channelBound: balance.channelBound } : {}),
+        ...(balance?.countConflict ? { countConflict: true } : {}),
+      };
     }),
   };
 }

@@ -303,6 +303,35 @@ const PROJECT_TABLES = [
   "WebmailMailbox",
   "WebmailMailboxGrant",
   "WebmailSession",
+  // Commerce (AP06.02).
+  "CommerceInstallation",
+  "CommercePlatformAccount",
+  "CommerceChannel",
+  "CommerceKeyBinding",
+  "CommerceKeyChannelGrant",
+  "CommerceDiscoveryProposal",
+  "CommerceInboxReceipt",
+  "CommerceSyncState",
+  "CommerceChannelChange",
+  "CommerceSyncSnapshot",
+  "CommerceSyncCursor",
+  "CommerceArticleAssignment",
+  "CommerceListing",
+  "CommerceCatalogProjection",
+  "CommerceContentPolicy",
+  "CommerceContentOverride",
+  "CommerceTaxonomyReport",
+  "CommerceTaxonomyMapping",
+  "CommerceContentApproval",
+  "CommercePriceProfile",
+  "CommercePriceRelease",
+  "CommercePriceTarget",
+  "InventoryChannelAllocation",
+  "InventoryChannelAllocationLine",
+  "InventoryCountConflict",
+  "CommerceStockRule",
+  "InventoryChannelStockReceipt",
+  "CommerceChannelMediaRelease",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
   // Content module (ADR 0029, CH1.6).
@@ -567,6 +596,33 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ImageProvenance: [true, true, false, false],
     // CH1.2: a stored v1 answer is written once and removed by retention.
     ApiIdempotencyKey: [true, true, false, true],
+    CommerceArticleAssignment: [true, true, true, false],
+    CommerceListing: [true, true, true, false],
+    CommerceContentPolicy: [true, true, true, false],
+    CommerceContentOverride: [true, true, true, false],
+    CommerceTaxonomyReport: [true, true, true, false],
+    CommerceTaxonomyMapping: [true, true, true, false],
+    CommerceContentApproval: [true, true, false, false],
+    CommercePriceProfile: [true, true, true, false],
+    CommercePriceRelease: [true, true, false, false],
+    CommercePriceTarget: [true, true, true, false],
+    InventoryChannelAllocation: [true, true, false, false],
+    InventoryChannelAllocationLine: [true, true, false, false],
+    InventoryCountConflict: [true, true, false, false],
+    CommerceStockRule: [true, true, false, false],
+    InventoryChannelStockReceipt: [true, true, false, false],
+    CommerceChannelMediaRelease: [true, true, true, false],
+    CommerceInstallation: [true, true, true, false],
+    CommercePlatformAccount: [true, true, true, false],
+    CommerceChannel: [true, true, true, false],
+    CommerceKeyBinding: [true, true, true, false],
+    CommerceKeyChannelGrant: [true, true, true, false],
+    CommerceDiscoveryProposal: [true, true, true, false],
+    CommerceInboxReceipt: [true, true, true, false],
+    CommerceSyncState: [true, true, true, false],
+    CommerceChannelChange: [true, true, false, true],
+    CommerceSyncSnapshot: [true, true, false, true],
+    CommerceSyncCursor: [true, true, false, true],
     // CH1.6: content records are archived or closed; revisions and attempts
     // are insert-only (project deletion cascades).
     CmsAsset: [true, true, true, false],
@@ -1257,6 +1313,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           blocked: 1,
         },
       });
+      await seedCommerce(tx, s, apiKey.id, stockItem, warehouse.id);
       const destinationBinId = randomUUID();
       const destinationBin = await tx.inventoryStockLocation.create({
         data: {
@@ -1297,6 +1354,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         where: { id: count.id },
         data: { status: "counting", round: 1, version: 2, countedAsOf: new Date() },
       });
+      await tx.inventoryCountConflict.create({ data: {
+        ...projectScope, id: randomUUID(), sessionId: count.id, itemId: stockItem.id,
+        round: 1, positionVersion: stockItem.version, observedQuantity: 0, minimumQuantity: 1,
+      } });
       await tx.inventoryCountLine.create({
         data: {
           ...projectScope, id: randomUUID(), sessionId: count.id, itemId: stockItem.id,
@@ -2135,6 +2196,83 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   }
 
   // One row in every project management table (ADR 0016).
+  async function seedCommerce(tx: DbTx, scope: Scope, keyId: string, stockItem: { id: string; articleId: string }, warehouseId: string) {
+    const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+    const installation = await tx.commerceInstallation.create({
+      data: { ...tenant, name: "Synthetic RLS connector", connectorType: "fixture" },
+    });
+    const account = await tx.commercePlatformAccount.create({
+      data: {
+        ...tenant, installationId: installation.id,
+        platformType: "fixture", providerNamespace: "orbit-rls", externalAccountId: "account", name: "Fixture account",
+      },
+    });
+    const channel = await tx.commerceChannel.create({
+      data: {
+        ...tenant, accountId: account.id, externalChannelId: "shop", kind: "shop", name: "Fixture shop", locale: "de", currency: "EUR",
+      },
+    });
+    await tx.commerceStockRule.create({ data: {
+      ...tenant, id: randomUUID(), channelId: channel.id, policy: {},
+    } });
+    const identity = { ...tenant, installationId: installation.id };
+    const profile = { ...tenant, channelId: channel.id, stream: "channel-profile" };
+    await tx.commerceKeyBinding.create({ data: { ...identity, keyId } });
+    await tx.commerceKeyChannelGrant.create({ data: { ...tenant, keyId, channelId: channel.id } });
+    await tx.commerceDiscoveryProposal.create({
+      data: { ...identity, identity: "a".repeat(64), kind: "account", sourceRevision: "v1", sequence: 1n, payload: {} },
+    });
+    await tx.commerceInboxReceipt.create({
+      data: { ...identity, keyId, kind: "discovery", requestRef: "report", payloadHash: "a".repeat(64) },
+    });
+    await tx.commerceSyncState.create({ data: profile });
+    await tx.commerceChannelChange.create({ data: { ...profile, revision: 1, operation: "tombstone" } });
+    const position = { ...profile, revision: 1, contextHash: "a".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) };
+    const cursor = await tx.commerceSyncCursor.create({ data: position });
+    await tx.commerceSyncSnapshot.create({ data: { ...position, cursorId: cursor.id, payload: {} } });
+    const { articleId } = stockItem;
+    await tx.commerceArticleAssignment.create({ data: {
+      ...tenant, channelId: channel.id, subjectKind: "article", subjectId: articleId,
+    } });
+    const listing = await tx.commerceListing.create({ data: {
+      ...tenant, channelId: channel.id, articleId, externalIdentifiers: [],
+    } });
+    await tx.commerceCatalogProjection.create({ data: {
+      ...tenant, channelId: channel.id, kind: "listing", resourceId: listing.id, revision: 1, payload: {},
+    } });
+    const allocation = await tx.inventoryChannelAllocation.create({ data: {
+      ...tenant, id: randomUUID(), channelId: channel.id, listingId: listing.id, articleId,
+      warehouseId, requestRef: "rls-allocation", requestHash: "a".repeat(64),
+      unitCode: "EA", quantity: 1,
+    } });
+    await tx.inventoryChannelAllocationLine.create({ data: {
+      ...tenant, id: randomUUID(), allocationId: allocation.id, itemId: stockItem.id, quantity: 1,
+    } });
+    await tx.inventoryChannelStockReceipt.create({ data: {
+      ...tenant, id: randomUUID(), channelId: channel.id, allocationId: allocation.id,
+      kind: "publication", requestRef: "rls-publication", requestHash: "b".repeat(64), result: {},
+    } });
+    const content = { ...tenant, channelId: channel.id };
+    await tx.commerceContentPolicy.create({ data: { ...content, requirements: {}, locales: [] } });
+    await tx.commerceContentOverride.create({ data: { ...content, subjectId: articleId, subjectKind: "article", data: {} } });
+    await tx.commerceTaxonomyReport.create({ data: { ...content, id: randomUUID(), sourceSequence: 1n, sourceRevision: "fixture", mode: "full", parts: 1, chunks: {} } });
+    await tx.commerceTaxonomyMapping.create({ data: { ...content, kind: "category", nativeId: randomUUID(), data: {} } });
+    await tx.commerceContentApproval.create({
+      data: { ...content, articleId, listingId: listing.id, version: 1, digest: "a".repeat(64), payload: [], approvedBy: randomUUID() },
+    });
+    const priceProfile = await tx.commercePriceProfile.create({
+      data: { ...content, audience: "B2C", currency: "EUR", allowStandardPrice: true },
+    });
+    const price = { ...content, listingId: listing.id, profileId: priceProfile.id };
+    await tx.commercePriceRelease.create({
+      data: { ...price, version: 1, profileRevision: 1, digest: "a".repeat(64), snapshot: {}, approvedBy: scope.userId },
+    });
+    await tx.commercePriceTarget.create({ data: { ...price, releaseVersion: 1 } });
+    await tx.commerceChannelMediaRelease.create({
+      data: { ...content, assignmentId: randomUUID(), versionId: randomUUID(), releasedBy: randomUUID() },
+    });
+  }
+
   async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {
     const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
     const definitionId = randomUUID();

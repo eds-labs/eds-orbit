@@ -11463,6 +11463,14 @@
     "sysadmin": "unauthenticated",
     "owner": "unauthenticated"
   },
+  "PUT /api/v1/commerce/channels/{channelId}/listings/{listingId}/price-report": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
   "GET /api/projects/{projectId}/studio/views": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
@@ -15688,6 +15696,926 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "POST /api/projects/{projectId}/erp/document-output/rules/{id}/state": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/accounts": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/accounts/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/installations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/installations/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/installations/{id}/keys": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/overview": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/pricing/listings": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/pricing/listings/{listingId}/preview": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/pricing/profiles": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/proposals": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/v1/commerce/channels": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/sync/changes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock-sync/changes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock-sync/snapshots/{snapshotId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock/allocations/{allocationId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock/availability": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock/budgets/{allocationId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock/receipts/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/stock/reservations/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/sync/reconciliations/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/sync/snapshots/{snapshotId}/items": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/installation": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/installation/discovery-reports/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PATCH /api/projects/{projectId}/commerce/accounts/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PATCH /api/projects/{projectId}/commerce/channels/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PATCH /api/projects/{projectId}/commerce/installations/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PATCH /api/projects/{projectId}/commerce/pricing/keys/{keyId}/channels/{channelId}/grant": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/accounts": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/stock/allocations/batch": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/accounts/{id}/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/channels": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/channels/{id}/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/installations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/installations/{id}/keys": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/installations/{id}/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/keys/{keyId}/channels/{channelId}/revoke": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/keys/{keyId}/revoke": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/pricing/approve": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/pricing/listings/{listingId}/approve": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/pricing/listings/{listingId}/withdraw": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/proposals/{id}/decision": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/sync/checkpoints": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/stock-sync/checkpoints": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/stock-sync/snapshots": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/stock/consumptions": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/stock/publication-reports": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/stock/reconciliations": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/sync/reconciliations": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/sync/snapshots": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/installation/discovery-reports": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PUT /api/v1/commerce/installation/capabilities": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PUT /api/v1/commerce/channels/{channelId}/sync/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/projects/{projectId}/commerce/catalog/assignments": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/catalog/channels": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/catalog/listings": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/catalog/subjects/{kind}/{subjectId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles/{articleId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles/{articleId}/variants": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/catalog-sync/changes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/catalog-sync/reconciliations/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/catalog-sync/snapshots/{snapshotId}/items": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/listing-references": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/listings": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/listings/{listingId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/listings/{listingId}/price": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/price-sync/changes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/price-sync/reconciliations/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/price-sync/snapshots/{snapshotId}/items": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PATCH /api/projects/{projectId}/commerce/catalog/listings/{listingId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/catalog/assignments": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/catalog/listings": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/catalog-sync/checkpoints": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/catalog-sync/reconciliations": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/catalog-sync/snapshots": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PUT /api/v1/commerce/channels/{channelId}/listings/{listingId}/publication-report": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PUT /api/v1/commerce/channels/{channelId}/price-sync/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "DELETE /api/projects/{projectId}/commerce/channels/{channelId}/media-releases/{releaseId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/content-policy": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/stock/availability": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/stock/rule": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/stock/status": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/content/{kind}/{subjectId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy/mappings": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy/reports": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy/reports/{reportId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles/{articleId}/content": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles/{articleId}/media": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/articles/{articleId}/readiness": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/content-sync/changes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/content-sync/reconciliations/{receiptId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/content-sync/snapshots/{snapshotId}/items": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/taxonomy/attributes": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/taxonomy/categories": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/v1/commerce/channels/{channelId}/taxonomy/mappings": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/projects/{projectId}/commerce/channels/{channelId}/media-releases": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/channels/{channelId}/stock/allocations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy/reports/{reportId}/decision": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/content-sync/checkpoints": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/content-sync/reconciliations": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/content-sync/snapshots": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/price-sync/checkpoints": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/price-sync/reconciliations": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/price-sync/snapshots": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/v1/commerce/channels/{channelId}/taxonomy/reports": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "PUT /api/projects/{projectId}/commerce/channels/{channelId}/content-policy": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/commerce/channels/{channelId}/stock/rule": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/commerce/channels/{channelId}/content/{kind}/{subjectId}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/commerce/channels/{channelId}/taxonomy/mappings/{kind}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/commerce/pricing/channels/{channelId}/profile": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found:MODULE_DISABLED",
+    "editor": "not_found:MODULE_DISABLED",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/commerce/pricing/profiles": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",
     "viewer": "not_found:MODULE_DISABLED",

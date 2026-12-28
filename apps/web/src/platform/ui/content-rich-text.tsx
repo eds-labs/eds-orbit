@@ -25,7 +25,7 @@ import {
   toTiptap,
   type OrbitDoc,
 } from "../../../../../packages/content-doc/src/index.ts";
-import styles from "./localized-content.module.css";
+import styles from "./content-rich-text.module.css";
 
 type Localize = (de: string, en: string) => string;
 

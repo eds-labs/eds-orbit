@@ -69,6 +69,17 @@ export type ErpTarget = {
   group?: keyof typeof erpGroups;
 };
 
+export const commerceWorkspaceViews = [
+  { id: "commerce-overview", path: "", label: { en: "E-commerce overview", de: "E-Commerce-Übersicht" } },
+  { id: "commerce-channels", path: "channels", label: { en: "Sales channels", de: "Verkaufskanäle" } },
+  { id: "commerce-accounts", path: "accounts", label: { en: "Platform accounts", de: "Plattformkonten" } },
+  { id: "commerce-installations", path: "installations", label: { en: "Connector installations", de: "Connector-Installationen" } },
+  { id: "commerce-catalog", path: "catalog", label: { en: "Articles and listings", de: "Artikel und Listings" } },
+  { id: "commerce-pricing", path: "pricing", label: { en: "Channel prices", de: "Kanalpreise" }, feature: "commerceChannelPricing" },
+  { id: "commerce-category-mappings", path: "category-mappings", label: { en: "Category mappings", de: "Kategorie-Mappings" }, feature: "commerceChannelContent" },
+  { id: "commerce-attribute-mappings", path: "attribute-mappings", label: { en: "Attribute mappings", de: "Attribut-Mappings" }, feature: "commerceChannelContent" },
+] as const;
+
 const read = (moduleId: string, permission = `${moduleId}.read`) => [
   { moduleId, permission },
 ];
@@ -456,6 +467,11 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("logistics"),
     query: { view: "returns" },
   }),
+  ...commerceWorkspaceViews.map((view) => target({
+    id: view.id, area: "commerce", routeKey: view.id, icon: "sales", label: view.label,
+    requirements: view.id === "commerce-pricing" ? [...read("commerce"), ...read("sales", "sales.pricing.read")] : read("commerce"),
+    feature: "feature" in view ? view.feature : undefined,
+  })),
   target({
     id: "general-settings",
     area: "administration",

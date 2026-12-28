@@ -1,0 +1,1300 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { solidRaster } from "../../../packages/creative/src/raster.ts";
+import { authDb, scoped, scopedRead } from "../../../packages/db/src/index.ts";
+import type { Scope } from "../../../packages/schemas/src/index.ts";
+import { makeAuth } from "../src/auth.ts";
+import { buildServer } from "../src/server.ts";
+import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import { commerceDiscoveryJob } from "../src/modules/commerce/discovery.ts";
+import { commerceScopes } from "../src/modules/commerce/scopes.ts";
+import { priceScheduler } from "../src/modules/commerce/pricing-sync.ts";
+import { publishPriceList, publishPriceRule } from "../src/modules/sales/pricing-store.ts";
+import { publishVariantPricePolicy } from "../src/modules/sales/variant-price-policy.ts";
+import { applyStockDelta } from "../src/modules/inventory/service.ts";
+import { materializeBaseUnit } from "../src/modules/inventory/units.ts";
+import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
+import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
+import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
+import { data, list } from "../src/platform/shared.ts";
+
+const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL);
+const prefix = "/api/v1/commerce";
+const discovery = prefix + "/installation/discovery-reports";
+const capabilities = ["channel.read", "sync.read", "sync.report", "pricing.read", "media.read"];
+const keyScopes = [...Object.values(commerceScopes), COMMERCE_PRICING_READ, "inventory:media.read"];
+const accountIdentity = { platformType: "fixture-shop", providerNamespace: "commerce-test", externalAccountId: "account-a" } as const;
+
+describe.skipIf(!enabled)("Commerce channel identity, authority and synchronization", () => {
+  let app: Awaited<ReturnType<typeof buildServer>>;
+  let primary: Scope;
+  let foreign: Scope;
+  const users: string[] = [];
+  const workspaces: string[] = [];
+  const cookies = { owner: "", editor: "" };
+  const origin = process.env.APP_ORIGIN!;
+  const ip = () => `198.18.${randomBytes(1)[0]}.${randomBytes(1)[0] % 254 + 1}`;
+  type RequestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  type Identity = { id: string; status: string; revision: number };
+  type Key = { id: string; token: string };
+  type Receipt = { id: string; revision: number; state: string };
+
+  const member = (path: string, method: RequestMethod = "GET", payload?: object, scope = primary, who: keyof typeof cookies = "owner") =>
+    app.inject({
+      url: `/api/projects/${scope.projectId}${path}`, method, payload,
+      headers: { origin, cookie: cookies[who], [CLIENT_IP_HEADER]: ip() },
+    });
+  const machine = (token: string, url: string, method: RequestMethod = "GET", payload?: object, idempotencyKey = payload ? randomUUID() : undefined) =>
+    app.inject({
+      method, url, payload,
+      headers: {
+        authorization: `Bearer ${token}`, [CLIENT_IP_HEADER]: ip(),
+        ...(idempotencyKey && { "idempotency-key": idempotencyKey }),
+      },
+    });
+
+  function expectStatus(response: Awaited<ReturnType<typeof member>>, status: number) {
+    // Includes no tokens or request headers if an assertion fails.
+    expect(response.statusCode, response.statusCode >= 400 ? (response.json()?.error?.code ?? response.body) : undefined).toBe(status);
+  }
+
+  async function activate(type: string, row: Identity, scope = primary) {
+    expect(row.status).toBe("inactive");
+    const response = await member(`/commerce/${type}/${row.id}/status`, "POST", { status: "active", expectedRevision: row.revision }, scope);
+    expectStatus(response, 200);
+    return response.json<Identity>();
+  }
+
+  async function setup() {
+    const { id: workspaceId } = await authDb.workspace.create({
+      data: { name: "Synthetic Commerce", members: { create: [{ userId: users[0]!, role: "owner" }, { userId: users[1]!, role: "viewer" }] } },
+    });
+    workspaces.push(workspaceId);
+    await authDb.organizationModule.create({ data: { workspaceId, moduleId: "commerce", enabled: true } });
+    const { id: projectId } = await authDb.project.create({ data: { workspaceId, name: "Synthetic Commerce" } });
+    await authDb.projectMember.create({ data: { workspaceId, projectId, userId: users[1]!, role: "editor" } });
+    await scoped(workspaceId, projectId, (tx) => tx.projectModule.createMany({
+      data: ["commerce", "sales", "inventory"].map((moduleId) => ({ moduleId, moduleVersion: "1.0.0", workspaceId, projectId, enabled: true })),
+    }));
+    return { workspaceId, projectId, userId: users[0]!, role: "owner" } as const;
+  }
+
+  beforeAll(async () => {
+    for (const [key, value] of Object.entries({
+      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_COMMERCE_CHANNEL_CONTENT: "true", ORBIT_COMMERCE_CHANNEL_PRICING: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
+      ORBIT_ENTITLEMENT_MODE: "internal", ORBIT_FILES: "true", FILES_BACKEND: "database",
+      FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"), EXECUTION_MODE: "test", ENABLE_EXTERNAL_WRITES: "false",
+    })) vi.stubEnv(key, value);
+    setEntitlementsResolver(() => {
+      const defaults = defaultEntitlements();
+      return { ...defaults, modulesAllowed: new Set([...defaults.modulesAllowed!, "commerce"]) };
+    });
+    app = await buildServer();
+    for (const who of ["owner", "editor"] as const) {
+      const email = `commerce-${randomUUID()}@example.invalid`;
+      const password = randomBytes(24).toString("base64url");
+      users.push((await makeAuth().api.signUpEmail({ body: { email, password, name: `Synthetic ${who}` } })).user.id);
+      const signIn = await app.inject({
+        method: "POST", url: "/api/auth/sign-in/email", headers: { origin, [CLIENT_IP_HEADER]: ip() }, payload: { email, password },
+      });
+      expectStatus(signIn, 200);
+      const set = signIn.headers["set-cookie"];
+      cookies[who] = (Array.isArray(set) ? set : [set]).map((value) => value!.split(";")[0]).join("; ");
+    }
+    primary = await setup();
+    foreign = await setup();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await authDb.workspace.deleteMany({ where: { id: { in: workspaces } } });
+    await authDb.user.deleteMany({ where: { id: { in: users } } });
+    setEntitlementsResolver();
+    vi.unstubAllEnvs();
+  });
+
+  async function installation(name: string, scope = primary) {
+    const created = await member("/commerce/installations", "POST", { name, connectorType: "test-fixture" }, scope);
+    expectStatus(created, 201);
+    return activate("installations", created.json<Identity>(), scope);
+  }
+
+  const issue = async (target: Identity, channelIds: string[] = [], extras: object = {}, scope = primary) => {
+    const response = await member(`/commerce/installations/${target.id}/keys`, "POST", {
+      name: "Synthetic connector key", expectedRevision: target.revision,
+      scopes: keyScopes, confirmWrite: true,
+      grants: channelIds.map((channelId) => ({ channelId, capabilities })), ...extras,
+    }, scope);
+    expectStatus(response, 201);
+    return response.json<Key>();
+  };
+
+  const processReceipt = async (receipt: Receipt) => {
+    const job = await scopedRead(primary.workspaceId, primary.projectId, async (tx) =>
+      (await list(tx, primary, "jobs")).find((row) => {
+        const payload = data(row);
+        return payload.topic === "commerce_discovery" && payload.resourceId === receipt.id && payload.revision === String(receipt.revision);
+      }),
+    );
+    expect(job).toBeDefined();
+    await commerceDiscoveryJob.handler({
+      scope: { ...primary, userId: "worker" }, jobId: job!.id, job: data(job!), executionMode: "test",
+    });
+  };
+
+  it("keeps decisions, channel data and sync receipts under live project and installation grants", async () => {
+    const first = await installation("First installation");
+    const second = await installation("Second installation");
+    const other = await installation("Foreign installation", foreign);
+    const discoveryKey = await issue(first);
+    const otherKey = await issue(other, [], {}, foreign);
+
+    const editorList = await member("/commerce/installations", "GET", undefined, primary, "editor");
+    expectStatus(editorList, 200);
+    expect(editorList.json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/installations", "POST", { name: "Denied", connectorType: "test-fixture" }, primary, "editor"), 403);
+    expectStatus(await member(`/commerce/installations/${other.id}`), 404);
+    expectStatus(await member("/api-keys", "POST", { name: "Denied", scopes: [commerceScopes.channelRead] }), 400);
+
+    const request = {
+      protocolVersion: "v1", connectorVersion: "1.0.0",
+      expectedRevision: first.revision, capabilities,
+    };
+    const reported = await machine(discoveryKey.token, prefix + "/installation/capabilities", "PUT", request);
+    expectStatus(reported, 200);
+    expect(reported.json()).toMatchObject({ id: first.id, effectiveCapabilities: [] });
+    const updated = reported.json<Identity>();
+    expectStatus(await machine(discoveryKey.token, prefix + "/installation/capabilities", "PUT", request), 409);
+
+    const report = {
+      reportId: randomUUID(), sourceRevision: "source-1", sequence: 1, observedAt: new Date().toISOString(),
+      items: [
+        { ...accountIdentity, kind: "account", name: "Account A" },
+        { ...accountIdentity, kind: "shop", externalChannelId: "shop-a", name: "Shop A", locale: "de-DE", currency: "EUR", capabilities },
+        { ...accountIdentity, kind: "marketplace", externalChannelId: "market-a", name: "Market A", locale: "en-GB", currency: "GBP", capabilities },
+        { ...accountIdentity, externalAccountId: "account-b", kind: "account", name: "Account B" },
+      ],
+    };
+    const reportResponse = await machine(discoveryKey.token, discovery, "POST", report);
+    expectStatus(reportResponse, 202);
+    const receipt = reportResponse.json<Receipt>();
+    expect(receipt.state).toBe("accepted");
+    expectStatus(await machine(otherKey.token, `${discovery}/${receipt.id}`), 404);
+    expect((await machine(discoveryKey.token, discovery, "POST", report)).json().id).toBe(receipt.id);
+    await processReceipt(receipt);
+    expect((await machine(discoveryKey.token, `${discovery}/${receipt.id}`)).json().state).toBe("applied");
+
+    const proposals = (await member("/commerce/proposals")).json().items as (Identity & { kind: string; payload: { name: string } })[];
+    expect(proposals).toHaveLength(4);
+    const decide = (row: typeof proposals[number], who: keyof typeof cookies = "owner") =>
+      member(`/commerce/proposals/${row.id}/decision`, "POST", { decision: "accept", expectedRevision: row.revision }, primary, who);
+    const shopProposal = proposals.find((row) => row.kind === "shop")!;
+    expectStatus(await decide(shopProposal), 409);
+    expectStatus(await decide(shopProposal, "editor"), 403);
+    for (const proposal of proposals.filter((row) => row.kind === "account")) {
+      const accepted = await decide(proposal);
+      expectStatus(accepted, 200);
+      const account = await member(`/commerce/accounts/${accepted.json().targetId}`);
+      await activate("accounts", account.json<Identity>());
+    }
+    const channelIds: string[] = [];
+    for (const proposal of proposals.filter((row) => row.kind !== "account")) {
+      const accepted = await decide(proposal);
+      expectStatus(accepted, 200);
+      const channel = await member(`/commerce/channels/${accepted.json().targetId}`);
+      channelIds.push((await activate("channels", channel.json<Identity>())).id);
+    }
+    expect((await member("/commerce/proposals")).json().items).toEqual([]);
+    expect((await member("/commerce/accounts")).json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/accounts", "POST", { ...accountIdentity, installationId: second.id, name: "Duplicate identity" }), 409);
+    expect((await machine(discoveryKey.token, prefix + "/channels")).json().items).toEqual([]);
+    const [channelId, alternate] = channelIds as [string, string];
+    const channel = `${prefix}/channels/${channelId}`;
+    const sync = channel + "/sync";
+    const preGrant = await member(`/commerce/installations/${first.id}/keys`, "POST", {
+      name: "Undeclared capability", expectedRevision: updated.revision, scopes: keyScopes, confirmWrite: true,
+      grants: [{ channelId, capabilities: ["orders.write"] }],
+    });
+    expectStatus(preGrant, 422);
+    expect(preGrant.json().error.code).toBe("COMMERCE_GRANT_UNDECLARED");
+    const channelKey = await issue(updated, [channelId, alternate], { replacesKeyId: discoveryKey.id });
+    expectStatus(await machine(discoveryKey.token, prefix + "/installation"), 404);
+    expect((await machine(channelKey.token, discovery, "POST", report)).json()).toMatchObject({ id: receipt.id, state: "applied" });
+
+    const page = await machine(channelKey.token, prefix + "/channels?limit=1");
+    expectStatus(page, 200);
+    expect(page.json().items).toHaveLength(1);
+    expect((await machine(channelKey.token, prefix + `/channels?limit=1&cursor=${page.json().nextCursor}`)).json().items).toHaveLength(1);
+    const profile = await machine(channelKey.token, channel);
+    expectStatus(profile, 200);
+    expect(profile.json().effectiveCapabilities).toEqual(["channel.read", "media.read", "sync.read", "sync.report"]);
+    expectStatus(await machine(otherKey.token, channel), 404);
+    expectStatus(await machine(channelKey.token, `/api/v1/inventory/media/${randomUUID()}?channelId=${channelId}`), 404);
+    expectStatus(await machine(channelKey.token, `/api/v1/sales/commerce-pricing/lists?on=2026-12-27&currency=EUR&channelId=${channelId}`), 404);
+    await scopedRead(primary.workspaceId, primary.projectId, (tx) => assertSalesPriceChannels(tx, primary, [channelId]));
+    await expect(scopedRead(foreign.workspaceId, foreign.projectId, (tx) =>
+      assertSalesPriceChannels(tx, foreign, [channelId]))).rejects.toMatchObject({ code: "SALES_PRICE_CHANNEL_UNAVAILABLE" });
+
+    const snapshotRequest = { stream: "channel-profile", schemaRevision: 1 };
+    const snapshotIdempotency = randomUUID();
+    const snapshot = await machine(channelKey.token, sync + "/snapshots", "POST", snapshotRequest, snapshotIdempotency);
+    expectStatus(snapshot, 202);
+    const { id: snapshotId, baseCursor } = snapshot.json();
+    const prior = profile.json();
+    const patch = await member(`/commerce/channels/${channelId}`, "PATCH", {
+      name: "Updated channel", locale: prior.locale, currency: prior.currency, expectedRevision: prior.revision,
+    });
+    expectStatus(patch, 200);
+    const items = await machine(channelKey.token, sync + `/snapshots/${snapshotId}/items`);
+    expect(items.json().items[0].payload.name).toBe(prior.name);
+    const changesUrl = `${sync}/changes?stream=channel-profile&cursor=`;
+    const changes = await machine(channelKey.token, changesUrl + baseCursor);
+    expectStatus(changes, 200);
+    expect(changes.json().items).toMatchObject([{ resourceId: channelId, operation: "upsert", revision: prior.revision + 1 }]);
+    const appliedCursor = changes.json().highWatermark;
+    expectStatus(await machine(channelKey.token,
+      `${prefix}/channels/${alternate}/sync/changes?stream=channel-profile&cursor=${baseCursor}`), 410);
+    const failure = {
+      stream: "channel-profile", eventRef: randomUUID(), expectedRevision: prior.revision + 1,
+      errorCode: "CONNECTOR_UNAVAILABLE", retryAfterSeconds: 30,
+    };
+    expectStatus(await machine(channelKey.token, sync + "/status", "PUT", failure), 200);
+    expect((await machine(channelKey.token, channel)).json().sync).toMatchObject({
+      errorCode: "CONNECTOR_UNAVAILABLE", nextRetryAt: expect.any(String),
+    });
+    expectStatus(await machine(channelKey.token, sync + "/checkpoints", "POST", {
+      stream: "channel-profile", checkpointRef: randomUUID(), appliedCursor: baseCursor,
+    }), 200);
+    expect((await machine(channelKey.token, channel)).json().sync.errorCode).toBe("CONNECTOR_UNAVAILABLE");
+    const checkpoint = { stream: "channel-profile", checkpointRef: randomUUID(), appliedCursor };
+    expectStatus(await machine(channelKey.token, sync + "/checkpoints", "POST", checkpoint), 200);
+    expectStatus(await machine(channelKey.token, sync + "/status", "PUT", { ...failure, eventRef: randomUUID() }), 409);
+    expect((await machine(channelKey.token, channel)).json().sync).toMatchObject({ errorCode: null, nextRetryAt: null });
+
+    const rotated = await issue(updated, channelIds, { replacesKeyId: channelKey.id, overlapHours: 1 });
+    expectStatus(await machine(channelKey.token, channel), 200);
+    expect((await machine(rotated.token, sync + "/snapshots", "POST", snapshotRequest, snapshotIdempotency)).json().id).toBe(snapshotId);
+    expectStatus(await machine(rotated.token, sync + "/checkpoints", "POST", checkpoint), 200);
+    const reconciliation = await machine(rotated.token, sync + "/reconciliations", "POST", {
+      stream: "channel-profile", reconciliationRef: randomUUID(), appliedCursor,
+    });
+    expectStatus(reconciliation, 202);
+    expect(reconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
+
+    const inactive = await member(`/commerce/channels/${channelId}/status`, "POST", { status: "inactive", expectedRevision: prior.revision + 1 });
+    expectStatus(inactive, 200);
+    expectStatus(await machine(rotated.token, channel), 404);
+    const withdrawal = await machine(rotated.token, changesUrl + baseCursor);
+    expectStatus(withdrawal, 200);
+    expect(withdrawal.json().items).toEqual([expect.objectContaining({ resourceId: channelId, operation: "tombstone" })]);
+    expect(withdrawal.json().items[0]).not.toHaveProperty("payload");
+    await activate("channels", inactive.json<Identity>());
+    expectStatus(await machine(rotated.token, changesUrl + baseCursor), 410);
+
+    const newReport = { ...report, reportId: randomUUID(), sourceRevision: "source-2", sequence: 2, items: [{ ...report.items[0], name: "New proposal" }] };
+    const pending = await machine(rotated.token, discovery, "POST", newReport);
+    expectStatus(pending, 202);
+    expectStatus(await member(`/commerce/keys/${rotated.id}/channels/${channelId}/revoke`, "POST", { expectedRevision: 1 }), 200);
+    expectStatus(await machine(rotated.token, channel), 404);
+    expectStatus(await member(`/commerce/keys/${rotated.id}/revoke`, "POST", {}), 200);
+    await processReceipt(pending.json<Receipt>());
+    expect((await machine(channelKey.token, `${discovery}/${pending.json().id}`)).json()).toMatchObject({
+      state: "rejected", reasonCodes: ["COMMERCE_AUTHORITY_UNAVAILABLE"],
+    });
+  });
+
+  it("binds generic listings to eligible native articles and delivers revisioned withdrawals", async () => {
+    const source = await installation("Catalog fixture");
+    const enrollment = await issue(source);
+    const declared = [...capabilities, "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report"];
+    const declaration = await machine(enrollment.token, prefix + "/installation/capabilities", "PUT", {
+      protocolVersion: "v1", connectorVersion: "1.0", expectedRevision: source.revision, capabilities: declared,
+    });
+    expectStatus(declaration, 200);
+    const install = declaration.json<Identity>();
+    const accountResponse = await member("/commerce/accounts", "POST", {
+      ...accountIdentity, externalAccountId: "catalog-account", installationId: install.id, name: "Catalog account",
+    });
+    expectStatus(accountResponse, 201);
+    const account = await activate("accounts", accountResponse.json<Identity>());
+    const channels: Identity[] = [];
+    for (const n of [1, 2, 3]) {
+      const row = await member("/commerce/channels", "POST", {
+        accountId: account.id, externalChannelId: `catalog-shop-${n}`, name: `Catalog shop ${n}`,
+        kind: "shop", locale: "de-DE", currency: "EUR", capabilities: declared,
+      });
+      expectStatus(row, 201);
+      channels.push(await activate("channels", row.json<Identity>()));
+    }
+    const key = await issue(install, [], { grants: channels.map(({ id: channelId }) => ({ channelId, capabilities: declared })) });
+    const isolatedKey = await issue(install, [], { grants: [{ channelId: channels[1]!.id, capabilities: declared }] });
+
+    async function createArticle(sku: string) {
+      const response = await member("/inventory/articles", "POST", { sku, name: sku, baseUnitCode: "piece", activate: true });
+      expectStatus(response, 200);
+      return response.json().id as string;
+    }
+    const articleId = await createArticle("AP06-03-BASE");
+    const catalogGroup = async (path: string, data: object) => {
+      const response = await member("/inventory/" + path, "POST", data);
+      expectStatus(response, 200);
+      return response.json();
+    };
+    const taxonomy = await catalogGroup("attribute-groups", { code: "CATALOG_TEST", name: "Synthetic catalog attributes" });
+    const axis = await catalogGroup("attributes", {
+      code: "CATALOG_SIZE", name: "Synthetic size", groupId: taxonomy.id, kind: "single", variantAxis: true,
+    });
+    const red = await catalogGroup(`attributes/${axis.id}/options`, { code: "SHORT", name: "Short" });
+    const blue = await catalogGroup(`attributes/${axis.id}/options`, { code: "LONG", name: "Long" });
+    const { group } = await catalogGroup("variant-groups", {
+      code: "CATALOG_SHIRT", name: "Synthetic shirt", baseUnitCode: "piece", axisIds: [axis.id],
+    });
+    const groupId = group.id;
+    const variantFixture = await catalogGroup(`variant-groups/${groupId}/apply`, {
+      version: group.version, activate: true,
+      variants: [{ sku: "AP06-03-VARIANT", optionIds: [red.id] }, { sku: "AP06-03-SIBLING", optionIds: [blue.id] }],
+    });
+    const variantId = variantFixture.variants.find(({ sku }: { sku: string }) => sku === "AP06-03-VARIANT").articleId as string;
+    const siblingId = variantFixture.variants.find(({ sku }: { sku: string }) => sku === "AP06-03-SIBLING").articleId as string;
+    const assignments = "/commerce/catalog/assignments";
+    const channelIds = channels.map(({ id }) => id);
+    const [first, second, third] = channelIds as [string, string, string];
+    const nativeListings = "/commerce/catalog/listings";
+    const mainPath = `${prefix}/channels/${first}`;
+    const sync = mainPath + "/catalog-sync";
+    const assign = (subjects: { kind: string; id: string }[], ids: string[], status = "active") =>
+      member(assignments, "POST", { subjects, channels: ids, status });
+    const article = { kind: "article", id: articleId };
+    expectStatus(await assign([article], channelIds), 200);
+    expect((await assign([article], channelIds)).json().changed).toBe(0);
+    expectStatus(await assign([{ kind: "article", id: variantId }], [first]), 200);
+    expectStatus(await machine(key.token, mainPath + `/articles/${siblingId}`), 404);
+    expectStatus(await assign([{ kind: "variant-group", id: groupId }], [second]), 200);
+    expect((await machine(key.token, `${prefix}/channels/${second}/articles/${groupId}/variants`)).json().items.length).toBe(2);
+    expectStatus(await assign([{ kind: "article", id: siblingId }], [second], "inactive"), 200);
+    expect((await machine(key.token, `${prefix}/channels/${second}/articles/${groupId}/variants`)).json().items).toMatchObject([
+      { id: variantId, assignment: "inherited", variantGroupId: groupId },
+    ]);
+    const found = await machine(key.token, mainPath + "/articles?q=BASE&limit=1");
+    expectStatus(found, 200);
+    expect(found.json().items).toMatchObject([{ id: articleId, assignment: "direct" }]);
+    expectStatus(await machine(isolatedKey.token, mainPath + "/articles"), 404);
+    expectStatus(await member(assignments, "POST", { subjects: [article], channels: [first], status: "removed" }, primary, "editor"), 403);
+    expect((await member(`/commerce/catalog/subjects/article/${articleId}`)).json().listings).toEqual([]);
+
+    const create = async (target: string, remoteId: string, nativeId = articleId) => {
+      const response = await member(nativeListings, "POST", {
+        channelId: target, articleId: nativeId,
+        references: { externalListingId: remoteId, externalSku: "SAME-SKU", externalProductId: "GROUPED" },
+      });
+      expectStatus(response, 201);
+      return response.json();
+    };
+    const listing = await create(first, "remote-main");
+    const parallel = await create(second, "remote-secondary");
+    const variantListing = await create(first, "remote-variant", variantId);
+    expect(listing.desiredState).toBe("unpublished");
+    expect(parallel.references.externalListingId).toBe("remote-secondary");
+    expectStatus(await machine(key.token, mainPath + "/listing-references?externalProductId=GROUPED"), 409);
+    expect((await machine(key.token, mainPath + "/listing-references?externalProductId=GROUPED&externalListingId=remote-variant")).json().id).toBe(variantListing.id);
+    expectStatus(await machine(key.token, mainPath + `/listings/${parallel.id}`), 404);
+    const intended = await member(`${nativeListings}/${listing.id}`, "PATCH", { expectedRevision: listing.revision, desiredState: "published" });
+    expectStatus(intended, 200);
+    const publication = mainPath + `/listings/${listing.id}/publication-report`;
+    const report = {
+      eventRef: "published-1", expectedTargetRevision: intended.json().targetRevision, sourceRevision: "platform-1",
+      sequence: 1, observedState: "published", references: { externalIdentifiers: [{ kind: "asin", value: "FICTITIOUS" }] },
+    };
+    const writeOnly = await issue(install, [], {
+      scopes: [commerceScopes.channelRead, commerceScopes.listingReport],
+      grants: [{ channelId: first, capabilities: ["channel.read", "listing.report"] }],
+    });
+    expectStatus(await machine(writeOnly.token, publication, "PUT", report), 403);
+    const accepted = await machine(key.token, publication, "PUT", report);
+    expectStatus(accepted, 200);
+    expect(accepted.json()).toMatchObject({ desiredState: "published", observedState: "published", references: { externalIdentifiers: [{ kind: "asin", value: "FICTITIOUS" }] } });
+    expectStatus(await machine(key.token, publication, "PUT", report), 200);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, eventRef: "same-sequence" }), 409);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, eventRef: "stale-target", sequence: 2, expectedTargetRevision: listing.targetRevision }), 409);
+    expect((await machine(key.token, mainPath + "/listing-references?identifierKind=asin&identifierValue=FICTITIOUS")).json().id).toBe(listing.id);
+
+    const nativeChannel = (id: string) => `/commerce/channels/${id}`;
+    const contentPath = (channelId: string, id = articleId) => `${nativeChannel(channelId)}/content/article/${id}`;
+    const machineContent = mainPath + `/articles/${articleId}/content`;
+    const contentSync = mainPath + "/content-sync";
+    await authDb.project.update({ where: { id: primary.projectId }, data: { language: "en", contentLanguages: ["en", "de"] } });
+    expectStatus(await machine(key.token, machineContent), 404);
+    for (const [index, channelId] of channelIds.entries()) {
+      expectStatus(await member(contentPath(channelId), "PUT", {
+        expectedRevision: 0, data: { texts: { en: { productTitle: `Channel title ${index}` } } },
+      }), 200);
+      const effective = await member(contentPath(channelId) + "?locale=en");
+      expectStatus(effective, 200);
+      expect(effective.json().content.fields.productTitle).toBe(`Channel title ${index}`);
+    }
+    expectStatus(await member(contentPath(first), "PUT", {
+      expectedRevision: 0, data: { texts: { en: { productTitle: "Stale" } } },
+    }), 409);
+    expectStatus(await member(contentPath(first), "GET", undefined, foreign), 404);
+    expectStatus(await member(`${nativeChannel(second)}/content/variant-group/${groupId}`, "PUT", {
+      expectedRevision: 0, data: { texts: { en: { name: "Father channel name" } } },
+    }), 200);
+    const inherited = await member(contentPath(second, variantId) + "?locale=en");
+    expectStatus(inherited, 200);
+    expect(inherited.json().content).toMatchObject({ fields: { name: "Father channel name" }, sources: { name: { source: "inherited", locale: "en" } } });
+    const nativeVariant = await member(contentPath(first, variantId) + "?locale=en");
+    expectStatus(nativeVariant, 200);
+    expect(nativeVariant.json().content.fields.name).not.toBe("Father channel name");
+    expectStatus(await member(contentPath(second, variantId), "PUT", { expectedRevision: 0, data: { texts: { en: { name: null } } } }), 200);
+    expect((await member(contentPath(second, variantId) + "?locale=en")).json().content.sources.name.source).toBe("empty");
+    expectStatus(await member(contentPath(second, variantId), "PUT", { expectedRevision: 1, data: { texts: {} } }), 200);
+    expect((await member(contentPath(second, variantId) + "?locale=en")).json().content.fields.name).toBe("Father channel name");
+    expect((await member(contentPath(second, variantId) + "?locale=de")).json().content.fields.name).not.toBe("Father channel name");
+
+    const reportId = randomUUID();
+    const taxonomyReportPath = mainPath + "/taxonomy/reports";
+    const proposal = { reportId, sourceRevision: "taxonomy-1", sequence: "1", mode: "full", baseRevision: null, parts: 2 };
+    const part1 = { ...proposal, part: 1, categories: [{ id: "footwear", name: "Footwear" }, { id: "boots", name: "Boots", parentId: "footwear" }] };
+    const part2 = { ...proposal, part: 2, attributes: [
+      { id: "length", name: "Length", kind: "measurement", unitCode: "cm", required: true, categoryIds: ["boots"] },
+    ] };
+    expectStatus(await machine(isolatedKey.token, taxonomyReportPath, "POST", part1), 404);
+    const secondTaxonomy = `${prefix}/channels/${second}/taxonomy/reports`;
+    expectStatus(await machine(isolatedKey.token, secondTaxonomy, "POST", part1), 202);
+    expect((await member(`${nativeChannel(second)}/taxonomy/reports/${reportId}`)).json().received).toBe(1);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part2), 202);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }), 409);
+    expect((await machine(key.token, mainPath + "/taxonomy/categories")).json().items).toEqual([]);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part1), 202);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part1), 202);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", { ...part1, categories: [] }), 409);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }, primary, "editor"), 403);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }), 200);
+    expect((await machine(key.token, mainPath + "/taxonomy/categories?limit=1")).json()).toMatchObject({
+      items: [{ id: "boots", parentId: "footwear" }], revision: "taxonomy-1", nextCursor: expect.any(String),
+    });
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", {
+      ...part1, reportId: randomUUID(), sequence: "2", sourceRevision: "outdated", mode: "delta", baseRevision: "obsolete",
+    }), 409);
+    const category = await catalogGroup("categories", { name: "Synthetic category", parentId: null, sortOrder: 0 });
+    const mapping = `${nativeChannel(first)}/taxonomy/mappings/category`;
+    expectStatus(await member(mapping, "PUT", [{ nativeId: category.id, expectedRevision: 0, data: { ids: ["boots"], primaryId: "boots" } }]), 200);
+
+    expectStatus(await member(`${nativeChannel(first)}/content-policy`, "PUT", {
+      expectedRevision: 0, enabled: true, locales: ["en"], requiredFields: ["name", "productTitle"], requireCategory: true, requireMedia: false,
+    }), 200);
+    const photo = await solidRaster("#4a6b80", 24, 16);
+    const mediaPath = `/inventory/articles/${articleId}/media`;
+    const upload = await app.inject({
+      method: "POST", url: `/api/projects/${primary.projectId}${mediaPath}/upload?kind=image&role=product`,
+      headers: { origin, cookie: cookies.owner, [CLIENT_IP_HEADER]: ip(), "content-type": "application/octet-stream",
+        "x-file-type": "image/png", "x-file-name": "synthetic.png" },
+      payload: photo.bytes,
+    });
+    expectStatus(upload, 201);
+    const asset = upload.json().item;
+    const external = await member(`${mediaPath}/${asset.id}`, "PATCH", { version: asset.version, visibility: "external" });
+    expectStatus(external, 200);
+    const releaseInput = { assignmentId: asset.id, versionId: asset.currentVersion.id };
+    expectStatus(await member(`${nativeChannel(first)}/media-releases`, "POST", releaseInput, primary, "editor"), 403);
+    const channelRelease = await member(`${nativeChannel(first)}/media-releases`, "POST", releaseInput);
+    expectStatus(channelRelease, 200);
+    const releaseId = channelRelease.json().id;
+    const mediaUrl = `/api/v1/inventory/media/${releaseId}?articleId=${articleId}&channelId=${first}&listingId=${listing.id}`;
+    expectStatus(await machine(key.token, mediaUrl), 404);
+    const updateDraft = (expectedRevision: number, title: string | null, unitCode: string) => member(contentPath(first), "PUT", {
+      expectedRevision, data: { texts: { en: { productTitle: title, slug: "Trail Boot" } }, categories: { ids: ["boots"], primaryId: "boots" },
+        attributes: [{ id: "length", value: { kind: "measurement", number: "2", unitCode } }],
+        gallery: { items: [{ releaseId, captions: { en: { altText: "Synthetic only" } } }], mainId: releaseId } },
+    });
+    expectStatus(await updateDraft(1, "First valid content", "kg"), 200);
+    const approve = (expectedRevision: number) => member(`${nativeListings}/${listing.id}`, "PATCH", {
+      expectedRevision, desiredState: "published", approveContent: true,
+    });
+    const approvalRevision = accepted.json().revision;
+    const invalid = await approve(approvalRevision);
+    expectStatus(invalid, 409);
+    expect(invalid.json().error.code).toBe("COMMERCE_CONTENT_NOT_READY");
+    expectStatus(await updateDraft(2, "First valid content", "m"), 200);
+    const approved = await approve(approvalRevision);
+    expectStatus(approved, 200);
+    const published = await machine(key.token, machineContent);
+    expectStatus(published, 200);
+    expect(published.json()).toMatchObject({
+      fields: { name: "AP06-03-BASE", productTitle: "First valid content", slug: "trail-boot" },
+      taxonomyRevision: "taxonomy-1", attributes: [{ id: "length", value: { kind: "measurement", number: "200", unitCode: "cm" } }],
+      readiness: { ready: true, price: "not_evaluated", inventory: "not_evaluated" }, version: 1,
+    });
+    expect(published.json().media).toMatchObject([{ releaseId, versionId: asset.currentVersion.id, altText: "Synthetic only", main: true }]);
+    const deliveredMedia = await machine(key.token, mediaUrl);
+    expectStatus(deliveredMedia, 200);
+    expect(deliveredMedia.headers["content-type"]).toMatch(/^image\//);
+    expectStatus(await machine(key.token, mediaUrl.replace(`channelId=${first}`, `channelId=${second}`)), 404);
+    expectStatus(await machine(isolatedKey.token, mediaUrl), 404);
+    const nonCommerce = await member("/api-keys", "POST", { name: "Synthetic media reader", scopes: ["inventory:media.read"] });
+    expectStatus(nonCommerce, 201);
+    expectStatus(await machine(nonCommerce.json().token, mediaUrl), 404);
+    const publicRelease = await member(`${mediaPath}/${asset.id}/release`, "POST", {
+      version: external.json().version, versionId: asset.currentVersion.id, confirmed: true, scope: "public",
+    });
+    expectStatus(publicRelease, 200);
+    const publicUrl = `/api/v1/inventory/media/${publicRelease.json().release.id}`;
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    expectStatus(await machine(key.token, `${publicUrl}?articleId=${articleId}&channelId=${first}&listingId=${listing.id}`), 404);
+    expectStatus(await machine(isolatedKey.token, machineContent), 404);
+    expectStatus(await updateDraft(3, null, "m"), 200);
+    expectStatus(await approve(approved.json().revision), 409);
+    expect((await machine(key.token, machineContent)).json()).toEqual(published.json());
+    const pinnedListing = await machine(key.token, mainPath + `/listings/${listing.id}`);
+    expect(pinnedListing.json().targetRevision).toBe(approved.json().targetRevision);
+
+    const receipt = await machine(key.token, contentSync + "/snapshots", "POST", { stream: "content" });
+    expectStatus(receipt, 202);
+    const contentBase = receipt.json().baseCursor as string;
+    const feedPage = await machine(key.token, contentSync + `/snapshots/${receipt.json().id}/items`);
+    expectStatus(feedPage, 200);
+    expect(feedPage.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "content", resourceId: listing.id }), expect.objectContaining({ kind: "taxonomy", resourceId: first }),
+    ]));
+    const retirement = { ...proposal, reportId: randomUUID(), sourceRevision: "taxonomy-2", sequence: "2", mode: "delta",
+      baseRevision: "taxonomy-1", parts: 1, part: 1, removedCategoryIds: ["boots"], removedAttributeIds: ["length"] };
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", retirement), 202);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${retirement.reportId}/decision`, "POST", { accept: true }), 200);
+    expect((await machine(key.token, mainPath + "/taxonomy/mappings?state=invalid")).json().items).toMatchObject([{ nativeId: category.id, valid: false }]);
+    expect((await machine(key.token, machineContent)).json()).toEqual(published.json());
+    expectStatus(await member(`${nativeChannel(first)}/media-releases/${releaseId}`, "DELETE"), 204);
+    expectStatus(await machine(key.token, mediaUrl), 404);
+    expect((await machine(key.token, machineContent)).json().media).toEqual([]);
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_CONTENT", "false");
+    expectStatus(await machine(key.token, machineContent), 404);
+    expectStatus(await machine(key.token, mainPath + "/articles/" + articleId), 200);
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_CONTENT", "true");
+    const nativeCategories = Array.from({ length: 510 }, (_, index) => ({
+      id: randomUUID(), workspaceId: primary.workspaceId, projectId: primary.projectId, name: `Synthetic bulk ${index}`,
+    }));
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.inventoryCategory.createMany({ data: nativeCategories }));
+    const foundCategories = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const currentPage = await member(`${nativeChannel(first)}/taxonomy/mappings?kind=category&state=missing&q=Synthetic%20bulk&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+      expectStatus(currentPage, 200);
+      const result = currentPage.json<{ items: { id: string }[]; nextCursor: string | null }>();
+      for (const row of result.items) {
+        expect(foundCategories.has(row.id)).toBe(false);
+        foundCategories.add(row.id);
+      }
+      cursor = result.nextCursor;
+    } while (cursor);
+    expect(foundCategories.size).toBe(nativeCategories.length);
+    const ack = await machine(key.token, sync + "/snapshots", "POST", { stream: "article-listing", schemaRevision: 1 });
+    expectStatus(ack, 202);
+    const { id: snapshotId, baseCursor } = ack.json();
+    const snapshotUrl = sync + `/snapshots/${snapshotId}/items`;
+    const firstPage = await machine(key.token, snapshotUrl + "?limit=1");
+    expectStatus(firstPage, 200);
+    expect(firstPage.json().items).toHaveLength(1);
+    expect(firstPage.json().nextCursor).toBeTruthy();
+
+    expectStatus(await assign([article], [first], "removed"), 200);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, sequence: 3, eventRef: "after-removal" }), 404);
+    expectStatus(await machine(key.token, mainPath + `/listings/${listing.id}`), 404);
+    expectStatus(await machine(key.token, machineContent), 404);
+    const contentDelta = await machine(key.token, contentSync + `/changes?stream=content&cursor=${contentBase}`);
+    expectStatus(contentDelta, 200);
+    expect(contentDelta.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "content", resourceId: listing.id, operation: "tombstone" }),
+      expect.objectContaining({ kind: "taxonomy", resourceId: first, operation: "upsert" }),
+      expect.objectContaining({ kind: "category", externalId: "boots", operation: "tombstone" }),
+      expect.objectContaining({ kind: "attribute", externalId: "length", operation: "tombstone" }),
+    ]));
+    expectStatus(await machine(key.token, contentSync + "/checkpoints", "POST", {
+      stream: "content", checkpointRef: "content-applied", appliedCursor: contentDelta.json().highWatermark,
+    }), 200);
+    const contentReconciliation = await machine(key.token, contentSync + "/reconciliations", "POST", {
+      stream: "content", reconciliationRef: "content-reconciled", appliedCursor: contentDelta.json().highWatermark,
+    });
+    expectStatus(contentReconciliation, 202);
+    expect(contentReconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
+    const snapshotAfter = await machine(key.token, snapshotUrl);
+    expectStatus(snapshotAfter, 200);
+    expect(snapshotAfter.json().items.map(({ resourceId }: { resourceId: string }) => resourceId)).not.toContain(articleId);
+    const changes = await machine(key.token, sync + `/changes?stream=article-listing&cursor=${baseCursor}`);
+    expectStatus(changes, 200);
+    expect(changes.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "article", resourceId: articleId, operation: "tombstone" }),
+      expect.objectContaining({ kind: "listing", resourceId: listing.id, operation: "tombstone" }),
+    ]));
+    expect(changes.json().items.every((item: { payload?: object }) => item.payload === undefined)).toBe(true);
+    const appliedCursor = changes.json().highWatermark;
+    expectStatus(await machine(key.token, sync + "/checkpoints", "POST", { stream: "article-listing", checkpointRef: "applied", appliedCursor }), 200);
+    const reconciliation = await machine(key.token, sync + "/reconciliations", "POST", { stream: "article-listing", reconciliationRef: "reconciled", appliedCursor });
+    expectStatus(reconciliation, 202);
+    expect(reconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
+
+    // A native sales block removes exposure even when the channel assignment is still active.
+    const variantRecord = await member(`/inventory/articles/${variantId}`);
+    expect(variantRecord.json().master.salesEnabled).toBe(true);
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.inventoryArticle.update({
+      where: { id: variantId, workspaceId: primary.workspaceId, projectId: primary.projectId },
+      data: { salesEnabled: false, version: { increment: 1 } },
+    }));
+    expectStatus(await machine(key.token, mainPath + `/articles/${variantId}`), 404);
+    const blocked = await machine(key.token, sync + `/changes?stream=article-listing&cursor=${appliedCursor}`);
+    expectStatus(blocked, 200);
+    expect(blocked.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ resourceId: variantId, operation: "tombstone" }),
+      expect.objectContaining({ resourceId: variantListing.id, operation: "tombstone" }),
+    ]));
+
+    const inactive = await member(`/commerce/channels/${third}/status`, "POST", { status: "inactive", expectedRevision: channels[2]!.revision });
+    expectStatus(inactive, 200);
+    expectStatus(await assign([article], [third]), 404);
+    expectStatus(await machine(key.token, `${prefix}/channels/${third}/articles`), 404);
+    const unchanged = await member(`/inventory/articles/${articleId}`);
+    expectStatus(unchanged, 200);
+    expect(unchanged.json()).toMatchObject({ sku: "AP06-03-BASE", name: "AP06-03-BASE" });
+  });
+
+  it("publishes independent channel price revisions through real Commerce grants", async () => {
+    const source = await installation("Price installation");
+    const enrollment = await issue(source);
+    const declared = [...capabilities, "catalog.read", "listing.read", "pricing.report"];
+    const declaration = await machine(enrollment.token, prefix + "/installation/capabilities", "PUT", {
+      protocolVersion: "v1", connectorVersion: "1.0", expectedRevision: source.revision, capabilities: declared,
+    });
+    expectStatus(declaration, 200);
+    const install = declaration.json<Identity>();
+    const accountResponse = await member("/commerce/accounts", "POST", {
+      ...accountIdentity, externalAccountId: "price-account", installationId: install.id, name: "Synthetic key price account",
+    });
+    expectStatus(accountResponse, 201);
+    const account = await activate("accounts", accountResponse.json<Identity>());
+    const channels: Identity[] = [];
+    for (const index of [1, 2, 3]) {
+      const row = await member("/commerce/channels", "POST", {
+        accountId: account.id, externalChannelId: `price-shop-${index}`, name: `Price shop ${index}`,
+        kind: "shop", locale: "de-DE", currency: "EUR", capabilities: declared,
+      });
+      expectStatus(row, 201);
+      channels.push(await activate("channels", row.json<Identity>()));
+    }
+    const taxClass = await member("/inventory/tax-classes", "POST", { code: "AP0605VAT", name: "Synthetic VAT" });
+    expectStatus(taxClass, 200);
+    const vat = taxClass.json<{ id: string; version: number }>();
+    expectStatus(await member(`/inventory/tax-classes/${vat.id}/rates`, "POST", {
+      version: vat.version, countryCode: "DE", basisPoints: 1900, effectiveFrom: "2026-01-01",
+    }), 200);
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.financeIssuerRelease.create({ data: {
+      id: randomUUID(), workspaceId: primary.workspaceId, projectId: primary.projectId,
+      profileVersion: 1, approvedBy: primary.userId, snapshot: {
+        legalName: "Synthetic issuer", address: { country: "DE", street: "Fixture Street" },
+      },
+    } }));
+    const article = await member("/inventory/articles", "POST", {
+      sku: "AP06-05-PRICE", name: "Synthetic price", baseUnitCode: "piece", activate: true, master: { taxClassId: vat.id },
+    });
+    expectStatus(article, 200);
+    const articleId = article.json<{ id: string }>().id;
+    const listed = await member("/commerce/catalog/assignments", "POST", {
+      subjects: [{ kind: "article", id: articleId }], channels: channels.map(({ id }) => id), status: "active",
+    });
+    expectStatus(listed, 200);
+
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    const tomorrow = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
+    const afterwards = new Date(now.getTime() + 172_800_000).toISOString().slice(0, 10);
+    const dates = { validFrom: day, validUntil: null, archived: false } as const;
+    const standardList = randomUUID();
+    const listIds = [randomUUID(), randomUUID(), standardList];
+    const ruleIds = listIds.map(() => randomUUID());
+    const rule = (index: number, net: string, version: number | null) => ({
+      ...dates, ruleId: ruleIds[index]!, requestId: randomUUID(), expectedVersion: version,
+      scope: "list" as const, articleId, listId: listIds[index]!, currency: "EUR" as const,
+      unitCode: "piece", customerId: null, groupId: null, priority: 0,
+      value: {
+        kind: "price" as const, net, campaign: false, combinable: false, convert: false,
+        ...(index === 0 && { channelId: channels[0]!.id, tiers: [{ minimum: "5", net: "80.00" }] }),
+      },
+    });
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      for (const [index, listId] of listIds.entries()) {
+        await publishPriceList(tx, primary, {
+          ...dates, listId, requestId: randomUUID(), code: `AP06-05-${index}`,
+          name: `Synthetic list ${index}`, currency: "EUR", standard: index === 2, expectedVersion: null,
+        });
+        await publishPriceRule(tx, primary, rule(index, ["89.00", "95.00", "100.00"][index]!, null), false);
+      }
+    });
+    const listingIds: string[] = [];
+    const approvals = [];
+    for (const [index, channel] of channels.entries()) {
+      const listing = await member("/commerce/catalog/listings", "POST", { channelId: channel.id, articleId });
+      expectStatus(listing, 201);
+      const { id: listingId, revision } = listing.json<Identity>();
+      listingIds.push(listingId);
+      expectStatus(await member(`/commerce/catalog/listings/${listingId}`, "PATCH", {
+        expectedRevision: revision, desiredState: "published",
+      }), 200);
+      const profile = await member(`/commerce/pricing/channels/${channel.id}/profile`, "PUT", {
+        expectedRevision: null, audience: "B2C", currency: "EUR", listId: index === 2 ? null : listIds[index],
+        allowStandardPrice: index === 2, destinationCountry: index === 1 ? "DE" : null, requireGross: index === 1, enabled: true,
+      });
+      expectStatus(profile, 200);
+      const { id: profileId } = profile.json<Identity>();
+      const preview = await member(`/commerce/pricing/listings/${listingId}/preview?profileId=${profileId}`);
+      expectStatus(preview, 200);
+      const draft = preview.json();
+      expect(draft.draft.unitNet).toBe(["89.00", "95.00", "100.00"][index]);
+      approvals.push({ listingId, profileId, digest: draft.digest,
+        expectedProfileRevision: draft.profileRevision, expectedReleaseVersion: draft.releaseVersion });
+    }
+    const key = await issue(install, [], { grants: channels.map(({ id: channelId }, index) => ({
+      channelId, capabilities: declared, salesPriceListIds: index === 2 ? [] : [listIds[index]], allowStandardPrice: index === 2,
+    })) });
+    const direct = (index: number) => `${prefix}/channels/${channels[index]!.id}/listings/${listingIds[index]}/price`;
+    expectStatus(await machine(key.token, direct(0)), 404);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }, primary, "editor"), 403);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }, foreign), 404);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }), 200);
+    for (const index of [0, 1, 2]) {
+      const released = await machine(key.token, direct(index));
+      expectStatus(released, 200);
+      expect(released.json()).toMatchObject({
+        unitNet: ["89.00", "95.00", "100.00"][index], unitGross: index === 1 ? "113.05" : null,
+        grossStatus: index === 1 ? "resolved" : "checkout_required",
+      });
+      expect(Object.keys(released.json())).not.toEqual(expect.arrayContaining(["floorNet", "margin", "purchasePrice", "rule"]));
+    }
+    const tier = await machine(key.token, direct(0) + "?quantity=5");
+    expectStatus(tier, 200);
+    expect(tier.json().unitNet).toBe("80.00");
+    const legacy = "/api/v1/sales/commerce-pricing";
+    const boundQuote = await machine(key.token, legacy + "/quote", "POST", {
+      articleId, channelId: channels[0]!.id, currency: "EUR", quantity: "1", on: day,
+    });
+    expectStatus(boundQuote, 200);
+    expect(boundQuote.json().unitNet).toBe("89.00");
+    expectStatus(await machine(key.token, legacy + "/quote", "POST", {
+      articleId, currency: "EUR", quantity: "1", on: day,
+    }), 404);
+    const path = `${prefix}/channels/${channels[0]!.id}/price-sync`;
+    const snapshot = await machine(key.token, path + "/snapshots", "POST", { stream: "price", schemaRevision: 1 });
+    expectStatus(snapshot, 202);
+    const current = snapshot.json();
+    const page = await machine(key.token, `${path}/snapshots/${current.id}/items`);
+    expectStatus(page, 200);
+    expect(page.json().items).toMatchObject([{ listingId: listingIds[0], kind: "price" }]);
+    expectStatus(await machine(key.token, path + "/checkpoints", "POST", {
+      stream: "price", appliedCursor: current.baseCursor, checkpointRef: "price-one-applied",
+    }), 200);
+    const reported = await machine(key.token, direct(0) + "-report", "PUT", {
+      profileId: approvals[0]!.profileId, expectedPriceRevision: page.json().items[0].priceRevision,
+      eventRef: "price-observed-one", sequence: 1, sourceRevision: "platform-one", observedAt: now.toISOString(),
+      currency: "EUR", unit: "piece", quantity: "1", basis: "net", amount: "87.00",
+    });
+    expectStatus(reported, 200);
+    const observed = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${approvals[0]!.profileId}`);
+    expectStatus(observed, 200);
+    expect(observed.json()).toMatchObject({
+      syncedRevision: page.json().items[0].priceRevision, observedPrice: { amount: "87.00" },
+    });
+
+
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceRule(tx, primary, rule(0, "110.00", 1), false);
+      const campaign = rule(0, "70.00", null);
+      await publishPriceRule(tx, primary, {
+        ...campaign, ruleId: randomUUID(), validFrom: tomorrow, validUntil: tomorrow, priority: 10,
+        value: { ...campaign.value, campaign: true, tiers: [] },
+      }, false);
+    });
+    expect((await machine(key.token, direct(0))).json().unitNet).toBe("89.00");
+    const first = approvals[0]!;
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: [first] }), 409);
+    const pending = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${first.profileId}`);
+    expectStatus(pending, 200);
+    const { digest, releaseVersion } = pending.json();
+    expect(pending.json().draft.unitNet).toBe("110.00");
+    expectStatus(await member("/commerce/pricing/approve", "POST", {
+      items: [{ ...first, digest, expectedReleaseVersion: releaseVersion }],
+    }), 200);
+    const update = await machine(key.token, direct(0));
+    expectStatus(update, 200);
+    expect(update.json().unitNet).toBe("110.00");
+    const delta = await machine(key.token, `${path}/changes?stream=price&cursor=${current.baseCursor}`);
+    expectStatus(delta, 200);
+    expect(delta.json().items).toMatchObject([{ operation: "upsert", payload: { priceRevision: update.json().priceRevision } }]);
+    const projected = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${first.profileId}&on=${tomorrow}`);
+    expectStatus(projected, 200);
+    expect(projected.json().approved.quote.unitNet).toBe("70.00");
+    const sweep = (on: string) => scoped(primary.workspaceId, primary.projectId, (tx) =>
+      priceScheduler.sweep(tx, primary, new Date(on)));
+    const priceHead = () => scopedRead(primary.workspaceId, primary.projectId, async (tx) =>
+      (await tx.commerceSyncState.findFirst({
+        where: { workspaceId: primary.workspaceId, projectId: primary.projectId, channelId: channels[0]!.id, stream: "price" },
+      }))!.sourceRevision);
+    const head = await priceHead();
+    await sweep(tomorrow);
+    expect(await priceHead()).toBe(head + 1);
+    await sweep(tomorrow);
+    expect(await priceHead()).toBe(head + 1);
+    await sweep(afterwards);
+    expect(await priceHead()).toBe(head + 2);
+
+    const removal = await member(`/commerce/pricing/keys/${key.id}/channels/${channels[0]!.id}/grant`, "PATCH", {
+      expectedRevision: 1, salesPriceListIds: [], allowStandardPrice: false,
+    });
+    expectStatus(removal, 200);
+    expectStatus(await machine(key.token, direct(0)), 404);
+    expectStatus(await machine(key.token, direct(1)), 200);
+
+    async function inventoryRecord(path: string, value: object) {
+      const result = await member("/inventory/" + path, "POST", value);
+      expectStatus(result, 200);
+      return result.json();
+    }
+    const group = await inventoryRecord("attribute-groups", { code: "PRICE_VARIANT", name: "Synthetic variant attributes" });
+    const axis = await inventoryRecord("attributes", {
+      code: "PRICE_SIZE", name: "Synthetic size", groupId: group.id, kind: "single", variantAxis: true,
+    });
+    const option = await inventoryRecord(`attributes/${axis.id}/options`, { code: "ONE", name: "One" });
+    const { group: variantGroup } = await inventoryRecord("variant-groups", {
+      code: "AP0605-PACK", name: "Synthetic variant group", baseUnitCode: "piece", axisIds: [axis.id],
+    });
+    const variantData = await inventoryRecord(`variant-groups/${variantGroup.id}/apply`, {
+      version: variantGroup.version, activate: true, variants: [{ sku: "AP0605-VARIANT", optionIds: [option.id] }],
+    });
+    const variantId: string = variantData.variants[0].articleId;
+    const variantChannel = channels[2]!.id;
+    const wholesaleList = randomUUID();
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceList(tx, primary, {
+        ...dates, listId: wholesaleList, requestId: randomUUID(), code: "AP0605-B2B",
+        name: "Synthetic wholesale", currency: "CHF", standard: false, expectedVersion: null,
+      });
+      const { value, ...ruleInput } = rule(1, "74.50", null);
+      await publishPriceRule(tx, primary, {
+        ...ruleInput, ruleId: randomUUID(), articleId: null, variantGroupId: variantGroup.id,
+        listId: wholesaleList, currency: "CHF", value,
+      }, false);
+      await publishVariantPricePolicy(tx, primary, variantId, {
+        kind: "price", mode: "inherit", currency: "CHF", listId: wholesaleList,
+        validFrom: day, requestId: randomUUID(), expectedVersion: null, reason: "Synthetic inherited CHF price",
+      });
+    });
+    expectStatus(await member("/commerce/catalog/assignments", "POST", {
+      subjects: [{ kind: "variant-group", id: variantGroup.id }], channels: [variantChannel], status: "active",
+    }), 200);
+    const variantListing = await member("/commerce/catalog/listings", "POST", { channelId: variantChannel, articleId: variantId });
+    expectStatus(variantListing, 201);
+    const variant = variantListing.json<Identity>();
+    expectStatus(await member(`/commerce/catalog/listings/${variant.id}`, "PATCH", {
+      expectedRevision: variant.revision, desiredState: "published",
+    }), 200);
+    const wholesaleProfile = await member(`/commerce/pricing/channels/${variantChannel}/profile`, "PUT", {
+      expectedRevision: null, audience: "B2B", currency: "CHF", listId: wholesaleList,
+      allowStandardPrice: false, destinationCountry: null, requireGross: false, enabled: true,
+    });
+    expectStatus(wholesaleProfile, 200);
+    const variantProfileId = wholesaleProfile.json<Identity>().id;
+    const variantBase = `/commerce/pricing/listings/${variant.id}`;
+    const variantPreview = await member(`${variantBase}/preview?profileId=${variantProfileId}`);
+    expectStatus(variantPreview, 200);
+    expect(variantPreview.json().draft.unitNet).toBe("74.50");
+    expectStatus(await member(`${variantBase}/approve`, "POST", {
+      profileId: variantProfileId, digest: variantPreview.json().digest, expectedProfileRevision: 1, expectedReleaseVersion: null,
+    }), 200);
+    const wholesale = await issue(install, [], { grants: [
+      { channelId: variantChannel, capabilities: declared, salesPriceListIds: [wholesaleList] },
+    ] });
+    const variantPrice = `${prefix}/channels/${variantChannel}/listings/${variant.id}/price?audience=B2B&currency=CHF`;
+    const inherited = await machine(wholesale.token, variantPrice);
+    expectStatus(inherited, 200);
+    expect(inherited.json()).toMatchObject({ articleId: variantId, unitNet: "74.50", currency: "CHF", audience: "B2B" });
+    expectStatus(await machine(key.token, variantPrice), 404);
+
+    const scheduledList = randomUUID();
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceList(tx, primary, {
+        ...dates, validFrom: tomorrow, listId: scheduledList, requestId: randomUUID(), code: "AP0605-FUTURE",
+        name: "Synthetic future price list", currency: "GBP", standard: false, expectedVersion: null,
+      });
+      const scheduledRule = rule(1, "60.00", null);
+      await publishPriceRule(tx, primary, {
+        ...scheduledRule, ruleId: randomUUID(), validFrom: tomorrow, listId: scheduledList, currency: "GBP",
+      }, false);
+    });
+    const futureProfile = await member(`/commerce/pricing/channels/${variantChannel}/profile`, "PUT", {
+      expectedRevision: null, audience: "B2C", currency: "GBP", listId: scheduledList,
+      allowStandardPrice: false, destinationCountry: null, requireGross: false, enabled: true,
+    });
+    expectStatus(futureProfile, 200);
+    const futureProfileId = futureProfile.json<Identity>().id;
+    const futureBase = `/commerce/pricing/listings/${listingIds[2]}`;
+    const future = await member(`${futureBase}/preview?profileId=${futureProfileId}&on=${tomorrow}`);
+    expectStatus(future, 200);
+    expect(future.json().draft.unitNet).toBe("60.00");
+    const planned = await member(`${futureBase}/approve`, "POST", {
+      profileId: futureProfileId, digest: future.json().digest, expectedProfileRevision: 1, expectedReleaseVersion: null,
+    });
+    expectStatus(planned, 200);
+    const target = () => scopedRead(primary.workspaceId, primary.projectId, (tx) =>
+      tx.commercePriceTarget.findFirstOrThrow({ where: { id: planned.json().targetId } }));
+    expect((await target()).nextChangeOn?.toISOString().slice(0, 10)).toBe(tomorrow);
+    expect((await target()).effectiveRevision).toBeNull();
+    await sweep(tomorrow);
+    expect((await target()).effectiveRevision).not.toBeNull();
+    const shared = channels.slice(0, 2).map(({ id: channelId }) => ({
+      channelId, expectedRevision: null, audience: "B2C", currency: "USD", listId: null,
+      allowStandardPrice: true, destinationCountry: null, requireGross: false, enabled: true,
+    }));
+    const savedProfiles = await member("/commerce/pricing/profiles", "PUT", { items: shared });
+    expectStatus(savedProfiles, 200);
+    expect(savedProfiles.json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/pricing/profiles", "PUT", { items: shared }), 409);
+  }, 120_000);
+
+
+  it("serializes three channels and native demand on the same position", async () => {
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "true");
+    const stockCapabilities = ["stock.read", "stock.consume", "stock.publication.report", "stock.reconcile", "sync.read", "sync.report"];
+    const fixture = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
+      await materializeBaseUnit(tx, primary, "piece");
+      const article = await tx.inventoryArticle.create({ data: {
+        ...tenant, id: randomUUID(), sku: "AP06-STOCK", name: "Synthetic stock article", unit: "piece", baseUnitCode: "piece",
+      } });
+      const warehouse = await tx.inventoryWarehouse.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-STOCK", name: "Synthetic stock warehouse",
+      } });
+      const bin = await tx.inventoryStockLocation.create({ data: {
+        ...tenant, id: randomUUID(), warehouseId: warehouse.id, code: "STOCK", name: "Stock", legacyKey: "AP06-stock-bin",
+      } });
+      const position = await tx.financeStockItem.create({ data: {
+        ...tenant, id: randomUUID(), articleId: article.id, sku: article.sku, variant: "", unit: article.unit,
+        stockLocationId: bin.id, location: bin.legacyKey, onHand: 1,
+      } });
+      const installation = await tx.commerceInstallation.create({ data: {
+        ...tenant, name: "Stock fixture", connectorType: "fixture-stock", status: "active", capabilities: stockCapabilities,
+      } });
+      const account = await tx.commercePlatformAccount.create({ data: {
+        ...tenant, installationId: installation.id, platformType: "fixture-stock", providerNamespace: "fixture",
+        externalAccountId: "stock", name: "Stock fixture", status: "active",
+      } });
+      const targets = [];
+      for (const externalChannelId of ["stock-a", "stock-b", "stock-c"]) {
+        const channel = await tx.commerceChannel.create({ data: {
+          ...tenant, accountId: account.id, externalChannelId, name: externalChannelId,
+          kind: "shop", locale: "en", currency: "EUR", status: "active", capabilities: stockCapabilities,
+        } });
+        await tx.commerceArticleAssignment.create({ data: {
+          ...tenant, channelId: channel.id, subjectKind: "article", subjectId: article.id, status: "active",
+        } });
+        const listing = await tx.commerceListing.create({ data: {
+          ...tenant, channelId: channel.id, articleId: article.id, externalIdentifiers: [], externalListingId: externalChannelId, desiredState: "published",
+        } });
+        targets.push({ channelId: channel.id, listingId: listing.id, warehouseId: warehouse.id });
+      }
+      return { position, targets, installation };
+    });
+    const channelPath = (channelId: string) => `/commerce/channels/${channelId}/stock`;
+    const requests = await Promise.all(fixture.targets.map(async ({ channelId, ...target }) => {
+      const response = await member(`${channelPath(channelId)}/availability?${new URLSearchParams(target)}`);
+      expectStatus(response, 200);
+      expect(response.json().availableQuantity).toBe(1);
+      return { path: `${channelPath(channelId)}/allocations`, input: {
+        ...target, requestRef: randomUUID(), quantity: 1, unitCode: "piece", expectedStockRevision: response.json().stockRevision,
+      } };
+    }));
+    expectStatus(await member(requests[0]!.path, "POST", requests[0]!.input, primary, "editor"), 403);
+    expectStatus(await member(requests[0]!.path, "POST", requests[0]!.input, foreign), 404);
+    const contenders = await Promise.all(requests.map(({ path, input }) => member(path, "POST", input)));
+    const winner = contenders.findIndex(response => response.statusCode === 201);
+    expect(contenders.map(response => response.statusCode).sort()).toEqual([201, 409, 409]);
+    const { path, input } = requests[winner]!;
+    const replay = await member(path, "POST", input);
+    expectStatus(replay, 201);
+    expect(replay.json()).toEqual(contenders[winner]!.json());
+    expectStatus(await member(path, "POST", { ...input, quantity: 2 }), 409);
+    const articlePath = `/inventory/articles/${fixture.position.articleId}`;
+    const nativeStock = await member(articlePath);
+    expectStatus(nativeStock, 200);
+    expect(nativeStock.json().positions).toMatchObject([{ id: fixture.position.id, onHand: 1, reserved: 0, available: 0, channelBound: 1 }]);
+    const winnerChannel = fixture.targets[winner]!.channelId;
+    const key = await issue(fixture.installation, [], { grants: [{ channelId: winnerChannel, capabilities: stockCapabilities }] });
+    const connector = `${prefix}/channels/${winnerChannel}`;
+    const availability = await machine(key.token, `${connector}/stock/availability?listingId=${input.listingId}`);
+    expectStatus(availability, 200);
+    expect(availability.json()).toMatchObject({ allocatedQuantity: 1, publishableQuantity: 1, unitCode: "piece" });
+    expect(availability.headers["cache-control"]).toBe("private, no-store");
+    const channelStatus = `/commerce/channels/${winnerChannel}/status`;
+    const inactive = await member(channelStatus, "POST", { status: "inactive", expectedRevision: 1 });
+    expectStatus(inactive, 200);
+    const paused = await member(`${channelPath(winnerChannel)}/status?listingId=${input.listingId}`);
+    expectStatus(paused, 200);
+    expect(paused.json()).toMatchObject({ status: "blocked", allocatedQuantity: 1, publishableQuantity: 0 });
+    expectStatus(await member(channelStatus, "POST", { status: "active", expectedRevision: inactive.json().revision }), 200);
+    const other = fixture.targets[(winner + 1) % fixture.targets.length]!;
+    expectStatus(await machine(key.token, `${prefix}/channels/${other.channelId}/stock/availability?listingId=${other.listingId}`), 404);
+    const snapshot = await machine(key.token, `${connector}/stock-sync/snapshots`, "POST", { stream: "stock", schemaRevision: 1 });
+    expectStatus(snapshot, 201);
+    const page = await machine(key.token, `${connector}/stock-sync/snapshots/${snapshot.json().id}`);
+    expectStatus(page, 200);
+    expect(page.json().items).toMatchObject([{ resourceId: input.listingId, data: { publishableQuantity: 1 } }]);
+    const allocationId = replay.json().id;
+    const consumption = { allocationId, requestRef: randomUUID(), expectedRevision: 1, quantity: 1, unitCode: "piece",
+      externalOrderId: "fixture-order", externalLineId: "fixture-order-line", sequence: 1, occurredAt: new Date().toISOString(),
+    };
+    expectStatus(await machine(key.token, `${connector}/stock/consumptions`, "POST", { ...consumption, sequence: 2 }), 409);
+    const consumed = await machine(key.token, `${connector}/stock/consumptions`, "POST", consumption);
+    expectStatus(consumed, 200);
+    expect(consumed.json()).toMatchObject({ consumedQuantity: 1, releasedQuantity: 0, revision: 2 });
+    const duplicate = await machine(key.token, `${connector}/stock/consumptions`, "POST", consumption);
+    expectStatus(duplicate, 200);
+    expect(duplicate.json()).toEqual(consumed.json());
+    const delta = await machine(key.token, `${connector}/stock-sync/changes?cursor=${snapshot.json().baseCursor}`);
+    expectStatus(delta, 200);
+    expect(delta.json().items).toMatchObject([{ resourceId: input.listingId, payload: { data: { publishableQuantity: 0 } } }]);
+    expect(delta.json().items).toHaveLength(1);
+    const checkpoint = await machine(key.token, `${connector}/stock-sync/checkpoints`, "POST", {
+      stream: "stock", appliedCursor: delta.json().highWatermark, checkpointRef: randomUUID(),
+    });
+    expectStatus(checkpoint, 200);
+    const reconciliation = { allocationId, requestRef: randomUUID(), expectedRevision: 2,
+      publicationSequence: 1, closedThroughConsumptionSequence: 1, outcome: "closed",
+    };
+    expectStatus(await machine(key.token, `${connector}/stock/reconciliations`, "POST", reconciliation), 409);
+    const publication = await machine(key.token, `${connector}/stock/publication-reports`, "POST", {
+      allocationId, requestRef: randomUUID(), expectedRevision: 2, sequence: 1,
+      appliedQuantity: 0, platformRevision: "fixture-platform-1", closedThroughConsumptionSequence: 1,
+    });
+    expectStatus(publication, 200);
+    const reconciled = await machine(key.token, `${connector}/stock/reconciliations`, "POST", { ...reconciliation, expectedRevision: 3 });
+    expectStatus(reconciled, 200);
+    expect(reconciled.json()).toMatchObject({ consumedQuantity: 1, releasedQuantity: 0, revision: 4 });
+    expectStatus(await machine(key.token, `${connector}/stock/receipts/${consumed.json().id}`), 200);
+
+    const observed = await scoped(primary.workspaceId, primary.projectId, async (tx) => ({
+      position: await tx.financeStockItem.findUnique({ where: { id: fixture.position.id } }),
+      claims: await tx.inventoryChannelAllocationLine.findMany({ where: { itemId: fixture.position.id } }),
+    }));
+    expect(observed.position).toMatchObject({ onHand: 1, reserved: 0, blocked: 0 });
+    expect(observed.claims).toMatchObject([{ quantity: 1, releasedQuantity: 0 }]);
+    await expect(scoped(primary.workspaceId, primary.projectId, (tx) => applyStockDelta(tx, primary, {
+      itemId: fixture.position.id, externalKey: randomUUID(), requestHash: "fixture-native-reservation",
+      kind: "reservation", delta: 0, reservedDelta: 1, reason: "Synthetic native demand",
+    }))).rejects.toMatchObject({ code: "STOCK_UNAVAILABLE" });
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await tx.financeStockItem.update({ where: { id: fixture.position.id }, data: { onHand: 2, version: { increment: 1 } } });
+    });
+    const { channelId, ...target } = fixture.targets[(winner + 1) % fixture.targets.length]!;
+    const fresh = await member(`${channelPath(channelId)}/availability?${new URLSearchParams(target)}`);
+    expectStatus(fresh, 200);
+    const stockRevision = fresh.json().stockRevision;
+    const reserveNative = (reservedDelta: number) => scoped(primary.workspaceId, primary.projectId, (tx) => applyStockDelta(tx, primary, {
+      itemId: fixture.position.id, externalKey: randomUUID(), requestHash: "fixture-native-race",
+      kind: "reservation", delta: 0, reservedDelta, reason: "Synthetic native race",
+    }));
+    const race = await Promise.allSettled([
+      reserveNative(1),
+      member(`${channelPath(channelId)}/allocations`, "POST", {
+        ...target, requestRef: randomUUID(), quantity: 1, unitCode: "piece", expectedStockRevision: stockRevision,
+      }),
+    ]);
+    expect(race[1].status).toBe("fulfilled");
+    if (race[1].status !== "fulfilled") throw race[1].reason;
+    expectStatus(race[1].value, race[0].status === "fulfilled" ? 409 : 201);
+    const final = await scoped(primary.workspaceId, primary.projectId, async (tx) => ({
+      item: await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.position.id } }),
+      channel: await tx.inventoryChannelAllocationLine.aggregate({ where: { itemId: fixture.position.id }, _sum: { quantity: true } }),
+    }));
+    expect(final.item.reserved + (final.channel._sum.quantity ?? 0)).toBe(2);
+    const count = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
+      const bin = await tx.inventoryStockLocation.create({ data: {
+        ...tenant, id: randomUUID(), warehouseId: target.warehouseId, code: "COUNT", name: "Count", legacyKey: "AP06-count-bin",
+      } });
+      const item = await tx.financeStockItem.create({ data: {
+        ...tenant, id: randomUUID(), articleId: fixture.position.articleId, sku: fixture.position.sku,
+        variant: "", unit: "piece", stockLocationId: bin.id, location: bin.legacyKey, onHand: 10, reserved: 6,
+      } });
+      return item;
+    });
+    const reason = "Confirm synthetic count";
+    const created = await member("/inventory/counts", "POST", {
+      requestId: randomUUID(), warehouseId: target.warehouseId, itemIds: [count.id],
+      kind: "scheduled", scheduledOn: "2026-12-01", blind: false, reason,
+    });
+    expectStatus(created, 200);
+    const countPath = `/inventory/counts/${created.json().id}`;
+    const started = await member(`${countPath}/start`, "POST", { requestId: randomUUID(), version: created.json().version, reason });
+    expectStatus(started, 200);
+    const reviewed = await member(`${countPath}/observe`, "POST", { requestId: randomUUID(), version: started.json().version, reason,
+      lines: [{ id: started.json().lines[0].id, onHand: 5, inspectionOnHand: 0 }],
+    });
+    expectStatus(reviewed, 200);
+    const approvePath = `${countPath}/approve`;
+    const approval = { requestId: randomUUID(), version: reviewed.json().version, reason };
+    expectStatus(await member(approvePath, "POST", approval), 409);
+    expectStatus(await member(approvePath, "POST", approval), 409);
+    const evidence = await scoped(primary.workspaceId, primary.projectId, async (tx) => ({
+      item: await tx.financeStockItem.findUnique({ where: { id: count.id } }),
+      findings: await tx.inventoryCountConflict.findMany({ where: { itemId: count.id } }),
+      movements: await tx.financeStockMovement.count({ where: { itemId: count.id } }),
+    }));
+    expect(evidence.item).toMatchObject({ onHand: 10, reserved: 6 });
+    expect(evidence.findings).toMatchObject([{ observedQuantity: 5, minimumQuantity: 6, resolvedAt: null }]);
+    expect(evidence.movements).toBe(0);
+    const blockedCount = await member(articlePath);
+    expectStatus(blockedCount, 200);
+    expect(blockedCount.json().positions).toContainEqual(expect.objectContaining({ id: count.id, available: 0, countConflict: true }));
+    const recount = await member(`${countPath}/recount`, "POST", { requestId: randomUUID(), version: reviewed.json().version, reason });
+    expectStatus(recount, 200);
+    const valid = await member(`${countPath}/observe`, "POST", { requestId: randomUUID(), version: recount.json().version, reason,
+      lines: [{ id: recount.json().lines[0].id, onHand: 8, inspectionOnHand: 0 }],
+    });
+    expectStatus(valid, 200);
+    expectStatus(await member(approvePath, "POST", { requestId: randomUUID(), version: valid.json().version, reason }), 200);
+    const corrected = await scoped(primary.workspaceId, primary.projectId, async (tx) => ({
+      item: await tx.financeStockItem.findUnique({ where: { id: count.id } }),
+      findings: await tx.inventoryCountConflict.findMany({ where: { itemId: count.id } }),
+    }));
+    expect(corrected.item).toMatchObject({ onHand: 8, reserved: 6 });
+    expect(corrected.findings).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+    const resolvedCount = await member(articlePath);
+    expectStatus(resolvedCount, 200);
+    expect(resolvedCount.json().positions.find((position: { id: string }) => position.id === count.id)?.countConflict).toBeUndefined();
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "false");
+    expectStatus(await member(path, "POST", input), 404);
+    expectStatus(await machine(key.token, `${connector}/stock/availability?listingId=${input.listingId}`), 404);
+    const retainedStock = await member(articlePath);
+    expectStatus(retainedStock, 200);
+    expect(retainedStock.json().positions).toContainEqual(expect.objectContaining({
+      id: fixture.position.id, available: 0, channelBound: 1,
+    }));
+    const drainReplay = await machine(key.token, `${connector}/stock/consumptions`, "POST", consumption);
+    expectStatus(drainReplay, 200);
+    expect(drainReplay.json()).toEqual(consumed.json());
+    await expect(scoped(primary.workspaceId, primary.projectId, (tx) => applyStockDelta(tx, primary, {
+      itemId: fixture.position.id, externalKey: randomUUID(), requestHash: "fixture-flag-off-reservation",
+      kind: "reservation", delta: 0, reservedDelta: 1, reason: "Synthetic native demand with channel stock disabled",
+    }))).rejects.toMatchObject({ code: "STOCK_UNAVAILABLE" });
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "true");
+    const cancelled = await machine(key.token, `${connector}/stock/consumptions`, "POST", {
+      ...consumption, requestRef: randomUUID(), cancelOfRef: consumption.requestRef, expectedRevision: 4, sequence: 2,
+    });
+    expectStatus(cancelled, 200);
+    expect(cancelled.json()).toMatchObject({ consumedQuantity: 0, releasedQuantity: 0, revision: 5 });
+    const reservation = await machine(key.token, `${connector}/stock/reservations/${cancelled.json().id}`);
+    expectStatus(reservation, 200);
+    expect(reservation.json()).toMatchObject({ cancelOfRef: consumption.requestRef, handoffStatus: "awaiting_native_handoff" });
+    const blockedStock = await machine(key.token, `${connector}/stock/availability?listingId=${input.listingId}`);
+    expectStatus(blockedStock, 200);
+    expect(blockedStock.json()).toMatchObject({ publishableQuantity: 0, status: "blocked" });
+    expectStatus(await machine(key.token, `${connector}/stock/publication-reports`, "POST", {
+      allocationId, requestRef: randomUUID(), expectedRevision: 5, sequence: 2,
+      appliedQuantity: 0, platformRevision: "fixture-platform-2", closedThroughConsumptionSequence: 2,
+    }), 200);
+    const released = await machine(key.token, `${connector}/stock/reconciliations`, "POST", {
+      ...reconciliation, requestRef: randomUUID(), expectedRevision: 6, publicationSequence: 2, closedThroughConsumptionSequence: 2,
+    });
+    expectStatus(released, 200);
+    expect(released.json()).toMatchObject({ consumedQuantity: 0, releasedQuantity: 1 });
+
+    const offline = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
+      const warehouse = await tx.inventoryWarehouse.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-OFFLINE", name: "Synthetic offline warehouse",
+      } });
+      const bin = await tx.inventoryStockLocation.create({ data: {
+        ...tenant, id: randomUUID(), warehouseId: warehouse.id, code: "OFFLINE", name: "Offline", legacyKey: "AP06-offline-bin",
+      } });
+      await tx.financeStockItem.create({ data: {
+        ...tenant, id: randomUUID(), articleId: fixture.position.articleId, sku: fixture.position.sku,
+        variant: "", unit: "piece", stockLocationId: bin.id, location: bin.legacyKey, onHand: 6,
+      } });
+      return { listingId: input.listingId, warehouseId: warehouse.id };
+    });
+    const offlinePreview = `${channelPath(winnerChannel)}/availability?${new URLSearchParams(offline)}`;
+    const offlineStock = await member(offlinePreview);
+    expectStatus(offlineStock, 200);
+    const occurredAt = new Date(Date.now() - 500).toISOString();
+    const budget = { validFrom: new Date(Date.now() - 1000).toISOString(), validUntil: new Date(Date.now() + 1500).toISOString() };
+    const offlineInput = { ...offline, unitCode: "piece", quantity: 2, requestRef: randomUUID(), budget,
+      expectedStockRevision: offlineStock.json().stockRevision };
+    expectStatus(await member(path, "POST", offlineInput), 409);
+    vi.stubEnv("ORBIT_COMMERCE_STOCK_SIMULATOR", "true");
+    const opened = await member(path, "POST", offlineInput);
+    expectStatus(opened, 201);
+    const budgetId = opened.json().id;
+    const view = await machine(key.token, `${connector}/stock/budgets/${budgetId}`);
+    expectStatus(view, 200);
+    expect(view.json()).toMatchObject({ quantity: 2, consumedQuantity: 0, releasedQuantity: 0 });
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, Date.parse(budget.validUntil) - Date.now() + 20)));
+    expect((await member(offlinePreview)).json().availableQuantity).toBe(4);
+    const budgetConsumption = randomUUID();
+    expectStatus(await machine(key.token, `${connector}/stock/consumptions`, "POST", {
+      ...consumption, allocationId: budgetId, requestRef: budgetConsumption, expectedRevision: 1, occurredAt, quantity: 2,
+    }), 200);
+    const partialCancel = await machine(key.token, `${connector}/stock/consumptions`, "POST", {
+      ...consumption, allocationId: budgetId, requestRef: randomUUID(), expectedRevision: 2,
+      occurredAt, quantity: 1, cancelOfRef: budgetConsumption, sequence: 2,
+    });
+    expectStatus(partialCancel, 200);
+    expect(partialCancel.json()).toMatchObject({ consumedQuantity: 1, releasedQuantity: 0 });
+    expectStatus(await machine(key.token, `${connector}/stock/publication-reports`, "POST", {
+      allocationId: budgetId, requestRef: randomUUID(), expectedRevision: 3, sequence: 1,
+      appliedQuantity: 0, platformRevision: "offline-close", closedThroughConsumptionSequence: 2,
+    }), 200);
+    const offlineClosed = await machine(key.token, `${connector}/stock/reconciliations`, "POST", {
+      ...reconciliation, allocationId: budgetId, requestRef: randomUUID(), expectedRevision: 4, closedThroughConsumptionSequence: 2,
+    });
+    expectStatus(offlineClosed, 200);
+    expect(offlineClosed.json()).toMatchObject({ consumedQuantity: 1, releasedQuantity: 1 });
+    const operatorDetail = `${channelPath(winnerChannel)}/status?listingId=${input.listingId}&details=true`;
+    const stockDetails = await member(operatorDetail);
+    expectStatus(stockDetails, 200);
+    expect(stockDetails.json().details).toMatchObject({
+      allocations: expect.arrayContaining([expect.objectContaining({ id: budgetId, consumedQuantity: 1, releasedQuantity: 1 })]),
+      reservations: expect.arrayContaining([expect.objectContaining({
+        allocationId: budgetId, externalOrderId: "fixture-order", cancelOfRef: budgetConsumption, handoffStatus: "awaiting_native_handoff",
+      })]),
+    });
+    expectStatus(await member(operatorDetail, "GET", undefined, foreign), 404);
+    expect((await member(offlinePreview)).json().availableQuantity).toBe(5);
+    expectStatus(await member(`${channelPath(winnerChannel)}/rule`, "PUT", { expectedRevision: 0, policy: { priority: 1 } }), 200);
+    expectStatus(await member(`${channelPath(other.channelId)}/rule`, "PUT", { expectedRevision: 0, policy: { priority: 9 } }), 200);
+    const group = await Promise.all([
+      { channelId: winnerChannel, listingId: input.listingId },
+      { channelId: other.channelId, listingId: other.listingId },
+    ].map(async ({ channelId, listingId }) => {
+      const target = { listingId, warehouseId: offline.warehouseId };
+      const preview = await member(`${channelPath(channelId)}/availability?${new URLSearchParams(target)}`);
+      expectStatus(preview, 200);
+      return { channelId, ...target, requestRef: randomUUID(), quantity: 5, unitCode: "piece", expectedStockRevision: preview.json().stockRevision };
+    }));
+    const batch = await member("/commerce/stock/allocations/batch", "POST", group);
+    expectStatus(batch, 200);
+    expect(batch.json().results).toMatchObject([
+      { channelId: other.channelId, receipt: { quantity: 5 }, error: null },
+      { channelId: winnerChannel, receipt: null, error: "STOCK_UNAVAILABLE" },
+    ]);
+    const otherKey = await issue(fixture.installation, [], { grants: [{ channelId: other.channelId, capabilities: stockCapabilities }] });
+    const otherConnector = `${prefix}/channels/${other.channelId}`;
+    const mismatch = await machine(otherKey.token, `${otherConnector}/stock/publication-reports`, "POST", {
+      allocationId: batch.json().results[0].receipt.id, requestRef: randomUUID(), expectedRevision: 1,
+      sequence: 1, appliedQuantity: 6, platformRevision: "platform-reported-too-much",
+    });
+    expectStatus(mismatch, 200);
+    expect(mismatch.json()).toMatchObject({ releasedQuantity: 0, observedQuantity: 6 });
+    const fenced = await machine(otherKey.token, `${otherConnector}/stock/availability?listingId=${other.listingId}`);
+    expectStatus(fenced, 200);
+    expect(fenced.json()).toMatchObject({
+      status: "blocked", conflictCode: "COMMERCE_STOCK_RECONCILIATION_REQUIRED",
+      allocatedQuantity: 5, publishableQuantity: 0,
+    });
+  });
+});

@@ -322,3 +322,13 @@ export async function describeMissingTaxClassRate(
     ? "ambiguous"
     : "missing";
 }
+
+
+export async function futureTaxClassRateDays(
+  tx: DbTx, scope: ProjectScope, taxClassId: string, countryCode: string, on: string,
+) {
+  return tx.erpTaxClassRate.findMany({
+    where: { ...projectOf(scope), taxClassId, countryCode, effectiveFrom: { gt: toDate(on) } },
+    orderBy: { effectiveFrom: "asc" }, select: { effectiveFrom: true }, take: 51,
+  });
+}

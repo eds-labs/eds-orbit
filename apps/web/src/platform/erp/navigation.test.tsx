@@ -166,6 +166,23 @@ describe("ERP targets on the project route table", () => {
     expect(targetsFor("finance").some(({ id }) => id === "tax-rates")).toBe(false);
   });
 
+  it("groups Commerce views in the ERP rail and gates them with Commerce access", () => {
+    const targetsFor = (moduleId: string) =>
+      erpNavigationTargets({
+        table,
+        projectCenterHref,
+        hrefOf: (key) => projectHref("p-1", routeFor(key)),
+        locale: "de",
+        moduleShown: (id) => id === moduleId,
+        features: { commerceChannelContent: true },
+      }).filter(({ id }) => id.startsWith("commerce-"));
+    expect(targetsFor("commerce").map(({ label }) => label)).toEqual([
+      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen", "Artikel und Listings", "Kategorie-Mappings", "Attribut-Mappings",
+    ]);
+    expect(targetsFor("inventory")).toEqual([]);
+    expect(active("commerce-channels")?.id).toBe("commerce-channels");
+  });
+
   it("places makers and shipping configuration under ERP administration", () => {
     const ids = [
       "manufacturers", "brands",

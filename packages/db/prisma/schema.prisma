@@ -125,6 +125,7 @@ model WorkspaceMember {
 }
 
 model Project {
+  commerceInstallations CommerceInstallation[]
   erpTransferRuns ErpTransferRun[]
   erpTransferTemplates ErpTransferTemplate[]
   erpTransferIdentities ErpTransferIdentity[]
@@ -351,6 +352,7 @@ model PublicClientKey {
 /// after creation (trigger), a key is revoked instead. Resolved by orbit_auth
 /// without a project scope, like PublicClientKey.
 model ApiKey {
+  commerceBindings CommerceKeyBinding[]
   id             String    @id @db.Uuid
   workspaceId    String    @db.Uuid
   projectId      String    @db.Uuid
@@ -8283,4 +8285,557 @@ model ErpWorkflowReadiness {
 
   @@id([projectId, orderId])
   @@index([projectId, nextCheckAt, orderId], map: "erp_workflow_readiness_due_idx")
+}
+
+// AP06.02 — Orbit-owned connector identity and synchronization.
+model CommerceInstallation {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  name              String @db.VarChar(120)
+  description       String? @db.VarChar(1000)
+  connectorType     String @db.VarChar(60)
+  connectorVersion  String? @db.VarChar(80)
+  apiVersion        String @default("v1")
+  capabilities      String[] @default([])
+  status            String @default("inactive")
+  revision          Int @default(1)
+  lastSeenAt        DateTime? @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  project           Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  accounts          CommercePlatformAccount[]
+  bindings          CommerceKeyBinding[]
+  discoveries       CommerceDiscoveryProposal[]
+  receipts          CommerceInboxReceipt[]
+
+  @@unique([workspaceId, projectId, id])
+  @@index([workspaceId, projectId, status, id])
+}
+
+model CommercePlatformAccount {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  installationId    String @db.Uuid
+  platformType      String @db.VarChar(60)
+  providerNamespace String @db.VarChar(200)
+  externalAccountId String @db.VarChar(200)
+  name              String @db.VarChar(120)
+  status            String @default("inactive")
+  revision          Int @default(1)
+  lastSuccessAt     DateTime? @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  installation      CommerceInstallation @relation(fields: [workspaceId, projectId, installationId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  channels          CommerceChannel[]
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, platformType, providerNamespace, externalAccountId], map: "CommerceAccount_identity_key")
+  @@index([workspaceId, projectId, installationId, status, id])
+}
+
+model CommerceChannel {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  accountId         String @db.Uuid
+  externalChannelId String @db.VarChar(200)
+  name              String @db.VarChar(120)
+  kind              String
+  locale            String @db.VarChar(35)
+  currency          String @db.Char(3)
+  capabilities      String[] @default([])
+  status            String @default("inactive")
+  revision          Int @default(1)
+  accessRevision    Int @default(1)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  account           CommercePlatformAccount @relation(fields: [workspaceId, projectId, accountId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  grants            CommerceKeyChannelGrant[]
+  sync              CommerceSyncState[]
+  changes           CommerceChannelChange[]
+  snapshots         CommerceSyncSnapshot[]
+  cursors           CommerceSyncCursor[]
+
+  articleAssignments CommerceArticleAssignment[]
+  listings          CommerceListing[]
+  catalogProjections CommerceCatalogProjection[]
+  contentPolicy CommerceContentPolicy?
+  contentOverride CommerceContentOverride[]
+  taxonomyReport CommerceTaxonomyReport[]
+  taxonomyMapping CommerceTaxonomyMapping[]
+  contentApproval CommerceContentApproval[]
+  channelMediaRelease CommerceChannelMediaRelease[]
+  priceProfiles CommercePriceProfile[]
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, accountId, externalChannelId], map: "CommerceChannel_identity_key")
+  @@index([workspaceId, projectId, status, id])
+}
+
+model CommerceKeyBinding {
+  keyId             String @id @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  installationId    String @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  disabledAt        DateTime? @db.Timestamptz(3)
+  validUntil        DateTime? @db.Timestamptz(3)
+  installation      CommerceInstallation @relation(fields: [workspaceId, projectId, installationId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  key               ApiKey @relation(fields: [workspaceId, projectId, keyId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  grants            CommerceKeyChannelGrant[]
+
+  @@unique([workspaceId, projectId, keyId])
+  @@index([workspaceId, projectId, installationId, keyId])
+}
+
+model CommerceKeyChannelGrant {
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  keyId             String @db.Uuid
+  channelId         String @db.Uuid
+  capabilities      String[] @default([])
+  salesPriceListIds String[] @default([]) @db.Uuid
+  allowStandardPrice Boolean @default(false)
+  revision          Int @default(1)
+  revokedAt         DateTime? @db.Timestamptz(3)
+  binding           CommerceKeyBinding @relation(fields: [workspaceId, projectId, keyId], references: [workspaceId, projectId, keyId], onDelete: Cascade)
+  channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, keyId, channelId])
+  @@index([workspaceId, projectId, channelId])
+}
+
+model CommerceDiscoveryProposal {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  installationId    String @db.Uuid
+  identity          String @db.Char(64)
+  kind              String
+  payload           Json
+  sourceRevision    String @db.VarChar(160)
+  sequence          BigInt
+  status            String @default("pending")
+  revision          Int @default(1)
+  targetId          String? @db.Uuid
+  decidedBy         String?
+  decidedAt         DateTime? @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  installation      CommerceInstallation @relation(fields: [workspaceId, projectId, installationId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, installationId, identity], map: "CommerceDiscovery_identity_key")
+  @@index([workspaceId, projectId, status, id])
+}
+
+model CommerceInboxReceipt {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  installationId    String @db.Uuid
+  keyId             String @db.Uuid
+  channelId         String? @db.Uuid
+  kind              String
+  requestRef        String @db.VarChar(160)
+  payloadHash       String @db.Char(64)
+  state             String @default("accepted")
+  revision          Int @default(1)
+  payload           Json?
+  result            Json?
+  errorCode         String?
+  acceptedAt        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+  installation      CommerceInstallation @relation(fields: [workspaceId, projectId, installationId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, installationId, kind, requestRef], map: "CommerceInbox_identity_key")
+  @@index([workspaceId, projectId, channelId, state])
+}
+
+model CommerceSyncState {
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  channelId         String @db.Uuid
+  stream            String
+  sourceRevision    Int @default(0)
+  appliedRevision   Int @default(0)
+  lastAttemptAt     DateTime? @db.Timestamptz(3)
+  lastSuccessAt     DateTime? @db.Timestamptz(3)
+  errorCode         String?
+  nextRetryAt       DateTime? @db.Timestamptz(3)
+  channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, stream])
+}
+
+model CommerceChannelChange {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  channelId         String @db.Uuid
+  stream            String
+  revision          Int
+  operation         String
+  payload           Json?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, channelId, stream, revision], map: "CommerceChange_revision_key")
+  @@index([workspaceId, projectId, createdAt])
+}
+
+model CommerceSyncSnapshot {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  channelId         String @db.Uuid
+  stream            String
+  contextHash       String @db.Char(64)
+  revision          Int
+  cursorId          String @db.Uuid
+  payload           Json
+  expiresAt         DateTime @db.Timestamptz(3)
+  channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId, expiresAt])
+}
+
+model CommerceSyncCursor {
+  id                String @id @default(uuid()) @db.Uuid
+  workspaceId       String @db.Uuid
+  projectId         String @db.Uuid
+  channelId         String @db.Uuid
+  stream            String
+  contextHash       String @db.Char(64)
+  revision          Int
+  expiresAt         DateTime @db.Timestamptz(3)
+  channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, channelId, stream, contextHash, revision], map: "CommerceCursor_position_key")
+  @@index([workspaceId, projectId, expiresAt])
+}
+
+model CommerceArticleAssignment {
+  id          String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  subjectKind String
+  subjectId   String @db.Uuid
+  status      String @default("active")
+  revision    Int @default(1)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  channel     CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, channelId, subjectKind, subjectId], map: "CommerceAssignment_identity_key")
+  @@index([workspaceId, projectId, subjectKind, subjectId])
+}
+
+model CommerceListing {
+  id                 String @id @default(uuid()) @db.Uuid
+  workspaceId        String @db.Uuid
+  projectId          String @db.Uuid
+  channelId          String @db.Uuid
+  articleId          String @db.Uuid
+  status             String @default("active")
+  desiredState       String @default("unpublished")
+  observedState      String @default("unknown")
+  externalProductId  String? @db.VarChar(200)
+  externalVariantId  String? @db.VarChar(200)
+  externalListingId  String? @db.VarChar(200)
+  externalSku        String? @db.VarChar(200)
+  externalIdentifiers Json
+  revision           Int @default(1)
+  contentVersion     Int?
+  contentDigest      String? @db.Char(64)
+  intentRevision     Int @default(1)
+  externalSequence   BigInt @default(0)
+  sourceRevision     String? @db.VarChar(160)
+  observedFor        String? @db.Char(64)
+  lastSyncAt         DateTime? @db.Timestamptz(3)
+  errorCode          String? @db.VarChar(80)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  channel            CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  priceReleases CommercePriceRelease[]
+
+  @@unique([workspaceId, projectId, channelId, id], map: "CommerceListing_tenant_id_key")
+  @@index([workspaceId, projectId, channelId, articleId], map: "CommerceListing_channel_article_idx")
+  @@index([workspaceId, projectId, articleId])
+  @@index([workspaceId, projectId, channelId, externalListingId], map: "CommerceListing_external_id_idx")
+  @@index([workspaceId, projectId, channelId, externalSku], map: "CommerceListing_external_sku_idx")
+}
+
+model CommercePriceProfile {
+  id                 String   @id @default(uuid()) @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  channelId          String   @db.Uuid
+  audience           String
+  currency           String
+  listId             String?  @db.Uuid
+  allowStandardPrice Boolean  @default(false)
+  destinationCountry String?  @db.Char(2)
+  requireGross       Boolean  @default(false)
+  enabled            Boolean  @default(true)
+  revision           Int      @default(1)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  releases CommercePriceRelease[]
+
+  @@unique([workspaceId, projectId, channelId, id], map: "CommercePriceProfile_tenant_id_key")
+  @@unique([workspaceId, projectId, channelId, audience, currency], map: "CommercePriceProfile_identity_key")
+}
+
+model CommercePriceRelease {
+  id              String   @id @default(uuid()) @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  channelId       String   @db.Uuid
+  listingId       String   @db.Uuid
+  profileId       String   @db.Uuid
+  profileRevision Int
+  version         Int
+  digest          String   @db.Char(64)
+  snapshot        Json
+  approvedBy      String
+  approvedAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  listing CommerceListing @relation(fields: [workspaceId, projectId, channelId, listingId], references: [workspaceId, projectId, channelId, id], onDelete: Cascade)
+  profile CommercePriceProfile @relation(fields: [workspaceId, projectId, channelId, profileId], references: [workspaceId, projectId, channelId, id], onDelete: Cascade)
+  targets CommercePriceTarget[]
+
+  @@unique([workspaceId, projectId, channelId, listingId, profileId, version], map: "CommercePriceRelease_version_key")
+}
+
+model CommercePriceTarget {
+  id                  String    @id @default(uuid()) @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  channelId           String    @db.Uuid
+  listingId           String    @db.Uuid
+  profileId           String    @db.Uuid
+  releaseVersion      Int
+  withdrawn           Boolean   @default(false)
+  effectiveRevision   String?   @db.Char(64)
+  syncedRevision      String?   @db.Char(64)
+  lastSyncedAt        DateTime? @db.Timestamptz(3)
+  nextChangeOn        DateTime? @db.Date
+  reportedSequence    BigInt    @default(0)
+  reportedPrice       Json?
+  lastReportedAt      DateTime? @db.Timestamptz(3)
+
+  release CommercePriceRelease @relation(fields: [workspaceId, projectId, channelId, listingId, profileId, releaseVersion], references: [workspaceId, projectId, channelId, listingId, profileId, version], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, channelId, listingId, profileId], map: "CommercePriceTarget_identity_key")
+  @@index([workspaceId, projectId, nextChangeOn], map: "CommercePriceTarget_due_idx")
+}
+
+model CommerceCatalogProjection {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  kind        String
+  resourceId  String @db.Uuid
+  payload     Json
+  revision    Int
+  channel     CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, kind, resourceId], map: "CommerceCatalogProjection_pkey")
+}
+
+model CommerceContentPolicy {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  enabled Boolean @default(false)
+  locales String[]
+  requirements Json
+  revision Int @default(1)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId])
+}
+
+model CommerceContentOverride {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  subjectKind String
+  subjectId String @db.Uuid
+  revision Int @default(1)
+  data Json
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, subjectKind, subjectId], map: "CommerceContentOverride_pkey")
+}
+
+model CommerceTaxonomyReport {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  id String @db.Uuid
+  sourceSequence BigInt
+  sourceRevision String @db.VarChar(160)
+  baseRevision String? @db.VarChar(160)
+  mode String
+  parts Int
+  chunks Json
+  taxonomy Json?
+  status String @default("pending")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, id], map: "CommerceTaxonomyReport_pkey")
+  @@unique([workspaceId, projectId, channelId, sourceSequence], map: "CommerceTaxonomy_sequence_key")
+  @@unique([workspaceId, projectId, channelId, sourceRevision], map: "CommerceTaxonomy_revision_key")
+  @@index([workspaceId, projectId, channelId, status, sourceSequence], map: "CommerceTaxonomy_status_idx")
+}
+
+model CommerceTaxonomyMapping {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  nativeId String @db.Uuid
+  kind String
+  revision Int @default(1)
+  data Json
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, kind, nativeId], map: "CommerceTaxonomyMapping_pkey")
+}
+
+model CommerceContentApproval {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  listingId String @db.Uuid
+  articleId String @db.Uuid
+  version Int
+  digest String @db.Char(64)
+  payload Json
+  approvedAt DateTime @default(now()) @db.Timestamptz(3)
+  approvedBy String @db.Uuid
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, listingId, version], map: "CommerceContentApproval_pkey")
+  @@index([workspaceId, projectId, channelId, articleId], map: "CommerceContentApproval_article_idx")
+}
+
+model CommerceChannelMediaRelease {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
+  assignmentId String @db.Uuid
+  versionId String @db.Uuid
+  releasedBy String @db.Uuid
+  revokedAt DateTime? @db.Timestamptz(3)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId, channelId, assignmentId], map: "CommerceChannelMediaRelease_assignment_idx")
+}
+
+/// Authoritative Inventory claim against existing stock, with a durable request identity.
+model InventoryChannelAllocation {
+  id              String   @id @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  channelId       String   @db.Uuid
+  listingId       String   @db.Uuid
+  warehouseId     String   @db.Uuid
+  articleId       String   @db.Uuid
+  requestRef      String   @db.VarChar(160)
+  requestHash     String   @db.Char(64)
+  unitCode        String
+  bundleVersionId String?  @db.Uuid
+  quantity        Int
+  revision        Int      @default(1)
+  consumedQuantity         Int       @default(0)
+  releasedQuantity         Int       @default(0)
+  consumptionSequence      Int       @default(0)
+  publicationSequence      Int       @default(0)
+  observedQuantity         Int?
+  publicationClosedThrough Int?
+  validFrom                DateTime? @db.Timestamptz(3)
+  validUntil               DateTime? @db.Timestamptz(3)
+  pendingReconciliation    Boolean   @default(false)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id], map: "inventory_channel_allocation_scope_key")
+  @@unique([workspaceId, projectId, channelId, requestRef], map: "inventory_channel_allocation_request_key")
+  @@index([workspaceId, projectId, channelId, listingId], map: "inventory_channel_allocation_listing_idx")
+}
+
+/// Exact physical position or trace that backs a channel allocation.
+model InventoryChannelAllocationLine {
+  id               String  @id @db.Uuid
+  workspaceId      String  @db.Uuid
+  projectId        String  @db.Uuid
+  allocationId     String  @db.Uuid
+  itemId           String  @db.Uuid
+  traceId          String? @db.Uuid
+  quantity         Int
+  releasedQuantity Int     @default(0)
+  consumedQuantity Int     @default(0)
+  expiryNotifiedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, allocationId, itemId, traceId], map: "inventory_channel_allocation_line_identity")
+}
+
+/// A recorded count below the native booking floor blocks new claims until a verified recount.
+model InventoryCountConflict {
+  id               String    @id @db.Uuid
+  workspaceId      String    @db.Uuid
+  projectId        String    @db.Uuid
+  sessionId        String    @db.Uuid
+  itemId           String    @db.Uuid
+  traceId          String?   @db.Uuid
+  round            Int
+  positionVersion  Int
+  observedQuantity Int
+  minimumQuantity  Int
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  resolvedAt       DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, sessionId, round, itemId, traceId], map: "inventory_count_conflict_finding_key")
+}
+
+/// A channel rule or a field-level override for a physically distinct article.
+model CommerceStockRule {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  channelId   String   @db.Uuid
+  articleId   String?  @db.Uuid
+  revision    Int      @default(1)
+  policy      Json
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, channelId, articleId], map: "commerce_stock_rule_identity_key")
+}
+
+/// Immutable, project-scoped receipt for a revisioned channel stock event.
+model InventoryChannelStockReceipt {
+  id           String   @id @db.Uuid
+  workspaceId  String   @db.Uuid
+  projectId    String   @db.Uuid
+  channelId    String   @db.Uuid
+  allocationId String  @db.Uuid
+  kind         String
+  requestRef   String   @db.VarChar(160)
+  requestHash  String   @db.Char(64)
+  result       Json
+  evidence     Json     @default("{}")
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, channelId, kind, requestRef], map: "inventory_channel_stock_receipt_request_key")
+  @@index([workspaceId, projectId, allocationId, createdAt], map: "inventory_channel_stock_receipt_allocation_idx")
 }

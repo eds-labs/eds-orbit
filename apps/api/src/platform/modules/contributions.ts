@@ -87,6 +87,25 @@ import { EVENT_TYPE } from "../../../../../packages/module-contracts/src/index.t
 import type { SignalDefinition } from "../signals/types.ts";
 
 /** One API key scope a module offers (ADR 0029, CH1.1). */
+export type CommerceResourceQuery = {
+  channelId?: string;
+  capability: "pricing.read" | "media.read";
+  resourceId?: string;
+  articleId?: string;
+  listingId?: string;
+};
+export type CommerceMediaSelection = { assignmentId: string; versionId: string };
+type CommercePricingQuery = { channelId?: string | undefined; on: string; currency: string };
+export type CommercePricingAccess = {
+  lists(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal, query: CommercePricingQuery): Promise<{
+    context: string; items: import("../../../../../packages/schemas/src/sales-pricing.ts").SalesPriceListRevision[];
+  }>;
+  quote(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal, input: CommercePricingQuery & {
+    articleId: string; listId?: string | undefined; quantity: string; unit?: string | undefined;
+  }): Promise<import("../../../../../packages/schemas/src/commerce-pricing.ts").CommerceReleasedPrice | null>;
+};
+
+
 export type ApiScopeDef = {
   /** `<module id>:<capability>`, e.g. `cms:delivery.read`. */
   key: string;
@@ -114,6 +133,15 @@ export type RepresentativeNativeSource =
       allocations: readonly { id: string; invoiceId: string }[];
     };
 
+export type CommerceChannelActor =
+  | { kind: "member"; scope: import("../../../../../packages/schemas/src/index.ts").Scope }
+  | { kind: "machine"; principal: import("../api-keys/keys.ts").ApiPrincipal };
+
+export type CommerceCredentialAccess = {
+  authorize(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal): Promise<void>;
+  revoke(tx: DbTx, scope: Scope, keyId: string): Promise<void>;
+};
+
 export type ModuleContributions = {
   /** Owners project only the permitted amounts for an existing Inventory page. */
   articleTableSalesPrices?: ArticleTableSalesPrices;
@@ -132,7 +160,15 @@ export type ModuleContributions = {
     tx: DbTx,
     scope: Scope,
     channelIds: readonly string[],
+    actor?: CommerceChannelActor,
   ) => Promise<ReadonlySet<string>>;
+  commerceCredentialAccess?: CommerceCredentialAccess;
+  commercePricingAccess?: CommercePricingAccess;
+  commerceResourceAccess?: (
+    tx: DbTx,
+    principal: import("../api-keys/keys.ts").ApiPrincipal,
+    query: CommerceResourceQuery,
+  ) => Promise<CommerceMediaSelection | undefined>;
   /** The Commerce owner checks module activation, entitlement and the
    * project, actor, shop, channel and exact approved mappings. Read only. */
   commerceSalesOrderImport?: (
@@ -1716,6 +1752,18 @@ export function registeredProductRecallTrace(owner: string) {
 
 export function registeredWorkMilestoneBilling() {
   return current().byModule.get("work")?.workMilestoneBilling;
+}
+
+export function registeredCommerceCredentialAccess() {
+  return registered?.byModule.get("commerce")?.commerceCredentialAccess;
+}
+
+export function registeredCommercePricingAccess() {
+  return registered?.byModule.get("commerce")?.commercePricingAccess;
+}
+
+export function registeredCommerceResourceAccess() {
+  return registered?.byModule.get("commerce")?.commerceResourceAccess;
 }
 
 export function registeredCommerceSalesChannels() {

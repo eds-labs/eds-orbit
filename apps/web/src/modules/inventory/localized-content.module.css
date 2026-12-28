@@ -38,80 +38,18 @@
   margin: 0;
 }
 
-.editor,
 .preview {
   border: 1px solid var(--border);
-  border-radius: var(--radius, 0.5rem);
+  border-radius: var(--ods-radius-panel);
   min-inline-size: 0;
-}
-
-.toolbar {
-  padding: 0.375rem;
-  border-bottom: 1px solid var(--border);
-}
-
-.tool {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: transparent;
-  color: inherit;
-}
-
-.tool:disabled {
-  opacity: 0.45;
-}
-
-.tool[aria-pressed="true"] {
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.prose,
-.preview {
-  padding: 0.75rem;
+  padding: var(--ods-space-12);
   overflow-wrap: anywhere;
 }
 
-.prose {
-  min-height: 7rem;
-}
-
-.prose ul,
-.prose ol {
-  padding-inline-start: 1.5rem;
-}
-
-.prose ul {
-  list-style: disc;
-}
-
-.prose ol {
-  list-style: decimal;
-}
-
-.prose a,
 .previewTitle {
   color: var(--primary);
-}
-
-.prose a {
-  text-decoration: underline;
-}
-
-.previewTitle {
   font-size: 1.125rem;
   font-weight: 600;
-}
-
-@media (max-width: 760px) {
-  .tool {
-    width: 44px;
-    height: 44px;
-  }
 }
 
 .sources {

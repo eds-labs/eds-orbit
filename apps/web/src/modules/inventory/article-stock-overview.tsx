@@ -1,3 +1,4 @@
+import { Alert } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { ArticleDetail } from "./api";
 import styles from "./article-details.module.css";
@@ -56,6 +57,13 @@ export function ArticleStockOverview({
     labels.push(L("In Umlagerung", "In transit"));
     values.push(article.inTransit);
   }
+  const bound = relevant.reduce((total, position) => total + (position.channelBound ?? 0), 0);
+  if (bound > 0) {
+    labels.push(L("Für Verkaufskanäle gebunden", "Bound to sales channels"));
+    values.push(bound);
+  }
+  const countConflict = relevant.some(position => position.countConflict);
+  const channelShortage = relevant.some(position => (position.channelBound ?? 0) > position.onHand - position.reserved - (position.blocked ?? 0));
   const formatter = new Intl.NumberFormat(locale);
   return (
     <>
@@ -85,6 +93,14 @@ export function ArticleStockOverview({
           </p>
         )}
       </div>
+      {countConflict && <Alert kind="warning">{L(
+        "Ein offener Inventurbefund sperrt neue Reservierungen. Prüfe die betroffene Position in der Inventur.",
+        "An unresolved stock count blocks new reservations. Review the affected position in stock counts.",
+      )}</Alert>}
+      {channelShortage && <Alert kind="warning">{L(
+        "Der Bestand deckt die bestehenden Kanalbindungen nicht. Gleiche die betroffenen Zuteilungen ab.",
+        "Current stock falls short of existing channel commitments. Reconcile the affected allocations.",
+      )}</Alert>}
       <dl className={styles.quantities}>
         {labels.map((label, index) => (
           <div key={label}>

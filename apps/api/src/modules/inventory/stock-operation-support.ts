@@ -8,6 +8,7 @@ import {
 import { audit, hash } from "../../shared.ts";
 import { articleOperations } from "./article-policy.ts";
 import { appendPhysicalStockMovement } from "./service.ts";
+import { stockWithdrawalCapacity } from "./stock-balances.ts";
 import { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 import { requireLocation } from "./stock-location-preferences.ts";
 import { trackingMovementPrefix } from "./tracking-policy.ts";
@@ -158,6 +159,8 @@ export async function appendStockOperation(
     kind === "correction" && reversesMovementId
       ? stockCorrectionReversalKey(reversesMovementId)
       : trackingMovementPrefix + kind + ":" + requestId;
+  if (kind === "transfer_out" && -delta > await stockWithdrawalCapacity(tx, scope, position.id, trace?.id))
+    stockOperationError("STOCK_UNAVAILABLE");
   const movement = await appendPhysicalStockMovement(
     tx,
     scope,

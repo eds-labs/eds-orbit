@@ -1,3 +1,17 @@
+## ERP AP06.00–06 Commerce integration on main
+
+Orbit includes the approved Commerce architecture, connector identities and
+channel registry, article and variant assignments, catalog and taxonomy
+publication, channel pricing, and Inventory-owned channel stock and
+reservations. The [AP06 package index](erp/requirements/orbit-erp-ap06/AP06.00.md#repository-status)
+links each implementation. The [integration record](erp/requirements/orbit-erp-ap06/AP06.06.md#main-integration-and-release-boundary)
+records the source commits, migration and contract checks, and activation boundary.
+
+All Commerce flags default to off. Complete the remaining Studio acceptance
+and validate platform behavior and capacity with a separately approved
+connector pilot. The order and reservation handoff belongs to AP06.07,
+AP08.38 and AP08.39. See the [ERP rollout roadmap](erp/ROADMAP.md).
+
 ## ERP AP08-WF.10.3 DEMO pilot closeout
 
 The [EDS-Labs pilot record](erp/requirements/ap08-wf10-3-eds-labs-pilot-extension.md)
@@ -884,7 +898,7 @@ Ten business domains extracted from Finance/Work; shared catalog, public contrac
 organization activation, signed entitlement evidence and runtime enforcement implemented
 on `codex/orbit-modular-architecture-v2`. Additive compatibility migrations retain physical
 tables, explicit role denies and existing IDs. Grouped navigation and canonical module
-roots retain old bookmarks. Future Service/Representatives/Commerce remain unregistered.
+roots retain old bookmarks. Service remains planned. Representatives is registered without a project view. Commerce lists its own project views when enabled.
 
 Local validation: 8,555 unit/integration tests passed in the full run plus consolidated
 correction and post-review runs (latest result per file),

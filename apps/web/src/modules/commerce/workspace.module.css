@@ -1,0 +1,22 @@
+.records {
+  contain: inline-size;
+  min-width: 0;
+}
+
+.records thead th {
+  color: var(--ods-color-text);
+}
+
+.records fieldset label {
+  display: block;
+}
+
+.priceFilters > * {
+  flex: 1;
+}
+
+@media (--orbit-shell-mobile) {
+  .priceFilters > * {
+    flex-basis: 100%;
+  }
+}

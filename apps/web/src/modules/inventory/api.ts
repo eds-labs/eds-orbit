@@ -99,6 +99,8 @@ export type StockPosition = Quantity & {
   id: string;
   location: string;
   expiredOnHand?: number;
+  channelBound?: number;
+  countConflict?: true;
   salesEligible?: boolean;
   reservationEligible?: boolean;
   warehouseId?: string | null;

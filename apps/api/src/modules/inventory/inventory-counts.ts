@@ -9,6 +9,7 @@ import {
 import { moduleMembers } from "../../platform/tenancy/module-members.ts";
 import { audit, hash } from "../../shared.ts";
 import { projectDay } from "./article-master.ts";
+import { channelStockEnabled } from "./channel-stock.ts";
 import { countLineSnapshots, countPosition } from "./inventory-count-context.ts";
 import { appendStockOperation, assertOperationBalance, exactOperationTrace, operationPosition, rememberStockOperation } from "./stock-operation-support.ts";
 import { stockOperationError, stockTenant } from "./stock-transit-guard.ts";
@@ -165,6 +166,9 @@ export async function createCountSession(tx: DbTx, scope: Scope, input: CreateCo
 async function approveLines(tx: DbTx, scope: Scope, row: Session, reason: string) {
   const where = { ...stockTenant(scope), sessionId: row.id, round: row.round };
   const lines = await tx.inventoryCountLine.findMany({ where, orderBy: [{ itemId: "asc" }, { expectedOnHand: "desc" }, { id: "asc" }] });
+  const observed = new Map<string, { quantity: number; minimum: number; version: number }>();
+  const conflicts: Array<{ itemId: string; traceId: string | null; observedQuantity: number; minimumQuantity: number; positionVersion: number }> = [];
+  const retainFindings = channelStockEnabled();
   // Validate all versions before the first movement increments a position version.
   for (const line of lines) {
     const item = await countPosition(tx, scope, line.itemId, row.warehouseId);
@@ -173,6 +177,30 @@ async function approveLines(tx: DbTx, scope: Scope, row: Session, reason: string
       stockOperationError("COUNT_OBSERVATIONS_REQUIRED");
     if (line.observedInspectionOnHand !== line.expectedInspectionOnHand)
       stockOperationError("COUNT_INSPECTION_REQUIRES_DISPOSITION");
+    if (!retainFindings) continue;
+    const subtotal = observed.get(item.id) ?? { quantity: 0, minimum: item.reserved + item.blocked, version: item.version };
+    subtotal.quantity += line.observedOnHand;
+    observed.set(item.id, subtotal);
+    if (line.traceId) {
+      const trace = await exactOperationTrace(tx, scope, item.id, line.traceId);
+      if (line.observedOnHand < trace.reserved) conflicts.push({
+        itemId: item.id, traceId: trace.id, observedQuantity: line.observedOnHand,
+        minimumQuantity: trace.reserved, positionVersion: item.version,
+      });
+    }
+  }
+  for (const [itemId, subtotal] of observed)
+    if (subtotal.quantity < subtotal.minimum) conflicts.push({
+      itemId, traceId: null, observedQuantity: subtotal.quantity,
+      minimumQuantity: subtotal.minimum, positionVersion: subtotal.version,
+    });
+  if (conflicts.length) {
+    const saved = await tx.inventoryCountConflict.createMany({
+      data: conflicts.map(conflict => ({ ...ids(scope), ...conflict, sessionId: row.id, round: row.round })),
+      skipDuplicates: true,
+    });
+    if (saved.count) await audit(tx, scope, "inventory.count.stock-conflict", row.id, { count: saved.count, round: row.round });
+    return false;
   }
 
   // Reductions are applied after increases within each position so the
@@ -201,6 +229,11 @@ async function approveLines(tx: DbTx, scope: Scope, row: Session, reason: string
     }, { movementId, traceIds: traceId ? [traceId] : [], resultQuantity: item.onHand + delta });
     await tx.inventoryCountLine.update({ where: { id: line.id }, data: { movementId } });
   }
+  await tx.inventoryCountConflict.updateMany({
+    where: { ...stockTenant(scope), sessionId: row.id, resolvedAt: null, round: { lt: row.round } },
+    data: { resolvedAt: new Date() },
+  });
+  return true;
 }
 
 export async function advanceCount(
@@ -250,7 +283,7 @@ export async function advanceCount(
   } else if (action === "approve") {
     if (scope.role !== "owner") stockOperationError("FORBIDDEN", 403);
     if (row.status !== "review") stockOperationError("COUNT_STATE_INVALID");
-    await approveLines(tx, scope, row, input.reason);
+    if (!await approveLines(tx, scope, row, input.reason)) return null;
     next = await tx.inventoryCountSession.update({ where, data: { version, status: "closed" } });
   } else {
     return stockOperationError("COUNT_STATE_INVALID");

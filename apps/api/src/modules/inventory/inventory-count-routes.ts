@@ -12,6 +12,7 @@ import {
 import type { RouteContext } from "../../platform/http/routes.ts";
 import type { InventoryRouteContract } from "./directory.ts";
 import { inModule } from "./http.ts";
+import { stockOperationError } from "./stock-transit-guard.ts";
 import { COUNT_APPROVE, READ, WRITE } from "./permissions.ts";
 import { advanceCount, createCountSession, listCountAssignees, listCounts, readCount } from "./inventory-counts.ts";
 
@@ -43,10 +44,13 @@ export function registerInventoryCountRoutes(
     ["reassign", reassignCount],
     ["approve", countAction],
   ] as const) {
-    app.post(`${path}/:id/${action}`, contract(countSession, { body }), (req) =>
-      inModule(auth, req, action === "approve" ? COUNT_APPROVE : WRITE, (tx, scope, { id }) =>
+    app.post(`${path}/:id/${action}`, contract(countSession, { body }), async (req) => {
+      const result = await inModule(auth, req, action === "approve" ? COUNT_APPROVE : WRITE, (tx, scope, { id }) =>
         advanceCount(tx, scope, countId.parse(id), action, body.parse(req.body)),
-      ),
-    );
+      );
+      // Reject the booking after committing the observed conflict.
+      if (!result) stockOperationError("STOCK_UNAVAILABLE");
+      return result;
+    });
   }
 }

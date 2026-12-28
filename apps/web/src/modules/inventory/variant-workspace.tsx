@@ -1,5 +1,7 @@
 "use client";
 
+import { CommerceArticleChannels } from "@/platform/commerce/article-channels";
+
 import { useId, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -435,6 +437,7 @@ function VariantGroupPage({
             </Button>
           )}
         </PageHead>
+        <CommerceArticleChannels subject={{ kind: "variant-group", id: group.id }} />
         {loaded.error && (
           <InventoryRequestError
             error={loaded.error}

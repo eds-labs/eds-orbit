@@ -281,6 +281,17 @@ async function mediaForContext(tx: DbTx, s: TextScope, articleId: string) {
   };
 }
 
+export async function effectiveMediaAssignmentIds(tx: DbTx, s: TextScope, articleId: string) {
+  const identities = await tx.$queryRaw<EffectiveMediaIdentity[]>(
+    effectiveVariantMediaSelection({
+      workspace: Prisma.sql`${s.workspaceId}::uuid`,
+      project: Prisma.sql`${s.projectId}::uuid`,
+      id: Prisma.sql`${articleId}::uuid`,
+    }),
+  );
+  return identities.filter(({ exclusion }) => !exclusion).map(({ id }) => id);
+}
+
 export async function resolveVariantMedia(
   tx: DbTx,
   s: TextScope,

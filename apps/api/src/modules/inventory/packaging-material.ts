@@ -185,10 +185,7 @@ export async function availablePackagingPositions(
     }
     if (!units.get(unitCode)) continue;
     const traceRequired = article.trackingMode !== "none";
-    const free = position.onHand - position.reserved - position.blocked;
-    const quantity = traceRequired
-      ? Math.min(free, slices.get(position.id)?.available ?? 0)
-      : free;
+    const quantity = slices.get(position.id)?.available ?? 0;
     if (quantity <= 0) continue;
     const rows = available.get(position.articleId) ?? [];
     rows.push({

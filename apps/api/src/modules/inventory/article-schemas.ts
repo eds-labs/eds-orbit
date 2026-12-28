@@ -360,6 +360,8 @@ export const articleDetail = z.strictObject({
       warehouseId: uuid.nullable(),
       ...quantities,
       expiredOnHand: z.int().nonnegative(),
+      channelBound: z.int().positive().optional(),
+      countConflict: z.literal(true).optional(),
       salesEligible: z.boolean(),
       reservationEligible: z.boolean(),
     }),

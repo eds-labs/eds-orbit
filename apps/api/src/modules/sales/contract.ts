@@ -596,3 +596,11 @@ export { priceChangeId } from "./price-change-csv.ts";
 export { currentRule } from "./pricing-store.ts";
 
 export { autoReleaseImportedCommerceOrder, submitImportedCommerceOrderReview } from "./commerce-order-import.ts";
+
+export {
+  captureCommercePrice, catalogueTax, priceArticleIdentity, priceDay, priceSegment, quoteReleasedPrice,
+  type CommercePriceSnapshot, type CommercePriceSource,
+} from "./commerce-price-release.ts";
+export { listAt as commerceSalesPriceListAt } from "./pricing-store.ts";
+export { PRICING_APPROVE } from "./permissions.ts";
+export { SALES_COMMERCE_PRICE_CHANGED } from "./commerce-pricing-events.ts";

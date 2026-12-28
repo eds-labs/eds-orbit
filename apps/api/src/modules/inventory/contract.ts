@@ -115,7 +115,7 @@ export {
 } from "./sales-pricing-references.ts";
 
 export { projectDay as articleProjectDay } from "./article-master.ts";
-export { describeMissingTaxClassRate, resolveTaxClassRate } from "./tax-class-rates.ts";
+export { describeMissingTaxClassRate, futureTaxClassRateDays, resolveTaxClassRate } from "./tax-class-rates.ts";
 
 export { activateNewArticle } from "./article-master.ts";
 export { planCategoryAssignments } from "./article-categories.ts";
@@ -135,3 +135,18 @@ export { createPosition } from "./articles.ts";
 export { inventoryCode } from "./identity-schemas.ts";
 export { READ as INVENTORY_READ, WRITE as INVENTORY_WRITE } from "./permissions.ts";
 export { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
+
+export { commerceCatalogReferences } from "./commerce-catalog.ts";
+export { commerceMediaEligibility, commerceNativeContent, commerceNativeTaxonomy, commerceVariantGroupMedia } from "./commerce-content.ts";
+export { resolveCommerceMedia, resolveReleasedMedia } from "./media.ts";
+export { contentLanguages } from "./localized-content.ts";
+
+export {
+  allocateChannelStock,
+  channelAllocationInput,
+  channelStockEnabled,
+  previewChannelAllocation,
+  readChannelStockProjection,
+} from "./channel-stock.ts";
+export { requireInventoryAccess } from "./service.ts";
+export { postChannelStockEvent, readChannelStockDetails, stockAllocationView, stockReservationView } from "./channel-stock-events.ts";

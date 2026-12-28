@@ -45,7 +45,7 @@ import type {
 } from "./content-draft";
 import styles from "./localized-content.module.css";
 
-const RichText = dynamic(() => import("./content-rich-text"), {
+const RichText = dynamic(() => import("@/platform/ui/content-rich-text"), {
   ssr: false,
   loading: () => <Loading />,
 });

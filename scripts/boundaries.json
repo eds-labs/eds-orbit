@@ -188,6 +188,12 @@
     "module:representatives": [
       "apps/api/src/modules/representatives/"
     ],
+    "module:commerce": [
+      "apps/api/src/modules/commerce/"
+    ],
+    "web-module:commerce": [
+      "apps/web/src/modules/commerce/"
+    ],
     "module:purchasing": [
       "apps/api/src/modules/purchasing/"
     ],
@@ -286,6 +292,7 @@
       "module:crm"
     ],
     "module:crm": [],
+    "module:commerce": ["module:inventory", "module:sales"],
     "module:representatives": [
       "module:crm"
     ],

@@ -4,7 +4,7 @@ import { moduleCatalog, installedModuleDefinitions, moduleDefinition, validateMo
 describe("authoritative product catalog", () => {
   it("keeps future products uninstalled and preserves existing SEO and Issues", () => {
     expect(installedModuleDefinitions.map(module => module.id)).toEqual(expect.arrayContaining(["seo", "issues", "customer-portal", "hr", "sales"]));
-    for (const id of ["commerce", "service"]) expect(installedModuleDefinitions.some(module => module.id === id)).toBe(false);
+    expect(installedModuleDefinitions.some(module => module.id === "service")).toBe(false);
     expect(moduleDefinition("unknown")).toBeUndefined();
   });
   it("registers Representatives as an independent optional installation", () => {
@@ -17,6 +17,17 @@ describe("authoritative product catalog", () => {
       dependsOn: [],
       optionalIntegrations: ["crm", "sales", "finance"],
     });
+  });
+  it("registers Commerce with an independent project-scoped entitlement", () => {
+    expect(installedModuleDefinitions.find(({ id }) => id === "commerce")).toMatchObject({
+      licensable: true,
+      entitlementKey: "module:commerce",
+      projectScoped: true,
+      installationFlag: "ORBIT_COMMERCE",
+      dependsOn: [],
+      optionalIntegrations: ["crm", "sales", "inventory", "logistics", "finance"],
+    });
+    expect(installedModuleDefinitions.filter(({ dependsOn }) => dependsOn.includes("commerce"))).toEqual([]);
   });
   it("does not make service sales, HR or representatives depend on Inventory/Work", () => {
     expect(moduleDefinition("sales")!.dependsOn).not.toContain("inventory");
@@ -44,7 +55,7 @@ describe("business navigation metadata", () => {
       expect(module.navigation.area).toBeTruthy();
       expect(module.navigation.order).toBeGreaterThanOrEqual(0);
     }
-    expect(moduleCatalog.filter(module => module.navigation.mode === "landing").map(module => module.id).sort()).toEqual(["ads", "analytics", "cms", "issues", "knowledge", "marketing", "seo", "social"]);
+    expect(moduleCatalog.filter(module => module.navigation.mode === "landing").map(module => module.id).sort()).toEqual(["ads", "analytics", "cms", "commerce", "issues", "knowledge", "marketing", "seo", "social"]);
     expect(moduleDefinition("marketing")?.group).toBe("marketing-communication");
     expect(moduleDefinition("marketing")?.navigation.area).toBe("marketing");
   });

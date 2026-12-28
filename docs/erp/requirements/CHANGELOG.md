@@ -1,5 +1,35 @@
 # ERP requirements changelog
 
+## 2026-12-28 — AP06.00–06 Orbit Commerce integration
+
+- Integrated the architecture and six implementation packages for Commerce into main with all Commerce flags off.
+- Recorded the [AP06.06 stock and reservation evidence](orbit-erp-ap06/AP06.06.md#main-integration-and-release-boundary) for BST-017, BST-026, EC-013–015, EC-025–028 and EC-030–032.
+- Tracked Studio, connector pilot and native handoff acceptance in the [ERP roadmap](../ROADMAP.md).
+
+## 2026-12-28 — AP06.05 Commerce channel pricing
+
+- Added [AP06.05 local implementation evidence](orbit-erp-ap06/AP06.05.md) for EC-010, EC-025, EC-028, PRE-015, PRE-016 and PRE-023.
+
+## 2026-12-28 — AP06.04 Commerce channel catalog and taxonomy
+
+- Added [AP06.04 implementation and validation evidence](orbit-erp-ap06/AP06.04.md) for ART-033, EC-008, EC-009, EC-011, EC-012, EC-025 and EC-028.
+
+## 2026-12-27 — AP06.03 Commerce article assignments and listings
+
+- Recorded channel assignments, variant inheritance, listing identity and publication observations with the article-listing synchronization feed.
+- Added [AP06.03 implementation and validation evidence](orbit-erp-ap06/AP06.03.md) for EC-002–007, EC-025 and EC-028.
+
+## 2026-12-27 — AP06.02 Commerce channels
+
+- Recorded Orbit connector installations, platform accounts, sales channels, discovery and the common channel-profile synchronization stream for EC-001 and EC-023–028.
+- Published the versioned machine control-plane contract and the local [AP06.02 evidence](orbit-erp-ap06/AP06.02.md).
+
+## 2026-12-27 — AP06.01 Commerce foundation
+
+- Recorded the registered Commerce foundation and its review evidence for EC-001, EC-026 and EC-028.
+- Recorded the approved follow-up contracts for customer creation, discovery, channel release, domain synchronization, scoped price and media access, and online inventory allocation in [AP06.01](orbit-erp-ap06/AP06.01.md).
+- Preserved the original catalog IDs and workbook provenance. Channel records and end-to-end integrations remain in the subsequent package acceptance scope.
+
 ## 2026-12-11 — AP08.00 Sales package v2.0
 
 - Registered AP08 as the Sales and order-processing package with Orbit Studio.

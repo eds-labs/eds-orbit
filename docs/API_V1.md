@@ -42,6 +42,32 @@ Status: implemented on the Content Hub branch and switched off by default (`ORBI
 - Rollback: switch the flag off. The tables `ApiKey` and `ApiIdempotencyKey` stay; keys can be revoked individually.
 - Stored idempotent answers are deleted hourly after they expire.
 
+## ERP Commerce installations and channels
+
+Use a key issued by the project owner in E-Commerce for one active installation. Installation read and report scopes are independent. Channel access additionally requires a live per-key grant, the scope for the operation and a compatible capability declaration from the installation and the channel. Orbit supports `channel.read`, `sync.read` and `sync.report` for the channel profile. Externally reported capabilities never grant rights. The native owner decides whether to accept proposals and enable the resulting account or channel.
+
+All operations in the table are under `/api/v1/commerce`. Paths and schema definitions are in the [machine OpenAPI](../packages/schemas/openapi-v1.json).
+
+| Method and path | Scope | Behavior |
+| --- | --- | --- |
+| `GET /installation` | `commerce:installation.read` | Installation identity, connector and API versions, granted effective capabilities and last connection. |
+| `PUT /installation/capabilities` | `commerce:installation.report` | Reports capabilities against the expected current installation revision. |
+| `POST /installation/discovery-reports` | `commerce:installation.report` | Accepts up to 100 account or channel proposals per source event with a 256 KiB body limit and returns a receipt. |
+| `GET /installation/discovery-reports/{receiptId}` | `commerce:installation.read` | Reads the durable receipt and sanitized reason codes from the same installation. |
+| `GET /channels`, `GET /channels/{channelId}` | `commerce:channel.read` | Active authorized profiles and sync status. The list supports `q`, `limit` and `cursor`. |
+| `POST /channels/{channelId}/sync/snapshots` | `commerce:sync.report` | Captures a fixed channel-profile revision and base cursor. |
+| `GET /channels/{channelId}/sync/snapshots/{snapshotId}/items` | `commerce:sync.read` | Reads the immutable profile in the snapshot. |
+| `GET /channels/{channelId}/sync/changes` | `commerce:sync.read` | Reads ordered events after a cursor, with event IDs, revisions and upserts or tombstones. |
+| `POST /channels/{channelId}/sync/checkpoints` | `commerce:sync.report` | Acknowledges an applied cursor and prevents revision regression. |
+| `PUT /channels/{channelId}/sync/status` | `commerce:sync.report` | Reports a typed failure against the current unacknowledged revision and an optional bounded retry delay. |
+| `POST /channels/{channelId}/sync/reconciliations` | `commerce:sync.report` | Compares the connector's applied cursor with the latest known profile. |
+| `GET /channels/{channelId}/sync/reconciliations/{receiptId}` | `commerce:sync.read` | Reads the stored comparison. |
+
+Every sync operation additionally requires `commerce:channel.read`. All Commerce writes require `Idempotency-Key`. A transport replay returns the original response, including the original accepted state. Poll the receipt endpoint for an updated outcome. Discovery `reportId`, sync business references and source revisions remain scoped to the installation across key replacement. Requests outside the installation or grant fail with 404, stale revisions with 409 and expired or incompatible sync cursors with 410. Use a fresh snapshot after 410. Channel deactivation immediately removes the active profile. An existing authorized feed can receive its final tombstone. Installation or account deactivation closes the feed entirely. Reactivating a channel requires a fresh snapshot.
+
+Commerce responses use `Cache-Control: private, no-store`. Delivery operations use the existing delivery rate limit and management operations use the management limit. Discovery work is local to Orbit and never contacts the reported provider.
+
+
 ## ERP Commerce pricing
 
 The two read operations below require the project key scope `sales:commerce_pricing.read` and enabled, entitled Sales. Quotes also require Inventory. A project owner grants the scope through the ordinary key-creation API. A key never supplies a project ID in either request.
@@ -53,8 +79,69 @@ The two read operations below require the project key scope `sales:commerce_pric
 
 Add up to 20 list UUIDs in `resourceFilter.salesPriceListIds` to grant explicit nonstandard lists. With no list selection, a quote uses the standard Sales price decision. A list can use an authorized price formula that depends on another list. Grant the resulting list only if its computed prices are intended for delivery. Archived or out-of-period lists produce no current prices.
 
-A channel key can carry up to 20 `resourceFilter.salesChannelIds`. Such requests require one of the granted channel IDs. Commerce must independently confirm the channel's project and availability through `commerceSalesChannels`. A key issued without this filter may request neutral pricing. Orbit currently has no installed Commerce channel authority, so explicit channel requests are unavailable outside the isolated fixture. There is no shop synchronization or automatic provider call.
+An ordinary project key retains its neutral price-list and quote behavior and access to public Inventory media releases. The Commerce owner can issue an installation-bound key with explicit grants to up to 20 channels. Bound keys need an authorized channel and approved resource for delivery. AP06.04 supplies the exact media authority described below. AP06.05 supplies the pricing publication authority.
 
 Both operations use `Cache-Control: private, no-store` and the v1 preview request limit. The machine quote uses an anonymous pricing context. Its input accepts concrete articles, sale units and dates. It rejects customer, stock position, manual tax and manual price inputs. Its response is restricted to public price decision values and revision references. Conditions, purchase costs, margin evidence, approval candidates and member identifiers remain internal.
 
 Sales records the internal v1 domain event `sales.commerce_price.changed` with the project-scoped native publication. Data carries the affected source kind, revision ID and version and any applicable article, list or channel reference. Replayed writes return the original revision and create no second event. Failed transactions leave no event. The event is available to future internal subscribers through the domain-event registry. It is not a public webhook or pricing feed.
+
+## ERP Commerce articles and listings
+
+AP06.03 adds these machine operations under `/api/v1/commerce/channels/{channelId}`. An active installation, channel and explicit grant are required. The credential additionally needs `commerce:channel.read` and effective `channel.read` capability.
+
+| Operation | Scope | Result |
+| --- | --- | --- |
+| `GET /articles` | `commerce:catalog.read` | Eligible assigned articles, including sellable variants. Accepts `limit`, `cursor`, `q` and `variantGroupId`. |
+| `GET /articles/{articleId}` | `commerce:catalog.read` | Current native article reference and source version for the channel. |
+| `GET /articles/{articleId}/variants` | `commerce:catalog.read` | Eligible variants of an exposed article's group. An exposed native group reference also works as the parent. |
+| `GET /listings`, `GET /listings/{listingId}` | `commerce:listing.read` | Current listings for eligible assignments, with desired and observed publication state. |
+| `GET /listing-references` | `commerce:listing.read` | Match all supplied external references within the channel. Zero matches return 404. Multiple matches return `409 COMMERCE_EXTERNAL_REFERENCE_AMBIGUOUS`. |
+| `PUT /listings/{listingId}/publication-report` | `commerce:listing.report` | Requires listing read authority. Record the connector's observation using `eventRef`, monotonic `sequence`, `sourceRevision` and the current `expectedTargetRevision`. |
+
+External reference lookup accepts `externalProductId`, `externalVariantId`, `externalListingId`, `externalSku` and an optional `identifierKind` plus `identifierValue` pair. A report can set exact external references. It cannot change publication intent or create an assignment. The desired status remains `unpublished` until a permitted user changes it. Read `observedFor` to identify which target revision the connector last acknowledged.
+
+The `/catalog-sync` routes serve the `article-listing` stream. They require both catalog and listing read authority plus the appropriate sync scope and capability. Request a snapshot with `POST /catalog-sync/snapshots`, page its `/snapshots/{snapshotId}/items` using an opaque cursor, then call `GET /catalog-sync/changes?stream=article-listing&cursor=...`. Changes carry a stable event ID, revision, resource kind, resource ID and operation. Tombstones have no resource payload. A withdrawal can omit an older item from the snapshot before that snapshot expires. Continue to the returned next cursor even after an empty page. Checkpoint applied positions through `POST /catalog-sync/checkpoints`. Reconciliation uses `POST /catalog-sync/reconciliations` and `GET /catalog-sync/reconciliations/{receiptId}`. Writes require `Idempotency-Key`.
+
+Send a new snapshot request after a 410 cursor response. Channel reactivation invalidates old authorization contexts. A still-authorized feed may receive tombstones for an inactive channel. Current article and listing reads and status updates require an active channel. The price and exact binary media publication contracts remain separate work packages.
+
+
+### Approved channel content and external taxonomy (AP06.04)
+
+With `ORBIT_COMMERCE_CHANNEL_CONTENT=true`, these v1 routes share the prefix `/api/v1/commerce/channels/{channelId}`. Use an installation-bound key with `commerce:channel.read` and an effective `channel.read` grant. The remaining operations require the corresponding scopes and effective capabilities below.
+
+| Operation | Additional authorization |
+| --- | --- |
+| `GET /articles/{articleId}/content` and `/readiness` | `catalog.read` and `listing.read` |
+| `GET /articles/{articleId}/media` | `catalog.read`, `listing.read`, `media.read` and `inventory:media.read` |
+| `GET /taxonomy/categories` and `/taxonomy/attributes` | `taxonomy.read` |
+| `GET /taxonomy/mappings` | `taxonomy.read` and `catalog.read` |
+| `POST /taxonomy/reports` | `taxonomy.report` |
+| `GET /content-sync/snapshots/{snapshotId}/items`, `/changes` and `/reconciliations/{receiptId}` | `sync.read`, `taxonomy.read`, `catalog.read` and `listing.read` |
+| `POST /content-sync/snapshots`, `/checkpoints` and `/reconciliations` | `sync.report`, `taxonomy.read`, `catalog.read` and `listing.read` |
+
+Commerce scope names use the `commerce:` prefix. Media delivery uses the Inventory scope alongside the channel capability. Media metadata within the content response uses the same media gate as the dedicated media route. The content, readiness and media endpoints accept `locale` and `listingId`. Orbit returns 409 when several eligible approved listings exist and the request omits the listing ID. The response includes the approved content version and digest. Draft previews are available to authorized members in Orbit.
+
+To fetch bytes, call `GET /api/v1/inventory/media/{releaseId}` with `channelId`, `articleId` and the selected `listingId` for a bound key. The release must belong to the approved channel content and remain eligible. The legacy unbound call continues to resolve public release IDs.
+
+Taxonomy lists expose only the confirmed source revision and support `limit`, opaque `cursor` and `q`. Mappings accept a kind and validity filter. To propose a replacement, submit a `full` report with a null base. For a `delta`, supply the last confirmed `baseRevision` and any removed external identifiers. Reports contain `reportId`, `sequence` (decimal string), `sourceRevision`, `part` and `parts`. Use an `Idempotency-Key` on writes, including a distinct key for each new part. A repeated part with the same report identity and content is idempotent through key rotation. Conflicts return 409. An invalid taxonomy returns 422.
+
+Start the content feed with a snapshot for the `content` stream. Apply the snapshot and retain its base cursor. Follow `nextCursor` for pages and apply delta events in revision order. Content entries identify listings and native articles. Category and attribute entries identify retired or changed external definitions by `externalId`. Mapping entries use their native identifier. Use checkpoints and reconciliation to detect gaps. Tombstones remove withdrawn resources from the connector's local catalog. An expired cursor returns 410 and requires a new snapshot.
+
+## Approved channel prices (AP06.05)
+
+With `ORBIT_COMMERCE_CHANNEL_PRICING=true`, installation-bound keys can read released selling prices. The key needs `sales:commerce_pricing.read`, `commerce:channel.read`, `commerce:catalog.read` and `commerce:listing.read`, with the corresponding channel capabilities. The channel grant supplies `salesPriceListIds` and optionally `allowStandardPrice`. The Commerce owner manages the grant. A declared capability alone grants no access. Ordinary project keys retain the existing `/sales/commerce-pricing/lists` and `/quote` contracts.
+
+For bound legacy list and quote calls supply the concrete channel and the current UTC business day. Lists show the eligible price lists with approved usage, constrained by the key's profiles and grants. An explicitly requested list stays bound to that list. A default quote can use an approved standard fallback in the same currency. For a variant send its concrete article ID. A bound quote projects anonymous selling price fields and uses the approved native inputs. An ambiguous profile or listing requires the channel price route with more specific context. The API does not expose a draft, a private customer quote or source calculation details.
+
+Relative to `/api/v1/commerce/channels/{channelId}`:
+
+| Operation | Contract |
+| --- | --- |
+| `GET /listings/{listingId}/price` | Read the currently released price. Supply optional `audience`, `currency`, `listId`, sale `unit` and decimal-string `quantity`. The result includes a price revision, validity, unit net and a nullable gross value with its status. A known eligible catalog tax context is required for gross. The connector handles the checkout context separately. |
+| `PUT /listings/{listingId}/price-report` | Submit a price observation with `profileId`, `eventRef`, monotonic `sequence`, `sourceRevision`, `expectedPriceRevision`, `observedAt` and amount, basis, currency, unit and quantity. Requires `commerce:pricing.report` and effective `pricing.report`. A stale report returns 409. |
+| `POST /price-sync/snapshots` and `GET /price-sync/snapshots/{snapshotId}/items` | Create and page a scoped snapshot with `stream: "price"` and `schemaRevision: 1`. Items reference listing and profile IDs and the price revision. Read prices through the listing endpoint. |
+| `GET /price-sync/changes` | Read ordered price reference upserts and tombstones with `stream=price` and an opaque cursor. Continue after empty pages when a next cursor is provided. |
+| `POST /price-sync/checkpoints`, `PUT /price-sync/status` | Acknowledge an applied cursor or report a bounded retry delay after failure. Price synchronization progress is recorded separately from a price observation. |
+| `POST /price-sync/reconciliations`, `GET /price-sync/reconciliations/{receiptId}` | Check whether a connector position needs further changes or a scoped replacement snapshot. |
+
+Price sync uses `commerce:sync.read` and `commerce:sync.report` as applicable. Mutations require the existing `Idempotency-Key`. Responses use `Cache-Control: private, no-store`. Invalid or expired cursors return 410. After a scope change fetch a new snapshot and replace the old scoped feed. Revocation of the complete binding closes access immediately.

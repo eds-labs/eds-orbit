@@ -74,13 +74,14 @@ export async function readTrackingAvailability(
   tx: DbTx,
   { workspaceId, projectId }: LocationReadScope,
   rows: readonly { id: string }[],
+  includeChannelDetails = false,
 ) {
-  if (!rows.length)
-    return new Map<string, { available: number; expiredOnHand: number }>();
+  type Balance = { available: number; expiredOnHand: number; channelBound?: number; countConflict?: boolean };
+  if (!rows.length) return new Map<string, Balance>();
   const balances = await tx.$queryRaw<
-    { id: string; available: number; expiredOnHand: number }[]
+    (Balance & { id: string })[]
   >`
-    SELECT stock.id, inventory_trace_available(stock."workspaceId", stock."projectId", stock.id) AS available,
+    SELECT stock.id, inventory_stock_free(stock."workspaceId", stock."projectId", stock.id) AS available,
       COALESCE((
         SELECT SUM(t."onHand")::int FROM "InventoryStockTrace" t
         JOIN "InventoryStockLot" lot ON (lot."workspaceId", lot."projectId", lot.id)
@@ -89,18 +90,17 @@ export async function readTrackingAvailability(
         WHERE (t."workspaceId", t."projectId", t."itemId") = (stock."workspaceId", stock."projectId", stock.id)
           AND lot."expiresOn" < (CURRENT_TIMESTAMP AT TIME ZONE project.timezone)::date
       ), 0) AS "expiredOnHand"
+      ${includeChannelDetails ? Prisma.sql`,
+        inventory_channel_bound(stock."workspaceId", stock."projectId", stock.id)::int AS "channelBound",
+        inventory_count_blocks_stock(stock."workspaceId", stock."projectId", stock.id) AS "countConflict"
+      ` : Prisma.empty}
     FROM "FinanceStockItem" stock
     JOIN "InventoryArticle" article ON (article."workspaceId", article."projectId", article.id)
       = (stock."workspaceId", stock."projectId", stock."articleId")
     WHERE stock."workspaceId" = ${workspaceId}::uuid AND stock."projectId" = ${projectId}::uuid
-      AND stock.id = ANY(${rows.map(({ id }) => id)}::uuid[]) AND article."trackingMode" <> 'none'
+      AND stock.id = ANY(${rows.map(({ id }) => id)}::uuid[])
   `;
-  return new Map(
-    balances.map(({ id, available, expiredOnHand }) => [
-      id,
-      { available, expiredOnHand },
-    ]),
-  );
+  return new Map(balances.map(({ id, ...balance }) => [id, balance]));
 }
 
 export function withStockAvailability<
@@ -144,6 +144,28 @@ export function eligibleStockSql(alias: "stock" | "p") {
         = (${stock}."workspaceId", ${stock}."projectId", ${stock}."stockLocationId")
       AND bin.active AND warehouse.active AND bin.zone IS DISTINCT FROM 'quarantine'
       AND bin."salesEnabled" AND bin."reservationEnabled"
-  ) THEN COALESCE(inventory_trace_available(${stock}."workspaceId", ${stock}."projectId", ${stock}.id),
-    ${stock}."onHand"::bigint - ${stock}.reserved - ${stock}.blocked) ELSE 0 END`;
+  ) THEN inventory_stock_free(${stock}."workspaceId", ${stock}."projectId", ${stock}.id) ELSE 0 END`;
+}
+
+/** Physical freedom for an elected operation, independently of sales location eligibility. */
+export async function stockWithdrawalCapacity(
+  tx: DbTx,
+  { workspaceId, projectId }: LocationReadScope,
+  itemId: string,
+  traceId?: string | null,
+) {
+  const [row] = await tx.$queryRaw<{ available: number }[]>`
+    SELECT CASE WHEN inventory_count_blocks_stock(s."workspaceId", s."projectId", s.id) THEN 0
+      ELSE greatest(0, least(s."onHand"::bigint - s.reserved - s.blocked
+        - inventory_channel_bound(s."workspaceId", s."projectId", s.id),
+        CASE WHEN trace.id IS NULL THEN s."onHand" ELSE trace."onHand"::bigint - trace.reserved
+          - inventory_channel_bound(s."workspaceId", s."projectId", s.id, trace.id) END))::integer
+      END AS available
+    FROM "FinanceStockItem" s
+    LEFT JOIN "InventoryStockTrace" trace ON (trace."workspaceId", trace."projectId", trace."itemId", trace.id)
+      = (s."workspaceId", s."projectId", s.id, ${traceId ?? null}::uuid)
+    WHERE (s."workspaceId", s."projectId", s.id) = (${workspaceId}::uuid, ${projectId}::uuid, ${itemId}::uuid)
+      AND (${traceId ?? null}::uuid IS NULL OR trace.id IS NOT NULL)
+  `;
+  return row?.available ?? 0;
 }

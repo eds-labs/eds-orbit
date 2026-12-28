@@ -6,7 +6,7 @@ import { canonical, DomainError } from "../shared.ts";
 import { registeredApiScopes } from "../modules/contributions.ts";
 import { assertModuleEnabled } from "../modules/enforcement.ts";
 import type { PeriodicTask } from "../jobs/types.ts";
-import { requireApiScope, resolveApiKey, type ApiPrincipal } from "../api-keys/keys.ts";
+import { assertBoundApiPrincipal, requireApiScope, resolveApiKey, type ApiPrincipal } from "../api-keys/keys.ts";
 import { clientIp } from "../../client-ip.ts";
 
 // The versioned machine API frame (ADR 0029, CH1.2). Modules mount routes
@@ -102,6 +102,7 @@ export async function inV1<T>(
     )
       throw new DomainError("PROJECT_ARCHIVED", 409);
     await assertModuleEnabled(tx, principal.scope, owner);
+    await assertBoundApiPrincipal(tx, principal);
     return work(tx, principal);
   });
 }

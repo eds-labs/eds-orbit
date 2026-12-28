@@ -94,7 +94,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.categories:global(.panel) {
+section.categories:global(.panel) {
   --panel-inset: var(--ods-space-12);
   --panel-inset-block: var(--ods-space-12);
 }

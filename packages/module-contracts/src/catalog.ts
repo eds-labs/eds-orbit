@@ -659,27 +659,30 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
   },
   {
     "id": "commerce",
-    "navigation": {"area": "erp-inventory", "order": 60, "mode": "views"},
+    "navigation": {"area": "erp-inventory", "order": 60, "mode": "landing", "label": {"en": "E-commerce", "de": "E-Commerce"}},
     "version": "1.0.0",
     "displayName": {
       "en": "Commerce",
-      "de": "Commerce"
+      "de": "E-Commerce"
     },
     "description": {
-      "en": "Future native Orbit interface for the independent Commerce Hub.",
-      "de": "Künftige native Orbit-Schnittstelle für den eigenständigen Commerce Hub."
+      "en": "Orbit ERP foundation for external sales channels.",
+      "de": "Orbit-ERP-Grundlage für externe Verkaufskanäle."
     },
     "group": "sales-commerce",
     "licensable": true,
     "entitlementKey": "module:commerce",
     "dependsOn": [],
     "optionalIntegrations": [
+      "crm",
       "sales",
       "inventory",
-      "logistics"
+      "logistics",
+      "finance"
     ],
-    "status": "planned",
-    "projectScoped": true
+    "status": "implemented",
+    "projectScoped": true,
+    "installationFlag": "ORBIT_COMMERCE"
   }
 ];
 /** Unknown definitions are never implicitly installed or licensed. */

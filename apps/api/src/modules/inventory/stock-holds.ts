@@ -8,7 +8,7 @@ import {
 import { audit, DomainError, hash } from "../../shared.ts";
 import { articleOperations, canTrackStock } from "./article-policy.ts";
 import { publishSetComponentStockChange } from "./bundles.ts";
-import { readStockLocations, withStockAvailability } from "./stock-balances.ts";
+import { readStockLocations, stockWithdrawalCapacity, withStockAvailability } from "./stock-balances.ts";
 
 export const stockHoldKeyPrefix = "inventory-hold:";
 export const createStockHoldInput = z.strictObject({
@@ -207,7 +207,7 @@ export async function previewStockHold(
     !withStockAvailability(stock, locations).reservationEligible
   )
     fail("STOCK_LOCATION_NOT_RESERVABLE");
-  const free = stock.onHand - stock.reserved - stock.blocked;
+  const free = await stockWithdrawalCapacity(tx, scope, stock.id);
   if (input.quantity > free)
     fail("STOCK_UNAVAILABLE");
   return { stock, articleVersion: article.version, free };

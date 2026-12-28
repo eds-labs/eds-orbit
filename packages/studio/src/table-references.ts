@@ -592,6 +592,9 @@ const articleColumns = [
   priceColumn("floorNet", text("Mindest-VK netto", "Minimum sales net"), salesPriceRead),
   priceColumn("priceStatus", text("Preisstatus", "Price status"), salesPriceRead, "status", "Resolved"),
   priceColumn("priceSource", text("Währung / Preisquelle", "Currency / price source"), salesPriceRead, "text", "EUR · Standard"),
+  nativeColumn("channelPrice", text("Kanalpreis", "Channel price"), commercial, "text", "89.00 EUR", {
+    permission: salesPriceRead, sortable: false, defaultVisible: true,
+  }),
   priceColumn("selectedListNet", text("Gewählte VK-Liste netto", "Selected Sales list net"), salesPriceRead),
   priceColumn("purchasePreferredNet", text("Bevorzugter EK netto", "Preferred purchase net"), purchasePriceRead),
   priceColumn("purchaseLastNet", text("Letzter EK netto", "Last purchase net"), purchasePriceRead),
@@ -1439,6 +1442,113 @@ export const analyticsHistoryTable = registeredView(
  [nativeColumn("date",text("Tag","Day"),identity,"text","2026-12-01",{defaultWidth:140,protected:true}),nativeColumn("label",text("Dimension","Dimension"),identity,"text","/features",{defaultWidth:240,protected:true}),nativeColumn("reportMethod",text("Matomo-Bericht","Matomo report"),classification,"text","VisitsSummary.get",{protected:true}),nativeColumn("pageviews",text("Seitenaufrufe","Pageviews"),commercial,"quantity",120),nativeColumn("sessions",text("Sitzungen","Sessions"),commercial,"quantity",80),nativeColumn("conversions",text("Conversions","Conversions"),commercial,"quantity",4),nativeColumn("metricDefinition",text("Quellendefinition","Source definition"),audit,"text","matomo-import-v1",{protected:true}),nativeColumn("correctionVersion",text("Korrekturversion","Correction version"),audit,"quantity",1)].map(entry=>({...entry,defaultVisible:true,sortable:false})),
 );
 
+const commerceName = nativeColumn("name", text("Name", "Name"), identity, "text", "Example Store", {
+  protected: true, defaultVisible: true, sortable: false,
+});
+const commerceStatus = nativeColumn("status", text("Status", "Status"), classification, "text", "active", {
+  defaultVisible: true, sortable: false,
+});
+const commerceFilter = filter("status", text("Status", "Status"), "directory", "enum", {
+  values: ["active", "inactive", "archived"],
+});
+export const commerceStudioTables = {
+  installations: registeredView({
+    id: "commerce.installations", viewKey: "commerce.installations.list", module: "commerce", entity: "installations",
+    label: text("Connector-Installationen", "Connector installations"), adapterId: "commerce.installations",
+    permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "single", actions: [],
+    pagination: { mode: "server", pageSize: 20, maxPageSize: 100 }, features: tableFeatures, filters: [commerceFilter],
+  }, [commerceName, commerceStatus,
+    nativeColumn("connectorType", text("Connector-Typ", "Connector type"), classification, "text", "demo", { defaultVisible: true, sortable: false }),
+    nativeColumn("lastSeenAt", text("Letzte Verbindung", "Last connection"), audit, "dateTime", "2026-12-01T10:00:00Z", { defaultVisible: true, sortable: false }),
+  ]),
+  accounts: registeredView({
+    id: "commerce.accounts", viewKey: "commerce.accounts.list", module: "commerce", entity: "accounts",
+    label: text("Plattformkonten", "Platform accounts"), adapterId: "commerce.accounts",
+    permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "single", actions: [],
+    pagination: { mode: "server", pageSize: 20, maxPageSize: 100 }, features: tableFeatures, filters: [commerceFilter],
+  }, [commerceName, commerceStatus,
+    nativeColumn("platformType", text("Plattform", "Platform"), classification, "text", "demo", { defaultVisible: true, sortable: false }),
+    nativeColumn("lastSuccessAt", text("Letzter Abgleich", "Last synchronization"), audit, "dateTime", "2026-12-01T10:00:00Z", { defaultVisible: true, sortable: false }),
+  ]),
+  channels: registeredView({
+    id: "commerce.channels", viewKey: "commerce.channels.list", module: "commerce", entity: "channels",
+    label: text("Verkaufskanäle", "Sales channels"), adapterId: "commerce.channels",
+    permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "single", actions: [],
+    pagination: { mode: "server", pageSize: 20, maxPageSize: 100 }, features: tableFeatures, filters: [commerceFilter],
+  }, [commerceName, commerceStatus,
+    nativeColumn("kind", text("Kanaltyp", "Channel type"), classification, "text", "shop", { defaultVisible: true, sortable: false }),
+    nativeColumn("locale", text("Sprache", "Language"), classification, "text", "de", { defaultVisible: true, sortable: false }),
+    nativeColumn("currency", text("Währung", "Currency"), commercial, "text", "EUR", { defaultVisible: true, sortable: false }),
+    nativeColumn("lastSuccessAt", text("Letzter Abgleich", "Last synchronization"), audit, "dateTime", "2026-12-01T10:00:00Z", { defaultVisible: true, sortable: false }),
+    nativeColumn("syncError", text("Abgleichstatus", "Synchronization status"), audit, "text", "CURSOR_EXPIRED", { sortable: false }),
+  ]),
+} as const;
+
+export const commercePriceStudioTable = registeredView({
+  id: "commerce.prices", viewKey: "commerce.prices.list", module: "commerce", entity: "channelPrices",
+  label: text("Kanalpreise", "Channel prices"), adapterId: "commerce.prices",
+  permission: "commerce.read", writePermission: "commerce.manage",
+  rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+  features: tableFeatures, filters: [filter("state", text("Preisstatus", "Price status"), "directory", "enum", {
+    values: ["missing", "released", "invalid"],
+  })],
+}, [
+  nativeColumn("name", text("Artikel", "Article"), identity, "text", "Example article", { protected: true }),
+  nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), identity, "text", "Example shop"),
+  nativeColumn("price", text("Freigegebener VK", "Released selling price"), commercial, "text", "89.00 EUR"),
+  nativeColumn("state", text("Preisstatus", "Price status"), classification, "text", "released"),
+  nativeColumn("source", text("Herkunft", "Source"), commercial, "text", "Price list"),
+  nativeColumn("approvedAt", text("Freigegeben am", "Approved at"), audit, "dateTime", "2026-12-01T10:00:00Z"),
+  nativeColumn("lastReportedAt", text("Letzte Preismeldung", "Last price report"), audit, "dateTime", "2026-12-01T10:05:00Z"),
+].map((column) => ({ ...column, defaultVisible: !["approvedAt", "lastReportedAt"].includes(column.id), sortable: false })));
+
+function commerceMappingTable(kind: "category" | "attribute", label: ReturnType<typeof text>) {
+  const id = `commerce.${kind}-mappings` as const;
+  return registeredView({
+    id, viewKey: `${id}.list`, module: "commerce", entity: `${kind}Mappings`, label, adapterId: id,
+    permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [filter("state", text("Mappingstatus", "Mapping status"), "directory", "enum", { values: ["valid", "missing", "invalid"] })],
+  }, [
+    nativeColumn("name", text("Name", "Name"), identity, "text", "Example", { protected: true }),
+    nativeColumn("state", text("Mappingstatus", "Mapping status"), classification, "text", "valid"),
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false })));
+}
+export const commerceMappingStudioTables = {
+  category: commerceMappingTable("category", text("Kategorie-Mappings", "Category mappings")),
+  attribute: commerceMappingTable("attribute", text("Attribut-Mappings", "Attribute mappings")),
+} as const;
+
+export const commerceCatalogStudioTables = {
+  assignments: registeredView({
+    id: "commerce.article-assignments", viewKey: "commerce.article-assignments.list", module: "commerce",
+    entity: "articleAssignments", label: text("Artikel-Kanal-Zuordnungen", "Article-channel assignments"),
+    adapterId: "commerce.article-assignments", permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [filter("status", text("Status", "Status"), "directory", "enum", { values: ["active", "inactive", "removed"] })],
+  }, [
+    nativeColumn("subjectName", text("Artikel oder Variantengruppe", "Article or variant group"), identity, "text", "Sample article", { protected: true }),
+    nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), classification, "text", "Example Store"),
+    commerceStatus,
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false }))),
+  listings: registeredView({
+    id: "commerce.listings", viewKey: "commerce.listings.list", module: "commerce",
+    entity: "listings", label: text("Listings", "Listings"),
+    adapterId: "commerce.listings", permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [commerceFilter],
+  }, [
+    nativeColumn("articleName", text("Artikel", "Article"), identity, "text", "Sample article", { protected: true }),
+    nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), classification, "text", "Example Store"),
+    commerceStatus,
+    nativeColumn("desiredState", text("Gewünscht", "Desired"), classification, "text", "unpublished"),
+    nativeColumn("observedState", text("Zurückgemeldet", "Observed"), classification, "text", "unknown"),
+    nativeColumn("externalSku", text("Externe SKU", "External SKU"), identity, "text", "STORE-123"),
+    nativeColumn("lastSyncAt", text("Letzter Abgleich", "Last synchronization"), audit, "dateTime", "2026-12-27T14:30:00Z"),
+    nativeColumn("errorCode", text("Fehlerstatus", "Error status"), audit, "text", "CONNECTOR_UNAVAILABLE"),
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false }))),
+} as const;
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1454,6 +1564,10 @@ export const studioTableDefinitions = [
   logisticsReturnListTable,
   dispatchListTable,
   ...supplierStudioTables,
+  ...Object.values(commerceStudioTables),
+  ...Object.values(commerceCatalogStudioTables),
+  ...Object.values(commerceMappingStudioTables),
+  commercePriceStudioTable,
   articleStockTable,
   warehousesTable,
   warehouseLocationsTable,

@@ -17,6 +17,7 @@ import { allocateSalesForReceipt } from "./receipt-allocation.ts";
 import {
   MAX_STOCK_QUANTITY,
   readTrackingAvailability,
+  stockWithdrawalCapacity,
 } from "./stock-balances.ts";
 import { requireLocation } from "./stock-location-preferences.ts";
 import {
@@ -93,7 +94,7 @@ async function plan(
   const policy = await readTrackingPolicy(tx, scope, position.articleId);
   const delta =
     input.kind === "receipt" ? input.actualQuantity : -input.actualQuantity;
-  const free = position.onHand - position.reserved - position.blocked;
+  const free = await stockWithdrawalCapacity(tx, scope, itemId);
   if (free + delta < 0 || position.onHand + delta > MAX_STOCK_QUANTITY)
     return fail("STOCK_UNAVAILABLE");
   if (policy.mode === "serial" && input.actualQuantity !== 1)

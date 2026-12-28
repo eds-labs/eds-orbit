@@ -1,6 +1,6 @@
 import { assertNoOpenStockTransit } from "./stock-transit-guard.ts";
 import { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { audit, DomainError } from "../../shared.ts";
 import { registeredOpenStockPurchaseCommitment } from "../../platform/modules/contributions.ts";
@@ -93,7 +93,15 @@ export async function changeTrackingPolicy(
     },
     select: { id: true },
   });
-  if (occupied) throw new DomainError("TRACKING_RECONCILIATION_REQUIRED", 409);
+  const [claims] = await tx.$queryRaw<{ present: boolean }[]>`
+    SELECT EXISTS (SELECT 1 FROM "InventoryChannelAllocationLine" line
+      JOIN "FinanceStockItem" stock ON (stock."workspaceId", stock."projectId", stock.id)
+        = (line."workspaceId", line."projectId", line."itemId")
+      WHERE (line."workspaceId", line."projectId", stock."articleId")
+        = (${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${id}::uuid)
+        AND line.quantity > line."releasedQuantity") AS present
+  `;
+  if (occupied || claims?.present) throw new DomainError("TRACKING_RECONCILIATION_REQUIRED", 409);
   if (
     draft.mode !== "none" &&
     current.mode === "none" &&
@@ -155,16 +163,25 @@ export async function trackingSlices(
       })
     : [];
   const byId = new Map(lots.map((lot) => [lot.id, lot]));
+  const stock = rows.length ? await tx.$queryRaw<{ id: string; bound: bigint; blocked: boolean }[]>`
+    SELECT t.id, inventory_channel_bound(t."workspaceId", t."projectId", t."itemId", t.id) AS bound,
+      inventory_count_blocks_stock(t."workspaceId", t."projectId", t."itemId") AS blocked
+    FROM "InventoryStockTrace" t
+    WHERE (t."workspaceId", t."projectId") = (${scope.workspaceId}::uuid, ${scope.projectId}::uuid)
+      AND t.id IN (${Prisma.join(rows.map(row => Prisma.sql`${row.id}::uuid`))})
+  ` : [];
+  const claims = new Map(stock.map(row => [row.id, row]));
   return rows.map((row) => {
     const lot = row.lotId ? byId.get(row.lotId) : undefined;
     const expiresOn = lot?.expiresOn?.toISOString().slice(0, 10) ?? null;
     const expired = expiresOn !== null && expiresOn < day;
+    const claim = claims.get(row.id);
     return {
       ...row,
       lotCode: lot?.code ?? null,
       expiresOn,
       expired,
-      available: expired ? 0 : row.onHand - row.reserved,
+      available: expired || claim?.blocked ? 0 : Math.max(0, row.onHand - row.reserved - Number(claim?.bound ?? 0)),
     };
   });
 }

@@ -8,7 +8,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-pricing.ts";
 import { salesVariantDecisionEvidence } from "../../../../../packages/schemas/src/sales-variant-pricing.ts";
 import {
-  COMMERCE_PRICING_READ, requireApiScope, type ApiPrincipal,
+  assertCommerceApiResource, COMMERCE_PRICING_READ, requireApiScope, type ApiPrincipal,
 } from "../../platform/api-keys/keys.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -122,6 +122,9 @@ export async function quoteCommercePrice(
   requireApiScope(principal, COMMERCE_PRICING_READ);
   await requireModule(tx, principal.scope);
   const input = commercePriceQuoteInput.parse(raw);
+  await assertCommerceApiResource(tx, principal, {
+    channelId: input.channelId, resourceId: input.articleId, capability: "pricing.read",
+  });
   const { salesPriceListIds, salesChannelIds } = principal.resourceFilter;
   if (input.channelId
     ? !salesChannelIds?.includes(input.channelId)
@@ -144,7 +147,11 @@ async function resolveQuoteBatch(
   principal?: ApiPrincipal,
 ): Promise<SalePriceQuote[]> {
   const inputs = raw.map((entry) => internalInput.parse(entry));
-  await assertSalesPriceChannels(tx, s, [...new Set(inputs.flatMap(({ channelId }) => channelId ? [channelId] : []))]);
+  await assertSalesPriceChannels(
+    tx, s,
+    [...new Set(inputs.flatMap(({ channelId }) => channelId ? [channelId] : []))],
+    principal ? { kind: "machine", principal } : undefined,
+  );
   const published = await loadPublishedPricing(tx, s, inputs.every(({ partnerId }) => !partnerId) ? "derivation" : undefined);
   const formulas = published.flatMap(({ value }) => value.kind === "derivation" ? [value] : []);
   let articles: (PricingArticle | null)[];

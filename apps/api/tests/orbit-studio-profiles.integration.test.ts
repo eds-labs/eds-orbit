@@ -14,6 +14,7 @@ import { salesDeliveryListTable } from "../../../packages/studio/src/sales-deliv
 import { salesInvoiceListTable } from "../../../packages/studio/src/sales-invoices.ts";
 import { salesOfferListTable } from "../../../packages/studio/src/sales-offer-list.ts";
 import { articleListTable } from "../../../packages/studio/src/table-references.ts";
+import { studioTableLayoutSchema } from "../../../packages/studio/src/table.ts";
 import {
   studioProfileDocumentSchema,
   type StudioProfileDocument,
@@ -803,6 +804,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         { profile: { level: "organization", profileId: draft.id } },
       );
 
+      const { standardLayout } = await response(
+        call(current, "/studio/tables/" + articleListTable.id),
+      );
+      const layout = studioTableLayoutSchema.parse(standardLayout);
+      expect(layout.columns.map(({ id }) => id)).not.toContain("channelPrice");
       const withFilter = await save(
         current,
         document("Nonportable search", {
@@ -811,11 +817,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               ...table,
               source: "configuration",
               configuration: {
-                ...articleListTable.standardLayout,
-                columns: articleListTable.standardLayout.columns.filter(({ id }) =>
-                  !articleListTable.columns.find((column) => column.id === id)?.appendToStoredLayouts,
-                ),
-                filters: articleListTable.standardLayout.filters.filter(({ id }) => id !== "priceListId" && id !== "priceTaxBasisPoints").map(
+                ...layout,
+                filters: layout.filters.map(
                   (filter) =>
                     filter.id === "q"
                       ? {

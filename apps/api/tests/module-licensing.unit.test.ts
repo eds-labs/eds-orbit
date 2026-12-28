@@ -111,6 +111,33 @@ describe("module licensing across execution paths", () => {
     expect(rights.modulesAllowed?.has("analytics")).toBe(false);
   });
 
+  it("requires independent installation, entitlement, organization and project activation for Commerce", async () => {
+    vi.stubEnv("ORBIT_COMMERCE", undefined);
+    vi.stubEnv("ORBIT_MODULES", "false");
+    vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "licensed");
+    const enabled = tx([{ moduleId: "commerce", enabled: true }]);
+    state.organization = [{ moduleId: "commerce", enabled: true }];
+    allow("commerce");
+    await expect(assertModuleEnabled(enabled, scope, "commerce")).rejects.toMatchObject({ status: 404 });
+
+    vi.stubEnv("ORBIT_COMMERCE", "true");
+    expect(defaultEntitlements().modulesAllowed?.has("commerce")).toBe(false);
+    setEntitlementsResolver();
+    await expect(assertModuleEnabled(enabled, scope, "commerce")).rejects.toMatchObject({
+      code: "MODULE_ENTITLEMENT_REQUIRED",
+      status: 403,
+    });
+
+    allow("commerce");
+    state.organization = [];
+    await expect(assertModuleEnabled(enabled, scope, "commerce")).rejects.toMatchObject({ code: "ORGANIZATION_MODULE_DISABLED" });
+
+    state.organization = [{ moduleId: "commerce", enabled: true }];
+    await expect(assertModuleEnabled(tx(), scope, "commerce")).rejects.toMatchObject({ code: "MODULE_DISABLED" });
+    await expect(assertModuleEnabled(enabled, scope, "commerce")).resolves.toBeUndefined();
+    expect(await enabledModules(enabled, scope)).toEqual(new Set(["commerce"]));
+  });
+
   it("reactivation returns access without changing domain records", async () => {
     vi.stubEnv("ORBIT_MODULES", "true"); allow("knowledge", "marketing");
     const rows = [{ moduleId: "marketing", enabled: false }];

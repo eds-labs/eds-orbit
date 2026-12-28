@@ -12,6 +12,13 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { moduleRegistry, modules } from "../src/modules/registry.ts";
 import { SALES_DOCUMENT_DISPATCH_KIND } from "../src/modules/sales/manifest.ts";
+import {
+  registeredApiScopes,
+  registeredCommerceSalesChannels,
+  registeredCommerceSalesOrderImport,
+  registeredCommerceSalesOrderReviewSource,
+  registeredModuleManifests,
+} from "../src/platform/modules/contributions.ts";
 
 /** Repository-relative TypeScript sources below `dir`, tests excluded. */
 function sources(dir: string): string[] {
@@ -219,7 +226,7 @@ describe("static module registry", () => {
   it("validates and orders marketing after knowledge", () => {
     expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
       "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo", "analytics",
-      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives",
+      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives", "commerce",
     ]));
     expect(registry.order.indexOf("marketing")).toBeGreaterThan(registry.order.indexOf("knowledge"));
     expect(registry.kindOwner.get("analytics_sites")).toBe("analytics");
@@ -272,6 +279,34 @@ describe("static module registry", () => {
     expect(module.permissions.every((permission) => permission.sensitive)).toBe(true);
     expect(registry.tableOwner.get("RepresentativeAssignmentRevision")).toBe("representatives");
     expect(registry.tableOwner.get("RepresentativeEventReceipt")).toBe("representatives");
+  });
+
+  it("registers Commerce channel authority without exposing private state or future operations", () => {
+    expect(registeredModuleManifests().find(({ id }) => id === "commerce")).toMatchObject({
+      defaultEnabled: false,
+      dataOwnership: { entityKinds: [] },
+    });
+    for (const table of [
+      "CommerceInstallation", "CommerceChannel", "CommerceKeyChannelGrant", "CommerceInboxReceipt",
+      "CommerceContentApproval", "CommerceTaxonomyReport", "CommercePriceProfile",
+      "CommercePriceRelease", "CommercePriceTarget", "CommerceStockRule",
+    ]) {
+      expect(registry.tableOwner.get(table)).toBe("commerce");
+    }
+    for (const table of [
+      "InventoryChannelAllocation", "InventoryChannelAllocationLine", "InventoryChannelStockReceipt", "InventoryCountConflict",
+    ]) {
+      expect(registry.tableOwner.get(table)).toBe("inventory");
+    }
+    const scopes = registeredApiScopes();
+    expect([...scopes.values()].filter(({ owner }) => owner === "commerce")).toHaveLength(15);
+    expect(scopes.get("commerce:stock.read")).toMatchObject({ owner: "commerce", access: "read" });
+    for (const key of ["commerce:stock.consume", "commerce:stock.publication.report", "commerce:stock.reconcile"]) {
+      expect(scopes.get(key)).toMatchObject({ owner: "commerce", access: "write" });
+    }
+    expect(registeredCommerceSalesChannels()).toBeTypeOf("function");
+    expect(registeredCommerceSalesOrderImport()).toBeUndefined();
+    expect(registeredCommerceSalesOrderReviewSource()).toBeUndefined();
   });
 
   it("assigns dispatch intents and Sales workflow tables to Sales", () => {

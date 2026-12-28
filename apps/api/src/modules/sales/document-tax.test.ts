@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => ({
   goods: vi.fn(),
   exempt: vi.fn(),
 }));
-vi.mock("../inventory/contract.ts", () => ({
+vi.mock("../inventory/contract.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../inventory/contract.ts")>()),
   assertOfferReferences: mocks.goods,
   salesPricingArticles: mocks.catalog,
   resolveTaxClassRate: mocks.classRate,

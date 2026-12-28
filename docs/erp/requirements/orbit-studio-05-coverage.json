@@ -165,6 +165,11 @@
   ],
   "exceptions": [
     {
+      "id": "article-commerce-channel-assignments",
+      "mode": "protected-action",
+      "integration": "Channel assignments, listing approvals, channel content and separate channel price approvals use the protected Commerce panel. Taxonomy mappings and channel prices use separate Studio table definitions. Inventory Quick Edit and detail layouts retain their existing field contracts. The article list registers a permission-scoped channel price column for the selected profile."
+    },
+    {
       "id": "article-lifecycle",
       "mode": "protected-action",
       "integration": "Vorhandene Anlage-, Archivierungs- und Lebenszyklusaktionen bleiben native Fachaktionen."

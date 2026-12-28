@@ -11,6 +11,7 @@ import {
   createApiKey,
   grantableApiScopes,
   listApiKeys,
+  assertBoundApiPrincipal,
   resolveApiKey,
   revokeApiKey,
 } from "./platform/api-keys/keys.ts";
@@ -934,6 +935,9 @@ export async function buildServer(
         erpDocumentOutput: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_DOCUMENT_OUTPUT === "true",
         erpWorkflowDesigner: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_WORKFLOW_DESIGNER === "true",
         dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
+        commerceChannelContent: config.ORBIT_COMMERCE_CHANNEL_CONTENT === "true",
+        commerceChannelPricing: config.ORBIT_COMMERCE_CHANNEL_PRICING === "true",
+        commerceChannelStock: config.ORBIT_COMMERCE_CHANNEL_STOCK === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.
@@ -1333,6 +1337,8 @@ export async function buildServer(
   // The calling key itself: lets an integration check its key and scopes.
   app.get("/api/v1/key", async (req) => {
     const principal = await resolveApiKey(req.headers.authorization);
+    if (principal.commerceInstallationId)
+      await scoped(principal.workspaceId, principal.projectId, (tx) => assertBoundApiPrincipal(tx, principal));
     return {
       prefix: principal.prefix,
       projectId: principal.projectId,
