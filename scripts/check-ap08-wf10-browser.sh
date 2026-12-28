@@ -79,8 +79,8 @@ stop_services() {
   for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
 }
 
-run_workflows() (
-  local browser="$1"
+run_dispatch() (
+  local browser="$1" group="$2"
   pids=()
   trap stop_services EXIT
   trap 'exit 130' INT
@@ -88,12 +88,13 @@ run_workflows() (
   export E2E_AP08_MODE=studio E2E_AP08_UX_AUDIT=1 E2E_AP08_DISPATCH=1 E2E_AP08_WF04=1 E2E_AP08_WF05=1
   export E2E_AP08_WF06=1 E2E_AP08_WF07=1 E2E_AP08_WF08=1
   export E2E_SEED=.runtime/ap08/browser-workflows-user.json
-  start_fixture 4336 4337 ".runtime/ap08/wf10-$browser"
-  run_cases "$browser" shipping 3 apps/web/tests/ap08-shipment-workflow.spec.ts
-  # The shipping setup and authoring suites use the same local client address
-  # and project. Let the normal API write-rate window expire.
-  sleep 60
-  run_cases "$browser" workflows 6 \
+  # Each group starts with its own API rate window and synthetic workspace.
+  start_fixture 4336 4337 ".runtime/ap08/wf10-$browser-$group"
+  if [[ "$group" == "shipping" ]]; then
+    run_cases "$browser" "$group" 3 apps/web/tests/ap08-shipment-workflow.spec.ts
+    return
+  fi
+  run_cases "$browser" "$group" 6 \
     apps/web/tests/ap08-order-review.spec.ts \
     apps/web/tests/ap08-erp-workflows.spec.ts \
     apps/web/tests/ap08-workflow-designer.spec.ts
@@ -121,6 +122,9 @@ fi
 if (($# == 0)); then set -- chromium webkit; fi
 for browser in "$@"; do
   case "$browser" in chromium|webkit) ;; *) echo "Use chromium or webkit" >&2; exit 2 ;; esac
-  if ! "$batches_only"; then run_workflows "$browser"; fi
+  if ! "$batches_only"; then
+    run_dispatch "$browser" shipping
+    run_dispatch "$browser" workflows
+  fi
   run_batches "$browser"
 done

@@ -155,9 +155,8 @@ jobs:
           pnpm exec tsx scripts/seed-e2e.ts
           pnpm dev > .runtime/ci-services.log 2>&1 &
           # Check the API through Next.js before opening the sign-in page.
-          curl --fail --silent --show-error --retry 30 --retry-all-errors \
-            --retry-delay 2 --retry-max-time 120 --max-time 10 \
-            http://localhost:4310/api/health/ready > /dev/null
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
+            http://localhost:4310/api/health/ready --retry-max-time 120 --max-time 10 > /dev/null
           pnpm test:e2e
       - name: Orbit design visual and accessibility acceptance
         if: ${{ !cancelled() && matrix.shard == '' && github.event_name != 'pull_request' && steps.web-build.outcome == 'success' }}
