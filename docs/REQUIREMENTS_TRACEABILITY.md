@@ -78,8 +78,8 @@ See the [workflow notes](erp/requirements/2026-12-21-sales-workflow-followups.md
 
 | Requirement | Local CSV scope |
 | --- | --- |
-| AP05 / UX-010 | Shared ERP import and export with reusable field mappings, read-only validation, native and external identities, field changes in the preview and spreadsheet-safe output. |
-| CF-022, ARC-005, ARC-013 | Dataset-specific field catalogs and module permissions. Scoped run receipts, exact replay and a mandatory recheck before mutation. |
+| AP05 / UX-010 | Shared ERP import and export with reusable field mappings, read-only validation, native and external identities, field changes in the preview and spreadsheet-safe output. The ODS workflow adds an ERP navigation entry and optional header-only AI suggestions for the selected dataset. |
+| CF-022, ARC-005, ARC-013 | Dataset-specific field catalogs and module permissions. Scoped run receipts, exact replay and a mandatory recheck before mutation. AI suggestions use a scoped inspection receipt, approved headers, dataset-scoped outputs and the existing AI budget. |
 
 See the [ERP CSV transfer guide](erp/ERP_CSV_DATA_TRANSFER.md) for dataset scope,
 setup, and verification.

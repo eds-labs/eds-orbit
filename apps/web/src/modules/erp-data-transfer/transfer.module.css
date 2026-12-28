@@ -1,0 +1,80 @@
+.flow,
+.group,
+.fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ods-space-16);
+}
+
+.group {
+  gap: var(--ods-space-12);
+}
+
+.fields {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--ods-size-erp-sidebar-default)), 1fr)
+  );
+  align-items: start;
+  gap: var(--ods-space-12);
+}
+
+.compactField {
+  max-inline-size: var(--ods-size-dashboard-widget-minimum);
+}
+
+.actions,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ods-space-8);
+  min-inline-size: 0;
+}
+
+.actions {
+  flex-wrap: wrap;
+  align-items: end;
+}
+
+.choice {
+  min-block-size: var(--ods-size-mobile-target);
+  overflow-wrap: anywhere;
+}
+
+.choice input {
+  flex: none;
+}
+
+.wrappingCell {
+  overflow-wrap: anywhere;
+  max-inline-size: var(--ods-size-dashboard-widget-minimum);
+}
+
+.issueCell {
+  overflow-wrap: anywhere;
+  min-inline-size: var(--ods-size-erp-sidebar-default);
+}
+
+.suggestionList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.suggestionList > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ods-space-8);
+  overflow-wrap: anywhere;
+}
+
+.suggestionList > li + li {
+  margin-block-start: var(--ods-space-8);
+}
+
+.issues {
+  display: grid;
+  gap: var(--ods-space-4);
+}

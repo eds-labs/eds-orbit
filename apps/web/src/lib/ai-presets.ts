@@ -71,6 +71,7 @@ export const aiTasks = [
   { id: "pm_analysis", en: "Project manager reports", de: "KI-Projektleiter: Berichte", tokens: 3000 },
   { id: "knowledge_evaluation", en: "Knowledge test questions", de: "Wissensprüfung: Testfragen", tokens: 6000 },
   { id: "knowledge_analysis", en: "Knowledge analysis", de: "Wissensanalyse", tokens: 12000 },
+  { id: "erp_transfer_mapping", en: "ERP CSV field mapping", de: "ERP CSV-Feldzuordnung", tokens: 2400 },
   // Issue center (ADR 0018).
   { id: "issue_triage", en: "Issue triage", de: "Issue-Einordnung", tokens: 1500 },
   // Creative Studio: the optional vision review of a composed creative.

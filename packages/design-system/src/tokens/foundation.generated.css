@@ -407,6 +407,7 @@
   --ods-dashboard-widget-minimum-width: var(
     --ods-size-dashboard-widget-minimum
   );
+  --ods-dashboard-card-heading-row-gap: 0.35rem;
   --ods-studio-grid-gap-small: 0.375rem;
   --ods-studio-grid-gap-medium: 0.875rem;
   --ods-studio-grid-gap-large: 1.5rem;

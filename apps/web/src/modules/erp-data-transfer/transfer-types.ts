@@ -1,16 +1,13 @@
 import type { Locale } from "@/lib/i18n";
+import type {
+  ErpTransferDataset,
+  ErpTransferField,
+} from "@/platform/erp/navigation";
 
 export type Label = string | Record<Locale, string>;
 export type Translate = (de: string, en: string) => string;
-export type Field = { key: string; label: Label; required?: boolean };
-export type Dataset = {
-  key: string;
-  label: Label;
-  fields: Field[];
-  canImport: boolean;
-  canExport: boolean;
-};
-export type Catalog = { datasets: Dataset[] };
+export type Field = ErpTransferField;
+export type Dataset = ErpTransferDataset;
 export type Delimiter = ";" | "," | "tab";
 export type Mapping = Record<string, string>;
 export type Inspection = {
@@ -18,7 +15,14 @@ export type Inspection = {
   headers: string[];
   rows: string[][];
   rowCount: number;
+  mappingAi?: { receipt: string; columns: number[] };
 };
+export type MappingSuggestion = {
+  column: number;
+  field: string | null;
+  status: "suggested" | "ambiguous";
+};
+
 export type RowStatus = "new" | "update" | "unchanged" | "book" | "error";
 export type Counts = Record<RowStatus, number>;
 export type Change = {
@@ -142,6 +146,26 @@ export function autoMapping(headers: string[], fields: Field[]): Mapping {
 }
 
 const issueLabels: Record<string, [string, string]> = {
+  ERP_CSV_AI_INSPECTION_EXPIRED: [
+    "Lies die CSV-Datei erneut ein oder ordne die Spalten manuell zu.",
+    "Read the CSV file again or map the columns manually.",
+  ],
+  ERP_CSV_AI_SELECTION_INVALID: [
+    "Die Auswahl hat sich geändert. Lies die CSV-Datei erneut ein.",
+    "The selection has changed. Read the CSV file again.",
+  ],
+  ERP_CSV_AI_ALREADY_REQUESTED: [
+    "Für diese Prüfung wurde die KI bereits angefragt. Du kannst die Spalten manuell zuordnen.",
+    "AI has already been requested for this inspection. You can map the columns manually.",
+  ],
+  ERP_CSV_AI_OUTCOME_UNKNOWN: [
+    "Die KI-Anfrage hat kein eindeutiges Ergebnis geliefert. Du kannst die Spalten manuell zuordnen.",
+    "The AI request returned no definitive result. You can map the columns manually.",
+  ],
+  ERP_CSV_AI_UNAVAILABLE: [
+    "KI-Vorschläge sind gerade nicht verfügbar. Du kannst die Spalten manuell zuordnen.",
+    "AI suggestions are unavailable. You can map the columns manually.",
+  ],
   ERP_CSV_TOO_LARGE: [
     "Die CSV-Datei darf höchstens 512 KiB groß sein.",
     "The CSV file may be at most 512 KiB.",

@@ -5,6 +5,14 @@ import {
   type AdsProject,
 } from "../../../tests/support/ads-fixtures.ts";
 import { buildServer } from "../../server.ts";
+import { saveOpenAiConfiguration } from "../../platform/ai/openai-configuration.ts";
+import { saveSpendPolicy } from "../../platform/ai/spend-policy.ts";
+
+const provider = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock("../../../../../packages/ai/src/index.ts", async (load) => ({
+  ...(await load<typeof import("../../../../../packages/ai/src/index.ts")>()),
+  respond: provider.send,
+}));
 
 const api = "/erp/data-transfer";
 const dataset = "categories";
@@ -48,6 +56,8 @@ describe.skipIf(!enabled)("ERP CSV routes", () => {
 
   beforeAll(async () => {
     vi.stubEnv("ORBIT_INVENTORY", "true");
+    vi.stubEnv("ORBIT_ERP_DATA_TRANSFER_AI", "true");
+    vi.stubEnv("ORBIT_SPEND_POLICY_SOURCE", "platform");
     const authenticationApp = await buildServer();
     try {
       primary = await createAdsProject({ app: authenticationApp });
@@ -194,5 +204,149 @@ describe.skipIf(!enabled)("ERP CSV routes", () => {
     });
     expect(otherActor.statusCode).toBe(404);
     expect(await category("DEMO-03")).toBeNull();
+  });
+  it("sends selected headers only across the provider boundary and reserves once", async () => {
+    const model = "erp-csv-fixture-model";
+    await primary.run(async (tx) => {
+      await saveSpendPolicy(tx, primary.owner, {
+        profile: "custom",
+        startAt: new Date(Date.now() - 3_600_000).toISOString(),
+        endAt: new Date(Date.now() + 3_600_000).toISOString(),
+        approvedPaidUse: true,
+        dailyBudgetMicros: 100_000,
+        monthlyBudgetMicros: 500_000,
+        perRunBudgetMicros: 10_000,
+      });
+      await saveOpenAiConfiguration(tx, primary.owner, {
+        apiKey: "synthetic-api-key-for-mock-only",
+        verifiedModels: [model],
+        rateCard: {
+          [model]: {
+            inputMicrosPerMillion: 1000,
+            outputMicrosPerMillion: 1000,
+            verifiedAt: new Date().toISOString(),
+          },
+        },
+        modelRoutes: {
+          fast: model,
+          standard: model,
+          quality: model,
+          escalation: model,
+        },
+      });
+    });
+    const data =
+      "Alt Nummer;Privater Text;unsafe@example.invalid\nROW-SENTINEL;ROW-PRIVATE;EXAMPLE";
+    const inspected = await call("owner", "POST", "/inspect", {
+      dataset,
+      csv: data,
+    });
+    expect(inspected.statusCode, inspected.body).toBe(200);
+    const { mappingAi } = inspected.json();
+    expect(mappingAi.columns).toEqual([0, 1]);
+    expect(inspected.json().rows).toEqual([
+      ["ROW-SENTINEL", "ROW-PRIVATE", "EXAMPLE"],
+    ]);
+    const request = {
+      dataset,
+      receipt: mappingAi.receipt,
+      columns: [0],
+      fields: ["categoryNumber"],
+      headersConfirmed: true,
+    };
+    expect(
+      (await call("viewer", "POST", "/suggest-mapping", request)).statusCode,
+    ).toBe(403);
+    expect(
+      (await call("editor", "POST", "/suggest-mapping", request)).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await call("owner", "POST", "/suggest-mapping", {
+          ...request,
+          columns: [2],
+        })
+      ).statusCode,
+    ).toBe(422);
+    const foreign = await app.inject({
+      method: "POST",
+      url: "/api/projects/" + secondary.projectId + api + "/suggest-mapping",
+      headers: {
+        origin: process.env.APP_ORIGIN!,
+        cookie: secondary.cookies.owner,
+      },
+      payload: request,
+    });
+    expect(foreign.statusCode).toBe(409);
+    expect(provider.send).not.toHaveBeenCalled();
+
+    const suggestions = [
+      { column: 0, field: "categoryNumber", status: "suggested" },
+    ];
+    provider.send.mockResolvedValueOnce({
+      output: [
+        {
+          type: "message",
+          role: "assistant",
+          content: [
+            { type: "output_text", text: JSON.stringify({ suggestions }) },
+          ],
+        },
+      ],
+      usage: {
+        model,
+        inputTokens: 200,
+        cachedTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 30,
+        reasoningTokens: 0,
+        costMicros: 2,
+      },
+      responseId: "resp_erp_csv_fixture",
+      truncated: false,
+    });
+    const response = await call("owner", "POST", "/suggest-mapping", request);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ suggestions });
+    expect(provider.send).toHaveBeenCalledTimes(1);
+    const sent = provider.send.mock.calls[0]![0];
+    expect(sent.tools).toEqual([]);
+    expect(JSON.parse(sent.input[0].content)).toEqual({
+      headers: [{ column: 0, label: "Alt Nummer" }],
+      fields: [
+        {
+          id: "categoryNumber",
+          label: "Category number",
+          required: false,
+          identity: false,
+        },
+      ],
+    });
+    for (const excluded of [
+      "ROW-SENTINEL",
+      "ROW-PRIVATE",
+      "Privater Text",
+      "unsafe@",
+      mappingAi.receipt,
+    ])
+      expect(JSON.stringify(sent.input)).not.toContain(excluded);
+
+    const repeated = await call("owner", "POST", "/suggest-mapping", request);
+    expect(repeated.statusCode).toBe(409);
+    expect(provider.send).toHaveBeenCalledTimes(1);
+    const run = await primary.run((tx) =>
+      tx.agentRun.findFirstOrThrow({
+        where: { agentName: "erp_data_transfer.mapping", status: "succeeded" },
+        include: { spans: true },
+      }),
+    );
+    expect(run.spans).toMatchObject([
+      { inputHash: null, outputHash: null, errorCode: null },
+    ]);
+    expect(
+      JSON.stringify(run, (_, value) =>
+        typeof value === "bigint" ? String(value) : value,
+      ),
+    ).not.toMatch(/Alt Nummer|ROW-SENTINEL|ROW-PRIVATE|Privater Text/);
   });
 });

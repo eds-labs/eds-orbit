@@ -24,6 +24,7 @@ export const taskClasses = [
   "knowledge_evaluation",
   // Knowledge: statements an owner reviews, proposed from up to 100,000 characters.
   "knowledge_analysis",
+  "erp_transfer_mapping",
   // Issue center (ADR 0018): AI triage suggestions for a new issue.
   "issue_triage",
   // Creative Studio: the optional vision review of a composed creative.
@@ -64,6 +65,7 @@ export const taskRoutesSchema = z
     pm_analysis: modelRouteSchema.optional(),
     knowledge_evaluation: modelRouteSchema.optional(),
     knowledge_analysis: modelRouteSchema.optional(),
+    erp_transfer_mapping: modelRouteSchema.optional(),
     issue_triage: modelRouteSchema.optional(),
     creative_review: modelRouteSchema.optional(),
     agent_custom: modelRouteSchema.optional(),
@@ -96,6 +98,7 @@ export const defaultOutputTokens: Record<TaskClass, number> = {
   knowledge_evaluation: 6000,
   // Up to 13 proposals with their exact quotes.
   knowledge_analysis: 12000,
+  erp_transfer_mapping: 2400,
   issue_triage: 1500,
   // Seven scores and a few short issues for one image.
   creative_review: 1500,
@@ -118,6 +121,7 @@ export const legacyTier: Record<TaskClass, "standard" | "quality"> = {
   pm_analysis: "standard",
   knowledge_evaluation: "standard",
   knowledge_analysis: "standard",
+  erp_transfer_mapping: "standard",
   issue_triage: "standard",
   creative_review: "standard",
   agent_custom: "standard",

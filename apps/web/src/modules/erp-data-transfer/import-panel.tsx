@@ -1,16 +1,23 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Disclosure } from "@/components/ui/disclosure";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
   FieldLabel,
+  FieldHint,
   Input,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation, useResource } from "@/lib/api";
+import { Panel } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
+import { MappingSuggestions } from "./mapping-suggestions";
+import styles from "./transfer.module.css";
 import { PreviewCounts, PreviewRows } from "./preview-table";
 import {
   autoMapping,
@@ -62,10 +69,9 @@ function issueCsv(rows: PreviewRow[], L: Translate) {
 
 function SampleRows({ draft, L }: { draft: Draft; L: Translate }) {
   return (
-    <details>
-      <summary className="min-h-11 cursor-pointer py-2">
-        {L("CSV-Beispielzeilen anzeigen", "Show CSV sample rows")}
-      </summary>
+    <Disclosure
+      title={L("CSV-Beispielzeilen anzeigen", "Show CSV sample rows")}
+    >
       <div
         className="table-wrap"
         role="region"
@@ -86,10 +92,7 @@ function SampleRows({ draft, L }: { draft: Draft; L: Translate }) {
             {draft.rows.map((row, i) => (
               <tr key={i}>
                 {row.map((value, j) => (
-                  <td
-                    className="min-w-24 max-w-64 [overflow-wrap:anywhere]"
-                    key={j}
-                  >
+                  <td className={styles.wrappingCell} key={j}>
                     {value || "—"}
                   </td>
                 ))}
@@ -98,18 +101,20 @@ function SampleRows({ draft, L }: { draft: Draft; L: Translate }) {
           </tbody>
         </table>
       </div>
-    </details>
+    </Disclosure>
   );
 }
 
 export function ImportPanel({
   base,
   dataset,
+  mappingAi,
   locale,
   L,
 }: {
   base: string;
   dataset: Dataset;
+  mappingAi: boolean;
   locale: Locale;
   L: Translate;
 }) {
@@ -133,6 +138,14 @@ export function ImportPanel({
     `${base}/templates?${new URLSearchParams({ dataset: dataset.key })}`,
   );
   const action = useMutation();
+  const mappingHeading = useRef<HTMLHeadingElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (draft) mappingHeading.current?.focus();
+  }, [draft]);
+  useEffect(() => {
+    if (preview) previewHeading.current?.focus();
+  }, [preview]);
 
   function invalidatePreview() {
     setPreview(null);
@@ -186,6 +199,7 @@ export function ImportPanel({
       }
       const next = await post<Inspection>(`${base}/inspect`, {
         csv,
+        dataset: dataset.key,
         delimiter: delimiter || undefined,
       });
       const proposed = templateId
@@ -200,6 +214,18 @@ export function ImportPanel({
       );
       setDraft({ ...next, csv });
     });
+  }
+
+  function chooseSuggestion(field: string, header: string) {
+    if (mapping[field] || Object.values(mapping).includes(header)) return;
+    setMapping((previous) =>
+      previous[field] || Object.values(previous).includes(header)
+        ? previous
+        : { ...previous, [field]: header },
+    );
+    setSavedName("");
+    invalidatePreview();
+    document.getElementById(id + "-" + field)?.focus();
   }
 
   const settings = {
@@ -308,252 +334,261 @@ export function ImportPanel({
   const priceImport = dataset.key.toLowerCase().includes("price");
   const stockImport = /stock|balance/i.test(dataset.key);
   return (
-    <div className="grid min-w-0 gap-4">
-      <fieldset
-        className="panel grid min-w-0 px-4 py-4 sm:px-5 gap-4"
-        disabled={action.pending}
-      >
-        <h2>{L("CSV-Datei", "CSV file")}</h2>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Field>
-            <FieldLabel htmlFor={id + "-file"}>
-              {L("Datei auswählen", "Choose file")}
-            </FieldLabel>
-            <Input
-              id={id + "-file"}
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              onChange={(event) => {
-                setFile(event.currentTarget.files?.[0] ?? null);
-                invalidateFile();
-              }}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={id + "-encoding"}>
-              {L("Zeichencodierung", "Encoding")}
-            </FieldLabel>
-            <select
-              id={id + "-encoding"}
-              className="input"
-              value={encoding}
-              onChange={(event) => {
-                setEncoding(event.currentTarget.value as Encoding);
-                invalidateFile();
-              }}
-            >
-              <option value="utf-8">UTF-8</option>
-              <option value="windows-1252">Windows-1252</option>
-            </select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={id + "-delimiter"}>
-              {L("Trennzeichen", "Delimiter")}
-            </FieldLabel>
-            <select
-              id={id + "-delimiter"}
-              className="input"
-              value={delimiter}
-              onChange={(event) => {
-                setDelimiter(event.currentTarget.value as Delimiter | "");
-                invalidateFile();
-              }}
-            >
-              <option value="">
-                {L("Automatisch erkennen", "Detect automatically")}
-              </option>
-              <option value=";">{L("Semikolon (;)", "Semicolon (;)")}</option>
-              <option value=",">{L("Komma (,)", "Comma (,)")}</option>
-              <option value="tab">{L("Tabulator", "Tab")}</option>
-            </select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={id + "-template"}>
-              {L("Zuordnungsvorlage", "Mapping template")}
-            </FieldLabel>
-            <select
-              id={id + "-template"}
-              className="input"
-              value={templateId}
-              disabled={templates.loading}
-              onChange={(event) => loadTemplate(event.currentTarget.value)}
-            >
-              <option value="">{L("Keine Vorlage", "No template")}</option>
-              {templates.data?.templates.map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.name}
+    <div className={styles.flow}>
+      <Panel title={L("CSV-Datei", "CSV file")}>
+        <fieldset className={styles.flow} disabled={action.pending}>
+          <div className={styles.fields}>
+            <Field>
+              <FieldLabel htmlFor={id + "-file"}>
+                {L("Datei auswählen", "Choose file")}
+              </FieldLabel>
+              <Input
+                id={id + "-file"}
+                type="file"
+                accept=".csv,text/csv,text/plain"
+                onChange={(event) => {
+                  setFile(event.currentTarget.files?.[0] ?? null);
+                  invalidateFile();
+                }}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={id + "-encoding"}>
+                {L("Zeichencodierung", "Encoding")}
+              </FieldLabel>
+              <Select
+                id={id + "-encoding"}
+                value={encoding}
+                onChange={(event) => {
+                  setEncoding(event.currentTarget.value as Encoding);
+                  invalidateFile();
+                }}
+              >
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={id + "-delimiter"}>
+                {L("Trennzeichen", "Delimiter")}
+              </FieldLabel>
+              <Select
+                id={id + "-delimiter"}
+                value={delimiter}
+                onChange={(event) => {
+                  setDelimiter(event.currentTarget.value as Delimiter | "");
+                  invalidateFile();
+                }}
+              >
+                <option value="">
+                  {L("Automatisch erkennen", "Detect automatically")}
                 </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        {templates.error && (
-          <Alert kind="warning">
-            <p>
-              {L(
-                "Vorlagen konnten nicht geladen werden.",
-                "Templates could not be loaded.",
-              )}
-            </p>
+                <option value=";">{L("Semikolon (;)", "Semicolon (;)")}</option>
+                <option value=",">{L("Komma (,)", "Comma (,)")}</option>
+                <option value="tab">{L("Tabulator", "Tab")}</option>
+              </Select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor={id + "-template"}>
+                {L("Zuordnungsvorlage", "Mapping template")}
+              </FieldLabel>
+              <Select
+                id={id + "-template"}
+                value={templateId}
+                disabled={templates.loading}
+                onChange={(event) => loadTemplate(event.currentTarget.value)}
+              >
+                <option value="">{L("Keine Vorlage", "No template")}</option>
+                {templates.data?.templates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          {templates.error && (
+            <Alert kind="warning">
+              <p>
+                {L(
+                  "Vorlagen konnten nicht geladen werden.",
+                  "Templates could not be loaded.",
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={templates.refresh}
+              >
+                {L("Vorlagen erneut laden", "Reload templates")}
+              </Button>
+            </Alert>
+          )}
+          <div>
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              onClick={templates.refresh}
+              disabled={!file}
+              onClick={inspect}
             >
-              {L("Vorlagen erneut laden", "Reload templates")}
+              {L("CSV einlesen", "Read CSV")}
             </Button>
-          </Alert>
-        )}
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!file}
-            onClick={inspect}
-          >
-            {L("CSV einlesen", "Read CSV")}
-          </Button>
-        </div>
-        {draft && (
-          <p role="status">
-            {draft.rowCount} {L("Datenzeilen erkannt", "data rows detected")}
-          </p>
-        )}
-        {draft && <SampleRows draft={draft} L={L} />}
-      </fieldset>
+          </div>
+          {draft && (
+            <p role="status">
+              {draft.rowCount}{" "}
+              {draft.rowCount === 1
+                ? L("Datenzeile erkannt", "data row detected")
+                : L("Datenzeilen erkannt", "data rows detected")}
+            </p>
+          )}
+          {draft && <SampleRows draft={draft} L={L} />}
+        </fieldset>
+      </Panel>
       {draft && (
-        <fieldset
-          className="panel grid min-w-0 px-4 py-4 sm:px-5 gap-4"
-          disabled={action.pending}
+        <Panel
+          title={L("Feldzuordnung", "Field mapping")}
+          headingProps={{ ref: mappingHeading, tabIndex: -1 }}
         >
-          <div>
-            <h2>{L("Feldzuordnung", "Field mapping")}</h2>
-            <p className="text-muted">
+          <fieldset className={styles.flow} disabled={action.pending}>
+            <FieldHint>
               {L(
                 "Wähle zu jedem Orbit-Feld die passende CSV-Spalte. Pflichtfelder sind mit * markiert.",
                 "Choose a CSV column for each Orbit field. Required fields are marked with *.",
               )}
-            </p>
-          </div>
-          <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {dataset.fields.map((field) => (
-              <Field key={field.key}>
-                <FieldLabel htmlFor={id + "-" + field.key}>
-                  {transferFieldLabel(field, locale)}
-                  {field.required && " *"}
+            </FieldHint>
+            {mappingAi && draft.mappingAi && (
+              <MappingSuggestions
+                key={draft.mappingAi.receipt}
+                base={base}
+                dataset={dataset}
+                headers={draft.headers}
+                inspection={draft.mappingAi}
+                mapping={mapping}
+                onChoose={chooseSuggestion}
+                locale={locale}
+                L={L}
+              />
+            )}
+            <div className={styles.fields}>
+              {dataset.fields.map((field) => (
+                <Field key={field.key}>
+                  <FieldLabel htmlFor={id + "-" + field.key}>
+                    {transferFieldLabel(field, locale)}
+                    {field.required && " *"}
+                  </FieldLabel>
+                  <Select
+                    id={id + "-" + field.key}
+                    value={mapping[field.key] ?? ""}
+                    aria-required={field.required}
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setMapping((previous) => {
+                        const next = { ...previous };
+                        if (value) next[field.key] = value;
+                        else delete next[field.key];
+                        return next;
+                      });
+                      setSavedName("");
+                      invalidatePreview();
+                    }}
+                  >
+                    <option value="">{L("Keine Zuordnung", "Unmapped")}</option>
+                    {draft.headers.map((header, i) => (
+                      <option value={header} key={i}>
+                        {header}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ))}
+            </div>
+            {dataset.fields.some(({ key }) => key === "sourceId") && (
+              <Field className={styles.compactField}>
+                <FieldLabel htmlFor={id + "-source"}>
+                  {L("Quellsystem", "Source system")}
                 </FieldLabel>
-                <select
-                  id={id + "-" + field.key}
-                  className="input"
-                  value={mapping[field.key] ?? ""}
-                  aria-required={field.required}
+                <Input
+                  id={id + "-source"}
+                  maxLength={100}
+                  value={sourceSystem}
+                  aria-describedby={id + "-source-help"}
+                  aria-invalid={!sourcePairValid}
                   onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setMapping((previous) => {
-                      const next = { ...previous };
-                      if (value) next[field.key] = value;
-                      else delete next[field.key];
-                      return next;
-                    });
-                    setSavedName("");
+                    setSourceSystem(event.currentTarget.value);
                     invalidatePreview();
                   }}
-                >
-                  <option value="">{L("Keine Zuordnung", "Unmapped")}</option>
-                  {draft.headers.map((header, i) => (
-                    <option value={header} key={i}>
-                      {header}
-                    </option>
-                  ))}
-                </select>
+                />
+                <FieldHint id={id + "-source-help"}>
+                  {L(
+                    "Für eine externe Datensatz-ID ist ein Quellsystem erforderlich. Beide Angaben gehören zusammen.",
+                    "An external record ID requires a source system. Set both together.",
+                  )}
+                </FieldHint>
               </Field>
-            ))}
-          </div>
-          {dataset.fields.some(({ key }) => key === "sourceId") && (
-            <Field className="max-w-md">
-              <FieldLabel htmlFor={id + "-source"}>
-                {L("Quellsystem", "Source system")}
-              </FieldLabel>
-              <Input
-                id={id + "-source"}
-                maxLength={100}
-                value={sourceSystem}
-                aria-describedby={id + "-source-help"}
-                aria-invalid={!sourcePairValid}
+            )}
+            <label className={styles.choice}>
+              <Checkbox
+                checked={clearEmpty}
                 onChange={(event) => {
-                  setSourceSystem(event.currentTarget.value);
+                  setClearEmpty(event.currentTarget.checked);
                   invalidatePreview();
                 }}
               />
-              <p id={id + "-source-help"} className="text-muted">
-                {L(
-                  "Für eine externe Datensatz-ID ist ein Quellsystem erforderlich. Beide Angaben gehören zusammen.",
-                  "An external record ID requires a source system. Set both together.",
-                )}
-              </p>
-            </Field>
-          )}
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={clearEmpty}
-              onChange={(event) => {
-                setClearEmpty(event.currentTarget.checked);
-                invalidatePreview();
-              }}
-            />
-            {L(
-              "Leere Zellen dürfen zugeordnete Felder leeren",
-              "Allow empty cells to clear mapped fields",
-            )}
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={spreadsheetEscaped}
-              onChange={(event) => {
-                setSpreadsheetEscaped(event.currentTarget.checked);
-                invalidatePreview();
-              }}
-            />
-            {L(
-              "Formelschutz aus Orbit-Export beim Einlesen zurückwandeln",
-              "Restore original values from an Orbit CSV export",
-            )}
-          </label>
-          <div className="flex flex-wrap items-end gap-2">
-            <Field className="min-w-0">
-              <FieldLabel htmlFor={id + "-template-name"}>
-                {L("Vorlagenname", "Template name")}
-              </FieldLabel>
-              <Input
-                id={id + "-template-name"}
-                maxLength={100}
-                value={templateName}
-                onChange={(event) => setTemplateName(event.currentTarget.value)}
+              {L(
+                "Leere Zellen dürfen zugeordnete Felder leeren",
+                "Allow empty cells to clear mapped fields",
+              )}
+            </label>
+            <label className={styles.choice}>
+              <Checkbox
+                checked={spreadsheetEscaped}
+                onChange={(event) => {
+                  setSpreadsheetEscaped(event.currentTarget.checked);
+                  invalidatePreview();
+                }}
               />
-            </Field>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!ready || !templateName.trim()}
-              onClick={saveTemplate}
-            >
-              {L("Vorlage speichern", "Save template")}
-            </Button>
-          </div>
-          {savedName && (
-            <Alert kind="success">
-              {L("Vorlage gespeichert", "Template saved")} · {savedName}
-            </Alert>
-          )}
-          <div>
-            <Button type="button" disabled={!ready} onClick={check}>
-              {L("Testlauf starten", "Run test")}
-            </Button>
-          </div>
-        </fieldset>
+              {L(
+                "Formelschutz aus Orbit-Export beim Einlesen zurückwandeln",
+                "Restore original values from an Orbit CSV export",
+              )}
+            </label>
+            <div className={styles.actions}>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={id + "-template-name"}>
+                  {L("Vorlagenname", "Template name")}
+                </FieldLabel>
+                <Input
+                  id={id + "-template-name"}
+                  maxLength={100}
+                  value={templateName}
+                  onChange={(event) =>
+                    setTemplateName(event.currentTarget.value)
+                  }
+                />
+              </Field>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!ready || !templateName.trim()}
+                onClick={saveTemplate}
+              >
+                {L("Vorlage speichern", "Save template")}
+              </Button>
+            </div>
+            {savedName && (
+              <Alert kind="success">
+                {L("Vorlage gespeichert", "Template saved")} · {savedName}
+              </Alert>
+            )}
+            <div>
+              <Button type="button" disabled={!ready} onClick={check}>
+                {L("Testlauf starten", "Run test")}
+              </Button>
+            </div>
+          </fieldset>
+        </Panel>
       )}
       {action.pending && (
         <p role="status">{L("Wird verarbeitet …", "Processing…")}</p>
@@ -565,81 +600,80 @@ export function ImportPanel({
         <Alert kind="warning">{applyFeedback}</Alert>
       )}
       {importPreview && (
-        <section
-          className="panel grid min-w-0 px-4 py-4 sm:px-5 gap-4"
-          aria-labelledby={id + "-preview"}
+        <Panel
+          title={L("Vorabcheck", "Preflight check")}
+          headingProps={{ ref: previewHeading, tabIndex: -1 }}
         >
-          <div>
-            <h2 id={id + "-preview"}>{L("Vorabcheck", "Preflight check")}</h2>
-            <p className="text-muted">
+          <div className={styles.flow}>
+            <FieldHint>
               {L(
                 "Der Testlauf hat keine Fachdaten geändert.",
                 "The test run made no changes to business data.",
               )}
-            </p>
+            </FieldHint>
+            <PreviewCounts counts={importPreview.counts} L={L} />
+            {importPreview.counts.error === 0 && !canConfirm && (
+              <Alert>
+                {L(
+                  "Der Testlauf hat keine anzuwendenden Änderungen gefunden.",
+                  "The test run found no changes to apply.",
+                )}
+              </Alert>
+            )}
+            <PreviewRows
+              key={preview.key}
+              dataset={dataset}
+              locale={locale}
+              L={L}
+              preview={importPreview}
+            />
+            {importPreview.counts.error > 0 && (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    download(
+                      new Blob(["\uFEFF", issueCsv(importPreview.rows, L)], {
+                        type: "text/csv;charset=utf-8",
+                      }),
+                      "orbit-import-errors.csv",
+                    )
+                  }
+                >
+                  {L("Fehlerbericht herunterladen", "Download error report")}
+                </Button>
+              </div>
+            )}
+            {canConfirm && !result && (
+              <div>
+                <Button
+                  type="button"
+                  disabled={action.pending}
+                  onClick={() => setConfirm(true)}
+                >
+                  {L("Import bestätigen", "Confirm import")}
+                </Button>
+              </div>
+            )}
+            {result && (
+              <Alert kind="success">
+                {L("Import verarbeitet", "Import processed")} · {result.applied}{" "}
+                {result.applied === 1
+                  ? L("Zeile angewendet", "row applied")
+                  : L("Zeilen angewendet", "rows applied")}
+                {priceImport && (
+                  <p>
+                    {L(
+                      "Preisänderungen stehen zur Freigabe bereit.",
+                      "Price changes are ready for approval.",
+                    )}
+                  </p>
+                )}
+              </Alert>
+            )}
           </div>
-          <PreviewCounts counts={importPreview.counts} L={L} />
-          {importPreview.counts.error === 0 && !canConfirm && (
-            <Alert>
-              {L(
-                "Der Testlauf hat keine anzuwendenden Änderungen gefunden.",
-                "The test run found no changes to apply.",
-              )}
-            </Alert>
-          )}
-          <PreviewRows
-            key={preview.key}
-            dataset={dataset}
-            locale={locale}
-            L={L}
-            preview={importPreview}
-          />
-          {importPreview.counts.error > 0 && (
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  download(
-                    new Blob(["\uFEFF", issueCsv(importPreview.rows, L)], {
-                      type: "text/csv;charset=utf-8",
-                    }),
-                    "orbit-import-errors.csv",
-                  )
-                }
-              >
-                {L("Fehlerbericht herunterladen", "Download error report")}
-              </Button>
-            </div>
-          )}
-          {canConfirm && !result && (
-            <div>
-              <Button
-                type="button"
-                disabled={action.pending}
-                onClick={() => setConfirm(true)}
-              >
-                {L("Import bestätigen", "Confirm import")}
-              </Button>
-            </div>
-          )}
-          {result && (
-            <Alert kind="success">
-              {L("Import verarbeitet", "Import processed")} · {result.applied}{" "}
-              {result.applied === 1
-                ? L("Zeile angewendet", "row applied")
-                : L("Zeilen angewendet", "rows applied")}
-              {priceImport && (
-                <p>
-                  {L(
-                    "Preisänderungen stehen zur Freigabe bereit.",
-                    "Price changes are ready for approval.",
-                  )}
-                </p>
-              )}
-            </Alert>
-          )}
-        </section>
+        </Panel>
       )}
       {confirm && (
         <Modal
@@ -649,7 +683,7 @@ export function ImportPanel({
             if (!action.pending) setConfirm(false);
           }}
         >
-          <div className="grid gap-3">
+          <div className={styles.group}>
             <p>
               {acceptedCount}{" "}
               {L(
@@ -677,7 +711,7 @@ export function ImportPanel({
             {action.error && (
               <Alert kind="error">{transferIssue(action.error, L)}</Alert>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className={styles.actions}>
               <Button
                 type="button"
                 variant="outline"

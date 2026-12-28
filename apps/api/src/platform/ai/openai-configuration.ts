@@ -869,6 +869,7 @@ export function routesWithoutKey(status: {
 export const TASK_DATA_CLASSES: Readonly<
   Partial<Record<TaskClass, { dataClass: Exclude<DataClass, "internal">; enforced: boolean }>>
 > = {
+  erp_transfer_mapping: { dataClass: "customer_personal", enforced: true },
   support_triage: { dataClass: "customer_personal", enforced: true },
   support_draft: { dataClass: "customer_personal", enforced: true },
   finance_extraction: { dataClass: "financial", enforced: false },
