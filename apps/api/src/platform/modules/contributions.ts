@@ -87,6 +87,15 @@ import { EVENT_TYPE } from "../../../../../packages/module-contracts/src/index.t
 import type { SignalDefinition } from "../signals/types.ts";
 
 /** One API key scope a module offers (ADR 0029, CH1.1). */
+export type CommerceResourceQuery = {
+  channelId?: string;
+  capability: "pricing.read" | "media.read";
+  resourceId?: string;
+  articleId?: string;
+  listingId?: string;
+};
+export type CommerceMediaSelection = { assignmentId: string; versionId: string };
+
 export type ApiScopeDef = {
   /** `<module id>:<capability>`, e.g. `cms:delivery.read`. */
   key: string;
@@ -147,8 +156,8 @@ export type ModuleContributions = {
   commerceResourceAccess?: (
     tx: DbTx,
     principal: import("../api-keys/keys.ts").ApiPrincipal,
-    query: { channelId?: string; capability: "pricing.read" | "media.read"; resourceId?: string },
-  ) => Promise<void>;
+    query: CommerceResourceQuery,
+  ) => Promise<CommerceMediaSelection | undefined>;
   /** The Commerce owner checks module activation, entitlement and the
    * project, actor, shop, channel and exact approved mappings. Read only. */
   commerceSalesOrderImport?: (

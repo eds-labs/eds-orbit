@@ -79,7 +79,7 @@ The two read operations below require the project key scope `sales:commerce_pric
 
 Add up to 20 list UUIDs in `resourceFilter.salesPriceListIds` to grant explicit nonstandard lists. With no list selection, a quote uses the standard Sales price decision. A list can use an authorized price formula that depends on another list. Grant the resulting list only if its computed prices are intended for delivery. Archived or out-of-period lists produce no current prices.
 
-An ordinary project key retains its existing neutral price-list and quote behavior. The Commerce owner can issue an installation-bound key with explicit grants to up to 20 channels. Both existing pricing paths and the existing Inventory media release path check that key's live Commerce rights. The price list and the media release accept an optional `channelId` query parameter. A bound key cannot obtain wider access by omitting the channel. Resource delivery for an installation-bound key awaits the channel publication, exact media release and pricing authorities in AP06.03–05, so these requests currently return 404.
+An ordinary project key retains its neutral price-list and quote behavior and access to public Inventory media releases. The Commerce owner can issue an installation-bound key with explicit grants to up to 20 channels. Bound keys need an authorized channel and approved resource for delivery. AP06.04 supplies the exact media authority described below. AP06.05 supplies the pricing publication authority.
 
 Both operations use `Cache-Control: private, no-store` and the v1 preview request limit. The machine quote uses an anonymous pricing context. Its input accepts concrete articles, sale units and dates. It rejects customer, stock position, manual tax and manual price inputs. Its response is restricted to public price decision values and revision references. Conditions, purchase costs, margin evidence, approval candidates and member identifiers remain internal.
 
@@ -103,3 +103,26 @@ External reference lookup accepts `externalProductId`, `externalVariantId`, `ext
 The `/catalog-sync` routes serve the `article-listing` stream. They require both catalog and listing read authority plus the appropriate sync scope and capability. Request a snapshot with `POST /catalog-sync/snapshots`, page its `/snapshots/{snapshotId}/items` using an opaque cursor, then call `GET /catalog-sync/changes?stream=article-listing&cursor=...`. Changes carry a stable event ID, revision, resource kind, resource ID and operation. Tombstones have no resource payload. A withdrawal can omit an older item from the snapshot before that snapshot expires. Continue to the returned next cursor even after an empty page. Checkpoint applied positions through `POST /catalog-sync/checkpoints`. Reconciliation uses `POST /catalog-sync/reconciliations` and `GET /catalog-sync/reconciliations/{receiptId}`. Writes require `Idempotency-Key`.
 
 Send a new snapshot request after a 410 cursor response. Channel reactivation invalidates old authorization contexts. A still-authorized feed may receive tombstones for an inactive channel. Current article and listing reads and status updates require an active channel. The price and exact binary media publication contracts remain separate work packages.
+
+
+### Approved channel content and external taxonomy (AP06.04)
+
+With `ORBIT_COMMERCE_CHANNEL_CONTENT=true`, these v1 routes share the prefix `/api/v1/commerce/channels/{channelId}`. Use an installation-bound key with `commerce:channel.read` and an effective `channel.read` grant. The remaining operations require the corresponding scopes and effective capabilities below.
+
+| Operation | Additional authorization |
+| --- | --- |
+| `GET /articles/{articleId}/content` and `/readiness` | `catalog.read` and `listing.read` |
+| `GET /articles/{articleId}/media` | `catalog.read`, `listing.read`, `media.read` and `inventory:media.read` |
+| `GET /taxonomy/categories` and `/taxonomy/attributes` | `taxonomy.read` |
+| `GET /taxonomy/mappings` | `taxonomy.read` and `catalog.read` |
+| `POST /taxonomy/reports` | `taxonomy.report` |
+| `GET /content-sync/snapshots/{snapshotId}/items`, `/changes` and `/reconciliations/{receiptId}` | `sync.read`, `taxonomy.read`, `catalog.read` and `listing.read` |
+| `POST /content-sync/snapshots`, `/checkpoints` and `/reconciliations` | `sync.report`, `taxonomy.read`, `catalog.read` and `listing.read` |
+
+Commerce scope names use the `commerce:` prefix. Media delivery uses the Inventory scope alongside the channel capability. Media metadata within the content response uses the same media gate as the dedicated media route. The content, readiness and media endpoints accept `locale` and `listingId`. Orbit returns 409 when several eligible approved listings exist and the request omits the listing ID. The response includes the approved content version and digest. Draft previews are available to authorized members in Orbit.
+
+To fetch bytes, call `GET /api/v1/inventory/media/{releaseId}` with `channelId`, `articleId` and the selected `listingId` for a bound key. The release must belong to the approved channel content and remain eligible. The legacy unbound call continues to resolve public release IDs.
+
+Taxonomy lists expose only the confirmed source revision and support `limit`, opaque `cursor` and `q`. Mappings accept a kind and validity filter. To propose a replacement, submit a `full` report with a null base. For a `delta`, supply the last confirmed `baseRevision` and any removed external identifiers. Reports contain `reportId`, `sequence` (decimal string), `sourceRevision`, `part` and `parts`. Use an `Idempotency-Key` on writes, including a distinct key for each new part. A repeated part with the same report identity and content is idempotent through key rotation. Conflicts return 409. An invalid taxonomy returns 422.
+
+Start the content feed with a snapshot for the `content` stream. Apply the snapshot and retain its base cursor. Follow `nextCursor` for pages and apply delta events in revision order. Content entries identify listings and native articles. Category and attribute entries identify retired or changed external definitions by `externalId`. Mapping entries use their native identifier. Use checkpoints and reconciliation to detect gaps. Tombstones remove withdrawn resources from the connector's local catalog. An expired cursor returns 410 and requires a new snapshot.

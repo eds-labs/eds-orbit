@@ -15,5 +15,7 @@ export const commerceModule: ServerModule = {
     "CommerceInboxReceipt", "CommerceSyncState", "CommerceChannelChange",
     "CommerceSyncSnapshot", "CommerceSyncCursor",
     "CommerceArticleAssignment", "CommerceListing", "CommerceCatalogProjection",
+    "CommerceContentPolicy", "CommerceContentOverride", "CommerceTaxonomyReport", "CommerceTaxonomyMapping",
+    "CommerceContentApproval", "CommerceChannelMediaRelease",
   ],
 };

@@ -1,5 +1,7 @@
+import { commerceResourceAccess } from "./resource-access.ts";
 import type { ModuleContributions } from "../../platform/modules/contributions.ts";
-import { commerceCredentialAccess, commerceResourceAccess, commerceSalesChannels } from "./contract.ts";
+import { commerceCredentialAccess, commerceSalesChannels } from "./contract.ts";
+import { commerceContentRoutes } from "./content-routes.ts";
 import { commerceCatalogRoutes } from "./catalog-routes.ts";
 import { commerceDiscoveryJob } from "./discovery.ts";
 import { commerceMachineRoutes, commerceNativeRoutes } from "./routes.ts";
@@ -15,6 +17,7 @@ export const commerceContributions: ModuleContributions = {
     commerceNativeRoutes(context);
     commerceMachineRoutes(context);
     commerceCatalogRoutes(context);
+    commerceContentRoutes(context);
   },
   jobs: [commerceDiscoveryJob],
   periodic: [commerceSyncRetention],

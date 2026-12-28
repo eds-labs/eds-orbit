@@ -1,10 +1,14 @@
-import { Cable, LayoutDashboard, Package, ShoppingBag, Store } from "lucide-react";
+import { Cable, FolderTree, ListFilter, LayoutDashboard, Package, ShoppingBag, Store } from "lucide-react";
 import { commerceWorkspaceViews } from "../../../../../packages/module-contracts/src/erp-navigation";
 import type { WebModule } from "@/platform/shell/types";
 import { CommerceCatalog } from "./catalog";
 import { CommerceAccounts, CommerceChannels, CommerceInstallations, CommerceOverview } from "./workspace";
 
+import { CommerceAttributeMappings, CommerceCategoryMappings } from "./taxonomy";
+
 const viewComponents = {
+  "commerce-category-mappings": { component: CommerceCategoryMappings, icon: FolderTree },
+  "commerce-attribute-mappings": { component: CommerceAttributeMappings, icon: ListFilter },
   "commerce-catalog": { component: CommerceCatalog, icon: Package },
   "commerce-overview": { component: CommerceOverview, icon: LayoutDashboard },
   "commerce-channels": { component: CommerceChannels, icon: Store },
@@ -18,8 +22,9 @@ export const commerceWeb: WebModule = {
   minAccess: "editor",
   displayName: { en: "Commerce", de: "E-Commerce" },
   description: { en: "Connector installations, platform accounts and sales channels.", de: "Connector-Installationen, Plattformkonten und Verkaufskanäle." },
-  views: commerceWorkspaceViews.map(({ id, path, label }, index) => ({
-    key: id, path, component: viewComponents[id].component,
-    nav: { label, icon: viewComponents[id].icon, order: 10 * index },
+  views: commerceWorkspaceViews.map((view, index) => ({
+    key: view.id, path: view.path, component: viewComponents[view.id].component,
+    nav: { label: view.label, icon: viewComponents[view.id].icon, order: 10 * index,
+      feature: "feature" in view ? view.feature : undefined },
   })),
 };

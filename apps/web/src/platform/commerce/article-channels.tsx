@@ -10,6 +10,8 @@ import { FormActions, Panel, Toolbar } from "@/platform/ui/layout-patterns";
 import type { z } from "zod";
 import type { commerceListingView } from "../../../../../packages/schemas/src/commerce-catalog";
 
+import { CommerceContentEditor } from "./content-editor";
+
 type Subject = { id: string; kind: "article" | "variant-group" };
 type Option = { id: string; name: string };
 type Choices = { items: Option[]; nextCursor: string | null; canManage: boolean };
@@ -22,10 +24,11 @@ type ArticleCommerce = {
 
 export function useCommerceCatalog() {
   const { project, locale } = useWorkspace();
-  const commerce = useShell().modules.find(({ id }) => id === "commerce");
+  const shell = useShell();
+  const commerce = shell.modules.find(({ id }) => id === "commerce");
   const t = (de: string, en: string) => locale === "de" ? de : en;
   return {
-    t, locale, manage: (commerce?.access ?? project.role) === "owner", enabled: commerce?.enabled === true && ["owner", "editor"].includes(commerce.access ?? project.role ?? ""),
+    t, locale, contentEnabled: shell.features?.commerceChannelContent === true, manage: (commerce?.access ?? project.role) === "owner", enabled: commerce?.enabled === true && ["owner", "editor"].includes(commerce.access ?? project.role ?? ""),
     base: `/projects/${encodeURIComponent(project.id)}/commerce/catalog`,
   };
 }
@@ -111,7 +114,7 @@ export function CommerceAssignmentDialog({ articles, subject, onClose, onSaved }
 }
 
 function ListingEditor({ listing, onClose, onSaved }: { listing: Listing; onClose: () => void; onSaved: () => void }) {
-  const { base, t } = useCommerceCatalog();
+  const { base, t, contentEnabled } = useCommerceCatalog();
   const prefix = useId();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -125,6 +128,7 @@ function ListingEditor({ listing, onClose, onSaved }: { listing: Listing; onClos
     try {
       await patch(`${base}/listings/${listing.id}`, {
         expectedRevision: listing.revision, status: get("status"), desiredState: get("desiredState"),
+        approveContent: get("approveContent") === "on",
         references: {
           externalProductId: get("product") || null, externalVariantId: get("variant") || null,
           externalListingId: get("listing") || null, externalSku: get("sku") || null,
@@ -162,6 +166,7 @@ function ListingEditor({ listing, onClose, onSaved }: { listing: Listing; onClos
           <option value="archived">{t("Archiviert", "Archived")}</option>
         </Select>
       </Field>
+      {contentEnabled && <Field><label><Checkbox name="approveContent" /> {t("Kanalinhalte für dieses Listing freigeben", "Approve channel content for this listing")}</label></Field>}
       <FormActions>
         <Button type="button" onClick={onClose}>{t("Abbrechen", "Cancel")}</Button>
         <Button variant="primary" type="submit" loading={pending}>{t("Speichern", "Save")}</Button>
@@ -181,9 +186,10 @@ export function CommerceArticleChannels({ subject }: { subject: Subject }) {
 }
 
 function ChannelDetails({ subject }: { subject: Subject }) {
-  const { base, t, locale } = useCommerceCatalog();
+  const { base, t, locale, contentEnabled } = useCommerceCatalog();
   const resource = useResource<ArticleCommerce>(`${base}/subjects/${subject.kind}/${subject.id}`);
   const [assigning, setAssigning] = useState(false);
+  const [content, setContent] = useState<{ id: string; name: string } | null>(null);
   const [editing, setEditing] = useState<Listing | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -220,6 +226,9 @@ function ChannelDetails({ subject }: { subject: Subject }) {
       <p>{row.kind === "shop" ? "Shop" : t("Marktplatz", "Marketplace")} · {row.status === "active" ? t("Aktiv", "Active") : t("Inaktiv", "Inactive")}
         {row.inherited ? ` · ${t("Geerbt", "Inherited")}` : ""}</p>
       {!row.eligible && <Badge tone="neutral">{t("Derzeit nicht veröffentlichbar", "Publication unavailable")}</Badge>}
+      {contentEnabled && row.status === "active" && <Button size="sm" onClick={() => setContent({ id: row.channelId, name: row.channelName })}>
+        {t("Kanalinhalte", "Channel content")}
+      </Button>}
       {data.canManage && <Toolbar actions={<>
         {row.status === "active" ? <Button size="sm" disabled={pending} onClick={() => toggle(row.channelId, "inactive")}>{t("Zuordnung deaktivieren", "Disable assignment")}</Button>
           : row.channelActive && <Button size="sm" disabled={pending} onClick={() => toggle(row.channelId, "active")}>{t("Zuordnung aktivieren", "Enable assignment")}</Button>}
@@ -239,6 +248,9 @@ function ChannelDetails({ subject }: { subject: Subject }) {
       </dl>
       {data.canManage && row.status !== "archived" && <Button size="sm" onClick={() => setEditing(row)}>{t("Listing bearbeiten", "Edit listing")}</Button>}
     </Field>)}
+    {content && <Modal title={`${t("Kanalinhalte", "Channel content")} · ${content.name}`} closeLabel={t("Dialog schließen", "Close dialog")} onClose={() => setContent(null)}>
+      <CommerceContentEditor key={content.id} subject={subject} channelId={content.id} canManage={data.canManage} t={t} onClose={() => setContent(null)} />
+    </Modal>}
     {assigning && <CommerceAssignmentDialog subject={subject} articles={[]} onClose={() => setAssigning(false)}
       onSaved={() => { setAssigning(false); resource.refresh(); }} />}
     {editing && <ListingEditor listing={editing} onClose={() => setEditing(null)}

@@ -286,10 +286,10 @@ describe("static module registry", () => {
       defaultEnabled: false,
       dataOwnership: { entityKinds: [] },
     });
-    for (const table of ["CommerceInstallation", "CommerceChannel", "CommerceKeyChannelGrant", "CommerceInboxReceipt"]) {
+    for (const table of ["CommerceInstallation", "CommerceChannel", "CommerceKeyChannelGrant", "CommerceInboxReceipt", "CommerceContentApproval", "CommerceTaxonomyReport"]) {
       expect(registry.tableOwner.get(table)).toBe("commerce");
     }
-    expect([...registeredApiScopes().values()].filter(({ owner }) => owner === "commerce")).toHaveLength(8);
+    expect([...registeredApiScopes().values()].filter(({ owner }) => owner === "commerce")).toHaveLength(10);
     expect(registeredCommerceSalesChannels()).toBeTypeOf("function");
     expect(registeredCommerceSalesOrderImport()).toBeUndefined();
     expect(registeredCommerceSalesOrderReviewSource()).toBeUndefined();

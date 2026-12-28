@@ -25,7 +25,7 @@ import { InventoryRequestError } from "./inventory-request-error";
 import { useInventoryQuery } from "./use-inventory-query";
 import styles from "./localized-content.module.css";
 
-const RichText = dynamic(() => import("./content-rich-text"), { ssr: false });
+const RichText = dynamic(() => import("@/platform/ui/content-rich-text"), { ssr: false });
 const textFields = [
   "name",
   "shortDescription",

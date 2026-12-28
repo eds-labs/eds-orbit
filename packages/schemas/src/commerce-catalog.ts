@@ -36,6 +36,7 @@ export const commerceListingCreate = z.strictObject({
 });
 export const commerceListingEdit = z.strictObject({
   expectedRevision: revision, status: commerceState.optional(),
+  approveContent: z.boolean().optional(),
   desiredState: commerceDesiredPublication.optional(), references: commerceReferencesInput.optional(),
 });
 export const commercePublicationReport = z.strictObject({

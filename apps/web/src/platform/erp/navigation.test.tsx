@@ -174,9 +174,10 @@ describe("ERP targets on the project route table", () => {
         hrefOf: (key) => projectHref("p-1", routeFor(key)),
         locale: "de",
         moduleShown: (id) => id === moduleId,
+        features: { commerceChannelContent: true },
       }).filter(({ id }) => id.startsWith("commerce-"));
     expect(targetsFor("commerce").map(({ label }) => label)).toEqual([
-      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen", "Artikel und Listings",
+      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen", "Artikel und Listings", "Kategorie-Mappings", "Attribut-Mappings",
     ]);
     expect(targetsFor("inventory")).toEqual([]);
     expect(active("commerce-channels")?.id).toBe("commerce-channels");

@@ -27,6 +27,7 @@ import {
   requireMediaOwner,
   resolveMediaVersion,
   resolveReleasedMedia,
+  resolveCommerceMedia,
 } from "./media.ts";
 import {
   mediaAssignmentView,
@@ -318,25 +319,28 @@ export function registerInventoryMediaFileRoutes(
     `${V1_PREFIX}/inventory/media/:releaseId`,
     {
       config: v1RateLimit("preview"),
-      schema: { querystring: { type: "object", properties: { channelId: { type: "string", format: "uuid" } } } },
+      schema: { querystring: { type: "object", properties: {
+        channelId: { type: "string", format: "uuid" },
+        articleId: { type: "string", format: "uuid" },
+        listingId: { type: "string", format: "uuid" },
+      } } },
       validatorCompiler: () => (value) => ({ value }),
     },
     async (req, reply) => {
-      const { principal, releaseId, channelId, version } = await inV1(
+      const { principal, resource, version } = await inV1(
         req,
         INVENTORY_MEDIA_DELIVERY_SCOPE,
         async (tx, principal) => {
           const releaseId = uuid(req, "releaseId");
-          const channelId = principal.commerceInstallationId
-            ? z.object({ channelId: z.uuid().optional() }).parse(req.query ?? {}).channelId
-            : undefined;
-          await assertCommerceApiResource(tx, principal, { channelId, capability: "media.read", resourceId: releaseId });
-          const version = await resolveReleasedMedia(
-            tx,
-            principal.scope,
-            releaseId,
-          );
-          return { principal, releaseId, channelId, version };
+          const query = principal.commerceInstallationId
+            ? z.object({ channelId: z.uuid().optional(), articleId: z.uuid().optional(), listingId: z.uuid().optional() }).parse(req.query ?? {})
+            : {};
+          const resource = { ...query, capability: "media.read" as const, resourceId: releaseId };
+          const selection = await assertCommerceApiResource(tx, principal, resource);
+          const version = selection
+            ? await resolveCommerceMedia(tx, principal.scope, selection.assignmentId, selection.versionId)
+            : await resolveReleasedMedia(tx, principal.scope, releaseId);
+          return { principal, resource, version };
         },
       );
       const { scope } = principal;
@@ -348,8 +352,10 @@ export function registerInventoryMediaFileRoutes(
       await scoped(scope.workspaceId, scope.projectId, async (tx) => {
         await assertModuleEnabled(tx, scope, "inventory");
         await assertBoundApiPrincipal(tx, principal);
-        await assertCommerceApiResource(tx, principal, { channelId, capability: "media.read", resourceId: releaseId });
-        const current = await resolveReleasedMedia(tx, scope, releaseId);
+        const selection = await assertCommerceApiResource(tx, principal, resource);
+        const current = selection
+          ? await resolveCommerceMedia(tx, scope, selection.assignmentId, selection.versionId)
+          : await resolveReleasedMedia(tx, scope, resource.resourceId);
         if (current.id !== version.id) throw new DomainError("NOT_FOUND", 404);
       });
       return sendBytes(reply.header("Vary", "Authorization"), data);

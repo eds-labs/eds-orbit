@@ -46,7 +46,7 @@ const labels = {
   accounts: { en: "Platform accounts", de: "Plattformkonten" },
   channels: { en: "Sales channels", de: "Verkaufskanäle" },
 } as const;
-const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report"];
+const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report", "media.read"];
 const formValue = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 function useCommerce() {
@@ -139,7 +139,7 @@ function RecordForm({ collection, record, onSaved }: { collection: Collection; r
         </Field>
         <fieldset><legend>{t("Declared channel capabilities", "Gemeldete Kanalfähigkeiten")}</legend>
           {controlCapabilities.map((cap) => <label key={cap}>
-            <Checkbox name="capability" value={cap} defaultChecked /> {cap}
+            <Checkbox name="capability" value={cap} defaultChecked={!cap.startsWith("taxonomy.") && cap !== "media.read"} /> {cap}
           </label>)}
         </fieldset>
       </>}

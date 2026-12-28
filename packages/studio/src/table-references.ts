@@ -1481,6 +1481,23 @@ export const commerceStudioTables = {
   ]),
 } as const;
 
+function commerceMappingTable(kind: "category" | "attribute", label: ReturnType<typeof text>) {
+  const id = `commerce.${kind}-mappings` as const;
+  return registeredView({
+    id, viewKey: `${id}.list`, module: "commerce", entity: `${kind}Mappings`, label, adapterId: id,
+    permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [filter("state", text("Mappingstatus", "Mapping status"), "directory", "enum", { values: ["valid", "missing", "invalid"] })],
+  }, [
+    nativeColumn("name", text("Name", "Name"), identity, "text", "Example", { protected: true }),
+    nativeColumn("state", text("Mappingstatus", "Mapping status"), classification, "text", "valid"),
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false })));
+}
+export const commerceMappingStudioTables = {
+  category: commerceMappingTable("category", text("Kategorie-Mappings", "Category mappings")),
+  attribute: commerceMappingTable("attribute", text("Attribut-Mappings", "Attribute mappings")),
+} as const;
+
 export const commerceCatalogStudioTables = {
   assignments: registeredView({
     id: "commerce.article-assignments", viewKey: "commerce.article-assignments.list", module: "commerce",
@@ -1528,6 +1545,7 @@ export const studioTableDefinitions = [
   ...supplierStudioTables,
   ...Object.values(commerceStudioTables),
   ...Object.values(commerceCatalogStudioTables),
+  ...Object.values(commerceMappingStudioTables),
   articleStockTable,
   warehousesTable,
   warehouseLocationsTable,

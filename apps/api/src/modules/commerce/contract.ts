@@ -1,6 +1,6 @@
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
-import { COMMERCE_PRICING_READ, readActiveApiPrincipal, requireApiScope, type ApiPrincipal } from "../../platform/api-keys/keys.ts";
+import { readActiveApiPrincipal, requireApiScope, type ApiPrincipal } from "../../platform/api-keys/keys.ts";
 import type { CommerceChannelActor, CommerceCredentialAccess } from "../../platform/modules/contributions.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -54,6 +54,9 @@ const supportedScopes: Readonly<Record<string, string>> = {
   "catalog.read": commerceScopes.catalogRead,
   "listing.read": commerceScopes.listingRead,
   "listing.report": commerceScopes.listingReport,
+  "media.read": "inventory:media.read",
+  "taxonomy.read": commerceScopes.taxonomyRead,
+  "taxonomy.report": commerceScopes.taxonomyReport,
 };
 
 type Grant = { capabilities: string[] };
@@ -157,19 +160,4 @@ async function enabledForReader(tx: DbTx, scope: Scope, actor?: CommerceChannelA
     if (error instanceof DomainError && [401, 403, 404, 409].includes(error.status)) return false;
     throw error;
   }
-}
-
-/** Commerce resource publication is supplied by the owning feature packages. */
-export async function commerceResourceAccess(
-  tx: DbTx,
-  principal: ApiPrincipal,
-  query: { channelId?: string; capability: "pricing.read" | "media.read"; resourceId?: string },
-): Promise<void> {
-  const candidates = principal.resourceFilter.salesChannelIds ?? [];
-  const channel = query.channelId ?? (candidates.length === 1 ? candidates[0] : undefined);
-  const scope = query.capability === "pricing.read" ? COMMERCE_PRICING_READ : "inventory:media.read";
-  if (!channel || !principal.scopes.includes(scope)) throw notFound();
-  await requireCommerceChannel(tx, principal, channel, query.capability);
-  // Until a domain supplies its publication contract, there is no authorized resource.
-  throw notFound();
 }

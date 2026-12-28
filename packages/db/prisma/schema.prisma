@@ -8361,6 +8361,12 @@ model CommerceChannel {
   articleAssignments CommerceArticleAssignment[]
   listings          CommerceListing[]
   catalogProjections CommerceCatalogProjection[]
+  contentPolicy CommerceContentPolicy?
+  contentOverride CommerceContentOverride[]
+  taxonomyReport CommerceTaxonomyReport[]
+  taxonomyMapping CommerceTaxonomyMapping[]
+  contentApproval CommerceContentApproval[]
+  channelMediaRelease CommerceChannelMediaRelease[]
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, accountId, externalChannelId], map: "CommerceChannel_identity_key")
@@ -8540,6 +8546,8 @@ model CommerceListing {
   externalSku        String? @db.VarChar(200)
   externalIdentifiers Json
   revision           Int @default(1)
+  contentVersion     Int?
+  contentDigest      String? @db.Char(64)
   intentRevision     Int @default(1)
   externalSequence   BigInt @default(0)
   sourceRevision     String? @db.VarChar(160)
@@ -8567,4 +8575,97 @@ model CommerceCatalogProjection {
   channel     CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
 
   @@id([workspaceId, projectId, channelId, kind, resourceId], map: "CommerceCatalogProjection_pkey")
+}
+
+model CommerceContentPolicy {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  enabled Boolean @default(false)
+  locales String[]
+  requirements Json
+  revision Int @default(1)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId])
+}
+
+model CommerceContentOverride {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  subjectKind String
+  subjectId String @db.Uuid
+  revision Int @default(1)
+  data Json
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, subjectKind, subjectId], map: "CommerceContentOverride_pkey")
+}
+
+model CommerceTaxonomyReport {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  id String @db.Uuid
+  sourceSequence BigInt
+  sourceRevision String @db.VarChar(160)
+  baseRevision String? @db.VarChar(160)
+  mode String
+  parts Int
+  chunks Json
+  taxonomy Json?
+  status String @default("pending")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  confirmedAt DateTime? @db.Timestamptz(3)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, id], map: "CommerceTaxonomyReport_pkey")
+  @@unique([workspaceId, projectId, channelId, sourceSequence], map: "CommerceTaxonomy_sequence_key")
+  @@unique([workspaceId, projectId, channelId, sourceRevision], map: "CommerceTaxonomy_revision_key")
+  @@index([workspaceId, projectId, channelId, status, sourceSequence], map: "CommerceTaxonomy_status_idx")
+}
+
+model CommerceTaxonomyMapping {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  nativeId String @db.Uuid
+  kind String
+  revision Int @default(1)
+  data Json
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, kind, nativeId], map: "CommerceTaxonomyMapping_pkey")
+}
+
+model CommerceContentApproval {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  listingId String @db.Uuid
+  articleId String @db.Uuid
+  version Int
+  digest String @db.Char(64)
+  payload Json
+  approvedAt DateTime @default(now()) @db.Timestamptz(3)
+  approvedBy String @db.Uuid
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@id([workspaceId, projectId, channelId, listingId, version], map: "CommerceContentApproval_pkey")
+  @@index([workspaceId, projectId, channelId, articleId], map: "CommerceContentApproval_article_idx")
+}
+
+model CommerceChannelMediaRelease {
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  channelId String @db.Uuid
+  id String @id @default(uuid()) @db.Uuid
+  assignmentId String @db.Uuid
+  versionId String @db.Uuid
+  releasedBy String @db.Uuid
+  revokedAt DateTime? @db.Timestamptz(3)
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId, channelId, assignmentId], map: "CommerceChannelMediaRelease_assignment_idx")
 }

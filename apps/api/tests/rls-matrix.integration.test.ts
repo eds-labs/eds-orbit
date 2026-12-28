@@ -318,6 +318,12 @@ const PROJECT_TABLES = [
   "CommerceArticleAssignment",
   "CommerceListing",
   "CommerceCatalogProjection",
+  "CommerceContentPolicy",
+  "CommerceContentOverride",
+  "CommerceTaxonomyReport",
+  "CommerceTaxonomyMapping",
+  "CommerceContentApproval",
+  "CommerceChannelMediaRelease",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
   // Content module (ADR 0029, CH1.6).
@@ -584,6 +590,12 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ApiIdempotencyKey: [true, true, false, true],
     CommerceArticleAssignment: [true, true, true, false],
     CommerceListing: [true, true, true, false],
+    CommerceContentPolicy: [true, true, true, false],
+    CommerceContentOverride: [true, true, true, false],
+    CommerceTaxonomyReport: [true, true, true, false],
+    CommerceTaxonomyMapping: [true, true, true, false],
+    CommerceContentApproval: [true, true, false, false],
+    CommerceChannelMediaRelease: [true, true, true, false],
     CommerceInstallation: [true, true, true, false],
     CommercePlatformAccount: [true, true, true, false],
     CommerceChannel: [true, true, true, false],
@@ -2205,6 +2217,17 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceCatalogProjection.create({ data: {
       ...tenant, channelId: channel.id, kind: "listing", resourceId: listing.id, revision: 1, payload: {},
     } });
+    const content = { ...tenant, channelId: channel.id };
+    await tx.commerceContentPolicy.create({ data: { ...content, requirements: {}, locales: [] } });
+    await tx.commerceContentOverride.create({ data: { ...content, subjectId: articleId, subjectKind: "article", data: {} } });
+    await tx.commerceTaxonomyReport.create({ data: { ...content, id: randomUUID(), sourceSequence: 1n, sourceRevision: "fixture", mode: "full", parts: 1, chunks: {} } });
+    await tx.commerceTaxonomyMapping.create({ data: { ...content, kind: "category", nativeId: randomUUID(), data: {} } });
+    await tx.commerceContentApproval.create({
+      data: { ...content, articleId, listingId: listing.id, version: 1, digest: "a".repeat(64), payload: [], approvedBy: randomUUID() },
+    });
+    await tx.commerceChannelMediaRelease.create({
+      data: { ...content, assignmentId: randomUUID(), versionId: randomUUID(), releasedBy: randomUUID() },
+    });
   }
 
   async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {

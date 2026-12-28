@@ -964,27 +964,22 @@ export async function resolveReleasedMedia(
     where: { ...tenant(s), id: releaseId, scope: "public", revokedAt: null },
     select: { assignmentId: true, assetId: true, versionId: true },
   });
-  if (
-    !release ||
-    !(await tx.inventoryMediaAssignment.findFirst({
-      where: {
-        ...tenant(s),
-        id: release.assignmentId,
-        assetId: release.assetId,
-        detachedAt: null,
-        visibility: "external",
-      },
-      select: { id: true },
-    }))
-  )
-    throw missing();
-  const version = await versionFor(tx, s, release.assetId, release.versionId);
-  if (
-    !version.distributionSafe ||
-    !version.fileId ||
-    !(await dateAllowsRelease(tx, s, version))
-  )
-    throw missing();
+  if (!release) throw missing();
+  return resolveCommerceMedia(tx, s, release.assignmentId, release.versionId, { publicAssetId: release.assetId });
+}
+
+/** Resolve a pinned version only after Commerce checks its channel approval. */
+export async function resolveCommerceMedia(
+  tx: DbTx, s: TextScope, assignmentId: string, versionId: string, legacy?: { publicAssetId: string },
+) {
+  const assignment = await tx.inventoryMediaAssignment.findFirst({
+    where: { ...tenant(s), id: assignmentId, assetId: legacy?.publicAssetId, detachedAt: null, visibility: "external" },
+    select: { assetId: true, role: true },
+  });
+  if (!assignment) throw missing();
+  const version = await versionFor(tx, s, assignment.assetId, versionId);
+  if (!version.distributionSafe || !version.fileId || !(await dateAllowsRelease(tx, s, version))
+      || (!legacy && ["certificate", "conformity", "safety_datasheet"].includes(assignment.role) && !(version.issuer && version.issuedOn))) throw missing();
   const resolved = asVersion(
     version,
     await mediaVersionFiles(tx, s, [version]),

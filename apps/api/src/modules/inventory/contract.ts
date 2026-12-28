@@ -137,3 +137,6 @@ export { READ as INVENTORY_READ, WRITE as INVENTORY_WRITE } from "./permissions.
 export { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
 
 export { commerceCatalogReferences } from "./commerce-catalog.ts";
+export { commerceMediaEligibility, commerceNativeContent, commerceNativeTaxonomy, commerceVariantGroupMedia } from "./commerce-content.ts";
+export { resolveCommerceMedia, resolveReleasedMedia } from "./media.ts";
+export { contentLanguages } from "./localized-content.ts";

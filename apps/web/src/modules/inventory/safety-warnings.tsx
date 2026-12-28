@@ -11,7 +11,7 @@ import {
   plainText,
 } from "../../../../../packages/content-doc/src/index.ts";
 import { articleHref } from "./article-navigation";
-import ContentRichText from "./content-rich-text";
+import ContentRichText from "@/platform/ui/content-rich-text";
 import type { SafetyDraft, WarningEdit } from "./safety-draft";
 import { Choice, safetyCopy, TextField } from "./safety-fields";
 import styles from "./safety-panel.module.css";

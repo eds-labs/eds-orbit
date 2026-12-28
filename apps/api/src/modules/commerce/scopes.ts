@@ -9,9 +9,13 @@ export const commerceScopes = {
   catalogRead: "commerce:catalog.read",
   listingRead: "commerce:listing.read",
   listingReport: "commerce:listing.report",
+  taxonomyRead: "commerce:taxonomy.read",
+  taxonomyReport: "commerce:taxonomy.report",
 } as const;
 
 export const commerceApiScopes: ApiScopeDef[] = [
+  { key: commerceScopes.taxonomyRead, access: "read", description: { en: "Read approved channel taxonomy and mappings", de: "Bestätigte Kanaltaxonomie und Mappings lesen" } },
+  { key: commerceScopes.taxonomyReport, access: "write", description: { en: "Propose channel taxonomy changes", de: "Änderungen an der Kanaltaxonomie vorschlagen" } },
   { key: commerceScopes.installationRead, access: "read", description: { en: "Read this connector installation", de: "Diese Connector-Installation lesen" } },
   { key: commerceScopes.installationReport, access: "write", description: { en: "Report capabilities and discovered channels", de: "Fähigkeiten und erkannte Kanäle melden" } },
   { key: commerceScopes.channelRead, access: "read", description: { en: "Read authorized channel profiles", de: "Freigegebene Kanalprofile lesen" } },

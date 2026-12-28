@@ -856,22 +856,24 @@
     {
       "requirementId": "ART-033",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-033"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/inventory-catalog.md#art-033",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No item channel model or localized override exists. CMS sites target editorial pages.",
         "Gap or follow-up — Add optional channel overrides only after stable item/locale contract and connection ownership.",
-        "Audit dependencies — ART-032, EC-001"
+        "Audit dependencies — ART-032, EC-001",
+        "AP06.04 local acceptance covers independent channel text, explicit empty values, reset, variant-group channel inheritance and native language fallback."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "ART-034",
@@ -12143,42 +12145,46 @@
     {
       "requirementId": "EC-008",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-008"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-008",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory has neither product channel text overrides nor a language-aware channel projection.",
         "Gap or follow-up — Define per-channel/localized overrides with a fallback to the Inventory text owner.",
-        "Audit dependencies — EC-001, EC-002, inventory"
+        "Audit dependencies — EC-001, EC-002, inventory",
+        "AP06.04 delivers localized channel drafts with field origins, explicit approval and immutable content in API v1."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-009",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-009"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-009",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Files and editorial media exist independently of sellable article and listing media.",
         "Gap or follow-up — Use stable authorized article media references and a per-channel ordered override.",
-        "Audit dependencies — EC-002, EC-007, inventory"
+        "Audit dependencies — EC-002, EC-007, inventory",
+        "AP06.04 local acceptance covers ordered gallery selection, exact pinned channel media, withdrawal, cross-channel denial and legacy public access."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-010",
@@ -12203,34 +12209,37 @@
     {
       "requirementId": "EC-011",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-011"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-011",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory category assignments model internal categories only.",
         "Gap or follow-up — Create channel-scoped external taxonomy and deterministic category mapping before publish.",
-        "Audit dependencies — EC-001, KAT-001"
+        "Audit dependencies — EC-001, KAT-001",
+        "AP06.04 validates versioned category proposals, mappings, bulk assignment, retirement and deterministic delta tombstones."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-012",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-012",
-        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace"
+        "docs/erp/requirements/ap01-5a-typed-item-attributes.md#locales-and-workspace",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12238,9 +12247,10 @@
         "Observed — No article attribute has a commerce attribute-key or value mapping in the native API.",
         "Gap or follow-up — Map Inventory attributes and option codes per provider with validation and version references.",
         "Audit dependencies — EC-001, EC-002, inventory",
-        "AP01.5a supplies scoped stable attribute and option IDs for future external mapping. The Commerce connector owns that contract."
+        "AP01.5a supplies scoped stable attribute and option IDs for future external mapping. The Commerce connector owns that contract.",
+        "AP06.04 stores typed attribute and option mappings and validates exact units, category requirements and native variant identity."
       ],
-      "lastReviewedAt": "2026-12-02T14:22:35Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-013",
@@ -12497,7 +12507,8 @@
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-025",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12506,9 +12517,10 @@
         "Gap or follow-up — Track synchronized source and target versions separately to reject stale replay.",
         "Audit dependencies — EC-002, EC-023, EC-027",
         "AP06.02 stores discovery source sequences, channel revisions, scoped cursors and monotonic checkpoints for channel profiles.",
-        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
+        "AP06.04 adds durable taxonomy report sequences, content approval revisions and content snapshots, delta events, checkpoints and reconciliation."
       ],
-      "lastReviewedAt": "2026-12-27T20:06:00Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-026",
@@ -12568,7 +12580,8 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-028",
         "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12578,9 +12591,10 @@
         "Audit dependencies — ARC-003, EC-015, EC-018",
         "AP06.01 exercises the Commerce gate in the existing v1 frame and checks compatibility of the existing v1 operations. Public Commerce routes remain in the subsequent package acceptance scope.",
         "AP06.02 publishes the machine installation and channel control-plane routes, with auth, type definitions, retries and synchronization in v1.",
-        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
+        "AP06.04 adds the scoped content and taxonomy v1 contract and media release compatibility tests. Later AP06 features retain their own acceptance."
       ],
-      "lastReviewedAt": "2026-12-27T20:06:00Z"
+      "lastReviewedAt": "2026-12-28T07:15:00Z"
     },
     {
       "requirementId": "EC-029",

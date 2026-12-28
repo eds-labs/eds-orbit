@@ -9,6 +9,9 @@ import type { z } from "zod";
 import { commerceCatalogReferences } from "../inventory/contract.ts";
 import type { ApiPrincipal } from "../../platform/api-keys/keys.ts";
 import { audit, DomainError, hash } from "../../platform/shared.ts";
+import { channelContentEnabled } from "./content-feature.ts";
+import { sealContent } from "./content-approval.ts";
+import { readContentPolicy } from "./channel-content.ts";
 import { commerceTenant } from "./contract.ts";
 import { commerceConflict, commerceNotFound, readChannel } from "./records.ts";
 
@@ -103,7 +106,7 @@ function referencesOf(row: Listing): ExternalReferences {
   });
 }
 function listingTarget(row: Listing, articleVersion: string | undefined) {
-  return row.status === "active" && articleVersion ? hash([row.id, row.intentRevision, articleVersion]) : null;
+  return row.status === "active" && articleVersion ? hash([row.id, row.intentRevision, (row.desiredState === "published" && row.contentDigest) || articleVersion]) : null;
 }
 export function listingView(row: Listing, articleVersion?: string, variantGroupId: string | null = null) {
   return commerceListingView.parse({
@@ -141,9 +144,14 @@ export async function editListing(tx: DbTx, scope: Scope, id: string, input: z.i
   if ((input.status === "active" || input.desiredState === "published") && !article) throw commerceNotFound();
   const status = input.status ?? listing.status;
   const desiredState = status === "active" ? input.desiredState ?? listing.desiredState : "unpublished";
+  if (input.approveContent && !channelContentEnabled()) throw commerceNotFound();
+  const approving = channelContentEnabled() && desiredState === "published" && (input.approveContent ||
+    (listing.desiredState !== "published" && (await readContentPolicy(tx, scope, channel.id)).enabled));
+  if (input.approveContent && desiredState !== "published") throw new DomainError("COMMERCE_CONTENT_APPROVAL_REQUIRES_PUBLICATION", 422);
+  const approval = approving ? await sealContent(tx, scope, listing) : undefined;
   const updated = await tx.commerceListing.update({
     where: { ...commerceTenant(scope), id },
-    data: { ...input.references, status, desiredState, revision: { increment: 1 }, intentRevision: { increment: 1 } },
+    data: { ...input.references, ...approval, status, desiredState, revision: { increment: 1 }, intentRevision: { increment: 1 } },
   });
   await audit(tx, scope, "commerce.listing.updated", id, { status, desiredState, revision: updated.revision });
   return listingView(updated, article?.version, article?.view.variantGroupId);

@@ -39,7 +39,7 @@ describe("modular architecture compatibility routes", () => {
       minAccess: "editor",
     });
     expect(table.moduleIds).toContain("commerce");
-    expect(table.routes.filter(({ moduleId }) => moduleId === "commerce").map(({ path }) => path)).toEqual(expect.arrayContaining(["", "channels", "accounts", "installations", "catalog"]));
+    expect(table.routes.filter(({ moduleId }) => moduleId === "commerce").map(({ path }) => path)).toEqual(expect.arrayContaining(["", "channels", "accounts", "installations", "catalog", "category-mappings", "attribute-mappings"]));
     expect(table.moduleIds).not.toContain("service");
   });
   it("separates operating assets from media", () => {

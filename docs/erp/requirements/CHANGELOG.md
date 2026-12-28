@@ -1,5 +1,9 @@
 # ERP requirements changelog
 
+## 2026-12-28 — AP06.04 Commerce channel catalog and taxonomy
+
+- Added [AP06.04 implementation and validation evidence](orbit-erp-ap06/AP06.04.md) for ART-033, EC-008, EC-009, EC-011, EC-012, EC-025 and EC-028.
+
 ## 2026-12-27 — AP06.03 Commerce article assignments and listings
 
 - Recorded channel assignments, variant inheritance, listing identity and publication observations with the article-listing synchronization feed.

@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { solidRaster } from "../../../packages/creative/src/raster.ts";
 import { authDb, scoped, scopedRead } from "../../../packages/db/src/index.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
@@ -28,7 +29,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
   const cookies = { owner: "", editor: "" };
   const origin = process.env.APP_ORIGIN!;
   const ip = () => `198.18.${randomBytes(1)[0]}.${randomBytes(1)[0] % 254 + 1}`;
-  type RequestMethod = "GET" | "POST" | "PUT" | "PATCH";
+  type RequestMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   type Identity = { id: string; status: string; revision: number };
   type Key = { id: string; token: string };
   type Receipt = { id: string; revision: number; state: string };
@@ -75,8 +76,9 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
 
   beforeAll(async () => {
     for (const [key, value] of Object.entries({
-      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
-      ORBIT_ENTITLEMENT_MODE: "internal", EXECUTION_MODE: "test", ENABLE_EXTERNAL_WRITES: "false",
+      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_COMMERCE_CHANNEL_CONTENT: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
+      ORBIT_ENTITLEMENT_MODE: "internal", ORBIT_FILES: "true", FILES_BACKEND: "database",
+      FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"), EXECUTION_MODE: "test", ENABLE_EXTERNAL_WRITES: "false",
     })) vi.stubEnv(key, value);
     setEntitlementsResolver(() => {
       const defaults = defaultEntitlements();
@@ -220,7 +222,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expect((await machine(channelKey.token, prefix + `/channels?limit=1&cursor=${page.json().nextCursor}`)).json().items).toHaveLength(1);
     const profile = await machine(channelKey.token, channel);
     expectStatus(profile, 200);
-    expect(profile.json().effectiveCapabilities).toEqual(["channel.read", "sync.read", "sync.report"]);
+    expect(profile.json().effectiveCapabilities).toEqual(["channel.read", "media.read", "sync.read", "sync.report"]);
     expectStatus(await machine(otherKey.token, channel), 404);
     expectStatus(await machine(channelKey.token, `/api/v1/inventory/media/${randomUUID()}?channelId=${channelId}`), 404);
     expectStatus(await machine(channelKey.token, `/api/v1/sales/commerce-pricing/lists?on=2026-12-27&currency=EUR&channelId=${channelId}`), 404);
@@ -299,7 +301,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
   it("binds generic listings to eligible native articles and delivers revisioned withdrawals", async () => {
     const source = await installation("Catalog fixture");
     const enrollment = await issue(source);
-    const declared = [...capabilities, "catalog.read", "listing.read", "listing.report"];
+    const declared = [...capabilities, "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report"];
     const declaration = await machine(enrollment.token, prefix + "/installation/capabilities", "PUT", {
       protocolVersion: "v1", connectorVersion: "1.0", expectedRevision: source.revision, capabilities: declared,
     });
@@ -411,6 +413,176 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(await machine(key.token, publication, "PUT", { ...report, eventRef: "stale-target", sequence: 2, expectedTargetRevision: listing.targetRevision }), 409);
     expect((await machine(key.token, mainPath + "/listing-references?identifierKind=asin&identifierValue=FICTITIOUS")).json().id).toBe(listing.id);
 
+    const nativeChannel = (id: string) => `/commerce/channels/${id}`;
+    const contentPath = (channelId: string, id = articleId) => `${nativeChannel(channelId)}/content/article/${id}`;
+    const machineContent = mainPath + `/articles/${articleId}/content`;
+    const contentSync = mainPath + "/content-sync";
+    await authDb.project.update({ where: { id: primary.projectId }, data: { language: "en", contentLanguages: ["en", "de"] } });
+    expectStatus(await machine(key.token, machineContent), 404);
+    for (const [index, channelId] of channelIds.entries()) {
+      expectStatus(await member(contentPath(channelId), "PUT", {
+        expectedRevision: 0, data: { texts: { en: { productTitle: `Channel title ${index}` } } },
+      }), 200);
+      const effective = await member(contentPath(channelId) + "?locale=en");
+      expectStatus(effective, 200);
+      expect(effective.json().content.fields.productTitle).toBe(`Channel title ${index}`);
+    }
+    expectStatus(await member(contentPath(first), "PUT", {
+      expectedRevision: 0, data: { texts: { en: { productTitle: "Stale" } } },
+    }), 409);
+    expectStatus(await member(contentPath(first), "GET", undefined, foreign), 404);
+    expectStatus(await member(`${nativeChannel(second)}/content/variant-group/${groupId}`, "PUT", {
+      expectedRevision: 0, data: { texts: { en: { name: "Father channel name" } } },
+    }), 200);
+    const inherited = await member(contentPath(second, variantId) + "?locale=en");
+    expectStatus(inherited, 200);
+    expect(inherited.json().content).toMatchObject({ fields: { name: "Father channel name" }, sources: { name: { source: "inherited", locale: "en" } } });
+    const nativeVariant = await member(contentPath(first, variantId) + "?locale=en");
+    expectStatus(nativeVariant, 200);
+    expect(nativeVariant.json().content.fields.name).not.toBe("Father channel name");
+    expectStatus(await member(contentPath(second, variantId), "PUT", { expectedRevision: 0, data: { texts: { en: { name: null } } } }), 200);
+    expect((await member(contentPath(second, variantId) + "?locale=en")).json().content.sources.name.source).toBe("empty");
+    expectStatus(await member(contentPath(second, variantId), "PUT", { expectedRevision: 1, data: { texts: {} } }), 200);
+    expect((await member(contentPath(second, variantId) + "?locale=en")).json().content.fields.name).toBe("Father channel name");
+    expect((await member(contentPath(second, variantId) + "?locale=de")).json().content.fields.name).not.toBe("Father channel name");
+
+    const reportId = randomUUID();
+    const taxonomyReportPath = mainPath + "/taxonomy/reports";
+    const proposal = { reportId, sourceRevision: "taxonomy-1", sequence: "1", mode: "full", baseRevision: null, parts: 2 };
+    const part1 = { ...proposal, part: 1, categories: [{ id: "footwear", name: "Footwear" }, { id: "boots", name: "Boots", parentId: "footwear" }] };
+    const part2 = { ...proposal, part: 2, attributes: [
+      { id: "length", name: "Length", kind: "measurement", unitCode: "cm", required: true, categoryIds: ["boots"] },
+    ] };
+    expectStatus(await machine(isolatedKey.token, taxonomyReportPath, "POST", part1), 404);
+    const secondTaxonomy = `${prefix}/channels/${second}/taxonomy/reports`;
+    expectStatus(await machine(isolatedKey.token, secondTaxonomy, "POST", part1), 202);
+    expect((await member(`${nativeChannel(second)}/taxonomy/reports/${reportId}`)).json().received).toBe(1);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part2), 202);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }), 409);
+    expect((await machine(key.token, mainPath + "/taxonomy/categories")).json().items).toEqual([]);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part1), 202);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", part1), 202);
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", { ...part1, categories: [] }), 409);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }, primary, "editor"), 403);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${reportId}/decision`, "POST", { accept: true }), 200);
+    expect((await machine(key.token, mainPath + "/taxonomy/categories?limit=1")).json()).toMatchObject({
+      items: [{ id: "boots", parentId: "footwear" }], revision: "taxonomy-1", nextCursor: expect.any(String),
+    });
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", {
+      ...part1, reportId: randomUUID(), sequence: "2", sourceRevision: "outdated", mode: "delta", baseRevision: "obsolete",
+    }), 409);
+    const category = await catalogGroup("categories", { name: "Synthetic category", parentId: null, sortOrder: 0 });
+    const mapping = `${nativeChannel(first)}/taxonomy/mappings/category`;
+    expectStatus(await member(mapping, "PUT", [{ nativeId: category.id, expectedRevision: 0, data: { ids: ["boots"], primaryId: "boots" } }]), 200);
+
+    expectStatus(await member(`${nativeChannel(first)}/content-policy`, "PUT", {
+      expectedRevision: 0, enabled: true, locales: ["en"], requiredFields: ["name", "productTitle"], requireCategory: true, requireMedia: false,
+    }), 200);
+    const photo = await solidRaster("#4a6b80", 24, 16);
+    const mediaPath = `/inventory/articles/${articleId}/media`;
+    const upload = await app.inject({
+      method: "POST", url: `/api/projects/${primary.projectId}${mediaPath}/upload?kind=image&role=product`,
+      headers: { origin, cookie: cookies.owner, [CLIENT_IP_HEADER]: ip(), "content-type": "application/octet-stream",
+        "x-file-type": "image/png", "x-file-name": "synthetic.png" },
+      payload: photo.bytes,
+    });
+    expectStatus(upload, 201);
+    const asset = upload.json().item;
+    const external = await member(`${mediaPath}/${asset.id}`, "PATCH", { version: asset.version, visibility: "external" });
+    expectStatus(external, 200);
+    const releaseInput = { assignmentId: asset.id, versionId: asset.currentVersion.id };
+    expectStatus(await member(`${nativeChannel(first)}/media-releases`, "POST", releaseInput, primary, "editor"), 403);
+    const channelRelease = await member(`${nativeChannel(first)}/media-releases`, "POST", releaseInput);
+    expectStatus(channelRelease, 200);
+    const releaseId = channelRelease.json().id;
+    const mediaUrl = `/api/v1/inventory/media/${releaseId}?articleId=${articleId}&channelId=${first}&listingId=${listing.id}`;
+    expectStatus(await machine(key.token, mediaUrl), 404);
+    const updateDraft = (expectedRevision: number, title: string | null, unitCode: string) => member(contentPath(first), "PUT", {
+      expectedRevision, data: { texts: { en: { productTitle: title, slug: "Trail Boot" } }, categories: { ids: ["boots"], primaryId: "boots" },
+        attributes: [{ id: "length", value: { kind: "measurement", number: "2", unitCode } }],
+        gallery: { items: [{ releaseId, captions: { en: { altText: "Synthetic only" } } }], mainId: releaseId } },
+    });
+    expectStatus(await updateDraft(1, "First valid content", "kg"), 200);
+    const approve = (expectedRevision: number) => member(`${nativeListings}/${listing.id}`, "PATCH", {
+      expectedRevision, desiredState: "published", approveContent: true,
+    });
+    const approvalRevision = accepted.json().revision;
+    const invalid = await approve(approvalRevision);
+    expectStatus(invalid, 409);
+    expect(invalid.json().error.code).toBe("COMMERCE_CONTENT_NOT_READY");
+    expectStatus(await updateDraft(2, "First valid content", "m"), 200);
+    const approved = await approve(approvalRevision);
+    expectStatus(approved, 200);
+    const published = await machine(key.token, machineContent);
+    expectStatus(published, 200);
+    expect(published.json()).toMatchObject({
+      fields: { name: "AP06-03-BASE", productTitle: "First valid content", slug: "trail-boot" },
+      taxonomyRevision: "taxonomy-1", attributes: [{ id: "length", value: { kind: "measurement", number: "200", unitCode: "cm" } }],
+      readiness: { ready: true, price: "not_evaluated", inventory: "not_evaluated" }, version: 1,
+    });
+    expect(published.json().media).toMatchObject([{ releaseId, versionId: asset.currentVersion.id, altText: "Synthetic only", main: true }]);
+    const deliveredMedia = await machine(key.token, mediaUrl);
+    expectStatus(deliveredMedia, 200);
+    expect(deliveredMedia.headers["content-type"]).toMatch(/^image\//);
+    expectStatus(await machine(key.token, mediaUrl.replace(`channelId=${first}`, `channelId=${second}`)), 404);
+    expectStatus(await machine(isolatedKey.token, mediaUrl), 404);
+    const nonCommerce = await member("/api-keys", "POST", { name: "Synthetic media reader", scopes: ["inventory:media.read"] });
+    expectStatus(nonCommerce, 201);
+    expectStatus(await machine(nonCommerce.json().token, mediaUrl), 404);
+    const publicRelease = await member(`${mediaPath}/${asset.id}/release`, "POST", {
+      version: external.json().version, versionId: asset.currentVersion.id, confirmed: true, scope: "public",
+    });
+    expectStatus(publicRelease, 200);
+    const publicUrl = `/api/v1/inventory/media/${publicRelease.json().release.id}`;
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    expectStatus(await machine(key.token, `${publicUrl}?articleId=${articleId}&channelId=${first}&listingId=${listing.id}`), 404);
+    expectStatus(await machine(isolatedKey.token, machineContent), 404);
+    expectStatus(await updateDraft(3, null, "m"), 200);
+    expectStatus(await approve(approved.json().revision), 409);
+    expect((await machine(key.token, machineContent)).json()).toEqual(published.json());
+    const pinnedListing = await machine(key.token, mainPath + `/listings/${listing.id}`);
+    expect(pinnedListing.json().targetRevision).toBe(approved.json().targetRevision);
+
+    const receipt = await machine(key.token, contentSync + "/snapshots", "POST", { stream: "content" });
+    expectStatus(receipt, 202);
+    const contentBase = receipt.json().baseCursor as string;
+    const feedPage = await machine(key.token, contentSync + `/snapshots/${receipt.json().id}/items`);
+    expectStatus(feedPage, 200);
+    expect(feedPage.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "content", resourceId: listing.id }), expect.objectContaining({ kind: "taxonomy", resourceId: first }),
+    ]));
+    const retirement = { ...proposal, reportId: randomUUID(), sourceRevision: "taxonomy-2", sequence: "2", mode: "delta",
+      baseRevision: "taxonomy-1", parts: 1, part: 1, removedCategoryIds: ["boots"], removedAttributeIds: ["length"] };
+    expectStatus(await machine(key.token, taxonomyReportPath, "POST", retirement), 202);
+    expectStatus(await member(`${nativeChannel(first)}/taxonomy/reports/${retirement.reportId}/decision`, "POST", { accept: true }), 200);
+    expect((await machine(key.token, mainPath + "/taxonomy/mappings?state=invalid")).json().items).toMatchObject([{ nativeId: category.id, valid: false }]);
+    expect((await machine(key.token, machineContent)).json()).toEqual(published.json());
+    expectStatus(await member(`${nativeChannel(first)}/media-releases/${releaseId}`, "DELETE"), 204);
+    expectStatus(await machine(key.token, mediaUrl), 404);
+    expect((await machine(key.token, machineContent)).json().media).toEqual([]);
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_CONTENT", "false");
+    expectStatus(await machine(key.token, machineContent), 404);
+    expectStatus(await machine(key.token, mainPath + "/articles/" + articleId), 200);
+    expectStatus(await machine(nonCommerce.json().token, publicUrl), 200);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_CONTENT", "true");
+    const nativeCategories = Array.from({ length: 510 }, (_, index) => ({
+      id: randomUUID(), workspaceId: primary.workspaceId, projectId: primary.projectId, name: `Synthetic bulk ${index}`,
+    }));
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.inventoryCategory.createMany({ data: nativeCategories }));
+    const foundCategories = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const currentPage = await member(`${nativeChannel(first)}/taxonomy/mappings?kind=category&state=missing&q=Synthetic%20bulk&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+      expectStatus(currentPage, 200);
+      const result = currentPage.json<{ items: { id: string }[]; nextCursor: string | null }>();
+      for (const row of result.items) {
+        expect(foundCategories.has(row.id)).toBe(false);
+        foundCategories.add(row.id);
+      }
+      cursor = result.nextCursor;
+    } while (cursor);
+    expect(foundCategories.size).toBe(nativeCategories.length);
     const ack = await machine(key.token, sync + "/snapshots", "POST", { stream: "article-listing", schemaRevision: 1 });
     expectStatus(ack, 202);
     const { id: snapshotId, baseCursor } = ack.json();
@@ -423,6 +595,23 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(await assign([article], [first], "removed"), 200);
     expectStatus(await machine(key.token, publication, "PUT", { ...report, sequence: 3, eventRef: "after-removal" }), 404);
     expectStatus(await machine(key.token, mainPath + `/listings/${listing.id}`), 404);
+    expectStatus(await machine(key.token, machineContent), 404);
+    const contentDelta = await machine(key.token, contentSync + `/changes?stream=content&cursor=${contentBase}`);
+    expectStatus(contentDelta, 200);
+    expect(contentDelta.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "content", resourceId: listing.id, operation: "tombstone" }),
+      expect.objectContaining({ kind: "taxonomy", resourceId: first, operation: "upsert" }),
+      expect.objectContaining({ kind: "category", externalId: "boots", operation: "tombstone" }),
+      expect.objectContaining({ kind: "attribute", externalId: "length", operation: "tombstone" }),
+    ]));
+    expectStatus(await machine(key.token, contentSync + "/checkpoints", "POST", {
+      stream: "content", checkpointRef: "content-applied", appliedCursor: contentDelta.json().highWatermark,
+    }), 200);
+    const contentReconciliation = await machine(key.token, contentSync + "/reconciliations", "POST", {
+      stream: "content", reconciliationRef: "content-reconciled", appliedCursor: contentDelta.json().highWatermark,
+    });
+    expectStatus(contentReconciliation, 202);
+    expect(contentReconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
     const snapshotAfter = await machine(key.token, snapshotUrl);
     expectStatus(snapshotAfter, 200);
     expect(snapshotAfter.json().items.map(({ resourceId }: { resourceId: string }) => resourceId)).not.toContain(articleId);

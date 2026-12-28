@@ -167,7 +167,7 @@
     {
       "id": "article-commerce-channel-assignments",
       "mode": "protected-action",
-      "integration": "Channel assignments and listing operations use the native Commerce panel. Commerce permissions, the Inventory draft and published Studio layouts stay independent."
+      "integration": "Channel assignments, listing approvals and channel content use the protected Commerce panel. Category and attribute mapping lists use separate Studio table definitions. Published Inventory Quick Edit and detail layouts retain their field contracts."
     },
     {
       "id": "article-lifecycle",

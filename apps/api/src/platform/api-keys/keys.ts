@@ -1,3 +1,4 @@
+import type { CommerceResourceQuery } from "../modules/contributions.ts";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { authDb, scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -273,12 +274,12 @@ export async function assertBoundApiPrincipal(tx: DbTx, principal: ApiPrincipal)
 export async function assertCommerceApiResource(
   tx: DbTx,
   principal: ApiPrincipal,
-  resource: { channelId?: string; capability: "pricing.read" | "media.read"; resourceId?: string },
+  resource: CommerceResourceQuery,
 ) {
   if (!principal.commerceInstallationId) return;
   const authority = registeredCommerceResourceAccess();
   if (!authority) throw new DomainError("NOT_FOUND", 404);
-  await authority(tx, principal, resource);
+  return authority(tx, principal, resource);
 }
 
 /**
