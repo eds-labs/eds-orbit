@@ -347,7 +347,12 @@ test.describe("compact touch workflow editor", () => {
         "workflow-palette-action-push_tracking",
       );
       const drop = designer.getByTestId("workflow-drop-end:root");
-      await drop.scrollIntoViewIfNeeded();
+      // Settle scrolling before the pointer sensor captures its layout.
+      await drop.evaluate((element) =>
+        element.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      await expect(source).toBeInViewport();
+      await expect(drop).toBeInViewport();
       const start = (await source.boundingBox())!;
       const x = start.x + start.width / 2;
       const y = start.y + start.height / 2;
@@ -366,30 +371,16 @@ test.describe("compact touch workflow editor", () => {
         await expect(
           designer.getByText("Item picked up", { exact: true }),
         ).toBeAttached();
-        await drop.evaluate((element) =>
-          element.scrollIntoView({ block: "center" }),
-        );
-        let current = { x, y: y + 18 };
-        await expect(async () => {
-          const box = (await drop.boundingBox())!;
-          const target = {
-            x: box.x + box.width / 2,
-            y: box.y + box.height / 2,
-          };
-          for (let step = 1; step <= 8; step++) {
-            await client.send("Input.dispatchTouchEvent", {
-              type: "touchMove",
-              touchPoints: [
-                {
-                  x: current.x + ((target.x - current.x) * step) / 8,
-                  y: current.y + ((target.y - current.y) * step) / 8,
-                },
-              ],
-            });
-          }
-          current = target;
-          expect(await drop.getAttribute("data-over")).toBe("true");
-        }).toPass({ timeout: 5000 });
+        const target = (await drop.boundingBox())!;
+        const dx = target.x + target.width / 2 - x;
+        const dy = target.y + target.height / 2 - (y + 18);
+        for (let step = 1; step <= 8; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: x + (dx * step) / 8, y: y + 18 + (dy * step) / 8 }],
+          });
+        }
+        await expect(drop).toHaveAttribute("data-over", "true");
         await client.send("Input.dispatchTouchEvent", {
           type: "touchEnd",
           touchPoints: [],
