@@ -153,6 +153,14 @@ export async function editListing(tx: DbTx, scope: Scope, id: string, input: z.i
     where: { ...commerceTenant(scope), id },
     data: { ...input.references, ...approval, status, desiredState, revision: { increment: 1 }, intentRevision: { increment: 1 } },
   });
+  const referencesChanged = Object.entries(input.references ?? {}).some(([field, value]) =>
+    hash(listing[field as keyof Listing]) !== hash(value));
+  if (status !== "active" || desiredState !== "published" || referencesChanged) {
+    await tx.commercePriceTarget.updateMany({
+      where: { ...commerceTenant(scope), channelId: listing.channelId, listingId: listing.id, withdrawn: false },
+      data: { withdrawn: true, nextChangeOn: null, effectiveRevision: null },
+    });
+  }
   await audit(tx, scope, "commerce.listing.updated", id, { status, desiredState, revision: updated.revision });
   return listingView(updated, article?.version, article?.view.variantGroupId);
 }

@@ -55,17 +55,21 @@ const supportedScopes: Readonly<Record<string, string>> = {
   "listing.read": commerceScopes.listingRead,
   "listing.report": commerceScopes.listingReport,
   "media.read": "inventory:media.read",
+  "pricing.read": "sales:commerce_pricing.read",
+  "pricing.report": commerceScopes.pricingReport,
   "taxonomy.read": commerceScopes.taxonomyRead,
   "taxonomy.report": commerceScopes.taxonomyReport,
 };
 
-type Grant = { capabilities: string[] };
+type Grant = { capabilities: string[]; salesPriceListIds?: string[]; allowStandardPrice?: boolean };
 type Capabilities = { capabilities: string[] };
 
 export const supportedChannelCapabilities = Object.keys(supportedScopes);
 
 export function effectiveChannelCapabilities(principal: Pick<ApiPrincipal, "scopes">, installation: Capabilities, channel: Capabilities, grant: Grant) {
+  const pricing = grant.allowStandardPrice || Boolean(grant.salesPriceListIds?.length);
   return grant.capabilities.filter((capability) =>
+    (!capability.startsWith("pricing.") || pricing) &&
     installation.capabilities.includes(capability) &&
     channel.capabilities.includes(capability) &&
     principal.scopes.includes(supportedScopes[capability] ?? ""),
@@ -103,7 +107,7 @@ export async function requireCommerceChannel(
   return { channel, installation, effective };
 }
 
-export type AuthorizedCommerceChannel = Awaited<ReturnType<typeof requireCommerceChannel>>;
+export type AuthorizedCommerceChannel = Awaited<ReturnType<typeof requireCommerceChannel>> & { priceExposure?: string };
 
 /** Context survives rotation with the same effective exposure. */
 export function commerceSyncContext(access: AuthorizedCommerceChannel) {
@@ -114,6 +118,7 @@ export function commerceSyncContext(access: AuthorizedCommerceChannel) {
     channelId: access.channel.id,
     accessRevision: access.channel.accessRevision,
     effective: access.effective,
+    ...(access.priceExposure && { priceExposure: access.priceExposure }),
   });
 }
 

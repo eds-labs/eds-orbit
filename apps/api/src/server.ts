@@ -936,6 +936,7 @@ export async function buildServer(
         erpWorkflowDesigner: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_WORKFLOW_DESIGNER === "true",
         dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
         commerceChannelContent: config.ORBIT_COMMERCE_CHANNEL_CONTENT === "true",
+        commerceChannelPricing: config.ORBIT_COMMERCE_CHANNEL_PRICING === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.

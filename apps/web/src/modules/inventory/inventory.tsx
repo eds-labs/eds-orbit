@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
+import { priceMoney, type ChannelPriceProfile, type PriceListing } from "@/platform/commerce/price-view";
 import { CommerceAssignmentDialog, useCommerceCatalog } from "@/platform/commerce/article-channels";
 import {
   Alert,
@@ -31,7 +32,7 @@ import {
   Select,
   Status,
 } from "@/components/ui/primitives";
-import { api, ApiError, useMutation } from "@/lib/api";
+import { api, ApiError, useMutation, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   trimInventoryCode,
@@ -156,10 +157,10 @@ const additionalArticleColumns = [
   "heightMm",
   "volumeMm3",
 ] as const;
-type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number] | ArticlePriceColumn;
+type ArticleDisplayColumn = ArticleColumn | (typeof additionalArticleColumns)[number] | ArticlePriceColumn | "channelPrice";
 
 const articleColumnIds = new Set<string>(articleColumns);
-const articleDisplayColumnIds = new Set<string>([...articleColumns, ...additionalArticleColumns, ...articlePriceColumns]);
+const articleDisplayColumnIds = new Set<string>([...articleColumns, ...additionalArticleColumns, ...articlePriceColumns, "channelPrice"]);
 
 function isArticleSort(id: string): id is ArticleColumn {
   return articleColumnIds.has(id);
@@ -230,6 +231,14 @@ function ArticleWorkspace({
     if (explicitOpen) clearArticleVisit(scopeKey);
   }, [explicitOpen, scopeKey]);
   const commerceCatalog = useCommerceCatalog();
+  const commercePriceBase = `/projects/${encodeURIComponent(projectId)}/commerce/pricing`;
+  const priceProfiles = useResource<{ items: ChannelPriceProfile[] }>(
+    commerceCatalog.enabled && commerceCatalog.pricingEnabled ? `${commercePriceBase}/profiles` : null,
+  );
+  const [channelPriceProfileId, setChannelPriceProfileId] = useState("");
+  const priceProfilesActive = priceProfiles.data?.items.filter(({ enabled }) => enabled) ?? [];
+  const channelPriceProfile = priceProfilesActive.find(({ id }) => id === channelPriceProfileId);
+
   const [commerceAssignOpen, setCommerceAssignOpen] = useState(false);
   const { project, identity } = useWorkspace();
   const { features } = useShell();
@@ -397,8 +406,9 @@ function ArticleWorkspace({
       : legacyView.view.sort;
   const effectiveColumns = studioLayout
     ? studio.columns.filter((column): column is typeof column & { id: ArticleDisplayColumn } =>
-        isArticleDisplayColumn(column.id))
-    : legacyView.view.columns;
+        isArticleDisplayColumn(column.id) && (column.id !== "channelPrice" || Boolean(channelPriceProfile)))
+    : channelPriceProfile
+      ? [...legacyView.view.columns, { id: "channelPrice" as const, visible: true, width: articleListTable.columns.find(({ id }) => id === "channelPrice")!.defaultWidth }] : legacyView.view.columns;
   const effectiveView: TableView<ArticleDisplayColumn> = {
     columns: effectiveColumns,
     sort: effectiveSort,
@@ -450,6 +460,12 @@ function ArticleWorkspace({
           direction: effectiveSort.direction,
         });
   const list = useInventoryQuery<ArticleList>(listPath);
+  const pageArticleIds = list.data?.items.map(({ id }) => id) ?? [];
+  const channelPriceList = useResource<{ items: PriceListing[] }>(channelPriceProfile && pageArticleIds.length
+    ? `${commercePriceBase}/listings?profileId=${channelPriceProfile.id}&limit=100&articleIds=${pageArticleIds.join(",")}`
+    : null);
+  const channelPrices = channelPriceList.data?.items ?? [];
+
   const detail = useInventoryQuery<ArticleDetail>(
     selectedId && !restrictedInventoryError(list.error)
       ? articlePath(base, selectedId)
@@ -971,6 +987,18 @@ function ArticleWorkspace({
       label: L("Tags", "Tags"),
       render: (row) => <TagChips tags={row.tags ?? []} locale={locale} />,
     },
+    ...(channelPriceProfile ? [{
+      id: "channelPrice" as const,
+      label: L("Kanalpreis", "Channel price"),
+      render: (row: ArticleRow) => {
+        if (channelPriceList.loading) return "…";
+        if (channelPriceList.error) return L("Nicht verfügbar", "Unavailable");
+        const values = channelPrices.filter(({ articleId }) => articleId === row.id)
+          .flatMap(({ prices }) => prices.flatMap(({ quote }) => quote?.status === "resolved"
+            ? [priceMoney(quote.unitNet, quote.currency, locale)] : []));
+        return [...new Set(values)].join(" · ") || "—";
+      },
+    }] : []),
     ...articleMasterListColumns(locale),
     ...bundleListColumns(locale),
     ...contentSummaryFields.map((id) => ({
@@ -1464,6 +1492,15 @@ function ArticleWorkspace({
             className={styles.listToolbar}
             label={L("Artikelsuche und Filter", "Article search and filters")}
             search={<>{searchControls}{!unavailable && primaryFilters.map(filterRegion)}</>}
+            filters={priceProfilesActive.length > 0 && <Select
+              aria-label={L("Preisprofil anzeigen", "Show channel price profile")} value={channelPriceProfileId}
+              onChange={(event) => setChannelPriceProfileId(event.target.value)}>
+              <option value="">{L("Kanalpreis anzeigen", "Show channel price")}</option>
+              {priceProfilesActive.map((profile) => <option key={profile.id} value={profile.id}>
+                {profile.channel.name} · {profile.audience} · {profile.currency}
+              </option>)}
+            </Select>}
+
           />
           {list.data?.mpnAmbiguous && (
             <Alert kind="warning">

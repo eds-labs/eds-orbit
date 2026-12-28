@@ -570,6 +570,15 @@
           "protected": false
         },
         {
+          "id": "channelPrice",
+          "status": "active",
+          "source": "authorized-commerce-listing-price-projection",
+          "renderer": "text",
+          "sortable": false,
+          "filterable": false,
+          "protected": false
+        },
+        {
           "id": "selectedListNet",
           "status": "active",
           "source": "authorized-page-pricing-projection",

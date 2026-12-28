@@ -352,6 +352,7 @@ export const commerceNativeRoutes: RoutesContribution = ({ app, auth }) => {
             const active = !revokedAt && status === "active" && [installation.status, channel.status, channel.account.status].every((value) => value === "active");
             return {
               channelId, capabilities, revision, revokedAt,
+              salesPriceListIds: grant.salesPriceListIds, allowStandardPrice: grant.allowStandardPrice,
               effectiveCapabilities: active ? effectiveChannelCapabilities(key, installation, channel, grant) : [],
             };
           }) }];

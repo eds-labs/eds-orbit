@@ -1,7 +1,7 @@
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { commerceDomains, commerceKeyIssue } from "../../../../../packages/schemas/src/commerce.ts";
-import { createCommerceApiKey, revokeApiKey } from "../../platform/api-keys/keys.ts";
+import { COMMERCE_PRICING_READ, createCommerceApiKey, revokeApiKey } from "../../platform/api-keys/keys.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { audit, DomainError } from "../../platform/shared.ts";
 import { commerceTenant } from "./contract.ts";
@@ -38,6 +38,13 @@ async function checkIssue(tx: DbTx, scope: Scope, installationId: string, input:
   if (input.grants.some(({ channelId, capabilities }) => capabilities.some((capability) =>
     !installation.capabilities.includes(capability) || !declarations.get(channelId)?.includes(capability),
   ))) throw new DomainError("COMMERCE_GRANT_UNDECLARED", 422);
+  for (const grant of input.grants) {
+    if (grant.salesPriceListIds?.length || grant.allowStandardPrice) {
+      if (!grant.capabilities.includes("pricing.read") || !input.scopes.includes(COMMERCE_PRICING_READ))
+        throw new DomainError("COMMERCE_GRANT_INVALID", 422);
+      await validatePriceListGrant(tx, scope, grant.salesPriceListIds ?? []);
+    }
+  }
   if (input.replacesKeyId) {
     const previous = await tx.commerceKeyBinding.findFirst({
       where: { ...commerceTenant(scope), installationId, keyId: input.replacesKeyId, disabledAt: null, validUntil: null },
@@ -65,8 +72,9 @@ export async function issueCommerceKey(scope: Scope, installationId: string, raw
       const tenant = commerceTenant(scope);
       await tx.commerceKeyBinding.create({ data: { ...tenant, keyId: key.id, installationId } });
       if (input.grants.length)
-        await tx.commerceKeyChannelGrant.createMany({ data: input.grants.map(({ channelId, capabilities }) => ({
+        await tx.commerceKeyChannelGrant.createMany({ data: input.grants.map(({ channelId, capabilities, salesPriceListIds = [], allowStandardPrice = false }) => ({
           ...tenant, keyId: key.id, channelId, capabilities: [...new Set(capabilities)].sort(),
+          salesPriceListIds: [...new Set(salesPriceListIds)].sort(), allowStandardPrice,
         })) });
       if (input.replacesKeyId) {
         const now = new Date();
@@ -102,4 +110,27 @@ export async function revokeCommerceGrant(tx: DbTx, scope: Scope, keyId: string,
   });
   await audit(tx, scope, "commerce.channel_grant.revoked", channelId, { keyId });
   return { id: channelId, revision: grant.revision + 1 };
+}
+
+async function validatePriceListGrant(tx: DbTx, scope: Scope, salesPriceListIds: string[]) {
+  const match = await tx.salesPriceList.count({
+    where: { ...commerceTenant(scope), id: { in: salesPriceListIds } },
+  });
+  if (match !== new Set(salesPriceListIds).size || salesPriceListIds.length > 20) throw commerceNotFound();
+}
+
+export async function changePriceListGrant(tx: DbTx, scope: Scope, keyId: string, channelId: string, input: {
+  expectedRevision: number; salesPriceListIds: string[]; allowStandardPrice: boolean;
+}) {
+  const where = { ...commerceTenant(scope), keyId, channelId, revokedAt: null };
+  const existing = await tx.commerceKeyChannelGrant.findFirst({ where });
+  if (!existing || !existing.capabilities.includes("pricing.read")) throw commerceNotFound();
+  checkRevision(existing, input.expectedRevision);
+  await validatePriceListGrant(tx, scope, input.salesPriceListIds);
+  const updated = await tx.commerceKeyChannelGrant.update({
+    where: { workspaceId_projectId_keyId_channelId: { ...commerceTenant(scope), keyId, channelId }, revision: existing.revision },
+    data: { salesPriceListIds: [...new Set(input.salesPriceListIds)].sort(), allowStandardPrice: input.allowStandardPrice, revision: { increment: 1 } },
+  });
+  await audit(tx, scope, "commerce.pricing.grant_changed", channelId, { keyId, revision: updated.revision });
+  return { revision: updated.revision, salesPriceListIds: updated.salesPriceListIds, allowStandardPrice: updated.allowStandardPrice };
 }

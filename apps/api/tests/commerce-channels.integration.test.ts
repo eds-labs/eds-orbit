@@ -8,6 +8,9 @@ import { buildServer } from "../src/server.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { commerceDiscoveryJob } from "../src/modules/commerce/discovery.ts";
 import { commerceScopes } from "../src/modules/commerce/scopes.ts";
+import { priceScheduler } from "../src/modules/commerce/pricing-sync.ts";
+import { publishPriceList, publishPriceRule } from "../src/modules/sales/pricing-store.ts";
+import { publishVariantPricePolicy } from "../src/modules/sales/variant-price-policy.ts";
 import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
 import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
 import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
@@ -76,7 +79,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
 
   beforeAll(async () => {
     for (const [key, value] of Object.entries({
-      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_COMMERCE_CHANNEL_CONTENT: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
+      ORBIT_API_V1: "true", ORBIT_MODULES: "true", ORBIT_COMMERCE: "true", ORBIT_COMMERCE_CHANNEL_CONTENT: "true", ORBIT_COMMERCE_CHANNEL_PRICING: "true", ORBIT_SALES: "true", ORBIT_INVENTORY: "true",
       ORBIT_ENTITLEMENT_MODE: "internal", ORBIT_FILES: "true", FILES_BACKEND: "database",
       FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"), EXECUTION_MODE: "test", ENABLE_EXTERNAL_WRITES: "false",
     })) vi.stubEnv(key, value);
@@ -651,5 +654,305 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(unchanged, 200);
     expect(unchanged.json()).toMatchObject({ sku: "AP06-03-BASE", name: "AP06-03-BASE" });
   });
+
+  it("publishes independent channel price revisions through real Commerce grants", async () => {
+    const source = await installation("Price installation");
+    const enrollment = await issue(source);
+    const declared = [...capabilities, "catalog.read", "listing.read", "pricing.report"];
+    const declaration = await machine(enrollment.token, prefix + "/installation/capabilities", "PUT", {
+      protocolVersion: "v1", connectorVersion: "1.0", expectedRevision: source.revision, capabilities: declared,
+    });
+    expectStatus(declaration, 200);
+    const install = declaration.json<Identity>();
+    const accountResponse = await member("/commerce/accounts", "POST", {
+      ...accountIdentity, externalAccountId: "price-account", installationId: install.id, name: "Synthetic key price account",
+    });
+    expectStatus(accountResponse, 201);
+    const account = await activate("accounts", accountResponse.json<Identity>());
+    const channels: Identity[] = [];
+    for (const index of [1, 2, 3]) {
+      const row = await member("/commerce/channels", "POST", {
+        accountId: account.id, externalChannelId: `price-shop-${index}`, name: `Price shop ${index}`,
+        kind: "shop", locale: "de-DE", currency: "EUR", capabilities: declared,
+      });
+      expectStatus(row, 201);
+      channels.push(await activate("channels", row.json<Identity>()));
+    }
+    const taxClass = await member("/inventory/tax-classes", "POST", { code: "AP0605VAT", name: "Synthetic VAT" });
+    expectStatus(taxClass, 200);
+    const vat = taxClass.json<{ id: string; version: number }>();
+    expectStatus(await member(`/inventory/tax-classes/${vat.id}/rates`, "POST", {
+      version: vat.version, countryCode: "DE", basisPoints: 1900, effectiveFrom: "2026-01-01",
+    }), 200);
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.financeIssuerRelease.create({ data: {
+      id: randomUUID(), workspaceId: primary.workspaceId, projectId: primary.projectId,
+      profileVersion: 1, approvedBy: primary.userId, snapshot: {
+        legalName: "Synthetic issuer", address: { country: "DE", street: "Fixture Street" },
+      },
+    } }));
+    const article = await member("/inventory/articles", "POST", {
+      sku: "AP06-05-PRICE", name: "Synthetic price", baseUnitCode: "piece", activate: true, master: { taxClassId: vat.id },
+    });
+    expectStatus(article, 200);
+    const articleId = article.json<{ id: string }>().id;
+    const listed = await member("/commerce/catalog/assignments", "POST", {
+      subjects: [{ kind: "article", id: articleId }], channels: channels.map(({ id }) => id), status: "active",
+    });
+    expectStatus(listed, 200);
+
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10);
+    const tomorrow = new Date(now.getTime() + 86_400_000).toISOString().slice(0, 10);
+    const afterwards = new Date(now.getTime() + 172_800_000).toISOString().slice(0, 10);
+    const dates = { validFrom: day, validUntil: null, archived: false } as const;
+    const standardList = randomUUID();
+    const listIds = [randomUUID(), randomUUID(), standardList];
+    const ruleIds = listIds.map(() => randomUUID());
+    const rule = (index: number, net: string, version: number | null) => ({
+      ...dates, ruleId: ruleIds[index]!, requestId: randomUUID(), expectedVersion: version,
+      scope: "list" as const, articleId, listId: listIds[index]!, currency: "EUR" as const,
+      unitCode: "piece", customerId: null, groupId: null, priority: 0,
+      value: {
+        kind: "price" as const, net, campaign: false, combinable: false, convert: false,
+        ...(index === 0 && { channelId: channels[0]!.id, tiers: [{ minimum: "5", net: "80.00" }] }),
+      },
+    });
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      for (const [index, listId] of listIds.entries()) {
+        await publishPriceList(tx, primary, {
+          ...dates, listId, requestId: randomUUID(), code: `AP06-05-${index}`,
+          name: `Synthetic list ${index}`, currency: "EUR", standard: index === 2, expectedVersion: null,
+        });
+        await publishPriceRule(tx, primary, rule(index, ["89.00", "95.00", "100.00"][index]!, null), false);
+      }
+    });
+    const listingIds: string[] = [];
+    const approvals = [];
+    for (const [index, channel] of channels.entries()) {
+      const listing = await member("/commerce/catalog/listings", "POST", { channelId: channel.id, articleId });
+      expectStatus(listing, 201);
+      const { id: listingId, revision } = listing.json<Identity>();
+      listingIds.push(listingId);
+      expectStatus(await member(`/commerce/catalog/listings/${listingId}`, "PATCH", {
+        expectedRevision: revision, desiredState: "published",
+      }), 200);
+      const profile = await member(`/commerce/pricing/channels/${channel.id}/profile`, "PUT", {
+        expectedRevision: null, audience: "B2C", currency: "EUR", listId: index === 2 ? null : listIds[index],
+        allowStandardPrice: index === 2, destinationCountry: index === 1 ? "DE" : null, requireGross: index === 1, enabled: true,
+      });
+      expectStatus(profile, 200);
+      const { id: profileId } = profile.json<Identity>();
+      const preview = await member(`/commerce/pricing/listings/${listingId}/preview?profileId=${profileId}`);
+      expectStatus(preview, 200);
+      const draft = preview.json();
+      expect(draft.draft.unitNet).toBe(["89.00", "95.00", "100.00"][index]);
+      approvals.push({ listingId, profileId, digest: draft.digest,
+        expectedProfileRevision: draft.profileRevision, expectedReleaseVersion: draft.releaseVersion });
+    }
+    const key = await issue(install, [], { grants: channels.map(({ id: channelId }, index) => ({
+      channelId, capabilities: declared, salesPriceListIds: index === 2 ? [] : [listIds[index]], allowStandardPrice: index === 2,
+    })) });
+    const direct = (index: number) => `${prefix}/channels/${channels[index]!.id}/listings/${listingIds[index]}/price`;
+    expectStatus(await machine(key.token, direct(0)), 404);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }, primary, "editor"), 403);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }, foreign), 404);
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: approvals }), 200);
+    for (const index of [0, 1, 2]) {
+      const released = await machine(key.token, direct(index));
+      expectStatus(released, 200);
+      expect(released.json()).toMatchObject({
+        unitNet: ["89.00", "95.00", "100.00"][index], unitGross: index === 1 ? "113.05" : null,
+        grossStatus: index === 1 ? "resolved" : "checkout_required",
+      });
+      expect(Object.keys(released.json())).not.toEqual(expect.arrayContaining(["floorNet", "margin", "purchasePrice", "rule"]));
+    }
+    const tier = await machine(key.token, direct(0) + "?quantity=5");
+    expectStatus(tier, 200);
+    expect(tier.json().unitNet).toBe("80.00");
+    const legacy = "/api/v1/sales/commerce-pricing";
+    const boundQuote = await machine(key.token, legacy + "/quote", "POST", {
+      articleId, channelId: channels[0]!.id, currency: "EUR", quantity: "1", on: day,
+    });
+    expectStatus(boundQuote, 200);
+    expect(boundQuote.json().unitNet).toBe("89.00");
+    expectStatus(await machine(key.token, legacy + "/quote", "POST", {
+      articleId, currency: "EUR", quantity: "1", on: day,
+    }), 404);
+    const path = `${prefix}/channels/${channels[0]!.id}/price-sync`;
+    const snapshot = await machine(key.token, path + "/snapshots", "POST", { stream: "price", schemaRevision: 1 });
+    expectStatus(snapshot, 202);
+    const current = snapshot.json();
+    const page = await machine(key.token, `${path}/snapshots/${current.id}/items`);
+    expectStatus(page, 200);
+    expect(page.json().items).toMatchObject([{ listingId: listingIds[0], kind: "price" }]);
+    expectStatus(await machine(key.token, path + "/checkpoints", "POST", {
+      stream: "price", appliedCursor: current.baseCursor, checkpointRef: "price-one-applied",
+    }), 200);
+    const reported = await machine(key.token, direct(0) + "-report", "PUT", {
+      profileId: approvals[0]!.profileId, expectedPriceRevision: page.json().items[0].priceRevision,
+      eventRef: "price-observed-one", sequence: 1, sourceRevision: "platform-one", observedAt: now.toISOString(),
+      currency: "EUR", unit: "piece", quantity: "1", basis: "net", amount: "87.00",
+    });
+    expectStatus(reported, 200);
+    const observed = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${approvals[0]!.profileId}`);
+    expectStatus(observed, 200);
+    expect(observed.json()).toMatchObject({
+      syncedRevision: page.json().items[0].priceRevision, observedPrice: { amount: "87.00" },
+    });
+
+
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceRule(tx, primary, rule(0, "110.00", 1), false);
+      const campaign = rule(0, "70.00", null);
+      await publishPriceRule(tx, primary, {
+        ...campaign, ruleId: randomUUID(), validFrom: tomorrow, validUntil: tomorrow, priority: 10,
+        value: { ...campaign.value, campaign: true, tiers: [] },
+      }, false);
+    });
+    expect((await machine(key.token, direct(0))).json().unitNet).toBe("89.00");
+    const first = approvals[0]!;
+    expectStatus(await member("/commerce/pricing/approve", "POST", { items: [first] }), 409);
+    const pending = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${first.profileId}`);
+    expectStatus(pending, 200);
+    const { digest, releaseVersion } = pending.json();
+    expect(pending.json().draft.unitNet).toBe("110.00");
+    expectStatus(await member("/commerce/pricing/approve", "POST", {
+      items: [{ ...first, digest, expectedReleaseVersion: releaseVersion }],
+    }), 200);
+    const update = await machine(key.token, direct(0));
+    expectStatus(update, 200);
+    expect(update.json().unitNet).toBe("110.00");
+    const delta = await machine(key.token, `${path}/changes?stream=price&cursor=${current.baseCursor}`);
+    expectStatus(delta, 200);
+    expect(delta.json().items).toMatchObject([{ operation: "upsert", payload: { priceRevision: update.json().priceRevision } }]);
+    const projected = await member(`/commerce/pricing/listings/${listingIds[0]}/preview?profileId=${first.profileId}&on=${tomorrow}`);
+    expectStatus(projected, 200);
+    expect(projected.json().approved.quote.unitNet).toBe("70.00");
+    const sweep = (on: string) => scoped(primary.workspaceId, primary.projectId, (tx) =>
+      priceScheduler.sweep(tx, primary, new Date(on)));
+    const priceHead = () => scopedRead(primary.workspaceId, primary.projectId, async (tx) =>
+      (await tx.commerceSyncState.findFirst({
+        where: { workspaceId: primary.workspaceId, projectId: primary.projectId, channelId: channels[0]!.id, stream: "price" },
+      }))!.sourceRevision);
+    const head = await priceHead();
+    await sweep(tomorrow);
+    expect(await priceHead()).toBe(head + 1);
+    await sweep(tomorrow);
+    expect(await priceHead()).toBe(head + 1);
+    await sweep(afterwards);
+    expect(await priceHead()).toBe(head + 2);
+
+    const removal = await member(`/commerce/pricing/keys/${key.id}/channels/${channels[0]!.id}/grant`, "PATCH", {
+      expectedRevision: 1, salesPriceListIds: [], allowStandardPrice: false,
+    });
+    expectStatus(removal, 200);
+    expectStatus(await machine(key.token, direct(0)), 404);
+    expectStatus(await machine(key.token, direct(1)), 200);
+
+    async function inventoryRecord(path: string, value: object) {
+      const result = await member("/inventory/" + path, "POST", value);
+      expectStatus(result, 200);
+      return result.json();
+    }
+    const group = await inventoryRecord("attribute-groups", { code: "PRICE_VARIANT", name: "Synthetic variant attributes" });
+    const axis = await inventoryRecord("attributes", {
+      code: "PRICE_SIZE", name: "Synthetic size", groupId: group.id, kind: "single", variantAxis: true,
+    });
+    const option = await inventoryRecord(`attributes/${axis.id}/options`, { code: "ONE", name: "One" });
+    const { group: variantGroup } = await inventoryRecord("variant-groups", {
+      code: "AP0605-PACK", name: "Synthetic variant group", baseUnitCode: "piece", axisIds: [axis.id],
+    });
+    const variantData = await inventoryRecord(`variant-groups/${variantGroup.id}/apply`, {
+      version: variantGroup.version, activate: true, variants: [{ sku: "AP0605-VARIANT", optionIds: [option.id] }],
+    });
+    const variantId: string = variantData.variants[0].articleId;
+    const variantChannel = channels[2]!.id;
+    const wholesaleList = randomUUID();
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceList(tx, primary, {
+        ...dates, listId: wholesaleList, requestId: randomUUID(), code: "AP0605-B2B",
+        name: "Synthetic wholesale", currency: "CHF", standard: false, expectedVersion: null,
+      });
+      const { value, ...ruleInput } = rule(1, "74.50", null);
+      await publishPriceRule(tx, primary, {
+        ...ruleInput, ruleId: randomUUID(), articleId: null, variantGroupId: variantGroup.id,
+        listId: wholesaleList, currency: "CHF", value,
+      }, false);
+      await publishVariantPricePolicy(tx, primary, variantId, {
+        kind: "price", mode: "inherit", currency: "CHF", listId: wholesaleList,
+        validFrom: day, requestId: randomUUID(), expectedVersion: null, reason: "Synthetic inherited CHF price",
+      });
+    });
+    expectStatus(await member("/commerce/catalog/assignments", "POST", {
+      subjects: [{ kind: "variant-group", id: variantGroup.id }], channels: [variantChannel], status: "active",
+    }), 200);
+    const variantListing = await member("/commerce/catalog/listings", "POST", { channelId: variantChannel, articleId: variantId });
+    expectStatus(variantListing, 201);
+    const variant = variantListing.json<Identity>();
+    expectStatus(await member(`/commerce/catalog/listings/${variant.id}`, "PATCH", {
+      expectedRevision: variant.revision, desiredState: "published",
+    }), 200);
+    const wholesaleProfile = await member(`/commerce/pricing/channels/${variantChannel}/profile`, "PUT", {
+      expectedRevision: null, audience: "B2B", currency: "CHF", listId: wholesaleList,
+      allowStandardPrice: false, destinationCountry: null, requireGross: false, enabled: true,
+    });
+    expectStatus(wholesaleProfile, 200);
+    const variantProfileId = wholesaleProfile.json<Identity>().id;
+    const variantBase = `/commerce/pricing/listings/${variant.id}`;
+    const variantPreview = await member(`${variantBase}/preview?profileId=${variantProfileId}`);
+    expectStatus(variantPreview, 200);
+    expect(variantPreview.json().draft.unitNet).toBe("74.50");
+    expectStatus(await member(`${variantBase}/approve`, "POST", {
+      profileId: variantProfileId, digest: variantPreview.json().digest, expectedProfileRevision: 1, expectedReleaseVersion: null,
+    }), 200);
+    const wholesale = await issue(install, [], { grants: [
+      { channelId: variantChannel, capabilities: declared, salesPriceListIds: [wholesaleList] },
+    ] });
+    const variantPrice = `${prefix}/channels/${variantChannel}/listings/${variant.id}/price?audience=B2B&currency=CHF`;
+    const inherited = await machine(wholesale.token, variantPrice);
+    expectStatus(inherited, 200);
+    expect(inherited.json()).toMatchObject({ articleId: variantId, unitNet: "74.50", currency: "CHF", audience: "B2B" });
+    expectStatus(await machine(key.token, variantPrice), 404);
+
+    const scheduledList = randomUUID();
+    await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      await publishPriceList(tx, primary, {
+        ...dates, validFrom: tomorrow, listId: scheduledList, requestId: randomUUID(), code: "AP0605-FUTURE",
+        name: "Synthetic future price list", currency: "GBP", standard: false, expectedVersion: null,
+      });
+      const scheduledRule = rule(1, "60.00", null);
+      await publishPriceRule(tx, primary, {
+        ...scheduledRule, ruleId: randomUUID(), validFrom: tomorrow, listId: scheduledList, currency: "GBP",
+      }, false);
+    });
+    const futureProfile = await member(`/commerce/pricing/channels/${variantChannel}/profile`, "PUT", {
+      expectedRevision: null, audience: "B2C", currency: "GBP", listId: scheduledList,
+      allowStandardPrice: false, destinationCountry: null, requireGross: false, enabled: true,
+    });
+    expectStatus(futureProfile, 200);
+    const futureProfileId = futureProfile.json<Identity>().id;
+    const futureBase = `/commerce/pricing/listings/${listingIds[2]}`;
+    const future = await member(`${futureBase}/preview?profileId=${futureProfileId}&on=${tomorrow}`);
+    expectStatus(future, 200);
+    expect(future.json().draft.unitNet).toBe("60.00");
+    const planned = await member(`${futureBase}/approve`, "POST", {
+      profileId: futureProfileId, digest: future.json().digest, expectedProfileRevision: 1, expectedReleaseVersion: null,
+    });
+    expectStatus(planned, 200);
+    const target = () => scopedRead(primary.workspaceId, primary.projectId, (tx) =>
+      tx.commercePriceTarget.findFirstOrThrow({ where: { id: planned.json().targetId } }));
+    expect((await target()).nextChangeOn?.toISOString().slice(0, 10)).toBe(tomorrow);
+    expect((await target()).effectiveRevision).toBeNull();
+    await sweep(tomorrow);
+    expect((await target()).effectiveRevision).not.toBeNull();
+    const shared = channels.slice(0, 2).map(({ id: channelId }) => ({
+      channelId, expectedRevision: null, audience: "B2C", currency: "USD", listId: null,
+      allowStandardPrice: true, destinationCountry: null, requireGross: false, enabled: true,
+    }));
+    const savedProfiles = await member("/commerce/pricing/profiles", "PUT", { items: shared });
+    expectStatus(savedProfiles, 200);
+    expect(savedProfiles.json().items).toHaveLength(2);
+    expectStatus(await member("/commerce/pricing/profiles", "PUT", { items: shared }), 409);
+  }, 120_000);
 
 });

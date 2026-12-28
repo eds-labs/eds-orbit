@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { registeredCommercePricingAccess } from "../../platform/modules/contributions.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { assertCommerceApiResource, COMMERCE_PRICING_READ } from "../../platform/api-keys/keys.ts";
 import {
@@ -76,6 +77,7 @@ const cursorSchema = z.strictObject({
   id: uuid,
   on: salesPriceDay,
   currency: salesPriceCurrency,
+  channelContext: z.string().optional(),
 });
 const json = (schema: z.ZodType, io: "input" | "output" = "output") =>
   z.toJSONSchema(schema, { target: "draft-7", io, unrepresentable: "any" });
@@ -102,7 +104,10 @@ export const commercePricingRoutes: RoutesContribution = ({ app }) => {
         const query = listQuery.parse(req.query);
         if (!principal.commerceInstallationId && query.channelId)
           throw new DomainError("SALES_PRICE_CHANNEL_UNAVAILABLE", 404);
-        await assertCommerceApiResource(tx, principal, { channelId: query.channelId, capability: "pricing.read" });
+        const bound = principal.commerceInstallationId ? registeredCommercePricingAccess() : undefined;
+        if (principal.commerceInstallationId && !bound) throw new DomainError("NOT_FOUND", 404);
+        const authorized = bound && await bound.lists(tx, principal, query);
+        if (!authorized) await assertCommerceApiResource(tx, principal, { channelId: query.channelId, capability: "pricing.read" });
         const { limit, after } = pageParams(query, 20);
         let afterId: string | undefined;
         if (after) {
@@ -110,12 +115,15 @@ export const commercePricingRoutes: RoutesContribution = ({ app }) => {
           if (
             !cursor.success ||
             cursor.data.on !== query.on ||
-            cursor.data.currency !== query.currency
+            cursor.data.currency !== query.currency ||
+            cursor.data.channelContext !== authorized?.context
           )
             throw new DomainError("CURSOR_INVALID", 400);
           afterId = cursor.data.id;
         }
-        const rows = await commercePriceLists(tx, principal.scope, {
+        const rows = authorized
+          ? authorized.items.filter(({ listId }) => !afterId || listId > afterId).slice(0, limit + 1)
+          : await commercePriceLists(tx, principal.scope, {
           on: query.on,
           currency: query.currency,
           ...(afterId && { after: afterId }),
@@ -140,6 +148,7 @@ export const commercePricingRoutes: RoutesContribution = ({ app }) => {
               id: listId,
               on: query.on,
               currency: query.currency,
+              ...(authorized && { channelContext: authorized.context }),
             }),
           ),
         };
@@ -162,6 +171,17 @@ export const commercePricingRoutes: RoutesContribution = ({ app }) => {
       return inV1(req, COMMERCE_PRICING_READ, async (tx, principal) => {
         const input = commercePriceQuoteInput.parse(req.body);
         const { unit: _requestedUnit, ...context } = input;
+        if (principal.commerceInstallationId) {
+          const bound = registeredCommercePricingAccess();
+          if (!bound) throw new DomainError("NOT_FOUND", 404);
+          const released = await bound.quote(tx, principal, input);
+          if (!released) return { ...context, status: "not_available", reason: "COMMERCE_PRICE_UNAVAILABLE" };
+          return {
+            ...context, status: "resolved", quantity: released.quantity, unit: released.unit,
+            unitNet: released.unitNet, source: { kind: "price_book", rule: null, list: null, derivation: [] },
+            validity: released.validity,
+          };
+        }
         const result = await quoteCommercePrice(tx, principal, input);
         if (result.status !== "resolved")
           return {

@@ -12,7 +12,7 @@ const record = z.object({ kind: z.enum(["article", "listing"]), resourceId: z.uu
 const expired = () => new DomainError("CURSOR_EXPIRED", 410);
 type Item = z.infer<typeof commerceCatalogItem>;
 export const keyOf = ({ kind, resourceId }: { kind: string; resourceId: string }) => `${kind}:${resourceId}`;
-const syncKey = (access: AuthorizedCommerceChannel, stream: string) => ({ ...commerceTenant(access.channel), channelId: access.channel.id, stream });
+const syncKey = (access: { channel: Pick<AuthorizedCommerceChannel["channel"], "id" | "workspaceId" | "projectId"> }, stream: string) => ({ ...commerceTenant(access.channel), channelId: access.channel.id, stream });
 
 /** Observe native life-cycle and variant changes under the owning project lock. */
 export async function refreshCatalog(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel) {
@@ -32,7 +32,7 @@ export async function refreshCatalog(tx: DbTx, principal: ApiPrincipal, access: 
 
 type Identity = { kind: string; resourceId: string };
 export async function refreshProjection<T extends Identity & Prisma.InputJsonObject>(
-  tx: DbTx, access: AuthorizedCommerceChannel, stream: string, kinds: string[], items: Map<string, T>,
+  tx: DbTx, access: Parameters<typeof syncKey>[0], stream: string, kinds: string[], items: Map<string, T>,
   identitySchema: z.ZodType<Identity> = record,
 ) {
   const criteria = syncKey(access, stream);
@@ -86,7 +86,7 @@ export async function catalogSnapshot<T extends Identity & Prisma.InputJsonObjec
   const contextHash = commerceSyncContext(access);
   const where = {
     ...commerceTenant(principal), installationId: access.installation.id,
-    channelId: access.channel.id, kind: selectedStream === stream ? "article-listing-snapshot" : "content-snapshot", requestRef: hash([access.channel.id, requestRef]),
+    channelId: access.channel.id, kind: `${selectedStream}-snapshot`, requestRef: hash([access.channel.id, requestRef]),
   };
   const previous = await tx.commerceInboxReceipt.findFirst({ where });
   if (previous) {
@@ -131,6 +131,7 @@ export async function catalogDelta<T extends Identity>(
   tx: DbTx, access: AuthorizedCommerceChannel, projection: Projection<T>, cursor: string, limit: number,
   selectedStream: string = stream, itemSchema = commerceCatalogItem as unknown as z.ZodType<T>,
   identitySchema: z.ZodType<Identity> = record,
+  visible: (payload: unknown) => boolean = () => true,
 ) {
   const after = await readCursor(tx, access, cursor, selectedStream, projection.head);
   const rows = await tx.commerceChannelChange.findMany({
@@ -139,7 +140,7 @@ export async function catalogDelta<T extends Identity>(
   const results = rows.slice(0, limit);
   const highWatermark = await issueCursor(tx, access, results.at(-1)?.revision ?? after.revision, selectedStream);
   return {
-    items: results.map(({ id, revision, operation, payload }) => {
+    items: results.filter(({ payload }) => visible(payload)).map(({ id, revision, operation, payload }) => {
       const identity = identitySchema.parse(payload);
       const current = projection.items.get(keyOf(identity));
       if (operation === "upsert" && current)

@@ -126,3 +126,22 @@ To fetch bytes, call `GET /api/v1/inventory/media/{releaseId}` with `channelId`,
 Taxonomy lists expose only the confirmed source revision and support `limit`, opaque `cursor` and `q`. Mappings accept a kind and validity filter. To propose a replacement, submit a `full` report with a null base. For a `delta`, supply the last confirmed `baseRevision` and any removed external identifiers. Reports contain `reportId`, `sequence` (decimal string), `sourceRevision`, `part` and `parts`. Use an `Idempotency-Key` on writes, including a distinct key for each new part. A repeated part with the same report identity and content is idempotent through key rotation. Conflicts return 409. An invalid taxonomy returns 422.
 
 Start the content feed with a snapshot for the `content` stream. Apply the snapshot and retain its base cursor. Follow `nextCursor` for pages and apply delta events in revision order. Content entries identify listings and native articles. Category and attribute entries identify retired or changed external definitions by `externalId`. Mapping entries use their native identifier. Use checkpoints and reconciliation to detect gaps. Tombstones remove withdrawn resources from the connector's local catalog. An expired cursor returns 410 and requires a new snapshot.
+
+## Approved channel prices (AP06.05)
+
+With `ORBIT_COMMERCE_CHANNEL_PRICING=true`, installation-bound keys can read released selling prices. The key needs `sales:commerce_pricing.read`, `commerce:channel.read`, `commerce:catalog.read` and `commerce:listing.read`, with the corresponding channel capabilities. The channel grant supplies `salesPriceListIds` and optionally `allowStandardPrice`. The Commerce owner manages the grant. A declared capability alone grants no access. Ordinary project keys retain the existing `/sales/commerce-pricing/lists` and `/quote` contracts.
+
+For bound legacy list and quote calls supply the concrete channel and the current UTC business day. Lists show the eligible price lists with approved usage, constrained by the key's profiles and grants. An explicitly requested list stays bound to that list. A default quote can use an approved standard fallback in the same currency. For a variant send its concrete article ID. A bound quote projects anonymous selling price fields and uses the approved native inputs. An ambiguous profile or listing requires the channel price route with more specific context. The API does not expose a draft, a private customer quote or source calculation details.
+
+Relative to `/api/v1/commerce/channels/{channelId}`:
+
+| Operation | Contract |
+| --- | --- |
+| `GET /listings/{listingId}/price` | Read the currently released price. Supply optional `audience`, `currency`, `listId`, sale `unit` and decimal-string `quantity`. The result includes a price revision, validity, unit net and a nullable gross value with its status. A known eligible catalog tax context is required for gross. The connector handles the checkout context separately. |
+| `PUT /listings/{listingId}/price-report` | Submit a price observation with `profileId`, `eventRef`, monotonic `sequence`, `sourceRevision`, `expectedPriceRevision`, `observedAt` and amount, basis, currency, unit and quantity. Requires `commerce:pricing.report` and effective `pricing.report`. A stale report returns 409. |
+| `POST /price-sync/snapshots` and `GET /price-sync/snapshots/{snapshotId}/items` | Create and page a scoped snapshot with `stream: "price"` and `schemaRevision: 1`. Items reference listing and profile IDs and the price revision. Read prices through the listing endpoint. |
+| `GET /price-sync/changes` | Read ordered price reference upserts and tombstones with `stream=price` and an opaque cursor. Continue after empty pages when a next cursor is provided. |
+| `POST /price-sync/checkpoints`, `PUT /price-sync/status` | Acknowledge an applied cursor or report a bounded retry delay after failure. Price synchronization progress is recorded separately from a price observation. |
+| `POST /price-sync/reconciliations`, `GET /price-sync/reconciliations/{receiptId}` | Check whether a connector position needs further changes or a scoped replacement snapshot. |
+
+Price sync uses `commerce:sync.read` and `commerce:sync.report` as applicable. Mutations require the existing `Idempotency-Key`. Responses use `Cache-Control: private, no-store`. Invalid or expired cursors return 410. After a scope change fetch a new snapshot and replace the old scoped feed. Revocation of the complete binding closes access immediately.

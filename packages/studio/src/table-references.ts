@@ -592,6 +592,9 @@ const articleColumns = [
   priceColumn("floorNet", text("Mindest-VK netto", "Minimum sales net"), salesPriceRead),
   priceColumn("priceStatus", text("Preisstatus", "Price status"), salesPriceRead, "status", "Resolved"),
   priceColumn("priceSource", text("Währung / Preisquelle", "Currency / price source"), salesPriceRead, "text", "EUR · Standard"),
+  nativeColumn("channelPrice", text("Kanalpreis", "Channel price"), commercial, "text", "89.00 EUR", {
+    permission: salesPriceRead, sortable: false, defaultVisible: true,
+  }),
   priceColumn("selectedListNet", text("Gewählte VK-Liste netto", "Selected Sales list net"), salesPriceRead),
   priceColumn("purchasePreferredNet", text("Bevorzugter EK netto", "Preferred purchase net"), purchasePriceRead),
   priceColumn("purchaseLastNet", text("Letzter EK netto", "Last purchase net"), purchasePriceRead),
@@ -1481,6 +1484,24 @@ export const commerceStudioTables = {
   ]),
 } as const;
 
+export const commercePriceStudioTable = registeredView({
+  id: "commerce.prices", viewKey: "commerce.prices.list", module: "commerce", entity: "channelPrices",
+  label: text("Kanalpreise", "Channel prices"), adapterId: "commerce.prices",
+  permission: "commerce.read", writePermission: "commerce.manage",
+  rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+  features: tableFeatures, filters: [filter("state", text("Preisstatus", "Price status"), "directory", "enum", {
+    values: ["missing", "released", "invalid"],
+  })],
+}, [
+  nativeColumn("name", text("Artikel", "Article"), identity, "text", "Example article", { protected: true }),
+  nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), identity, "text", "Example shop"),
+  nativeColumn("price", text("Freigegebener VK", "Released selling price"), commercial, "text", "89.00 EUR"),
+  nativeColumn("state", text("Preisstatus", "Price status"), classification, "text", "released"),
+  nativeColumn("source", text("Herkunft", "Source"), commercial, "text", "Price list"),
+  nativeColumn("approvedAt", text("Freigegeben am", "Approved at"), audit, "dateTime", "2026-12-01T10:00:00Z"),
+  nativeColumn("lastReportedAt", text("Letzte Preismeldung", "Last price report"), audit, "dateTime", "2026-12-01T10:05:00Z"),
+].map((column) => ({ ...column, defaultVisible: !["approvedAt", "lastReportedAt"].includes(column.id), sortable: false })));
+
 function commerceMappingTable(kind: "category" | "attribute", label: ReturnType<typeof text>) {
   const id = `commerce.${kind}-mappings` as const;
   return registeredView({
@@ -1546,6 +1567,7 @@ export const studioTableDefinitions = [
   ...Object.values(commerceStudioTables),
   ...Object.values(commerceCatalogStudioTables),
   ...Object.values(commerceMappingStudioTables),
+  commercePriceStudioTable,
   articleStockTable,
   warehousesTable,
   warehouseLocationsTable,

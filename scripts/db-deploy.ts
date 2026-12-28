@@ -742,6 +742,8 @@ try {
     "CommerceContentPolicy", "CommerceContentOverride", "CommerceTaxonomyReport", "CommerceTaxonomyMapping",
     "CommerceChannelMediaRelease" TO orbit_app`);
   await migrator.query('GRANT SELECT, INSERT ON "CommerceContentApproval" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT, UPDATE ON "CommercePriceProfile", "CommercePriceTarget" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT ON "CommercePriceRelease" TO orbit_app');
   // CH1.2: stored v1 answers are written once and removed by retention.
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "ApiIdempotencyKey" TO orbit_app');
   // ADR 0017: applied plans, handoffs and coding work orders stay as the

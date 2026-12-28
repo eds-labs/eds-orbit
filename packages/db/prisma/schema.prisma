@@ -8367,6 +8367,7 @@ model CommerceChannel {
   taxonomyMapping CommerceTaxonomyMapping[]
   contentApproval CommerceContentApproval[]
   channelMediaRelease CommerceChannelMediaRelease[]
+  priceProfiles CommercePriceProfile[]
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, accountId, externalChannelId], map: "CommerceChannel_identity_key")
@@ -8395,6 +8396,8 @@ model CommerceKeyChannelGrant {
   keyId             String @db.Uuid
   channelId         String @db.Uuid
   capabilities      String[] @default([])
+  salesPriceListIds String[] @default([]) @db.Uuid
+  allowStandardPrice Boolean @default(false)
   revision          Int @default(1)
   revokedAt         DateTime? @db.Timestamptz(3)
   binding           CommerceKeyBinding @relation(fields: [workspaceId, projectId, keyId], references: [workspaceId, projectId, keyId], onDelete: Cascade)
@@ -8558,10 +8561,80 @@ model CommerceListing {
   updatedAt          DateTime @updatedAt @db.Timestamptz(3)
   channel            CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
 
+  priceReleases CommercePriceRelease[]
+
+  @@unique([workspaceId, projectId, channelId, id], map: "CommerceListing_tenant_id_key")
   @@index([workspaceId, projectId, channelId, articleId], map: "CommerceListing_channel_article_idx")
   @@index([workspaceId, projectId, articleId])
   @@index([workspaceId, projectId, channelId, externalListingId], map: "CommerceListing_external_id_idx")
   @@index([workspaceId, projectId, channelId, externalSku], map: "CommerceListing_external_sku_idx")
+}
+
+model CommercePriceProfile {
+  id                 String   @id @default(uuid()) @db.Uuid
+  workspaceId        String   @db.Uuid
+  projectId          String   @db.Uuid
+  channelId          String   @db.Uuid
+  audience           String
+  currency           String
+  listId             String?  @db.Uuid
+  allowStandardPrice Boolean  @default(false)
+  destinationCountry String?  @db.Char(2)
+  requireGross       Boolean  @default(false)
+  enabled            Boolean  @default(true)
+  revision           Int      @default(1)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  channel CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
+  releases CommercePriceRelease[]
+
+  @@unique([workspaceId, projectId, channelId, id], map: "CommercePriceProfile_tenant_id_key")
+  @@unique([workspaceId, projectId, channelId, audience, currency], map: "CommercePriceProfile_identity_key")
+}
+
+model CommercePriceRelease {
+  id              String   @id @default(uuid()) @db.Uuid
+  workspaceId     String   @db.Uuid
+  projectId       String   @db.Uuid
+  channelId       String   @db.Uuid
+  listingId       String   @db.Uuid
+  profileId       String   @db.Uuid
+  profileRevision Int
+  version         Int
+  digest          String   @db.Char(64)
+  snapshot        Json
+  approvedBy      String
+  approvedAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  listing CommerceListing @relation(fields: [workspaceId, projectId, channelId, listingId], references: [workspaceId, projectId, channelId, id], onDelete: Cascade)
+  profile CommercePriceProfile @relation(fields: [workspaceId, projectId, channelId, profileId], references: [workspaceId, projectId, channelId, id], onDelete: Cascade)
+  targets CommercePriceTarget[]
+
+  @@unique([workspaceId, projectId, channelId, listingId, profileId, version], map: "CommercePriceRelease_version_key")
+}
+
+model CommercePriceTarget {
+  id                  String    @id @default(uuid()) @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  channelId           String    @db.Uuid
+  listingId           String    @db.Uuid
+  profileId           String    @db.Uuid
+  releaseVersion      Int
+  withdrawn           Boolean   @default(false)
+  effectiveRevision   String?   @db.Char(64)
+  syncedRevision      String?   @db.Char(64)
+  lastSyncedAt        DateTime? @db.Timestamptz(3)
+  nextChangeOn        DateTime? @db.Date
+  reportedSequence    BigInt    @default(0)
+  reportedPrice       Json?
+  lastReportedAt      DateTime? @db.Timestamptz(3)
+
+  release CommercePriceRelease @relation(fields: [workspaceId, projectId, channelId, listingId, profileId, releaseVersion], references: [workspaceId, projectId, channelId, listingId, profileId, version], onDelete: Cascade)
+
+  @@unique([workspaceId, projectId, channelId, listingId, profileId], map: "CommercePriceTarget_identity_key")
+  @@index([workspaceId, projectId, nextChangeOn], map: "CommercePriceTarget_due_idx")
 }
 
 model CommerceCatalogProjection {

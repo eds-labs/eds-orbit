@@ -10,6 +10,7 @@ import { FormActions, Panel, Toolbar } from "@/platform/ui/layout-patterns";
 import type { z } from "zod";
 import type { commerceListingView } from "../../../../../packages/schemas/src/commerce-catalog";
 
+import { ArticleListingPrice } from "./price-view";
 import { CommerceContentEditor } from "./content-editor";
 
 type Subject = { id: string; kind: "article" | "variant-group" };
@@ -28,7 +29,7 @@ export function useCommerceCatalog() {
   const commerce = shell.modules.find(({ id }) => id === "commerce");
   const t = (de: string, en: string) => locale === "de" ? de : en;
   return {
-    t, locale, contentEnabled: shell.features?.commerceChannelContent === true, manage: (commerce?.access ?? project.role) === "owner", enabled: commerce?.enabled === true && ["owner", "editor"].includes(commerce.access ?? project.role ?? ""),
+    t, locale, pricingEnabled: shell.features?.commerceChannelPricing === true, contentEnabled: shell.features?.commerceChannelContent === true, manage: (commerce?.access ?? project.role) === "owner", enabled: commerce?.enabled === true && ["owner", "editor"].includes(commerce.access ?? project.role ?? ""),
     base: `/projects/${encodeURIComponent(project.id)}/commerce/catalog`,
   };
 }
@@ -186,7 +187,7 @@ export function CommerceArticleChannels({ subject }: { subject: Subject }) {
 }
 
 function ChannelDetails({ subject }: { subject: Subject }) {
-  const { base, t, locale, contentEnabled } = useCommerceCatalog();
+  const { base, t, locale, contentEnabled, pricingEnabled } = useCommerceCatalog();
   const resource = useResource<ArticleCommerce>(`${base}/subjects/${subject.kind}/${subject.id}`);
   const [assigning, setAssigning] = useState(false);
   const [content, setContent] = useState<{ id: string; name: string } | null>(null);
@@ -246,6 +247,10 @@ function ChannelDetails({ subject }: { subject: Subject }) {
         <dt>{t("Letzter Abgleich", "Last synchronization")}</dt><dd>{row.lastSyncAt ? new Date(row.lastSyncAt).toLocaleString(locale) : "—"}</dd>
         {row.errorCode && <><dt>{t("Fehlerstatus", "Error status")}</dt><dd>{row.errorCode}</dd></>}
       </dl>
+      {pricingEnabled && row.desiredState === "published" &&
+        <Disclosure title={t("Kanalpreis", "Channel price")}>
+          <ArticleListingPrice listingId={row.id} articleId={subject.id} channelId={row.channelId} />
+        </Disclosure>}
       {data.canManage && row.status !== "archived" && <Button size="sm" onClick={() => setEditing(row)}>{t("Listing bearbeiten", "Edit listing")}</Button>}
     </Field>)}
     {content && <Modal title={`${t("Kanalinhalte", "Channel content")} · ${content.name}`} closeLabel={t("Dialog schließen", "Close dialog")} onClose={() => setContent(null)}>

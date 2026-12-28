@@ -73,7 +73,7 @@ function routeOptions(body?: typeof mutation): RouteShorthandOptions {
   };
 }
 
-type ErpFeatureConfig = Pick<Config, "ORBIT_SALES_DISPATCH_WORKSPACE"> & Partial<Pick<Config, "ORBIT_SALES_ORDER_REVIEW" | "ORBIT_ERP_WORKFLOWS" | "ORBIT_COMMERCE_CHANNEL_CONTENT">>;
+type ErpFeatureConfig = Pick<Config, "ORBIT_SALES_DISPATCH_WORKSPACE"> & Partial<Pick<Config, "ORBIT_SALES_ORDER_REVIEW" | "ORBIT_ERP_WORKFLOWS" | "ORBIT_COMMERCE_CHANNEL_CONTENT" | "ORBIT_COMMERCE_CHANNEL_PRICING">>;
 
 export function availableErpTargets(
   scope: Scope,
@@ -84,6 +84,7 @@ export function availableErpTargets(
     salesOrderReview: config?.ORBIT_SALES_ORDER_REVIEW === "true",
     erpWorkflows: config?.ORBIT_ERP_WORKFLOWS === "true",
     dispatchWorkspace: config?.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
+    commerceChannelPricing: config?.ORBIT_COMMERCE_CHANNEL_PRICING === "true",
     commerceChannelContent: config?.ORBIT_COMMERCE_CHANNEL_CONTENT === "true",
   };
   const available = new Set<string>(

@@ -29,6 +29,9 @@ function syncKey(access: AuthorizedCommerceChannel, stream: string = channelProf
   return { ...commerceTenant(access.channel), channelId: access.channel.id, stream };
 }
 
+const syncStateKey = (access: AuthorizedCommerceChannel, stream: string) =>
+  syncKey(access, stream === "price" && access.priceExposure ? `price:${commerceSyncContext(access)}` : stream);
+
 export async function issueCursor(tx: DbTx, access: AuthorizedCommerceChannel, revision: number, stream: string = channelProfileStream) {
   const where = { ...syncKey(access, stream), contextHash: commerceSyncContext(access), revision };
   const existing = await tx.commerceSyncCursor.findFirst({ where });
@@ -114,10 +117,14 @@ export async function channelChanges(tx: DbTx, access: AuthorizedCommerceChannel
   };
 }
 
+function syncReceiptKind(access: AuthorizedCommerceChannel, kind: string) {
+  return kind.startsWith("price-") && access.priceExposure ? `${kind}:${commerceSyncContext(access)}` : kind;
+}
+
 function receiptKey(principal: ApiPrincipal, access: AuthorizedCommerceChannel, kind: string, requestRef: string) {
   return {
     ...commerceTenant(principal), installationId: access.installation.id,
-    channelId: access.channel.id, kind, requestRef: hash([access.channel.id, requestRef]),
+    channelId: access.channel.id, kind: syncReceiptKind(access, kind), requestRef: hash([access.channel.id, requestRef]),
   };
 }
 
@@ -137,7 +144,7 @@ export async function saveStreamCheckpoint(
     if (previous.payloadHash !== payloadHash) throw commerceConflict();
     return receiptView(previous);
   }
-  const key = syncKey(access, input.stream);
+  const key = syncStateKey(access, input.stream);
   const state = await tx.commerceSyncState.findFirst({ where: key });
   if (state && cursor.revision < state.appliedRevision) throw commerceConflict();
   const now = new Date();
@@ -158,16 +165,23 @@ export async function saveStreamCheckpoint(
 
 export async function reportSyncFailure(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, raw: unknown) {
   const input = commerceSyncFailure.parse(raw);
-  const where = receiptKey(principal, access, "failure", input.eventRef);
+  return reportStreamFailure(tx, principal, access, input, access.channel.revision);
+}
+
+export async function reportStreamFailure(
+  tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel,
+  input: Omit<ReturnType<typeof commerceSyncFailure.parse>, "stream"> & { stream: string }, head: number,
+) {
+  const where = receiptKey(principal, access, input.stream === channelProfileStream ? "failure" : `${input.stream}-failure`, input.eventRef);
   const payloadHash = hash(input);
   const previous = await tx.commerceInboxReceipt.findFirst({ where });
   if (previous) {
     if (previous.payloadHash !== payloadHash) throw commerceConflict();
     return receiptView(previous);
   }
-  const key = syncKey(access);
+  const key = syncStateKey(access, input.stream);
   const state = await tx.commerceSyncState.findFirst({ where: key });
-  if (input.expectedRevision !== access.channel.revision || (state && state.appliedRevision >= input.expectedRevision))
+  if (input.expectedRevision !== head || (state && state.appliedRevision >= input.expectedRevision))
     throw commerceConflict();
   const now = new Date();
   const status = {
@@ -216,7 +230,7 @@ export async function reconcileStream(
     }
   }
   const result = { comparedRevision: head, behind: position < head, needsSnapshot };
-  const key = syncKey(access, input.stream);
+  const key = syncStateKey(access, input.stream);
   const status = {
     lastAttemptAt: new Date(),
     ...(needsSnapshot ? { errorCode: "CURSOR_EXPIRED", nextRetryAt: null }
@@ -234,7 +248,7 @@ export async function readReconciliation(tx: DbTx, principal: ApiPrincipal, acce
   const row = await tx.commerceInboxReceipt.findFirst({
     where: {
       ...commerceTenant(principal), id: receiptId, channelId: access.channel.id,
-      installationId: access.installation.id, kind: stream === channelProfileStream ? "reconciliation" : `${stream}-reconciliation`,
+      installationId: access.installation.id, kind: syncReceiptKind(access, stream === channelProfileStream ? "reconciliation" : `${stream}-reconciliation`),
     },
   });
   if (!row) throw commerceNotFound();

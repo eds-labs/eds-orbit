@@ -95,6 +95,16 @@ export type CommerceResourceQuery = {
   listingId?: string;
 };
 export type CommerceMediaSelection = { assignmentId: string; versionId: string };
+type CommercePricingQuery = { channelId?: string | undefined; on: string; currency: string };
+export type CommercePricingAccess = {
+  lists(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal, query: CommercePricingQuery): Promise<{
+    context: string; items: import("../../../../../packages/schemas/src/sales-pricing.ts").SalesPriceListRevision[];
+  }>;
+  quote(tx: DbTx, principal: import("../api-keys/keys.ts").ApiPrincipal, input: CommercePricingQuery & {
+    articleId: string; listId?: string | undefined; quantity: string; unit?: string | undefined;
+  }): Promise<import("../../../../../packages/schemas/src/commerce-pricing.ts").CommerceReleasedPrice | null>;
+};
+
 
 export type ApiScopeDef = {
   /** `<module id>:<capability>`, e.g. `cms:delivery.read`. */
@@ -153,6 +163,7 @@ export type ModuleContributions = {
     actor?: CommerceChannelActor,
   ) => Promise<ReadonlySet<string>>;
   commerceCredentialAccess?: CommerceCredentialAccess;
+  commercePricingAccess?: CommercePricingAccess;
   commerceResourceAccess?: (
     tx: DbTx,
     principal: import("../api-keys/keys.ts").ApiPrincipal,
@@ -1745,6 +1756,10 @@ export function registeredWorkMilestoneBilling() {
 
 export function registeredCommerceCredentialAccess() {
   return registered?.byModule.get("commerce")?.commerceCredentialAccess;
+}
+
+export function registeredCommercePricingAccess() {
+  return registered?.byModule.get("commerce")?.commercePricingAccess;
 }
 
 export function registeredCommerceResourceAccess() {

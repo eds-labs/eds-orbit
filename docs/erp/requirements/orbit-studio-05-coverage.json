@@ -167,7 +167,7 @@
     {
       "id": "article-commerce-channel-assignments",
       "mode": "protected-action",
-      "integration": "Channel assignments, listing approvals and channel content use the protected Commerce panel. Category and attribute mapping lists use separate Studio table definitions. Published Inventory Quick Edit and detail layouts retain their field contracts."
+      "integration": "Channel assignments, listing approvals, channel content and separate channel price approvals use the protected Commerce panel. Taxonomy mappings and channel prices use separate Studio table definitions. Inventory Quick Edit and detail layouts retain their existing field contracts. The article list registers a permission-scoped channel price column for the selected profile."
     },
     {
       "id": "article-lifecycle",

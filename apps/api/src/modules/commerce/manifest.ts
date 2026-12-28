@@ -17,5 +17,6 @@ export const commerceModule: ServerModule = {
     "CommerceArticleAssignment", "CommerceListing", "CommerceCatalogProjection",
     "CommerceContentPolicy", "CommerceContentOverride", "CommerceTaxonomyReport", "CommerceTaxonomyMapping",
     "CommerceContentApproval", "CommerceChannelMediaRelease",
+    "CommercePriceProfile", "CommercePriceRelease", "CommercePriceTarget",
   ],
 };

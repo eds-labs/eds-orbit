@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useWorkspace } from "@/components/workspace-context";
+import Link from "next/link";
+import { useShell } from "@/platform/shell/shell-context";
 import { PriceChangeWorkflow } from "@/components/erp/price-change-workflow";
 import {
   Alert,
@@ -98,7 +100,8 @@ function ScopedPricing({
   groupId?: string;
   section: BrowseMode | "drafts";
 }) {
-  const { project, locale } = useWorkspace();
+  const { project, locale, href } = useWorkspace();
+  const shell = useShell();
   const { owner, write } = useFinanceAccess();
   const L: L10n = (de, en) => (locale === "de" ? de : en);
   const [mode, setMode] = useState<Mode>(section);
@@ -607,6 +610,12 @@ function ScopedPricing({
         }
       >
         {!full && <ErpPageStar />}
+        {!full && shell.features?.commerceChannelPricing &&
+          shell.modules.some(({ id, enabled, access }) => id === "commerce" && enabled && (access === "owner" || access === "editor")) &&
+          <Button asChild size="sm" variant="outline"><Link href={href(`/commerce/pricing${articleId ? `?articleId=${encodeURIComponent(articleId)}` : ""}`)}>
+            {L("Kanalpreise", "Channel prices")}
+          </Link></Button>}
+
         {!full && mode === "lists" && write && (
           <Button variant="outline" onClick={() => setEditList("new")}>
             {L("Preisliste anlegen", "Create price list")}

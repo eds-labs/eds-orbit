@@ -323,6 +323,9 @@ const PROJECT_TABLES = [
   "CommerceTaxonomyReport",
   "CommerceTaxonomyMapping",
   "CommerceContentApproval",
+  "CommercePriceProfile",
+  "CommercePriceRelease",
+  "CommercePriceTarget",
   "CommerceChannelMediaRelease",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
@@ -595,6 +598,9 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     CommerceTaxonomyReport: [true, true, true, false],
     CommerceTaxonomyMapping: [true, true, true, false],
     CommerceContentApproval: [true, true, false, false],
+    CommercePriceProfile: [true, true, true, false],
+    CommercePriceRelease: [true, true, false, false],
+    CommercePriceTarget: [true, true, true, false],
     CommerceChannelMediaRelease: [true, true, true, false],
     CommerceInstallation: [true, true, true, false],
     CommercePlatformAccount: [true, true, true, false],
@@ -2225,6 +2231,14 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceContentApproval.create({
       data: { ...content, articleId, listingId: listing.id, version: 1, digest: "a".repeat(64), payload: [], approvedBy: randomUUID() },
     });
+    const priceProfile = await tx.commercePriceProfile.create({
+      data: { ...content, audience: "B2C", currency: "EUR", allowStandardPrice: true },
+    });
+    const price = { ...content, listingId: listing.id, profileId: priceProfile.id };
+    await tx.commercePriceRelease.create({
+      data: { ...price, version: 1, profileRevision: 1, digest: "a".repeat(64), snapshot: {}, approvedBy: scope.userId },
+    });
+    await tx.commercePriceTarget.create({ data: { ...price, releaseVersion: 1 } });
     await tx.commerceChannelMediaRelease.create({
       data: { ...content, assignmentId: randomUUID(), versionId: randomUUID(), releasedBy: randomUUID() },
     });

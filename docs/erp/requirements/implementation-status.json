@@ -1390,22 +1390,24 @@
       "status": {
         "database": "verified",
         "backend": "verified",
-        "frontend": "blocked",
+        "frontend": "verified",
         "tests": "verified"
       },
       "evidence": [
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-015"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-015",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — KUN-066, PRE-023",
         "PR03 verifies scoped Commerce channel references and neutral fallback. Channel administration and storefront operation depend on a registered Commerce authority.",
-        "PR06 — The v1 delivery contract verifies an explicitly scoped channel fixture and standalone list access. Actual channel management still requires Commerce."
+        "PR06 — The v1 delivery contract verifies an explicitly scoped channel fixture and standalone list access. Actual channel management still requires Commerce.",
+        "AP06.05 uses real Commerce channels and registers the channel price profiles and price workspaces."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "PRE-016",
@@ -1419,7 +1421,8 @@
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-016"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-016",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -1427,9 +1430,10 @@
         "Native price lists use a supported currency. PR01 verifies same-currency derivation and explicit currency mismatch. End-to-end foreign currency coverage beyond the tested paths remains partial.",
         "Audit dependencies — LIE-017, PRE-009, PRE-023",
         "PR03 verifies a same-currency CHF reference chain and a scoped GBP quote. The existing limit on currency conversion and cross-module coverage remains.",
-        "PR06 — The delivered table and Commerce quote carry explicit currency with no implicit conversion."
+        "PR06 — The delivered table and Commerce quote carry explicit currency with no implicit conversion.",
+        "AP06.05 uses the explicit native currency for channel pricing and preserves the same-currency boundary."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "PRE-017",
@@ -1595,16 +1599,18 @@
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR06_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR03_ACCEPTANCE.md",
         "docs/erp/Orbit_ERP_Preismanagement/PR/PR01_ACCEPTANCE.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-023"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/partners-pricing.md#pre-023",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Audit dependencies — PRE-009, PRE-012, PRE-014, PRE-016, KUN-030",
         "PR03 verifies a single authorized Sales resolver for quotes, offers and order drafts with versioned derivation and matrix evidence, transaction-time review and preserved invoice values.",
-        "PR06 — Article, Quick, agent and Commerce pricing reuse the Sales resolver. The revised offer, issued purchase and current quote tests verify the document boundary."
+        "PR06 — Article, Quick, agent and Commerce pricing reuse the Sales resolver. The revised offer, issued purchase and current quote tests verify the document boundary.",
+        "AP06.05 replays approved channel prices through the shared native Sales resolver."
       ],
-      "lastReviewedAt": "2026-12-19T09:56:34Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "BEZ-001",
@@ -12189,22 +12195,24 @@
     {
       "requirementId": "EC-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-010",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales accepts explicit line prices, without a channel context or owned seller price table.",
         "Gap or follow-up — Define channel price selection and override precedence, while preserving historical order prices.",
-        "Audit dependencies — EC-001, STD-011, sales"
+        "Audit dependencies — EC-001, STD-011, sales",
+        "AP06.05 verifies explicit native channel price approval and independent delivery for three authorized channels."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "EC-011",
@@ -12508,7 +12516,8 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-025",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12518,9 +12527,10 @@
         "Audit dependencies — EC-002, EC-023, EC-027",
         "AP06.02 stores discovery source sequences, channel revisions, scoped cursors and monotonic checkpoints for channel profiles.",
         "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
-        "AP06.04 adds durable taxonomy report sequences, content approval revisions and content snapshots, delta events, checkpoints and reconciliation."
+        "AP06.04 adds durable taxonomy report sequences, content approval revisions and content snapshots, delta events, checkpoints and reconciliation.",
+        "AP06.05 adds price target revisions, dated transitions, observed prices and scoped feed reconciliation."
       ],
-      "lastReviewedAt": "2026-12-28T07:15:00Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "EC-026",
@@ -12581,7 +12591,8 @@
         "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.04.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.05.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12592,9 +12603,10 @@
         "AP06.01 exercises the Commerce gate in the existing v1 frame and checks compatibility of the existing v1 operations. Public Commerce routes remain in the subsequent package acceptance scope.",
         "AP06.02 publishes the machine installation and channel control-plane routes, with auth, type definitions, retries and synchronization in v1.",
         "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
-        "AP06.04 adds the scoped content and taxonomy v1 contract and media release compatibility tests. Later AP06 features retain their own acceptance."
+        "AP06.04 adds the scoped content and taxonomy v1 contract and media release compatibility tests. Later AP06 features retain their own acceptance.",
+        "AP06.05 adds price delivery and synchronization while preserving the existing unbound v1 pricing contracts."
       ],
-      "lastReviewedAt": "2026-12-28T07:15:00Z"
+      "lastReviewedAt": "2026-12-28T13:00:00Z"
     },
     {
       "requirementId": "EC-029",

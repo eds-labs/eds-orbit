@@ -269,6 +269,7 @@ const baseConfigSchema = z.object({
   ORBIT_REPRESENTATIVES: z.enum(["false", "true"]).default("false"),
   ORBIT_COMMERCE: z.enum(["false", "true"]).default("false"),
   ORBIT_COMMERCE_CHANNEL_CONTENT: z.enum(["false", "true"]).default("false"),
+  ORBIT_COMMERCE_CHANNEL_PRICING: z.enum(["false", "true"]).default("false"),
   ORBIT_LOGISTICS: z.enum(["false", "true"]).optional(),
   ORBIT_LOGISTICS_TRACKING_HOSTS: z.string().max(4096).default(""),
   ORBIT_CONTRACTS: z.enum(["false", "true"]).optional(),

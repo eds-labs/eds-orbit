@@ -1188,3 +1188,42 @@ export async function hasPricingPolicy(
   `;
   return row!.present;
 }
+
+/** Find dates that can change an anonymous, concrete article price after approval. */
+export async function commercePriceBoundaries(
+  tx: DbTx, scope: Scope, input: {
+    articleId: string; variantGroupId?: string; currency: string; channelId: string;
+    on: string; listIds: readonly string[];
+  },
+) {
+  const { workspaceId, projectId } = scope;
+  const rows = await tx.$queryRaw<{ day: string }[]>`
+    WITH dates AS (
+      SELECT r."validFrom" AS starts, r."validUntil" AS ends
+      FROM "SalesPriceRule" h JOIN "SalesPriceRuleRevision" r
+      ON (h."workspaceId", h."projectId", h.id) = (r."workspaceId", r."projectId", r."ruleId")
+      WHERE h."workspaceId" = ${workspaceId}::uuid AND h."projectId" = ${projectId}::uuid
+        AND h.currency = ${input.currency} AND h.scope IN ('standard', 'list')
+        AND (h."articleId" = ${input.articleId}::uuid OR h."variantGroupId" = ${input.variantGroupId ?? null}::uuid)
+        AND (h."listId" IS NULL OR h."listId" = ANY(${[...input.listIds]}::uuid[]))
+        AND (r."resolverOptions" ->> 'channelId' IS NULL OR r."resolverOptions" ->> 'channelId' = ${input.channelId})
+      UNION ALL
+      SELECT r."validFrom", r."validUntil"
+      FROM "SalesPriceList" h JOIN "SalesPriceListRevision" r
+      ON (h."workspaceId", h."projectId", h.id) = (r."workspaceId", r."projectId", r."listId")
+      WHERE h."workspaceId" = ${workspaceId}::uuid AND h."projectId" = ${projectId}::uuid
+        AND h.currency = ${input.currency} AND (h.standard OR h.id = ANY(${[...input.listIds]}::uuid[]))
+      UNION ALL
+      SELECT p."validFrom", NULL::date FROM "SalesVariantPricePolicyRevision" p
+      WHERE p."workspaceId" = ${workspaceId}::uuid AND p."projectId" = ${projectId}::uuid
+        AND p."articleId" = ${input.articleId}::uuid AND p."variantGroupId" = ${input.variantGroupId ?? null}::uuid
+        AND p.currency = ${input.currency}
+        AND (p."listId" IS NULL OR p."listId" = ANY(${[...input.listIds]}::uuid[]))
+    )
+    SELECT DISTINCT day::text AS day
+    FROM dates CROSS JOIN LATERAL (VALUES (starts), (ends + 1)) boundaries(day)
+    WHERE day > ${input.on}::date AND day <= DATE '9999-12-31'
+    ORDER BY day LIMIT 50
+  `;
+  return rows.map(({ day }) => day);
+}

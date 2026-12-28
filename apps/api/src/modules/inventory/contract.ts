@@ -115,7 +115,7 @@ export {
 } from "./sales-pricing-references.ts";
 
 export { projectDay as articleProjectDay } from "./article-master.ts";
-export { describeMissingTaxClassRate, resolveTaxClassRate } from "./tax-class-rates.ts";
+export { describeMissingTaxClassRate, futureTaxClassRateDays, resolveTaxClassRate } from "./tax-class-rates.ts";
 
 export { activateNewArticle } from "./article-master.ts";
 export { planCategoryAssignments } from "./article-categories.ts";

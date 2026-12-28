@@ -56,7 +56,12 @@ export const commerceKeyIssue = z.strictObject({
   scopes: z.array(text(80)).min(1).max(20),
   expiresInDays: z.int().min(1).max(730).default(365),
   confirmWrite: z.boolean().default(false),
-  grants: z.array(z.strictObject({ channelId: id, capabilities: commerceCapabilities })).max(20).default([]),
+  grants: z.array(z.strictObject({
+    channelId: id,
+    capabilities: commerceCapabilities,
+    salesPriceListIds: z.array(id).max(20).optional(),
+    allowStandardPrice: z.boolean().optional(),
+  })).max(20).default([]),
   replacesKeyId: id.optional(),
   overlapHours: z.int().min(0).max(24).default(0),
 });

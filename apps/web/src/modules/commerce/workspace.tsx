@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Badge, Button, Checkbox, Empty, ErrorState, Field, FieldLabel, Input, Loading, Select, Status } from "@/components/ui/primitives";
 import { patch, post, useResource } from "@/lib/api";
+import { useChannelPrices, type ChannelPriceProfile } from "@/platform/commerce/price-view";
 import { PageHead } from "@/platform/ui/collection";
 import { Panel, Toolbar } from "@/platform/ui/layout-patterns";
 import { EmbeddedErpStudioTable } from "@/platform/studio/embedded-erp-table";
@@ -38,7 +39,7 @@ type KeyList = {
   supportedCapabilities: string[];
   scopes: { key: string; access: "read" | "write"; description: { en: string; de: string } }[];
   items: { id: string; name: string; prefix: string; scopes: string[]; status: string; expiresAt: string | null; validUntil: string | null;
-    grants: { channelId: string; capabilities: string[]; effectiveCapabilities: string[]; revision: number; revokedAt: string | null }[] }[];
+    grants: { channelId: string; capabilities: string[]; effectiveCapabilities: string[]; revision: number; revokedAt: string | null; salesPriceListIds: string[]; allowStandardPrice: boolean }[] }[];
 };
 
 const labels = {
@@ -46,7 +47,7 @@ const labels = {
   accounts: { en: "Platform accounts", de: "Plattformkonten" },
   channels: { en: "Sales channels", de: "Verkaufskanäle" },
 } as const;
-const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report", "media.read"];
+const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report", "media.read", "pricing.read", "pricing.report"];
 const formValue = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 function useCommerce() {
@@ -153,6 +154,10 @@ function RecordForm({ collection, record, onSaved }: { collection: Collection; r
 function KeyManagement({ installation }: { installation: Row }) {
   const { t, base, locale } = useCommerce();
   const route = `${base}/installations/${installation.id}/keys`;
+  const { base: pricingBase } = useChannelPrices();
+  const pricingEnabled = useShell().features?.commerceChannelPricing === true;
+  const priceProfiles = useResource<{ items: ChannelPriceProfile[] }>(pricingEnabled ? `${pricingBase}/profiles` : null);
+
   const keys = useResource<KeyList>(route);
   const channels = useResource<Page<Row>>(`${base}/channels?status=active&installationId=${encodeURIComponent(installation.id)}&limit=100`);
   const act = useAction();
@@ -170,6 +175,8 @@ function KeyManagement({ installation }: { installation: Row }) {
     const grants = fd.getAll("channel").map((id) => ({
       channelId: String(id),
       capabilities: fd.getAll(`grant:${String(id)}`).map(String),
+      salesPriceListIds: fd.getAll(`price-list:${String(id)}`).map(String),
+      allowStandardPrice: fd.has(`price-standard:${String(id)}`),
     }));
     void act.run(async () => {
       const result = await post<{ token: string }>(route, {
@@ -201,6 +208,16 @@ function KeyManagement({ installation }: { installation: Row }) {
           <strong>{channels.data?.items.find(({ id }) => id === grant.channelId)?.name ?? grant.channelId}</strong>
           <div>{t("Granted", "Freigegeben")} · {grant.capabilities.join(", ") || "—"}</div>
           <div>{t("Effective", "Wirksam")} · {grant.effectiveCapabilities.join(", ") || "—"}</div>
+          {pricingEnabled && grant.capabilities.includes("pricing.read") && <>
+            <div>{t("Price lists", "Preislisten")} · {grant.salesPriceListIds.length}{grant.allowStandardPrice ? ` · ${t("Standard price", "Standardpreis")}` : ""}</div>
+            {!grant.revokedAt && key.status === "active" && (grant.salesPriceListIds.length > 0 || grant.allowStandardPrice) &&
+              <Button size="sm" onClick={() => void act.run(async () => {
+                await patch(`${pricingBase}/keys/${key.id}/channels/${grant.channelId}/grant`, {
+                  expectedRevision: grant.revision, salesPriceListIds: [], allowStandardPrice: false,
+                });
+                keys.refresh();
+              })}>{t("Withdraw price access", "Preiszugriff entziehen")}</Button>}
+          </>}
           {!grant.revokedAt && key.status === "active" && <Button size="sm" onClick={() => void act.run(async () => {
             await post(`${base}/keys/${key.id}/channels/${grant.channelId}/revoke`, { expectedRevision: grant.revision });
             keys.refresh();
@@ -230,6 +247,18 @@ function KeyManagement({ installation }: { installation: Row }) {
             {capabilities.map((cap) => <label key={cap}>
               <Checkbox name={`grant:${row.id}`} value={cap} defaultChecked={old?.capabilities.includes(cap) ?? cap === "channel.read"} /> {cap}
             </label>)}
+            {pricingEnabled && capabilities.includes("pricing.read") && <fieldset>
+              <legend>{t("Authorized sales prices", "Berechtigte Verkaufspreise")}</legend>
+              {[...new Map((priceProfiles.data?.items ?? []).flatMap((profile) => profile.channelId === row.id && profile.listId
+                ? [[profile.listId, profile] as const] : [])).values()].map((profile) => <label key={profile.listId}>
+                <Checkbox name={`price-list:${row.id}`} value={profile.listId ?? ""}
+                  defaultChecked={old?.salesPriceListIds.includes(profile.listId ?? "") ?? false} />
+                {profile.audience} · {profile.currency}
+              </label>)}
+              <label><Checkbox name={`price-standard:${row.id}`} defaultChecked={old?.allowStandardPrice ?? false} />
+                {t("Authorize standard prices", "Standardpreise freigeben")}</label>
+            </fieldset>}
+
           </div>;
         })}
       </fieldset> : null}
