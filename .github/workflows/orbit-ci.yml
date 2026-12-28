@@ -1,19 +1,17 @@
 name: Orbit acceptance
 on:
   pull_request:
-  push:
-    branches: [main]
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
 permissions: {contents: read}
 concurrency:
-  group: orbit-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'run' }}
+  group: orbit-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   design-inventory:
     name: Orbit design inventory
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -34,7 +32,6 @@ jobs:
           retention-days: 30
   isolated-acceptance:
     name: Orbit acceptance (${{ matrix.check }})
-    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     # Hosted runner performance varies. The browser job also builds the app.
     timeout-minutes: ${{ matrix.shard == '' && 90 || 75 }}
