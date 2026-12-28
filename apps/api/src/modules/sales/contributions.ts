@@ -1,4 +1,7 @@
-import { erpSalesEvents } from "../../platform/events/erp-workflow-events.ts";
+import { salesDeliveryBatchJob } from "./delivery-batches.ts";
+import { salesOrderBatchJob } from "./order-batches.ts";
+import { stockRedistributionJob } from "./released-stock.ts";
+import { ERP_WORKFLOW_PREREQUISITE, erpSalesEvents } from "../../platform/events/erp-workflow-events.ts";
 import { erpWorkflowRoutes } from "../erp-workflows/routes.ts";
 import { erpWorkflowPeriodic, erpWorkflowSubscriber } from "../erp-workflows/triggers.ts";
 import { erpWorkflowJob } from "../erp-workflows/worker.ts";
@@ -64,7 +67,7 @@ export const salesContributions: ModuleContributions = {
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
   events: {
-    publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED, ...erpSalesEvents],
+    publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED, ...erpSalesEvents, ERP_WORKFLOW_PREREQUISITE],
     subscribes: [erpWorkflowSubscriber],
   },
   apiScopes: [{
@@ -75,7 +78,7 @@ export const salesContributions: ModuleContributions = {
       de: "Veröffentlichte Preislisten und anonyme Handelspreisauskünfte lesen",
     },
   }],
-  jobs: [salesDeliveryFollowupJob, orderReviewJob, erpWorkflowJob],
+  jobs: [salesDeliveryFollowupJob, orderReviewJob, erpWorkflowJob, stockRedistributionJob, salesOrderBatchJob, salesDeliveryBatchJob],
   periodic: [orderReviewReceiptTask, erpWorkflowPeriodic],
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {

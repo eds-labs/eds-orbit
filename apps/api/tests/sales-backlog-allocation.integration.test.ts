@@ -23,11 +23,14 @@ import {
 } from "../src/modules/inventory/contract.ts";
 import {
   acceptOffer,
+  cancelRemainder,
   createOffer,
   createOrder,
   reserve,
 } from "../src/modules/sales/service.ts";
 import { approveOrderRevision, previewOrderRevision } from "../src/modules/sales/order-revisions.ts";
+import { readStockRedistributionSettings, saveStockRedistributionSettings, stockRedistributionJob } from "../src/modules/sales/released-stock.ts";
+import { readOrderReservations, setOrderReservation } from "../src/modules/sales/order-reservations.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -500,6 +503,123 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           { reason: part.orderId, reservedDelta: 1 },
         ]),
       );
+    });
+
+    function setRedistribution(enabled: boolean) {
+      return fixture.run(async (tx, s) => {
+        const { version } = await readStockRedistributionSettings(tx, s);
+        return saveStockRedistributionSettings(tx, s, { enabled, version });
+      });
+    }
+
+    async function jobsForReleasedStock() {
+      return fixture.run(async (tx, s) => {
+        const jobs = await tx.entity.findMany({
+          where: { workspaceId: s.workspaceId, projectId: s.projectId, kind: "jobs",
+            data: { path: ["topic"], equals: "sales-stock-redistribution" } },
+        });
+        return jobs.map(({ id, data }) => ({ jobId: id, job: data as Record<string, unknown>, executionMode: "test" as const,
+          scope: { ...s, role: "owner" as const, userId: "worker" } }));
+      });
+    }
+
+    it("allocates released stock after commit without refilling the source line and replays once", async () => {
+      const itemId = await stock(5);
+      const source = select(await order(itemId, 5));
+      const first = select(await order(itemId, 3));
+      const second = select(await order(itemId, 4));
+      const reserveAt = (quantity: number) => fixture.run(async (tx, s) => {
+        const { version } = (await readOrderReservations(tx, s, source.orderId)).lines[0]!;
+        return { version, lineId: source.lineId, quantity, externalKey: randomUUID() };
+      });
+      const set = (input: Awaited<ReturnType<typeof reserveAt>>) =>
+        fixture.run((tx, s) => setOrderReservation(tx, s, source.orderId, input));
+      expect(await fixture.run(readStockRedistributionSettings)).toEqual({ enabled: false, version: 0 });
+      await set(await reserveAt(5));
+      await set(await reserveAt(4));
+      expect(await jobsForReleasedStock()).toHaveLength(0);
+      await set(await reserveAt(5));
+
+      await setRedistribution(true);
+      try {
+        const input = await reserveAt(1);
+        await set(input);
+        await set(input);
+        const [job] = await jobsForReleasedStock();
+        expect(job).toBeDefined();
+        expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 1 });
+        await Promise.all([stockRedistributionJob.handler(job!), stockRedistributionJob.handler(job!)]);
+        const amounts = new Map((await committedLines([source.lineId, first.lineId, second.lineId])).map(({ id, reserved }) => [id, reserved]));
+        expect([...amounts.entries()].sort()).toEqual([[source.lineId, "1"], [first.lineId, "3"], [second.lineId, "1"]].sort());
+        expect(await warehouse(itemId)).toMatchObject({ onHand: 5, reserved: 5 });
+        expect((await ledger(itemId)).filter(({ reason }) => reason === first.orderId)).toHaveLength(1);
+      } finally {
+        await setRedistribution(false);
+      }
+    });
+
+    it("redistributes a reduction through the approved order-revision path", async () => {
+      const itemId = await stock(4);
+      const source = select(await order(itemId, 4));
+      const target = select(await order(itemId, 4));
+      const known = new Set((await jobsForReleasedStock()).map(({ jobId }) => jobId));
+      await setRedistribution(true);
+      try {
+        await fixture.run(async (tx, s) => {
+          await reserve(tx, s, source.orderId, {
+            externalKey: randomUUID(), lines: [{ lineId: source.lineId, quantity: 4 }],
+          });
+          const order = await tx.financeSaleOrder.findUniqueOrThrow({ where: { id: source.orderId } });
+          const input = {
+            kind: "amendment" as const, expectedVersion: order.version, reason: "Synthetic approved reduction",
+            lines: [{ lineId: source.lineId, openQuantity: 2 }],
+          };
+          const { approvalHash } = await previewOrderRevision(tx, s, source.orderId, input);
+          const confirmed = { ...input, confirmed: true, approvalHash, externalKey: randomUUID() };
+          await approveOrderRevision(tx, s, source.orderId, confirmed);
+          await approveOrderRevision(tx, s, source.orderId, confirmed);
+        });
+        expect(await warehouse(itemId)).toMatchObject({ reserved: 2 });
+        const jobs = (await jobsForReleasedStock()).filter(({ jobId }) => !known.has(jobId));
+        expect(jobs).toHaveLength(1);
+        await stockRedistributionJob.handler(jobs[0]!);
+        expect(await committedLines([target.lineId])).toMatchObject([{ reserved: "2" }]);
+      } finally {
+        await setRedistribution(false);
+      }
+    });
+
+    it("allocates only the still-free quantity after an intervening reservation and respects disabling", async () => {
+      const itemId = await stock(4);
+      const source = select(await order(itemId, 4));
+      const backlog = select(await order(itemId, 4));
+      const newcomer = select(await order(itemId, 3));
+      const existing = new Set((await jobsForReleasedStock()).map(({ jobId }) => jobId));
+      await setRedistribution(true);
+      try {
+        await fixture.run((tx, s) => reserve(tx, s, source.orderId, {
+          externalKey: randomUUID(), lines: [{ lineId: source.lineId, quantity: 4 }],
+        }));
+        await fixture.run((tx, s) => cancelRemainder(tx, s, source.orderId));
+        await fixture.run((tx, s) => reserve(tx, s, newcomer.orderId, {
+          externalKey: randomUUID(), lines: [{ lineId: newcomer.lineId, quantity: 3 }],
+        }));
+        const [job] = (await jobsForReleasedStock()).filter(({ jobId }) => !existing.has(jobId));
+        expect(job).toBeDefined();
+        await stockRedistributionJob.handler(job!);
+        expect(await warehouse(itemId)).toMatchObject({ onHand: 4, reserved: 4 });
+        expect(await committedLines([backlog.lineId])).toMatchObject([{ reserved: "1" }]);
+
+        const beforeDisable = new Set((await jobsForReleasedStock()).map(({ jobId }) => jobId));
+        await fixture.run((tx, s) => cancelRemainder(tx, s, newcomer.orderId));
+        const [queued] = (await jobsForReleasedStock()).filter(({ jobId }) => !beforeDisable.has(jobId));
+        expect(queued).toBeDefined();
+        await setRedistribution(false);
+        await stockRedistributionJob.handler(queued!);
+        expect(await warehouse(itemId)).toMatchObject({ onHand: 4, reserved: 1 });
+      } finally {
+        await setRedistribution(false);
+      }
     });
 
     it("checks source identity, current inventory rights, and receipt actor", async () => {

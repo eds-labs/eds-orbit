@@ -16,11 +16,18 @@ const selectedOrders = z
 export const salesDeliveryBatchCreateInput = z.strictObject({
   id: uuid,
   orderIds: selectedOrders,
+  dispatch: z.literal(true).optional(),
 });
 export const salesDeliveryBatchBookInput = z.strictObject({
   attemptId: uuid,
   approvalHash,
   confirmed: z.literal(true),
+});
+export const salesDeliveryBatchConfirmInput = z.strictObject({
+  confirmed: z.literal(true),
+  entries: z.array(salesDeliveryBatchBookInput.omit({ confirmed: true }).extend({ orderId: uuid }))
+    .min(1).max(SALES_DELIVERY_BATCH_LIMIT)
+    .refine((entries) => new Set(entries.map(({ orderId }) => orderId)).size === entries.length),
 });
 export const salesDeliveryBatchReconcileInput =
   salesDeliveryBatchBookInput.omit({
@@ -53,6 +60,7 @@ export const salesDeliveryBatchEntryView = z.strictObject({
   preview: salesDeliveryBatchPreviewView.optional(),
   attemptId: uuid.optional(),
   retry: z.literal(true).optional(),
+  queued: z.literal(true).optional(),
   delivery: salesDeliveryBookingView.optional(),
   code: z.string().optional(),
 });

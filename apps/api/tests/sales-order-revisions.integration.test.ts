@@ -104,7 +104,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     function request(
-      method: "GET" | "POST",
+      method: "GET" | "POST" | "PUT",
       path: string,
       payload?: object,
       {
@@ -309,9 +309,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         externalKey: randomUUID(),
         lines: [{ lineId, openQuantity: 5 }, { lineId: added!.id, remove: true }],
       };
-      expect(await okay(request("POST", path + "/revisions/save", reduction))).toMatchObject({
-        afterTotals: { net: "125.00", tax: "23.75", gross: "148.75" },
-      });
+      const redistribution = "/stock-redistribution";
+      expect(await okay(request("GET", redistribution))).toEqual({ enabled: false, version: 0 });
+      await denied(request("PUT", redistribution, { enabled: true, version: 0 }, { actor: "viewer" }), 403, "FORBIDDEN");
+      const enabled = await okay<{ enabled: boolean; version: number }>(request("PUT", redistribution, { enabled: true, version: 0 }));
+      try {
+        expect(await okay(request("POST", path + "/revisions/save", reduction))).toMatchObject({
+          afterTotals: { net: "125.00", tax: "23.75", gross: "148.75" },
+        });
+        await okay(request("POST", path + "/revisions/save", reduction));
+        const queued = await fixture.run((tx, s) => tx.entity.findMany({
+          where: { workspaceId: s.workspaceId, projectId: s.projectId, kind: "sales_stock_redistribution",
+            data: { path: ["orderId"], equals: id } },
+        }));
+        expect(queued.map(({ data }) => data)).toMatchObject([{
+          reason: "revision", status: "queued", excluded: [lineId],
+          remaining: [{ stockItemId: fixture.itemId, quantity: 7 }],
+        }]);
+      } finally {
+        await okay(request("PUT", redistribution, { enabled: false, version: enabled.version }));
+      }
       expect(await stock()).toEqual({ ...starting, reserved: starting.reserved - 5 });
       expect(await history(path)).toMatchObject({ total: 2 });
       expect(await okay(request("POST", path + "/revisions/save", direct))).toEqual(first);

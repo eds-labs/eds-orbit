@@ -78,3 +78,23 @@ export async function publishErpWorkflowEvent(
     cause: source?.cause,
   });
 }
+
+export const ERP_WORKFLOW_PREREQUISITE = "sales.erp_prerequisite_changed.v1";
+
+export function publishErpWorkflowPrerequisite(
+  tx: DbTx,
+  scope: Scope,
+  orderId: string,
+  prerequisite: "stock" | "pick",
+) {
+  if (!erpWorkflowsEnabled()) return;
+  const source = context.getStore();
+  return publishEvent(tx, scope, {
+    type: ERP_WORKFLOW_PREREQUISITE,
+    subject: { type: "sales.order", id: orderId },
+    origin: "sales",
+    actor: scope.userId === "worker" ? { kind: "system", id: "worker" } : { kind: "user", id: scope.userId },
+    data: { orderId, prerequisite, ...(source && { workflowRunId: source.runId }) },
+    cause: source?.cause,
+  });
+}

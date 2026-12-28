@@ -1,3 +1,4 @@
+import { queueReleasedStock, type ReservationMovement } from "./released-stock.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { salesOrderCustomerReferences, type SalesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, automaticDocumentTaxContext, issuerDispatchCountry, resolveDocumentTaxes, shippingMethodDispatchCountry } from "./document-tax.ts";
@@ -1757,6 +1758,7 @@ export async function bookOrderReservations(
   operation: {
     prefix: string;
     requestHash: string;
+    movements?: ReservationMovement[];
     receipt?: { key: string; value: Prisma.InputJsonValue };
   },
 ) {
@@ -1791,10 +1793,11 @@ export async function bookOrderReservations(
       a.line.id.localeCompare(b.line.id),
   );
   let receipt = operation.receipt;
+  const movements = operation.movements ?? [];
   for (const { line, delta, components } of changes) {
     // Even a no-op consumes the request key in the Inventory journal.
     for (const component of delta ? components : components.slice(0, 1)) {
-      await applyStockDelta(tx, s, {
+      const movement = await applyStockDelta(tx, s, {
         itemId: component.itemId,
         ownerLineId: line.id,
         externalKey: receipt?.key ?? operation.prefix + component.key,
@@ -1806,6 +1809,8 @@ export async function bookOrderReservations(
         reason: order.id,
         ...(receipt && { reservationReceipt: receipt.value }),
       });
+      if (movement.reservedDelta)
+        movements.push({ id: movement.id, itemId: movement.itemId, reservedDelta: movement.reservedDelta, lineId: line.id });
       receipt = undefined;
     }
     if (delta) {
@@ -1818,6 +1823,7 @@ export async function bookOrderReservations(
   await assertPickStockRetained(tx, s, order.id, changes
     .filter(({ delta }) => compareSalesQuantities(delta, 0) !== 0)
     .map(({ line }) => line.id));
+  if (!operation.movements) await queueReleasedStock(tx, s, order.id, "reservation", movements);
 }
 
 export async function reserve(
@@ -2185,8 +2191,9 @@ export async function applyOpenOrderLineAdjustment(
       : persistNoop === "first"
         ? components.slice(0, 1)
         : [];
+  const movements: ReservationMovement[] = [];
   for (const component of stockWrites) {
-    await applyStockDelta(tx, s, {
+    const movement = await applyStockDelta(tx, s, {
       itemId: component.itemId,
       ownerLineId: line.id,
       externalKey: prefix + component.key,
@@ -2196,6 +2203,8 @@ export async function applyOpenOrderLineAdjustment(
       reservedDelta: -component.quantity,
       reason: orderId,
     });
+    if (movement.reservedDelta)
+      movements.push({ id: movement.id, itemId: movement.itemId, reservedDelta: movement.reservedDelta, lineId: line.id });
   }
   await tx.financeSaleLine.update({
     where: { id: line.id },
@@ -2212,6 +2221,7 @@ export async function applyOpenOrderLineAdjustment(
   });
   if (compareSalesQuantities(projection.released, 0) > 0)
     await assertPickStockRetained(tx, s, orderId, [line.id]);
+  return movements;
 }
 
 const cancellationInput = z
@@ -2252,6 +2262,7 @@ export async function cancelRemainder(
   let pendingLines = order.lines.filter(
     ({ outstanding }) => compareSalesQuantities(outstanding, 0) > 0,
   ).length;
+  const movements: ReservationMovement[] = [];
   for (const line of selected) {
     if (partial) {
       if (!line.setSnapshot) fail("SET_CANCELLATION_REQUIRED");
@@ -2265,12 +2276,12 @@ export async function cancelRemainder(
     const projected = projectOpenOrderLineAdjustment(line, {
       cancelQuantity: canceled,
     });
-    await applyOpenOrderLineAdjustment(tx, s, orderId, line, projected, {
+    movements.push(...await applyOpenOrderLineAdjustment(tx, s, orderId, line, projected, {
       prefix,
       requestHash,
       // Preserve the legacy stock-ledger replay marker for an unreserved set.
       persistNoop: partial ? "first" : "all",
-    });
+    }));
     if (compareSalesQuantities(projected.outstanding, 0) === 0)
       pendingLines -= 1;
     if (partial)
@@ -2286,6 +2297,7 @@ export async function cancelRemainder(
       data: { status: "closed" },
     });
   }
+  await queueReleasedStock(tx, s, orderId, "cancellation", movements);
   return orderView(tx, s, orderId);
 }
 /** Finance posts monetary rows. The frozen Sales document retains every line. */

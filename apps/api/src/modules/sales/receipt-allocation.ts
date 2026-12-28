@@ -52,7 +52,13 @@ function tenant({ workspaceId, projectId }: Scope) {
   return { workspaceId, projectId };
 }
 
-function candidates(tx: DbTx, scope: Scope, stockItemIds: readonly string[]) {
+function candidates(
+  tx: DbTx,
+  scope: Scope,
+  stockItemIds: readonly string[],
+  excluded: readonly string[],
+  limit: number,
+) {
   return tx.$queryRaw<Candidate[]>`
     SELECT
       line.id, line."orderId", line."articleId", line."itemId", line."setVersionId",
@@ -82,6 +88,7 @@ function candidates(tx: DbTx, scope: Scope, stockItemIds: readonly string[]) {
     CROSS JOIN LATERAL (SELECT document.snapshot->>'promisedDeliveryOn' AS day) promised
     WHERE line."workspaceId" = ${scope.workspaceId}::uuid
       AND line."projectId" = ${scope.projectId}::uuid
+      AND NOT (line.id = ANY(${excluded}::uuid[]))
       AND sale.status = 'open'
       AND NOT sale."directFulfillment" AND NOT sale."immediateSale" AND NOT sale."noChargeReplacement"
       AND (sale."releaseVersion" IS NOT NULL OR offer."acceptedAt" IS NOT NULL)
@@ -104,7 +111,7 @@ function candidates(tx: DbTx, scope: Scope, stockItemIds: readonly string[]) {
                  AND pg_input_is_valid(promised.day, 'date') THEN promised.day END ASC NULLS LAST,
       COALESCE(sale."releasedAt", sale."createdAt") ASC,
       sale.id ASC, line.position ASC, line.id ASC
-    LIMIT ${maxCandidates + 1}
+    LIMIT ${limit + 1}
   `;
 }
 
@@ -155,7 +162,7 @@ export async function allocateBacklogOnReceipt(
   await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timing!.statementMs)}, true)`;
 }
 
-type AllocationReceipt = Receipt & {
+export type AllocationReceipt = Receipt & {
   allocated: number;
   allocatedLines: Set<string>;
 };
@@ -226,6 +233,40 @@ async function allocateWithinBudget(
 ) {
   const receipts = await pendingReceipts(tx, scope, incoming, deadline);
   if (!receipts.length) return;
+  const { batchKey, skippedLines } = await distributeBacklog(tx, scope, receipts, {
+    operation: "receipt-backlog",
+    auditSource: "receipt",
+    limit: maxCandidates,
+    deadline,
+  });
+
+  for (const receipt of receipts) {
+    if (performance.now() >= deadline) throw budgetExceeded();
+    await audit(tx, scope, processedAction, receipt.movementId, {
+      stockItemId: receipt.stockItemId,
+      receiptQuantity: receipt.quantity,
+      allocated: receipt.allocated,
+      allocatedLines: receipt.allocatedLines.size,
+      skippedLines,
+      batchKey,
+    });
+  }
+}
+
+/** Both stock sources use the same prioritized candidate query and booking rules. */
+export async function distributeBacklog(
+  tx: DbTx,
+  scope: Scope,
+  receipts: AllocationReceipt[],
+  options: {
+    operation: string;
+    auditSource: "receipt" | "release";
+    limit: number;
+    deadline: number;
+    excluded?: readonly string[];
+    continue?: boolean;
+  },
+) {
   const byPosition = new Map<string, AllocationReceipt[]>();
   for (const receipt of receipts) {
     const current = byPosition.get(receipt.stockItemId) ?? [];
@@ -235,7 +276,7 @@ async function allocateWithinBudget(
   const positionIds = [...byPosition.keys()];
   const receiptIds = receipts.map(({ movementId }) => movementId);
   const batchKey = hash(receiptIds);
-  const { prefix } = reservationReceiptKeys(`receipt-backlog:${batchKey}`);
+  const { prefix } = reservationReceiptKeys(`${options.operation}:${batchKey}`);
   const auditReceiptId = receiptIds[0]!;
   const stock = new Map<string, number>();
   await ensureBalances(tx, scope, stock, positionIds);
@@ -248,14 +289,22 @@ async function allocateWithinBudget(
   }
 
   let skippedLines = 0;
+  let more = false;
+  const visited: string[] = [];
+  const affected = new Set<string>();
   const stockAvailable = () =>
     positionIds.some((id) => (stock.get(id) ?? 0) > 0);
   if (stockAvailable()) {
-    const rows = await candidates(tx, scope, positionIds);
+    const rows = await candidates(tx, scope, positionIds, options.excluded ?? [], options.limit);
     for (const [index, row] of rows.entries()) {
       if (!stockAvailable()) break;
-      if (index >= maxCandidates || performance.now() >= deadline)
-        throw budgetExceeded();
+      if (index >= options.limit || performance.now() >= options.deadline) {
+        if (!options.continue) throw budgetExceeded();
+        if (!visited.length) throw budgetExceeded();
+        more = true;
+        break;
+      }
+      visited.push(row.id);
       const { id: lineId, orderId, destination } = row;
       const booked = await withSavepoint(
         tx,
@@ -306,7 +355,7 @@ async function allocateWithinBudget(
           await audit(
             tx,
             scope,
-            "sales.backlog.receipt.skipped",
+            `sales.backlog.${options.auditSource}.skipped`,
             auditReceiptId,
             { batchKey, orderId, lineId, code },
           );
@@ -315,6 +364,7 @@ async function allocateWithinBudget(
         },
       );
       if (!booked) continue;
+      affected.add(orderId);
       for (const { itemId, quantity } of booked) {
         stock.set(itemId, (stock.get(itemId) ?? 0) - quantity);
         const positionReceipts = byPosition.get(itemId);
@@ -324,15 +374,5 @@ async function allocateWithinBudget(
     }
   }
 
-  for (const receipt of receipts) {
-    if (performance.now() >= deadline) throw budgetExceeded();
-    await audit(tx, scope, processedAction, receipt.movementId, {
-      stockItemId: receipt.stockItemId,
-      receiptQuantity: receipt.quantity,
-      allocated: receipt.allocated,
-      allocatedLines: receipt.allocatedLines.size,
-      skippedLines,
-      batchKey,
-    });
-  }
+  return { batchKey, skippedLines, more, visited, affected: [...affected] };
 }

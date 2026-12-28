@@ -16,6 +16,11 @@ export const SALES_MILESTONE_BILLING_KIND = "sales_milestone_billing_source";
 export const SALES_SHIPPING_READINESS_POLICY_KIND =
   "sales_shipping_readiness_policy";
 
+export const SALES_STOCK_REDISTRIBUTION_KIND = "sales_stock_redistribution";
+export const SALES_STOCK_REDISTRIBUTION_SETTINGS_KIND = "sales_stock_redistribution_settings";
+
+export const SALES_ORDER_BATCH_KIND = "sales_order_batch";
+
 export const salesModule: ServerModule = {
   id: "sales",
   version: "2.0.0",
@@ -23,6 +28,9 @@ export const salesModule: ServerModule = {
   dependsOn: [],
   defaultEnabled: false,
   entityKinds: [
+    { kind: SALES_ORDER_BATCH_KIND, description: "Private user-owned Sales batch and transactional result receipts", exported: false },
+    { kind: SALES_STOCK_REDISTRIBUTION_KIND, description: "Private stock redistribution processing receipt", exported: false },
+    { kind: SALES_STOCK_REDISTRIBUTION_SETTINGS_KIND, description: "Private project stock redistribution settings", exported: false },
     {
       kind: SALES_DOCUMENT_DISPATCH_KIND,
       description: "Sales document dispatch approval and reconciliation",

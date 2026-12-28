@@ -177,6 +177,10 @@ const reasonLabels: Record<string, readonly [string, string]> = {
     "Die automatische Lieferscheinbuchung ist für diese Version deaktiviert.",
     "Automatic delivery note booking is disabled for this version.",
   ],
+  ERP_WORKFLOW_SHIPPING_PREREQUISITES: [
+    "Wartet auf verfügbaren Bestand oder bestätigte Zahlungsdeckung.",
+    "Waiting for available stock or confirmed payment coverage.",
+  ],
   ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED: [
     "Die Kommissionierung muss vor der Buchung bestätigt sein.",
     "Picking must be confirmed before booking.",
@@ -408,6 +412,10 @@ const reasonLabels: Record<string, readonly [string, string]> = {
   ERP_WORKFLOW_CANNOT_CANCEL: [
     "Die Ausführung kann im aktuellen Status nicht abgebrochen werden.",
     "The run cannot be cancelled in its current state.",
+  ],
+  ERP_WORKFLOW_START_VERSION_CHANGED: [
+    "Der Workflow wurde neu veröffentlicht. Prüfe die Auswahl mit der aktuellen Version.",
+    "The workflow was republished. Check the selection against the current version.",
   ],
   ERP_WORKFLOW_CANNOT_RESUME: [
     "Die Ausführung kann im aktuellen Status nicht fortgesetzt werden.",

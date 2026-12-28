@@ -1,3 +1,4 @@
+import { publishErpWorkflowPrerequisite } from "../../platform/events/erp-workflow-events.ts";
 import { randomUUID } from "node:crypto";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
@@ -355,5 +356,6 @@ async function confirmPick(
     },
   });
   await audit(tx, scope, "sales.pick-list.confirmed", row.id, { orderId });
+  await publishErpWorkflowPrerequisite(tx, scope, orderId, "pick");
   return receipt(row);
 }

@@ -15,6 +15,8 @@ import {
   erpWorkflowSimulationInput,
   erpWorkflowSimulationView,
   erpWorkflowStartInput,
+  erpWorkflowStartPreviewInput,
+  erpWorkflowStartPreviewView,
   erpWorkflowStartView,
   erpWorkflowVersionInput,
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
@@ -39,6 +41,7 @@ import {
   approvalPreview,
   changeRun,
   listRuns,
+  previewStartRuns,
   runDetail,
   startRuns,
 } from "./runs.ts";
@@ -241,6 +244,16 @@ export const erpWorkflowRoutes: RoutesContribution = (context) => {
         READ,
         (tx, s) => listRuns(tx, s, orderQuery.parse(req.query).orderId),
         readOnly,
+      );
+    },
+  );
+  app.post(
+    `${runs}/preview`,
+    options(erpWorkflowStartPreviewView, project, { body: erpWorkflowStartPreviewInput }),
+    (req) => {
+      requireErpWorkflows();
+      return inModule(auth, req, WRITE, (tx, s) =>
+        previewStartRuns(tx, s, erpWorkflowStartPreviewInput.parse(req.body)), readOnly,
       );
     },
   );

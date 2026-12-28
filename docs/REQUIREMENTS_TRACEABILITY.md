@@ -7,6 +7,12 @@ print ownership, [the foundation](desktop/packtisch-foundation.md) for the mock
 and security contracts, and [the acceptance evidence](evidence/AP_DESKTOP_01.md)
 for independent builds and platform coverage.
 
+## ERP AP08-WF.10.1 dispatch operations
+
+The [dispatch operations contract](erp/requirements/ap08-wf10-1-dispatch-operations.md)
+traces released stock redistribution, durable order and delivery batches,
+workflow preflight and dependency-driven continuation.
+
 ## ERP AP08-WF.10 acceptance
 
 The [internal ERP acceptance matrix](erp/requirements/ap08-wf10-erp-acceptance.md)

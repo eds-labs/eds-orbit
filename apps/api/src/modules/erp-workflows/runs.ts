@@ -6,6 +6,7 @@ import {
   erpWorkflowRunMode,
   isErpWorkflowGuided,
   type ErpWorkflowAction,
+  type ErpWorkflowConfig,
   type ErpWorkflowRunMode,
   type ErpWorkflowStepConfig,
   type ErpWorkflowTrigger,
@@ -238,6 +239,38 @@ export async function createRun(
   return state === "queued" ? queueRun(tx, s, run) : run;
 }
 
+async function eligibleStart(
+  tx: DbTx, s: Scope, config: ErpWorkflowConfig,
+  orderId: string, deliveryId?: string,
+) {
+  const subject = await resolveWorkflowStart(tx, s, config, { orderId, deliveryId });
+  if (!subject) throw new DomainError("NOT_FOUND", 404);
+  if (!(await matchesConditions(tx, s, config, subject.refs)))
+    throw new DomainError("ERP_WORKFLOW_CONDITIONS_NOT_MET", 409);
+  return subject;
+}
+
+export async function previewStartRuns(
+  tx: DbTx, s: Scope, input: { definitionId: string; orderIds: string[]; deliveryId?: string },
+) {
+  await requireRunningProject(tx, s);
+  const definition = await findDefinition(tx, s, input.definitionId);
+  if (!definition.activeVersionId) throw new DomainError("ERP_WORKFLOW_PAUSED", 409);
+  const version = await activeVersion(tx, s, definition);
+  const config = erpWorkflowConfig.parse(version.config);
+  const items = [];
+  for (const orderId of input.orderIds) {
+    try {
+      await eligibleStart(tx, s, config, orderId, input.deliveryId);
+      items.push({ orderId, errorCode: null });
+    } catch (error) {
+      if (!(error instanceof DomainError)) throw error;
+      items.push({ orderId, errorCode: error.code });
+    }
+  }
+  return { versionId: version.id, items };
+}
+
 export async function startRuns(
   tx: DbTx,
   s: Scope,
@@ -246,6 +279,7 @@ export async function startRuns(
     orderIds: string[];
     requestId: string;
     deliveryId?: string;
+    expectedVersionId?: string;
   },
 ) {
   await requireRunningProject(tx, s);
@@ -255,6 +289,7 @@ export async function startRuns(
     input.definitionId,
     [...input.orderIds].sort(),
     input.deliveryId ?? null,
+    ...(input.expectedVersionId ? [input.expectedVersionId] : []),
   ]);
   const prior = await tx.erpWorkflowRun.findFirst({
     where: { ...tenant(s), startKey: { startsWith: prefix } },
@@ -281,13 +316,9 @@ export async function startRuns(
     try {
       if (!version || !config)
         throw new DomainError("ERP_WORKFLOW_PAUSED", 409);
-      const subject = await resolveWorkflowStart(tx, s, config, {
-        orderId,
-        deliveryId: input.deliveryId,
-      });
-      if (!subject) throw new DomainError("NOT_FOUND", 404);
-      if (!(await matchesConditions(tx, s, config, subject.refs)))
-        throw new DomainError("ERP_WORKFLOW_CONDITIONS_NOT_MET", 409);
+      if (input.expectedVersionId && version.id !== input.expectedVersionId)
+        throw new DomainError("ERP_WORKFLOW_START_VERSION_CHANGED", 409);
+      const subject = await eligibleStart(tx, s, config, orderId, input.deliveryId);
       const run = await createRun(tx, s, {
         ...subject,
         startKey,
