@@ -18,6 +18,8 @@ const rasterNoise: Record<
   // Software captures vary at the avatar border and at two measured
   // antialiased pixels on the layout-profile icon.
   "shell-expanded-light-en": { threshold: 0.008, maxDiffPixels: 2 },
+  // The compact navigation outline can round the blue channel by one level.
+  "shell-compact-dark-de": { threshold: 0.002 },
   // The tablet capture also includes the avatar border above the tall preview.
   "studio-preview-tablet-light-en": { threshold: 0.008 },
   // Repeated software captures varied by at most three RGB levels on these gradients.
