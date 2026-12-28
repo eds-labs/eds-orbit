@@ -113,6 +113,7 @@ function ReviewStatusBadge({
 function reviewReference(row: OrderReviewView, L: ReviewLocalize) {
   return (
     row.orderReference ||
+    row.commerce?.externalOrderNumber ||
     row.sourceReference ||
     (row.orderId ? L("Auftrag", "Order") : L("Importvorgang", "Imported order"))
   );
@@ -141,6 +142,30 @@ function ReviewOrderLink({
       </AppLink>
     </Button>
   );
+}
+
+function CommerceOrderContext({ row, L }: { row: OrderReviewView; L: ReviewLocalize }) {
+  const info = row.commerce;
+  if (!info) return null;
+  const stock = {
+    native: L("Native Reservierung", "Native reservation"),
+    awaiting_handoff: L("Reservierungsübernahme ausstehend", "Awaiting reservation transfer"),
+    bound: L("In Orbit reserviert", "Reserved in Orbit"),
+  };
+  const status: Record<string, string> = {
+    accepted: L("In Warteschlange", "Queued"),
+    needs_review: L("Klärung erforderlich", "Needs clarification"),
+    draft_created: L("Entwurf angelegt", "Draft created"),
+    failed: L("Verarbeitung fehlgeschlagen", "Processing failed"),
+  };
+  return <dl className="grid gap-ods-4">
+    <div><dt>{L("Externe Bestellnummer", "External order number")}</dt><dd>{info.externalOrderNumber}</dd></div>
+    {info.channelName && <div><dt>{L("Verkaufskanal", "Sales channel")}</dt><dd>{info.channelName}</dd></div>}
+    <div><dt>{L("Importstatus", "Import status")}</dt><dd>{status[info.importStatus] ?? info.importStatus}</dd></div>
+    <div><dt>{L("Bestand", "Stock")}</dt><dd>{stock[info.reservationStatus]}</dd></div>
+    {info.issueCodes.length > 0 && <div><dt>{L("Importklärung", "Import clarification")}</dt>
+      <dd>{info.issueCodes.map(code => orderReviewReason(code, L)).join(" · ")}</dd></div>}
+  </dl>;
 }
 
 function ReviewActions({
@@ -441,6 +466,7 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
               <div>
                 <ReviewStatusBadge status={review.status} L={L} />
               </div>
+              <CommerceOrderContext row={review} L={L} />
               <OrderReviewReasons reasons={review.reasons} L={L} />
               <ReviewActions
                 key={`${review.id}:${review.version}`}
@@ -506,6 +532,7 @@ export function DraftReviewSummary({
         </AppLink>
         {latest.status === "released" && <ReviewOrderLink row={latest} L={L} />}
       </div>
+      <CommerceOrderContext row={latest} L={L} />
       <OrderReviewReasons reasons={latest.reasons} L={L} />
     </section>
   );

@@ -234,7 +234,10 @@ export const commerceMachineRoutes: RoutesContribution = ({ app }) => {
         ...commerceTenant(principal), channelId, id: uuid(req, "receiptId"), kind: "consumption",
       } });
       if (!receipt) throw commerceNotFound();
-      return stockReservationView(receipt);
+      const handoff = await tx.inventoryChannelHandoff.findFirst({
+        where: { ...commerceTenant(principal), receiptId: receipt.id }, select: { receiptId: true },
+      });
+      return stockReservationView({ ...receipt, nativeBound: Boolean(handoff) });
     }),
   );
   app.get(`${channelPath}/stock/receipts/:receiptId`, machineOptions(commerceStockReceipt), (req, reply) =>

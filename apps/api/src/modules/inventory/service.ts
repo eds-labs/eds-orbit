@@ -1,3 +1,4 @@
+import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { readTrackingPolicy, trackingMovementPrefix } from "./tracking-policy.ts";
 import { applyTrackedSalesMovement } from "./tracking-sales.ts";
 import { stockHoldKeyPrefix } from "./stock-holds.ts";
@@ -343,7 +344,7 @@ export async function assertOfferReferences(
   operation: "new" | "accept",
 ) {
   if (!references.length) return [];
-  if (operation === "new") await requireInventoryAccess(tx, s);
+  if (operation === "new" && !authorizedOrderIntake(tx, s)) await requireInventoryAccess(tx, s);
   else await requireModule(tx, s);
   const articleTypes: string[] = [];
   for (const reference of references) {
@@ -408,7 +409,8 @@ export async function offerUnitSource(
   s: Scope,
   reference: OfferReference,
 ) {
-  await requireInventoryAccess(tx, s);
+  if (authorizedOrderIntake(tx, s)) await requireModule(tx, s);
+  else await requireInventoryAccess(tx, s);
   return checkOfferReference(tx, s, reference);
 }
 
@@ -587,6 +589,7 @@ export async function applyStockDelta(
     reason: string;
     reservationReceipt?: Prisma.InputJsonValue;
     ownerLineId?: string;
+    exactTraces?: { id: string; quantity: number }[];
   },
 ) {
   await requireInventoryAccess(tx, s, true);
@@ -633,7 +636,7 @@ export async function applyStockDelta(
       data: { onHand, reserved, version: { increment: 1 } },
     });
   }
-  const { ownerLineId, ...movement } = input;
+  const { ownerLineId, exactTraces, ...movement } = input;
   const row = await tx.financeStockMovement.create({
     data: { ...ids(s), ...movement },
     omit: nativeStockMovementOmit,
@@ -643,6 +646,7 @@ export async function applyStockDelta(
     await applyTrackedSalesMovement(tx, s, policy, {
       ...movement,
       ownerLineId,
+      exactTraces,
       movementId: row.id,
     });
     await publishSetComponentStockChange(tx, s, {

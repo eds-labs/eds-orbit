@@ -12,6 +12,7 @@ import {
   type SalesOrderDraftSnapshot,
 } from "../../../../../packages/schemas/src/sales-order-draft.ts";
 import type { SalesCurrency } from "../../../../../packages/schemas/src/sales-line.ts";
+import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
@@ -269,6 +270,10 @@ export async function pinOrderDraftPrices<L extends CommercialLine>(
   }: Omit<PriceContext, "on"> & { keepPrior: boolean },
   lines: readonly DraftOrderPricingLine<L>[],
 ): Promise<L[]> {
+  // The intake preserves requested terms on a draft. WF.05 performs the
+  // commercial comparison and requires a human decision before release.
+  if (authorizedOrderIntake(tx, s))
+    return lines.map(({ line }) => line);
   const pricing = context(partnerId, currency);
   const check: {
     entry: DraftOrderPricingLine<L>;

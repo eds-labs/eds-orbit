@@ -96,6 +96,15 @@ export const orderReviewRuleTest = orderReviewRulesResolved.extend({
 export const orderReviewStatus = z.enum([
   "draft", "pending", "needs_review", "waiting", "released", "failed",
 ]);
+const orderReviewCommerce = z.strictObject({
+  externalOrderNumber: z.string(),
+  channelName: z.string().nullable(),
+  importStatus: z.string(),
+  reservationStatus: z.enum(["native", "awaiting_handoff", "bound"]),
+  issueCodes: z.array(z.string()),
+});
+export type OrderReviewCommerce = z.infer<typeof orderReviewCommerce>;
+
 export const orderReviewView = z.strictObject({
   id: orderReviewId,
   orderId: orderReviewId.nullable(),
@@ -108,6 +117,7 @@ export const orderReviewView = z.strictObject({
   canRelease: z.boolean().optional(),
   canRecheck: z.boolean().optional(),
   sourceReference: z.string().nullable().optional(),
+  commerce: orderReviewCommerce.optional(),
   readyAfterRelease: z.boolean().optional(),
   submitted: z.boolean(),
   updatedAt: z.iso.datetime(),

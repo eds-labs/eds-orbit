@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { moduleRegistry, modules } from "../src/modules/registry.ts";
 import { SALES_DOCUMENT_DISPATCH_KIND } from "../src/modules/sales/manifest.ts";
 import {
@@ -290,23 +290,31 @@ describe("static module registry", () => {
       "CommerceInstallation", "CommerceChannel", "CommerceKeyChannelGrant", "CommerceInboxReceipt",
       "CommerceContentApproval", "CommerceTaxonomyReport", "CommercePriceProfile",
       "CommercePriceRelease", "CommercePriceTarget", "CommerceStockRule",
+      "CommerceOrderPolicy", "CommerceOrderMapping", "CommerceCustomerIdentity", "CommerceOrderImport",
+      "CommerceOrderImportRevision", "CommerceOrderLineLink",
     ]) {
       expect(registry.tableOwner.get(table)).toBe("commerce");
     }
     for (const table of [
       "InventoryChannelAllocation", "InventoryChannelAllocationLine", "InventoryChannelStockReceipt", "InventoryCountConflict",
+      "InventoryChannelHandoff",
     ]) {
       expect(registry.tableOwner.get(table)).toBe("inventory");
     }
     const scopes = registeredApiScopes();
-    expect([...scopes.values()].filter(({ owner }) => owner === "commerce")).toHaveLength(15);
+    expect([...scopes.values()].filter(({ owner }) => owner === "commerce")).toHaveLength(19);
     expect(scopes.get("commerce:stock.read")).toMatchObject({ owner: "commerce", access: "read" });
     for (const key of ["commerce:stock.consume", "commerce:stock.publication.report", "commerce:stock.reconcile"]) {
       expect(scopes.get(key)).toMatchObject({ owner: "commerce", access: "write" });
     }
     expect(registeredCommerceSalesChannels()).toBeTypeOf("function");
     expect(registeredCommerceSalesOrderImport()).toBeUndefined();
-    expect(registeredCommerceSalesOrderReviewSource()).toBeUndefined();
+    vi.stubEnv("ORBIT_COMMERCE", "false");
+    try {
+      expect(registeredCommerceSalesOrderReviewSource()).toBeUndefined();
+      vi.stubEnv("ORBIT_COMMERCE", "true");
+      expect(registeredCommerceSalesOrderReviewSource()).toBeTypeOf("function");
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it("assigns dispatch intents and Sales workflow tables to Sales", () => {

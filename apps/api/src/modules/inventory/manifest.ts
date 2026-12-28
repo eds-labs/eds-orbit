@@ -15,6 +15,7 @@ export const inventoryModule: ServerModule = {
     "InventoryChannelAllocation",
     "InventoryChannelAllocationLine",
     "InventoryChannelStockReceipt",
+    "InventoryChannelHandoff",
     "InventoryCountSession",
     "InventoryCountConflict",
     "InventoryArticleLogistics",

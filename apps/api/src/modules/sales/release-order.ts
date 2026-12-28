@@ -1,3 +1,4 @@
+import type { CommerceStockHandoff } from "../../../../../packages/schemas/src/commerce-stock.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
 import { z } from "zod";
@@ -47,6 +48,10 @@ import {
   requireProductOperationAllowed,
   offerContentLanguages,
   validateSetOfferSnapshot,
+  proveChannelHandoff,
+  convertChannelHandoff,
+  hasChannelConsumption,
+  type ChannelHandoffProof,
 } from "../inventory/contract.ts";
 import { selectOfferPaymentConditions } from "./customer-conditions.ts";
 import { configuredDeliveryDefaults } from "./delivery-details.ts";
@@ -89,6 +94,7 @@ import {
   enableSetSalesWrites,
   fulfilmentPositions,
   physicalLine,
+  shipmentLineQuantity,
 } from "./set-fulfilment.ts";
 import { availableWithin, stockPositionIds } from "./stock-availability.ts";
 import { assertOrderReviewReleaseAllowed } from "./order-review-access.ts";
@@ -152,6 +158,7 @@ export async function bindNativeOrderLines(
   orderId: string,
   lines: SalesOrderDraftSnapshot["lines"],
   firstPosition = 0,
+  claimed?: ReadonlyMap<string, ChannelHandoffProof["lines"][number]>,
 ) {
   const scope = offerScope(s);
   const references = lines.flatMap<
@@ -165,9 +172,12 @@ export async function bindNativeOrderLines(
   for (const [position, line] of lines.entries()) {
     const type =
       line.itemId || line.articleId ? articleTypes[nextReference++] : undefined;
-    let set = line.setSnapshot;
+    const claim = claimed?.get(line.id);
+    if (claim && (claim.articleId !== line.articleId || line.itemId || (type === "bundle") !== Boolean(claim.set)))
+      throw new DomainError("COMMERCE_ORDER_HANDOFF_ARTICLE_CHANGED", 409);
+    let set = claim?.set ?? line.setSnapshot;
     const composition = line.setComposition;
-    if (type === "bundle") {
+    if (!claim && type === "bundle") {
       if (set) {
         if (
           composition ||
@@ -186,11 +196,11 @@ export async function bindNativeOrderLines(
           throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
         set = await allocateSetComposition(tx, s, composition);
       }
-    } else if (set || composition) {
+    } else if (!claim && (set || composition)) {
       throw new DomainError("SET_OFFER_SNAPSHOT_INVALID", 409);
     }
     const itemId =
-      line.itemId ??
+      claim?.itemId ?? line.itemId ??
       (line.articleId && !set
         ? await resolveSalesStockPosition(
             tx,
@@ -216,7 +226,12 @@ export async function bindNativeOrderLines(
       setVersionId: set?.versionId ?? null,
       setSnapshot: set ?? null,
     };
-    fulfilmentPositions({ ...row, id: line.id }, line.quantity);
+    const physical = { ...row, id: line.id };
+    fulfilmentPositions(physical, line.quantity);
+    if (claimed && physicalLine(physical) &&
+        (!claim || shipmentLineQuantity(physical, line.quantity) !== claim.quantity ||
+          (!claim.set && row.unitSnapshot.baseUnitCode !== claim.unitCode)))
+      throw new DomainError("COMMERCE_ORDER_HANDOFF_QUANTITY_MISMATCH", 409);
     quantityLines.push(row);
   }
   return quantityLines;
@@ -229,6 +244,7 @@ async function prepareOrderRelease(
   order: ReleaseOrder,
   destinationKind: z.infer<typeof saleDestination>["kind"] | undefined,
   at: Date,
+  handoff?: CommerceStockHandoff,
 ) {
   const scope = offerScope(s);
   if (order.version >= 2_147_483_647)
@@ -259,7 +275,21 @@ async function prepareOrderRelease(
   if (!profile.active) throw new DomainError("CUSTOMER_PROFILE_ARCHIVED", 409);
   await requireCommercialPartner(tx, s, profile.partnerId);
 
-  const quantityLines = await bindNativeOrderLines(tx, s, order.id, draft.lines);
+  const imported = await tx.commerceOrderImport.findFirst({
+    where: { ...scope, orderId: order.id }, select: { id: true, inventoryAuthority: true, externalOrderId: true, channelId: true },
+  });
+  let handoffProof: ChannelHandoffProof | undefined;
+  if (imported?.inventoryAuthority === "channel_claim") {
+    if (!handoff || handoff.externalOrderId !== imported.externalOrderId || handoff.channelId !== imported.channelId)
+      throw new DomainError("COMMERCE_ORDER_HANDOFF_REQUIRED", 409);
+    handoffProof = await proveChannelHandoff(tx, s, handoff);
+  } else if (handoff || (imported && await hasChannelConsumption(tx, s, imported.channelId, imported.externalOrderId))) {
+    throw new DomainError("COMMERCE_ORDER_STOCK_AUTHORITY_CONFLICT", 409);
+  }
+  const claims = handoffProof && new Map(handoffProof.lines.map(line => [line.draftLineId, line]));
+  const quantityLines = await bindNativeOrderLines(tx, s, order.id, draft.lines, 0, claims);
+  if (claims && [...claims.keys()].some(id => !quantityLines.some(line => line.sourceDraftLineId === id && (line.itemId || line.setVersionId))))
+    throw new DomainError("COMMERCE_ORDER_HANDOFF_ARTICLE_CHANGED", 409);
   const assignedStock = quantityLines.flatMap(({ itemId, position }) =>
     itemId && !draft.lines[position]!.itemId ? [{ position, itemId }] : [],
   );
@@ -443,6 +473,7 @@ async function prepareOrderRelease(
     ...(processProfile && { processProfile }),
     snapshot,
     setSnapshots: quantityLines.map((line) => line.setSnapshot),
+    ...(handoffProof && { handoff: handoffProof.fingerprint }),
     ...(assignedStock.length && { assignedStock }),
   });
   return {
@@ -453,6 +484,8 @@ async function prepareOrderRelease(
     processProfile,
     assignedStock,
     draftLines: draft.lines,
+    handoffProof,
+    importId: imported?.id,
   };
 }
 
@@ -492,7 +525,7 @@ function releaseDiscountBinding(
   prepared: Awaited<ReturnType<typeof prepareOrderRelease>>,
   lane: ReleaseLane,
 ) {
-  const { snapshot, quantityLines, processProfile, assignedStock } = prepared;
+  const { snapshot, quantityLines, processProfile, assignedStock, handoffProof } = prepared;
   const source: DraftDiscountSource = lane.immediateSale
     ? {
         kind: "immediate_sale",
@@ -513,6 +546,7 @@ function releaseDiscountBinding(
     material: {
       snapshot,
       setSnapshots: quantityLines.map((line) => line.setSnapshot),
+      ...(handoffProof && { handoff: handoffProof.fingerprint }),
       ...(assignedStock.length && { assignedStock }),
       ...(processProfile && { processProfile: frozenProfile }),
     },
@@ -537,12 +571,15 @@ export async function readDraftDiscountSource(
     throw new DomainError("SALES_IMMEDIATE_SALE_DATE_IN_FUTURE", 422);
   const destinationKind =
     source.kind === "draft_release" ? source.destinationKind : undefined;
+  const { reviewEvidenceForOrder } = await import("./order-review-processing.ts");
+  const evidence = await reviewEvidenceForOrder(tx, s, order.id);
   const prepared = await prepareOrderRelease(
     tx,
     s,
     order,
     destinationKind,
     new Date(),
+    evidence.source ? evidence.handoff : undefined,
   );
   const regulatoryOperation = await draftRegulatoryOperation(
     tx,
@@ -719,13 +756,13 @@ export async function saveAndReleaseOrderDraft(
 }
 
 /** Read the same draft, tax, document, discount and order constraints as release. */
-export async function prepareReviewedRelease(tx: DbTx, s: Scope, id: string) {
+export async function prepareReviewedRelease(tx: DbTx, s: Scope, id: string, handoff?: CommerceStockHandoff) {
   await requireModule(tx, s);
   const order = await findOrder(tx, s, id);
   requireReleaseLane(order, false);
   if (order.status !== "draft")
     throw new DomainError("ORDER_ALREADY_RELEASED", 409);
-  const prepared = await prepareOrderRelease(tx, s, order, "delivery", new Date());
+  const prepared = await prepareOrderRelease(tx, s, order, "delivery", new Date(), handoff);
   const discountApproval = await readSalesDiscountApproval(
     tx, s, releaseDiscountBinding(s, order, prepared, {}),
   );
@@ -751,6 +788,7 @@ export async function releaseReviewedOrder(
     approvalHash: string;
     requestId: string;
     partialDeliveryAllowed: boolean;
+    handoff?: CommerceStockHandoff;
     commerceImport?: CommerceSalesOrderImportReceipt;
   },
 ) {
@@ -767,6 +805,7 @@ export async function releaseReviewedOrder(
     saveAndRelease: { requestId: input.requestId, requestHash },
     commerceImport: input.commerceImport,
     reviewId: input.reviewId,
+    handoff: input.handoff,
   }, {});
   if (input.partialDeliveryAllowed) {
     await updateShippingReadinessPolicy(tx, s, id, {
@@ -784,6 +823,7 @@ type OrderReleaseCommit = {
   saveAndRelease?: z.infer<typeof saveAndReleaseReceipt>;
   commerceImport?: CommerceSalesOrderImportReceipt;
   reviewId?: string;
+  handoff?: CommerceStockHandoff;
 };
 
 async function commitOrderRelease(
@@ -805,8 +845,9 @@ async function commitOrderRelease(
     order,
     input.destinationKind,
     releasedAt,
+    input.handoff,
   );
-  const { snapshot, approvalHash, quantityLines, amounts, processProfile } =
+  const { snapshot, approvalHash, quantityLines, amounts, processProfile, handoffProof, importId } =
     prepared;
   await assertOrderReviewReleaseAllowed(tx, s, {
     orderId: order.id,
@@ -829,8 +870,10 @@ async function commitOrderRelease(
     order.id,
     prepared,
   );
-  if (regulatoryOperation)
+  if (regulatoryOperation) {
     await assertProductOperation(tx, s, regulatoryOperation);
+    if (handoffProof) await assertProductOperation(tx, s, { ...regulatoryOperation, action: "reserve" });
+  }
 
   // Company identity is the existing Logistics and Finance bridge for this same partner.
   const company = await offerCompanyForPartner(tx, s, snapshot.partnerId);
@@ -885,6 +928,10 @@ async function commitOrderRelease(
       }),
     ),
   });
+  if (handoffProof && importId) {
+    await convertChannelHandoff(tx, s, order.id, handoffProof);
+    await tx.commerceOrderImport.update({ where: { id: importId }, data: { handoffAt: releasedAt } });
+  }
   if (processProfile?.kind === "prepayment")
     await createSalesOrderAdvanceRequest(tx, s, order.id, {
       expectedVersion: releaseVersion,
@@ -898,7 +945,7 @@ async function commitOrderRelease(
   });
   let released = await orderView(tx, s, order.id);
   if (
-    input.saveAndRelease &&
+    !handoffProof && input.saveAndRelease &&
     (input.reviewId || !processProfile || processProfile.kind === "b2b") &&
     await reserveAvailableOrderLines(tx, s, released, {
       prefix: `release-reservation:${order.id}:`,

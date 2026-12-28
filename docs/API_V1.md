@@ -68,6 +68,19 @@ Every sync operation additionally requires `commerce:channel.read`. All Commerce
 Commerce responses use `Cache-Control: private, no-store`. Delivery operations use the existing delivery rate limit and management operations use the management limit. Discovery work is local to Orbit and never contacts the reported provider.
 
 
+## ERP Commerce order intake
+
+Submit a platform-independent v1 order to
+`POST /api/v1/commerce/channels/:channelId/orders/imports` with
+`commerce:orders.write` and an idempotency key. A 202 response carries
+the bounded receipt for the asynchronous import. Poll
+`GET /api/v1/commerce/channels/:channelId/orders/imports/:receiptId`
+with `commerce:orders.read`. The current order reference links the
+latest receipt, clarification codes, native order and line IDs, and
+reservation state. The API key must hold the matching live channel
+grant for each operation. See the [AP06.07 contract](erp/requirements/orbit-erp-ap06/AP06.07.md#integration-and-contracts)
+for retries, mappings, source revision rules and activation gates.
+
 ## ERP Commerce pricing
 
 The two read operations below require the project key scope `sales:commerce_pricing.read` and enabled, entitled Sales. Quotes also require Inventory. A project owner grants the scope through the ordinary key-creation API. A key never supplies a project ID in either request.

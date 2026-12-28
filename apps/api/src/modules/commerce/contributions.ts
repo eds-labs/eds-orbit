@@ -1,3 +1,5 @@
+import { commerceOrderRoutes } from "./order-routes.ts";
+import { commerceOrderJob, commerceOrderReviewSource } from "./order-processing.ts";
 import { commercePricingRoutes } from "./pricing-routes.ts";
 import { priceRefreshSubscriber, priceScheduler } from "./pricing-sync.ts";
 import { commercePricingAccess } from "./pricing-api.ts";
@@ -14,6 +16,7 @@ import { commerceSyncRetention } from "./sync.ts";
 export const commerceContributions: ModuleContributions = {
   apiScopes: commerceApiScopes,
   commerceSalesChannels,
+  commerceSalesOrderReviewSource: commerceOrderReviewSource,
   commerceCredentialAccess,
   commercePricingAccess,
   commerceResourceAccess,
@@ -23,9 +26,10 @@ export const commerceContributions: ModuleContributions = {
     commerceCatalogRoutes(context);
     commercePricingRoutes(context);
     commerceContentRoutes(context);
+    commerceOrderRoutes(context);
   },
   scheduler: priceScheduler,
   events: { subscribes: [priceRefreshSubscriber] },
-  jobs: [commerceDiscoveryJob],
+  jobs: [commerceDiscoveryJob, commerceOrderJob],
   periodic: [commerceSyncRetention],
 };

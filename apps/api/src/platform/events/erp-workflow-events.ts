@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import { authorizedOrderIntake } from "../tenancy/order-intake.ts";
 import { publishEvent } from "./events.ts";
 import type { DomainEventView } from "./types.ts";
 
@@ -70,8 +71,8 @@ export async function publishErpWorkflowEvent(
     type,
     subject: { type: subjectType, id: subjectId },
     actor:
-      s.userId === "worker"
-        ? { kind: "system", id: "worker" }
+      (s.userId === "worker" || authorizedOrderIntake(tx, s))
+        ? { kind: "system", id: s.userId }
         : { kind: "user", id: s.userId },
     origin: type.startsWith("sales.") ? "sales" : "logistics",
     data: { ...evidence, ...(source && { workflowRunId: source.runId }) },

@@ -150,3 +150,5 @@ export {
 } from "./channel-stock.ts";
 export { requireInventoryAccess } from "./service.ts";
 export { postChannelStockEvent, readChannelStockDetails, stockAllocationView, stockReservationView } from "./channel-stock-events.ts";
+
+export { proveChannelHandoff, convertChannelHandoff, hasChannelConsumption, type ChannelHandoffProof } from "./channel-handoff.ts";

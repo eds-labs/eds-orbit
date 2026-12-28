@@ -49,6 +49,10 @@ export const commerceCredentialAccess: CommerceCredentialAccess = {
 
 const supportedScopes: Readonly<Record<string, string>> = {
   "channel.read": commerceScopes.channelRead,
+  "orders.read": commerceScopes.orderRead,
+  "orders.write": commerceScopes.orderWrite,
+  "order_retry.write": commerceScopes.orderRetry,
+  "order_mappings.read": commerceScopes.orderMappingRead,
   "sync.read": commerceScopes.syncRead,
   "sync.report": commerceScopes.syncReport,
   "catalog.read": commerceScopes.catalogRead,

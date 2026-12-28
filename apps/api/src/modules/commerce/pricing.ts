@@ -274,6 +274,26 @@ export async function readPriceForSelection(
 }
 
 
+/** Capture the published channel evidence valid on the source order date. */
+export async function orderChannelPrice(tx: DbTx, scope: Scope, listing: Listing, orderedAt: string, selection: CommercePriceSelection) {
+  if (!channelPricingEnabled()) return null;
+  const profile = await tx.commercePriceProfile.findFirst({ where: {
+    ...channelWhere(scope, listing.channelId), enabled: true, audience: selection.audience, currency: selection.currency,
+  } });
+  if (!profile) return null;
+  const target = await tx.commercePriceTarget.findFirst({
+    where: identity(scope, listing, profile.id), include: { release: true },
+  });
+  if (!target || target.release.approvedAt.getTime() > Date.parse(orderedAt)) return null;
+  const day = new Date(orderedAt).toISOString().slice(0, 10);
+  const active = await livePriceTarget(tx, scope, target, profile, target.release, listing, day);
+  if (!active) return null;
+  const quote = quoteReleasedPrice(active.basis, day, selection, { currentTax: active.tax });
+  return quote.status === "resolved" ? {
+    releaseId: target.release.id, revision: active.revision, unitNet: quote.unitNet,
+  } : null;
+}
+
 export async function effectivePriceForMember(tx: DbTx, scope: Scope, target: Target, profile: Profile, release: Release, listing: Listing, day = priceDay()) {
   const active = await livePriceTarget(tx, scope, target, profile, release, listing, day);
   return active ? memberQuote(quoteReleasedPrice(active.basis, day, { quantity: "1" }, { currentTax: active.tax })) : null;

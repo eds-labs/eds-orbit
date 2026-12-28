@@ -1,3 +1,11 @@
+## ERP AP06.07 order intake and Sales integration
+
+The [local AP06.07 implementation](erp/requirements/orbit-erp-ap06/AP06.07.md)
+adds the order inbox, mapping review, native AP08.38 drafts and the optional
+AP08.39 reservation handoff during manual WF.05 release. Commerce flags
+default to off. Studio publication and the external connector pilot have
+separate acceptance gates.
+
 ## ERP AP06.00–06 Commerce integration on main
 
 Orbit includes the approved Commerce architecture, connector identities and
@@ -9,8 +17,7 @@ records the source commits, migration and contract checks, and activation bounda
 
 All Commerce flags default to off. Complete the remaining Studio acceptance
 and validate platform behavior and capacity with a separately approved
-connector pilot. The order and reservation handoff belongs to AP06.07,
-AP08.38 and AP08.39. See the [ERP rollout roadmap](erp/ROADMAP.md).
+connector pilot. See the [ERP rollout roadmap](erp/ROADMAP.md).
 
 ## ERP AP08-WF.10.3 DEMO pilot closeout
 

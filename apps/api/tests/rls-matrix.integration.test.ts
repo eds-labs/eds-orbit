@@ -331,6 +331,13 @@ const PROJECT_TABLES = [
   "InventoryCountConflict",
   "CommerceStockRule",
   "InventoryChannelStockReceipt",
+  "InventoryChannelHandoff",
+  "CommerceOrderPolicy",
+  "CommerceOrderMapping",
+  "CommerceCustomerIdentity",
+  "CommerceOrderImport",
+  "CommerceOrderImportRevision",
+  "CommerceOrderLineLink",
   "CommerceChannelMediaRelease",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
@@ -611,6 +618,13 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryCountConflict: [true, true, false, false],
     CommerceStockRule: [true, true, false, false],
     InventoryChannelStockReceipt: [true, true, false, false],
+    InventoryChannelHandoff: [true, true, false, false],
+    CommerceOrderPolicy: [true, true, false, false],
+    CommerceOrderMapping: [true, true, false, false],
+    CommerceCustomerIdentity: [true, true, false, false],
+    CommerceOrderImport: [true, true, false, false],
+    CommerceOrderImportRevision: [true, true, false, false],
+    CommerceOrderLineLink: [true, true, false, false],
     CommerceChannelMediaRelease: [true, true, true, false],
     CommerceInstallation: [true, true, true, false],
     CommercePlatformAccount: [true, true, true, false],
@@ -1313,7 +1327,6 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           blocked: 1,
         },
       });
-      await seedCommerce(tx, s, apiKey.id, stockItem, warehouse.id);
       const destinationBinId = randomUUID();
       const destinationBin = await tx.inventoryStockLocation.create({
         data: {
@@ -1555,6 +1568,12 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           ...projectScope, id: randomUUID(), orderId: traceOrder.id, itemId: tracedItem.id,
           position: 1, quantity: 1, reserved: 1, unitNet: "0", taxBasisPoints: 0, description: "Synthetic traced item",
         },
+      });
+      const customer = await tx.salesCustomerProfile.create({ data: {
+        ...projectScope, id: randomUUID(), partnerId: tracePartner.id, number: 707,
+      } });
+      await seedCommerce(tx, s, apiKey.id, stockItem, warehouse.id, {
+        customerId: customer.id, orderId: traceOrder.id, lineId: traceLine.id,
       });
       await tx.inventoryStockTraceReservation.create({
         data: {
@@ -2196,7 +2215,9 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   }
 
   // One row in every project management table (ADR 0016).
-  async function seedCommerce(tx: DbTx, scope: Scope, keyId: string, stockItem: { id: string; articleId: string }, warehouseId: string) {
+  async function seedCommerce(tx: DbTx, scope: Scope, keyId: string, stockItem: { id: string; articleId: string }, warehouseId: string,
+    native: { customerId: string; orderId: string; lineId: string },
+  ) {
     const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
     const installation = await tx.commerceInstallation.create({
       data: { ...tenant, name: "Synthetic RLS connector", connectorType: "fixture" },
@@ -2225,6 +2246,22 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceInboxReceipt.create({
       data: { ...identity, keyId, kind: "discovery", requestRef: "report", payloadHash: "a".repeat(64) },
     });
+    const orderReceipt = await tx.commerceInboxReceipt.create({ data: {
+      ...identity, channelId: channel.id, keyId, kind: "order_import", requestRef: "order", payloadHash: "a".repeat(64),
+    } });
+    const importId = randomUUID();
+    await tx.commerceOrderImport.create({ data: {
+      ...tenant, id: importId, channelId: channel.id, accountId: account.id, externalOrderId: "order",
+      externalOrderNumber: "Order 1", currentReceiptId: orderReceipt.id, inventoryAuthority: "channel_claim",
+      orderId: native.orderId, customerId: native.customerId,
+    } });
+    await tx.commerceOrderImportRevision.create({ data: { ...tenant, importId, receiptId: orderReceipt.id, sourceRevision: "r1", sequence: 1 } });
+    await tx.commerceOrderLineLink.create({ data: { ...tenant, importId, draftLineId: randomUUID(), externalLineId: "line" } });
+    await tx.commerceCustomerIdentity.create({ data: { ...tenant, id: randomUUID(), accountId: account.id, externalRef: "customer", customerId: native.customerId } });
+    await tx.commerceOrderPolicy.create({ data: { ...tenant, id: randomUUID(), channelId: channel.id, policy: {} } });
+    await tx.commerceOrderMapping.create({ data: {
+      ...tenant, id: randomUUID(), channelId: channel.id, kind: "shipping", externalRef: "delivery", targetId: randomUUID(),
+    } });
     await tx.commerceSyncState.create({ data: profile });
     await tx.commerceChannelChange.create({ data: { ...profile, revision: 1, operation: "tombstone" } });
     const position = { ...profile, revision: 1, contextHash: "a".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) };
@@ -2251,6 +2288,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.inventoryChannelStockReceipt.create({ data: {
       ...tenant, id: randomUUID(), channelId: channel.id, allocationId: allocation.id,
       kind: "publication", requestRef: "rls-publication", requestHash: "b".repeat(64), result: {},
+    } });
+    const transferred = await tx.inventoryChannelStockReceipt.create({ data: {
+      ...tenant, id: randomUUID(), channelId: channel.id, allocationId: allocation.id,
+      kind: "consumption", requestRef: "rls-consumption", requestHash: "c".repeat(64), result: {},
+    } });
+    await tx.inventoryChannelHandoff.create({ data: {
+      ...tenant, receiptId: transferred.id, orderId: native.orderId, orderLineId: native.lineId, requestHash: "c".repeat(64),
     } });
     const content = { ...tenant, channelId: channel.id };
     await tx.commerceContentPolicy.create({ data: { ...content, requirements: {}, locales: [] } });
@@ -3608,6 +3652,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
   it("limits Inventory directory updates to editable columns and keeps auth outside business records", async () => {
     const expected = {
       ...ERP_WORKFLOW_UPDATES,
+      CommerceOrderPolicy: ["policy", "version"],
+      CommerceOrderMapping: ["targetId", "version"],
+      CommerceCustomerIdentity: ["customerId", "version"],
+      CommerceOrderImport: ["currentReceiptId", "customerId", "draftVersion", "externalOrderNumber", "handoffAt", "orderId", "reviewId"],
+      CommerceOrderImportRevision: [],
+      CommerceOrderLineLink: [],
+      InventoryChannelHandoff: [],
       ErpTag: ["active", "color", "description", "name"],
       ErpTaxClass: ["active", "name", "pricePreviewTaxBasisPoints", "updatedAt", "version"],
       ErpTaxClassRate: [],

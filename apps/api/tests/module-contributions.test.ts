@@ -125,6 +125,7 @@ describe("module contributions", () => {
         "cms_live_check",
         "cms_publish",
         "commerce_discovery",
+        "commerce_order_import",
         "creative_preview",
         "domain_event",
         "email_archive",

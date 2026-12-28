@@ -11,6 +11,7 @@ type Issue = ReturnType<typeof commerceKeyIssue.parse>;
 const allowedCapabilities = new Set([
   "channel.read", "sync.read", "sync.report",
   "stock.read", "stock.consume", "stock.publication.report", "stock.reconcile",
+  "order_retry.write", "order_mappings.read",
   ...commerceDomains.flatMap((domain) => ["read", "report", "write"].map((direction) => `${domain}.${direction}`)),
 ]);
 

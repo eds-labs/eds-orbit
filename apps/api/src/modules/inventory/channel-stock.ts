@@ -51,7 +51,7 @@ async function channelStock(tx: DbTx, scope: Scope, channelId: string, target: T
     : null;
   if (!composition && articleOperations(article).stock) throw new DomainError("ARTICLE_STOCK_DISABLED", 409);
   const components = composition?.components ?? [{ articleId: article.id, quantityPerSet: 1 }];
-  const positions = await tx.$queryRaw<{ id: string; articleId: string; version: number; available: number }[]>`
+  let positions = await tx.$queryRaw<{ id: string; articleId: string; version: number; available: number }[]>`
     SELECT stock.id, stock."articleId", stock.version, (${eligibleStockSql("stock")})::integer AS available
     FROM "FinanceStockItem" stock
     JOIN "InventoryStockLocation" bin ON (bin."workspaceId", bin."projectId", bin.id)
@@ -62,6 +62,31 @@ async function channelStock(tx: DbTx, scope: Scope, channelId: string, target: T
       AND stock."articleId" IN (${Prisma.join(components.map(c => Prisma.sql`${c.articleId}::uuid`))})
     ORDER BY stock."articleId", stock.id
   `;
+  const orderPolicy = loadConfig().ORBIT_COMMERCE_ORDER_IMPORT === "true"
+    ? await tx.commerceOrderPolicy.findFirst({ where: { ...where, channelId }, select: { policy: true } }) : null;
+  const singlePosition = z.object({ enabled: z.literal(true), inventoryAuthority: z.literal("channel_claim") })
+    .safeParse(orderPolicy?.policy).success;
+  if (singlePosition) {
+    const pinned = await tx.$queryRaw<{ articleId: string; itemId: string }[]>`
+      SELECT DISTINCT stock."articleId", line."itemId"
+      FROM "InventoryChannelAllocation" allocation
+      JOIN "InventoryChannelAllocationLine" line
+        ON (line."workspaceId", line."projectId", line."allocationId") = (allocation."workspaceId", allocation."projectId", allocation.id)
+      JOIN "FinanceStockItem" stock
+        ON (stock."workspaceId", stock."projectId", stock.id) = (line."workspaceId", line."projectId", line."itemId")
+      WHERE (allocation."workspaceId", allocation."projectId", allocation."channelId", allocation."listingId") =
+        (${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${channelId}::uuid, ${listing.id}::uuid)
+        AND line.quantity > line."releasedQuantity" + line."transferredQuantity"
+    `;
+    positions = components.flatMap(component => {
+      const current = pinned.filter(row => row.articleId === component.articleId);
+      if (current.length > 1) return [];
+      const matching = positions
+        .filter(row => row.articleId === component.articleId && (!current.length || row.id === current[0]!.itemId))
+        .sort((a, b) => b.available - a.available || a.id.localeCompare(b.id));
+      return matching.slice(0, 1);
+    });
+  }
   const componentAvailability = components.map(component => Math.floor(
     positions.filter(position => position.articleId === component.articleId)
       .reduce((sum, position) => sum + position.available, 0) / component.quantityPerSet,
@@ -69,12 +94,12 @@ async function channelStock(tx: DbTx, scope: Scope, channelId: string, target: T
   const stockRevision = hash({
     listingId: listing.id, listingRevision: listing.revision, warehouseId: warehouse.id,
     warehouseVersion: warehouse.version, articleId: article.id, articleVersion: article.version,
-    bundleVersionId: composition?.versionId, policy: policy.revision, unitCode, positions,
+    bundleVersionId: composition?.versionId, policy: policy.revision, singlePosition, unitCode, positions,
   });
   const allocation = policy.cap == null ? null : await tx.inventoryChannelAllocation.aggregate({
-    where: { ...where, channelId, articleId: article.id }, _sum: { quantity: true, releasedQuantity: true },
+    where: { ...where, channelId, articleId: article.id }, _sum: { quantity: true, releasedQuantity: true, transferredQuantity: true },
   });
-  const allocated = (allocation?._sum.quantity ?? 0) - (allocation?._sum.releasedQuantity ?? 0);
+  const allocated = (allocation?._sum.quantity ?? 0) - (allocation?._sum.releasedQuantity ?? 0) - (allocation?._sum.transferredQuantity ?? 0);
   const needsReconciliation = await tx.inventoryChannelAllocation.findFirst({
     where: { ...where, channelId, listingId: listing.id, pendingReconciliation: true },
     select: { id: true, revision: true },
@@ -162,10 +187,10 @@ export async function readChannelStockProjection(
   policy: EffectiveStockPolicy,
 ) {
   const rows = await tx.$queryRaw<{ id: string; quantity: number; revision: number; unitCode: string; remaining: number; budgetEnd: Date | null; covered: boolean; articleId: string; bundleVersionId: string | null; observedQuantity: number | null; consumedQuantity: number; pendingReconciliation: boolean }[]>`
-    SELECT allocation.id, (allocation.quantity - allocation."releasedQuantity") AS quantity,
+    SELECT allocation.id, (allocation.quantity - allocation."releasedQuantity" - allocation."transferredQuantity") AS quantity,
       (allocation.quantity - allocation."releasedQuantity" - allocation."consumedQuantity") AS remaining,
       allocation.revision, allocation."unitCode", allocation."validUntil" AS "budgetEnd", allocation."articleId", allocation."bundleVersionId",
-      allocation."observedQuantity", allocation."consumedQuantity", allocation."pendingReconciliation",
+      allocation."observedQuantity", (allocation."consumedQuantity" - allocation."transferredQuantity") AS "consumedQuantity", allocation."pendingReconciliation",
       channel.status = 'active' AND account.status = 'active' AND installation.status = 'active'
       AND NOT allocation."pendingReconciliation" AND NOT EXISTS (
         SELECT 1 FROM "InventoryChannelAllocationLine" line
@@ -183,7 +208,7 @@ export async function readChannelStockProjection(
           = (stock."workspaceId", stock."projectId", stock."articleId")
         JOIN "Project" project ON (project."workspaceId", project.id) = (stock."workspaceId", stock."projectId")
         WHERE (line."workspaceId", line."projectId", line."allocationId") = (allocation."workspaceId", allocation."projectId", allocation.id)
-          AND line.quantity > line."releasedQuantity" AND (
+          AND line.quantity > line."releasedQuantity" + line."transferredQuantity" AND (
             warehouse.id IS NULL OR NOT warehouse.active OR NOT bin.active OR bin.zone = 'quarantine'
             OR NOT bin."salesEnabled" OR NOT bin."reservationEnabled"
             OR article.lifecycle NOT IN ('active', 'discontinued') OR article."stockMode" <> 'tracked'
@@ -206,7 +231,7 @@ export async function readChannelStockProjection(
       = (account."workspaceId", account."projectId", account."installationId")
     WHERE (allocation."workspaceId", allocation."projectId", allocation."channelId", allocation."listingId")
       = (${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${channelId}::uuid, ${listingId}::uuid)
-      AND allocation.quantity > allocation."releasedQuantity"
+      AND allocation.quantity > allocation."releasedQuantity" + allocation."transferredQuantity"
       ${policy.warehouseIds ? Prisma.sql`AND allocation."warehouseId" = ANY(${policy.warehouseIds}::uuid[])` : Prisma.empty}
     ORDER BY allocation.id
     LIMIT 101

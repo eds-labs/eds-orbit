@@ -13,7 +13,7 @@ import type {
   OrderReviewPolicy,
   OrderReviewReason,
 } from "../../../../../packages/schemas/src/sales-order-review.ts";
-import { authorize } from "../../platform/tenancy/permissions.ts";
+import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../shared.ts";
 import { formatMicros, parseAmount } from "../finance/contract.ts";
 import { assessProductOperation } from "../inventory/contract.ts";
@@ -23,7 +23,7 @@ import { requireModule } from "./gate.ts";
 import { salesLineAmounts } from "./line-amounts.ts";
 import { regulatoryItems } from "./operations-context.ts";
 import { orderReviewHoldReasons } from "./order-review-access.ts";
-import { READ } from "./permissions.ts";
+import { PRICING_APPROVE, READ } from "./permissions.ts";
 import { quoteSalePrices, type SalePriceInput } from "./price-quote.ts";
 import {
   planAvailableOrderReservations,
@@ -36,6 +36,9 @@ type Assessment = OrderReviewAssessment & { stockItemIds?: string[] };
 type Options = {
   commerceImport?: CommerceSalesOrderImport;
   importedTotals?: CommerceSalesOrderReviewInput["totals"];
+  handoff?: CommerceSalesOrderReviewInput["handoff"];
+  enforceImportedPriceApproval?: boolean;
+  releasedChannelPrices?: CommerceSalesOrderReviewInput["releasedChannelPrices"];
 };
 
 function sameAmount(expected: string, actual: string, currency: string) {
@@ -147,6 +150,7 @@ async function importedPriceReasons(
   release: Release,
   imported: CommerceSalesOrderImport,
   reportedTotals: Options["importedTotals"],
+  enforceImportedPriceApproval = false,
 ): Promise<OrderReviewReason[]> {
   const { snapshot, quantityLines, amounts } = release;
   if (imported.draft.currency !== snapshot.currency)
@@ -229,6 +233,8 @@ async function importedPriceReasons(
       const quote = quotes[indexInBatch]!;
       if (quote.status !== "resolved") {
         reasons.push({ code: "ORDER_REVIEW_PRICE_UNAVAILABLE", level: "review", lineId });
+        if (enforceImportedPriceApproval && quote.managed && !can(s, PRICING_APPROVE))
+          reasons.push({ code: "ORDER_PRICE_OVERRIDE_FORBIDDEN", level: "hard", lineId });
         continue;
       }
       const reported = salesLineAmounts(snapshot.currency, source);
@@ -236,6 +242,8 @@ async function importedPriceReasons(
       const submitted = formatMicros(reported.effectiveUnit, snapshot.currency);
       const actual = sameAmount(quote.unitNet, submitted, snapshot.currency) ? current : submitted;
       if (!sameAmount(quote.unitNet, actual, snapshot.currency)) {
+        if (enforceImportedPriceApproval && quote.managed && !can(s, PRICING_APPROVE))
+          reasons.push({ code: "ORDER_PRICE_OVERRIDE_FORBIDDEN", level: "hard", lineId });
         reasons.push({
           code: "ORDER_REVIEW_PRICE_MISMATCH", level: "review", lineId,
           amounts: { field: "unitNet", currency: snapshot.currency, expected: quote.unitNet, actual },
@@ -286,7 +294,7 @@ export async function evaluateOrderReview(
   result.reasons.push(...preliminary);
   if (preliminary.length) return result;
 
-  const release = await prepareReviewedRelease(tx, s, orderId).catch((error: unknown) => {
+  const release = await prepareReviewedRelease(tx, s, orderId, options?.handoff).catch((error: unknown) => {
     result.reasons.push(hardFailure(error, "SALES_ORDER_DRAFT_INVALID"));
     return undefined;
   });
@@ -316,16 +324,43 @@ export async function evaluateOrderReview(
     "ORDER_REVIEW_PAYMENT_MISMATCH",
   ));
   if (imported) {
+    for (const price of options?.releasedChannelPrices ?? []) {
+      if (price.expectedUnitNet === null) {
+        result.reasons.push({ code: "COMMERCE_ORDER_CHANNEL_PRICE_UNAVAILABLE", level: "review", lineId: price.lineId });
+      } else if (!sameAmount(price.expectedUnitNet, price.reportedUnitNet, price.currency)) {
+        result.reasons.push({
+          code: "COMMERCE_ORDER_CHANNEL_PRICE_MISMATCH", level: "review", lineId: price.lineId,
+          amounts: { field: "unitNet", currency: price.currency, expected: price.expectedUnitNet, actual: price.reportedUnitNet },
+        });
+      }
+    }
     if (delivery.method) result.reasons.push(...await importedTaxReasons(tx, s, release));
     result.reasons.push(...await reasonsFrom(
-      () => importedPriceReasons(tx, s, release, imported, options?.importedTotals),
+      () => importedPriceReasons(tx, s, release, imported, options?.importedTotals, options?.enforceImportedPriceApproval),
       "ORDER_REVIEW_PRICE_UNAVAILABLE",
     ));
   }
 
   let fullyAvailable = false;
   let partiallyAvailable = false;
-  result.reasons.push(...await reasonsFrom(async () => {
+  if (release.handoffProof) {
+    fullyAvailable = true;
+    partiallyAvailable = true;
+    result.stockItemIds = [...new Set(release.handoffProof.lines.flatMap(line =>
+      line.receipts.flatMap(receipt => receipt.slices.map(slice => slice.itemId))))];
+    result.reasons.push(...await reasonsFrom(async () => {
+      const items = await regulatoryItems(tx, s, quantityLines.filter(line => line.itemId || line.setVersionId)
+        .map(line => ({ line: { ...line, id: line.sourceDraftLineId }, quantity: line.quantity })));
+      if (!items.length) return [];
+      const operation = await assessProductOperation(tx, s, {
+        action: "reserve", items, destinationCountry: snapshot.destination.country,
+        reference: { kind: "order", id: orderId },
+      });
+      return operation.decision === "allowed" ? [] : [{
+        code: operation.decision === "blocked" ? "PRODUCT_OPERATION_BLOCKED" : "PRODUCT_OPERATION_INCOMPLETE", level: "hard",
+      }];
+    }, "ORDER_REVIEW_STOCK_UNAVAILABLE"));
+  } else result.reasons.push(...await reasonsFrom(async () => {
     const plan = await planAvailableOrderReservations(tx, s, quantityLines.map((line) => ({
       ...line,
       id: line.sourceDraftLineId,

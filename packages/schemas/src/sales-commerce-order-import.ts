@@ -1,3 +1,4 @@
+import { commerceStockHandoff } from "./commerce-stock.ts";
 import { z } from "zod";
 import { salesOrderDraftInput } from "./sales-order-draft.ts";
 
@@ -27,6 +28,15 @@ export const commerceSalesOrderImportInput = z.strictObject({
 export const commerceSalesOrderReviewInput = commerceSalesOrderImportInput.extend({
   draft: commerceSalesOrderImportInput.shape.draft.optional(),
   revisionSequence: z.int().nonnegative().optional(),
+  handoff: commerceStockHandoff.optional(),
+  releasedChannelPrices: z.array(z.strictObject({
+    lineId: uuid,
+    releaseId: uuid.nullable(),
+    revision: fingerprint.nullable(),
+    expectedUnitNet: z.string().nullable(),
+    reportedUnitNet: z.string(),
+    currency: z.string().regex(/^[A-Z]{3}$/u),
+  })).max(100).optional(),
   totals: z.strictObject({
     currency: z.string().regex(/^[A-Z]{3}$/u),
     net: z.string().regex(/^\d{1,15}(?:\.\d{1,6})?$/u),

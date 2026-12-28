@@ -1,3 +1,4 @@
+import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
@@ -216,7 +217,8 @@ export async function salesPricingArticles(
   references: readonly { articleId?: string; itemId?: string }[],
 ): Promise<(PricingArticle | null)[]> {
   if (!references.length) return [];
-  await requireInventoryAccess(tx, s);
+  if (authorizedOrderIntake(tx, s)) await requireModule(tx, s);
+  else await requireInventoryAccess(tx, s);
   return readPricingArticles(tx, s, references);
 }
 

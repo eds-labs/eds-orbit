@@ -59,6 +59,8 @@ async function cancelConsumedSlices(tx: DbTx, scope: Scope, channelId: string, i
   const where = { ...tenant(scope), channelId, allocationId: input.allocationId, kind: "consumption" };
   const prior = await tx.inventoryChannelStockReceipt.findFirst({ where: { ...where, requestRef: input.cancelOfRef } });
   const evidenceSchema = z.object({ externalOrderId: z.string(), externalLineId: z.string(), quantity: z.int().positive(), cancelOfRef: z.string().optional(), slices: slicesSchema });
+  if (prior && await tx.inventoryChannelHandoff.findFirst({ where: { ...tenant(scope), receiptId: prior.id } }))
+    throw new DomainError("COMMERCE_ORDER_NATIVE_RESERVATION_CHANGED", 409);
   const original = evidenceSchema.safeParse(prior?.evidence);
   if (!original.success || original.data.cancelOfRef || original.data.externalOrderId !== input.externalOrderId ||
     original.data.externalLineId !== input.externalLineId) throw new DomainError("NOT_FOUND", 404);
@@ -160,12 +162,13 @@ export async function postChannelStockEvent(tx: DbTx, scope: Scope, channelId: s
   return { receipt: result, replayed: false };
 }
 
-export function stockReservationView(receipt: { evidence: unknown; result: unknown }) {
+export function stockReservationView(receipt: { evidence: unknown; result: unknown; nativeBound?: boolean }) {
   const reference = commerceStockReservationView.pick({
     externalOrderId: true, externalLineId: true, quantity: true, cancelOfRef: true,
   }).strip().parse(receipt.evidence);
   return commerceStockReservationView.parse({
-    ...commerceStockReceipt.parse(receipt.result), ...reference, handoffStatus: "awaiting_native_handoff",
+    ...commerceStockReceipt.parse(receipt.result), ...reference,
+    handoffStatus: receipt.nativeBound ? "native_bound" : "awaiting_native_handoff",
   });
 }
 
@@ -175,12 +178,14 @@ export async function readChannelStockDetails(tx: DbTx, scope: Scope, channelId:
   const rows = await tx.inventoryChannelAllocation.findMany({
     where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20,
   });
-  const receipts = await tx.$queryRaw<{ result: unknown; evidence: unknown }[]>`
-    SELECT receipt.result, receipt.evidence
+  const receipts = await tx.$queryRaw<{ result: unknown; evidence: unknown; nativeBound: boolean }[]>`
+    SELECT receipt.result, receipt.evidence, handoff."receiptId" IS NOT NULL AS "nativeBound"
     FROM "InventoryChannelStockReceipt" receipt
     JOIN "InventoryChannelAllocation" allocation
       ON (allocation."workspaceId", allocation."projectId", allocation.id)
         = (receipt."workspaceId", receipt."projectId", receipt."allocationId")
+    LEFT JOIN "InventoryChannelHandoff" handoff
+      ON (handoff."workspaceId", handoff."projectId", handoff."receiptId") = (receipt."workspaceId", receipt."projectId", receipt.id)
     WHERE (receipt."workspaceId", receipt."projectId", receipt."channelId", allocation."listingId") =
       (${scope.workspaceId}::uuid, ${scope.projectId}::uuid, ${channelId}::uuid, ${listingId}::uuid)
       AND receipt.kind = 'consumption'

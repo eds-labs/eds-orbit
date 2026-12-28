@@ -116,7 +116,7 @@ export const orderReviewRoutes: RoutesContribution = ({ app, auth }) => {
       if (input.orderId && evidence) {
         assessment = orderReviewAssessmentView(await evaluateOrderReview(
           tx, scope, input.orderId, resolved.policy, evidence.paymentEvidence,
-          { commerceImport: evidence.commerceImport, importedTotals: evidence.totals },
+          { commerceImport: evidence.commerceImport, importedTotals: evidence.totals, handoff: evidence.handoff, releasedChannelPrices: evidence.releasedChannelPrices, enforceImportedPriceApproval: evidence.enforceImportedPriceApproval },
         ));
         assessment.reasons.push(...evidence.reasons);
         if (evidence.reasons.some(({ level }) => level === "hard" || level === "waiting"))

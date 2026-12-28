@@ -1,3 +1,4 @@
+import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -116,7 +117,7 @@ export async function offerArticleTextDefaults(
   references: OfferReference[],
   requestedLanguage?: string,
 ) {
-  if (references.length) await requireInventoryAccess(tx, scope);
+  if (references.length && !authorizedOrderIntake(tx, scope)) await requireInventoryAccess(tx, scope);
   const config = await contentLanguages(tx, scope);
   const language = requestedLanguage ?? config.defaultLanguage;
   requireContentLanguage(config, language);

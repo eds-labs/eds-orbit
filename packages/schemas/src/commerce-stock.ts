@@ -71,10 +71,24 @@ export const commerceStockAllocationView = z.strictObject({
 
 export const commerceStockReservationView = commerceStockReceipt.extend({
   externalOrderId: z.string(), externalLineId: z.string(), quantity: quantity.min(1),
-  cancelOfRef: z.string().optional(), handoffStatus: z.literal("awaiting_native_handoff"),
+  cancelOfRef: z.string().optional(), handoffStatus: z.enum(["awaiting_native_handoff", "native_bound"]),
 });
 
 export const commerceStockDetail = z.strictObject({
   allocations: z.array(commerceStockAllocationView),
   reservations: z.array(commerceStockReservationView),
 });
+
+export const commerceStockHandoff = z.strictObject({
+  externalOrderId: z.string().min(1).max(160),
+  channelId: z.uuid(),
+  lines: z.array(z.strictObject({
+    draftLineId: z.uuid(),
+    externalLineId: z.string().min(1).max(160),
+    listingId: z.uuid(),
+    receipts: z.array(z.strictObject({
+      allocationId: z.uuid(), receiptId: z.uuid(), receiptRevision: z.int().positive(),
+    })).max(50),
+  })).max(100),
+});
+export type CommerceStockHandoff = z.infer<typeof commerceStockHandoff>;

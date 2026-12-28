@@ -2,10 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { solidRaster } from "../../../packages/creative/src/raster.ts";
 import { authDb, scoped, scopedRead } from "../../../packages/db/src/index.ts";
+import type { CommerceOrderImport } from "../../../packages/schemas/src/commerce-orders.ts";
 import type { Scope } from "../../../packages/schemas/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import { commerceOrderJob } from "../src/modules/commerce/order-processing.ts";
 import { commerceDiscoveryJob } from "../src/modules/commerce/discovery.ts";
 import { commerceScopes } from "../src/modules/commerce/scopes.ts";
 import { priceScheduler } from "../src/modules/commerce/pricing-sync.ts";
@@ -16,13 +18,13 @@ import { materializeBaseUnit } from "../src/modules/inventory/units.ts";
 import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
 import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
 import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
-import { data, list } from "../src/platform/shared.ts";
+import { data, list, update } from "../src/platform/shared.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL);
 const prefix = "/api/v1/commerce";
 const discovery = prefix + "/installation/discovery-reports";
 const capabilities = ["channel.read", "sync.read", "sync.report", "pricing.read", "media.read"];
-const keyScopes = [...Object.values(commerceScopes), COMMERCE_PRICING_READ, "inventory:media.read"];
+const keyScopes = [...Object.values(commerceScopes).filter(scope => ![commerceScopes.orderRead, commerceScopes.orderWrite, commerceScopes.orderRetry, commerceScopes.orderMappingRead].some(value => value === scope)), COMMERCE_PRICING_READ, "inventory:media.read"];
 const accountIdentity = { platformType: "fixture-shop", providerNamespace: "commerce-test", externalAccountId: "account-a" } as const;
 
 describe.skipIf(!enabled)("Commerce channel identity, authority and synchronization", () => {
@@ -74,7 +76,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const { id: projectId } = await authDb.project.create({ data: { workspaceId, name: "Synthetic Commerce" } });
     await authDb.projectMember.create({ data: { workspaceId, projectId, userId: users[1]!, role: "editor" } });
     await scoped(workspaceId, projectId, (tx) => tx.projectModule.createMany({
-      data: ["commerce", "sales", "inventory"].map((moduleId) => ({ moduleId, moduleVersion: "1.0.0", workspaceId, projectId, enabled: true })),
+      data: ["commerce", "sales", "inventory", "crm", "finance", "logistics"].map((moduleId) => ({ moduleId, moduleVersion: "1.0.0", workspaceId, projectId, enabled: true })),
     }));
     return { workspaceId, projectId, userId: users[0]!, role: "owner" } as const;
   }
@@ -957,6 +959,321 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(await member("/commerce/pricing/profiles", "PUT", { items: shared }), 409);
   }, 120_000);
 
+
+  it("imports scoped order revisions through the machine API and native Sales draft writer", async () => {
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "true");
+    vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "true");
+    vi.stubEnv("ORBIT_CRM", "true");
+    vi.stubEnv("ORBIT_LOGISTICS", "true");
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "true");
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_HANDOFF", "true");
+    vi.stubEnv("ORBIT_ERP_WORKFLOWS", "true");
+    vi.stubEnv("ORBIT_FINANCE", "true");
+    const caps = ["orders.read", "orders.write", "order_retry.write", "order_mappings.read", "stock.read", "stock.consume"];
+    const address = { street: "Synthetic street", houseNumber: "16", postalCode: "10115", city: "Berlin", countryCode: "DE" };
+    const fixture = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+      const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
+      await materializeBaseUnit(tx, primary, "piece");
+      const article = await tx.inventoryArticle.create({ data: {
+        ...tenant, id: randomUUID(), sku: "AP06-IMPORT", name: "Synthetic import article", unit: "piece", baseUnitCode: "piece",
+      } });
+      const warehouse = await tx.inventoryWarehouse.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-IMPORT", name: "Synthetic warehouse",
+      } });
+      const bin = await tx.inventoryStockLocation.create({ data: {
+        ...tenant, id: randomUUID(), warehouseId: warehouse.id, code: "IMPORT", name: "Import stock", legacyKey: "AP06-import-bin",
+      } });
+      const position = await tx.financeStockItem.create({ data: {
+        ...tenant, id: randomUUID(), articleId: article.id, sku: article.sku, variant: "", unit: article.unit,
+        stockLocationId: bin.id, location: bin.legacyKey, onHand: 2,
+      } });
+      const installation = await tx.commerceInstallation.create({ data: {
+        ...tenant, name: "Order intake fixture", connectorType: "fixture-order", status: "active", capabilities: caps,
+      } });
+      const account = await tx.commercePlatformAccount.create({ data: {
+        ...tenant, installationId: installation.id, platformType: "fixture-order", providerNamespace: "fixture",
+        externalAccountId: "order-intake", name: "Order fixture", status: "active",
+      } });
+      const sender = await tx.logisticsSenderProfile.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-IMPORT", name: "Synthetic sender", address: { name: "Synthetic sender", street: address.street, city: address.city, postalCode: address.postalCode, country: "DE" },
+      } });
+      const carrier = await tx.logisticsCarrier.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-IMPORT", name: "Synthetic carrier",
+      } });
+      const carrierAccount = await tx.logisticsCarrierAccount.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-IMPORT", name: "Synthetic carrier account", carrierId: carrier.id,
+        environment: "manual", productCodes: ["standard"],
+        capabilities: { tracking: false, pdfLabel: false, insurance: false },
+      } });
+      const shipping = await tx.logisticsShippingMethod.create({ data: {
+        ...tenant, id: randomUUID(), code: "AP06-IMPORT", name: "Synthetic shipping", type: "standard",
+        senderProfileId: sender.id, accountId: carrierAccount.id, productCode: "standard",
+      } });
+      const payment = await tx.financePaymentCondition.create({ data: {
+        ...tenant, id: randomUUID(), kind: "method", code: "AP06-IMPORT", name: "Synthetic invoice",
+      } });
+      const channels = [];
+      for (const externalChannelId of ["intake-a", "intake-b", "intake-c"]) {
+        const channel = await tx.commerceChannel.create({ data: {
+          ...tenant, accountId: account.id, externalChannelId, name: externalChannelId, kind: "shop",
+          locale: "en", currency: "EUR", status: "active", capabilities: caps,
+        } });
+        await tx.commerceArticleAssignment.create({ data: {
+          ...tenant, channelId: channel.id, subjectKind: "article", subjectId: article.id, status: "active",
+        } });
+        const listing = await tx.commerceListing.create({ data: {
+          ...tenant, channelId: channel.id, articleId: article.id, externalIdentifiers: [],
+          externalListingId: externalChannelId, desiredState: "published",
+        } });
+        channels.push({ channelId: channel.id, listingId: listing.id, externalChannelId });
+      }
+      return { installation, account, channels, shipping, payment, position, warehouse };
+    });
+    const [first, second, third] = fixture.channels as [typeof fixture.channels[number], typeof fixture.channels[number], typeof fixture.channels[number]];
+    const grants = fixture.channels.map(({ channelId }) => ({ channelId, capabilities: caps }));
+    const scopes = [commerceScopes.orderRead, commerceScopes.orderWrite, commerceScopes.orderRetry, commerceScopes.orderMappingRead, commerceScopes.stockRead, commerceScopes.stockConsume];
+    const key = await issue(fixture.installation, [], { scopes, grants });
+    const rotated = await issue(fixture.installation, [], { scopes, grants: [grants[0]] });
+    const sending = (channelId: string) => `${prefix}/channels/${channelId}/orders`;
+    const native = (channelId: string) => `/commerce/channels/${channelId}/orders`;
+    for (const channel of fixture.channels) {
+      expectStatus(await member(native(channel.channelId) + "/policy", "PUT", {
+        expectedRevision: 0, enabled: true, createConsumer: true, createGuest: true,
+        inventoryAuthority: channel.channelId === third.channelId ? "channel_claim" : "orbit",
+      }), 200);
+      expectStatus(await member(native(channel.channelId) + "/mappings", "PUT", {
+        kind: "payment", externalRef: "invoice", targetId: fixture.payment.id, expectedRevision: 0,
+      }), 200);
+    }
+    const addShipping = (channelId: string) => member(native(channelId) + "/mappings", "PUT", {
+      kind: "shipping", externalRef: "delivery", targetId: fixture.shipping.id, expectedRevision: 0,
+    });
+    expectStatus(await addShipping(first.channelId), 200);
+    expectStatus(await addShipping(second.channelId), 200);
+    const order = (listingId: string): CommerceOrderImport => ({
+      schemaRevision: 1, externalOrderId: "external-1", externalOrderNumber: "AP06-070001", destination: "delivery", discounts: [],
+      sourceRevision: "r1", sequence: 1, orderedAt: new Date().toISOString(), currency: "EUR",
+      customer: { kind: "consumer", name: "Synthetic commerce buyer", email: "intake@example.invalid", externalCustomerId: "buyer-1" },
+      billingAddress: address, shippingAddress: "billing", shippingMethodRef: "delivery", paymentMethodRef: "invoice",
+      shipping: { net: "0", tax: "0", gross: "0" },
+      totals: { net: "10.00", tax: "1.90", gross: "11.90" },
+      lines: [{ externalLineId: "external-line-1", article: { listingId }, quantity: "1", unitCode: "piece",
+        unitNet: "10.00", taxBasisPoints: 1900, discounts: [], stock: [], amounts: { net: "10.00", tax: "1.90", gross: "11.90" } }],
+    });
+    const processOrder = async (id: string, version: number) => {
+      const scope = { ...primary, userId: "worker" };
+      const job = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
+        const queued = await tx.entity.findFirstOrThrow({ where: {
+          kind: "jobs", data: { path: ["idempotencyKey"], equals: `commerce-order:${id}:${version}` },
+        } });
+        return update(tx, scope, queued, {
+          ...data(queued), status: "running", attempts: 1, worker: "ap06-07-integration",
+          leaseUntil: new Date(Date.now() + 120_000).toISOString(),
+        });
+      });
+      const context = { scope, jobId: job.id, job: data(job), executionMode: "test" as const };
+      await Promise.all([commerceOrderJob.handler(context), commerceOrderJob.handler(context)]);
+    };
+    const submit = (channel: typeof first, body = order(channel.listingId), token = key.token) =>
+      machine(token, sending(channel.channelId) + "/imports", "POST", body);
+    const status = (channel: typeof first, id: string, token = key.token) =>
+      machine(token, sending(channel.channelId) + "/imports/" + id);
+
+    const draftInput = order(first.listingId);
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "false");
+    expectStatus(await submit(first, draftInput), 404);
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "true");
+    const [accepted, replay] = await Promise.all([submit(first, draftInput), submit(first, draftInput, rotated.token)]);
+    expectStatus(accepted, 202);
+    expectStatus(replay, 202);
+    const receipt = replay.json();
+    expect(receipt.id).toBe(accepted.json().id);
+    const latest = (await status(first, receipt.id)).json();
+    await processOrder(receipt.id, latest.version);
+    const drafted = await status(first, receipt.id);
+    expectStatus(drafted, 200);
+    expect(drafted.json(), JSON.stringify(drafted.json().issues)).toMatchObject({ status: "draft_created" });
+    const { orderId, reviewId } = drafted.json();
+    expect(orderId).toBeTruthy();
+    expect(reviewId).toBeTruthy();
+    expectStatus(await status(second, receipt.id), 404);
+    expectStatus(await submit(second, order(second.listingId), rotated.token), 404);
+    expectStatus(await submit(first, { ...draftInput, externalOrderNumber: "changed-without-new-revision" }), 409);
+
+    const editedDraft = await scoped(primary.workspaceId, primary.projectId, tx => tx.financeSaleOrder.update({
+      where: { id: orderId }, data: { version: { increment: 1 } }, select: { version: true },
+    }));
+    const revised = await submit(first, { ...draftInput, sourceRevision: "r2", sequence: 2 });
+    expectStatus(revised, 202);
+    await processOrder(revised.json().id, revised.json().version);
+    const conflicted = (await status(first, revised.json().id)).json();
+    expect(conflicted).toMatchObject({ status: "needs_review", issues: [{ code: "COMMERCE_ORDER_NATIVE_DRAFT_CHANGED" }] });
+    const retryConflict = native(first.channelId) + "/imports/" + conflicted.id + "/retry";
+    expectStatus(await member(retryConflict, "POST", {
+      expectedVersion: conflicted.version, replaceDraftVersion: editedDraft.version - 1,
+    }), 409);
+    const confirmed = await member(retryConflict, "POST", {
+      expectedVersion: conflicted.version, replaceDraftVersion: editedDraft.version,
+    });
+    expectStatus(confirmed, 200);
+    await processOrder(confirmed.json().id, confirmed.json().version);
+    const latestDraft = await status(first, revised.json().id);
+    expect(latestDraft.json(), JSON.stringify(latestDraft.json().issues)).toMatchObject({ orderId, reviewId, status: "draft_created" });
+    expect((await status(first, receipt.id)).json().status).toBe("superseded");
+    expectStatus(await submit(first, { ...draftInput, sourceRevision: "late-r1" }), 409);
+
+    const independently = await submit(second);
+    expectStatus(independently, 202);
+    await processOrder(independently.json().id, independently.json().version);
+    expect((await status(second, independently.json().id)).json()).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
+    expect(independently.json().orderRef).not.toBe(receipt.orderRef);
+
+    const candidateOrder = order(first.listingId);
+    candidateOrder.externalOrderId = "external-2";
+    candidateOrder.customer.externalCustomerId = "buyer-2";
+    const voucher = { kind: "voucher" as const, reference: "WELCOME", net: "1.00" };
+    candidateOrder.discounts = [voucher];
+    candidateOrder.lines[0]!.discounts = [voucher];
+    candidateOrder.lines[0]!.amounts = candidateOrder.totals = { net: "9.00", tax: "1.71", gross: "10.71" };
+    const unresolved = await submit(first, candidateOrder);
+    expectStatus(unresolved, 202);
+    await processOrder(unresolved.json().id, unresolved.json().version);
+    const stuck = (await status(first, unresolved.json().id)).json();
+    expect(stuck).toMatchObject({ status: "needs_review", issues: [{ code: "COMMERCE_CUSTOMER_MATCH_REVIEW_REQUIRED" }] });
+    const suggestions = await member(native(first.channelId) + "/" + stuck.orderRef + "/customer-clarification");
+    expectStatus(suggestions, 200);
+    expect(suggestions.json()).toMatchObject({ externalRef: "buyer-2", candidates: [{ name: draftInput.customer.name }] });
+    const targetId = suggestions.json().candidates[0].id;
+    expectStatus(await member(native(first.channelId) + "/mappings", "PUT", {
+      kind: "customer", externalRef: "buyer-2", targetId, expectedRevision: 0,
+    }), 200);
+    const queued = await member(native(first.channelId) + "/imports/" + stuck.id + "/retry", "POST", { expectedVersion: stuck.version });
+    expectStatus(queued, 200);
+    await processOrder(queued.json().id, queued.json().version);
+    const voucherDraft = (await status(first, stuck.id)).json();
+    expect(voucherDraft).toMatchObject({ status: "draft_created" });
+    await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const row = await tx.financeSaleOrder.findUniqueOrThrow({ where: { id: voucherDraft.orderId } });
+      expect(row.draftSnapshot).toMatchObject({ customerId: targetId,
+        lines: [{ unitNet: "10.00", discountBasisPoints: 1000, effectiveUnitNet: "9.00" }],
+      });
+    });
+
+    const stockHref = `/commerce/channels/${third.channelId}/stock`;
+    const availability = await member(`${stockHref}/availability?${new URLSearchParams({ listingId: third.listingId, warehouseId: fixture.warehouse.id })}`);
+    expectStatus(availability, 200);
+    const allocation = await member(`${stockHref}/allocations`, "POST", {
+      listingId: third.listingId, warehouseId: fixture.warehouse.id, expectedStockRevision: availability.json().stockRevision,
+      quantity: 1, unitCode: "piece", requestRef: randomUUID(),
+    });
+    expectStatus(allocation, 201);
+    const connectorStock = `${prefix}/channels/${third.channelId}/stock`;
+    const consumption = {
+      allocationId: allocation.json().id, expectedRevision: allocation.json().revision, requestRef: randomUUID(),
+      externalOrderId: "external-1", externalLineId: "external-line-1", quantity: 1, unitCode: "piece", sequence: 1,
+      occurredAt: new Date().toISOString(),
+    };
+    const stockReceipt = await machine(key.token, `${connectorStock}/consumptions`, "POST", consumption);
+    expectStatus(stockReceipt, 200);
+    const guest = order(third.listingId);
+    guest.customer = { kind: "guest", name: "Synthetic guest", email: "guest@example.invalid" };
+    guest.lines[0]!.stock = [{
+      allocationId: consumption.allocationId, receiptId: stockReceipt.json().id, receiptRevision: stockReceipt.json().revision,
+    }];
+    const reviewable = await submit(third, guest);
+    expectStatus(reviewable, 202);
+    await processOrder(reviewable.json().id, reviewable.json().version);
+    expect((await status(third, reviewable.json().id)).json()).toMatchObject({
+      status: "needs_review", issues: [{ code: "COMMERCE_ORDER_SHIPPING_UNMAPPED" }], orderId: null,
+    });
+    expectStatus(await addShipping(third.channelId), 200);
+    const retry = await member(native(third.channelId) + "/imports/" + reviewable.json().id + "/retry", "POST", {
+      expectedVersion: reviewable.json().version,
+    });
+    expectStatus(retry, 200);
+    await processOrder(retry.json().id, retry.json().version);
+    expect((await status(third, reviewable.json().id)).json()).toMatchObject({ status: "draft_created" });
+
+    const guestOrder = (await status(third, reviewable.json().id)).json();
+    const stockState = () => scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const row = await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.position.id } });
+      const [bound] = await tx.$queryRaw<{ quantity: bigint }[]>`
+        SELECT inventory_channel_bound(${primary.workspaceId}::uuid, ${primary.projectId}::uuid, ${fixture.position.id}::uuid) AS quantity
+      `;
+      return { onHand: row.onHand, reserved: row.reserved, bound: Number(bound!.quantity) };
+    });
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 0, bound: 1 });
+    const rules = "/finance/sales/order-review-rules";
+    const rule = await member(rules, "POST", {
+      scope: { kind: "project" }, expectedVersion: 0,
+      conditions: { mode: "automatic", stock: "full", payments: [{ methodId: fixture.payment.id, kind: "invoice" }] },
+    });
+    expectStatus(rule, 200);
+    expectStatus(await member(`${rules}/${rule.json().id}/publish`, "POST", { expectedVersion: rule.json().version }), 200);
+    const reviewPath = `/finance/sales/order-reviews/${guestOrder.reviewId}`;
+    const pending = await member(reviewPath);
+    expectStatus(pending, 200);
+    const release = { expectedVersion: pending.json().version, reason: "Synthetic operator accepted source terms" };
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_HANDOFF", "false");
+    const handoffOff = await member(`${reviewPath}/release`, "POST", release);
+    expectStatus(handoffOff, 409);
+    expect(handoffOff.json().error.code).toBe("COMMERCE_ORDER_HANDOFF_REQUIRED");
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 0, bound: 1 });
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_HANDOFF", "true");
+    const released = await member(`${reviewPath}/release`, "POST", release);
+    expectStatus(released, 200);
+    expect(released.json()).toMatchObject({ status: "released", commerce: { reservationStatus: "bound" } });
+    expectStatus(await member(`${reviewPath}/release`, "POST", release), 200);
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
+    const nativeStock = await machine(key.token, `${connectorStock}/reservations/${stockReceipt.json().id}`);
+    expectStatus(nativeStock, 200);
+    expect(nativeStock.json()).toMatchObject({ handoffStatus: "native_bound", revision: stockReceipt.json().revision });
+    expectStatus(await submit(third, { ...guest, sourceRevision: "r2", sequence: 2 }), 409);
+    const cancelled = await machine(key.token, `${connectorStock}/consumptions`, "POST", {
+      ...consumption, requestRef: randomUUID(), expectedRevision: stockReceipt.json().revision + 1,
+      cancelOfRef: consumption.requestRef, sequence: 2,
+    });
+    expectStatus(cancelled, 409);
+    expect(cancelled.json().error.code).toBe("COMMERCE_ORDER_NATIVE_RESERVATION_CHANGED");
+
+    const review = await member("/finance/sales/order-reviews/" + reviewId);
+    expectStatus(review, 200);
+    expect(review.json()).toMatchObject({
+      orderId, commerce: { externalOrderNumber: draftInput.externalOrderNumber, channelName: first.externalChannelId, reservationStatus: "native" },
+    });
+    await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const row = await tx.financeSaleOrder.findUniqueOrThrow({ where: { id: orderId } });
+      expect(row.draftSnapshot).toMatchObject({ lines: [{ unitNet: "10.00", taxBasisPoints: 1900 }] });
+      expect(await tx.financeSaleLine.count({ where: { orderId } })).toBe(0);
+    });
+    const nativeRelease = await member("/finance/sales/order-reviews/" + reviewId + "/release", "POST", {
+      expectedVersion: review.json().version, reason: "Synthetic operator accepted source terms",
+    });
+    expectStatus(nativeRelease, 200);
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 2, bound: 0 });
+    await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const head = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: receipt.orderRef } });
+      expect(await tx.commerceCustomerIdentity.count({ where: { accountId: fixture.account.id, externalRef: "buyer-1" } })).toBe(1);
+      expect(await tx.financeSaleOrder.count({ where: { draftRequestId: receipt.orderRef } })).toBe(1);
+      expect(await tx.financeSaleLine.count({ where: { orderId } })).toBe(1);
+      expect(await tx.commerceOrderLineLink.count({ where: { importId: head.id } })).toBe(1);
+      const nativeLine = await tx.financeSaleLine.findFirstOrThrow({ where: { orderId } });
+      expect(nativeLine.unitNet).toBe("10.00");
+      expect(nativeLine.taxBasisPoints).toBe(1900);
+      const events = await tx.domainEvent.findMany({
+        where: { subjectId: { in: [orderId, reviewId, guestOrder.orderId, guestOrder.reviewId] },
+          type: { in: ["sales.erp_order_created.v1", "sales.erp_order_imported.v1", "sales.erp_order_released.v1"] },
+        },
+        select: { subjectId: true, type: true, actorKind: true },
+      });
+      expect(events.filter(event => event.type === "sales.erp_order_imported.v1")).toHaveLength(2);
+      expect(events.filter(event => event.type === "sales.erp_order_created.v1" && event.actorKind === "system")).toHaveLength(2);
+      expect(events.filter(event => event.type === "sales.erp_order_released.v1")).toEqual(expect.arrayContaining([
+        { subjectId: guestOrder.orderId, type: "sales.erp_order_released.v1", actorKind: "user" },
+        { subjectId: orderId, type: "sales.erp_order_released.v1", actorKind: "user" },
+      ]));
+    });
+  }, 30_000);
 
   it("serializes three channels and native demand on the same position", async () => {
     vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "true");

@@ -96,9 +96,14 @@ export async function applyTrackedSalesMovement(
     kind: "reservation" | "delivery" | "cancellation";
     delta: number;
     reservedDelta: number;
+    exactTraces?: { id: string; quantity: number }[];
   },
 ) {
-  if (policy.mode === "none" || (!input.delta && !input.reservedDelta)) return;
+  if (policy.mode === "none") {
+    if (input.exactTraces?.length) unavailable("STOCK_TRACE_MOVEMENT_INVALID");
+    return;
+  }
+  if (!input.delta && !input.reservedDelta) return;
   const { itemId, movementId, ownerLineId, reservedDelta } = input;
   if (!ownerLineId) unavailable("STOCK_TRACE_OWNER_REQUIRED");
 
@@ -119,10 +124,19 @@ export async function applyTrackedSalesMovement(
     itemId,
     ownerLineId,
   };
+  const requested = input.exactTraces;
+  if (requested) {
+    const eligible = new Map((await readTrackingSlices(tx, scope, itemId))
+      .filter(row => !policy.expiryRequired || row.expiresOn !== null).map(row => [row.id, row.available]));
+    if (!reserve || new Set(requested.map(row => row.id)).size !== requested.length ||
+        requested.reduce((total, row) => total + row.quantity, 0) !== reservedDelta ||
+        requested.some(row => !Number.isSafeInteger(row.quantity) || row.quantity <= 0 ||
+          row.quantity > (eligible.get(row.id) ?? 0)))
+      unavailable("STOCK_TRACE_MOVEMENT_INVALID");
+  }
   const slices = reserve
-    ? (
-        await allocateTrackedStock(tx, scope, itemId, policy, reservedDelta)
-      ).map(({ id, quantity }) => ({ id, quantity, owned: 0 }))
+    ? (requested ?? await allocateTrackedStock(tx, scope, itemId, policy, reservedDelta))
+      .map(({ id, quantity }) => ({ id, quantity, owned: 0 }))
     : await ownedStock(tx, scope, where, policy, -reservedDelta, delivery);
   for (const { id: traceId, quantity, owned } of slices) {
     const traceReservedDelta = reserve ? quantity : -quantity;

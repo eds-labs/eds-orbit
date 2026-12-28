@@ -1,3 +1,4 @@
+import { commerceOrderIssueLabel } from "@/platform/commerce/order-import-text";
 import { ApiError } from "@/lib/api";
 import type { OrderReviewView } from "../../../../../packages/schemas/src/sales-order-review";
 import { financePath } from "./api";
@@ -266,12 +267,12 @@ export function orderReviewReason(code: string, L: ReviewLocalize) {
     : undefined;
   return label
     ? L(label[0], label[1])
-    : L(`Prüfung erforderlich (${code}).`, `Review required (${code}).`);
+    : commerceOrderIssueLabel(code, L) ?? L(`Prüfung erforderlich (${code}).`, `Review required (${code}).`);
 }
 
 export function orderReviewError(error: unknown, L: ReviewLocalize) {
   if (error instanceof ApiError) {
-    if (Object.hasOwn(reasonLabels, error.code))
+    if (Object.hasOwn(reasonLabels, error.code) || commerceOrderIssueLabel(error.code, L))
       return orderReviewReason(error.code, L);
     if (error.status === 401 || error.status === 403 || error.status === 404)
       return L(

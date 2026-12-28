@@ -8759,6 +8759,7 @@ model InventoryChannelAllocation {
   quantity        Int
   revision        Int      @default(1)
   consumedQuantity         Int       @default(0)
+  transferredQuantity Int @default(0)
   releasedQuantity         Int       @default(0)
   consumptionSequence      Int       @default(0)
   publicationSequence      Int       @default(0)
@@ -8785,6 +8786,7 @@ model InventoryChannelAllocationLine {
   quantity         Int
   releasedQuantity Int     @default(0)
   consumedQuantity Int     @default(0)
+  transferredQuantity Int @default(0)
   expiryNotifiedAt DateTime? @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, allocationId, itemId, traceId], map: "inventory_channel_allocation_line_identity")
@@ -8837,5 +8839,91 @@ model InventoryChannelStockReceipt {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, channelId, kind, requestRef], map: "inventory_channel_stock_receipt_request_key")
+  @@unique([workspaceId, projectId, id])
   @@index([workspaceId, projectId, allocationId, createdAt], map: "inventory_channel_stock_receipt_allocation_idx")
+}
+
+model CommerceOrderPolicy {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  version     Int    @default(1)
+  policy      Json
+  @@unique([workspaceId, projectId, channelId], map: "commerce_order_policy_channel")
+}
+
+model CommerceOrderMapping {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  kind        String
+  externalRef String @db.VarChar(160)
+  targetId    String @db.Uuid
+  version     Int    @default(1)
+  @@unique([workspaceId, projectId, channelId, kind, externalRef], map: "commerce_order_mapping_identity")
+}
+
+model CommerceCustomerIdentity {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  accountId   String @db.Uuid
+  externalRef String @db.VarChar(160)
+  customerId  String @db.Uuid
+  version     Int    @default(1)
+  @@unique([workspaceId, projectId, accountId, externalRef], map: "commerce_order_customer_identity")
+}
+
+model CommerceOrderImport {
+  id                  String    @id @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  channelId           String    @db.Uuid
+  accountId           String    @db.Uuid
+  externalOrderId     String    @db.VarChar(160)
+  externalOrderNumber String    @db.VarChar(160)
+  currentReceiptId    String    @db.Uuid
+  inventoryAuthority  String
+  orderId             String?   @db.Uuid
+  reviewId            String?   @db.Uuid
+  draftVersion        Int?
+  customerId          String?   @db.Uuid
+  handoffAt           DateTime? @db.Timestamptz(3)
+  @@unique([workspaceId, projectId, id], map: "commerce_order_import_scope")
+  @@unique([workspaceId, projectId, accountId, channelId, externalOrderId], map: "commerce_order_import_identity")
+  @@unique([projectId, orderId], map: "commerce_order_native_identity")
+  @@index([workspaceId, projectId, channelId, id], map: "commerce_order_channel_queue")
+}
+
+model CommerceOrderImportRevision {
+  receiptId      String @id @db.Uuid
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  importId       String @db.Uuid
+  sourceRevision String @db.VarChar(160)
+  sequence       Int
+  @@unique([workspaceId, projectId, importId, sourceRevision], map: "commerce_order_source_revision")
+  @@unique([workspaceId, projectId, importId, sequence], map: "commerce_order_source_sequence")
+}
+
+model CommerceOrderLineLink {
+  draftLineId    String @id @db.Uuid
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  importId       String @db.Uuid
+  externalLineId String @db.VarChar(160)
+  @@unique([workspaceId, projectId, importId, externalLineId], map: "commerce_order_external_line")
+}
+
+model InventoryChannelHandoff {
+  receiptId   String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  orderId     String   @db.Uuid
+  orderLineId String   @db.Uuid
+  requestHash String   @db.Char(64)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  @@index([workspaceId, projectId, orderId], map: "inventory_channel_handoff_order")
 }

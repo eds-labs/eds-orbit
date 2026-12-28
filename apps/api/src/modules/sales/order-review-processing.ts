@@ -1,3 +1,5 @@
+import { requireModule } from "./gate.ts";
+import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { z } from "zod";
 import { Prisma, scoped, withSavepoint, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -39,7 +41,7 @@ const stockShort = "ORDER_REVIEW_STOCK_SHORT";
 const maxVersion = 2_147_483_647;
 const localSource = { kind: "orbit" } as const;
 const commerceEnvelope = z.object({
-  authority: z.enum(["legacy", "review"]),
+  authority: z.enum(["legacy", "review", "intake"]),
   input: commerceSalesOrderReviewInput,
 });
 type CommerceEnvelope = z.output<typeof commerceEnvelope>;
@@ -93,7 +95,7 @@ function publicAssessment(assessment: OrderReviewAssessment) {
   });
 }
 
-function view(review: Review, orderReference?: string) {
+function view(review: Review, orderReference?: string, commerce?: OrderReviewView["commerce"]) {
   const evaluation = assessmentOf(review);
   const external = commerceEnvelope.safeParse(review.normalizedInput);
   return orderReviewView.parse({
@@ -106,8 +108,9 @@ function view(review: Review, orderReference?: string) {
     reasons: evaluation?.reasons ?? [],
     orderReference: orderReference ?? null,
     sourceReference: external.data?.input.source.orderId ?? null,
+    commerce,
     readyAfterRelease: evaluation?.readyAfterRelease,
-    canRecheck: review.submitted && review.status !== "released",
+    canRecheck: review.submitted && review.status !== "released" && (!commerce || commerce.importStatus === "draft_created"),
     canRelease: review.submitted && review.status !== "released" &&
       Boolean(evaluation?.approvalHash) &&
       !evaluation?.reasons.some(({ level }) => level === "hard" || level === "waiting"),
@@ -129,8 +132,36 @@ async function orderReference(tx: DbTx, scope: Scope, orderId: string | null) {
   return order ? visibleOrderReference(order) : undefined;
 }
 
+async function commerceReviewMetadata(tx: DbTx, scope: Scope, reviews: readonly Review[]) {
+  const keys = reviews.filter(row => commerceEnvelope.safeParse(row.normalizedInput).data?.authority === "intake").map(row => row.id);
+  if (!keys.length) return new Map<string, NonNullable<OrderReviewView["commerce"]>>();
+  const imports = await tx.commerceOrderImport.findMany({ where: { ...tenant(scope), reviewId: { in: keys } } });
+  const [receipts, channels] = await Promise.all([
+    tx.commerceInboxReceipt.findMany({ where: { ...tenant(scope), id: { in: imports.map(row => row.currentReceiptId) } },
+      select: { id: true, state: true, errorCode: true, result: true },
+    }),
+    tx.commerceChannel.findMany({ where: { ...tenant(scope), id: { in: imports.map(row => row.channelId) } }, select: { id: true, name: true } }),
+  ]);
+  const byReceipt = new Map(receipts.map(receipt => [receipt.id, receipt]));
+  const byChannel = new Map(channels.map(channel => [channel.id, channel.name]));
+  return new Map(imports.flatMap((row): [string, NonNullable<OrderReviewView["commerce"]>][] => {
+    const receipt = byReceipt.get(row.currentReceiptId);
+    if (!row.reviewId || !receipt) return [];
+    const issues = z.array(z.object({ code: z.string() })).safeParse(receipt.result).data ?? [];
+    return [[row.reviewId, {
+      externalOrderNumber: row.externalOrderNumber, channelName: byChannel.get(row.channelId) ?? null,
+      importStatus: receipt.state, reservationStatus: row.inventoryAuthority === "orbit" ? "native" : row.handoffAt ? "bound" : "awaiting_handoff",
+      issueCodes: [...issues.map(({ code }) => code), ...(receipt.errorCode ? [receipt.errorCode] : [])],
+    }]];
+  }));
+}
+
 async function projectView(tx: DbTx, scope: Scope, review: Review) {
-  return view(review, await orderReference(tx, scope, review.orderId));
+  const [reference, commerce] = await Promise.all([
+    orderReference(tx, scope, review.orderId),
+    commerceReviewMetadata(tx, scope, [review]),
+  ]);
+  return view(review, reference, commerce.get(review.id));
 }
 
 async function findReview(tx: DbTx, scope: Scope, id: string) {
@@ -152,7 +183,7 @@ export async function reviewEvidenceForOrder(tx: DbTx, scope: Scope, orderId: st
   const row = await lookupOrderReview(tx, scope, orderId);
   if (!row?.sourceKey) return { reasons: [] };
   const envelope = commerceEnvelope.safeParse(row.normalizedInput).data;
-  const identity = await actorScope(scope.workspaceId, scope.projectId, row.actorId);
+  const identity = envelope?.authority === "intake" ? scope : await actorScope(scope.workspaceId, scope.projectId, row.actorId);
   const origin = identity && moduleScope(identity, "sales");
   const grant = origin && envelope ? await resolveGrant(tx, origin, envelope) : null;
   const proof = commerceReviewProof(row, envelope, grant);
@@ -162,6 +193,9 @@ export async function reviewEvidenceForOrder(tx: DbTx, scope: Scope, orderId: st
     commerceImport: proof.commerceImport,
     paymentEvidence: proof.evidence,
     totals: envelope?.input.totals,
+    handoff: envelope?.authority === "intake" ? envelope.input.handoff : undefined,
+    releasedChannelPrices: envelope?.authority === "intake" ? envelope.input.releasedChannelPrices : undefined,
+    enforceImportedPriceApproval: envelope?.authority === "intake",
   };
 }
 
@@ -188,8 +222,9 @@ export async function readOrderReviews(tx: DbTx, scope: Scope, query: OrderRevie
     select: { id: true, externalKey: true, draftReference: true, status: true },
   });
   const mapped = new Map(references.map((order) => [order.id, visibleOrderReference(order)]));
+  const commerce = await commerceReviewMetadata(tx, scope, page);
   return {
-    items: page.map((row) => view(row, row.orderId ? mapped.get(row.orderId) : undefined)),
+    items: page.map((row) => view(row, row.orderId ? mapped.get(row.orderId) : undefined, commerce.get(row.id))),
     nextCursor: rows.length > query.limit ? page.at(-1)!.id : null,
   };
 }
@@ -354,7 +389,7 @@ export async function recheckOrderReview(tx: DbTx, scope: Scope, id: string, inp
   if (row.status === "released" || !row.submitted)
     throw new DomainError("ORDER_REVIEW_NOT_RECHECKABLE", 409);
   const queued = await queueReview(tx, scope, await tx.salesOrderReview.update({
-    where: { id }, data: { version: { increment: 1 }, ...(!row.sourceKey && { actorId: scope.userId }) },
+    where: { id }, data: { version: { increment: 1 }, ...((!row.sourceKey || commerceEnvelope.safeParse(row.normalizedInput).data?.authority === "intake") && { actorId: scope.userId }) },
   }), "operator_recheck");
   await recordDecision(tx, scope, queued, "rechecked", null, unavailable([]));
   return projectView(tx, scope, queued);
@@ -371,7 +406,7 @@ function exactCommerceImport(input: CommerceSalesOrderReviewInput, resolvedDraft
 }
 
 async function resolveGrant(tx: DbTx, scope: Scope, envelope: CommerceEnvelope): Promise<Grant | null> {
-  if (envelope.authority === "review") {
+  if (envelope.authority === "review" || envelope.authority === "intake") {
     const grant = await registeredCommerceSalesOrderReviewSource()?.(tx, scope, envelope.input);
     if (!grant) return null;
     const source = orderReviewSource.parse(grant.source);
@@ -417,7 +452,7 @@ function commerceReviewProof(row: Review, envelope: CommerceEnvelope | undefined
   if (row.sourceKey && (!envelope || !grant))
     reasons.push(hard("COMMERCE_ORDER_SOURCE_UNAVAILABLE"));
   if (stale) reasons.push(hard("COMMERCE_ORDER_PAYMENT_EVIDENCE_STALE"));
-  if (grant?.inventoryAuthority === "external")
+  if (grant?.inventoryAuthority === "external" && !(envelope?.authority === "intake" && envelope.input.handoff))
     reasons.push(hard("COMMERCE_ORDER_EXTERNAL_RESERVATION_UNSUPPORTED"));
   if (envelope && (!commerceImport || !grant?.mappingsApproved ||
       (!grant.resolvedDraft && envelope.input.unresolvedLines.length)))
@@ -527,9 +562,39 @@ export async function acceptCommerceOrderReview(
   return projectView(tx, scope, result);
 }
 
+/** Link the Commerce worker's order to the native WF.05 lane without assigning it a Sales role. */
+export async function saveCommerceIntakeReview(
+  tx: DbTx, scope: Scope, input: CommerceSalesOrderReviewInput, source: OrderReviewSource,
+  order: { id: string; version: number } | null, issues: readonly { code: string }[],
+) {
+  if (!authorizedOrderIntake(tx, scope) || !orderReviewEnabled())
+    throw new DomainError("FORBIDDEN", 403);
+  await requireModule(tx, scope);
+  await requireRunningProject(tx, scope);
+  const sourceKey = commerceKey(input.source);
+  const prior = await tx.salesOrderReview.findFirst({ where: { ...tenant(scope), sourceKey } });
+  if (prior && (prior.status === "released" || commerceEnvelope.safeParse(prior.normalizedInput).data?.authority !== "intake" ||
+      (prior.orderId && order && prior.orderId !== order.id)))
+    throw new DomainError("COMMERCE_ORDER_IMPORT_CONFLICT", 409);
+  const data = {
+    source: json(source), sourceRevision: input.source.revision, payloadHash: hash(input),
+    normalizedInput: json({ authority: "intake", input }), submitted: true,
+    status: "needs_review", result: json(unavailable(issues.map(({ code }) => hard(code)))),
+    ...(order && { orderId: order.id, orderVersion: order.version }),
+  };
+  const saved = prior
+    ? await tx.salesOrderReview.update({ where: { id: prior.id }, data: { ...data, version: { increment: 1 } } })
+    : await tx.salesOrderReview.create({ data: { ...ids(scope), ...data, sourceKey, actorId: scope.userId } });
+  await recordDecision(tx, scope, saved, prior ? "import_updated" : "imported", null, unavailable(issues.map(({ code }) => hard(code))));
+  if (!prior) await publishErpWorkflowEvent(tx, scope, "order_imported", "sales.order_review", saved.id, {
+    orderId: saved.orderId ?? undefined, reviewId: saved.id,
+  });
+  return { id: saved.id };
+}
+
 async function prepareReview(tx: DbTx, scope: Scope, row: Review, manual = false) {
   const envelope = commerceEnvelope.safeParse(row.normalizedInput).data;
-  const sourceActor = envelope && manual ? await currentActor(tx, scope, row.actorId) : scope;
+  const sourceActor = envelope && envelope.authority !== "intake" && manual ? await currentActor(tx, scope, row.actorId) : scope;
   const grant = envelope ? await resolveGrant(tx, sourceActor, envelope) : undefined;
   const selectedSource = grant?.source ?? sourceOf(row);
   const rules = await resolveOrderReviewRules(tx, scope, selectedSource);
@@ -569,6 +634,9 @@ async function prepareReview(tx: DbTx, scope: Scope, row: Review, manual = false
   const evaluation = await evaluateOrderReview(tx, scope, current.orderId, rules.policy, evidence, {
     commerceImport,
     importedTotals: envelope?.input.totals,
+    handoff: envelope?.authority === "intake" ? envelope.input.handoff : undefined,
+    releasedChannelPrices: envelope?.authority === "intake" ? envelope.input.releasedChannelPrices : undefined,
+    enforceImportedPriceApproval: envelope?.authority === "intake",
   });
   return {
     current, rules, evidence, commerceImport,
@@ -591,12 +659,14 @@ async function commitReviewedOrder(
   const { current, rules, evidence, assessment, commerceImport } = preparation;
   if (!current.orderId || !assessment.expectedVersion || !assessment.approvalHash)
     throw new DomainError("ORDER_REVIEW_RELEASE_UNAVAILABLE", 409);
+  const source = commerceEnvelope.safeParse(current.normalizedInput).data;
   const order = await releaseReviewedOrder(tx, scope, current.orderId, {
     reviewId: current.id,
     expectedVersion: assessment.expectedVersion,
     approvalHash: assessment.approvalHash,
     requestId: current.id,
     partialDeliveryAllowed: assessment.partialDeliveryAllowed,
+    handoff: source?.authority === "intake" ? source.input.handoff : undefined,
     ...(commerceImport && current.sourceKey && {
       commerceImport: {
         source: commerceImport.source, identityHash: current.sourceKey, payloadHash: hash(commerceImport),

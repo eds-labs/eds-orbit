@@ -938,6 +938,7 @@ export async function buildServer(
         commerceChannelContent: config.ORBIT_COMMERCE_CHANNEL_CONTENT === "true",
         commerceChannelPricing: config.ORBIT_COMMERCE_CHANNEL_PRICING === "true",
         commerceChannelStock: config.ORBIT_COMMERCE_CHANNEL_STOCK === "true",
+        commerceOrderImport: config.ORBIT_COMMERCE_ORDER_IMPORT === "true" && config.ORBIT_SALES_ORDER_REVIEW === "true",
         studioReturns: config.ORBIT_STUDIO_RETURNS === "true",
         studioSuppliers: config.ORBIT_STUDIO_SUPPLIERS === "true",
         // External work orders (MCP 2.0): the project's activity log.

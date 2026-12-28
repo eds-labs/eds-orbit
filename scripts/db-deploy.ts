@@ -751,8 +751,19 @@ try {
   await migrator.query('GRANT SELECT, INSERT ON "CommerceStockRule" TO orbit_app');
   await migrator.query('GRANT UPDATE (policy, revision, "updatedAt") ON "CommerceStockRule" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "InventoryChannelStockReceipt" TO orbit_app');
-  await migrator.query('GRANT UPDATE (revision, "consumptionSequence", "publicationSequence", "consumedQuantity", "releasedQuantity", "observedQuantity", "publicationClosedThrough", "pendingReconciliation") ON "InventoryChannelAllocation" TO orbit_app');
-  await migrator.query('GRANT UPDATE ("consumedQuantity", "releasedQuantity", "expiryNotifiedAt") ON "InventoryChannelAllocationLine" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT ON "InventoryChannelHandoff" TO orbit_app');
+  await migrator.query('GRANT UPDATE (revision, "consumptionSequence", "publicationSequence", "consumedQuantity", "releasedQuantity", "transferredQuantity", "observedQuantity", "publicationClosedThrough", "pendingReconciliation") ON "InventoryChannelAllocation" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("consumedQuantity", "releasedQuantity", "transferredQuantity", "expiryNotifiedAt") ON "InventoryChannelAllocationLine" TO orbit_app');
+  await migrator.query(`REVOKE UPDATE ON "CommerceOrderPolicy", "CommerceOrderMapping", "CommerceCustomerIdentity", "CommerceOrderImport" FROM orbit_app`);
+  await migrator.query(`GRANT SELECT, INSERT ON
+    "CommerceOrderPolicy", "CommerceOrderMapping", "CommerceCustomerIdentity", "CommerceOrderImport"
+    TO orbit_app`);
+  await migrator.query('GRANT UPDATE (policy, version) ON "CommerceOrderPolicy" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("targetId", version) ON "CommerceOrderMapping" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("customerId", version) ON "CommerceCustomerIdentity" TO orbit_app');
+  await migrator.query(`GRANT UPDATE ("currentReceiptId", "externalOrderNumber", "orderId", "reviewId", "draftVersion", "customerId", "handoffAt")
+    ON "CommerceOrderImport" TO orbit_app`);
+  await migrator.query('GRANT SELECT, INSERT ON "CommerceOrderImportRevision", "CommerceOrderLineLink" TO orbit_app');
   // CH1.2: stored v1 answers are written once and removed by retention.
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "ApiIdempotencyKey" TO orbit_app');
   // ADR 0017: applied plans, handoffs and coding work orders stay as the

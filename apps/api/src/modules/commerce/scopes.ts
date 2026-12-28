@@ -1,6 +1,10 @@
 import type { ApiScopeDef } from "../../platform/modules/contributions.ts";
 
 export const commerceScopes = {
+  orderRead: "commerce:orders.read",
+  orderWrite: "commerce:orders.write",
+  orderRetry: "commerce:order_retry.write",
+  orderMappingRead: "commerce:order_mappings.read",
   installationRead: "commerce:installation.read",
   installationReport: "commerce:installation.report",
   channelRead: "commerce:channel.read",
@@ -19,6 +23,10 @@ export const commerceScopes = {
 } as const;
 
 export const commerceApiScopes: ApiScopeDef[] = [
+  { key: commerceScopes.orderRead, access: "read", description: { en: "Read order imports and status", de: "Bestellimporte und Status lesen" } },
+  { key: commerceScopes.orderWrite, access: "write", description: { en: "Submit external orders", de: "Externe Bestellungen einreichen" } },
+  { key: commerceScopes.orderRetry, access: "write", description: { en: "Retry accepted imports", de: "Angenommene Importe wiederholen" } },
+  { key: commerceScopes.orderMappingRead, access: "read", description: { en: "Read scoped order mappings", de: "Berechtigte Zuordnungen lesen" } },
   { key: commerceScopes.stockRead, access: "read", description: { en: "Read backed channel stock", de: "Gedeckten Kanalbestand lesen" } },
   { key: commerceScopes.stockConsume, access: "write", description: { en: "Report channel stock consumption", de: "Verbrauch von Kanalbestand melden" } },
   { key: commerceScopes.stockPublication, access: "write", description: { en: "Report applied channel stock", de: "Angewandten Kanalbestand melden" } },

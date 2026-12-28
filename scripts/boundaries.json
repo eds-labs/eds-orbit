@@ -292,7 +292,7 @@
       "module:crm"
     ],
     "module:crm": [],
-    "module:commerce": ["module:inventory", "module:sales"],
+    "module:commerce": ["module:crm", "module:finance", "module:inventory", "module:logistics", "module:sales"],
     "module:representatives": [
       "module:crm"
     ],

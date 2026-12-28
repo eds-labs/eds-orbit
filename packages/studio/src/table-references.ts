@@ -1484,6 +1484,19 @@ export const commerceStudioTables = {
   ]),
 } as const;
 
+export const commerceOrderImportStudioTable = registeredView({
+  id: "commerce.order-imports", viewKey: "commerce.order-imports.list", module: "commerce", entity: "orderImports",
+  label: text("Bestellimporte", "Order imports"), adapterId: "commerce.order-imports",
+  permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "none", actions: [],
+  pagination: { mode: "server", pageSize: 15, maxPageSize: 25 }, features: tableFeatures, filters: [],
+}, [
+  nativeColumn("externalOrderNumber", text("Externe Bestellnummer", "External order number"), identity, "text", "DEMO-001", { protected: true }),
+  nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), identity, "text", "Demo shop"),
+  nativeColumn("status", text("Importstatus", "Import status"), classification, "text", "Draft created"),
+  nativeColumn("sequence", text("Quellsequenz", "Source sequence"), audit, "text", "1"),
+  nativeColumn("acceptedAt", text("Empfangen", "Received"), audit, "dateTime", "2026-12-01T10:00:00Z"),
+].map((column) => ({ ...column, defaultVisible: true, sortable: false })));
+
 export const commercePriceStudioTable = registeredView({
   id: "commerce.prices", viewKey: "commerce.prices.list", module: "commerce", entity: "channelPrices",
   label: text("Kanalpreise", "Channel prices"), adapterId: "commerce.prices",
@@ -1565,6 +1578,7 @@ export const studioTableDefinitions = [
   dispatchListTable,
   ...supplierStudioTables,
   ...Object.values(commerceStudioTables),
+  commerceOrderImportStudioTable,
   ...Object.values(commerceCatalogStudioTables),
   ...Object.values(commerceMappingStudioTables),
   commercePriceStudioTable,

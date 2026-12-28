@@ -355,6 +355,7 @@ export async function createPartnerIdentity(
   name: string,
   confirmDistinct: boolean,
   kind?: "business" | "person",
+  taxId?: string,
 ) {
   const normalized = normalizeCounterpartyName(name);
   if (!normalized) throw new DomainError("PARTNER_NAME_INVALID", 422);
@@ -370,7 +371,7 @@ export async function createPartnerIdentity(
     }))
   )
     throw new DomainError("PARTNER_NAME_CONFLICT", 409);
-  const identity = await createCounterparty(tx, s, { name }, kind);
+  const identity = await createCounterparty(tx, s, { name, ...(taxId ? { taxId } : {}) }, kind);
   return { id: identity.id, name: identity.name };
 }
 
