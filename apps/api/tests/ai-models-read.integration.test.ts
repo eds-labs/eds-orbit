@@ -195,8 +195,8 @@ describe.skipIf(!enabled)("ai_models_get read (characterization)", () => {
   const organizationProfile = async () =>
     profileView(await authDb.aiProfile.findFirst({ where: { workspaceId } }));
   /** Every task route, in the order effectiveRoutes lists them. */
-  const routes = (fast: string, quality: string) => {
-    const table: Array<[string, number, "fast" | "quality"]> = [
+  const routes = (models: Record<"fast" | "standard" | "quality", string>) => {
+    const table: Array<[string, number, keyof typeof models]> = [
       ["chat_operator", 3000, "fast"],
       ["draft_social", 1800, "fast"],
       ["draft_blog", 1800, "quality"],
@@ -211,6 +211,7 @@ describe.skipIf(!enabled)("ai_models_get read (characterization)", () => {
       ["pm_analysis", 3000, "fast"],
       ["knowledge_evaluation", 6000, "fast"],
       ["knowledge_analysis", 12000, "fast"],
+      ["erp_transfer_mapping", 2400, "standard"],
       ["issue_triage", 1500, "fast"],
       ["creative_review", 1500, "fast"],
       ["agent_custom", 3000, "fast"],
@@ -218,7 +219,7 @@ describe.skipIf(!enabled)("ai_models_get read (characterization)", () => {
     return Object.fromEntries(
       table.map(([task, maxOutputTokens, tier]) => [
         task,
-        { model: tier === "fast" ? fast : quality, maxOutputTokens, provider: "openai", price: "current" },
+        { model: models[tier], maxOutputTokens, provider: "openai", price: "current" },
       ]),
     );
   };
@@ -272,7 +273,7 @@ describe.skipIf(!enabled)("ai_models_get read (characterization)", () => {
           standard: "synthetic-org",
           escalation: "synthetic-org-quality",
         },
-        routes: routes("synthetic-org", "synthetic-org-quality"),
+        routes: routes({ fast: "synthetic-org", standard: "synthetic-org", quality: "synthetic-org-quality" }),
         defaultProvider: "anthropic",
         anthropicTierRoutes: null,
         providerBudgets: {},
@@ -338,7 +339,7 @@ describe.skipIf(!enabled)("ai_models_get read (characterization)", () => {
         verifiedModels: ["synthetic-own", IMAGE_MODEL],
         prices: { "synthetic-own": "current", [IMAGE_MODEL]: "missing" },
         modelRoutes: routesOwn,
-        routes: routes("synthetic-own", "synthetic-own"),
+        routes: routes(routesOwn),
         defaultProvider: "openai",
         anthropicTierRoutes: null,
         providerBudgets: budgets,
