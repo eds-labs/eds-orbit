@@ -24,6 +24,48 @@
     await expectDenied("plugin:window|set_title", { value: "Disallowed" });
     await expectDenied("mock_print", { ...input, fixture: "invalid" });
 
+    const hardware = (request) => invoke("hardware_request", { request });
+    const snapshot = await hardware({ type: "snapshot" });
+    if (
+      snapshot.config.schemaVersion !== 1 ||
+      !snapshot.states.every((entry) => entry.simulated)
+    ) {
+      throw new Error("hardware-contract");
+    }
+    await expectDenied("hardware_request", {
+      request: { type: "openFile", path: "not-an-authorized-command" },
+    });
+    await expectDenied("hardware_request", {
+      request: { type: "snapshot", padding: "x".repeat(66_000) },
+    });
+    await expectDenied("hardware_request", {
+      request: {
+        type: "testPrint",
+        documentType: "shippingLabel",
+        requestId: "smoke-missing-target",
+        deviceId: "unconfigured-target",
+      },
+    });
+    const started = await hardware({
+      type: "testPrint",
+      documentType: "shippingLabel",
+      requestId: "smoke-print",
+    });
+    if (started.state !== "waiting" || started.spoolId !== null)
+      throw new Error("test-print-reservation");
+    while (true) {
+      const current = await hardware({ type: "snapshot" });
+      if (
+        current.attempts.some(
+          (attempt) =>
+            attempt.id === started.id && attempt.state === "simulated",
+        )
+      )
+        break;
+      if (Date.now() > readyBy) throw new Error("fixture-print-dispatch");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
     const open = Array.from(document.querySelectorAll("button")).find(
       (button) => button.textContent.trim() === "DEMO-101 öffnen",
     );
