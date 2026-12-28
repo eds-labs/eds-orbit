@@ -1,3 +1,10 @@
+## ERP AP08-WF.10.3 DEMO pilot closeout
+
+The [EDS-Labs pilot record](erp/requirements/ap08-wf10-3-eds-labs-pilot-extension.md)
+documents the live acceptance and pause of the pilot automation. See the
+[ERP rollout roadmap](erp/ROADMAP.md) and the separate
+[production activation proposal](erp/requirements/ap08-wf10-3-production-activation.md).
+
 ## ERP AP08-WF.10.2 release acceptance
 
 The [release acceptance record](erp/requirements/ap08-wf10-2-release-acceptance.md)
