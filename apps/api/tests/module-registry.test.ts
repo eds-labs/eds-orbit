@@ -289,7 +289,7 @@ describe("static module registry", () => {
     for (const table of ["CommerceInstallation", "CommerceChannel", "CommerceKeyChannelGrant", "CommerceInboxReceipt"]) {
       expect(registry.tableOwner.get(table)).toBe("commerce");
     }
-    expect([...registeredApiScopes().values()].filter(({ owner }) => owner === "commerce")).toHaveLength(5);
+    expect([...registeredApiScopes().values()].filter(({ owner }) => owner === "commerce")).toHaveLength(8);
     expect(registeredCommerceSalesChannels()).toBeTypeOf("function");
     expect(registeredCommerceSalesOrderImport()).toBeUndefined();
     expect(registeredCommerceSalesOrderReviewSource()).toBeUndefined();

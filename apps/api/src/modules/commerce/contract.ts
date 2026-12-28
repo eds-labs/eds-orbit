@@ -51,6 +51,9 @@ const supportedScopes: Readonly<Record<string, string>> = {
   "channel.read": commerceScopes.channelRead,
   "sync.read": commerceScopes.syncRead,
   "sync.report": commerceScopes.syncReport,
+  "catalog.read": commerceScopes.catalogRead,
+  "listing.read": commerceScopes.listingRead,
+  "listing.report": commerceScopes.listingReport,
 };
 
 type Grant = { capabilities: string[] };

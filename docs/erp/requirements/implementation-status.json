@@ -12011,120 +12011,132 @@
     {
       "requirementId": "EC-002",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-002"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-002",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Inventory article UUIDs and SKU are internal identities and are not linked to any external product.",
         "Gap or follow-up — Add channel/product identity mapping with a scoped uniqueness rule and a versioned lookup.",
-        "Audit dependencies — EC-001, ART-001"
+        "Audit dependencies — EC-001, ART-001",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
     {
       "requirementId": "EC-003",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-003"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-003",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — FinanceStockItem.variant is legacy display text, with no associated external variant key.",
         "Gap or follow-up — Establish the sellable variant identity and channel variant relation before publishing.",
-        "Audit dependencies — EC-001, EC-002, inventory"
+        "Audit dependencies — EC-001, EC-002, inventory",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
     {
       "requirementId": "EC-004",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-004"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-004",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales externalKey pins native order/offer idempotency and does not identify a listing.",
         "Gap or follow-up — Map an external listing and its lifecycle independently of Orders and Products.",
-        "Audit dependencies — EC-001, EC-002"
+        "Audit dependencies — EC-001, EC-002",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
     {
       "requirementId": "EC-005",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-005"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-005",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — InventoryArticle.sku is internal and has no corresponding channel-specific SKU alias.",
         "Gap or follow-up — Version external SKU aliases per channel and handle duplicate or conflict cases.",
-        "Audit dependencies — EC-001, ART-001"
+        "Audit dependencies — EC-001, ART-001",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
     {
       "requirementId": "EC-006",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-006"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-006",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — No marketplace offer number or ASIN is associated with an article or channel.",
         "Gap or follow-up — Define provider-specific external identifiers and their scope, independent of GTIN.",
-        "Audit dependencies — EC-001, EC-004, EC-034"
+        "Audit dependencies — EC-001, EC-004, EC-034",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
     {
       "requirementId": "EC-007",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-007"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-007",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — CMS has an editorial publication lifecycle and Inventory has no per-channel product publish state.",
         "Gap or follow-up — Persist and expose the listing draft, active, published and error lifecycle with reconciliation.",
-        "Audit dependencies — EC-004, EC-024"
+        "Audit dependencies — EC-004, EC-024",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
@@ -12484,7 +12496,8 @@
       },
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-025",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12492,7 +12505,8 @@
         "Observed — Inventory optimistic versions and historical Sales revisions are local source versions.",
         "Gap or follow-up — Track synchronized source and target versions separately to reject stale replay.",
         "Audit dependencies — EC-002, EC-023, EC-027",
-        "AP06.02 stores discovery source sequences, channel revisions, scoped cursors and monotonic checkpoints for channel profiles."
+        "AP06.02 stores discovery source sequences, channel revisions, scoped cursors and monotonic checkpoints for channel profiles.",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-27T20:06:00Z"
     },
@@ -12553,7 +12567,8 @@
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-028",
         "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.03.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12562,7 +12577,8 @@
         "Gap or follow-up — Publish versioned Products, Availability, Reservation, Orders and callbacks, plus compatibility/retry tests. The API itself is a machine surface.",
         "Audit dependencies — ARC-003, EC-015, EC-018",
         "AP06.01 exercises the Commerce gate in the existing v1 frame and checks compatibility of the existing v1 operations. Public Commerce routes remain in the subsequent package acceptance scope.",
-        "AP06.02 publishes the machine installation and channel control-plane routes, with auth, type definitions, retries and synchronization in v1."
+        "AP06.02 publishes the machine installation and channel control-plane routes, with auth, type definitions, retries and synchronization in v1.",
+        "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance."
       ],
       "lastReviewedAt": "2026-12-27T20:06:00Z"
     },

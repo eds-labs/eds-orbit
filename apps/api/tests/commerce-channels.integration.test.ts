@@ -295,4 +295,172 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       state: "rejected", reasonCodes: ["COMMERCE_AUTHORITY_UNAVAILABLE"],
     });
   });
+
+  it("binds generic listings to eligible native articles and delivers revisioned withdrawals", async () => {
+    const source = await installation("Catalog fixture");
+    const enrollment = await issue(source);
+    const declared = [...capabilities, "catalog.read", "listing.read", "listing.report"];
+    const declaration = await machine(enrollment.token, prefix + "/installation/capabilities", "PUT", {
+      protocolVersion: "v1", connectorVersion: "1.0", expectedRevision: source.revision, capabilities: declared,
+    });
+    expectStatus(declaration, 200);
+    const install = declaration.json<Identity>();
+    const accountResponse = await member("/commerce/accounts", "POST", {
+      ...accountIdentity, externalAccountId: "catalog-account", installationId: install.id, name: "Catalog account",
+    });
+    expectStatus(accountResponse, 201);
+    const account = await activate("accounts", accountResponse.json<Identity>());
+    const channels: Identity[] = [];
+    for (const n of [1, 2, 3]) {
+      const row = await member("/commerce/channels", "POST", {
+        accountId: account.id, externalChannelId: `catalog-shop-${n}`, name: `Catalog shop ${n}`,
+        kind: "shop", locale: "de-DE", currency: "EUR", capabilities: declared,
+      });
+      expectStatus(row, 201);
+      channels.push(await activate("channels", row.json<Identity>()));
+    }
+    const key = await issue(install, [], { grants: channels.map(({ id: channelId }) => ({ channelId, capabilities: declared })) });
+    const isolatedKey = await issue(install, [], { grants: [{ channelId: channels[1]!.id, capabilities: declared }] });
+
+    async function createArticle(sku: string) {
+      const response = await member("/inventory/articles", "POST", { sku, name: sku, baseUnitCode: "piece", activate: true });
+      expectStatus(response, 200);
+      return response.json().id as string;
+    }
+    const articleId = await createArticle("AP06-03-BASE");
+    const catalogGroup = async (path: string, data: object) => {
+      const response = await member("/inventory/" + path, "POST", data);
+      expectStatus(response, 200);
+      return response.json();
+    };
+    const taxonomy = await catalogGroup("attribute-groups", { code: "CATALOG_TEST", name: "Synthetic catalog attributes" });
+    const axis = await catalogGroup("attributes", {
+      code: "CATALOG_SIZE", name: "Synthetic size", groupId: taxonomy.id, kind: "single", variantAxis: true,
+    });
+    const red = await catalogGroup(`attributes/${axis.id}/options`, { code: "SHORT", name: "Short" });
+    const blue = await catalogGroup(`attributes/${axis.id}/options`, { code: "LONG", name: "Long" });
+    const { group } = await catalogGroup("variant-groups", {
+      code: "CATALOG_SHIRT", name: "Synthetic shirt", baseUnitCode: "piece", axisIds: [axis.id],
+    });
+    const groupId = group.id;
+    const variantFixture = await catalogGroup(`variant-groups/${groupId}/apply`, {
+      version: group.version, activate: true,
+      variants: [{ sku: "AP06-03-VARIANT", optionIds: [red.id] }, { sku: "AP06-03-SIBLING", optionIds: [blue.id] }],
+    });
+    const variantId = variantFixture.variants.find(({ sku }: { sku: string }) => sku === "AP06-03-VARIANT").articleId as string;
+    const siblingId = variantFixture.variants.find(({ sku }: { sku: string }) => sku === "AP06-03-SIBLING").articleId as string;
+    const assignments = "/commerce/catalog/assignments";
+    const channelIds = channels.map(({ id }) => id);
+    const [first, second, third] = channelIds as [string, string, string];
+    const nativeListings = "/commerce/catalog/listings";
+    const mainPath = `${prefix}/channels/${first}`;
+    const sync = mainPath + "/catalog-sync";
+    const assign = (subjects: { kind: string; id: string }[], ids: string[], status = "active") =>
+      member(assignments, "POST", { subjects, channels: ids, status });
+    const article = { kind: "article", id: articleId };
+    expectStatus(await assign([article], channelIds), 200);
+    expect((await assign([article], channelIds)).json().changed).toBe(0);
+    expectStatus(await assign([{ kind: "article", id: variantId }], [first]), 200);
+    expectStatus(await machine(key.token, mainPath + `/articles/${siblingId}`), 404);
+    expectStatus(await assign([{ kind: "variant-group", id: groupId }], [second]), 200);
+    expect((await machine(key.token, `${prefix}/channels/${second}/articles/${groupId}/variants`)).json().items.length).toBe(2);
+    expectStatus(await assign([{ kind: "article", id: siblingId }], [second], "inactive"), 200);
+    expect((await machine(key.token, `${prefix}/channels/${second}/articles/${groupId}/variants`)).json().items).toMatchObject([
+      { id: variantId, assignment: "inherited", variantGroupId: groupId },
+    ]);
+    const found = await machine(key.token, mainPath + "/articles?q=BASE&limit=1");
+    expectStatus(found, 200);
+    expect(found.json().items).toMatchObject([{ id: articleId, assignment: "direct" }]);
+    expectStatus(await machine(isolatedKey.token, mainPath + "/articles"), 404);
+    expectStatus(await member(assignments, "POST", { subjects: [article], channels: [first], status: "removed" }, primary, "editor"), 403);
+    expect((await member(`/commerce/catalog/subjects/article/${articleId}`)).json().listings).toEqual([]);
+
+    const create = async (target: string, remoteId: string, nativeId = articleId) => {
+      const response = await member(nativeListings, "POST", {
+        channelId: target, articleId: nativeId,
+        references: { externalListingId: remoteId, externalSku: "SAME-SKU", externalProductId: "GROUPED" },
+      });
+      expectStatus(response, 201);
+      return response.json();
+    };
+    const listing = await create(first, "remote-main");
+    const parallel = await create(second, "remote-secondary");
+    const variantListing = await create(first, "remote-variant", variantId);
+    expect(listing.desiredState).toBe("unpublished");
+    expect(parallel.references.externalListingId).toBe("remote-secondary");
+    expectStatus(await machine(key.token, mainPath + "/listing-references?externalProductId=GROUPED"), 409);
+    expect((await machine(key.token, mainPath + "/listing-references?externalProductId=GROUPED&externalListingId=remote-variant")).json().id).toBe(variantListing.id);
+    expectStatus(await machine(key.token, mainPath + `/listings/${parallel.id}`), 404);
+    const intended = await member(`${nativeListings}/${listing.id}`, "PATCH", { expectedRevision: listing.revision, desiredState: "published" });
+    expectStatus(intended, 200);
+    const publication = mainPath + `/listings/${listing.id}/publication-report`;
+    const report = {
+      eventRef: "published-1", expectedTargetRevision: intended.json().targetRevision, sourceRevision: "platform-1",
+      sequence: 1, observedState: "published", references: { externalIdentifiers: [{ kind: "asin", value: "FICTITIOUS" }] },
+    };
+    const writeOnly = await issue(install, [], {
+      scopes: [commerceScopes.channelRead, commerceScopes.listingReport],
+      grants: [{ channelId: first, capabilities: ["channel.read", "listing.report"] }],
+    });
+    expectStatus(await machine(writeOnly.token, publication, "PUT", report), 403);
+    const accepted = await machine(key.token, publication, "PUT", report);
+    expectStatus(accepted, 200);
+    expect(accepted.json()).toMatchObject({ desiredState: "published", observedState: "published", references: { externalIdentifiers: [{ kind: "asin", value: "FICTITIOUS" }] } });
+    expectStatus(await machine(key.token, publication, "PUT", report), 200);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, eventRef: "same-sequence" }), 409);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, eventRef: "stale-target", sequence: 2, expectedTargetRevision: listing.targetRevision }), 409);
+    expect((await machine(key.token, mainPath + "/listing-references?identifierKind=asin&identifierValue=FICTITIOUS")).json().id).toBe(listing.id);
+
+    const ack = await machine(key.token, sync + "/snapshots", "POST", { stream: "article-listing", schemaRevision: 1 });
+    expectStatus(ack, 202);
+    const { id: snapshotId, baseCursor } = ack.json();
+    const snapshotUrl = sync + `/snapshots/${snapshotId}/items`;
+    const firstPage = await machine(key.token, snapshotUrl + "?limit=1");
+    expectStatus(firstPage, 200);
+    expect(firstPage.json().items).toHaveLength(1);
+    expect(firstPage.json().nextCursor).toBeTruthy();
+
+    expectStatus(await assign([article], [first], "removed"), 200);
+    expectStatus(await machine(key.token, publication, "PUT", { ...report, sequence: 3, eventRef: "after-removal" }), 404);
+    expectStatus(await machine(key.token, mainPath + `/listings/${listing.id}`), 404);
+    const snapshotAfter = await machine(key.token, snapshotUrl);
+    expectStatus(snapshotAfter, 200);
+    expect(snapshotAfter.json().items.map(({ resourceId }: { resourceId: string }) => resourceId)).not.toContain(articleId);
+    const changes = await machine(key.token, sync + `/changes?stream=article-listing&cursor=${baseCursor}`);
+    expectStatus(changes, 200);
+    expect(changes.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "article", resourceId: articleId, operation: "tombstone" }),
+      expect.objectContaining({ kind: "listing", resourceId: listing.id, operation: "tombstone" }),
+    ]));
+    expect(changes.json().items.every((item: { payload?: object }) => item.payload === undefined)).toBe(true);
+    const appliedCursor = changes.json().highWatermark;
+    expectStatus(await machine(key.token, sync + "/checkpoints", "POST", { stream: "article-listing", checkpointRef: "applied", appliedCursor }), 200);
+    const reconciliation = await machine(key.token, sync + "/reconciliations", "POST", { stream: "article-listing", reconciliationRef: "reconciled", appliedCursor });
+    expectStatus(reconciliation, 202);
+    expect(reconciliation.json().result).toMatchObject({ behind: false, needsSnapshot: false });
+
+    // A native sales block removes exposure even when the channel assignment is still active.
+    const variantRecord = await member(`/inventory/articles/${variantId}`);
+    expect(variantRecord.json().master.salesEnabled).toBe(true);
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.inventoryArticle.update({
+      where: { id: variantId, workspaceId: primary.workspaceId, projectId: primary.projectId },
+      data: { salesEnabled: false, version: { increment: 1 } },
+    }));
+    expectStatus(await machine(key.token, mainPath + `/articles/${variantId}`), 404);
+    const blocked = await machine(key.token, sync + `/changes?stream=article-listing&cursor=${appliedCursor}`);
+    expectStatus(blocked, 200);
+    expect(blocked.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ resourceId: variantId, operation: "tombstone" }),
+      expect.objectContaining({ resourceId: variantListing.id, operation: "tombstone" }),
+    ]));
+
+    const inactive = await member(`/commerce/channels/${third}/status`, "POST", { status: "inactive", expectedRevision: channels[2]!.revision });
+    expectStatus(inactive, 200);
+    expectStatus(await assign([article], [third]), 404);
+    expectStatus(await machine(key.token, `${prefix}/channels/${third}/articles`), 404);
+    const unchanged = await member(`/inventory/articles/${articleId}`);
+    expectStatus(unchanged, 200);
+    expect(unchanged.json()).toMatchObject({ sku: "AP06-03-BASE", name: "AP06-03-BASE" });
+  });
+
 });

@@ -1,9 +1,11 @@
-import { Cable, LayoutDashboard, ShoppingBag, Store } from "lucide-react";
+import { Cable, LayoutDashboard, Package, ShoppingBag, Store } from "lucide-react";
 import { commerceWorkspaceViews } from "../../../../../packages/module-contracts/src/erp-navigation";
 import type { WebModule } from "@/platform/shell/types";
+import { CommerceCatalog } from "./catalog";
 import { CommerceAccounts, CommerceChannels, CommerceInstallations, CommerceOverview } from "./workspace";
 
 const viewComponents = {
+  "commerce-catalog": { component: CommerceCatalog, icon: Package },
   "commerce-overview": { component: CommerceOverview, icon: LayoutDashboard },
   "commerce-channels": { component: CommerceChannels, icon: Store },
   "commerce-accounts": { component: CommerceAccounts, icon: ShoppingBag },

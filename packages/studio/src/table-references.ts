@@ -1481,6 +1481,36 @@ export const commerceStudioTables = {
   ]),
 } as const;
 
+export const commerceCatalogStudioTables = {
+  assignments: registeredView({
+    id: "commerce.article-assignments", viewKey: "commerce.article-assignments.list", module: "commerce",
+    entity: "articleAssignments", label: text("Artikel-Kanal-Zuordnungen", "Article-channel assignments"),
+    adapterId: "commerce.article-assignments", permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [filter("status", text("Status", "Status"), "directory", "enum", { values: ["active", "inactive", "removed"] })],
+  }, [
+    nativeColumn("subjectName", text("Artikel oder Variantengruppe", "Article or variant group"), identity, "text", "Sample article", { protected: true }),
+    nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), classification, "text", "Example Store"),
+    commerceStatus,
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false }))),
+  listings: registeredView({
+    id: "commerce.listings", viewKey: "commerce.listings.list", module: "commerce",
+    entity: "listings", label: text("Listings", "Listings"),
+    adapterId: "commerce.listings", permission: "commerce.read", writePermission: "commerce.manage",
+    rowSelection: "none", actions: [], pagination: { mode: "server", pageSize: 25, maxPageSize: 100 },
+    features: tableFeatures, filters: [commerceFilter],
+  }, [
+    nativeColumn("articleName", text("Artikel", "Article"), identity, "text", "Sample article", { protected: true }),
+    nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), classification, "text", "Example Store"),
+    commerceStatus,
+    nativeColumn("desiredState", text("Gewünscht", "Desired"), classification, "text", "unpublished"),
+    nativeColumn("observedState", text("Zurückgemeldet", "Observed"), classification, "text", "unknown"),
+    nativeColumn("externalSku", text("Externe SKU", "External SKU"), identity, "text", "STORE-123"),
+    nativeColumn("lastSyncAt", text("Letzter Abgleich", "Last synchronization"), audit, "dateTime", "2026-12-27T14:30:00Z"),
+    nativeColumn("errorCode", text("Fehlerstatus", "Error status"), audit, "text", "CONNECTOR_UNAVAILABLE"),
+  ].map((column) => ({ ...column, defaultVisible: true, sortable: false }))),
+} as const;
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1497,6 +1527,7 @@ export const studioTableDefinitions = [
   dispatchListTable,
   ...supplierStudioTables,
   ...Object.values(commerceStudioTables),
+  ...Object.values(commerceCatalogStudioTables),
   articleStockTable,
   warehousesTable,
   warehouseLocationsTable,

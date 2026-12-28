@@ -165,6 +165,11 @@
   ],
   "exceptions": [
     {
+      "id": "article-commerce-channel-assignments",
+      "mode": "protected-action",
+      "integration": "Channel assignments and listing operations use the native Commerce panel. Commerce permissions, the Inventory draft and published Studio layouts stay independent."
+    },
+    {
       "id": "article-lifecycle",
       "mode": "protected-action",
       "integration": "Vorhandene Anlage-, Archivierungs- und Lebenszyklusaktionen bleiben native Fachaktionen."

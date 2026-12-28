@@ -46,7 +46,7 @@ const labels = {
   accounts: { en: "Platform accounts", de: "Plattformkonten" },
   channels: { en: "Sales channels", de: "Verkaufskanäle" },
 } as const;
-const controlCapabilities = ["channel.read", "sync.read", "sync.report"];
+const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report"];
 const formValue = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 function useCommerce() {

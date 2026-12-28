@@ -135,3 +135,5 @@ export { createPosition } from "./articles.ts";
 export { inventoryCode } from "./identity-schemas.ts";
 export { READ as INVENTORY_READ, WRITE as INVENTORY_WRITE } from "./permissions.ts";
 export { MAX_STOCK_QUANTITY } from "./stock-balances.ts";
+
+export { commerceCatalogReferences } from "./commerce-catalog.ts";

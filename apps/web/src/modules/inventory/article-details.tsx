@@ -31,6 +31,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
+import { CommerceArticleChannels } from "@/platform/commerce/article-channels";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -2503,6 +2504,7 @@ export function ArticleDetails({
           {requiredFieldAction}
           {body}
         </Panel>
+        <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
       </RecordWorkspace>
     );
     return <ArticlePricingWorkspace key={detail.id} article={detail}>{workspace}</ArticlePricingWorkspace>;
@@ -2562,6 +2564,7 @@ export function ArticleDetails({
           {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
         </div>
         {requiredFieldAction}
+        <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
         {studioBody}
         {studioLayout.loading && !activeStudioLayout ? (
           <Loading label={L("Schnellbearbeitungslayout wird geladen …", "Loading quick edit layout…")} />
@@ -2604,6 +2607,7 @@ export function ArticleDetails({
           label={L("Artikelbereiche", "Article sections")}
         >
           {body}
+          <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
         </RecordTabs>
       </ResizableRecordPane>
     </>

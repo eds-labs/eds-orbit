@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Plus } from "lucide-react";
 import { useWorkspace } from "@/components/workspace-context";
+import { CommerceAssignmentDialog, useCommerceCatalog } from "@/platform/commerce/article-channels";
 import {
   Alert,
   Button,
@@ -228,6 +229,8 @@ function ArticleWorkspace({
   useEffect(() => {
     if (explicitOpen) clearArticleVisit(scopeKey);
   }, [explicitOpen, scopeKey]);
+  const commerceCatalog = useCommerceCatalog();
+  const [commerceAssignOpen, setCommerceAssignOpen] = useState(false);
   const { project, identity } = useWorkspace();
   const { features } = useShell();
   const quickEnabled = features?.studioQuickEdit === true;
@@ -1394,6 +1397,12 @@ function ArticleWorkspace({
           actions={
             <>
               <ErpPageStar />
+              {commerceCatalog.enabled && commerceCatalog.manage && write && !unavailable && !stockOperation && !stockOverview && !categoryOverview &&
+                <Button type="button" size="sm" variant="outline" disabled={!visibleItems.length}
+                  onClick={() => setCommerceAssignOpen(true)}>
+                  {L("Kanäle zuordnen", "Assign sales channels")}
+                </Button>}
+
               {write && !unavailable && !stockOperation && (
                 <>
                   {!categoryOverview && (
@@ -1839,6 +1848,11 @@ function ArticleWorkspace({
           </>}
         />
       </div>
+      {commerceAssignOpen && <CommerceAssignmentDialog
+        articles={visibleItems.map(({ id, sku, name }) => ({ id, name: `${sku} · ${name}` }))}
+        onClose={() => setCommerceAssignOpen(false)}
+        onSaved={() => { setCommerceAssignOpen(false); detail.refresh(); list.refresh(); }}
+      />}
       {transition.dialog}
       {write && !unavailable && createOpen && (
         <CreateArticleDialog

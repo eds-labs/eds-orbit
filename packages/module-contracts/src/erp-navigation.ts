@@ -74,6 +74,7 @@ export const commerceWorkspaceViews = [
   { id: "commerce-channels", path: "channels", label: { en: "Sales channels", de: "Verkaufskanäle" } },
   { id: "commerce-accounts", path: "accounts", label: { en: "Platform accounts", de: "Plattformkonten" } },
   { id: "commerce-installations", path: "installations", label: { en: "Connector installations", de: "Connector-Installationen" } },
+  { id: "commerce-catalog", path: "catalog", label: { en: "Articles and listings", de: "Artikel und Listings" } },
 ] as const;
 
 const read = (moduleId: string, permission = `${moduleId}.read`) => [

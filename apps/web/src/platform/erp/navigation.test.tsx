@@ -176,7 +176,7 @@ describe("ERP targets on the project route table", () => {
         moduleShown: (id) => id === moduleId,
       }).filter(({ id }) => id.startsWith("commerce-"));
     expect(targetsFor("commerce").map(({ label }) => label)).toEqual([
-      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen",
+      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen", "Artikel und Listings",
     ]);
     expect(targetsFor("inventory")).toEqual([]);
     expect(active("commerce-channels")?.id).toBe("commerce-channels");

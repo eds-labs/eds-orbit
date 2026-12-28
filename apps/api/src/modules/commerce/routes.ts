@@ -62,7 +62,7 @@ function paging<S extends typeof nativeQuery | typeof channelsQuery>(raw: unknow
 const jsonSchema = (schema: z.ZodType, io: "input" | "output" = "output") =>
   z.toJSONSchema(schema, { io, target: "draft-7", unrepresentable: "any" });
 const validateInHandler = () => (value: unknown) => ({ value });
-function machineOptions(
+export function machineOptions(
   schema: z.ZodType,
   options: { status?: number; body?: z.ZodType; query?: z.ZodType; delivery?: boolean } = {},
 ) {
@@ -107,7 +107,7 @@ async function installView(tx: DbTx, principal: ApiPrincipal, row: Awaited<Retur
   });
 }
 
-async function finishMachine<T>(req: FastifyRequest, reply: FastifyReply, scope: string, operation: (tx: DbTx, principal: ApiPrincipal) => Promise<T>) {
+export async function finishMachine<T>(req: FastifyRequest, reply: FastifyReply, scope: string, operation: (tx: DbTx, principal: ApiPrincipal) => Promise<T>) {
   reply.header("Cache-Control", "private, no-store");
   return inV1(req, scope, async (tx, principal) => {
     if (!principal.commerceInstallationId) throw commerceNotFound();
@@ -116,7 +116,7 @@ async function finishMachine<T>(req: FastifyRequest, reply: FastifyReply, scope:
   });
 }
 
-function writeMachine(req: FastifyRequest, reply: FastifyReply, tx: DbTx, principal: ApiPrincipal, operation: () => Promise<V1Result>) {
+export function writeMachine(req: FastifyRequest, reply: FastifyReply, tx: DbTx, principal: ApiPrincipal, operation: () => Promise<V1Result>) {
   if (req.headers["idempotency-key"] === undefined) throw new DomainError("IDEMPOTENCY_KEY_REQUIRED", 422);
   return idempotent(tx, principal, req, reply, operation);
 }

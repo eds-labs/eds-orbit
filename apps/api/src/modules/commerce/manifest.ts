@@ -14,5 +14,6 @@ export const commerceModule: ServerModule = {
     "CommerceKeyBinding", "CommerceKeyChannelGrant", "CommerceDiscoveryProposal",
     "CommerceInboxReceipt", "CommerceSyncState", "CommerceChannelChange",
     "CommerceSyncSnapshot", "CommerceSyncCursor",
+    "CommerceArticleAssignment", "CommerceListing", "CommerceCatalogProjection",
   ],
 };

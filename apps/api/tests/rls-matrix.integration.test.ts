@@ -315,6 +315,9 @@ const PROJECT_TABLES = [
   "CommerceChannelChange",
   "CommerceSyncSnapshot",
   "CommerceSyncCursor",
+  "CommerceArticleAssignment",
+  "CommerceListing",
+  "CommerceCatalogProjection",
   // Stored answers of v1 writes (ADR 0029, CH1.2).
   "ApiIdempotencyKey",
   // Content module (ADR 0029, CH1.6).
@@ -579,6 +582,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     ImageProvenance: [true, true, false, false],
     // CH1.2: a stored v1 answer is written once and removed by retention.
     ApiIdempotencyKey: [true, true, false, true],
+    CommerceArticleAssignment: [true, true, true, false],
+    CommerceListing: [true, true, true, false],
     CommerceInstallation: [true, true, true, false],
     CommercePlatformAccount: [true, true, true, false],
     CommerceChannel: [true, true, true, false],
@@ -2190,6 +2195,16 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     const position = { ...profile, revision: 1, contextHash: "a".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) };
     const cursor = await tx.commerceSyncCursor.create({ data: position });
     await tx.commerceSyncSnapshot.create({ data: { ...position, cursorId: cursor.id, payload: {} } });
+    const articleId = randomUUID();
+    await tx.commerceArticleAssignment.create({ data: {
+      ...tenant, channelId: channel.id, subjectKind: "article", subjectId: articleId,
+    } });
+    const listing = await tx.commerceListing.create({ data: {
+      ...tenant, channelId: channel.id, articleId, externalIdentifiers: [],
+    } });
+    await tx.commerceCatalogProjection.create({ data: {
+      ...tenant, channelId: channel.id, kind: "listing", resourceId: listing.id, revision: 1, payload: {},
+    } });
   }
 
   async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {

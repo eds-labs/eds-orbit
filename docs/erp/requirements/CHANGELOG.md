@@ -1,5 +1,10 @@
 # ERP requirements changelog
 
+## 2026-12-27 — AP06.03 Commerce article assignments and listings
+
+- Recorded channel assignments, variant inheritance, listing identity and publication observations with the article-listing synchronization feed.
+- Added [AP06.03 implementation and validation evidence](orbit-erp-ap06/AP06.03.md) for EC-002–007, EC-025 and EC-028.
+
 ## 2026-12-27 — AP06.02 Commerce channels
 
 - Recorded Orbit connector installations, platform accounts, sales channels, discovery and the common channel-profile synchronization stream for EC-001 and EC-023–028.

@@ -6,7 +6,7 @@ export const commerceChannelKind = z.enum(["shop", "marketplace"]);
 // Capability IDs describe protocol operations. Unsupported entries are kept
 // as declarations and never imply authority or availability.
 export const commerceDomains = [
-  "articles", "variants", "categories", "attributes", "media", "listings",
+  "catalog", "listing", "articles", "variants", "categories", "attributes", "media", "listings",
   "pricing", "availability", "reservations", "orders", "customers",
   "shipping_methods", "shipments", "tracking", "payment_methods", "payments", "cancellations", "returns",
 ] as const;

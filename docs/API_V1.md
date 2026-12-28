@@ -84,3 +84,22 @@ An ordinary project key retains its existing neutral price-list and quote behavi
 Both operations use `Cache-Control: private, no-store` and the v1 preview request limit. The machine quote uses an anonymous pricing context. Its input accepts concrete articles, sale units and dates. It rejects customer, stock position, manual tax and manual price inputs. Its response is restricted to public price decision values and revision references. Conditions, purchase costs, margin evidence, approval candidates and member identifiers remain internal.
 
 Sales records the internal v1 domain event `sales.commerce_price.changed` with the project-scoped native publication. Data carries the affected source kind, revision ID and version and any applicable article, list or channel reference. Replayed writes return the original revision and create no second event. Failed transactions leave no event. The event is available to future internal subscribers through the domain-event registry. It is not a public webhook or pricing feed.
+
+## ERP Commerce articles and listings
+
+AP06.03 adds these machine operations under `/api/v1/commerce/channels/{channelId}`. An active installation, channel and explicit grant are required. The credential additionally needs `commerce:channel.read` and effective `channel.read` capability.
+
+| Operation | Scope | Result |
+| --- | --- | --- |
+| `GET /articles` | `commerce:catalog.read` | Eligible assigned articles, including sellable variants. Accepts `limit`, `cursor`, `q` and `variantGroupId`. |
+| `GET /articles/{articleId}` | `commerce:catalog.read` | Current native article reference and source version for the channel. |
+| `GET /articles/{articleId}/variants` | `commerce:catalog.read` | Eligible variants of an exposed article's group. An exposed native group reference also works as the parent. |
+| `GET /listings`, `GET /listings/{listingId}` | `commerce:listing.read` | Current listings for eligible assignments, with desired and observed publication state. |
+| `GET /listing-references` | `commerce:listing.read` | Match all supplied external references within the channel. Zero matches return 404. Multiple matches return `409 COMMERCE_EXTERNAL_REFERENCE_AMBIGUOUS`. |
+| `PUT /listings/{listingId}/publication-report` | `commerce:listing.report` | Requires listing read authority. Record the connector's observation using `eventRef`, monotonic `sequence`, `sourceRevision` and the current `expectedTargetRevision`. |
+
+External reference lookup accepts `externalProductId`, `externalVariantId`, `externalListingId`, `externalSku` and an optional `identifierKind` plus `identifierValue` pair. A report can set exact external references. It cannot change publication intent or create an assignment. The desired status remains `unpublished` until a permitted user changes it. Read `observedFor` to identify which target revision the connector last acknowledged.
+
+The `/catalog-sync` routes serve the `article-listing` stream. They require both catalog and listing read authority plus the appropriate sync scope and capability. Request a snapshot with `POST /catalog-sync/snapshots`, page its `/snapshots/{snapshotId}/items` using an opaque cursor, then call `GET /catalog-sync/changes?stream=article-listing&cursor=...`. Changes carry a stable event ID, revision, resource kind, resource ID and operation. Tombstones have no resource payload. A withdrawal can omit an older item from the snapshot before that snapshot expires. Continue to the returned next cursor even after an empty page. Checkpoint applied positions through `POST /catalog-sync/checkpoints`. Reconciliation uses `POST /catalog-sync/reconciliations` and `GET /catalog-sync/reconciliations/{receiptId}`. Writes require `Idempotency-Key`.
+
+Send a new snapshot request after a 410 cursor response. Channel reactivation invalidates old authorization contexts. A still-authorized feed may receive tombstones for an inactive channel. Current article and listing reads and status updates require an active channel. The price and exact binary media publication contracts remain separate work packages.
