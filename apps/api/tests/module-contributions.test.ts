@@ -124,6 +124,7 @@ describe("module contributions", () => {
         // Live checks and scheduled content publications (ADR 0029, CH1.10, CH1.11).
         "cms_live_check",
         "cms_publish",
+        "commerce_discovery",
         "creative_preview",
         "domain_event",
         "email_archive",
@@ -173,6 +174,13 @@ describe("module contributions", () => {
     );
     const jobs = registeredJobs();
     expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
+    expect(registeredJobOwner("commerce_discovery")).toBe("commerce");
+    expect(jobs.get("commerce_discovery")).toMatchObject({
+      finalizeOnlyCurrentClaim: true,
+      onBlockedByPause: expect.any(Function),
+      onBlockedByModule: expect.any(Function),
+    });
+    expect(jobs.get("commerce_discovery")?.runWhilePaused).toBeUndefined();
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
     expect(registeredJobOwner("sales_order_review")).toBe("sales");
     for (const queue of ["sales-delivery-batch", "sales-order-batch", "sales-stock-redistribution"]) {
@@ -360,6 +368,7 @@ describe("module contributions", () => {
       "agent-schedule-notices",
       // Revocation-only cleanup remains active when native Analytics is disabled.
       "analytics-availability-cleanup",
+      "commerce-sync-retention",
       "seo-retention",
       "seo-keyword-retention",
       "matomo-schedule",
@@ -369,6 +378,9 @@ describe("module contributions", () => {
       "social-hold-sync",
       "released-post-watch",
     ]);
+    expect(registeredPeriodicTasks(new Set()).map((t) => t.name)).toContain(
+      "commerce-sync-retention",
+    );
     expect(registeredUserNotification("agent_schedule_status")?.owner).toBe("platform");
     // Support's task counts only while support is available (WP5.3, WP5.6).
     process.env.ORBIT_SUPPORT = "true";

@@ -34,6 +34,8 @@ const rasterNoise: Record<
   "erp-articles-empty-dark-en": { threshold: 0.008 },
   "erp-articles-error-light-en": { threshold: 0.008 },
   "erp-articles-initial-loading-light-en": { threshold: 0.008 },
+  // The pinned Linux capture rounds nine edge pixels by one RGB level.
+  "erp-article-full-native-mobile-dark-de": { threshold: 0.004 },
   "studio-quick-desktop-light-en": { threshold: 0.008 },
 };
 
