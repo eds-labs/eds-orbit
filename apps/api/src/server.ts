@@ -1,3 +1,14 @@
+import { desktopPacktischRequest, registerPacktischRoutes } from "./modules/packtisch/routes.ts";
+import {
+  isPacktischClientRequest,
+  packtischMachineAuth,
+  registerPacktischOAuth,
+} from "./platform/packtisch/oauth.ts";
+import {
+  packtischFactorPath,
+  packtischFactorResponse,
+  registerPacktischMfaStatus,
+} from "./platform/packtisch/mfa.ts";
 import { erpDataTransferRoutes } from "./modules/erp-data-transfer/routes.ts";
 import { recordModuleApiRoute } from "./platform/modules/contributions.ts";
 import { registerTeamReads } from "./platform/analytics/team-report.ts";
@@ -364,6 +375,7 @@ export async function buildServer(
       redact: {
         paths: [
           "req.headers.authorization",
+          'req.headers["x-orbit-pack-credential"]',
           "req.headers.cookie",
           'res.headers["set-cookie"]',
         ],
@@ -399,6 +411,11 @@ export async function buildServer(
     openapi: {
       info: { title: "EDS Orbit API", version: "1.0.0" },
       servers: [{ url: config.APP_ORIGIN }],
+      components: { securitySchemes: {
+        packtischBearer: { type: "http", scheme: "bearer", description: "Orbit Packtisch access token" },
+        packtischDevice: { type: "apiKey", in: "header", name: "x-orbit-pack-device" },
+        packtischCredential: { type: "apiKey", in: "header", name: "x-orbit-pack-credential" },
+      } },
     },
   });
   installOpenApiSchemas(app);
@@ -477,6 +494,8 @@ export async function buildServer(
     // OAuth clients (token, revoke, introspect) authenticate in the request itself.
     if (
       !isOriginExemptOAuth(config, req.method, req.url) &&
+      !packtischMachineAuth(config, req.method, pathOf(req.url)) &&
+      !desktopPacktischRequest(config, req) &&
       !/^\/api\/slack\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/interactions$/.test(
         req.url,
       ) &&
@@ -707,6 +726,12 @@ export async function buildServer(
     },
     handler: async (req, reply) => {
       const endpoint = pathOf(req.url);
+      if (packtischFactorPath(config, endpoint))
+        return sendWebResponse(reply, await packtischFactorResponse(
+          auth, req, endpoint, config, authRequestHeaders(config, req),
+        ));
+      if (endpoint.startsWith("/api/auth/oauth2/") && isPacktischClientRequest(req))
+        throw new DomainError("AUTH_ENDPOINT_DISABLED", 403);
       const permitted = [
         "/api/auth/sign-in/email",
         "/api/auth/sign-out",
@@ -728,6 +753,9 @@ export async function buildServer(
       );
     },
   });
+  registerPacktischMfaStatus(app, auth, config);
+  await registerPacktischOAuth(app, auth, config);
+  registerPacktischRoutes(app, auth, config);
   registerOAuthDiscovery(app, auth, config);
   registerMcpConnectRoutes(app, auth, config);
   app.get("/api/me", async (req) => {

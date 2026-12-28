@@ -357,6 +357,161 @@ export async function inspectPrintJob(tx: DbTx, scope: Scope, id: string) {
   return publicJob((await readJob(tx, scope, id)).row);
 }
 
+export type PrintDevice = {
+  stationId: string;
+  deviceId: string;
+  site: string;
+  routes: Record<string, string>;
+};
+
+async function checkDeviceRoute(
+  tx: DbTx,
+  scope: Scope,
+  data: JobData,
+  device: PrintDevice,
+) {
+  const routeId = device.routes[data.kind];
+  if (
+    !routeId ||
+    data.location.workplace !== device.stationId ||
+    data.location.site !== device.site
+  )
+    throw new DomainError("NOT_FOUND", 404);
+  const route = await resolvePrintRoute(tx, scope, data.kind, data.location);
+  if (
+    route.routeId !== routeId ||
+    route.errorCode ||
+    route.routing?.format !== "pdf" ||
+    route.routing.template !== data.template ||
+    (data.routeId &&
+      (data.routeId !== routeId || data.routeRevision !== route.routeRevision))
+  )
+    throw new DomainError(route.errorCode ?? "ERP_PRINT_ROUTE_CHANGED", 409);
+  return route;
+}
+
+async function requireBrowserPrint(tx: DbTx, scope: Scope, data: JobData) {
+  const workplace = outputId.safeParse(data.location.workplace);
+  if (
+    workplace.success &&
+    (await tx.packWorkstation.findFirst({
+      where: { ...tenant(scope), id: workplace.data },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("ERP_PRINT_DEVICE_REQUIRED", 409);
+}
+
+function requirePrintDeviceAttempt(
+  data: JobData,
+  attemptId: string,
+  device: PrintDevice,
+) {
+  const attempt = data.attempts.at(-1);
+  if (
+    attempt?.id !== attemptId ||
+    attempt.executor !== "device" ||
+    attempt.deviceId !== device.deviceId ||
+    attempt.stationId !== device.stationId
+  )
+    throw new DomainError("ERP_PRINT_ATTEMPT_CHANGED", 409);
+  return attempt;
+}
+
+export async function inspectDevicePrint(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  device: PrintDevice,
+) {
+  const { row, data } = await readJob(tx, scope, id);
+  const route = await checkDeviceRoute(tx, scope, data, device);
+  return {
+    job: publicJob(row),
+    routeId: route.routeId!,
+    routeRevision: route.routeRevision!,
+  };
+}
+
+export async function claimDevicePrint(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  requestId: string,
+  device: PrintDevice,
+) {
+  const { row, data } = await readJob(tx, scope, id);
+  const route = await checkDeviceRoute(tx, scope, data, device);
+  const current = data.attempts.at(-1);
+  if (current?.requestId === requestId) {
+    requirePrintDeviceAttempt(data, current.id, device);
+    return publicJob(row);
+  }
+  if (
+    data.state === "claimed" &&
+    data.claimedBy === scope.userId &&
+    current?.executor === "device" &&
+    current.deviceId === device.deviceId &&
+    current.stationId === device.stationId
+  )
+    return publicJob(row);
+  if (data.state !== "queued")
+    throw new DomainError("ERP_PRINT_NOT_CLAIMABLE", 409);
+  await assertCurrentArtifact(tx, scope, data);
+  const now = new Date();
+  const attempt = {
+    id: randomUUID(),
+    requestId,
+    executor: "device" as const,
+    state: "claimed" as const,
+    deviceId: device.deviceId,
+    stationId: device.stationId,
+    at: now.toISOString(),
+    expiresAt: new Date(now.getTime() + leaseMs).toISOString(),
+  };
+  return saveJob(
+    tx,
+    scope,
+    row,
+    {
+      ...data,
+      ...route,
+      claimedBy: scope.userId,
+      state: "claimed",
+      errorCode: null,
+      attempts: [...data.attempts, attempt],
+    },
+    "claimed",
+  );
+}
+
+export async function renewDevicePrint(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  attemptId: string,
+  device: PrintDevice,
+) {
+  const { row, data } = await readJob(tx, scope, id);
+  const attempt = requirePrintDeviceAttempt(data, attemptId, device);
+  await checkDeviceRoute(tx, scope, data, device);
+  if (data.state !== "claimed" || data.claimedBy !== scope.userId)
+    throw new DomainError("ERP_PRINT_RECONCILIATION_REQUIRED", 409);
+  return saveJob(
+    tx,
+    scope,
+    row,
+    {
+      ...data,
+      attempts: [
+        ...data.attempts.slice(0, -1),
+        { ...attempt, expiresAt: new Date(Date.now() + leaseMs).toISOString() },
+      ],
+    },
+    "claim_renewed",
+  );
+}
+
 async function assertCurrentArtifact(tx: DbTx, scope: Scope, data: JobData) {
   if (data.kind === "label")
     await readCurrentLabel(tx, scope, {
@@ -366,8 +521,23 @@ async function assertCurrentArtifact(tx: DbTx, scope: Scope, data: JobData) {
     });
 }
 
-export async function readPrintPdf(tx: DbTx, scope: Scope, id: string) {
+export async function readPrintPdf(
+  tx: DbTx,
+  scope: Scope,
+  id: string,
+  claim?: { attemptId: string; device: PrintDevice },
+) {
   const { data } = await readJob(tx, scope, id);
+  if (claim) {
+    const attempt = requirePrintDeviceAttempt(
+      data,
+      claim.attemptId,
+      claim.device,
+    );
+    await checkDeviceRoute(tx, scope, data, claim.device);
+    if (attempt.state !== "claimed" || data.claimedBy !== scope.userId)
+      throw new DomainError("ERP_PRINT_NOT_CLAIMABLE", 409);
+  } else await requireBrowserPrint(tx, scope, data);
   let bytes: Buffer;
   if (data.kind === "label") {
     const artifact = await resolvePrintArtifact(
@@ -417,6 +587,7 @@ export async function claimPrint(
   input: PrintClaim,
 ) {
   const { row, data } = await readJob(tx, scope, id);
+  await requireBrowserPrint(tx, scope, data);
   const current = data.attempts.at(-1);
   if (input.executor === "test") requirePrintTestExecutor();
   if (
@@ -484,8 +655,13 @@ export async function acknowledgePrint(
   scope: Scope,
   id: string,
   input: PrintAck,
+  device?: PrintDevice,
 ) {
   const { row, data } = await readJob(tx, scope, id);
+  if (device) {
+    requirePrintDeviceAttempt(data, input.attemptId, device);
+    await checkDeviceRoute(tx, scope, data, device);
+  } else await requireBrowserPrint(tx, scope, data);
   const previous = data.attempts.at(-1);
   if (
     !previous ||
@@ -503,7 +679,7 @@ export async function acknowledgePrint(
   if (previous.executor === "browser" && input.outcome === "accepted")
     throw new DomainError("ERP_PRINT_BROWSER_CONFIRMATION_REQUIRED", 409);
   if (
-    previous.executor === "test" &&
+    (previous.executor === "test" || previous.executor === "device") &&
     ["accepted", "printed"].includes(input.outcome) &&
     !input.receipt
   )

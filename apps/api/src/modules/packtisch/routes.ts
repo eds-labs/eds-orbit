@@ -1,0 +1,576 @@
+import { packArticleImage, packPackagingOptions } from "./options.ts";
+import { SALES_SETTINGS } from "../sales/contract.ts";
+import { authorize } from "../../platform/tenancy/permissions.ts";
+import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import {
+  acknowledgePackPrint,
+  claimPackPrint,
+  renewPackPrint,
+  reprintPackPrint,
+  stationPrintAck,
+  stationPrintClaim,
+  stationPrintPdf,
+  stationReprint,
+  submitPackPrint,
+  submitStationPrint,
+} from "./print.ts";
+import {
+  handoverPackShipment,
+  packHandoverInput,
+  packShipmentInput,
+  packShipmentStatus,
+  preparePackShipment,
+} from "./shipping.ts";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { printJobView } from "../../../../../packages/schemas/src/erp-document-output.ts";
+import { managedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
+import type { Config } from "../../../../../packages/config/src/index.ts";
+import {
+  authDb,
+  scoped,
+  type DbTx,
+} from "../../../../../packages/db/src/index.ts";
+import type { Scope } from "../../../../../packages/schemas/src/index.ts";
+import {
+  packAction,
+  packClaimInput,
+  packContextView,
+  packDeviceInput,
+  packEnrollInput,
+  packHeartBeatInput,
+  packId,
+  packOrderView,
+  packPackagingView,
+  packQueueQuery,
+  packQueueView,
+  packRecoveriesView,
+  packResolveInput,
+  packRouteInput,
+  packSessionView,
+  packStationInput,
+} from "../../../../../packages/schemas/src/packtisch.ts";
+import {
+  administrationEnabled,
+  systemAdminFor,
+} from "../../platform/administration/authz.ts";
+import { systemAudit } from "../../platform/administration/audit.ts";
+import { DomainError } from "../../platform/shared.ts";
+import { scopeFor, type Auth } from "../../platform/tenancy/auth.ts";
+import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
+import { packTenant } from "../../platform/packtisch/assignments.ts";
+import {
+  claimPackTask,
+  mutatePackSession,
+  packOrderDetails,
+  packQueue,
+  packRecoveries,
+  readPackSession,
+  resolvePackSession,
+  releasePackTaskForWeb,
+} from "./sessions.ts";
+import {
+  desktopScope,
+  enrollPackDevice,
+  invitePackDevice,
+  listPackStations,
+  requirePackModules,
+  requirePackSettings,
+  revokePackDevice,
+  savePackRoute,
+  savePackStation,
+  stationBinding,
+  type StationBinding,
+} from "./stations.ts";
+
+const stationPrefix = "/api/desktop/v1/projects/:projectId/packtisch";
+const adminPrefix = "/api/projects/:projectId/erp/packtisch";
+const parameters = z.object({ projectId: packId, id: packId.optional() });
+const json = (schema: z.ZodType) =>
+  z.toJSONSchema(schema, { target: "draft-7", io: "input" });
+const bearerSecurity = [{ packtischBearer: [] }];
+const security = [
+  { packtischBearer: [], packtischDevice: [], packtischCredential: [] },
+];
+const stationResponse = (
+  schema: z.ZodType,
+  request: {
+    body?: z.ZodType;
+    query?: z.ZodType;
+    device?: boolean;
+  } = {},
+) => ({
+  config: { openApiResponse: "declared" as const },
+  schema: {
+    security: request.device === false ? bearerSecurity : security,
+    response: { 200: json(schema) },
+    ...(request.body && { body: json(request.body) }),
+    ...(request.query && { querystring: json(request.query) }),
+  },
+});
+const sessionDoc = stationResponse(packSessionView);
+const signedPrintClaim = z.strictObject({
+  job: printJobView,
+  envelope: z
+    .strictObject({
+      payload: z.string(),
+      publicKey: z.string(),
+      signature: z.string(),
+    })
+    .nullable(),
+});
+
+function idOf(req: FastifyRequest) {
+  return packId.parse(parameters.parse(req.params).id);
+}
+
+export function desktopPacktischRequest(config: Config, req: FastifyRequest) {
+  return (
+    config.ORBIT_PACKTISCH === "true" &&
+    req.routeOptions.url?.startsWith(stationPrefix) &&
+    /^Bearer orbit_pack_at_[A-Za-z0-9_-]+$/i.test(
+      req.headers.authorization ?? "",
+    )
+  );
+}
+
+export function registerPacktischRoutes(
+  app: FastifyInstance,
+  auth: Auth,
+  config: Config,
+) {
+  function enabled() {
+    if (config.ORBIT_PACKTISCH !== "true")
+      throw new DomainError("NOT_FOUND", 404);
+  }
+
+  async function admin<T>(
+    req: FastifyRequest,
+    run: (tx: DbTx, s: Scope) => Promise<T>,
+  ) {
+    enabled();
+    const { projectId } = parameters.parse(req.params);
+    const s = await scopeFor(auth, req, projectId, PROJECT_OWN);
+    return scoped(s.workspaceId, s.projectId, async (tx) => {
+      await requirePackSettings(tx, s);
+      return run(tx, s);
+    });
+  }
+
+  async function desktop<T>(
+    req: FastifyRequest,
+    write: boolean,
+    run: (tx: DbTx, s: Scope) => Promise<T>,
+  ) {
+    enabled();
+    const s = await desktopScope(
+      req,
+      config,
+      parameters.parse(req.params).projectId,
+    );
+    return scoped(s.workspaceId, s.projectId, async (tx) => {
+      await requirePackModules(tx, s, write);
+      return run(tx, s);
+    });
+  }
+
+  function station<T>(
+    req: FastifyRequest,
+    write: boolean,
+    run: (tx: DbTx, s: Scope, bound: StationBinding) => Promise<T>,
+  ) {
+    return desktop(req, write, async (tx, s) =>
+      run(tx, s, await stationBinding(tx, s, req)),
+    );
+  }
+
+  app.get(adminPrefix + "/stations", (req) => admin(req, listPackStations));
+  app.post(adminPrefix + "/tasks/:id/release", async (req) => {
+    const { projectId } = parameters.parse(req.params);
+    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+    authorize(moduleScope(scope, "sales"), SALES_SETTINGS);
+    const { reason } = z
+      .strictObject({ reason: z.string().trim().min(3).max(400) })
+      .parse(req.body);
+    return scoped(scope.workspaceId, scope.projectId, (tx) =>
+      releasePackTaskForWeb(tx, scope, idOf(req), reason),
+    );
+  });
+  app.post(
+    adminPrefix + "/stations",
+    { schema: { body: json(packStationInput) } },
+    (req) =>
+      admin(req, (tx, s) =>
+        savePackStation(tx, s, undefined, packStationInput.parse(req.body)),
+      ),
+  );
+  app.put(
+    adminPrefix + "/stations/:id",
+    { schema: { body: json(packStationInput) } },
+    (req) =>
+      admin(req, (tx, s) =>
+        savePackStation(tx, s, idOf(req), packStationInput.parse(req.body)),
+      ),
+  );
+  app.put(
+    adminPrefix + "/routes",
+    { schema: { body: json(packRouteInput) } },
+    (req) =>
+      admin(req, (tx, s) =>
+        savePackRoute(tx, s, packRouteInput.parse(req.body)),
+      ),
+  );
+  app.post(
+    adminPrefix + "/stations/:id/devices",
+    { schema: { body: json(packDeviceInput) } },
+    (req) =>
+      admin(req, (tx, s) =>
+        invitePackDevice(
+          tx,
+          s,
+          idOf(req),
+          packDeviceInput.parse(req.body).label,
+        ),
+      ),
+  );
+  app.delete(adminPrefix + "/devices/:id", (req) =>
+    admin(req, (tx, s) => revokePackDevice(tx, s, idOf(req))),
+  );
+
+  app.put("/api/admin/packtisch/pilot-users/:id", async (req) => {
+    enabled();
+    if (!administrationEnabled()) throw new DomainError("NOT_FOUND", 404);
+    const { userId } = await systemAdminFor(auth, req);
+    const target = z
+      .object({ id: z.string().min(1).max(120) })
+      .parse(req.params).id;
+    const { allowed } = z
+      .strictObject({ allowed: z.boolean() })
+      .parse(req.body);
+    return authDb.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: { id: target, banned: false },
+        data: { packtischPilot: allowed },
+      });
+      if (!updated.count) throw new DomainError("NOT_FOUND", 404);
+      if (!allowed) {
+        await tx.session.updateMany({
+          where: { userId: target },
+          data: { packtischMfaAt: null },
+        });
+        await tx.oauthRefreshToken.updateMany({
+          where: {
+            userId: target,
+            clientId: "orbit-packtisch",
+            revoked: null,
+          },
+          data: { revoked: new Date() },
+        });
+        await tx.oauthAccessToken.updateMany({
+          where: {
+            userId: target,
+            clientId: "orbit-packtisch",
+            revoked: null,
+          },
+          data: { revoked: new Date() },
+        });
+      }
+      await systemAudit(
+        {
+          actorId: userId,
+          targetType: "user",
+          targetId: target,
+          action: "packtisch.pilot_access_changed",
+          metadata: { allowed },
+        },
+        tx,
+      );
+      return { userId: target, allowed };
+    });
+  });
+
+  app.get(stationPrefix + "/context", stationResponse(packContextView), (req) =>
+    station(req, false, async (tx, s, bound) => {
+      const current = await tx.packSession.findFirst({
+        where: {
+          ...packTenant(s),
+          stationId: bound.station.id,
+          deviceId: bound.deviceId,
+          userId: s.userId,
+          status: { in: ["active", "checked", "paused"] },
+        },
+        orderBy: { updatedAt: "desc" },
+        select: { id: true, taskId: true },
+      });
+      return {
+        projectId: s.projectId,
+        stationId: bound.station.id,
+        deviceId: bound.deviceId,
+        warehouseId: bound.station.warehouseId,
+        stationName: bound.station.name,
+        role: bound.role,
+        current,
+      };
+    }),
+  );
+  app.post(
+    stationPrefix + "/enroll",
+    stationResponse(
+      z.strictObject({
+        deviceId: packId,
+        stationId: packId,
+        credential: z.string(),
+      }),
+      {
+        body: packEnrollInput,
+        device: false,
+      },
+    ),
+    (req) =>
+      desktop(req, true, (tx, s) => {
+        const { deviceId, code } = packEnrollInput.parse(req.body);
+        return enrollPackDevice(tx, s, deviceId, code);
+      }),
+  );
+  app.post(
+    stationPrefix + "/heartbeat",
+    stationResponse(z.strictObject({ serverTime: z.iso.datetime() }), {
+      body: packHeartBeatInput,
+    }),
+    (req) =>
+      station(req, false, async (tx, s, bound) => {
+        const lastSeenAt = new Date();
+        await tx.packDevice.updateMany({
+          where: { ...packTenant(s), id: bound.deviceId },
+          data: {
+            lastSeenAt,
+            appVersion: packHeartBeatInput.parse(req.body).appVersion,
+          },
+        });
+        return { serverTime: lastSeenAt.toISOString() };
+      }),
+  );
+  app.get(
+    stationPrefix + "/packaging",
+    stationResponse(packPackagingView),
+    (req) =>
+      station(req, false, async (tx, s) => ({
+        items: await packPackagingOptions(tx, s),
+      })),
+  );
+  app.get(
+    stationPrefix + "/orders/:id/articles/:articleId/image",
+    stationResponse(
+      z.strictObject({ mime: z.literal("image/jpeg"), data: z.base64() }),
+    ),
+    (req) =>
+      station(req, false, (tx, s, bound) =>
+        packArticleImage(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          z.object({ articleId: packId }).parse(req.params).articleId,
+        ),
+      ),
+  );
+  app.get(
+    stationPrefix + "/recoveries",
+    stationResponse(packRecoveriesView),
+    (req) => station(req, false, packRecoveries),
+  );
+  app.get(
+    stationPrefix + "/orders",
+    stationResponse(packQueueView, { query: packQueueQuery }),
+    (req) =>
+      station(req, false, (tx, s, bound) => {
+        const { limit, cursor } = packQueueQuery.parse(req.query);
+        return packQueue(tx, s, bound, limit, cursor);
+      }),
+  );
+  app.get(
+    stationPrefix + "/orders/:id",
+    stationResponse(packOrderView),
+    (req) =>
+      station(req, false, (tx, s, bound) =>
+        packOrderDetails(tx, s, bound, idOf(req)),
+      ),
+  );
+  app.post(
+    stationPrefix + "/sessions",
+    {
+      ...sessionDoc,
+      schema: { ...sessionDoc.schema, body: json(packClaimInput) },
+    },
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        claimPackTask(tx, s, bound, packClaimInput.parse(req.body).taskId),
+      ),
+  );
+  app.get(stationPrefix + "/sessions/:id", sessionDoc, (req) =>
+    station(req, false, (tx, s, bound) =>
+      readPackSession(tx, s, bound, idOf(req)),
+    ),
+  );
+  app.post(
+    stationPrefix + "/sessions/:id/actions",
+    { ...sessionDoc, schema: { ...sessionDoc.schema, body: json(packAction) } },
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        mutatePackSession(tx, s, bound, idOf(req), packAction.parse(req.body)),
+      ),
+  );
+  app.post(
+    stationPrefix + "/sessions/:id/resolve",
+    {
+      ...sessionDoc,
+      schema: { ...sessionDoc.schema, body: json(packResolveInput) },
+    },
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        resolvePackSession(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          packResolveInput.parse(req.body),
+        ),
+      ),
+  );
+  app.get(
+    stationPrefix + "/sessions/:id/shipments",
+    stationResponse(
+      z.strictObject({
+        deliveryId: packId,
+        shipments: z.array(managedShipmentView),
+      }),
+    ),
+    (req) =>
+      station(req, false, (tx, s, bound) =>
+        packShipmentStatus(tx, s, bound, idOf(req)),
+      ),
+  );
+  app.post(
+    stationPrefix + "/sessions/:id/shipments",
+    stationResponse(managedShipmentView, { body: packShipmentInput }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        preparePackShipment(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          packShipmentInput.parse(req.body),
+        ),
+      ),
+  );
+  app.post(
+    stationPrefix + "/sessions/:id/handover",
+    stationResponse(managedShipmentView, { body: packHandoverInput }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        handoverPackShipment(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          packHandoverInput.parse(req.body),
+        ),
+      ),
+  );
+  app.post(
+    stationPrefix + "/print",
+    stationResponse(z.strictObject({ jobs: z.array(printJobView) }), {
+      body: submitPackPrint,
+    }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        submitStationPrint(tx, s, bound, submitPackPrint.parse(req.body)),
+      ),
+  );
+  app.post(
+    stationPrefix + "/print/:id/claim",
+    stationResponse(signedPrintClaim, { body: claimPackPrint }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        stationPrintClaim(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          claimPackPrint.parse(req.body),
+          config.APP_ORIGIN,
+        ),
+      ),
+  );
+  app.post(
+    stationPrefix + "/print/:id/renew",
+    stationResponse(signedPrintClaim, { body: renewPackPrint }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        stationPrintClaim(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          renewPackPrint.parse(req.body),
+          config.APP_ORIGIN,
+        ),
+      ),
+  );
+  app.get(
+    stationPrefix + "/print/:id/pdf",
+    {
+      config: { openApiResponse: "declared" },
+      schema: {
+        security,
+        querystring: json(renewPackPrint),
+        response: {
+          200: {
+            description: "Approved PDF artifact for the active attempt",
+            content: {
+              "application/pdf": {
+                schema: { type: "string", format: "binary" },
+              },
+            },
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { attemptId } = renewPackPrint.parse(req.query);
+      const artifact = await station(req, false, (tx, s, bound) =>
+        stationPrintPdf(tx, s, bound, idOf(req), attemptId),
+      );
+      return reply.type("application/pdf").send(artifact.bytes);
+    },
+  );
+  app.post(
+    stationPrefix + "/print/:id/ack",
+    stationResponse(printJobView, { body: acknowledgePackPrint }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        stationPrintAck(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          acknowledgePackPrint.parse(req.body),
+        ),
+      ),
+  );
+  app.post(
+    stationPrefix + "/print/:id/reprint",
+    stationResponse(printJobView, { body: reprintPackPrint }),
+    (req) =>
+      station(req, true, (tx, s, bound) =>
+        stationReprint(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          reprintPackPrint.parse(req.body),
+        ),
+      ),
+  );
+}

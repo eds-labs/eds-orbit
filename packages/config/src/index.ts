@@ -148,6 +148,8 @@ const baseConfigSchema = z.object({
   // Orbit as OAuth 2.1 authorization server for MCP clients (Track M, WP-M1).
   // Nothing is registered and /api/auth behaves as before while "false".
   ORBIT_MCP_OAUTH: z.enum(["false", "true"]).default("false"),
+  ORBIT_PACKTISCH: z.enum(["false", "true"]).default("false"),
+  ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID: unset(z.uuid().optional()),
   // Dynamic client registration (RFC 7591) on top of CIMD; closed by default.
   ORBIT_MCP_DCR: z.enum(["false", "true"]).default("false"),
   // Canonical MCP resource and token audience; defaults to ${APP_ORIGIN}/mcp.

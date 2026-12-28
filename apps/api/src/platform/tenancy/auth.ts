@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin } from "better-auth/plugins";
+import { admin, twoFactor } from "better-auth/plugins";
 import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyRequest } from "fastify";
 import { authDb } from "../../../../../packages/db/src/index.ts";
@@ -43,6 +43,7 @@ export function makeAuth(options: { cimdFetch?: typeof fetch } = {}) {
     // routes call it server-side.
     plugins: [
       admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      twoFactor({ issuer: "EDS Orbit" }),
       ...(oauth
         ? mcpAuthPlugins(config, {
             ...mcpAuthDeps(options),

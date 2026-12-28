@@ -683,7 +683,22 @@ export const moduleCatalog: readonly ModuleDefinition[] = [
     "status": "implemented",
     "projectScoped": true,
     "installationFlag": "ORBIT_COMMERCE"
-  }
+  },
+  {
+    id: "packtisch",
+    version: "1.0.0",
+    displayName: { en: "Pack station", de: "Packtisch" },
+    description: { en: "Licensed warehouse pack stations.", de: "Lizenzierte Packarbeitsplätze im Lager." },
+    group: "sales-commerce",
+    licensable: true,
+    entitlementKey: "module:packtisch",
+    dependsOn: ["sales", "inventory", "logistics"],
+    optionalIntegrations: [],
+    status: "implemented",
+    projectScoped: true,
+    installationFlag: "ORBIT_PACKTISCH",
+    navigation: { area: "erp-inventory", order: 78, mode: "views" },
+  },
 ];
 /** Unknown definitions are never implicitly installed or licensed. */
 export function moduleDefinition(id: string): ModuleDefinition | undefined {

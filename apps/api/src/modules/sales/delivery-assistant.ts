@@ -1,3 +1,4 @@
+import { assertPackDelivery } from "../../platform/packtisch/assignments.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   addSalesQuantities,
@@ -677,6 +678,7 @@ export async function bookDelivery(
       throw new DomainError("RETRY_CONFLICT", 409);
     return bookingView(replay);
   }
+  await assertPackDelivery(tx, s, orderId);
   const plan = await prepareDeliveryPlan(tx, s, orderId, input, {
     dispatchToken,
   });

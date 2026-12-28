@@ -449,6 +449,26 @@ impl DeviceManager {
         self.sync_devices(&config, true)
     }
 
+    pub fn submit_approved_pdf(
+        &self,
+        request_id: String,
+        printer: &str,
+        kind: DocumentType,
+        parameters: PrintParameters,
+        bytes: &[u8],
+        digest: &str,
+    ) -> HardwareResult<PrintAttempt> {
+        super::printing::submit_approved_pdf(
+            &self.store,
+            request_id,
+            printer,
+            kind,
+            parameters,
+            bytes,
+            digest,
+        )
+    }
+
     pub fn test_print(
         &self,
         request_id: String,

@@ -1,3 +1,4 @@
+import { packDeliveryForWave } from "../../platform/packtisch/assignments.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -143,8 +144,11 @@ async function bookDelivery(
   if (!orderId) return waiting("ERP_WORKFLOW_ORDER_REQUIRED");
   const order = await orderState(tx, scope, orderId);
   if (!order) return waiting("ERP_WORKFLOW_ORDER_REQUIRED");
-  const prior = deliveryId
-    ? await readDelivery(tx, scope, input.refs)
+  const packDeliveryId = deliveryId ?? await packDeliveryForWave(
+    tx, scope, orderId, orderVersion, deliveryCount,
+  );
+  const prior = packDeliveryId
+    ? await readDelivery(tx, scope, { ...input.refs, deliveryId: packDeliveryId })
     : await tx.financeDelivery.findFirst({
         where: {
           ...tenant(scope),

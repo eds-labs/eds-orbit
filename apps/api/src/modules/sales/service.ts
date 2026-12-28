@@ -1,4 +1,5 @@
 import { recordReservationBooking } from "./reservation-bindings.ts";
+import { assertPackDelivery } from "../../platform/packtisch/assignments.ts";
 import { queueReleasedStock, type ReservationMovement } from "./released-stock.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { salesOrderCustomerReferences, type SalesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
@@ -1975,6 +1976,7 @@ export async function applyDeliveredPositions(
   selected: ReservedDeliveryPositions,
   { externalKey, requestHash }: { externalKey: string; requestHash: string },
 ) {
+  await assertPackDelivery(tx, s, orderId);
   for (const { p, line, isPhysical, components } of selected) {
     const movements: string[] = [];
     for (const component of components) {

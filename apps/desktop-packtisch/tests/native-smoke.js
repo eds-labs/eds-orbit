@@ -2,6 +2,29 @@
   const result = new URL("/__packtisch_smoke", window.location.href);
   try {
     const readyBy = Date.now() + 10000;
+    const buttonByText = (text) =>
+      Array.from(document.querySelectorAll("button")).find(
+        (button) => button.textContent.trim() === text,
+      );
+    let demo;
+    while (!(demo = buttonByText("Geräteeinstellungen und Testmodus"))) {
+      if (Date.now() > readyBy) throw new Error("connected-station-ui");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await window.__TAURI_INTERNALS__
+      .invoke("orbit_request", {
+        request: { type: "context" },
+      })
+      .then(
+        () => {
+          throw new Error("unsigned-context");
+        },
+        (error) => {
+          if (!String(error).includes("PACKTISCH_SIGN_IN_REQUIRED"))
+            throw error;
+        },
+      );
+    demo.click();
     while (!document.body.textContent.includes("Orbit Core · Bereit")) {
       if (Date.now() > readyBy) throw new Error("station-status-ui");
       await new Promise((resolve) => setTimeout(resolve, 50));

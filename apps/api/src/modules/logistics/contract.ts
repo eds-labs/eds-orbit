@@ -29,3 +29,7 @@ export { WRITE as LOGISTICS_WRITE } from "./permissions.ts";
 export { previewShipmentTariffs } from "./shipment-tariff.ts";
 
 export { createPositionReturn, readReturnContext } from "./returns.ts";
+export { READ as LOGISTICS_READ } from "./permissions.ts";
+export { resolveShippingMethodForShipment } from "./shipping-master.ts";
+export { dispatchManagedShipment, managedShipmentView } from "./managed-shipment.ts";
+export { confirmShipmentPackaging, selectShipmentPackaging } from "./shipment-packaging.ts";

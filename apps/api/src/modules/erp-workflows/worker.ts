@@ -1,3 +1,4 @@
+import { packDeliveryHeld } from "../../platform/packtisch/assignments.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   Prisma,
@@ -50,6 +51,7 @@ const financeApprovalCodes = new Set([
   "ERP_WORKFLOW_FINANCE_MAIL_CONFIRMATION_REQUIRED",
 ]);
 const dependencyCodes = new Set([
+  packDeliveryHeld,
   "ERP_WORKFLOW_DISABLED",
   "ERP_WORKFLOW_PAUSED",
   "PROJECT_PAUSED",

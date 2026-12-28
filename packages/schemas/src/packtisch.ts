@@ -1,0 +1,198 @@
+import { z } from "zod";
+import { salesPickListPreviewView } from "./sales-pick-list.ts";
+
+export const packId = z.uuid().toLowerCase();
+const label = z.string().trim().min(1).max(120);
+export const packRole = z.enum(["operator", "supervisor"]);
+export const packStationInput = z.strictObject({
+  expectedRevision: z.int().positive().optional(),
+  name: label,
+  site: label,
+  warehouseId: packId,
+  enabled: z.boolean(),
+  printRoutes: z.record(z.string().max(40), packId),
+  grants: z
+    .array(z.strictObject({ userId: label, role: packRole }))
+    .max(250)
+    .refine(
+      (grants) =>
+        new Set(grants.map((grant) => grant.userId)).size === grants.length,
+    ),
+});
+export const packRouteInput = z.strictObject({
+  warehouseId: packId,
+  methodId: packId,
+  enabled: z.boolean(),
+  expectedRevision: z.int().positive().optional(),
+});
+export const packDeviceInput = z.strictObject({ label });
+export const packEnrollInput = z.strictObject({
+  deviceId: packId,
+  code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+export const packHeartBeatInput = z.strictObject({ appVersion: label });
+export const packQueueQuery = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().max(120).optional(),
+});
+export const packQueueView = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: packId,
+      orderId: packId,
+      pickId: packId,
+      warehouseId: packId,
+      methodId: packId,
+      orderReference: z.string(),
+      deliveredOn: z.iso.date(),
+      promisedDeliveryOn: z.iso.date().nullable(),
+    }),
+  ),
+  cursor: z.string().nullable(),
+});
+export const packRecoveriesView = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: packId,
+      taskId: packId,
+      orderId: packId,
+      stationId: packId,
+      reference: z.string(),
+      generation: z.int(),
+      revision: z.int(),
+      status: z.enum(["paused", "booked"]),
+    }),
+  ),
+});
+export const packClaimInput = z.strictObject({ taskId: packId });
+export const packMutation = z.strictObject({
+  requestId: packId,
+  generation: z.int().positive(),
+  revision: z.int().positive(),
+});
+export const packPosition = z.strictObject({ lineId: packId, itemId: packId });
+const quantity = z.string().regex(/^\d{1,9}(?:\.\d{1,6})?$/);
+export const packAction = z.discriminatedUnion("type", [
+  packMutation.extend({
+    type: z.literal("scan"),
+    pieceId: packId,
+    code: z.string().min(1).max(256),
+  }),
+  packMutation.extend({
+    type: z.literal("quantity"),
+    pieceId: packId,
+    position: packPosition,
+    quantity,
+  }),
+  packMutation.extend({
+    type: z.literal("piece"),
+    pieceId: packId,
+    packagingId: packId.nullable(),
+    dimensionsMm: z
+      .tuple([
+        z.int().positive().max(10000),
+        z.int().positive().max(10000),
+        z.int().positive().max(10000),
+      ])
+      .nullable(),
+    weightG: z.int().positive().max(10000000).nullable(),
+  }),
+  packMutation.extend({ type: z.literal("active-piece"), pieceId: packId }),
+  packMutation.extend({ type: z.literal("remove-piece"), pieceId: packId }),
+  packMutation.extend({ type: z.literal("renew") }),
+  packMutation.extend({ type: z.literal("pause") }),
+  packMutation.extend({ type: z.literal("check") }),
+  packMutation.extend({ type: z.literal("book") }),
+]);
+export const packResolveInput = packMutation.extend({
+  action: z.enum(["resume", "takeover", "release"]),
+  reason: z.string().trim().min(3).max(400),
+});
+const receiptPosition = packPosition.extend({ quantity });
+export const packDraftSchema = z.strictObject({
+  activePiece: packId,
+  pieces: z
+    .array(
+      z.strictObject({
+        id: packId,
+        packagingId: packId.nullable(),
+        dimensionsMm: z.tuple([z.int(), z.int(), z.int()]).nullable(),
+        weightG: z.int().nullable(),
+        positions: z.array(receiptPosition).max(100),
+      }),
+    )
+    .min(1)
+    .max(30),
+  checkedToken: z.string().nullable(),
+});
+export const packSessionView = z.strictObject({
+  id: packId,
+  taskId: packId,
+  orderId: packId,
+  stationId: packId,
+  status: z.string(),
+  leaseUntil: z.iso.datetime(),
+  generation: z.int(),
+  revision: z.int(),
+  hasEvidence: z.boolean(),
+  draft: packDraftSchema,
+  deliveryId: packId.nullable(),
+  observation: z
+    .strictObject({
+      requestId: packId,
+      outcome: z.enum(["accepted", "rejected"]),
+      reason: z.string().optional(),
+    })
+    .optional(),
+});
+export const packOrderView = z.strictObject({
+  id: packId,
+  orderId: packId,
+  pickId: packId,
+  reference: z.string().nullable(),
+  status: z.string(),
+  methodId: packId,
+  blocker: z.string().nullable(),
+  groups: salesPickListPreviewView.shape.groups,
+  articles: z.array(
+    z.strictObject({
+      id: packId,
+      ean: z.string().nullable(),
+      identifiers: z.array(
+        z.strictObject({
+          articleId: packId,
+          kind: z.string(),
+          value: z.string(),
+          unitCode: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  session: packSessionView.nullable(),
+});
+export const packContextView = z.strictObject({
+  projectId: packId,
+  stationId: packId,
+  deviceId: packId,
+  warehouseId: packId,
+  stationName: z.string(),
+  role: packRole,
+  current: z.strictObject({ id: packId, taskId: packId }).nullable(),
+});
+export const packPackagingView = z.strictObject({
+  items: z.array(
+    z.strictObject({
+      id: packId,
+      code: z.string(),
+      name: z.string(),
+      outerLengthMm: z.number(),
+      outerWidthMm: z.number(),
+      outerHeightMm: z.number(),
+      tareGrams: z.number(),
+      trackMaterial: z.boolean(),
+    }),
+  ),
+});
+export type PackDraft = z.infer<typeof packDraftSchema>;
+export type PackAction = z.infer<typeof packAction>;
+export type PackResolve = z.infer<typeof packResolveInput>;

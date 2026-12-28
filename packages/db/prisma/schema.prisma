@@ -21,6 +21,9 @@ model User {
   banExpires         DateTime?         @db.Timestamptz(3)
   /// Personal interface language ('en' or 'de'); null follows the browser.
   locale             String?
+  packtischPilot     Boolean           @default(false)
+  twoFactorEnabled   Boolean           @default(false)
+  twoFactors         TwoFactor[]
   sessions           Session[]
   accounts           Account[]
   memberships        WorkspaceMember[]
@@ -49,12 +52,28 @@ model Session {
   userId    String
   /// Required by the admin plugin schema; Orbit never offers impersonation.
   impersonatedBy String?
+  packtischMfaAt DateTime? @db.Timestamptz(3)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   oauthAccessTokens  OauthAccessToken[]
   oauthRefreshTokens OauthRefreshToken[]
 
   @@index([userId])
   @@map("session")
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime? @db.Timestamptz(3)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
 }
 
 model Account {
@@ -9062,4 +9081,118 @@ model SalesReservationAction {
   result      Json
 
   @@unique([workspaceId, projectId, requestId])
+}
+
+model PackWorkstation {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  name        String
+  site        String
+  warehouseId String   @db.Uuid
+  enabled     Boolean  @default(false)
+  revision    Int      @default(1)
+  printRoutes Json     @default("{}")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, warehouseId, enabled])
+}
+
+model PackDevice {
+  id             String    @id @db.Uuid
+  workspaceId    String    @db.Uuid
+  projectId      String    @db.Uuid
+  stationId      String    @db.Uuid
+  label          String
+  enrollmentHash String?
+  enrollmentEnds DateTime? @db.Timestamptz(3)
+  credentialHash String?
+  activatedAt    DateTime? @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+  lastSeenAt     DateTime? @db.Timestamptz(3)
+  appVersion     String?
+
+  @@unique([workspaceId, projectId, id])
+  @@index([projectId, stationId])
+}
+
+model PackStationGrant {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  stationId   String @db.Uuid
+  userId      String
+  role        String
+
+  @@id([workspaceId, projectId, stationId, userId])
+}
+
+model PackPilotRoute {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  warehouseId String  @db.Uuid
+  methodId    String  @db.Uuid
+  enabled     Boolean @default(false)
+  revision    Int     @default(1)
+
+  @@unique([workspaceId, projectId, warehouseId, methodId])
+}
+
+model PackTask {
+  id             String   @id @db.Uuid
+  workspaceId    String   @db.Uuid
+  projectId      String   @db.Uuid
+  orderId        String   @db.Uuid
+  pickId         String   @db.Uuid
+  warehouseId    String   @db.Uuid
+  routeId        String   @db.Uuid
+  routeRevision  Int
+  methodId       String   @db.Uuid
+  methodRevision Int
+  status         String
+  snapshot       Json
+  deliveryId     String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  priorityDay    String?  @db.VarChar(10)
+
+  @@unique([workspaceId, projectId, pickId])
+  @@index([workspaceId, projectId, orderId, status])
+  @@index([workspaceId, projectId, warehouseId, status, priorityDay, createdAt, id], map: "pack_task_warehouse_priority_idx")
+}
+
+model PackSession {
+  id          String    @id @db.Uuid
+  workspaceId String    @db.Uuid
+  projectId   String    @db.Uuid
+  taskId      String    @db.Uuid
+  orderId     String    @db.Uuid
+  stationId   String    @db.Uuid
+  deviceId    String    @db.Uuid
+  userId      String
+  status      String
+  revision    Int       @default(1)
+  generation  Int       @default(1)
+  leaseUntil  DateTime  @db.Timestamptz(3)
+  draft       Json
+  hasEvidence Boolean   @default(false)
+  deliveryId  String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, taskId])
+  @@index([workspaceId, projectId, stationId, status])
+}
+
+model PackReceipt {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  sessionId   String   @db.Uuid
+  requestId   String   @db.Uuid
+  requestHash String
+  result      Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([workspaceId, projectId, sessionId, requestId])
 }
