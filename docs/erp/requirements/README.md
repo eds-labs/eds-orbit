@@ -11,6 +11,8 @@ The versioned JSON documents are the source of truth for the ERP backlog and its
 | [implementation-status.json](implementation-status.json) | Review state and evidence by requirement ID |
 | [CHANGELOG.md](CHANGELOG.md) | Reviewed catalog changes and source versions |
 
+See the [ERP rollout roadmap](../ROADMAP.md) for pilot acceptance and project activation gates.
+
 ## Requirements and original cells
 
 All JSON collections declare schemaVersion. Each requirement contains a stable ID, the German domain, section, and title, its priority and work package, and one or more module keys. Imported requirements retain their original IDs. The Excel source can associate a requirement with several modules. The module keys retain that order. Their source labels and abbreviations can be resolved through modules.json.
