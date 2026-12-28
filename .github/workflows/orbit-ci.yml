@@ -95,6 +95,25 @@ jobs:
       - name: AP04 warehouse upgrade and rollback compatibility
         if: matrix.shard == ''
         run: bash scripts/check-ap04-warehouse-upgrade.sh
+      - name: AP08 shipping, order review and workflow upgrade compatibility
+        if: matrix.shard == '' && github.event_name != 'pull_request'
+        run: |
+          for fixture in ap08-wf04 ap08-wf05 ap08-wf06; do
+            bash scripts/check-ap04-warehouse-upgrade.sh "$fixture"
+          done
+      - name: Isolated backup and restore rehearsal
+        if: matrix.shard == '' && github.event_name != 'pull_request'
+        run: |
+          node --env-file=.runtime/local.env --import tsx --input-type=module <<'JS'
+          for (const key of ["DATABASE_URL", "AUTH_DATABASE_URL", "MIGRATION_DATABASE_URL"])
+            process.env[key] = process.env[`TEST_${key}`];
+          process.env.EXECUTION_MODE = "test";
+          process.env.ENABLE_EXTERNAL_WRITES = "false";
+          await import("./scripts/backup-restore-test.ts");
+          JS
+          mkdir -p .runtime/ap08/wf10-evidence
+          mv docs/BACKUP_RESTORE_TEST_RESULT.json .runtime/ap08/wf10-evidence/restore.json
+          git restore -- docs/BACKUP_RESTORE_TEST_RESULT.json
       - if: matrix.shard == ''
         run: python3 scripts/check-secrets.py
       - name: Generate dependency inventory
@@ -158,5 +177,6 @@ jobs:
             .runtime/ods04/results-*/**/*.json
             .runtime/playwright-results/**/*.png
             .runtime/playwright-results/**/ap08-ux-audit.json
+            .runtime/ap08/wf10-evidence/*.json
             .runtime/business-sidebar-playwright/**/*.png
           retention-days: 14

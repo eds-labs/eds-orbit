@@ -1,3 +1,9 @@
+## ERP AP08-WF.10.2 release acceptance
+
+The [release acceptance record](erp/requirements/ap08-wf10-2-release-acceptance.md)
+covers the dedicated CI checks, isolated worker and booking scenarios, and the
+separate Serverdiscounter sign-off.
+
 ## ERP AP08-WF.10.1 dispatch operations
 
 The [dispatch operations contract](erp/requirements/ap08-wf10-1-dispatch-operations.md)

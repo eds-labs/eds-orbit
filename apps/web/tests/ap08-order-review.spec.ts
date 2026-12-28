@@ -4,6 +4,7 @@ import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-or
 import type { SalesDispatchDetail } from "../../../packages/schemas/src/sales-dispatch-workspace";
 import type {
   OrderReviewList,
+  OrderReviewRule,
   OrderReviewView,
 } from "../../../packages/schemas/src/sales-order-review";
 import { expect, test, type APIResponse, type Page } from "./fixtures";
@@ -122,13 +123,14 @@ async function orderFixture(page: Page, origin: string) {
     master: { taxClassId },
   });
   const item = article.positions[0];
-  await post(`${api}/inventory/items/${item.id}/movements`, {
+  const receive = () => post(`${api}/inventory/items/${item.id}/movements`, {
     externalKey: randomUUID(),
     kind: "receipt",
     delta: 3,
     reason: "Synthetic receipt",
   });
-  const draft = await post<SalesOrderDraftView>(sales + "/order-drafts", {
+  await receive();
+  const createDraft = () => post<SalesOrderDraftView>(sales + "/order-drafts", {
     id: randomUUID(),
     customerId: customer.id,
     currency: "EUR",
@@ -152,10 +154,14 @@ async function orderFixture(page: Page, origin: string) {
     ],
   });
   return {
-    draft,
+    draft: await createDraft(),
+    createDraft,
+    receive,
+    sales,
     payment,
     paymentName,
     get,
+    post,
     project: `/p/${projectId}`,
     rulePath: sales + "/order-review-rules",
     reviews: sales + "/order-reviews",
@@ -163,14 +169,15 @@ async function orderFixture(page: Page, origin: string) {
   };
 }
 
-test("simulates a rule and resolves a held native draft through order review", async ({
+test("simulates a rule, resolves a hold and releases a mixed order batch", async ({
   page,
   baseURL,
 }) => {
   test.setTimeout(180_000);
   page.setDefaultTimeout(35_000);
   if (!baseURL) throw new Error("Missing browser fixture URL");
-  const fixture = await orderFixture(page, new URL(baseURL).origin);
+  const origin = new URL(baseURL).origin;
+  const fixture = await orderFixture(page, origin);
   await page.goto(fixture.project + "/sales/order-review-rules", {
     waitUntil: "domcontentloaded",
   });
@@ -288,4 +295,55 @@ test("simulates a rule and resolves a held native draft through order review", a
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBeLessThanOrEqual(width);
   }
+
+  await test.step("Release the eligible entry with one confirmation and keep the held draft", async () => {
+    const rule = await fixture.post<OrderReviewRule>(fixture.rulePath, {
+      scope: { kind: "project" },
+      conditions: { mode: "review", payments: [{ methodId: fixture.payment.id, kind: "invoice" }] },
+      expectedVersion: 0,
+    });
+    const active = await fixture.post<OrderReviewRule>(`${fixture.rulePath}/${rule.id}/publish`, {
+      expectedVersion: rule.version,
+    });
+    expect(active).toMatchObject({ state: "active", conditions: { mode: "review" } });
+    await fixture.receive();
+    const held = await fixture.createDraft();
+    const ordinary = await fixture.createDraft();
+    await checked(await page.request.put(`${fixture.sales}/order-review-holds/order/${held.id}`, {
+      headers: { origin },
+      data: { active: true, reason: "Synthetic batch review exception", expectedVersion: 0 },
+    }));
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(fixture.project + "/sales/orders");
+    for (const draft of [ordinary, held]) {
+      expect(draft.draftReference).toBeTruthy();
+      const search = page.getByRole("searchbox", { name: "Search orders" });
+      await search.fill(draft.draftReference!);
+      await search.press("Enter");
+      await page.getByRole("checkbox", { name: `Select order ${draft.draftReference}`, exact: true }).check();
+    }
+
+    const previewResponse = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === fixture.sales + "/order-batches" &&
+      response.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "Release orders", exact: true }).click();
+    const preview = await checked<{ entries: unknown[] }>(await previewResponse);
+    expect(preview.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ orderId: ordinary.id, state: "ready" }),
+      expect.objectContaining({ orderId: held.id, state: "skipped", code: "SALES_ORDER_REVIEW_HOLD" }),
+    ]));
+    const dialog = page.getByRole("dialog", { name: "Release orders", exact: true });
+    await expect(dialog.getByText("Ineligible", { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Confirm 1 item", exact: true }).click();
+    await expect(dialog.getByText("Done", { exact: true })).toBeVisible();
+    await expect.poll(async () => (await fixture.get<{ status: string }>(
+      `${fixture.sales}/orders/${ordinary.id}`,
+    )).status).toBe("open");
+    expect(await fixture.get(`${fixture.sales}/order-drafts/${held.id}`)).toMatchObject({
+      id: held.id,
+      status: "draft",
+    });
+  });
 });

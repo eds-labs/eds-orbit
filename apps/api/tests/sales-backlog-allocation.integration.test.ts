@@ -31,6 +31,7 @@ import {
 import { approveOrderRevision, previewOrderRevision } from "../src/modules/sales/order-revisions.ts";
 import { readStockRedistributionSettings, saveStockRedistributionSettings, stockRedistributionJob } from "../src/modules/sales/released-stock.ts";
 import { readOrderReservations, setOrderReservation } from "../src/modules/sales/order-reservations.ts";
+import { workerProcess } from "../../worker/tests/support/worker-process.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -621,6 +622,67 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         await setRedistribution(false);
       }
     });
+
+    it("fences jobs disabled or paused before dispatch and only redistributes a fresh release on reactivation", async () => {
+      const itemId = await stock(6);
+      const sources = [];
+      for (let index = 0; index < 3; index++) sources.push(select(await order(itemId, 2)));
+      const target = select(await order(itemId, 6));
+      const [disabled, paused, fresh] = sources;
+      const worker = workerProcess("orbit-wf10-2-redistribute");
+      const pause = async (value: boolean) => {
+        await authDb.project.update({
+          where: { id: fixture.projectId },
+          data: { paused: value, workDueAt: new Date(0) },
+        });
+      };
+      const reserveSource = (source: typeof target) => fixture.run((tx, s) =>
+        reserve(tx, s, source.orderId, { externalKey: randomUUID(), lines: [{ lineId: source.lineId, quantity: 2 }] }),
+      );
+      const release = async (source: typeof target) => {
+        const known = new Set((await jobsForReleasedStock()).map(({ jobId }) => jobId));
+        await fixture.run((tx, s) => cancelRemainder(tx, s, source.orderId));
+        const jobs = (await jobsForReleasedStock()).filter(({ jobId }) => !known.has(jobId));
+        expect(jobs).toHaveLength(1);
+        return jobs[0]!;
+      };
+      const stopped = (id: string, code: string) => worker.waitFor(() =>
+        fixture.run(async (tx) => !!await tx.auditEvent.findFirst({
+          where: { resourceId: id, action: "sales.backlog.release.stopped", metadata: { path: ["code"], equals: code } },
+          select: { id: true },
+        })),
+      );
+      try {
+        for (const source of sources) await reserveSource(source);
+        await setRedistribution(true);
+        const old = await release(disabled!);
+        await setRedistribution(false);
+        await setRedistribution(true);
+        worker.start(fixture.workspaceId);
+        await stopped(old.job.resourceId as string, "SALES_STOCK_REDISTRIBUTION_STOPPED");
+        await worker.stop();
+
+        const interrupted = await release(paused!);
+        await pause(true);
+        worker.start(fixture.workspaceId);
+        await stopped(interrupted.job.resourceId as string, "PROJECT_PAUSED");
+        await worker.stop();
+
+        await pause(false);
+        expect(await committedLines([target.lineId])).toMatchObject([{ reserved: "0" }]);
+        await release(fresh!);
+        worker.start(fixture.workspaceId);
+        await worker.waitFor(async () => (await committedLines([target.lineId]))[0]?.reserved === "2");
+        expect(await warehouse(itemId)).toMatchObject({ onHand: 6, reserved: 2 });
+        expect((await ledger(itemId)).filter(({ reason }) => reason === target.orderId)).toEqual([
+          { reason: target.orderId, reservedDelta: 2 },
+        ]);
+      } finally {
+        await worker.cleanup();
+        await pause(false);
+        await setRedistribution(false);
+      }
+    }, 90_000);
 
     it("checks source identity, current inventory rights, and receipt actor", async () => {
       const itemId = await stock(4);
