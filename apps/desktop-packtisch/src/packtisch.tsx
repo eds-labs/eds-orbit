@@ -6,7 +6,10 @@ import {
 } from "@orbit/design-system/appearance";
 import { ApiError } from "@orbit/api-client";
 import {
+  newDeviceRequestId,
   StationError,
+  type HardwarePorts,
+  type HardwareSnapshot,
   type ScanFixture,
   type StationPorts,
   type StationStatus,
@@ -21,8 +24,20 @@ import {
   type Order,
 } from "./mock-orbit";
 
+import { HardwareSettings } from "./hardware-settings";
+import {
+  configuredDevice,
+  describeHardware,
+  deviceStatusText,
+  printStates,
+  useHardwareSnapshot,
+  weightText,
+  WedgeCapture,
+} from "./hardware-ui";
+
 type Props = {
   ports: StationPorts;
+  hardware: HardwarePorts;
   appearance: AppearanceMode;
   onAppearance: (mode: AppearanceMode) => void;
 };
@@ -54,12 +69,29 @@ const statusLabels = {
   secureStore: "Sicherer Speicher",
 } satisfies Record<keyof StationStatus, string>;
 
-export function Packtisch({ ports, appearance, onAppearance }: Props) {
+export function Packtisch({
+  ports,
+  hardware,
+  appearance,
+  onAppearance,
+}: Props) {
+  const [settings, setSettings] = useState(false);
+  const [sound, setSound] = useState(false);
+  const scanAudio = useRef<AudioContext | null>(null);
   const [disconnected, setDisconnected] = useState(false);
   const [station, setStation] = useState<StationStatus>();
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState<Order>();
   const [draft, setDraft] = useState(newDraft);
+  const currentDraft = useRef(draft);
+  const seenScans = useRef(new Set<string>());
+  const openedAt = useRef(0);
+  const automatic = useRef<{
+    device: string;
+    piece: number;
+    after: number;
+  } | null>(null);
+  const [autoArmed, setAutoArmed] = useState(false);
   const [pieceId, setPieceId] = useState(1);
   const [code, setCode] = useState("");
   const [filter, setFilter] = useState("");
@@ -72,6 +104,103 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const articleInput = useRef<HTMLInputElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const { snapshot, error: hardwareProblem } = useHardwareSnapshot(
+    hardware,
+    handleHardware,
+  );
+  const scanner = configuredDevice(snapshot, "scanner");
+  const scale = configuredDevice(snapshot, "scale");
+  const latestWeight = scale ? snapshot?.weights[scale.device.id] : undefined;
+  const printAttempt = snapshot?.attempts.find(
+    (attempt) => attempt.id === printJob,
+  );
+
+  useEffect(
+    () => () => {
+      if (scanAudio.current)
+        void scanAudio.current.close().catch(() => undefined);
+    },
+    [],
+  );
+
+  function toggleSound(enabled: boolean) {
+    setSound(enabled);
+    if (enabled && typeof AudioContext !== "undefined") {
+      scanAudio.current ??= new AudioContext();
+      void scanAudio.current.resume().catch(() => undefined);
+    }
+  }
+
+  function playScanTone() {
+    const context = scanAudio.current;
+    if (!sound || context?.state !== "running") return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    gain.gain.value = 0.045;
+    oscillator.frequency.value = 880;
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.075);
+  }
+
+  function cancelAutomatic() {
+    automatic.current = null;
+    setAutoArmed(false);
+  }
+
+  function updateDraft(next: ReturnType<typeof newDraft>) {
+    currentDraft.current = next;
+    setDraft(next);
+  }
+
+  function handleHardware(next: HardwareSnapshot) {
+    if (!selected || settings || disconnected || review || completed) return;
+    if (next.gap) {
+      setFeedback({
+        text: "Geräteereignisse konnten nicht vollständig gelesen werden. Prüfe die letzte Erfassung.",
+        error: true,
+      });
+    }
+    const source = configuredDevice(next, "scanner");
+    if (source?.profile.transport === "serial") {
+      const current = next.states.find(
+        (state) => state.deviceId === source.device.id,
+      );
+      for (const event of next.events) {
+        if (
+          event.atMs < openedAt.current ||
+          event.deviceId !== source.device.id ||
+          event.generation !== current?.generation ||
+          event.observation.type !== "scan"
+        )
+          continue;
+        handleScan(event.observation.data.code, event.observation.data.id);
+      }
+    }
+    const armed = automatic.current;
+    const sourceScale = configuredDevice(next, "scale");
+    const reading = sourceScale
+      ? next.weights[sourceScale.device.id]
+      : undefined;
+    if (
+      armed &&
+      (armed.device !== sourceScale?.device.id || armed.piece !== pieceId)
+    )
+      cancelAutomatic();
+    else if (
+      armed &&
+      reading?.status === "stable" &&
+      reading.atMs > armed.after &&
+      reading.milligrams !== null
+    ) {
+      const grams = Math.round(reading.milligrams / 1000);
+      if (grams >= 1 && grams <= 30000) {
+        setWeight(armed.piece, grams);
+        announce("Stabiles Gewicht übernommen.");
+      }
+    }
+  }
 
   useEffect(() => {
     let current = true;
@@ -131,7 +260,10 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
     void run(async () => {
       const order = await mockOrbit(demoScope, disconnected).claimOrder(id);
       setSelected(order);
-      setDraft(newDraft());
+      openedAt.current = Date.now();
+      seenScans.current.clear();
+      cancelAutomatic();
+      updateDraft(newDraft());
       setPieceId(1);
       setCode("");
       setReview(false);
@@ -141,14 +273,28 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
     });
   }
 
-  function recordArticle(rawCode: string) {
+  function recordArticle(rawCode: string, focusManual = true) {
     if (!selected || disconnected || review || completed) return;
     if (!rawCode) return;
-    const updated = observe(selected, draft, { code: rawCode, pieceId });
-    setDraft(updated);
+    const updated = observe(selected, currentDraft.current, {
+      code: rawCode,
+      pieceId,
+    });
+    updateDraft(updated);
     announce(`Artikel erfasst · Packstück ${pieceId}`);
     setCode("");
-    articleInput.current?.focus();
+    if (focusManual) articleInput.current?.focus();
+  }
+
+  function handleScan(code: string, id: string) {
+    if (seenScans.current.has(id)) return;
+    seenScans.current.add(id);
+    try {
+      recordArticle(code, false);
+      playScanTone();
+    } catch (error) {
+      fail(error);
+    }
   }
 
   function manualArticle(event: FormEvent<HTMLFormElement>) {
@@ -170,15 +316,20 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
 
   function addPiece() {
     const id = Math.max(...draft.pieces.map((piece) => piece.id)) + 1;
-    setDraft({ ...draft, pieces: [...draft.pieces, { id, grams: null }] });
+    cancelAutomatic();
+    updateDraft({
+      ...currentDraft.current,
+      pieces: [...currentDraft.current.pieces, { id, grams: null }],
+    });
     setPieceId(id);
     announce(`Packstück ${id} angelegt.`);
   }
 
   function setWeight(id: number, grams: number | null) {
-    setDraft({
-      ...draft,
-      pieces: draft.pieces.map((piece) =>
+    cancelAutomatic();
+    updateDraft({
+      ...currentDraft.current,
+      pieces: currentDraft.current.pieces.map((piece) =>
         piece.id === id ? { ...piece, grams } : piece,
       ),
     });
@@ -202,6 +353,18 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
           </span>
         </div>
         <div className="station-actions">
+          <Button
+            ref={settingsButton}
+            type="button"
+            variant="outline"
+            aria-expanded={settings}
+            onClick={() => {
+              cancelAutomatic();
+              setSettings(!settings);
+            }}
+          >
+            Geräteeinstellungen
+          </Button>
           <label>
             Darstellung
             <select
@@ -221,6 +384,7 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
             variant="outline"
             disabled={busy}
             onClick={() => {
+              cancelAutomatic();
               setDisconnected(!disconnected);
               setReview(false);
               announce(
@@ -239,6 +403,26 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
         <ul className="station-status" aria-label="Gerätestatus">
           {Object.entries(statusLabels).map(([key, label]) => {
             const status = station?.[key as keyof StationStatus];
+            if (key !== "core" && key !== "secureStore") {
+              const id =
+                snapshot?.config.defaults[
+                  key as "scanner" | "scale" | "printer"
+                ];
+              const device = snapshot?.states.find(
+                (item) => item.deviceId === id,
+              );
+              return (
+                <li
+                  key={key}
+                  data-ready={
+                    device?.connection === "connected" ||
+                    device?.connection === "ready"
+                  }
+                >
+                  {label} · {deviceStatusText(device)}
+                </li>
+              );
+            }
             return (
               <li key={key} data-ready={status === "ready"}>
                 {label} ·{" "}
@@ -259,7 +443,19 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
           {feedback.text}
         </p>
 
-        {!selected ? (
+        {settings ? (
+          <HardwareSettings
+            ports={hardware}
+            snapshot={snapshot}
+            error={hardwareProblem}
+            sound={sound}
+            onSound={toggleSound}
+            onBack={() => {
+              setSettings(false);
+              requestAnimationFrame(() => settingsButton.current?.focus());
+            }}
+          />
+        ) : !selected ? (
           <section aria-labelledby="queue-title" className="station-panel">
             <h1 id="queue-title" tabIndex={-1} ref={heading}>
               Versandbereite Aufträge
@@ -357,8 +553,7 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                     Artikelcode
                     <input
                       ref={articleInput}
-                      inputMode="numeric"
-                      maxLength={64}
+                      maxLength={1024}
                       value={code}
                       disabled={!editable}
                       onChange={(event) => setCode(event.target.value)}
@@ -368,6 +563,18 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                     Erfassen
                   </Button>
                 </form>
+                {editable &&
+                  scanner?.profile.transport === "keyboardWedge" &&
+                  scanner.profile.frame && (
+                    <WedgeCapture
+                      key={scanner.device.id + scanner.profile.version}
+                      device={scanner.device}
+                      framing={scanner.profile.frame}
+                      ports={hardware}
+                      onScan={handleScan}
+                      onError={(text) => setFeedback({ text, error: true })}
+                    />
+                  )}
                 <div className="station-actions">
                   {selected.lines.map((line) => (
                     <Button
@@ -409,7 +616,10 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                   <select
                     value={pieceId}
                     disabled={!editable}
-                    onChange={(event) => setPieceId(Number(event.target.value))}
+                    onChange={(event) => {
+                      cancelAutomatic();
+                      setPieceId(Number(event.target.value));
+                    }}
                   >
                     {draft.pieces.map((item) => (
                       <option key={item.id} value={item.id}>
@@ -445,7 +655,8 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                       const pieces = draft.pieces.filter(
                         (item) => item.id !== pieceId,
                       );
-                      setDraft({ ...draft, pieces });
+                      cancelAutomatic();
+                      updateDraft({ ...currentDraft.current, pieces });
                       setPieceId(pieces[0].id);
                     }}
                   >
@@ -454,15 +665,18 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                 </div>
                 <div className="scan-form">
                   <label>
-                    Gewicht (g)
+                    Gewicht (kg)
                     <input
                       type="number"
-                      min={1}
-                      max={30000}
-                      value={piece?.grams ?? ""}
+                      min={0.001}
+                      max={30}
+                      step={0.001}
+                      value={piece?.grams == null ? "" : piece.grams / 1000}
                       disabled={!editable}
                       onChange={(event) => {
-                        const grams = event.target.valueAsNumber;
+                        const grams = Math.round(
+                          event.target.valueAsNumber * 1000,
+                        );
                         setWeight(
                           pieceId,
                           Number.isInteger(grams) &&
@@ -488,11 +702,61 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                     Demo-Waage lesen
                   </Button>
                 </div>
+                {scale?.profile.transport === "serial" && (
+                  <div className="hardware-stack">
+                    <p>{weightText(latestWeight)}</p>
+                    <div className="station-actions">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={
+                          !editable ||
+                          latestWeight?.status !== "stable" ||
+                          !latestWeight.milligrams ||
+                          latestWeight.milligrams > 30_000_000
+                        }
+                        onClick={() => {
+                          if (latestWeight?.milligrams)
+                            setWeight(
+                              pieceId,
+                              Math.round(latestWeight.milligrams / 1000),
+                            );
+                        }}
+                      >
+                        Stabiles Gewicht übernehmen
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!editable}
+                        aria-pressed={autoArmed}
+                        onClick={() => {
+                          if (autoArmed) cancelAutomatic();
+                          else {
+                            automatic.current = {
+                              device: scale.device.id,
+                              piece: pieceId,
+                              after: Date.now(),
+                            };
+                            setAutoArmed(true);
+                          }
+                        }}
+                      >
+                        {autoArmed
+                          ? "Automatik ausschalten"
+                          : "Nächste stabile Messung übernehmen"}
+                      </Button>
+                    </div>
+                  </div>
+                )}
                 <p>Versandart · Standard mit manuellem PDF-Label</p>
                 {!review && !completed && (
                   <Button
                     disabled={!editable || !canComplete(selected, draft)}
-                    onClick={() => setReview(true)}
+                    onClick={() => {
+                      cancelAutomatic();
+                      setReview(true);
+                    }}
                   >
                     Demo-Versand prüfen
                   </Button>
@@ -539,18 +803,25 @@ export function Packtisch({ ports, appearance, onAppearance }: Props) {
                       disabled={busy || disconnected || Boolean(printJob)}
                       onClick={() =>
                         void run(async () => {
-                          const receipt = await ports.print(
-                            selected.label,
-                            disconnected,
+                          const receipt = await hardware.testPrint(
+                            newDeviceRequestId(),
+                            "shippingLabel",
                           );
-                          setPrintJob(receipt.jobId);
-                          announce("Etikettendruck simuliert.");
+                          setPrintJob(receipt.id);
+                          announce("Testetikett wurde beauftragt.");
                         })
                       }
                     >
-                      Etikettendruck simulieren
+                      Testetikett ausgeben
                     </Button>
-                    {printJob && <p>Druckstatus · Simuliert · {printJob}</p>}
+                    {printJob && (
+                      <p>
+                        Druckstatus ·{" "}
+                        {printAttempt
+                          ? printStates[printAttempt.state]
+                          : "Wartend"}
+                      </p>
+                    )}
                   </div>
                 )}
               </section>

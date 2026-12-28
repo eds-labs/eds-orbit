@@ -28,7 +28,7 @@ import { useSalesWork } from "./work-tabs";
 
 type Status = SalesDeliveryBatchEntry["status"];
 type Localize = (de: string, en: string) => string;
-type Selection = { id: string; orderIds: readonly string[] };
+type Selection = { id: string; orderIds: readonly string[]; dispatch?: true };
 type Uncertain = Readonly<Record<string, string>>;
 type View =
   { kind: "history" } | { kind: "batch"; id: string; selection?: Selection };
@@ -96,6 +96,11 @@ function entryReason(code: string | undefined, L: Localize) {
         "Direktversand hat einen eigenen Ablauf.",
         "Direct shipment uses its own workflow.",
       );
+    case "ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED":
+      return L(
+        "Bestätige die Kommissionierung vor der Buchung.",
+        "Confirm the pick before booking.",
+      );
     case "DELIVERY_BATCH_NOT_POSTED":
       return L(
         "Für diesen Versuch wurde keine Lieferung gebucht.",
@@ -155,6 +160,7 @@ function summarize(
 
 export function DeliveryBatchAction(props: {
   orderIds: readonly string[];
+  dispatch?: true;
   onChange: () => void;
 }) {
   const { identity, project } = useWorkspace();
@@ -168,9 +174,11 @@ export function DeliveryBatchAction(props: {
 
 function ScopedDeliveryBatchAction({
   orderIds,
+  dispatch,
   onChange,
 }: {
   orderIds: readonly string[];
+  dispatch?: true;
   onChange: () => void;
 }) {
   const { identity, locale, project } = useWorkspace();
@@ -182,7 +190,6 @@ function ScopedDeliveryBatchAction({
   const [batch, setBatch] = useState<SalesDeliveryBatch>();
   const [history, setHistory] = useState<SalesDeliveryBatchSummary[]>();
   const [pending, setPending] = useState(false);
-  const [posting, setPosting] = useState<string>();
   const [error, setError] = useState<string>();
   const operation = useRef<AbortController>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -200,6 +207,54 @@ function ScopedDeliveryBatchAction({
     noUncertain,
   );
   useEffect(() => () => operation.current?.abort(), []);
+  const queuedId = batch?.entries.some(({ queued }) => queued)
+    ? batch.id
+    : undefined;
+  const refreshOrders = useRef(onChange);
+  useEffect(() => {
+    refreshOrders.current = onChange;
+  }, [onChange]);
+  useEffect(() => {
+    if (!queuedId) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      if (!operation.current) {
+        try {
+          const latest = salesDeliveryBatchView.parse(
+            await api<unknown>(`${path}/${queuedId}`, {
+              signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(8000),
+              ]),
+            }),
+          );
+          if (controller.signal.aborted) return;
+          setBatch(latest);
+          setError(undefined);
+          if (!latest.entries.some(({ queued }) => queued)) {
+            refreshOrders.current();
+            return;
+          }
+        } catch {
+          if (controller.signal.aborted) return;
+          setError(
+            L(
+              "Der Buchungsstatus konnte vorübergehend nicht geladen werden.",
+              "The booking status is temporarily unavailable.",
+            ),
+          );
+        }
+      }
+      timer = setTimeout(() => void poll(), 1200);
+    }
+    timer = setTimeout(() => void poll(), 1200);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [path, queuedId, locale]);
+
   useEffect(() => {
     if (pending) return;
     const target = focusOrder.current
@@ -263,7 +318,11 @@ function ScopedDeliveryBatchAction({
       orderIds.length > SALES_DELIVERY_BATCH_LIMIT
     )
       return;
-    const selection = { id: crypto.randomUUID(), orderIds: [...orderIds] };
+    const selection = {
+      id: crypto.randomUUID(),
+      orderIds: [...orderIds],
+      ...(dispatch && { dispatch }),
+    };
     setBatch(undefined);
     setView({ kind: "batch", id: selection.id, selection });
     void run(async (signal) => {
@@ -355,7 +414,7 @@ function ScopedDeliveryBatchAction({
   async function postToEntry(
     id: string,
     orderId: string,
-    operationName: "book" | "reconcile" | "retry-preview",
+    operationName: "reconcile" | "retry-preview",
     data: object,
     signal: AbortSignal,
   ) {
@@ -377,41 +436,22 @@ function ScopedDeliveryBatchAction({
     if (!batch || !entries.length) return;
     const id = batch.id;
     focusOrder.current = entries.length === 1 ? entries[0]!.orderId : null;
+    const approved = entries.flatMap(({ orderId, attemptId, preview }) =>
+      attemptId && preview
+        ? [{ orderId, attemptId, approvalHash: preview.approvalHash }]
+        : [],
+    );
+    if (!approved.length) return;
     void run(async (signal) => {
-      let changed = false;
-      for (const entry of entries) {
-        if (signal.aborted) break;
-        const { orderId, attemptId, preview } = entry;
-        if (!attemptId || !preview || statusOf(entry) !== "ready") continue;
-        setPosting(orderId);
-        markUncertain(id, orderId, attemptId);
-        try {
-          const result = await postToEntry(
-            id,
-            orderId,
-            "book",
-            {
-              attemptId,
-              approvalHash: preview.approvalHash,
-              confirmed: true,
-            },
-            signal,
-          );
-          if (result.status !== "ready" && result.status !== "unknown")
-            markUncertain(id, orderId, null);
-          if (result.status === "succeeded") changed = true;
-        } catch (failure) {
-          if (signal.aborted) break;
-          if (lostAccess(failure)) {
-            setError(operationError(failure, L));
-            break;
-          }
-        }
-      }
-      if (!signal.aborted) {
-        setPosting(undefined);
-        if (changed) onChange();
-      }
+      const updated = salesDeliveryBatchView.parse(
+        await api<unknown>(`${path}/${id}/confirm`, {
+          method: "POST",
+          body: JSON.stringify({ confirmed: true, entries: approved }),
+          signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]),
+        }),
+      );
+      setBatch(updated);
+      if (!updated.entries.some(({ queued }) => queued)) onChange();
     });
   }
 
@@ -471,7 +511,9 @@ function ScopedDeliveryBatchAction({
   const title =
     view?.kind === "history"
       ? L("Verlauf der Stapellieferungen", "Delivery batch history")
-      : L("Lieferbare Mengen ausliefern", "Deliver available quantities");
+      : dispatch
+        ? L("Bestätigte Kommissionierungen buchen", "Book confirmed picks")
+        : L("Lieferbare Mengen ausliefern", "Deliver available quantities");
   const created = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -615,7 +657,7 @@ function ScopedDeliveryBatchAction({
                     </Button>
                   )}
                 </div>
-                {posting && (
+                {queuedId && (
                   <Loading
                     label={L(
                       "Lieferungen werden gebucht …",
@@ -656,7 +698,7 @@ function ScopedDeliveryBatchAction({
                                     entry.orderId}
                                 </strong>
                                 <Badge tone={statusTone(status)}>
-                                  {posting === entry.orderId
+                                  {entry.queued
                                     ? L("Wird gebucht", "Booking")
                                     : statusText(status, L)}
                                 </Badge>
@@ -695,6 +737,7 @@ function ScopedDeliveryBatchAction({
                               )}
                               <div className="flex flex-wrap gap-2 empty:hidden">
                                 {status === "unknown" &&
+                                  !entry.queued &&
                                   entry.attemptId &&
                                   entry.preview && (
                                     <Button

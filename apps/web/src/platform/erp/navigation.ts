@@ -19,7 +19,27 @@ export const erpDataTransfer = {
   routeKey: "erp-data-transfer",
   path: "erp-data-transfer",
   label: { en: "CSV import and export", de: "CSV-Import und -Export" },
+  menuLabel: { en: "Import / Export", de: "Import / Export" },
 } as const;
+
+export type ErpTransferField = {
+  key: string;
+  label: string | Record<Locale, string>;
+  required?: boolean;
+};
+
+export type ErpTransferDataset = {
+  key: string;
+  label: ErpTransferField["label"];
+  fields: ErpTransferField[];
+  canImport: boolean;
+  canExport: boolean;
+};
+
+export type ErpTransferCatalog = {
+  datasets: ErpTransferDataset[];
+  mappingAi?: boolean;
+};
 
 export const erpDataTransferPath = (projectId: string) =>
   `/projects/${projectId}/erp/data-transfer`;

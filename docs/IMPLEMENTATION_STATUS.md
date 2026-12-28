@@ -5,6 +5,18 @@ bindings. Authorized operators review discovery, activate channels and diagnose
 the channel-profile feed under E-Commerce. See the [AP06.02 contract and local
 acceptance](erp/requirements/orbit-erp-ap06/AP06.02.md).
 
+## ERP AP08-WF.10.2 release acceptance
+
+The [release acceptance record](erp/requirements/ap08-wf10-2-release-acceptance.md)
+covers the dedicated CI checks, isolated worker and booking scenarios, and the
+separate Serverdiscounter sign-off.
+
+## ERP AP08-WF.10.1 dispatch operations
+
+The [dispatch operations contract](erp/requirements/ap08-wf10-1-dispatch-operations.md)
+traces released stock redistribution, durable order and delivery batches,
+workflow preflight and dependency-driven continuation.
+
 ## ERP AP08-WF.10 acceptance
 
 The [internal ERP acceptance matrix](erp/requirements/ap08-wf10-erp-acceptance.md)
@@ -219,7 +231,9 @@ carry shipping methods, customer references and article numbers. See the
 The ERP dashboard provides scoped CSV data transfer for master data, article
 relationships, prices and warehouse stock. The assistant maps source fields,
 checks changes before confirmation and keeps the normal price approval and
-inventory movement workflows. See the [transfer contract and pilot
+inventory movement workflows. The local ODS update adds a permission-aware ERP menu entry and
+optional header-only AI suggestions for the selected dataset. The AI switch
+defaults off. See the [transfer contract and pilot
 instructions](erp/ERP_CSV_DATA_TRANSFER.md).
 
 ## ERP PR07.9 price management and VAT

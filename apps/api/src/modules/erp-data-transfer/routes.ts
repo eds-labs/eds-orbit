@@ -11,6 +11,7 @@ import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { audit, DomainError } from "../../platform/shared.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
+import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import {
@@ -21,6 +22,13 @@ import {
   MAX_EXPORT_ROWS,
   parseCsv,
 } from "./csv.ts";
+import {
+  issueMappingReceipt,
+  mappingAiInput,
+  mappingSuggestionInput,
+  mappingSuggestionOutput,
+  suggestMapping,
+} from "./mapping-ai.ts";
 import { masterAdapters } from "./master.ts";
 import { stockPriceAdapters } from "./stock-prices.ts";
 import {
@@ -38,7 +46,11 @@ const PREVIEW_TTL = 30 * 60 * 1000;
 const previewInput = optionsSchema.extend({ csv: csvInput });
 const applyInput = z.object({ previewId: z.uuid(), csv: csvInput }).strict();
 const inspectInput = z
-  .object({ csv: csvInput, delimiter: delimiterSchema.optional() })
+  .object({
+    csv: csvInput,
+    delimiter: delimiterSchema.optional(),
+    dataset: datasetSchema.optional(),
+  })
   .strict();
 const templateInput = optionsSchema.extend({
   name: z.string().trim().min(1).max(100),
@@ -131,6 +143,7 @@ export const erpDataTransferRoutes: RoutesContribution = ({
       .filter(Boolean),
   );
   if (!enabledProjects.size) return;
+  const mappingAi = config.ORBIT_ERP_DATA_TRANSFER_AI === "true";
 
   async function resolveScope(req: FastifyRequest) {
     const { projectId: raw } = req.params as { projectId: string };
@@ -169,17 +182,27 @@ export const erpDataTransferRoutes: RoutesContribution = ({
           canExport: true,
         });
       }
-      return { datasets: result };
+      return {
+        datasets: result,
+        ...(mappingAi && result.some(({ canImport }) => canImport)
+          ? { mappingAi: true }
+          : {}),
+      };
     });
   });
-  app.post(`${path}/inspect`, routeOptions, async (req) => {
+  app.post(`${path}/inspect`, routeOptions, async (req, reply) => {
     const scope = await resolveScope(req);
-    const { csv, delimiter } = inspectInput.parse(req.body);
+    const { csv, delimiter, dataset } = inspectInput.parse(req.body);
+    reply.header("Cache-Control", "private, no-store");
     const canImport = await scopedRead(
       scope.workspaceId,
       scope.projectId,
       async (tx) => {
         await requireWritableProject(tx, scope);
+        if (dataset) {
+          await authorizeDataset(tx, scope, getAdapter(dataset), true);
+          return true;
+        }
         const moduleChecks = new Map<string, Promise<void>>();
         for (const adapter of Object.values(adapters))
           if (
@@ -192,13 +215,70 @@ export const erpDataTransferRoutes: RoutesContribution = ({
     );
     if (!canImport) throw new DomainError("FORBIDDEN", 403);
     const parsed = parseCsv(csv, delimiter);
+    const ai =
+      mappingAi && dataset && parsed.records.length
+        ? issueMappingReceipt(
+            config.AUTH_SECRET,
+            scope,
+            dataset,
+            parsed.headers,
+          )
+        : undefined;
     return {
+      ...(ai ? { mappingAi: ai } : {}),
       headers: parsed.headers,
       delimiter: parsed.delimiter,
       rowCount: parsed.records.length,
       rows: parsed.records.slice(0, 5).map(({ values }) => values),
     };
   });
+  if (mappingAi) {
+    app.post(
+      `${path}/suggest-mapping`,
+      {
+        bodyLimit: 64 * 1024,
+        config: { openApiResponse: "declared" },
+        schema: {
+          body: z.toJSONSchema(mappingSuggestionInput, {
+            target: "draft-7",
+            io: "input",
+          }),
+          response: {
+            200: z.toJSONSchema(mappingSuggestionOutput, { target: "draft-7" }),
+          },
+        },
+        validatorCompiler: () => (value: unknown) => ({ value }),
+      },
+      async (req, reply) => {
+        const scope = await resolveScope(req);
+        const input = mappingSuggestionInput.parse(req.body);
+        const adapter = getAdapter(input.dataset);
+        const guard = async (tx: DbTx, current: Scope) => {
+          await requireWritableProject(tx, current);
+          await authorizeDataset(tx, current, adapter, true);
+        };
+        await scopedRead(scope.workspaceId, scope.projectId, (tx) =>
+          guard(tx, scope),
+        );
+        const prepared = mappingAiInput(
+          config.AUTH_SECRET,
+          scope,
+          input,
+          fieldsFor(adapter),
+        );
+        reply.header("Cache-Control", "private, no-store");
+        return suggestMapping(scope, prepared, async (tx, current) => {
+          const latest = await actorScope(
+            current.workspaceId,
+            current.projectId,
+            current.userId,
+          );
+          if (!latest) throw new DomainError("FORBIDDEN", 403);
+          await guard(tx, latest);
+        });
+      },
+    );
+  }
   app.post(`${path}/preview`, routeOptions, async (req, reply) => {
     const scope = await resolveScope(req);
     const { csv, ...options } = previewInput.parse(req.body);

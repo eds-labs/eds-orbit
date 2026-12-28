@@ -90,9 +90,10 @@
   }
 }
 
-.slot :global(.home-card) > :global(.panel-head) {
+/* Keep the dashboard card's wrapped heading gap independent of Panel style order. */
+.slot :global(.home-card.panel) > :global(.panel-head) {
   flex-wrap: wrap;
-  row-gap: 0.35rem;
+  row-gap: var(--ods-dashboard-card-heading-row-gap);
 }
 
 .slot :global(.home-card) > :global(.panel-head) > h2 {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
@@ -10,11 +10,12 @@ import {
   Modal,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { post, useMutation, useResource } from "@/lib/api";
+import { api, post, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
 import type {
   ErpWorkflowDefinitionView,
+  ErpWorkflowStartPreviewView,
   ErpWorkflowStartView,
 } from "../../../../../../packages/schemas/src/erp-workflow";
 import {
@@ -100,16 +101,58 @@ function WorkflowStartDialog({
   );
   const [definitionId, setDefinitionId] = useState("");
   const [result, setResult] = useState<ErpWorkflowStartView>();
+  const [targets, setTargets] = useState(orders.map(({ id }) => id));
+  const [preflight, setPreflight] = useState<{
+    key: string;
+    value?: ErpWorkflowStartPreviewView;
+    error?: unknown;
+  }>();
+  const [previewRevision, setPreviewRevision] = useState(0);
   const request = useRef<{ definitionId: string; id: string } | undefined>(
     undefined,
   );
   const mutation = useMutation();
+  const preflightKey = JSON.stringify([
+    project.id,
+    definitionId,
+    targets,
+    previewRevision,
+  ]);
+  const needsPreview = orders.length > 1;
+  useEffect(() => {
+    if (!needsPreview || !definitionId || !targets.length) return;
+    const controller = new AbortController();
+    void api<ErpWorkflowStartPreviewView>(
+      `${workflowRunsPath(project.id)}/preview`,
+      {
+        method: "POST",
+        body: JSON.stringify({ definitionId, orderIds: targets }),
+        signal: controller.signal,
+      },
+    )
+      .then((value) => {
+        if (!controller.signal.aborted)
+          setPreflight({ key: preflightKey, value });
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setPreflight({ key: preflightKey, error });
+      });
+    return () => controller.abort();
+  }, [needsPreview, definitionId, targets, project.id, preflightKey]);
+  const preview = preflight?.key === preflightKey ? preflight : undefined;
+  const eligible = needsPreview
+    ? (preview?.value?.items
+        .filter(({ errorCode }) => !errorCode)
+        .map(({ orderId }) => orderId) ?? [])
+    : targets;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
       !definitions.some((definition) => definition.id === definitionId) ||
-      result
+      result ||
+      !eligible.length
     )
       return;
     if (request.current?.definitionId !== definitionId)
@@ -119,7 +162,8 @@ function WorkflowStartDialog({
       try {
         return await post<ErpWorkflowStartView>(workflowRunsPath(project.id), {
           definitionId,
-          orderIds: orders.map((order) => order.id),
+          orderIds: eligible,
+          ...(preview?.value && { expectedVersionId: preview.value.versionId }),
           ...(delivery ? { deliveryId: delivery.id } : {}),
           requestId,
         });
@@ -127,7 +171,21 @@ function WorkflowStartDialog({
         throw new Error(workflowError(error, L));
       }
     });
-    if (value) setResult(value);
+    if (value) {
+      const byOrder = new Map(value.items.map((item) => [item.orderId, item]));
+      setResult({
+        items: targets.map(
+          (orderId) =>
+            byOrder.get(orderId) ?? {
+              orderId,
+              runId: null,
+              errorCode:
+                preview?.value?.items.find((item) => item.orderId === orderId)
+                  ?.errorCode ?? null,
+            },
+        ),
+      });
+    }
   }
 
   return (
@@ -165,36 +223,59 @@ function WorkflowStartDialog({
           )}
         </p>
       ) : result ? (
-        <ul
-          className="work-stack"
-          aria-label={L("Startergebnisse", "Start results")}
-        >
-          {result.items.map((item) => {
-            const order = orders.find(({ id }) => id === item.orderId);
-            return (
-              <li
-                key={item.orderId}
-                className="flex flex-wrap items-center gap-ods-8"
-              >
-                <span className="break-all">
-                  {order?.label ?? item.orderId}
-                </span>
-                {item.runId ? (
-                  <AppLink
-                    href={`${hrefOf("sales-erp-workflows")}?run=${encodeURIComponent(item.runId)}`}
-                  >
-                    {L("Ausführung öffnen", "Open execution")}
-                  </AppLink>
-                ) : (
-                  <Badge tone="warning">
-                    {workflowReason(item.errorCode, L) ??
-                      L("Start nicht möglich", "Unable to start")}
-                  </Badge>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <ul
+            className="work-stack"
+            aria-label={L("Startergebnisse", "Start results")}
+          >
+            {result.items.map((item) => {
+              const order = orders.find(({ id }) => id === item.orderId);
+              return (
+                <li
+                  key={item.orderId}
+                  className="flex flex-wrap items-center gap-ods-8"
+                >
+                  <span className="break-all">
+                    {order?.label ?? item.orderId}
+                  </span>
+                  {item.runId ? (
+                    <AppLink
+                      href={`${hrefOf("sales-erp-workflows")}?run=${encodeURIComponent(item.runId)}`}
+                    >
+                      {L("Ausführung öffnen", "Open execution")}
+                    </AppLink>
+                  ) : (
+                    <Badge tone="warning">
+                      {workflowReason(item.errorCode, L) ??
+                        L("Start nicht möglich", "Unable to start")}
+                    </Badge>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {needsPreview && result.items.some(({ runId }) => !runId) && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setTargets(
+                  result.items
+                    .filter(({ runId }) => !runId)
+                    .map(({ orderId }) => orderId),
+                );
+                request.current = undefined;
+                setPreviewRevision((value) => value + 1);
+                setResult(undefined);
+              }}
+            >
+              {L(
+                "Fehlgeschlagene erneut prüfen",
+                "Check unsuccessful starts again",
+              )}
+            </Button>
+          )}
+        </>
       ) : (
         <form className="work-stack" onSubmit={(event) => void submit(event)}>
           <p>
@@ -225,9 +306,48 @@ function WorkflowStartDialog({
               ))}
             </select>
           </label>
+          {needsPreview &&
+            definitionId &&
+            (!preview ? (
+              <p role="status">
+                {L("Auswahl wird geprüft …", "Checking selection…")}
+              </p>
+            ) : preview.error !== undefined ? (
+              <Alert kind="error">
+                {workflowError(preview.error, L)}{" "}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPreviewRevision((value) => value + 1)}
+                >
+                  {L("Erneut prüfen", "Check again")}
+                </Button>
+              </Alert>
+            ) : (
+              <ul className="work-stack">
+                {preview.value?.items.map(({ orderId, errorCode }) => (
+                  <li
+                    key={orderId}
+                    className="flex flex-wrap gap-ods-8 break-all"
+                  >
+                    <span>
+                      {orders.find(({ id }) => id === orderId)?.label ??
+                        orderId}
+                    </span>
+                    <Badge tone={errorCode ? "warning" : "neutral"}>
+                      {workflowReason(errorCode, L) ?? L("Bereit", "Ready")}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ))}
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
           <div className="flex flex-wrap gap-ods-8">
-            <Button type="submit" disabled={!definitionId || mutation.pending}>
+            <Button
+              type="submit"
+              disabled={!definitionId || !eligible.length || mutation.pending}
+            >
               {mutation.pending
                 ? L("Ausführung wird gestartet …", "Starting execution…")
                 : L("Ausführen", "Run")}

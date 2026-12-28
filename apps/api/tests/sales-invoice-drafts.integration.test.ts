@@ -27,6 +27,9 @@ import {
   reserve,
 } from "../src/modules/sales/service.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
+import { orderBatchView } from "../../../packages/schemas/src/sales-order-batch.ts";
+import { savePrintRoute, inspectPrintJob } from "../src/modules/erp-workflows/output/print.ts";
+import { salesOrderBatchJob } from "../src/modules/sales/order-batches.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -629,5 +632,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         gross: "95.20",
       });
     });
+    it("queues native invoice drafts and print output without duplicating either", async () => {
+      vi.stubEnv("ORBIT_ERP_WORKFLOWS", "true");
+      vi.stubEnv("ORBIT_ERP_DOCUMENT_OUTPUT", "true");
+      const { sale, delivery } = await delivered();
+      const path = "/order-batches";
+      async function runBatch(input: object) {
+        const batch = orderBatchView.parse(await okay(request("POST", path, { id: randomUUID(), orderIds: [sale.id], ...input })));
+        expect(batch.entries).toMatchObject([{ state: "ready", sourceId: delivery.id }]);
+        await okay(request("POST", `${path}/${batch.id}/confirm`, { revision: batch.revision, confirmed: true }));
+        const job = await fixture.run((tx, s) => tx.entity.findFirstOrThrow({
+          where: { workspaceId: s.workspaceId, projectId: s.projectId, kind: "jobs",
+            AND: [{ data: { path: ["topic"], equals: "sales-order-batch" } }, { data: { path: ["resourceId"], equals: batch.id } }] },
+        }));
+        const context = { scope: { ...fixture.scope(), role: "owner" as const, userId: "worker" },
+          jobId: job.id, job: job.data as Record<string, unknown>, executionMode: "test" as const };
+        await salesOrderBatchJob.handler(context);
+        await salesOrderBatchJob.handler(context);
+        const result = orderBatchView.parse(await okay(request("GET", `${path}/${batch.id}`))).entries[0]!;
+        expect(result).toMatchObject({ state: "succeeded", resultId: expect.any(String) });
+        return result.resultId!;
+      }
+      const invoiceId = await runBatch({ action: "invoice_draft" });
+      expect(await fixture.run((tx) => tx.salesInvoiceDraft.findFirst({ where: { id: invoiceId }, select: { status: true, deliveryId: true } })))
+        .toEqual({ status: "draft", deliveryId: delivery.id });
+      expect(orderBatchView.parse(await okay(request("POST", path, {
+        id: randomUUID(), orderIds: [sale.id], action: "invoice_draft",
+      }))).entries).toMatchObject([{ state: "skipped", code: "SALES_ORDER_BATCH_INVOICE_EXISTS" }]);
+      const location = { site: "Synthetic dispatch", workplace: "Bench 1" };
+      await fixture.run((tx, s) => savePrintRoute(tx, s, {
+        ...location, document: "delivery", printer: "Synthetic printer",
+        format: "pdf", paper: "a4", copies: 1, template: "native", available: true,
+      }));
+      const output = { action: "print", kind: "delivery", location };
+      const printId = await runBatch(output);
+      expect(await runBatch(output)).toBe(printId);
+      expect(await fixture.run((tx, s) => inspectPrintJob(tx, s, printId))).toMatchObject({
+        sourceId: delivery.id, state: "queued", routing: { printer: "Synthetic printer" },
+      });
+    });
+
   },
 );

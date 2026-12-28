@@ -1,3 +1,7 @@
+import { orderBatchConfirm, orderBatchCreate, orderBatchHistory, orderBatchRetry, orderBatchView } from "../../../../../packages/schemas/src/sales-order-batch.ts";
+import { confirmOrderBatch, createOrderBatch, listOrderBatches, readOrderBatch, retryOrderBatchEntry } from "./order-batches.ts";
+import { stockRedistributionSettings } from "../../../../../packages/schemas/src/sales-stock-redistribution.ts";
+import { readStockRedistributionSettings, saveStockRedistributionSettings } from "./released-stock.ts";
 import { salesShippingMethodOptionsView } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesShippingMethodOptions } from "./delivery-details.ts";
 import { previewDocumentTax } from "./document-tax.ts";
@@ -332,6 +336,7 @@ import {
 import {
   salesDeliveryBatchBookInput,
   salesDeliveryBatchCreateInput,
+  salesDeliveryBatchConfirmInput,
   salesDeliveryBatchListView,
   salesDeliveryBatchReconcileInput,
   salesDeliveryBatchRetryInput,
@@ -339,6 +344,7 @@ import {
 } from "../../../../../packages/schemas/src/sales-delivery-batch.ts";
 import {
   claimDeliveryBatchEntry,
+  confirmDeliveryBatch,
   createDeliveryBatch,
   listDeliveryBatches,
   postDeliveryBatchEntry,
@@ -1036,6 +1042,25 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       updateProcessSettings(tx, s, req.body),
     );
   });
+
+  const redistribution = b + "/sales/stock-redistribution";
+  app.get(redistribution, {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: salesContract(stockRedistributionSettings, "output") } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, readStockRedistributionSettings, { readOnly: true });
+  });
+  app.put(redistribution, {
+    config: { openApiResponse: "declared" },
+    schema: {
+      body: salesContract(stockRedistributionSettings, "input"),
+      response: { 200: salesContract(stockRedistributionSettings, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req) => inFinance(auth, req, SALES_SETTINGS, (tx, s) =>
+    saveStockRedistributionSettings(tx, s, stockRedistributionSettings.parse(req.body)),
+  ));
 
   const discountRulePath = b + "/sales/discount-approval-rule";
   app.get(discountRulePath, {
@@ -1824,6 +1849,12 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       readDeliveryBatch(tx, s, batchId.parse(req.params).batchId),
     );
   });
+  app.post(deliveryBatches + "/:batchId/confirm", batchSchema(salesDeliveryBatchConfirmInput), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inDeliveryBatch(req, (tx, s) => confirmDeliveryBatch(
+      tx, s, batchId.parse(req.params).batchId, salesDeliveryBatchConfirmInput.parse(req.body).entries,
+    ));
+  });
   const batchOrderPath = deliveryBatches + "/:batchId/orders/:orderId";
   app.post(
     batchOrderPath + "/book",
@@ -1904,6 +1935,42 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       });
     },
   );
+  const orderBatches = b + "/sales/order-batches";
+  const batchOptions = (body?: z.ZodType) => ({
+    config: { openApiResponse: "declared" as const },
+    schema: {
+      ...(body && { body: salesContract(body, "input") }),
+      response: { 200: salesContract(orderBatchView, "output") },
+    },
+    validatorCompiler: () => (value: unknown) => ({ value }),
+  });
+  app.get(orderBatches, {
+    config: { openApiResponse: "declared" as const },
+    schema: { response: { 200: salesContract(orderBatchHistory, "output") } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, listOrderBatches, { readOnly: true });
+  });
+  app.get(orderBatches + "/:batchId", batchOptions(), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) => readOrderBatch(tx, s, batchId.parse(req.params).batchId), { readOnly: true });
+  });
+  app.post(orderBatches, batchOptions(orderBatchCreate), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) => createOrderBatch(tx, s, orderBatchCreate.parse(req.body)));
+  });
+  app.post(orderBatches + "/:batchId/confirm", batchOptions(orderBatchConfirm), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) => confirmOrderBatch(tx, s, batchId.parse(req.params).batchId, orderBatchConfirm.parse(req.body).revision));
+  });
+  app.post(orderBatches + "/:batchId/retry-preview", batchOptions(orderBatchRetry), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s) => {
+      const { revision, entryId } = orderBatchRetry.parse(req.body);
+      return retryOrderBatchEntry(tx, s, batchId.parse(req.params).batchId, revision, entryId);
+    });
+  });
+
   const reservationsPath = b + "/sales/orders/:id/reservations";
   app.get(
     reservationsPath,

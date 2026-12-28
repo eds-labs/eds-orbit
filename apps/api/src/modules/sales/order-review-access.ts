@@ -25,7 +25,7 @@ export async function requireOrderReview(tx: DbTx, scope: Scope, permission: Per
   authorize(scope, permission);
 }
 
-type ReleaseSubject = { orderId: string; customerId: string; reviewId?: string; warehouse?: boolean };
+type ReleaseSubject = { orderId: string; customerId: string; reviewId?: string; warehouse?: boolean; regularOnly?: boolean };
 
 export async function orderReviewHoldReasons(
   tx: DbTx,
@@ -72,7 +72,7 @@ export async function assertOrderReviewReleaseAllowed(tx: DbTx, scope: Scope, su
   const { policy } = await resolveOrderReviewRules(tx, scope, { kind: "orbit" });
   const assessment = await evaluateOrderReview(tx, scope, subject.orderId, policy);
   const blocking = assessment.reasons.find(({ code, level }) =>
-    level === "hard" || (level === "waiting" && code !== "ORDER_REVIEW_STOCK_SHORT"),
+    level === "hard" || (level === "waiting" && (subject.regularOnly || code !== "ORDER_REVIEW_STOCK_SHORT")) || (level === "review" && subject.regularOnly),
   );
   if (blocking) throw new DomainError(blocking.code, 409);
 }

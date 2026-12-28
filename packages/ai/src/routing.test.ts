@@ -101,6 +101,7 @@ describe("resolveRoute", () => {
       "pm_analysis",
       "knowledge_evaluation",
       "knowledge_analysis",
+      "erp_transfer_mapping",
       "issue_triage",
       "creative_review",
       "agent_custom",

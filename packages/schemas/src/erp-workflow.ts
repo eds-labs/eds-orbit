@@ -494,8 +494,7 @@ export const erpWorkflowStepState = z.enum([
   "skipped",
 ]);
 
-export const erpWorkflowStartInput = z
-  .strictObject({
+const workflowStartSubject = z.strictObject({
     definitionId: erpWorkflowId,
     orderIds: z
       .array(erpWorkflowId)
@@ -505,13 +504,22 @@ export const erpWorkflowStartInput = z
         (ids) => new Set(ids).size === ids.length,
         "ERP_WORKFLOW_DUPLICATE_ORDER",
       ),
-    requestId: erpWorkflowId,
     deliveryId: erpWorkflowId.optional(),
-  })
-  .refine(({ deliveryId, orderIds }) => !deliveryId || orderIds.length === 1, {
-    path: ["deliveryId"],
-    message: "ERP_WORKFLOW_DELIVERY_SELECTION_REQUIRED",
-  });
+});
+const deliverySelection = {
+  path: ["deliveryId"],
+  message: "ERP_WORKFLOW_DELIVERY_SELECTION_REQUIRED",
+};
+const validDelivery = ({ deliveryId, orderIds }: z.infer<typeof workflowStartSubject>) => !deliveryId || orderIds.length === 1;
+export const erpWorkflowStartPreviewInput = workflowStartSubject.refine(validDelivery, deliverySelection);
+export const erpWorkflowStartInput = workflowStartSubject.extend({
+  requestId: erpWorkflowId,
+  expectedVersionId: erpWorkflowId.optional(),
+}).refine(validDelivery, deliverySelection);
+export const erpWorkflowStartPreviewView = z.strictObject({
+  versionId: erpWorkflowId,
+  items: z.array(z.strictObject({ orderId: erpWorkflowId, errorCode: z.string().nullable() })),
+});
 export const erpWorkflowStartView = z.strictObject({
   items: z.array(
     z.strictObject({
@@ -606,6 +614,7 @@ export type ErpWorkflowRunDetail = z.infer<typeof erpWorkflowRunDetail>;
 export type ErpWorkflowSimulationView = z.infer<
   typeof erpWorkflowSimulationView
 >;
+export type ErpWorkflowStartPreviewView = z.infer<typeof erpWorkflowStartPreviewView>;
 export type ErpWorkflowStartView = z.infer<typeof erpWorkflowStartView>;
 export type ErpWorkflowConflictView = z.infer<typeof erpWorkflowConflictView>;
 export type ErpWorkflowApprovalPreview = z.infer<

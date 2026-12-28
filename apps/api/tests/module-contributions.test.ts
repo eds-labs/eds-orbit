@@ -149,6 +149,9 @@ describe("module contributions", () => {
         "reconciliation",
         "reindex",
         "sales_delivery_followup",
+        "sales-delivery-batch",
+        "sales-order-batch",
+        "sales-stock-redistribution",
         "sales_order_review",
         "slack_notification",
         "seo_intelligence",
@@ -172,6 +175,10 @@ describe("module contributions", () => {
     expect(registeredJobOwner("analytics_history_import")).toBe("analytics");
     expect(registeredJobOwner("sales_delivery_followup")).toBe("sales");
     expect(registeredJobOwner("sales_order_review")).toBe("sales");
+    for (const queue of ["sales-delivery-batch", "sales-order-batch", "sales-stock-redistribution"]) {
+      expect(registeredJobOwner(queue)).toBe("sales");
+      expect(jobs.get(queue)?.finalizeOnlyCurrentClaim).toBe(true);
+    }
     expect(registeredJobOwner("erp-workflow-step")).toBe("sales");
     expect(jobs.get("erp-workflow-step")).toMatchObject({
       finalizeOnlyCurrentClaim: true,
@@ -209,9 +216,12 @@ describe("module contributions", () => {
     const privateSalesKinds = [
       "sales_document_dispatch",
       "sales_milestone_billing_source",
+      "sales_order_batch",
       "sales_recurring_period",
       "sales_recurring_template",
       "sales_shipping_readiness_policy",
+      "sales_stock_redistribution",
+      "sales_stock_redistribution_settings",
       "sales_xrechnung",
     ];
     const privateWorkflowOutputKinds = [

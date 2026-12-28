@@ -354,6 +354,7 @@ export const cssTokens = {
   "menu-maximum-width": "var(--ods-menu-maximum-width)",
   "tooltip-maximum-width": "var(--ods-tooltip-maximum-width)",
   "dashboard-widget-minimum-width": "var(--ods-dashboard-widget-minimum-width)",
+  "dashboard-card-heading-row-gap": "var(--ods-dashboard-card-heading-row-gap)",
   "studio-grid-gap-small": "var(--ods-studio-grid-gap-small)",
   "studio-grid-gap-medium": "var(--ods-studio-grid-gap-medium)",
   "studio-grid-gap-large": "var(--ods-studio-grid-gap-large)",

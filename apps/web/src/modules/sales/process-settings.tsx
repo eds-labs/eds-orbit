@@ -9,13 +9,15 @@ import {
   Loading,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
-import { ApiError, put, useMutation } from "@/lib/api";
+import { ApiError, put, useMutation, useResource } from "@/lib/api";
 import type { SettingsSection } from "@/platform/shell/types";
 import {
   salesProcessKind,
   salesProcessSettingsInput,
   type SalesProcessSettingsView,
 } from "../../../../../packages/schemas/src/sales-process-profiles";
+import { stockRedistributionSettings } from "../../../../../packages/schemas/src/sales-stock-redistribution";
+import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
 import { useSalesProcessProfiles } from "./order-process-profile";
 import { RecurringOrderSettings } from "./recurring-orders";
@@ -283,6 +285,32 @@ function ProcessProfileSettingsForm({
   );
 }
 
+function StockRedistributionSettings() {
+  const { project, locale } = useWorkspace();
+  const L = (de: string, en: string) => locale === "de" ? de : en;
+  const path = `${financePath(project.id)}/sales/stock-redistribution`;
+  const resource = useResource<unknown>(path);
+  const data = stockRedistributionSettings.safeParse(resource.data).data;
+  const saving = useMutation(resource.refresh);
+  return (
+    <section className="card work-stack" aria-label={L("Bestandsneuverteilung", "Stock redistribution")}>
+      <h2>{L("Bestandsneuverteilung", "Stock redistribution")}</h2>
+      <p>{L("Frei werdende Reservierungen nach Liefertermin an offene Rückstände verteilen.", "Allocate released reservations to open backorders by promised delivery date.")}</p>
+      {resource.loading && <Loading />}
+      {resource.error && <Alert kind="error">{L("Die Einstellung konnte nicht geladen werden.", "The setting could not be loaded.")}</Alert>}
+      {saving.error && <Alert kind="error">{L("Die Einstellung konnte nicht gespeichert werden.", "The setting could not be saved.")}</Alert>}
+      {data && (
+        <div className="flex flex-wrap items-center gap-ods-8">
+          <Badge>{data.enabled ? L("Aktiv", "On") : L("Aus", "Off")}</Badge>
+          <Button type="button" variant="outline" disabled={saving.pending || resource.loading} onClick={() => void saving.run(() => put(path, { ...data, enabled: !data.enabled }))}>
+            {data.enabled ? L("Neuverteilung ausschalten", "Turn off redistribution") : L("Neuverteilung einschalten", "Turn on redistribution")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export const salesProcessSettings: readonly SettingsSection[] = [
   {
     access: "owner",
@@ -297,6 +325,7 @@ export const salesProcessSettings: readonly SettingsSection[] = [
       content: (
         <div className="work-stack min-w-0">
           <ProcessProfileSettings />
+          <StockRedistributionSettings />
           <RecurringOrderSettings />
         </div>
       ),

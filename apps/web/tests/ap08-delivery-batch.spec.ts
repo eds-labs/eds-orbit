@@ -203,7 +203,14 @@ test("keeps explicit off-screen selection, books each order separately and retri
   await positionReview.press("Enter");
   await expect(position).toBeHidden();
   await c.stockIn(1);
+  // One deliberate acknowledgement for three orders, with no navigation from the list.
+  const listUrl = page.url();
+  const confirmation = page.waitForRequest((request) => new URL(request.url()).pathname === `${fixture().batches}/${prepared.id}/confirm`);
   await button(page, "Book selected deliveries").click();
+  expect((await confirmation).postDataJSON()).toMatchObject({
+    confirmed: true, entries: [a, b, c].map(({ id: orderId }) => ({ orderId })),
+  });
+  expect(page.url()).toBe(listUrl);
   for (const order of [a, b]) {
     await expect(
       row(page, order.id).getByText("Booked", { exact: true }),
@@ -263,7 +270,29 @@ test("keeps explicit off-screen selection, books each order separately and retri
   ]);
 });
 
-test("reconciles a lost real response before offering any retry", async ({
+test("previews invoice drafts from a mixed selection and opens the stored draft", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const billed = await seed(page);
+  const open = await seed(page);
+  const order = await body<{ lines: { id: string }[] }>(await page.request.get(billed.path));
+  const proposal = { deliveredOn: new Date().toISOString().slice(0, 10), lines: [{ lineId: order.lines[0]!.id, quantity: 4 }] };
+  const reviewed = await body<{ approvalHash: string }>(await post(page, `${billed.path}/delivery-assistant/preview`, proposal));
+  await body(await post(page, `${billed.path}/delivery-assistant/book`, {
+    ...proposal, approvalHash: reviewed.approvalHash, confirmed: true, externalKey: randomUUID(),
+  }));
+  await page.goto(fixture().orders);
+  for (const order of [billed, open]) await mark(page, order.externalKey);
+  const previousURL = page.url();
+  await page.getByRole("button", { name: "Create invoice drafts", exact: true }).click();
+  const invoiceBatch = page.getByRole("dialog", { name: "Create invoice drafts" });
+  await expect(invoiceBatch.getByText("Ineligible", { exact: true })).toBeVisible();
+  await invoiceBatch.getByRole("button", { name: "Confirm 1 item", exact: true }).click();
+  await expect(invoiceBatch.getByRole("link", { name: "Open draft" })).toHaveAttribute("href", /kind=invoice&mode=draft&id=/);
+  expect(page.url()).toBe(previousURL);
+});
+
+test("recovers a lost batch confirmation from the server after a reload", async ({
   page,
 }, testInfo) => {
   test.skip(mode !== "studio");
@@ -276,7 +305,7 @@ test("reconciles a lost real response before offering any retry", async ({
   await mark(page, a.externalKey);
   await mark(page, b.externalKey);
   const batch = await preview(page);
-  const target = `**${fixture().batches}/${batch.id}/orders/${b.id}/book`;
+  const target = `**${fixture().batches}/${batch.id}/confirm`;
   let bookRequests = 0;
   await page.route(target, async (route) => {
     bookRequests += 1;
@@ -285,17 +314,13 @@ test("reconciles a lost real response before offering any retry", async ({
     await route.abort("failed");
   });
   await button(page, "Book selected deliveries").click();
-  const unknown = row(page, b.id);
-  await expect(
-    unknown.getByText("Outcome unknown", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    unknown.getByRole("button", { name: "Preview retry", exact: true }),
-  ).toHaveCount(0);
-  await unknown
-    .getByRole("button", { name: "Reconcile booking", exact: true })
-    .click();
-  await expect(unknown.getByText("Booked", { exact: true })).toBeVisible();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await reopen(page, batch.id);
+  for (const order of [a, b]) {
+    const restored = row(page, order.id);
+    await expect(restored.getByText("Booked", { exact: true })).toBeVisible();
+    await expect(restored.getByRole("button", { name: "Preview retry", exact: true })).toHaveCount(0);
+  }
   expect(bookRequests).toBe(1);
   expect((await readOrder(page, b.path)).deliveries).toHaveLength(1);
 
@@ -421,7 +446,7 @@ test("retains marked order identities across server pages and an active layout p
   }
 });
 
-test("keeps an uncommitted request uncertain after reload until it is reconciled", async ({
+test("restores an uncommitted batch as ready and safely confirms it again", async ({
   page,
 }) => {
   test.skip(mode !== "studio");
@@ -433,34 +458,23 @@ test("keeps an uncommitted request uncertain after reload until it is reconciled
   await mark(page, a.externalKey);
   await mark(page, b.externalKey);
   const batch = await preview(page);
-  const target = `**${fixture().batches}/${batch.id}/orders/${b.id}/book`;
+  const target = `**${fixture().batches}/${batch.id}/confirm`;
   await page.route(target, (route) => route.abort("failed"));
   await button(page, "Book selected deliveries").click();
-  const unknown = row(page, b.id);
-  await expect(
-    unknown.getByText("Outcome unknown", { exact: true }),
-  ).toBeVisible();
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
   expect((await readOrder(page, b.path)).deliveries).toEqual([]);
 
   await reopen(page, batch.id);
-  await expect(
-    unknown.getByText("Outcome unknown", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    unknown.getByRole("button", { name: "Preview retry", exact: true }),
-  ).toHaveCount(0);
+  for (const order of [a, b]) {
+    const restored = row(page, order.id);
+    await expect(restored.getByText("Ready to book", { exact: true })).toBeVisible();
+    await expect(restored.getByRole("button", { name: "Preview retry", exact: true })).toHaveCount(0);
+  }
   await page.unroute(target);
-  await unknown
-    .getByRole("button", { name: "Reconcile booking", exact: true })
-    .click();
-  await expect(unknown.getByText("Failed", { exact: true })).toBeVisible();
-  await unknown
-    .getByRole("button", { name: "Preview retry", exact: true })
-    .click();
-  await unknown
-    .getByRole("button", { name: "Book retry", exact: true })
-    .click();
-  await expect(unknown.getByText("Booked", { exact: true })).toBeVisible();
-  for (const order of [a, b])
+  await button(page, "Book selected deliveries").click();
+  await expect(row(page, b.id).getByText("Booked", { exact: true })).toBeVisible();
+  for (const order of [a, b]) {
+    await expect(row(page, order.id).getByText("Booked", { exact: true })).toBeVisible();
     expect((await readOrder(page, order.path)).deliveries).toHaveLength(1);
+  }
 });

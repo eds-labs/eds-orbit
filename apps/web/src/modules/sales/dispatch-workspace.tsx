@@ -1,5 +1,8 @@
 "use client";
 
+import { DeliveryBatchAction } from "./delivery-batch";
+import { OrderBatchActions } from "./order-batch-actions";
+import { useFinanceAccess } from "./access";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   useEffect,
@@ -126,6 +129,7 @@ export function DispatchWorkspace({ prepareShipment }: DispatchWorkspaceProps) {
 }
 
 function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
+  const { write } = useFinanceAccess();
   const { identity, project, locale } = useWorkspace();
   const currentPath = usePathname();
   const params = useSearchParams();
@@ -518,6 +522,10 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
           </label>
         </StudioNativeFilters>
       </div>
+      {canSelect && write && <div className="flex flex-wrap items-center gap-ods-8">
+            {write && <DeliveryBatchAction orderIds={[...selected]} dispatch onChange={resource.refresh} />}
+            <OrderBatchActions orders={[...selected].map((id) => ({ id, label: list?.items.find((row) => row.orderId === id)?.orderReference }))} canWrite={write} onChange={resource.refresh} />
+      </div>}
       {canSelect && selected.size > 0 && (
         <div className="work-stack">
           <div className="flex flex-wrap items-center gap-2">
@@ -539,7 +547,7 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
                 : L("Auswahl prüfen", "Check selection")}
             </Button>
             <WorkflowStartAction
-              canWrite={canSelect}
+              canWrite={write}
               orders={[...selected].map((id) => ({
                 id,
                 label: list?.items.find((row) => row.orderId === id)

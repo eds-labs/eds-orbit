@@ -610,6 +610,26 @@ async function commitReviewedOrder(
   }, { evidence, reason, cause });
 }
 
+export async function previewRegularOrderReviewRelease(tx: DbTx, scope: Scope, orderId: string) {
+  const relative = await tx.salesOrderReview.findFirst({ where: { ...tenant(scope), orderId, submitted: true } });
+  if (!relative) return null;
+  await requireOrderReview(tx, scope, WRITE);
+  // Commerce review can refresh a source grant or materialize a draft and has
+  // its own review entry point. Keep batch previews on the native Orbit lane.
+  if (relative.sourceKey || relative.status === "released")
+    throw new DomainError("SALES_ORDER_REVIEW_REQUIRED", 409);
+  const { assessment } = await prepareReview(tx, scope, relative, true);
+  const blocked = assessment.reasons.find(({ level }) => level === "hard" || level === "waiting");
+  if (blocked) throw new DomainError(blocked.code, 409);
+  if (assessment.reasons.some(({ level }) => level === "review"))
+    throw new DomainError("ORDER_REVIEW_REASON_REQUIRED", 409);
+  if (relative.orderVersion !== null && assessment.expectedVersion !== relative.orderVersion)
+    throw new DomainError("ORDER_REVIEW_ORDER_CHANGED", 409);
+  if (!assessment.expectedVersion || !assessment.approvalHash)
+    throw new DomainError("ORDER_REVIEW_RELEASE_UNAVAILABLE", 409);
+  return { id: relative.id, expectedVersion: relative.version, assessment };
+}
+
 export async function releaseOrderReview(tx: DbTx, scope: Scope, id: string, input: OrderReviewReleaseInput) {
   await requireOrderReview(tx, scope, WRITE);
   await requireRunningProject(tx, scope);

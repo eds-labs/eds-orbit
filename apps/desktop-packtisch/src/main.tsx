@@ -4,7 +4,7 @@ import {
   appearanceStorageKey,
 } from "@orbit/design-system/appearance";
 import { Packtisch } from "./packtisch";
-import { stationPorts } from "./native";
+import { hardwarePorts, stationPorts } from "./native";
 import "./station.css";
 
 function readAppearance() {
@@ -30,6 +30,7 @@ applyAppearance(selectedAppearance);
 createRoot(document.getElementById("root")!).render(
   <Packtisch
     ports={stationPorts()}
+    hardware={hardwarePorts()}
     appearance={selectedAppearance}
     onAppearance={applyAppearance}
   />,

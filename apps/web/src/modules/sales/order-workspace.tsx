@@ -42,6 +42,8 @@ import {
   type DeliveryReceipt,
 } from "./delivery-assistant";
 import { DeliveryBatchAction } from "./delivery-batch";
+import { OrderBatchActions } from "./order-batch-actions";
+import { WorkflowStartAction } from "./erp-workflows/start";
 import { ConsolidatedDeliveryAction } from "./consolidated-delivery";
 import { salesOrderDraftParams } from "../../../../../packages/schemas/src/sales-order-draft";
 import { OrderDraftRoute } from "./order-draft";
@@ -732,7 +734,12 @@ function OrderWorklist({
   const deliveryExcludedIds = new Set(
     items.filter((row) => !canPrepareDelivery(row)).map(({ id }) => id),
   );
-  const batchMarked = marked.filter((id) => !deliveryExcludedIds.has(id));
+  const batchMarked = marked;
+  const selectedOrders = batchMarked.map((id) => {
+    const row = items.find((item) => item.id === id);
+    return { id, label: row && orderListReference(row) };
+  });
+  const deliveryMarked = marked.filter((id) => !deliveryExcludedIds.has(id));
   const deliveryTarget =
     batchMarked.length === 0
       ? active
@@ -740,8 +747,7 @@ function OrderWorklist({
         ? items.find((row) => row.id === batchMarked[0])
         : undefined;
   const atSelectionLimit = batchMarked.length >= SALES_DELIVERY_BATCH_LIMIT;
-  const noSelectableRows =
-    !write || (items.length > 0 && deliveryExcludedIds.size === items.length);
+  const noSelectableRows = !write;
   // Completed deliveries can still need reconciliation from batch history.
   const showBatchHistory =
     write &&
@@ -1027,7 +1033,7 @@ function OrderWorklist({
       id: "selection",
       label: L("Auswahl", "Select"),
       render: (row) =>
-        !canPrepareDelivery(row) ? null : (
+        !write ? null : (
           <label
             className={styles.rowCheck}
             onClick={(event) => event.stopPropagation()}
@@ -1044,9 +1050,7 @@ function OrderWorklist({
               onChange={(event) => {
                 const checked = event.currentTarget.checked;
                 setMarked((previous) => {
-                  const eligible = previous.filter(
-                    (id) => !deliveryExcludedIds.has(id),
-                  );
+                  const eligible = previous;
                   if (!checked) return eligible.filter((id) => id !== row.id);
                   if (
                     eligible.length >= SALES_DELIVERY_BATCH_LIMIT ||
@@ -1447,14 +1451,21 @@ function OrderWorklist({
               onChange={resource.refresh}
             />
           )}
+        <OrderBatchActions
+          canWrite={write}
+          allowRelease
+          orders={selectedOrders}
+          onChange={resource.refresh}
+        />
+        <WorkflowStartAction canWrite={write} orders={selectedOrders} />
         {showBatchHistory && (
           <>
             <DeliveryBatchAction
-              orderIds={batchMarked}
+              orderIds={deliveryMarked}
               onChange={resource.refresh}
             />
             <ConsolidatedDeliveryAction
-              orderIds={batchMarked}
+              orderIds={deliveryMarked}
               onChange={refresh}
             />
           </>

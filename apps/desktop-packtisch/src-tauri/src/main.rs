@@ -1,5 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod hardware;
+
 use orbit_desktop_core::{
     DeviceFault, LabelFixture, MockStation, PrintReceipt, Printer, Scale, ScaleReading,
     ScanFixture, ScanReading, Scanner, StationStatus,
@@ -39,6 +41,55 @@ fn allowed_navigation(url: &tauri::Url, dev: bool) -> bool {
     } else {
         origin == ("tauri", Some("localhost"), None)
     }
+}
+
+fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        station_status,
+        mock_scan,
+        mock_scale,
+        mock_print,
+        hardware::hardware_request
+    ])
+}
+
+fn main() {
+    commands(tauri::Builder::default())
+        .setup(|app| {
+            hardware::install(app);
+            let config = &app.config().app.windows[0];
+            #[cfg(feature = "ipc-smoke")]
+            let handle = app.handle().clone();
+            let window = WebviewWindowBuilder::from_config(app, config)?
+                .on_navigation(move |url| {
+                    let allowed = allowed_navigation(url, tauri::is_dev());
+                    #[cfg(feature = "ipc-smoke")]
+                    if allowed && url.path() == "/__packtisch_smoke" {
+                        let passed = url.query() == Some("passed");
+                        eprintln!(
+                            "Packtisch packaged WebView smoke: {}",
+                            if passed { "passed" } else { "failed" }
+                        );
+                        if !passed {
+                            eprintln!("Smoke result: {:?}", url.query());
+                        }
+                        handle.exit(if passed { 0 } else { 1 });
+                        return false;
+                    }
+                    allowed
+                })
+                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+            #[cfg(feature = "ipc-smoke")]
+            let window = window.on_page_load(|webview, payload| {
+                if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                    let _ = webview.eval(include_str!("../../tests/native-smoke.js"));
+                }
+            });
+            window.build()?;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("Orbit Packtisch starts");
 }
 
 #[cfg(test)]
@@ -128,51 +179,4 @@ mod tests {
             .is_err()
         );
     }
-}
-
-fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    builder.invoke_handler(tauri::generate_handler![
-        station_status,
-        mock_scan,
-        mock_scale,
-        mock_print
-    ])
-}
-
-fn main() {
-    commands(tauri::Builder::default())
-        .setup(|app| {
-            let config = &app.config().app.windows[0];
-            #[cfg(feature = "ipc-smoke")]
-            let handle = app.handle().clone();
-            let window = WebviewWindowBuilder::from_config(app, config)?
-                .on_navigation(move |url| {
-                    let allowed = allowed_navigation(url, tauri::is_dev());
-                    #[cfg(feature = "ipc-smoke")]
-                    if allowed && url.path() == "/__packtisch_smoke" {
-                        let passed = url.query() == Some("passed");
-                        eprintln!(
-                            "Packtisch packaged WebView smoke: {}",
-                            if passed { "passed" } else { "failed" }
-                        );
-                        if !passed {
-                            eprintln!("Smoke result: {:?}", url.query());
-                        }
-                        handle.exit(if passed { 0 } else { 1 });
-                        return false;
-                    }
-                    allowed
-                })
-                .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
-            #[cfg(feature = "ipc-smoke")]
-            let window = window.on_page_load(|webview, payload| {
-                if payload.event() == tauri::webview::PageLoadEvent::Finished {
-                    let _ = webview.eval(include_str!("../../tests/native-smoke.js"));
-                }
-            });
-            window.build()?;
-            Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("Orbit Packtisch starts");
 }

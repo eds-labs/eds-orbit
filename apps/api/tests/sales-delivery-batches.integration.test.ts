@@ -13,13 +13,20 @@ import {
 import {
   claimDeliveryBatchEntry,
   postDeliveryBatchEntry,
+  salesDeliveryBatchJob,
 } from "../src/modules/sales/delivery-batches.ts";
 import {
   acceptOffer,
   createOffer,
   createOrder,
 } from "../src/modules/sales/service.ts";
+import { salesOrderBatchJob } from "../src/modules/sales/order-batches.ts";
+import { createOrderDraft } from "../src/modules/sales/order-drafts.ts";
+import { orderBatchView } from "../../../packages/schemas/src/sales-order-batch.ts";
 import { userScoped } from "../src/platform/tenancy/scope.ts";
+import { workerProcess } from "../../worker/tests/support/worker-process.ts";
+import { deliveryCheckpoint } from "../../worker/tests/support/delivery-checkpoint.ts";
+import { data, entity, update } from "../src/shared.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -194,6 +201,206 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         }),
       );
     }
+
+    function batchJobs(topic: string, resourceId: string) {
+      return fixture.run(async (tx, s) => {
+        const jobs = await tx.entity.findMany({
+          where: { workspaceId: s.workspaceId, projectId: s.projectId, kind: "jobs",
+            AND: [{ data: { path: ["topic"], equals: topic } }, { data: { path: ["resourceId"], equals: resourceId } }] },
+        });
+        return jobs.map(({ id, data }) => ({ jobId: id, job: data as Record<string, unknown>, executionMode: "test" as const,
+          scope: { ...s, role: "owner" as const, userId: "worker" } }));
+      });
+    }
+
+    it("queues a delivery selection with one confirmation and continues after the request ends", async () => {
+      const first = await order(5);
+      const second = await order(5);
+      const id = randomUUID();
+      const orderIds = [first.id, second.id];
+      const preview = await batch(request("POST", path, { id, orderIds }));
+      const confirmation = { confirmed: true, entries: preview.entries.map((entry) => ({ orderId: entry.orderId, ...attempt(entry) })) };
+      const queued = await batch(request("POST", `${path}/${id}/confirm`, confirmation));
+      expect(queued.entries).toMatchObject([{ queued: true }, { queued: true }]);
+      expect(await batch(request("POST", `${path}/${id}/confirm`, confirmation))).toEqual(queued);
+      expect(await deliveries(orderIds)).toEqual([]);
+      const jobs = await batchJobs("sales-delivery-batch", id);
+      expect(jobs).toHaveLength(2);
+      await receive(second.itemId, 1);
+      await Promise.all(jobs.map((job) => salesDeliveryBatchJob.handler(job)));
+      await salesDeliveryBatchJob.handler(jobs[0]!);
+      const settled = await batch(request("GET", `${path}/${id}`));
+      expect(settled.entries.map(({ status }) => status)).toEqual(["succeeded", "failed"]);
+      expect(await deliveries(orderIds)).toMatchObject([{ orderId: first.id }]);
+      await denied(request("GET", `${path}/${id}`, undefined, "editor"), 404, "NOT_FOUND");
+      await denied(request("GET", `${path}/${id}`, undefined, "owner", fixture.otherProjectId), 404, "NOT_FOUND");
+
+      const retry = await batch(request("POST", `${path}/${id}/orders/${second.id}/retry-preview`, {
+        attemptId: settled.entries[1]!.attemptId,
+      }));
+      await batch(request("POST", `${path}/${id}/confirm`, { confirmed: true, entries: [{ orderId: second.id, ...attempt(retry.entries[1]!) }] }));
+      const latest = await batchJobs("sales-delivery-batch", id);
+      expect(latest).toHaveLength(3);
+      await salesDeliveryBatchJob.handler(latest.find(({ jobId }) => !jobs.some((job) => job.jobId === jobId))!);
+      expect(await deliveries(orderIds)).toHaveLength(2);
+    });
+
+    it.each(["before commit", "before job acknowledgement"] as const)(
+      "recovers a process crash %s with one delivery and one stock issue across overlapping confirmations",
+      async (boundary) => {
+        const shipment = await order(5);
+        const attempts = await Promise.all([randomUUID(), randomUUID()].map(async (id) => {
+          const preview = await batch(request("POST", path, { id, orderIds: [shipment.id, randomUUID()] }));
+          expect(preview.entries.map(({ status }) => status)).toEqual(["ready", "skipped"]);
+          return { id, entries: [{ orderId: shipment.id, ...attempt(preview.entries[0]!) }] };
+        }));
+        const queued = await Promise.all(attempts.map(({ id, entries }) =>
+          batch(request("POST", `${path}/${id}/confirm`, { confirmed: true, entries })),
+        ));
+        expect(queued.map(({ entries }) => entries[0]?.queued)).toEqual([true, true]);
+        const jobs = (await Promise.all(attempts.map(({ id }) => batchJobs("sales-delivery-batch", id)))).flat();
+        expect(jobs).toHaveLength(2);
+
+        // Only the first delivery reaches the native booking. Fence both possible
+        // acknowledgements because queue dispatch order is deliberately unspecified.
+        const worker = workerProcess("orbit-wf10-2-delivery");
+        const nativeWrites = () => fixture.run(async (tx) => ({
+          deliveries: await tx.financeDelivery.findMany({
+            where: { orderId: shipment.id }, select: { id: true },
+          }),
+          issues: await tx.financeStockMovement.findMany({
+            where: { itemId: shipment.itemId, kind: "delivery" },
+            select: { delta: true, reservedDelta: true },
+          }),
+          stock: await tx.financeStockItem.findUniqueOrThrow({
+            where: { id: shipment.itemId }, select: { onHand: true, reserved: true },
+          }),
+        }));
+        try {
+          const targets = boundary === "before commit" ? [shipment.id] : jobs.map(({ jobId }) => jobId);
+          const checkpoint = await deliveryCheckpoint(boundary, targets);
+          try {
+            worker.start(fixture.workspaceId);
+            await worker.waitFor(checkpoint.isBlocked);
+          } finally {
+            await worker.stop(true);
+            await checkpoint.release();
+          }
+          const atCrash = await nativeWrites();
+          expect(atCrash.deliveries).toHaveLength(boundary === "before commit" ? 0 : 1);
+          expect(atCrash.issues).toHaveLength(atCrash.deliveries.length);
+          // Advance the abandoned database lease without waiting two minutes.
+          // The restarted worker still owns recovery, outbox creation and replay.
+          const interrupted = await fixture.run(async (tx, s) => {
+            const running: string[] = [];
+            for (const { jobId } of jobs) {
+              const row = await entity(tx, s, "jobs", jobId);
+              if (data(row).status !== "running") continue;
+              running.push(jobId);
+              await update(tx, s, row, { ...data(row), leaseUntil: new Date(0).toISOString() });
+            }
+            return running;
+          });
+          expect(interrupted).toHaveLength(1);
+          await authDb.project.update({ where: { id: fixture.projectId }, data: { workDueAt: new Date(0) } });
+
+          worker.start(fixture.workspaceId);
+          const settled = await worker.waitFor(async () => {
+            const results = await fixture.run(async (tx, s) => Promise.all(jobs.map(async ({ jobId }) => {
+              const { status, attempts } = data(await entity(tx, s, "jobs", jobId));
+              return { jobId, status, attempts };
+            })));
+            return results.every((job) => job.status === "succeeded") && results;
+          }, 45_000);
+          expect(settled.find(({ jobId }) => jobId === interrupted[0])?.attempts).toEqual(2);
+          const receipts = await Promise.all(attempts.map(({ id }) => batch(request("GET", `${path}/${id}`))));
+          expect(receipts.map(({ entries }) => entries[0]?.status).sort()).toEqual(["failed", "succeeded"]);
+          const final = await nativeWrites();
+          expect(final.deliveries).toHaveLength(1);
+          expect(final.issues).toEqual([{ delta: -5, reservedDelta: -5 }]);
+          expect(final.stock).toEqual({ onHand: 0, reserved: 0 });
+          if (atCrash.deliveries.length) expect(final.deliveries).toEqual(atCrash.deliveries);
+        } finally {
+          await worker.cleanup();
+        }
+      }, 90_000,
+    );
+
+    it("requires separate confirmations for a 50-order DEMO workload and rejects 26 entries", async () => {
+      const orders: Awaited<ReturnType<typeof order>>[] = [];
+      for (let index = 0; index < 50; index++) orders.push(await order(1, 1));
+      const ids = orders.map(({ id }) => id);
+
+      const check24 = await batch(request("POST", path, { id: randomUUID(), orderIds: ids.slice(0, 24) }));
+      expect(check24.entries.filter(({ status }) => status === "ready")).toHaveLength(24);
+      await denied(request("POST", path, { id: randomUUID(), orderIds: ids.slice(0, 26) }), 400);
+      expect(await deliveries(ids)).toHaveLength(0);
+
+      const worker = workerProcess("orbit-wf10-2-capacity");
+      try {
+        worker.start(fixture.workspaceId);
+        for (const group of [ids.slice(0, 25), ids.slice(25)]) {
+          const id = randomUUID();
+          const prepared = await batch(request("POST", path, { id, orderIds: group }));
+          expect(prepared.entries.filter(({ status }) => status === "ready")).toHaveLength(25);
+          const confirmed = await batch(request("POST", `${path}/${id}/confirm`, {
+            confirmed: true, entries: prepared.entries.map((entry) => ({ orderId: entry.orderId, ...attempt(entry) })),
+          }));
+          expect(confirmed.entries.filter(({ queued }) => queued)).toHaveLength(25);
+          const final = await worker.waitFor(async () => {
+            const result = await batch(request("GET", `${path}/${id}`));
+            return result.entries.every(({ queued }) => !queued) && result;
+          }, 55_000);
+          expect(final.entries.filter(({ status }) => status === "succeeded")).toHaveLength(25);
+        }
+        expect(await deliveries(ids)).toHaveLength(50);
+        const movements = await fixture.run((tx) =>
+          tx.financeStockMovement.findMany({
+            where: { reason: { in: ids }, kind: "delivery" },
+            select: { reason: true, delta: true, reservedDelta: true },
+          }),
+        );
+        expect(new Set(movements.map(({ reason }) => reason))).toEqual(new Set(ids));
+        expect(movements).toHaveLength(50);
+        expect(movements.every(({ delta, reservedDelta }) => delta === -1 && reservedDelta === -1)).toBe(true);
+      } finally {
+        await worker.cleanup();
+      }
+    }, 180_000);
+
+    it("releases ordinary drafts as an owned batch with a durable native receipt", async () => {
+      vi.stubEnv("ORBIT_SALES_ORDER_REVIEW", "false");
+      const sample = await order(5);
+      const draft = await fixture.run(async (tx, s) => {
+        const scope = { workspaceId: s.workspaceId, projectId: s.projectId };
+        const company = await tx.crmCompany.findFirstOrThrow({ where: { ...scope, id: fixture.companies.customerA!.id } });
+        const customer = await tx.salesCustomerProfile.upsert({
+          where: { projectId_partnerId: { projectId: s.projectId, partnerId: company.counterpartyId! } },
+          update: {},
+          create: { ...scope, id: randomUUID(), partnerId: company.counterpartyId!, number: 640 },
+        });
+        return createOrderDraft(tx, s, { id: randomUUID(), customerId: customer.id, currency: "EUR",
+          address: { street: "14 Synthetic Lane", postalCode: "10115", city: "Berlin", countryCode: "DE" },
+          lines: [{ id: randomUUID(), itemId: sample.itemId, description: "Synthetic sale", unit: "piece", quantity: 2, unitNet: "30.00", taxBasisPoints: 1900 }],
+        });
+      });
+      const path = "/order-batches";
+      const prepared = orderBatchView.parse(await okay(request("POST", path, {
+        id: randomUUID(), action: "release", orderIds: [draft.id, randomUUID()],
+      })));
+      const { id } = prepared;
+      expect(prepared.entries).toMatchObject([{ state: "ready" }, { state: "skipped", code: "NOT_FOUND" }]);
+      await denied(request("POST", `${path}/${id}/confirm`, { confirmed: true, revision: prepared.revision }, "editor"), 404, "NOT_FOUND");
+      const confirm = { revision: prepared.revision, confirmed: true };
+      expect(orderBatchView.parse(await okay(request("POST", `${path}/${id}/confirm`, confirm))).entries[0]?.state).toBe("queued");
+      await okay(request("POST", `${path}/${id}/confirm`, confirm));
+      const jobs = await batchJobs("sales-order-batch", id);
+      expect(jobs).toHaveLength(1);
+      await Promise.all([salesOrderBatchJob.handler(jobs[0]!), salesOrderBatchJob.handler(jobs[0]!)]);
+      const done = orderBatchView.parse(await okay(request("GET", `${path}/${id}`)));
+      expect(done.entries[0]).toMatchObject({ state: "succeeded", resultId: draft.id });
+      expect(await fixture.run((tx) => tx.financeSaleOrder.findUnique({ where: { id: draft.id }, select: { status: true } }))).toEqual({ status: "open" });
+    });
 
     it("keeps a mixed selection and commits two distinct deliveries with one blocked entry and a safe replay", async () => {
       const first = await order(3);

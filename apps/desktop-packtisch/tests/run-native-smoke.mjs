@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 const binary = resolve(
   import.meta.dirname,
@@ -31,5 +33,12 @@ app.once("error", (error) => {
 });
 app.once("close", (code) => {
   clearTimeout(timer);
+  if (app.pid) {
+    rmSync(join(tmpdir(), "orbit-packtisch-ipc-smoke-" + app.pid), {
+      recursive: true,
+      force: true,
+      maxRetries: 1,
+    });
+  }
   if (code !== 0 || !reported) process.exitCode = 1;
 });

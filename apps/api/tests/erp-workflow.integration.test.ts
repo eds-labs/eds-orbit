@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ERP_WORKFLOW_PREREQUISITE } from "../src/platform/events/erp-workflow-events.ts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb } from "../../../packages/db/src/index.ts";
 import {
@@ -739,6 +740,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         requestId: randomUUID(),
         orderIds: [orderId, absent],
       };
+      const { requestId: _requestId, ...selection } = input;
+      expect(await okay(request("POST", "/workflow-runs/preview", selection, "editor"))).toEqual({
+        versionId: definition.activeVersionId,
+        items: [{ orderId, errorCode: null }, { orderId: absent, errorCode: "NOT_FOUND" }],
+      });
       const result = erpWorkflowStartView.parse(
         await okay(request("POST", "/workflow-runs", input, "editor")),
       );
@@ -774,6 +780,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           expectedVersion: changed.version,
         }),
       );
+      expect(await okay(request("POST", "/workflow-runs", {
+        ...input, requestId: randomUUID(), expectedVersionId: definition.activeVersionId,
+      }, "editor"))).toEqual({ items: [
+        { orderId, runId: null, errorCode: "ERP_WORKFLOW_START_VERSION_CHANGED" },
+        { orderId: absent, runId: null, errorCode: "ERP_WORKFLOW_START_VERSION_CHANGED" },
+      ] });
       const firstJob = await runJob(id);
       await erpWorkflowJob.handler(firstJob);
       await runJob(id);
@@ -1070,6 +1082,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const ready = await okay(salesRequest("GET", readinessPath));
       expect(ready).toMatchObject({ state: "ready" });
       const { lineId } = ready.lines[0];
+      const previewDispatchBatch = () => okay(salesRequest("POST", "/delivery-batches", {
+        id: randomUUID(), dispatch: true, orderIds: [orderId, randomUUID()],
+      }));
+      expect(await previewDispatchBatch()).toMatchObject({
+        entries: [{ orderId, code: "ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED" }, { status: "skipped" }],
+      });
       const poll = () =>
         erpWorkflowPeriodic.run({
           ...fixture.scope(),
@@ -1117,11 +1135,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           readinessToken: ready.readinessToken,
         }),
       );
-      await okay(
-        request("POST", `/workflow-runs/${first!.id}/resume`, {
-          expectedRevision: pending.revision,
-        }),
-      );
+      expect(await previewDispatchBatch()).toMatchObject({
+        entries: [{ orderId, status: "ready", preview: { lines: [{ quantity: 6 }] } }, { status: "skipped" }],
+      });
+      await processEvent(orderId, ERP_WORKFLOW_PREREQUISITE);
+      const resumed = await run(first!.id);
+      expect(resumed).toMatchObject({ state: "queued", revision: pending.revision + 1 });
+      await processEvent(orderId, ERP_WORKFLOW_PREREQUISITE);
+      expect((await run(first!.id)).revision).toBe(resumed.revision);
       const firstJob = await runJob(first!.id);
       await erpWorkflowJob.handler(firstJob);
       expect(await run(first!.id)).toMatchObject({

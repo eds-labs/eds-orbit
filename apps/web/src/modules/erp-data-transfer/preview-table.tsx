@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button } from "@/components/ui/primitives";
+import { Badge, Button, Checkbox } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import {
   transferFieldLabel,
@@ -11,6 +11,8 @@ import {
   type RowStatus,
   type Translate,
 } from "./transfer-types";
+
+import styles from "./transfer.module.css";
 
 const statuses: RowStatus[] = ["new", "update", "unchanged", "book", "error"];
 const tones = {
@@ -31,7 +33,7 @@ export function PreviewCounts({
   const values = labels(L);
   return (
     <ul
-      className="flex flex-wrap gap-2"
+      className={styles.actions}
       aria-label={L("Ergebnis nach Status", "Results by status")}
     >
       {statuses.map((status) => (
@@ -96,9 +98,8 @@ export function PreviewRows({
   return (
     <>
       {preview.counts.error > 0 && (
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
+        <label className={styles.choice}>
+          <Checkbox
             checked={errorsOnly}
             onChange={(event) => {
               setErrorsOnly(event.currentTarget.checked);
@@ -117,10 +118,16 @@ export function PreviewRows({
         <table className="table-plain-head">
           <thead>
             <tr>
-              <th scope="col">{L("Zeile", "Row")}</th>
-              <th scope="col">{L("Schlüssel", "Key")}</th>
-              <th scope="col">Status</th>
-              <th scope="col">
+              <th scope="col" data-column-id="line">
+                {L("Zeile", "Row")}
+              </th>
+              <th scope="col" data-column-id="record-key">
+                {L("Schlüssel", "Key")}
+              </th>
+              <th scope="col" data-column-id="status">
+                Status
+              </th>
+              <th scope="col" data-column-id="changes-and-issues">
                 {L("Änderungen und Hinweise", "Changes and issues")}
               </th>
             </tr>
@@ -129,17 +136,15 @@ export function PreviewRows({
             {rows.slice(i, i + PAGE_SIZE).map((row, index) => (
               <tr key={i + index}>
                 <th scope="row">{row.line}</th>
-                <td className="max-w-52 [overflow-wrap:anywhere]">
-                  {row.key || "—"}
-                </td>
+                <td className={styles.wrappingCell}>{row.key || "—"}</td>
                 <td>
                   <Badge tone={tones[row.status]}>{values[row.status]}</Badge>
                 </td>
-                <td className="min-w-56 max-w-lg [overflow-wrap:anywhere]">
+                <td className={styles.issueCell}>
                   {row.changes.length === 0 && row.issues.length === 0 ? (
                     "—"
                   ) : (
-                    <ul className="grid gap-1">
+                    <ul className={styles.issues}>
                       {row.changes.map((change, changeIndex) => (
                         <li key={changeIndex}>
                           <strong>{fieldLabel(change.field)}</strong>{" "}
@@ -180,7 +185,7 @@ export function PreviewRows({
         </table>
       </div>
       {lastPage > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={styles.actions}>
           <Button
             type="button"
             variant="outline"

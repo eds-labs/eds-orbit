@@ -75,6 +75,8 @@ import {
   activeErpTarget,
   erpDataTransfer,
   erpDataTransferPath,
+  isErpRoute,
+  type ErpTransferCatalog,
   erpNavigationTargets,
   erpOrigin,
   isSalesWorkspace,
@@ -110,7 +112,8 @@ export function useErpAvailable() {
 
 export function ErpSidebarNav({ groups, ...props }: SidebarNavProps) {
   const favorites = useErpFavorites();
-  const available = useErpAvailable();
+  const transfer = useErpTransfer();
+  const available = useErpAvailable() || Boolean(transfer?.canTransfer);
   const canRetry = favorites?.loadError && favorites.targets.size > 0;
   const effective =
     available || canRetry
@@ -142,6 +145,36 @@ export function ErpSection({
   const pathname = usePathname();
   const params = useSearchParams();
   const location = pathname + (params.size ? `?${params}` : "");
+  const transferPath = isErpRoute(route) ? erpDataTransferPath(project.id) : null;
+  const transferResource = useResource<ErpTransferCatalog>(transferPath);
+  const { refresh: refreshTransfer } = transferResource;
+  const lastAvailability = useRef({ transferPath, availabilityRevision });
+  useEffect(() => {
+    const previous = lastAvailability.current;
+    lastAvailability.current = { transferPath, availabilityRevision };
+    if (
+      transferPath &&
+      previous.transferPath === transferPath &&
+      previous.availabilityRevision !== availabilityRevision
+    ) {
+      refreshTransfer();
+    }
+  }, [transferPath, availabilityRevision, refreshTransfer]);
+  const catalog =
+    transferPath && transferResource.path === transferPath ? transferResource.data : null;
+  const transfer = {
+    catalog,
+    error:
+      transferPath && transferResource.errorPath === transferPath ? transferResource.error : null,
+    loading:
+      !transferPath || transferResource.loading ||
+      (transferResource.path !== transferPath && transferResource.errorPath !== transferPath),
+    refresh: refreshTransfer,
+    active: route?.key === erpDataTransfer.routeKey,
+    canTransfer: Boolean(
+      catalog?.datasets.some(({ canImport, canExport }) => canImport || canExport),
+    ),
+  };
   const intent = useRef<string | null>(null);
   const explicitOpen = intent.current === location;
   const salesRole = modules.find(({ id }) => id === "sales")?.access;
@@ -198,7 +231,7 @@ export function ErpSection({
       >
         <ErpScreenContext.Provider
           value={{
-            scope, active, resetCount, dashboard, explicitOpen, filterHost, setFilterHost,
+            scope, active, resetCount, dashboard, explicitOpen, filterHost, setFilterHost, transfer,
           }}
         >
           {children}
@@ -213,10 +246,23 @@ const ErpScreenContext = createContext<{
   active?: ErpTarget;
   resetCount: number;
   dashboard: boolean;
+  transfer: {
+    catalog: ErpTransferCatalog | null;
+    error: ReturnType<typeof useResource<ErpTransferCatalog>>["error"];
+    loading: boolean;
+    refresh: () => void;
+    active: boolean;
+    canTransfer: boolean;
+  };
   explicitOpen: boolean;
   filterHost: HTMLDivElement | null;
   setFilterHost: (host: HTMLDivElement | null) => void;
 } | null>(null);
+
+export function useErpTransfer() {
+  return useContext(ErpScreenContext)?.transfer;
+}
+
 
 export function useErpExplicitOpen() {
   return useContext(ErpScreenContext)?.explicitOpen ?? false;
@@ -543,6 +589,7 @@ function ErpTree({
 }) {
   const { locale } = useWorkspace();
   const { hrefOf } = useShell();
+  const transfer = useErpTransfer();
   const favorites = useErpFavorites();
   const allowed = erpTargets.filter(
     ({ id }) =>
@@ -631,6 +678,17 @@ function ErpTree({
           {erpAreas[0].label[locale]}
         </Link>
       </li>
+      {transfer?.canTransfer && (
+        <li className={styles.row}>
+          <Link
+            href={hrefOf(erpDataTransfer.routeKey)}
+            aria-current={transfer.active ? "page" : undefined}
+          >
+            <ArrowDownUp size={16} aria-hidden="true" />
+            <span>{erpDataTransfer.menuLabel[locale]}</span>
+          </Link>
+        </li>
+      )}
       <li>
         {!favorites?.loadError && (
           <div className={styles.row}>
@@ -698,21 +756,16 @@ export function ErpDashboard() {
   const favorites = useErpFavorites();
   const available = useErpAvailable();
   const { hrefOf, homeSections, features } = useShell();
-  const transferPath = available ? erpDataTransferPath(project.id) : null;
-  const transfer = useResource<{
-    datasets: { canImport: boolean; canExport: boolean }[];
-  }>(transferPath);
-  const canTransfer =
-    transferPath !== null &&
-    transfer.path === transferPath &&
-    transfer.data?.datasets.some(
-      ({ canImport, canExport }) => canImport || canExport,
-    );
+  const transfer = useErpTransfer();
+  const transferError = transfer?.error && ![403, 404].includes(transfer.error.status);
   const FinanceSummary = favorites?.availableTargetIds.has("invoice-payments")
     ? homeSections.find(({ moduleId }) => moduleId === "finance")?.component
     : undefined;
   if (!favorites || favorites.loading) return <Loading label={t("loading")} />;
-  if (!available && !favorites.loadError)
+  if (
+    !available && !transfer?.canTransfer && !transfer?.loading &&
+    !transferError && !favorites.loadError
+  )
     return (
       <Alert>
         <p>
@@ -728,7 +781,7 @@ export function ErpDashboard() {
   return (
     <>
       <PageHead title={erpDashboard.label[locale]} description="">
-        {canTransfer && (
+        {transfer?.canTransfer && (
           <Button asChild variant="outline">
             <Link href={hrefOf(erpDataTransfer.routeKey)}>
               <ArrowDownUp size={16} aria-hidden="true" />
@@ -737,6 +790,18 @@ export function ErpDashboard() {
           </Button>
         )}
       </PageHead>
+      {transferError && (
+        <Alert kind="warning">
+          <p>
+            {locale === "de"
+              ? "Die Verfügbarkeit von Import und Export konnte nicht geladen werden."
+              : "Could not load import and export availability."}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={transfer?.refresh}>
+            {locale === "de" ? "Erneut versuchen" : "Try again"}
+          </Button>
+        </Alert>
+      )}
       {features?.studioDashboards ? (
         <>
           <DashboardLinks source="erp" />

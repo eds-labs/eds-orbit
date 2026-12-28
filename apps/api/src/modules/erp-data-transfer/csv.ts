@@ -6,7 +6,7 @@ import { datasets, type Field, type TransferRow } from "./types.ts";
 export const MAX_CSV_BYTES = 512 * 1024;
 export const MAX_IMPORT_ROWS = 500;
 export const MAX_EXPORT_ROWS = 5000;
-const MAX_COLUMNS = 100;
+export const MAX_COLUMNS = 100;
 export const datasetSchema = z.enum(
   Object.keys(datasets) as [
     keyof typeof datasets,

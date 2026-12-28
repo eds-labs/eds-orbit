@@ -38,12 +38,12 @@ test("keyboard and scanner feed the same pack draft, then review and print", asy
     "gehört nicht zum Auftrag",
   );
   await page.getByRole("button", { name: "Demo-Waage lesen" }).click();
-  await expect(page.getByLabel("Gewicht (g)")).toHaveValue("840");
+  await expect(page.getByLabel("Gewicht (kg)")).toHaveValue("0.84");
   await page.getByRole("button", { name: "Packstück hinzufügen" }).click();
   await page
     .getByRole("button", { name: "Verbindungskabel testscannen" })
     .click();
-  await page.getByLabel("Gewicht (g)").fill("550");
+  await page.getByLabel("Gewicht (kg)").fill("0.55");
 
   await page.getByRole("button", { name: "Demo-Versand prüfen" }).click();
   await expect(
@@ -51,10 +51,8 @@ test("keyboard and scanner feed the same pack draft, then review and print", asy
   ).toBeFocused();
   await expect(page.getByText("Packstück 2 · 550 g")).toBeVisible();
   await page.getByRole("button", { name: "Simulation bestätigen" }).click();
-  await page.getByRole("button", { name: "Etikettendruck simulieren" }).click();
-  await expect(
-    page.getByText("Druckstatus · Simuliert · demo-label-101"),
-  ).toBeVisible();
+  await page.getByRole("button", { name: "Testetikett ausgeben" }).click();
+  await expect(page.getByText("Druckstatus · Simuliert")).toBeVisible();
 });
 
 test("touch targets, appearance persistence, accessible labels and offline recovery", async ({
@@ -96,4 +94,80 @@ test("touch targets, appearance persistence, accessible labels and offline recov
     page.getByRole("button", { name: "Demo-Waage lesen" }),
   ).toBeEnabled();
   expect((await axe()).violations).toEqual([]);
+});
+
+test("offline device management keeps an isolated error and records distinct test print attempts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Verbindung trennen" }).click();
+  await page
+    .getByRole("button", { name: "Geräteeinstellungen", exact: true })
+    .click();
+  const settings = page.getByRole("region", { name: "Geräteeinstellungen" });
+  await settings.getByRole("button", { name: "Paketwaagen" }).click();
+  await settings.getByRole("button", { name: "Testen" }).click();
+  await settings.getByRole("button", { name: "Testdaten senden" }).click();
+  await expect(settings.getByText("0,84 kg · Stabil")).toBeVisible();
+  await settings
+    .getByRole("button", { name: "Verbindungsfehler simulieren" })
+    .click();
+  await expect(settings.getByText(/Simuliert · Fehler/).first()).toBeVisible();
+
+  await settings.getByRole("button", { name: "Drucker", exact: true }).click();
+  await settings.getByRole("button", { name: "Testen" }).click();
+  await settings
+    .getByRole("button", { name: "PDF-Testetikett drucken" })
+    .click();
+  await expect(settings.getByText("Versandetikett · Simuliert")).toBeVisible();
+  await settings.getByRole("button", { name: "Nachdruck vorbereiten" }).click();
+  await settings
+    .getByLabel("Nachdruckgrund")
+    .fill("Testetikett kontrolliert wiederholen");
+  await settings.getByRole("button", { name: "Nachdruck bestätigen" }).click();
+  await expect(settings.getByText("Versandetikett · Simuliert")).toHaveCount(2);
+  await expect(
+    settings.getByText(/Nachdruckgrund · Testetikett kontrolliert wiederholen/),
+  ).toBeVisible();
+});
+
+test("keyboard wedge accepts consecutive identical scans while focus stays in the capture field", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Geräteeinstellungen", exact: true })
+    .click();
+  const settings = page.getByRole("region", { name: "Geräteeinstellungen" });
+  await settings
+    .getByRole("button", { name: "Barcodescanner", exact: true })
+    .click();
+  await settings.getByRole("button", { name: "Gerät hinzufügen" }).click();
+  await settings.getByLabel("Gerätename").fill("Wedge Test");
+  await settings
+    .getByRole("combobox", { name: "Geräteprofil", exact: true })
+    .selectOption({ label: "Keyboard-Wedge · v1" });
+  await settings.getByRole("button", { name: "Gerät speichern" }).click();
+  const device = settings
+    .getByRole("listitem")
+    .filter({ hasText: "Wedge Test" });
+  await device.getByRole("button", { name: "Als Standard" }).click();
+  await expect(device.getByText(/Standardgerät/)).toBeVisible();
+  await settings.getByRole("button", { name: "Zurück zum Packtisch" }).click();
+
+  await page.getByRole("button", { name: "DEMO-101 öffnen" }).click();
+  await page.getByRole("button", { name: "Scanmodus starten" }).click();
+  const capture = page.getByLabel("Scanner-Eingabe aktiv", { exact: false });
+  await expect(capture).toBeFocused();
+  await page.keyboard.type("0040101");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("0040101");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("2 von 2 gepackt")).toBeVisible();
+  await expect(capture).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Scanmodus starten" }),
+  ).toBeFocused();
+  await expect(page.getByLabel("Artikelcode")).toHaveValue("");
 });

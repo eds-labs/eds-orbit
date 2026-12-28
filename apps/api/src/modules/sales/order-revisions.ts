@@ -1,3 +1,4 @@
+import { queueReleasedStock, type ReservationMovement } from "./released-stock.ts";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -513,12 +514,14 @@ export async function approveOrderRevision(
     },
   });
   if (count !== 1) throw new DomainError("ORDER_VERSION_CONFLICT", 409);
+  const movements: ReservationMovement[] = [];
   for (const { line, value } of approval.changed) {
-    await applyOpenOrderLineAdjustment(tx, s, orderId, line, value, {
+    movements.push(...await applyOpenOrderLineAdjustment(tx, s, orderId, line, value, {
       prefix: `order-revision:${externalKey}:`,
       requestHash,
-    });
+    }));
   }
+  await queueReleasedStock(tx, s, orderId, input.kind === "cancellation" ? "cancellation" : "revision", movements);
   return appendRevision(tx, s, orderId, approval, externalKey, requestHash);
 }
 
@@ -962,6 +965,7 @@ export async function saveOrderRevision(
       isDeepStrictEqual(beforeConditions, afterConditions))
     throw new DomainError("ORDER_REVISION_NO_CHANGE", 409);
 
+  const movements: ReservationMovement[] = [];
   const reservable = new Set<string>();
   const postedChanges = new Set<string>();
   const regulatory = [];
@@ -991,9 +995,9 @@ export async function saveOrderRevision(
       if (!destinationChanged) regulatory.push({ line, quantity: increase });
     }
     if (!adjustment) continue;
-    await applyOpenOrderLineAdjustment(tx, s, orderId, line, adjustment, {
+    movements.push(...await applyOpenOrderLineAdjustment(tx, s, orderId, line, adjustment, {
       prefix: `order-revision:${input.externalKey}:`, requestHash,
-    });
+    }));
     postedChanges.add(line.id);
   }
 
@@ -1075,12 +1079,13 @@ export async function saveOrderRevision(
     });
   }
   if (await reserveAvailableOrderLines(tx, s, current, {
-    prefix: `order-revision-reserve:${input.externalKey}:`, requestHash,
+    prefix: `order-revision-reserve:${input.externalKey}:`, requestHash, movements,
   }, reservable)) current = await orderView(tx, s, orderId);
   if (!current.lines.some(({ outstanding }) => positive(outstanding))) {
     await tx.financeSaleOrder.updateMany({ where: { ...scope, id: orderId }, data: { status: "closed" } });
   }
 
+  await queueReleasedStock(tx, s, orderId, "revision", movements);
   const info: Change = salesOrderRevisionChange.parse({
     expectedVersion: input.expectedVersion,
     previousRevision: source.orderRevision,

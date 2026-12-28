@@ -174,7 +174,13 @@ async function bookDelivery(
   const automatic = input.trigger !== "manual" && input.trigger !== "batch";
   if (automatic && !input.allowAutomaticBooking)
     return waiting("ERP_WORKFLOW_AUTOMATIC_BOOKING_DISABLED");
-  const assistant = await readDispatchDeliveryAssistant(tx, scope, orderId);
+  const assistant = await readDispatchDeliveryAssistant(tx, scope, orderId).catch((error: unknown) => {
+    if (automatic && error instanceof DomainError && [
+      "NO_RESERVATIONS", "RESERVATION_UNAVAILABLE", "PARTIAL_DELIVERY_DISABLED", "PAYMENT_REQUIRED", "PAYMENT_REVISION_CHANGED",
+    ].includes(error.code)) return null;
+    throw error;
+  });
+  if (!assistant) return waiting("ERP_WORKFLOW_SHIPPING_PREREQUISITES");
   if (automatic && !assistant.activePick)
     return waiting("ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED");
   const lines = assistant.lines

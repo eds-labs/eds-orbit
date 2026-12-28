@@ -474,6 +474,7 @@ export const componentTokens = {
   "menu-maximum-width": "288px",
   "tooltip-maximum-width": "240px",
   "dashboard-widget-minimum-width": primitive("size-dashboard-widget-minimum"),
+  "dashboard-card-heading-row-gap": "0.35rem",
   "studio-grid-gap-small": "0.375rem",
   "studio-grid-gap-medium": "0.875rem",
   "studio-grid-gap-large": "1.5rem",

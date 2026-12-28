@@ -9,6 +9,7 @@ import {
 } from "../../../../../packages/schemas/src/erp-workflow.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
+  ERP_WORKFLOW_PREREQUISITE,
   erpEvents,
   erpWorkflowsEnabled,
   publishErpWorkflowEvent,
@@ -18,7 +19,7 @@ import type { EventSubscription } from "../../platform/events/types.ts";
 import type { PeriodicTask } from "../../platform/jobs/types.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { tenant, workflowActor } from "./definitions.ts";
-import { advanceQueue, createRun } from "./runs.ts";
+import { advanceQueue, createRun, workflowRefs } from "./runs.ts";
 import { planGuidedPath } from "./guided.ts";
 import {
   matchesConditions,
@@ -40,7 +41,22 @@ const eventEvidence = z.object({
   parcelId: erpWorkflowId.optional(),
   workflowRunId: erpWorkflowId.optional(),
   deliveryCount: z.int().nonnegative().optional(),
+  prerequisite: z.enum(["stock", "pick"]).optional(),
 });
+
+const deliveryWaits = {
+  shipping: "ERP_WORKFLOW_SHIPPING_PREREQUISITES",
+  pick: "ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED",
+} as const;
+const eventWaits: Partial<Record<ErpEventKind, readonly string[]>> = {
+  order_ready: [deliveryWaits.shipping],
+  package_packed: [
+    "ERP_WORKFLOW_PARCEL_INPUT_REQUIRED",
+    "ERP_WORKFLOW_MANUAL_LABEL_REQUIRED",
+    "ERP_WORKFLOW_TRACKING_REQUIRED",
+  ],
+  shipment_confirmed: ["ERP_WORKFLOW_CONFIRMED_HANDOVER_REQUIRED"],
+};
 
 async function versionsForTrigger(
   tx: DbTx,
@@ -86,13 +102,63 @@ async function readinessActor(tx: DbTx, s: Scope, actorId: string) {
 
 export const erpWorkflowSubscriber: EventSubscription = {
   name: "sales.erp_workflow",
-  types: Object.values(erpEvents),
+  types: [...Object.values(erpEvents), ERP_WORKFLOW_PREREQUISITE],
   enabled: erpWorkflowsEnabled,
   async handler(tx, s, event) {
     if (!erpWorkflowsEnabled() || !(await projectAvailable(tx, s))) return;
     const trigger = eventKinds.get(event.type);
     const evidence = eventEvidence.safeParse(event.data).data;
-    if (!trigger || !evidence) return;
+    if (!evidence) return;
+    const prerequisite =
+      event.type === ERP_WORKFLOW_PREREQUISITE
+        ? evidence.prerequisite
+        : undefined;
+    const codes: readonly string[] =
+      prerequisite === "pick"
+        ? [deliveryWaits.pick, deliveryWaits.shipping]
+        : prerequisite === "stock"
+          ? [deliveryWaits.shipping]
+          : trigger
+            ? (eventWaits[trigger] ?? [])
+            : [];
+    if (prerequisite && evidence.orderId) {
+      await tx.erpWorkflowReadiness.updateMany({
+        where: {
+          ...tenant(s),
+          orderId: evidence.orderId,
+          nextCheckAt: { not: null },
+        },
+        data: { nextCheckAt: event.createdAt },
+      });
+    }
+    if (evidence.orderId && codes.length) {
+      const active = await tx.erpWorkflowDefinition.findMany({
+        where: { ...tenant(s), activeVersionId: { not: null } },
+        select: { id: true },
+      });
+      const waiting = await tx.erpWorkflowRun.findMany({
+        where: {
+          ...tenant(s),
+          state: "waiting",
+          errorCode: { in: [...codes] },
+          refs: { path: ["orderId"], equals: evidence.orderId },
+          updatedAt: { lte: event.createdAt },
+          definitionId: { in: active.map(({ id }) => id) },
+        },
+        orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+        take: pageSize,
+      });
+      for (const run of waiting) {
+        if (run.id === evidence.workflowRunId) continue;
+        if (
+          evidence.deliveryId &&
+          workflowRefs(run).deliveryId !== evidence.deliveryId
+        )
+          continue;
+        await advanceQueue(tx, s, run);
+      }
+    }
+    if (!trigger) return;
     const subject = await resolveWorkflowSubject(tx, s, {
       orderId: evidence.orderId,
       reviewId: evidence.reviewId,
@@ -197,7 +263,8 @@ const pollableWaits = [
   "ERP_WORKFLOW_SUBJECT_BUSY",
   "ERP_WORKFLOW_NATIVE_ORDER_REVIEW",
   "ERP_WORKFLOW_ORDER_MAPPING_REQUIRED",
-  "ERP_WORKFLOW_CONFIRMED_PICK_REQUIRED",
+  deliveryWaits.pick,
+  deliveryWaits.shipping,
   "ERP_WORKFLOW_PARCEL_INPUT_REQUIRED",
   "ERP_WORKFLOW_MANUAL_LABEL_REQUIRED",
   "ERP_WORKFLOW_CONFIRMED_HANDOVER_REQUIRED",

@@ -579,7 +579,7 @@ export async function previewOrderRelease(
   s: Scope,
   id: string,
   raw: unknown,
-  lane: ReleaseLane = {},
+  lane: ReleaseLane & { regularBatch?: true } = {},
 ): Promise<SalesOrderReleasePreview> {
   await requireModule(tx, s);
   const order = await findOrder(tx, s, id);
@@ -600,6 +600,15 @@ export async function previewOrderRelease(
     s,
     releaseDiscountBinding(s, order, prepared, lane),
   );
+  if (lane.regularBatch) {
+    await assertOrderReviewReleaseAllowed(tx, s, {
+      orderId: id, customerId: snapshot.customerId,
+      warehouse: snapshot.destination.kind === "delivery" && !order.directFulfillment,
+      regularOnly: true,
+    });
+    if (discountApproval && discountApproval.status !== "approved")
+      throw new DomainError("SALES_ORDER_BATCH_INDIVIDUAL_RELEASE", 409);
+  }
   return {
     expectedVersion: order.version,
     approvalHash,
@@ -910,7 +919,7 @@ export async function reserveAvailableOrderLines(
   tx: DbTx,
   s: Scope,
   order: Awaited<ReturnType<typeof orderView>>,
-  operation: { prefix: string; requestHash: string },
+  operation: Parameters<typeof bookOrderReservations>[4],
   eligibleLineIds?: ReadonlySet<string>,
 ) {
   const { changes } = await planAvailableOrderReservations(
