@@ -266,7 +266,12 @@ test("simulates a rule, resolves a hold and releases a mixed order batch", async
   await hold
     .getByLabel("Reason for lifting the hold")
     .fill("Synthetic exception resolved");
-  await hold.getByRole("button", { name: "Lift hold" }).click();
+  const lifted = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `${fixture.sales}/order-review-holds/order/${fixture.draft.id}` &&
+    response.request().method() === "PUT",
+  );
+  await hold.getByRole("button", { name: "Lift hold", exact: true }).press("Enter");
+  await checked(await lifted);
   await expect(hold).not.toContainText("Synthetic operator review");
   await openReview();
   await detail.getByRole("button", { name: "Recheck", exact: true }).click();
