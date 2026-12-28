@@ -4,8 +4,11 @@ import { expect, openOrbit } from "./fixtures";
 export async function verifyArticleDatePresentation(
   browser: Browser,
   storageState: BrowserContextOptions["storageState"],
-  fullArticle: string,
-  articles: string,
+  {
+    home,
+    articles,
+    article,
+  }: { home: string; articles: string; article: { id: string; sku: string; name: string } },
 ) {
   const origin = new URL(
     process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:4340",
@@ -39,7 +42,7 @@ export async function verifyArticleDatePresentation(
           : route.abort("blockedbyclient"),
       );
       const page = await context.newPage();
-      await openOrbit(page, fullArticle, { locale });
+      await openOrbit(page, `${home}/inventory/articles/${article.id}`, { locale });
       const input = page.getByLabel(label, { exact: true });
       await expect(input).toHaveAttribute("type", "date");
       await input.fill("2035-03-16");
@@ -47,6 +50,10 @@ export async function verifyArticleDatePresentation(
       await expect(input).toHaveAccessibleDescription(dateText);
 
       await openOrbit(page, articles, { locale });
+      // The article rows load after the Studio view and its saved filters settle.
+      await expect(
+        page.getByRole("button", { name: `${article.sku} · ${article.name}`, exact: true }),
+      ).toBeVisible();
       const moreFilters = page.getByRole("button", {
         name: locale === "de" ? "Weitere Filter" : "More filters",
         exact: true,
@@ -72,6 +79,7 @@ export async function verifyArticleDatePresentation(
         .and(page.locator('input[type="date"][name="releaseDate"]'));
       const emptyHint =
         locale === "de" ? /^Das Datumsfeld folgt/ : /^The date field follows/;
+      await expect(filterDate).toBeVisible();
       await expect(filterDate).toHaveValue("");
       await expect(filterDate).toHaveAccessibleDescription(emptyHint);
       await filterDate.fill("2035-03-16");

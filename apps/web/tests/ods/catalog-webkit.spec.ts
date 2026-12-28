@@ -44,10 +44,5 @@ test("disabled actions preserve the native and slotted contracts in WebKit", asy
 
 test("article keeps the ISO date and localizes the readout independently from the browser locale", async ({ browser, orbit, storageState }) => {
   // The worker has seeded an authorized synthetic article and storage state.
-  await verifyArticleDatePresentation(
-    browser,
-    storageState,
-    `${orbit.home}/inventory/articles/${orbit.article.id}`,
-    orbit.articles,
-  );
+  await verifyArticleDatePresentation(browser, storageState, orbit);
 });
