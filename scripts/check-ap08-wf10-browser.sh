@@ -90,14 +90,23 @@ run_dispatch() (
   export E2E_SEED=.runtime/ap08/browser-workflows-user.json
   # Each group starts with its own API rate window and synthetic workspace.
   start_fixture 4336 4337 ".runtime/ap08/wf10-$browser-$group"
-  if [[ "$group" == "shipping" ]]; then
-    run_cases "$browser" "$group" 3 apps/web/tests/ap08-shipment-workflow.spec.ts
-    return
-  fi
-  run_cases "$browser" "$group" 6 \
-    apps/web/tests/ap08-order-review.spec.ts \
-    apps/web/tests/ap08-erp-workflows.spec.ts \
-    apps/web/tests/ap08-workflow-designer.spec.ts
+  case "$group" in
+    shipping)
+      run_cases "$browser" "$group" 3 apps/web/tests/ap08-shipment-workflow.spec.ts
+      ;;
+    workflows)
+      run_cases "$browser" "$group" 5 --grep-invert "compact touch workflow editor" \
+        apps/web/tests/ap08-order-review.spec.ts \
+        apps/web/tests/ap08-erp-workflows.spec.ts \
+        apps/web/tests/ap08-workflow-designer.spec.ts
+      ;;
+    touch)
+      # Run low-level CDP pointer movements without recording scroll and DOM events.
+      unset E2E_AP08_UX_AUDIT
+      run_cases "$browser" "$group" 1 --grep "compact touch workflow editor" \
+        apps/web/tests/ap08-workflow-designer.spec.ts
+      ;;
+  esac
 )
 
 run_batches() (
@@ -128,3 +137,7 @@ for browser in "$@"; do
   fi
   run_batches "$browser"
 done
+
+if ! "$batches_only"; then
+  for browser in "$@"; do run_dispatch "$browser" touch; done
+fi
