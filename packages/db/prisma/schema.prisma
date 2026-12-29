@@ -8484,6 +8484,18 @@ model CommerceSyncState {
   projectId         String @db.Uuid
   channelId         String @db.Uuid
   stream            String
+  catalogCheckedAt  DateTime? @db.Timestamptz(3)
+  catalogContextHash String? @db.Char(64)
+  contentCatalogRevision Int?
+  contentContextHash String? @db.Char(64)
+  contentDay        DateTime? @db.Date
+  contentMediaDirty Boolean @default(false)
+  contentTaxonomyDirty Boolean @default(false)
+  priceCatalogRevision Int?
+  priceContextHash  String? @db.Char(64)
+  priceCheckedDay   DateTime? @db.Date
+  priceDirtyAll     Boolean @default(false)
+  lifecycleIndexed  Boolean @default(false)
   sourceRevision    Int @default(0)
   appliedRevision   Int @default(0)
   lastAttemptAt     DateTime? @db.Timestamptz(3)
@@ -8521,10 +8533,25 @@ model CommerceSyncSnapshot {
   revision          Int
   cursorId          String @db.Uuid
   payload           Json
+  paged             Boolean @default(false)
   expiresAt         DateTime @db.Timestamptz(3)
   channel           CommerceChannel @relation(fields: [workspaceId, projectId, channelId], references: [workspaceId, projectId, id], onDelete: Cascade)
 
+  entries           CommerceSyncSnapshotEntry[]
+
+  @@unique([workspaceId, projectId, id], map: "commerce_sync_snapshot_scope_key")
   @@index([workspaceId, projectId, expiresAt])
+}
+
+model CommerceSyncSnapshotEntry {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  snapshotId  String @db.Uuid
+  entryKey    String
+  payload     Json
+  snapshot    CommerceSyncSnapshot @relation(fields: [workspaceId, projectId, snapshotId], references: [workspaceId, projectId, id], onDelete: Cascade, map: "commerce_snapshot_entry_scope_fk")
+
+  @@id([workspaceId, projectId, snapshotId, entryKey])
 }
 
 model CommerceSyncCursor {
@@ -8639,6 +8666,15 @@ model CommercePriceRelease {
   @@unique([workspaceId, projectId, channelId, listingId, profileId, version], map: "CommercePriceRelease_version_key")
 }
 
+model CommercePriceDirty {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  targetId    String @db.Uuid
+
+  @@id([workspaceId, projectId, channelId, targetId])
+}
+
 model CommercePriceTarget {
   id                  String    @id @default(uuid()) @db.Uuid
   workspaceId         String    @db.Uuid
@@ -8660,6 +8696,15 @@ model CommercePriceTarget {
 
   @@unique([workspaceId, projectId, channelId, listingId, profileId], map: "CommercePriceTarget_identity_key")
   @@index([workspaceId, projectId, nextChangeOn], map: "CommercePriceTarget_due_idx")
+}
+
+model CommerceCatalogDirty {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  articleId   String @db.Uuid
+
+  @@id([workspaceId, projectId, channelId, articleId])
 }
 
 model CommerceCatalogProjection {
@@ -9012,6 +9057,16 @@ model CommerceLifecycleEffect {
 
   @@unique([workspaceId, projectId, kind, authorityKey], map: "CommerceLifecycleEffect_authority_key")
   @@unique([workspaceId, projectId, kind, nativeRef], map: "CommerceLifecycleEffect_native_key")
+}
+
+model CommerceLifecycleDirty {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  stream      String
+  resourceId  String @db.Uuid
+
+  @@id([workspaceId, projectId, channelId, stream, resourceId])
 }
 
 model CommerceLifecycleProjection {

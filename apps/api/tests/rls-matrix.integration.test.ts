@@ -326,10 +326,12 @@ const PROJECT_TABLES = [
   "CommerceSyncState",
   "CommerceChannelChange",
   "CommerceSyncSnapshot",
+  "CommerceSyncSnapshotEntry",
   "CommerceSyncCursor",
   "CommerceArticleAssignment",
   "CommerceListing",
   "CommerceCatalogProjection",
+  "CommerceCatalogDirty",
   "CommerceContentPolicy",
   "CommerceContentOverride",
   "CommerceTaxonomyReport",
@@ -338,6 +340,7 @@ const PROJECT_TABLES = [
   "CommercePriceProfile",
   "CommercePriceRelease",
   "CommercePriceTarget",
+  "CommercePriceDirty",
   "InventoryChannelAllocation",
   "InventoryChannelAllocationLine",
   "InventoryCountConflict",
@@ -350,6 +353,7 @@ const PROJECT_TABLES = [
   "CommerceMethodRevision",
   "CommerceLifecycleEffect",
   "CommerceLifecycleProjection",
+  "CommerceLifecycleDirty",
   "CommerceCustomerIdentity",
   "CommerceOrderImport",
   "CommerceOrderImportRevision",
@@ -636,6 +640,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     CommercePriceProfile: [true, true, true, false],
     CommercePriceRelease: [true, true, false, false],
     CommercePriceTarget: [true, true, true, false],
+    CommercePriceDirty: [true, true, false, true],
     InventoryChannelAllocation: [true, true, false, false],
     InventoryChannelAllocationLine: [true, true, false, false],
     InventoryCountConflict: [true, true, false, false],
@@ -648,6 +653,8 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     CommerceMethodRevision: [true, true, false, false],
     CommerceLifecycleEffect: [true, true, false, false],
     CommerceLifecycleProjection: [true, true, false, true],
+    CommerceLifecycleDirty: [true, true, false, true],
+    CommerceCatalogDirty: [true, true, false, true],
     CommerceCustomerIdentity: [true, true, false, false],
     CommerceOrderImport: [true, true, false, false],
     CommerceOrderImportRevision: [true, true, false, false],
@@ -663,6 +670,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     CommerceSyncState: [true, true, true, false],
     CommerceChannelChange: [true, true, false, true],
     CommerceSyncSnapshot: [true, true, false, true],
+    CommerceSyncSnapshotEntry: [true, true, false, true],
     CommerceSyncCursor: [true, true, false, true],
     // CH1.6: content records are archived or closed; revisions and attempts
     // are insert-only (project deletion cascades).
@@ -2304,6 +2312,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...lifecycleScope, id: randomUUID(), receiptId: receipt.id, kind: "payment", authorityKey: digest,
     } });
     await tx.commerceLifecycleProjection.create({ data: { ...lifecycleScope, resourceId: objectRef, stream: "lifecycle-payments", digest } });
+    await tx.commerceLifecycleDirty.create({ data: { ...lifecycleScope, resourceId: objectRef, stream: "lifecycle-payments" } });
     await tx.commerceMethodRevision.create({ data: {
       ...lifecycleScope, id: randomUUID(), mappingId: mapping.id, externalRef: mapping.externalRef,
       kind: "shipping", version: mapping.version, targetId: mapping.targetId,
@@ -2312,8 +2321,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceChannelChange.create({ data: { ...profile, revision: 1, operation: "tombstone" } });
     const position = { ...profile, revision: 1, contextHash: "a".repeat(64), expiresAt: new Date(Date.now() + 86_400_000) };
     const cursor = await tx.commerceSyncCursor.create({ data: position });
-    await tx.commerceSyncSnapshot.create({ data: { ...position, cursorId: cursor.id, payload: {} } });
+    const snapshot = await tx.commerceSyncSnapshot.create({ data: { ...position, cursorId: cursor.id, payload: {} } });
+    await tx.commerceSyncSnapshotEntry.create({ data: { ...tenant, snapshotId: snapshot.id, entryKey: "test", payload: {} } });
     const { articleId } = stockItem;
+    await tx.commerceCatalogDirty.create({ data: { ...tenant, channelId: channel.id, articleId } });
     await tx.commerceArticleAssignment.create({ data: {
       ...tenant, channelId: channel.id, subjectKind: "article", subjectId: articleId,
     } });
@@ -2357,7 +2368,8 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commercePriceRelease.create({
       data: { ...price, version: 1, profileRevision: 1, digest: "a".repeat(64), snapshot: {}, approvedBy: scope.userId },
     });
-    await tx.commercePriceTarget.create({ data: { ...price, releaseVersion: 1 } });
+    const target = await tx.commercePriceTarget.create({ data: { ...price, releaseVersion: 1 } });
+    await tx.commercePriceDirty.create({ data: { ...content, targetId: target.id } });
     await tx.commerceChannelMediaRelease.create({
       data: { ...content, assignmentId: randomUUID(), versionId: randomUUID(), releasedBy: randomUUID() },
     });

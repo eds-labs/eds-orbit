@@ -1,12 +1,12 @@
 import { z } from "zod";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { commerceStockAvailability } from "../../../../../packages/schemas/src/commerce-stock.ts";
 import type { ApiPrincipal } from "../../platform/api-keys/keys.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { readChannelStockProjection } from "../inventory/contract.ts";
-import { catalogSnapshot, keyOf } from "./catalog-sync.ts";
-import { commerceSyncContext, commerceTenant, type AuthorizedCommerceChannel } from "./contract.ts";
+import { createPagedSnapshot, readSnapshotWindow } from "./catalog-sync.ts";
+import { commerceTenant, type AuthorizedCommerceChannel } from "./contract.ts";
 import { stockListingPolicy } from "./stock-rules.ts";
 import { issueCursor, readCursor } from "./sync.ts";
 
@@ -47,33 +47,36 @@ async function liveItem(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCom
 }
 
 export async function makeStockSnapshot(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, requestRef: string) {
-  const listed = await tx.$queryRaw<{ listingId: string }[]>`
-    SELECT DISTINCT "listingId" FROM "InventoryChannelAllocation"
-    WHERE ("workspaceId", "projectId", "channelId") = (${principal.workspaceId}::uuid, ${principal.projectId}::uuid, ${access.channel.id}::uuid)
-    ORDER BY "listingId" LIMIT 2001
-  `;
-  if (listed.length > 2000) throw new DomainError("COMMERCE_STOCK_FEED_LIMIT", 409);
-  const items = new Map(listed.map(({ listingId }) => {
-    const row = { kind: "stock", resourceId: listingId };
-    return [keyOf(row), row];
-  }));
-  return catalogSnapshot(tx, principal, access, { items, head: await stockHead(tx, principal, access.channel.id) }, requestRef, stockStream);
+  const head = await stockHead(tx, principal, access.channel.id);
+  return createPagedSnapshot(tx, principal, access, head, requestRef, stockStream, async snapshotId => {
+    const batchSize = 512;
+    let after: string | undefined;
+    while (true) {
+      const listed: { listingId: string }[] = await tx.$queryRaw`
+        SELECT DISTINCT "listingId" FROM "InventoryChannelAllocation"
+        WHERE ("workspaceId", "projectId", "channelId") = (${principal.workspaceId}::uuid, ${principal.projectId}::uuid, ${access.channel.id}::uuid)
+          ${after ? Prisma.sql`AND "listingId" > ${after}::uuid` : Prisma.empty}
+        ORDER BY "listingId" LIMIT ${batchSize}
+      `;
+      if (!listed.length) break;
+      await tx.commerceSyncSnapshotEntry.createMany({
+        data: listed.map(({ listingId }) => ({
+          ...commerceTenant(principal), snapshotId, entryKey: "stock:" + listingId,
+          payload: { kind: "stock", resourceId: listingId },
+        })),
+      });
+      if (listed.length < batchSize) break;
+      after = listed.at(-1)!.listingId;
+    }
+  });
 }
 
 export async function readStockSnapshotPage(
   tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, snapshotId: string, after: string | undefined, limit: number,
 ) {
-  const snapshot = await tx.commerceSyncSnapshot.findFirst({ where: {
-    ...syncKey(principal.scope, access.channel.id), id: snapshotId, contextHash: commerceSyncContext(access),
-  } });
-  if (!snapshot || snapshot.expiresAt <= new Date()) throw new DomainError("CURSOR_EXPIRED", 410);
-  const identities = z.array(stockIdentity).parse(snapshot.payload);
-  const index = after ? identities.findIndex(item => keyOf(item) === after) : -1;
-  if (after && index < 0) throw new DomainError("CURSOR_INVALID", 400);
-  const page = identities.slice(index + 1, index + 1 + limit);
-  const items = (await Promise.all(page.map(item => liveItem(tx, principal, access, item.resourceId)))).filter(item => item !== null);
-  const last = page.at(-1);
-  return { items, nextCursor: last && index + 1 + limit < identities.length ? keyOf(last) : null };
+  const window = await readSnapshotWindow(tx, access, snapshotId, stockStream, after, limit, stockIdentity);
+  const items = (await Promise.all(window.items.map(item => liveItem(tx, principal, access, item.resourceId)))).filter(item => item !== null);
+  return { items, nextCursor: window.nextCursor };
 }
 
 export async function readStockChanges(tx: DbTx, principal: ApiPrincipal, access: AuthorizedCommerceChannel, cursorId: string, limit: number) {

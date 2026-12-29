@@ -13,7 +13,6 @@ import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { authorize, PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../platform/shared.ts";
-import { catalogDelta, catalogSnapshot, catalogSnapshotPage } from "./catalog-sync.ts";
 import { commerceTenant, requireCommerceChannel } from "./contract.ts";
 import { nativeLifecycleContext } from "./lifecycle-context.ts";
 import { decideLifecycle } from "./lifecycle-decisions.ts";
@@ -21,7 +20,7 @@ import { acceptLifecycle, lifecycleOrder, lifecycleRecord, retryLifecycle } from
 import { approveLifecycleMethod, assertLifecycleAccess, lifecycleEnabled, readLifecycleMethods } from "./lifecycle-methods.ts";
 import { lifecycleOwners as owners } from "./workspace-lists.ts";
 import { lifecycleShippingQuote, lifecycleShipmentsForOrder, lifecycleStatus } from "./lifecycle-projections.ts";
-import { lifecycleDelta, lifecycleIdentity, lifecycleItem, lifecyclePage, lifecycleStreamName, refreshLifecycleFeed } from "./lifecycle-sync.ts";
+import { lifecycleDelta, lifecyclePage, lifecycleSnapshot, lifecycleStreamName, readLifecycleChanges, readLifecycleSnapshotPage, refreshLifecycleFeed } from "./lifecycle-sync.ts";
 import { orderImportEnabled, orderPolicy } from "./order-inbox.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./permissions.ts";
 import { commerceNotFound, readChannel } from "./records.ts";
@@ -152,51 +151,51 @@ export const commerceLifecycleRoutes: RoutesContribution = ({ app, auth }) => {
     requireApiScope(principal, lifecycleScopes[cap]);
     if (!access.effective.includes(syncCapability)) throw commerceNotFound();
     await enabled(tx, principal.scope, channelId);
-    return { selected: lifecycleStreamName(stream), access, projection: await refreshLifecycleFeed(tx, access, stream) };
+    return { stream, selected: lifecycleStreamName(stream), access, head: await refreshLifecycleFeed(tx, access, stream) };
   }
   const snapshot = z.strictObject({ schemaRevision: z.literal(1) });
   app.post(`${sync}/snapshots`, machineOptions(commerceSnapshotView, { body: snapshot, status: 201 }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncReport, (tx, principal) =>
       writeMachine(req, reply, tx, principal, async () => {
         snapshot.parse(req.body);
-        const { selected, access, projection } = await synchronized(tx, req, principal, "sync.report");
-        return { status: 201, body: await catalogSnapshot(tx, principal, access, projection, String(req.headers["idempotency-key"]), selected) };
+        const { stream, access, head } = await synchronized(tx, req, principal, "sync.report");
+        return { status: 201, body: await lifecycleSnapshot(tx, principal, access, stream, head, String(req.headers["idempotency-key"])) };
       })));
   const snapshotQuery = z.strictObject({ after: z.string().max(250).optional(), limit: z.coerce.number().int().min(1).max(100).default(25) });
   app.get(`${sync}/snapshots/:snapshotId/items`, machineOptions(lifecyclePage, { query: snapshotQuery }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
-      const { selected, access, projection } = await synchronized(tx, req, principal, "sync.read");
+      const { stream, access } = await synchronized(tx, req, principal, "sync.read");
       const { after, limit } = snapshotQuery.parse(req.query);
-      return catalogSnapshotPage(tx, access, projection, id(req, "snapshotId"), after, limit, selected, lifecycleItem);
+      return readLifecycleSnapshotPage(tx, access, stream, id(req, "snapshotId"), after, limit);
     }));
   const changeQuery = listQuery.omit({ after: true }).extend({ cursor: z.uuid() });
   app.get(`${sync}/changes`, machineOptions(lifecycleDelta, { query: changeQuery }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
-      const { selected, access, projection } = await synchronized(tx, req, principal, "sync.read");
+      const { stream, access, head } = await synchronized(tx, req, principal, "sync.read");
       const { cursor, limit } = changeQuery.parse(req.query);
-      return catalogDelta(tx, access, projection, cursor, limit, selected, lifecycleItem, lifecycleIdentity);
+      return readLifecycleChanges(tx, access, stream, head, cursor, limit);
     }));
   const checkpoint = commerceCheckpoint.omit({ stream: true });
   const reconcile = commerceReconciliationRequest.omit({ stream: true });
   app.post(`${sync}/checkpoints`, machineOptions(commerceReceiptView, { body: checkpoint }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncReport, (tx, principal) =>
       writeMachine(req, reply, tx, principal, async () => {
-        const { selected, access, projection } = await synchronized(tx, req, principal, "sync.report");
-        return { status: 200, body: await saveStreamCheckpoint(tx, principal, access, { ...checkpoint.parse(req.body), stream: selected }, projection.head) };
+        const { selected, access, head } = await synchronized(tx, req, principal, "sync.report");
+        return { status: 200, body: await saveStreamCheckpoint(tx, principal, access, { ...checkpoint.parse(req.body), stream: selected }, head) };
       })));
   app.post(`${sync}/reconciliations`, machineOptions(commerceReconciliationView.extend({ stream: z.string() }), { body: reconcile }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncReport, (tx, principal) =>
       writeMachine(req, reply, tx, principal, async () => {
-        const { selected, access, projection } = await synchronized(tx, req, principal, "sync.report");
-        return { status: 200, body: await reconcileStream(tx, principal, access, { ...reconcile.parse(req.body), stream: selected }, projection.head) };
+        const { selected, access, head } = await synchronized(tx, req, principal, "sync.report");
+        return { status: 200, body: await reconcileStream(tx, principal, access, { ...reconcile.parse(req.body), stream: selected }, head) };
       })));
 
   const failureReport = commerceSyncFailure.omit({ stream: true });
   app.post(`${sync}/failures`, machineOptions(commerceReceiptView, { body: failureReport, status: 202 }),
     (req, reply) => finishMachine(req, reply, commerceScopes.syncReport, (tx, principal) =>
       writeMachine(req, reply, tx, principal, async () => {
-        const { selected, access, projection } = await synchronized(tx, req, principal, "sync.report");
-        return { status: 202, body: await reportStreamFailure(tx, principal, access, { ...failureReport.parse(req.body), stream: selected }, projection.head) };
+        const { selected, access, head } = await synchronized(tx, req, principal, "sync.report");
+        return { status: 202, body: await reportStreamFailure(tx, principal, access, { ...failureReport.parse(req.body), stream: selected }, head) };
       })));
 
   async function member<T>(req: FastifyRequest, write: boolean, work: (tx: DbTx, scope: Scope, channelId: string) => Promise<T>) {

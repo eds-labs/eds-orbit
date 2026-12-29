@@ -101644,6 +101644,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -101797,6 +101811,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -101999,6 +102027,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -102132,6 +102174,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104361,6 +104417,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -104528,6 +104598,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -104741,6 +104825,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -104874,6 +104972,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107464,6 +107576,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -107685,6 +107811,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -107956,6 +108096,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -108089,6 +108243,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -109915,6 +110083,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -110048,6 +110230,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -110231,6 +110427,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -110364,6 +110574,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113649,6 +113873,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -113778,6 +114016,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -113959,6 +114211,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -114092,6 +114358,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -119984,6 +120264,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -120302,6 +120596,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -120669,6 +120977,20 @@ export interface operations {
                     };
                 };
             };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
             /** @description Default Response */
             429: {
                 headers: {
@@ -120801,6 +121123,20 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description The snapshot or cursor expired or its Commerce access context changed. Request a fresh snapshot. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

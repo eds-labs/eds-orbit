@@ -1,0 +1,8 @@
+{
+  "name": "@orbit/connector-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.18.0 <25" },
+  "scripts": { "simulate": "node src/cli.ts", "typecheck": "tsc -p tsconfig.json" }
+}
