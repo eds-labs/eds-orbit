@@ -8623,6 +8623,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/commerce/partners/{id}/customer-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/partners/:id/customer-context */
+        get: operations["GET__api_projects__projectId_commerce_partners__id_customer_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/commerce/channels/{channelId}/orders/policy": {
         parameters: {
             query?: never;
@@ -114198,6 +114215,194 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_commerce_partners__id_customer_context: {
+        parameters: {
+            query: {
+                kind: "identities" | "channels";
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            externalCustomerId: string;
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    } | {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "shop" | "marketplace";
+                            /** @enum {string} */
+                            status: "active" | "inactive" | "archived";
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            externalCustomerId: string;
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    } | {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "shop" | "marketplace";
+                            /** @enum {string} */
+                            status: "active" | "inactive" | "archived";
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
                     };
                 };
             };
@@ -232561,6 +232766,9 @@ export interface operations {
                 afterId?: string;
                 afterKind?: "offer" | "order" | "delivery" | "invoice" | "correction";
                 q?: string;
+                origin?: "orbit" | "shop" | "marketplace";
+                channelId?: string;
+                externalOrderNumber?: string;
                 from?: string;
                 to?: string;
             };
@@ -232618,6 +232826,16 @@ export interface operations {
                                 }[];
                                 canRecordPayment: boolean;
                             };
+                            /** @enum {string} */
+                            origin?: "orbit" | "shop" | "marketplace";
+                            commerce?: {
+                                /** @enum {string} */
+                                origin: "shop" | "marketplace";
+                                externalOrderNumber: string | null;
+                                /** Format: uuid */
+                                channelId: string;
+                                channelName: string;
+                            };
                         }[];
                         next: {
                             /** Format: date-time */
@@ -232674,6 +232892,16 @@ export interface operations {
                                     voidedAt: string | null;
                                 }[];
                                 canRecordPayment: boolean;
+                            };
+                            /** @enum {string} */
+                            origin?: "orbit" | "shop" | "marketplace";
+                            commerce?: {
+                                /** @enum {string} */
+                                origin: "shop" | "marketplace";
+                                externalOrderNumber: string | null;
+                                /** Format: uuid */
+                                channelId: string;
+                                channelName: string;
                             };
                         }[];
                         next: {
@@ -233487,6 +233715,14 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        commerce?: {
+                            /** @enum {string} */
+                            origin: "shop" | "marketplace";
+                            externalOrderNumber: string | null;
+                            /** Format: uuid */
+                            channelId: string;
+                            channelName: string;
+                        };
                     };
                 };
             };
@@ -234055,6 +234291,14 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        commerce?: {
+                            /** @enum {string} */
+                            origin: "shop" | "marketplace";
+                            externalOrderNumber: string | null;
+                            /** Format: uuid */
+                            channelId: string;
+                            channelName: string;
+                        };
                     };
                 };
             };

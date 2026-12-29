@@ -217,6 +217,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ORBIT_SALES: "true",
         ORBIT_CRM: "false",
         ORBIT_FINANCE: "false",
+        ORBIT_COMMERCE: "false",
         ORBIT_ENTITLEMENT_MODE: "internal",
         EXECUTION_MODE: "test",
         ENABLE_EXTERNAL_WRITES: "false",
@@ -328,6 +329,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           ],
           next: null,
         });
+      }
+    });
+
+    it("keeps native records readable without granting Commerce filters", async () => {
+      const history = await request(primary.partner.id, "kind=all");
+      expect(history.statusCode, history.body).toBe(200);
+      const orders = partnerHistoryView
+        .parse(history.json())
+        .items.filter(({ kind }) => kind === "order");
+      expect(orders).toHaveLength(1);
+      expect(orders[0]).toMatchObject({ id: primary.order.id });
+      expect(orders[0]).not.toHaveProperty("origin");
+      expect(orders[0]).not.toHaveProperty("commerce");
+      expect(await read("order", primary.order.id)).not.toHaveProperty(
+        "commerce",
+      );
+
+      for (const filter of [
+        "origin=shop",
+        "origin=orbit",
+        `channelId=${randomUUID()}`,
+        "externalOrderNumber=synthetic-order",
+      ]) {
+        const denied = await request(primary.partner.id, `kind=all&${filter}`);
+        expect(denied.statusCode, denied.body).toBe(403);
       }
     });
 

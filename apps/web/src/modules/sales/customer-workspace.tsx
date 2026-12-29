@@ -14,6 +14,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
 import {
+  commercePartnerText,
+  useCommercePartnerRead,
+} from "@/platform/commerce/partner-source";
+import {
   Alert,
   Button,
   Empty,
@@ -151,7 +155,7 @@ export function CustomerWorkspace() {
   return <ScopedCustomers key={`${identity.user.id}:${project.id}`} />;
 }
 
-type CustomerRecordSection = CustomerSection | "contacts" | "documents";
+type CustomerRecordSection = CustomerSection | "contacts" | "documents" | "commerce";
 type CustomerListScroll = { x: number; y: number; paneTop: number };
 
 function customerListScroll(pane: HTMLDivElement | null): CustomerListScroll {
@@ -187,6 +191,8 @@ function ScopedCustomers() {
     partnerHistories,
   } = useShell();
   const SalesHistory = partnerHistories?.sales;
+  const CommerceHistory = partnerHistories?.commerce;
+  const commerceRead = useCommercePartnerRead();
   const { owner, write } = useFinanceAccess();
   const L = (de: string, en: string) => (locale === "de" ? de : en);
   const base = `/projects/${project.id}/sales`;
@@ -428,6 +434,8 @@ function ScopedCustomers() {
     tabs.push({ id: "contacts", label: L("Ansprechpartner", "Contacts") });
   if (SalesHistory)
     tabs.push({ id: "documents", label: L("Belege", "Documents") });
+  if (CommerceHistory && commerceRead)
+    tabs.push({ id: "commerce", label: commercePartnerText[locale].title });
 
   useEffect(() => {
     if (full) heading.current?.focus();
@@ -835,13 +843,15 @@ function ScopedCustomers() {
           />
         ) : !studio.layout && section === "documents" && SalesHistory ? (
           customerSales
+        ) : !studio.layout && section === "commerce" && CommerceHistory ? (
+          <CommerceHistory partnerId={selected.partnerId} />
         ) : (
           <CustomerProfile
             base={base}
             projectId={project.id}
             selected={selected}
             section={
-              section === "documents" || section === "contacts"
+              section === "documents" || section === "contacts" || section === "commerce"
                 ? "general"
                 : section
             }

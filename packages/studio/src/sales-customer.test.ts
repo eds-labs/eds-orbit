@@ -124,6 +124,29 @@ describe("Sales customer registrations", () => {
     }
   });
 
+  it("registers protected Commerce context in both standard layouts without invalidating earlier publications", () => {
+    for (const [view, standard] of [
+      [customerQuickStudioView, customerQuickStandardLayout],
+      [customerDetailStudioView, customerDetailStandardLayout],
+    ] as const) {
+      expect(
+        view.complexComponents.find(({ id }) => id === customerStudioComponentIds.commerce),
+      ).toMatchObject({
+        permission: "commerce.read",
+        license: "commerce",
+        preview: "synthetic",
+      });
+      const legacy = standard("en");
+      const section = [...walkStudioNodes(legacy.nodes)].find(({ node }) => node.id === "commerce");
+      expect(section?.node).toMatchObject({ title: "E-commerce" });
+      const parent = section?.ancestors.at(-1);
+      if (!section || !parent || !("children" in parent))
+        throw new Error("Missing Commerce placement");
+      parent.children = parent.children.filter(({ id }) => id !== section.node.id);
+      expect(validateStudioLayout(view, legacy)).toMatchObject({ ok: true });
+    }
+  });
+
   it("uses the native list order, visibility, width and sort as legacy preferences", () => {
     expect(customerListTable.legacyPreferenceId).toBe("sales.customers");
     expect(customerListTable.sorts.map(({ queryKey }) => queryKey)).toEqual(

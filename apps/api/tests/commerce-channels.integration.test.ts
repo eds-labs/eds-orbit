@@ -1104,6 +1104,72 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const { orderId, reviewId } = drafted.json();
     expect(orderId).toBeTruthy();
     expect(reviewId).toBeTruthy();
+
+    const partner = await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const imported = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: receipt.orderRef } });
+      return tx.salesCustomerProfile.findUniqueOrThrow({ where: { id: imported.customerId! } });
+    });
+    const context = `/commerce/partners/${partner.partnerId}/customer-context`;
+    const historyPath = `/finance/sales/partners/${partner.partnerId}/history`;
+    const record = (id: string) => `/finance/sales/records/order/${id}`;
+    const firstSource = { origin: "shop", externalOrderNumber: draftInput.externalOrderNumber,
+      channelId: first.channelId, channelName: first.externalChannelId };
+    const identities = await member(context + "?kind=identities");
+    expectStatus(identities, 200);
+    expect(identities.headers["cache-control"]).toBe("private, no-store");
+    expect(identities.json()).toMatchObject({
+      items: [{ externalCustomerId: "buyer-1", account: {
+        id: fixture.account.id, name: "Order fixture", platformType: "fixture-order", status: "active",
+      } }], next: null,
+    });
+    expect(identities.json().items[0].account).not.toHaveProperty("externalAccountId");
+    const channels = await member(context + "?kind=channels");
+    expectStatus(channels, 200);
+    expect(channels.json().items.map((item: Identity) => item.id)).toEqual([first.channelId]);
+
+    const draftHistory = await member(historyPath + "?kind=order&origin=shop");
+    expectStatus(draftHistory, 200);
+    expect(draftHistory.json().items).toMatchObject([{ id: orderId, state: "draft", commerce: firstSource }]);
+    const draftRecord = await member(record(orderId));
+    expectStatus(draftRecord, 200);
+    expect(draftRecord.json()).toMatchObject({ id: orderId, state: "draft", commerce: firstSource });
+
+    expectStatus(await member(context + "?kind=identities", "GET", undefined, foreign), 404);
+    expectStatus(await member(historyPath + "?kind=order", "GET", undefined, foreign), 404);
+    expectStatus(await member(record(orderId), "GET", undefined, foreign), 404);
+    expectStatus(await machine(key.token, `/api/projects/${primary.projectId}${context}?kind=identities`), 401);
+    const sibling = await authDb.project.create({
+      data: { workspaceId: primary.workspaceId, name: "Synthetic sibling project" },
+    });
+    await scoped(primary.workspaceId, sibling.id, (tx) => tx.projectModule.createMany({
+      data: ["commerce", "crm", "sales"].map((moduleId) => ({
+        workspaceId: primary.workspaceId, projectId: sibling.id, moduleId, moduleVersion: "1.0.0", enabled: true,
+      })),
+    }));
+    const siblingScope = { ...primary, projectId: sibling.id };
+    expectStatus(await member(context + "?kind=channels", "GET", undefined, siblingScope), 404);
+    expectStatus(await member(record(orderId), "GET", undefined, siblingScope), 404);
+
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "false");
+    expectStatus(await member(context + "?kind=identities"), 200);
+    expect((await member(record(orderId))).json()).toMatchObject({ commerce: firstSource });
+    vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "true");
+    vi.stubEnv("ORBIT_MODULE_ROLES", "true");
+    const editorScope = { workspaceId: primary.workspaceId, projectId: primary.projectId, userId: users[1]! };
+    await authDb.projectMemberModuleRole.create({
+      data: { ...editorScope, moduleId: "commerce", role: "none" },
+    });
+    const salesOnly = await member(historyPath + "?kind=order", "GET", undefined, primary, "editor");
+    expectStatus(salesOnly, 200);
+    expect(salesOnly.json().items).toMatchObject([{ id: orderId }]);
+    expect(salesOnly.json().items[0]).not.toHaveProperty("commerce");
+    const deniedFilter = await member(historyPath + "?kind=order&externalOrderNumber=AP06-07", "GET", undefined, primary, "editor");
+    expectStatus(deniedFilter, 403);
+    const deniedContext = await member(context + "?kind=identities", "GET", undefined, primary, "editor");
+    expectStatus(deniedContext, 404);
+    expect((await member(record(orderId), "GET", undefined, primary, "editor")).json()).not.toHaveProperty("commerce");
+    await authDb.projectMemberModuleRole.deleteMany({ where: { ...editorScope, moduleId: "commerce" } });
+
     expectStatus(await status(second, receipt.id), 404);
     expectStatus(await submit(second, order(second.listingId), rotated.token), 404);
     expectStatus(await submit(first, { ...draftInput, externalOrderNumber: "changed-without-new-revision" }), 409);
@@ -1113,6 +1179,14 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     }));
     const revised = await submit(first, { ...draftInput, sourceRevision: "r2", sequence: 2 });
     expectStatus(revised, 202);
+    const duringRevision = await member(record(orderId));
+    expectStatus(duringRevision, 200);
+    expect(duringRevision.json()).toMatchObject({
+      id: orderId, commerce: { ...firstSource, externalOrderNumber: null },
+    });
+    const virtualNumber = await member(historyPath + "?kind=order&externalOrderNumber=AP06-070001");
+    expectStatus(virtualNumber, 200);
+    expect(virtualNumber.json().items).toEqual([]);
     await processOrder(revised.json().id, revised.json().version);
     const conflicted = (await status(first, revised.json().id)).json();
     expect(conflicted).toMatchObject({ status: "needs_review", issues: [{ code: "COMMERCE_ORDER_NATIVE_DRAFT_CHANGED" }] });
@@ -1135,6 +1209,23 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     await processOrder(independently.json().id, independently.json().version);
     expect((await status(second, independently.json().id)).json()).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
     expect(independently.json().orderRef).not.toBe(receipt.orderRef);
+    const secondOrderId = (await status(second, independently.json().id)).json().orderId;
+    const search = new URLSearchParams({ kind: "all", externalOrderNumber: "ap06-070001", limit: "1" });
+    const firstPage = await member(historyPath + "?" + search);
+    expectStatus(firstPage, 200);
+    const { items: firstItems, next } = firstPage.json();
+    expect(firstItems).toHaveLength(1);
+    expect(next.kind).toBe("order");
+    search.set("afterCreatedAt", next.createdAt);
+    search.set("afterId", next.id);
+    search.set("afterKind", next.kind);
+    const secondPage = await member(historyPath + "?" + search);
+    expectStatus(secondPage, 200);
+    expect(secondPage.json().next).toBeNull();
+    expect(new Set([firstItems[0].id, secondPage.json().items[0].id])).toEqual(new Set([orderId, secondOrderId]));
+    const oneChannel = await member(historyPath + `?kind=all&channelId=${first.channelId}`);
+    expect(oneChannel.json().items).toMatchObject([{ id: orderId, commerce: firstSource }]);
+
 
     const candidateOrder = order(first.listingId);
     candidateOrder.externalOrderId = "external-2";
@@ -1155,11 +1246,30 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(await member(native(first.channelId) + "/mappings", "PUT", {
       kind: "customer", externalRef: "buyer-2", targetId, expectedRevision: 0,
     }), 200);
+    await scoped(primary.workspaceId, primary.projectId, (tx) => tx.commerceOrderImport.update({
+      where: { id: stuck.orderRef }, data: { customerId: targetId },
+    }));
+    const beforeDraft = await member(historyPath + "?kind=order&origin=shop");
+    expectStatus(beforeDraft, 200);
+    expect(beforeDraft.json().items.map((item: Identity) => item.id)).not.toContain(stuck.orderRef);
+    const pagedIdentities = await member(context + "?kind=identities&limit=1");
+    expectStatus(pagedIdentities, 200);
+    const { next: identityCursor, items: [identity] } = pagedIdentities.json();
+    expect(identityCursor).toBe(identity.id);
+    const moreIdentities = await member(context + `?kind=identities&limit=1&after=${identityCursor}`);
+    expectStatus(moreIdentities, 200);
+    expect(moreIdentities.json().next).toBeNull();
+    expect(new Set([identity.externalCustomerId, moreIdentities.json().items[0].externalCustomerId]))
+      .toEqual(new Set(["buyer-1", "buyer-2"]));
     const queued = await member(native(first.channelId) + "/imports/" + stuck.id + "/retry", "POST", { expectedVersion: stuck.version });
     expectStatus(queued, 200);
     await processOrder(queued.json().id, queued.json().version);
     const voucherDraft = (await status(first, stuck.id)).json();
     expect(voucherDraft).toMatchObject({ status: "draft_created" });
+    const afterDraft = await member(historyPath + `?kind=order&channelId=${first.channelId}`);
+    expectStatus(afterDraft, 200);
+    expect(afterDraft.json().items.map((item: Identity) => item.id).sort()).toEqual([orderId, voucherDraft.orderId].sort());
+
     await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
       const row = await tx.financeSaleOrder.findUniqueOrThrow({ where: { id: voucherDraft.orderId } });
       expect(row.draftSnapshot).toMatchObject({ customerId: targetId,
@@ -1259,6 +1369,22 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     });
     expectStatus(nativeRelease, 200);
     expect(await stockState()).toEqual({ onHand: 2, reserved: 2, bound: 0 });
+    const releasedHistory = await member(historyPath + `?kind=order&channelId=${first.channelId}`);
+    expectStatus(releasedHistory, 200);
+    expect(releasedHistory.json().items.filter((item: Identity) => item.id === orderId))
+      .toMatchObject([{ id: orderId, reference: expect.stringMatching(/^ORD-/), state: "open", commerce: firstSource }]);
+    const releasedRecord = await member(record(orderId));
+    expectStatus(releasedRecord, 200);
+    expect(releasedRecord.json()).toMatchObject({ id: orderId, commerce: firstSource });
+
+    const guestProfile = await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
+      const head = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: reviewable.json().orderRef } });
+      return tx.salesCustomerProfile.findUniqueOrThrow({ where: { id: head.customerId! } });
+    });
+    const guestContext = `/commerce/partners/${guestProfile.partnerId}/customer-context`;
+    expect((await member(guestContext + "?kind=identities")).json()).toEqual({ items: [], next: null });
+    expect((await member(guestContext + "?kind=channels")).json().items).toMatchObject([{ id: third.channelId }]);
+
     await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
       const head = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: receipt.orderRef } });
       expect(await tx.commerceCustomerIdentity.count({ where: { accountId: fixture.account.id, externalRef: "buyer-1" } })).toBe(1);

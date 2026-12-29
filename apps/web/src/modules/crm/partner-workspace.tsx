@@ -33,6 +33,10 @@ import {
   type TableView,
 } from "@/platform/ui/record-workspace";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import {
+  commercePartnerText,
+  useCommercePartnerRead,
+} from "@/platform/commerce/partner-source";
 import { ErpStudioLayoutTools, useErpStudioLayout } from "@/platform/studio/erp-layout";
 import { EmbeddedErpStudioTable } from "@/platform/studio/embedded-erp-table";
 import {
@@ -120,6 +124,7 @@ type Column = (typeof columns)[number];
 type PartnerSection =
   | Section
   | "sales"
+  | "commerce"
   | "finance"
   | "tax"
   | "logistics"
@@ -133,7 +138,7 @@ type PartnerSection =
   | "customer_internal"
   | "supplier_internal";
 const partnerSections = [
-  "identity", "addresses", "contacts", "sales", "finance", "tax", "logistics",
+  "identity", "addresses", "contacts", "sales", "commerce", "finance", "tax", "logistics",
   "contracts", "support", "changes", "purchasing", "tasks", "calendar",
   "conversation", "customer_internal", "supplier_internal",
 ] as const satisfies readonly PartnerSection[];
@@ -340,7 +345,9 @@ function ScopedWorkspace({
   initialNative: boolean;
 }) {
   const { project, locale, identity } = useWorkspace();
-  const { modules, features } = useShell();
+  const { modules, features, partnerHistories } = useShell();
+  const CommerceHistory = partnerHistories?.commerce;
+  const commerceRead = useCommercePartnerRead();
   const partnerStudioEnabled = features?.studioPartnerFull === true;
   const legacyQuickEnabled = features?.studioQuickEdit === true;
   const quickEnabled = partnerStudioEnabled || legacyQuickEnabled;
@@ -625,6 +632,11 @@ function ScopedWorkspace({
           id: "sales",
           label: L("Vertriebshistorie", "Sales history"),
           visible: canOpenHistory("sales", "sales", "editor"),
+        },
+        {
+          id: "commerce",
+          label: commercePartnerText[locale].title,
+          visible: Boolean(CommerceHistory && commerceRead && partner?.roles.includes("customer")),
         },
         {
           id: "customer_internal",
@@ -1134,6 +1146,10 @@ function ScopedWorkspace({
     switch (target) {
       case "sales":
         return <PartnerSalesHistory partnerId={record.id} collapsible={false} />;
+      case "commerce":
+        return CommerceHistory && record.roles.includes("customer") ? (
+          <CommerceHistory partnerId={record.id} />
+        ) : null;
       case "finance":
         return <PartnerFinanceHistory partnerId={record.id} showAccountingNumbers={!embedded} />;
       case "accounting":

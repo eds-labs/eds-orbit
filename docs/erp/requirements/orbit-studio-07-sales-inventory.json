@@ -1853,23 +1853,31 @@
     },
     {
       "id": "external-ids-and-sales-channels",
-      "kind": "missing-domain-capability",
+      "kind": "component",
       "module": "sales",
       "entity": "customer",
       "source": [
-        "docs/erp/requirements/ap02-status-matrix.md",
-        "apps/api/src/modules/sales/customer-master.ts"
+        "apps/api/src/modules/commerce/partner-history.ts",
+        "apps/web/src/modules/commerce/partner-context.tsx"
       ],
-      "dataSource": null,
-      "api": [],
-      "permissions": [],
+      "dataSource": "Selected canonical partner, Commerce customer identities and verified native order channels",
+      "api": [
+        "GET /api/projects/:projectId/commerce/partners/:id/customer-context"
+      ],
+      "permissions": [
+        "commerce.read",
+        "crm.read or sales.read"
+      ],
       "license": [
-        "Owning domain to be determined or verified"
+        "ORBIT_COMMERCE",
+        "module:commerce"
       ],
-      "nativeViews": [],
-      "saveBoundary": null,
-      "dispositionAtBaseline": "not-implemented",
-      "exception": "KUN-065/066/067 need scoped Commerce mappings to identify external history."
+      "nativeViews": [
+        "quick",
+        "detail"
+      ],
+      "saveBoundary": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
+      "dispositionAtBaseline": "native"
     },
     {
       "id": "custom-fields-and-tags",

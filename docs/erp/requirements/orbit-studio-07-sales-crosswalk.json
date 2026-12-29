@@ -665,10 +665,15 @@
     },
     {
       "inventoryId": "external-ids-and-sales-channels",
-      "status": "missing-domain-capability",
-      "registeredIds": [],
-      "supportedViews": [],
-      "reason": "KUN-065/066/067 need scoped Commerce mappings to identify external history."
+      "status": "registered-component",
+      "registeredIds": [
+        "sales.customer.commerce"
+      ],
+      "supportedViews": [
+        "sales.customer.quick",
+        "sales.customer.detail"
+      ],
+      "reason": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce."
     },
     {
       "inventoryId": "custom-fields-and-tags",

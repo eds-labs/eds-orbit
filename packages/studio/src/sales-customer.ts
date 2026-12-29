@@ -169,6 +169,7 @@ export const customerStudioComponentIds = {
   contacts: "sales.customer.shared-contacts",
   salesHistory: "sales.customer.sales-history",
   salesMetrics: "sales.customer.sales-metrics",
+  commerce: "sales.customer.commerce",
   financeHistory: "sales.customer.finance-history",
   logisticsHistory: "sales.customer.logistics-history",
   changeHistory: "sales.customer.change-history",
@@ -213,6 +214,15 @@ const componentMetadata = {
     ),
     permission: "sales.read",
     dataNeeds: ["sales.partner.history"],
+  },
+  commerce: {
+    label: text("E-Commerce", "E-commerce"),
+    description: text(
+      "Zeigt autorisierte externe Kunden-IDs, Plattformkonten und Verkaufskanäle.",
+      "Shows authorized external customer IDs, platform accounts and sales channels.",
+    ),
+    permission: "commerce.read",
+    dataNeeds: ["commerce.partner.customer-context"],
   },
   salesMetrics: {
     label: text("Verkaufskennzahlen", "Sales totals"),
@@ -301,7 +311,8 @@ const components: readonly StudioComplexComponent[] = (
   defaultSpan: 12,
   properties: {},
   repeatable: false,
-  state: key === "taxIdentifiers" || key.endsWith("History") ? "own" : "none",
+  state: key === "taxIdentifiers" || key === "commerce" || key.endsWith("History") ? "own" : "none",
+  ...(key === "commerce" ? { license: "commerce" } : {}),
   preview: "synthetic",
   version: 1,
 }));
@@ -405,6 +416,9 @@ export function customerQuickStandardLayout(locale: "de" | "en"): StudioLayout {
             panel("salesMetrics"),
             panel("salesHistory"),
           ]),
+          tab("commerce", componentMetadata.commerce.label[locale], [
+            panel("commerce"),
+          ]),
           tab("history", text("Historie", "History")[locale], [
             panel("changeHistory"),
           ]),
@@ -494,6 +508,9 @@ export function customerDetailStandardLayout(
             "communication",
             [panel("communication")],
           ),
+          entry("commerce", componentMetadata.commerce.label[locale], "documents", [
+            panel("commerce"),
+          ]),
           entry("history", text("Historie", "History")[locale], "documents", [
             panel("changeHistory"),
           ]),

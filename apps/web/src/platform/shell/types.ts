@@ -328,7 +328,7 @@ type PartnerHistoryPanelProps = {
 
 export type PartnerHistoryPanels = Readonly<
   Record<
-    "finance" | "logistics" | "crmAudit" | "purchasing",
+    "finance" | "logistics" | "crmAudit" | "purchasing" | "commerce",
     ComponentType<PartnerHistoryPanelProps>
   > & {
     sales: ComponentType<

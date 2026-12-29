@@ -1,6 +1,6 @@
 # AP02 remaining implementation
 
-The latest local checkpoint has 116 of 157 primary IDs verified across all four layers. 13 IDs have incomplete coverage and 28 have every layer missing.
+The latest local checkpoint has 119 of 157 primary IDs verified across all four layers. 11 IDs have incomplete coverage and 27 have every layer missing.
 This ledger groups the outstanding work by the source that must own the implementation. The [four-layer matrix](ap02-status-matrix.md) retains the exact states and the [progress log](ap02-progress.md#ap02-independent-local-requirements--2026-12-04) links the running evidence.
 
 The supplier billing snapshot requires an authorized Finance payable source and exact purchase-to-invoice handoff. The customer, supplier, debtor and creditor number tools accept explicit legacy assignments. Existing customer and supplier returns keep their saved addresses and issued records.
@@ -88,16 +88,6 @@ Source owners are AP05, CRM and Purchasing.
 | KUN-072 Tags | Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved. |
 | LIE-055 Eigene Felder | AP05 must supply typed partner field definitions, authorized values, validation and lifecycle. |
 | LIE-056 Tags | Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved. |
-
-## Shop and channel history
-
-Source owners are AP06 Commerce.
-
-| Requirement | Outstanding work and acceptance prerequisite |
-| --- | --- |
-| KUN-065 Externe Kunden-IDs | AP06 Commerce must own scoped source/account/channel-to-partner mappings with conflict and privacy rules. |
-| KUN-066 Verkaufskanäle | AP06 Commerce must own configured sales channels and permitted partner/channel relationships. |
-| KUN-067 Bestellhistorie | Native Sales customer orders and Purchasing supplier orders now have exact drilldown. External shop orders require the AP06 scoped partner/channel mapping. |
 
 ## Representatives, support service and supplier quality
 

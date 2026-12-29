@@ -20,7 +20,7 @@ import type {
   RepresentativeReleaseAssignment,
 } from "../../../../../packages/schemas/src/representatives.ts";
 import type { RecallTrace } from "../../../../../packages/schemas/src/inventory-regulatory.ts";
-import type { DbTx } from "../../../../../packages/db/src/index.ts";
+import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import type { FetchLike } from "../../../../../packages/connectors/src/index.ts";
 import type { UserNotificationKind } from "../notifications/members.ts";
 import type { ValidatedRegistry } from "../../../../../packages/module-contracts/src/index.ts";
@@ -162,6 +162,12 @@ export type ModuleContributions = {
     channelIds: readonly string[],
     actor?: CommerceChannelActor,
   ) => Promise<ReadonlySet<string>>;
+  /** Authorized source rows for an existing Sales history or exact native order read. */
+  commercePartnerOrderSource?: (
+    tx: DbTx,
+    scope: Scope,
+    target: { partnerId: string } | { orderId: string },
+  ) => Promise<Prisma.Sql | null>;
   commerceCredentialAccess?: CommerceCredentialAccess;
   commercePricingAccess?: CommercePricingAccess;
   commerceResourceAccess?: (
@@ -1768,6 +1774,10 @@ export function registeredCommerceResourceAccess() {
 
 export function registeredCommerceSalesChannels() {
   return registered?.byModule.get("commerce")?.commerceSalesChannels;
+}
+
+export function registeredCommercePartnerOrderSource() {
+  return registered?.byModule.get("commerce")?.commercePartnerOrderSource;
 }
 
 export function registeredCommerceSalesOrderImport() {
