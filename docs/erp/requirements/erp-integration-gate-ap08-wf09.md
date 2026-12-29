@@ -72,13 +72,27 @@ recovery decision. Production lock time and populated scale remain unverified.
   passed the three test shards and browser/build job. The PR workflow skips the
   full nightly browser, visual accessibility and design inventory steps.
 - [PR #241 acceptance](https://github.com/eds-labs/eds-orbit/actions/runs/52499549429)
-  passed test shards 2 and 3 and the browser/build job. Test shard 1 was
-  still running at the local integration checkpoint. The combined commit
-  has local evidence only. Full CI sign-off remains open.
+  passed all three test shards and the browser/build job.
+- The [combined acceptance run](https://github.com/eds-labs/eds-orbit/actions/runs/52511103427)
+  passed on `51fed74c`. All three test shards and the browser/build job
+  passed, including upgrade fixtures, isolated backup and restore, full
+  browser acceptance, and visual and accessibility acceptance. The design
+  inventory job is limited to the nightly or manual main workflow. The design
+  tokens and diagnostic calibration were checked locally for the candidate.
 
-## Separate follow-up for BST-026
+## Source integration
 
-Keep BST-026 at `PARTIAL_FOLLOW_UP`. Atomic reservation, consumption,
+Both PR heads are retained as parents of `51fed74c`. The same reviewed
+runtime tree is integrated on main by fast-forward, with this documentation
+follow-up on top. Every introduced commit carries `[skip cd]` for Coolify.
+Acceptance ran on isolated fixtures. This gate authorizes source integration
+only. A deployment, productive migration or Commerce activation requires
+separate approval.
+
+## AP04.13 follow-up for BST-026
+
+[AP04.13](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/arbeitspakete/AP04.13.md)
+tracks this open policy. Keep BST-026 at `PARTIAL_FOLLOW_UP`. Atomic reservation, consumption,
 explicit release, Commerce reconciliation and AP08.39 handoff evidence remain
 in the [AP04.12 closeout](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md).
 Ordinary Sales reservations still need an explicit expiry policy covering
@@ -104,6 +118,6 @@ pilot flow that depends on timed release explicitly conditional on it.
   [WF.10 acceptance record](ap08-wf10-erp-acceptance.md) keeps the Commerce
   end-to-end gate dependent on AP06.
 
-The candidate is for local integration verification. Commerce gates remain
+This is a source integration gate. Commerce gates remain
 disabled in runtime configuration. Tests that exercise gated behavior use
 isolated fixtures. No production migration or release was performed.
