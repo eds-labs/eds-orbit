@@ -34,6 +34,11 @@ applyAppearance(selectedAppearance);
 function StationRoot() {
   const native = isTauri();
   const [demo, setDemo] = useState(!native);
+  const [appearance, setAppearance] = useState(selectedAppearance);
+  function changeAppearance(mode: ReturnType<typeof appearanceMode>) {
+    setAppearance(mode);
+    applyAppearance(mode);
+  }
   return (
     <div>
       {native &&
@@ -42,14 +47,14 @@ function StationRoot() {
             Mit Orbit ERP verbinden
           </Button>
         ) : (
-          <ConnectedStation onDemo={() => setDemo(true)} />
+          <ConnectedStation onDemo={() => setDemo(true)} appearance={appearance} onAppearance={changeAppearance} />
         ))}
       {demo && (
         <Packtisch
           ports={stationPorts()}
           hardware={hardwarePorts()}
-          appearance={selectedAppearance}
-          onAppearance={applyAppearance}
+          appearance={appearance}
+          onAppearance={changeAppearance}
         />
       )}
     </div>

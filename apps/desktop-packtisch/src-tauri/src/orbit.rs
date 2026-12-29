@@ -65,6 +65,7 @@ enum Request {
     Recoveries,
     Orders {
         cursor: Option<String>,
+        query: Option<String>,
     },
     Order {
         id: Uuid,
@@ -77,8 +78,12 @@ enum Request {
     Claim {
         task_id: Uuid,
     },
+    ClaimBarcode {
+        barcode: String,
+    },
     Session {
         id: Uuid,
+        observation_id: Option<Uuid>,
     },
     Action {
         id: Uuid,
@@ -445,8 +450,8 @@ impl Session {
                 true,
             ),
             Request::Recoveries => self.api(Method::GET, "/recoveries", None, true),
-            Request::Orders { cursor } => {
-                let query = url_query(cursor);
+            Request::Orders { cursor, query } => {
+                let query = url_query(cursor, query);
                 self.api(Method::GET, &format!("/orders?{query}"), None, true)
             }
             Request::Order { id } => self.api(Method::GET, &format!("/orders/{id}"), None, true),
@@ -466,8 +471,16 @@ impl Session {
                 Some(json!({"taskId":task_id})),
                 true,
             ),
-            Request::Session { id } => {
-                self.api(Method::GET, &format!("/sessions/{id}"), None, true)
+            Request::ClaimBarcode { barcode } => self.api(
+                Method::POST,
+                "/sessions",
+                Some(json!({"barcode":barcode})),
+                true,
+            ),
+            Request::Session { id, observation_id } => {
+                let query = observation_id
+                    .map_or_else(String::new, |value| format!("?observationId={value}"));
+                self.api(Method::GET, &format!("/sessions/{id}{query}"), None, true)
             }
             Request::Action { id, input } => self.api(
                 Method::POST,
@@ -516,12 +529,15 @@ impl Session {
     }
 }
 
-fn url_query(cursor: Option<String>) -> String {
-    let mut query = tauri::Url::parse("https://orbit.invalid").unwrap();
+fn url_query(cursor: Option<String>, query: Option<String>) -> String {
+    let mut url = tauri::Url::parse("https://orbit.invalid").unwrap();
     if let Some(value) = cursor {
-        query.query_pairs_mut().append_pair("cursor", &value);
+        url.query_pairs_mut().append_pair("cursor", &value);
     }
-    query.query().unwrap_or_default().to_owned()
+    if let Some(value) = query {
+        url.query_pairs_mut().append_pair("q", &value);
+    }
+    url.query().unwrap_or_default().to_owned()
 }
 
 #[tauri::command]

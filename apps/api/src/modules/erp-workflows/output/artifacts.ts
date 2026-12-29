@@ -133,6 +133,7 @@ export async function resolvePrintArtifact(
         plan,
         template === "pick_compact",
         pickState,
+        sourceId,
       ),
     };
   }
