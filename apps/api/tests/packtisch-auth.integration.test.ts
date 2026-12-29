@@ -120,7 +120,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const scope = await authDb.workspace.create({
         data: {
           name: "Synthetic approved Packtisch workspace",
-          members: { create: { userId, role: "member" } },
+          members: { create: { userId, role: "viewer" } },
           projects: {
             create: [
               {
@@ -285,6 +285,37 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           headers: { authorization: `Bearer ${access}`, ...headers },
           payload,
         });
+      }
+      const prefix = nativePath("{projectId}");
+      const spec = app.swagger() as {
+        paths: Record<string, Record<string, unknown>>;
+      };
+      const endpoints = Object.entries(spec.paths)
+        .filter(([path]) => path.startsWith(prefix + "/"))
+        .flatMap(([path, operations]) =>
+          Object.keys(operations).map((method) => ({
+            method: method.toUpperCase() as "GET" | "POST",
+            path: path
+              .slice(prefix.length)
+              .replace(/\{[^}]+\}/g, () => randomUUID()),
+          })),
+        );
+      expect(endpoints).toHaveLength(21);
+      for (const { method, path } of endpoints) {
+        const payload = method === "POST" ? {} : undefined;
+        expect(
+          (await desktop(method, path, siblingId, payload)).statusCode,
+          path,
+        ).toBe(404);
+        expect(
+          (await desktop(method, path, foreignProjectId, payload)).statusCode,
+          path,
+        ).toBe(404);
+        if (path !== "/enroll")
+          expect(
+            (await desktop(method, path, projectId, payload)).statusCode,
+            path,
+          ).toBe(401);
       }
       const invites = async (id: string) => {
         const result = await post(

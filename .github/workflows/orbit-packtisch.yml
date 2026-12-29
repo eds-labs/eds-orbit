@@ -127,6 +127,8 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate && pnpm local:setup
+      - name: Verify native authentication and station access
+        run: pnpm test apps/api/tests/packtisch-auth.integration.test.ts
       - name: Confirm fresh install and upgrade from the PR base
         env:
           PACK_BASE: ${{ github.event.pull_request.base.sha }}
@@ -135,7 +137,6 @@ jobs:
         run: >-
           pnpm test
           apps/api/tests/access-matrix.integration.test.ts
-          apps/api/tests/packtisch-auth.integration.test.ts
           apps/api/tests/rls-matrix.integration.test.ts
           apps/api/tests/sales-shipping-readiness.integration.test.ts
           apps/api/tests/sales-reservation-lifecycle.integration.test.ts
