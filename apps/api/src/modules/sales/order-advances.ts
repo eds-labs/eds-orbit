@@ -1,3 +1,4 @@
+import { hasUnassignedReservationAdvance } from "../finance/contract.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
@@ -455,4 +456,22 @@ export async function createSalesOrderAdvanceRequest(
   const result = await readSalesOrderAdvance(tx, scope, orderId);
   if (!result) throw new DomainError("SALES_ADVANCE_UNAVAILABLE", 409);
   return result;
+}
+
+/** Minimum cross-module evidence for reservation expiry. Older commercial revisions can still hold an assigned payment. */
+export async function reservationAdvanceState(tx: DbTx, scope: Scope, orderId: string) {
+  const requests = await tx.salesAdvanceRequest.findMany({
+    where: { ...tenant(scope), orderId },
+    orderBy: { orderVersion: "desc" },
+    take: 101,
+  });
+  if (requests.length > 100) return "unknown";
+  let unknown = false;
+  for (const request of requests) {
+    const balance = await readBalance(tx, scope, request);
+    if (!balance) unknown = true;
+    if (balance && balance.effectiveMicros > 0n)
+      return balance.effectiveMicros >= request.orderGrossMicros ? "paid" : "partial";
+  }
+  return unknown || await hasUnassignedReservationAdvance(tx, scope, requests.map(({ id }) => id)) ? "unknown" : "unpaid";
 }

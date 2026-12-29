@@ -5125,6 +5125,7 @@ lastNumber BigInt
 }
 
 model FinanceSaleLine {
+reservationRevision Int @default(0)
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -9001,4 +9002,62 @@ model CommerceLifecycleProjection {
   digest      String @db.Char(64)
 
   @@id([workspaceId, projectId, channelId, stream, resourceId])
+}
+
+/// Immutable policy revisions. Only publication state can change.
+model SalesReservationPolicy {
+  id          String   @id @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  ruleId      String   @db.Uuid
+  revision    Int
+  priority    Int
+  definition  Json
+  active      Boolean
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdBy   String
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, ruleId, revision])
+}
+
+/// Expiration metadata for a native reservation booking.
+model SalesReservationBinding {
+  id                  String    @id @db.Uuid
+  workspaceId         String    @db.Uuid
+  projectId           String    @db.Uuid
+  orderId             String    @db.Uuid
+  lineId              String    @db.Uuid
+  policyId            String?   @db.Uuid
+  reservedAt          DateTime  @db.Timestamptz(3)
+  expiresAt           DateTime? @db.Timestamptz(3)
+  nextCheckAt         DateTime? @db.Timestamptz(3)
+  noticeLeadHours     Int?
+  noticeSentAt        DateTime? @db.Timestamptz(3)
+  remaining           Decimal   @db.Decimal(16, 6)
+  expiredQuantity     Decimal   @default(0) @db.Decimal(16, 6)
+  reallocationPending Decimal   @default(0) @db.Decimal(16, 6)
+  releaseSignalId     String?   @db.Uuid
+  movementIds         String[]  @db.Uuid
+  nativeRevision      Int
+  version             Int       @default(1)
+  status              String
+  reason              String?
+  closedAt            DateTime? @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, id])
+  @@index([workspaceId, projectId, orderId, lineId, reservedAt, id], map: "sales_reservation_binding_line")
+}
+
+/// Stable replay of a user-authorized lifecycle action.
+model SalesReservationAction {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  bindingId   String @db.Uuid
+  requestId   String @db.Uuid
+  requestHash String
+  result      Json
+
+  @@unique([workspaceId, projectId, requestId])
 }

@@ -1,3 +1,5 @@
+import { reservationAutomationPurpose } from "../../platform/tenancy/reservation-automation.ts";
+import { requireModule } from "./gate.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import { DomainError } from "../../shared.ts";
@@ -12,7 +14,8 @@ type PickRequest = { itemId: string; ownerLineId: string; quantity: number };
 const unavailable = () => new DomainError("PICK_STOCK_UNAVAILABLE", 409);
 
 export async function assertSalesPickStockAccess(tx: DbTx, scope: Scope) {
-  await requireInventoryAccess(tx, scope);
+  if (reservationAutomationPurpose(tx, scope)) await requireModule(tx, scope);
+  else await requireInventoryAccess(tx, scope);
 }
 
 /** Sales supplies only base quantities for exact positions already committed to its lines. */

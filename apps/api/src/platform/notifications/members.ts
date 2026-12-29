@@ -148,7 +148,12 @@ async function asMember<T>(
  * without access to the module, non-members and muted kinds are skipped.
  * Returns how many notices and e-mails were created.
  */
-export async function notifyMembers(tx: DbTx, scope: Scope, raw: unknown) {
+export async function notifyMembers(
+  tx: DbTx,
+  scope: Scope,
+  raw: unknown,
+  options?: { inAppOnly: boolean },
+) {
   if (!notificationsEnabled()) return { inApp: 0, email: 0 };
   const input = notice.parse(raw);
   const kind = registeredUserNotification(input.kind);
@@ -234,7 +239,7 @@ export async function notifyMembers(tx: DbTx, scope: Scope, raw: unknown) {
       // user's own preferences in their personal space after commit.
       const workspaceId = scope.workspaceId;
       afterCommit(tx, () => void publishNotificationWake(workspaceId, userId));
-      if (!choice.written.first) continue;
+      if (!choice.written.first || options?.inAppOnly) continue;
       const mail = choice.email && emailEnabled();
       const telegram =
         telegramEnabled() &&
@@ -261,7 +266,7 @@ export async function notifyMembers(tx: DbTx, scope: Scope, raw: unknown) {
     // A deduplicated notice the member muted in-app has no row to count
     // repeats against: it sends no e-mail either.
     if (proactive && input.dedupeKey) continue;
-    if (choice.email && emailEnabled()) {
+    if (!options?.inAppOnly && choice.email && emailEnabled()) {
       const user = await authDb.user.findUnique({
         where: { id: userId },
         select: { email: true },

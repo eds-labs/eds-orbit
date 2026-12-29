@@ -2666,20 +2666,23 @@
         "docs/IMPLEMENTATION_STATUS.md#erp-automatic-backlog-allocation-from-receipts-local",
         "apps/api/tests/sales-receipt-allocation.integration.test.ts",
         "apps/api/tests/purchasing-order-receipts.integration.test.ts",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.13_IMPLEMENTATION.md",
+        "apps/api/tests/sales-reservation-lifecycle.integration.test.ts",
+        "apps/web/tests/ap08-order-reservation.spec.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "AP04.02 local acceptance — Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
-        "Set reservations, cancellations and shipments use the existing scoped stock transaction. General reservation expiry and policy remain AP04 work.",
-        "Observed — Sales reserve/deliver/cancel uses stable movement keys and shared project lock. Executed tests prove single last-unit winner and synthetic replay. Source exposes reserve/deliver UI, with no general reservation release/expiry UI.",
-        "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
+        "Native Sales reservation, delivery, cancellation and Set movements retain their scoped transaction and stable movement keys.",
         "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce",
         "Positive native Inventory receipts can allocate the received quantity to open Sales backlog in one scoped transaction. Local evidence covers exact priority, scoped authorization, existing reservations and replay.",
-        "Local AP06.06 checks physical slices and existing native reservations and channel commitments under the Inventory project lock. Native external order handoff remains in AP08.39."
+        "AP06.06–08 own channel coverage, evidence-bound release and AP08.39 handoff. AP04.13 leaves those contracts and their feature flags intact.",
+        "AP04.13 local acceptance closes ordinary native Sales expiry. Versioned policies and precise release bookings preserve paid, picked and unresolved stock. The allocator waits for a new authorized review signal before rebinding expired quantities automatically.",
+        "Acceptance covered a real worker and restart, DE/EN and native layout, replay and transaction races, scoped roles and RLS, and an AP04.12 upgrade and restore. Project expiry defaults off. Deployment and the WF.09 connector pilot remain separate."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T12:05:36Z"
     },
     {
       "requirementId": "MER-001",

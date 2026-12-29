@@ -975,9 +975,9 @@
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "STANDARD – Umsetzung/Regression",
+      "scope": "STANDARD – native Sales reservation lifecycle, AP04.13",
       "implementation": {
-        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
         "state": "PR_READY",
         "layers": {
           "database": "verified",
@@ -985,9 +985,9 @@
           "frontend": "verified",
           "tests": "verified"
         },
-        "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
-        "evidence": "AP04.02_IMPLEMENTATION.md",
-        "testExecution": "PASS_AP04_02_SCOPE"
+        "finding": "Native Sales expiry is locally verified with project policies, exact reservation release through Inventory, payment and fulfillment protection, replay, and signal-gated reallocation. AP06 authority remains independent.",
+        "evidence": "AP04.13_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_13_LOCAL_ACCEPTANCE"
       }
     },
     {
@@ -3752,6 +3752,23 @@
         "authenticatedAccessMatrixReplay": "PASS_7",
         "lintTypecheckProductionBuild": "PASS",
         "frameworkAndCatalog": "PASS"
+      }
+    },
+    "AP04.13": {
+      "branch": "codex/orbit-ap04-13-reservation-lifecycle",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
+      "pullRequest": null,
+      "fullGitHubActions": "NOT_RUN_LOCAL_ONLY",
+      "evidence": "AP04.13_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "nativeReservationExpiry": "PASS",
+        "ap0412CommerceAndWarehouseIntegration": "PASS_LOCAL_DRAFT_OVERLAY",
+        "realWorkerRestart": "PASS",
+        "upgradeAndRestore": "PASS_STOCK_AND_JOURNAL_FINGERPRINTS",
+        "authorizationAndRls": "PASS",
+        "chromiumAndWebKit": "PASS_DE_EN_STUDIO_AND_NATIVE"
       }
     },
     "AP04.F": {

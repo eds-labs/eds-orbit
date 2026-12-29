@@ -1,5 +1,9 @@
 # ERP requirements changelog
 
+## 2026-12-29 — AP04.13 native Sales reservation expiry
+
+- Added [local BST-026 closeout evidence](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.13_IMPLEMENTATION.md) for reservation policy, verified expiry, authorized reallocation, and worker restart. Commerce pilot acceptance remains a separate milestone.
+
 ## 2026-12-28 — AP06.00–06 Orbit Commerce integration
 
 - Integrated the architecture and six implementation packages for Commerce into main with all Commerce flags off.

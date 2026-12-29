@@ -63,7 +63,7 @@ function candidates(
     SELECT
       line.id, line."orderId", line."articleId", line."itemId", line."setVersionId",
       line."setSnapshot", line."unitSnapshot", line.reserved,
-      line.quantity - line.delivered - line.performed - line.canceled AS outstanding,
+      line.quantity - line.delivered - line.performed - line.canceled - expiry.pending AS outstanding,
       COALESCE(NULLIF(sale.destination, 'null'::jsonb), document.snapshot->'destination') AS destination
     FROM "FinanceSaleLine" line
     JOIN "FinanceSaleOrder" sale
@@ -85,6 +85,13 @@ function candidates(
       latest_revision.snapshot,
       CASE WHEN sale."offerId" IS NULL THEN sale."releaseSnapshot" ELSE offer.snapshot END
     ) AS snapshot) document
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(SUM(binding."reallocationPending"), 0) AS pending
+      FROM "SalesReservationBinding" binding
+      WHERE (binding."workspaceId", binding."projectId", binding."lineId") =
+        (line."workspaceId", line."projectId", line.id)
+      AND binding."reallocationPending" > 0 AND binding."releaseSignalId" IS NULL
+    ) expiry
     CROSS JOIN LATERAL (SELECT document.snapshot->>'promisedDeliveryOn' AS day) promised
     WHERE line."workspaceId" = ${scope.workspaceId}::uuid
       AND line."projectId" = ${scope.projectId}::uuid
@@ -92,7 +99,7 @@ function candidates(
       AND sale.status = 'open'
       AND NOT sale."directFulfillment" AND NOT sale."immediateSale" AND NOT sale."noChargeReplacement"
       AND (sale."releaseVersion" IS NOT NULL OR offer."acceptedAt" IS NOT NULL)
-      AND line.quantity > line.delivered + line.performed + line.canceled + line.reserved
+      AND line.quantity > line.delivered + line.performed + line.canceled + line.reserved + expiry.pending
       AND (
         line."itemId" = ANY(${stockItemIds}::uuid[])
         OR EXISTS (
@@ -336,6 +343,7 @@ export async function distributeBacklog(
             [change],
             {
               prefix,
+              automaticAllocation: true,
               requestHash: hash({ receiptIds, orderId, lineId, quantity }),
             },
           );

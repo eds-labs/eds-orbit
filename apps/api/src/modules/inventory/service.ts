@@ -1,3 +1,4 @@
+import { reservationAutomationPurpose } from "../../platform/tenancy/reservation-automation.ts";
 import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { readTrackingPolicy, trackingMovementPrefix } from "./tracking-policy.ts";
 import { applyTrackedSalesMovement } from "./tracking-sales.ts";
@@ -80,8 +81,10 @@ export async function reservationStockPositions(
   write = false,
   options?: { includeArticleIdentity: true },
 ) {
-  const actor = await inventoryActor(tx, s);
-  authorize(actor, write ? WRITE : READ);
+  const purpose = reservationAutomationPurpose(tx, s);
+  const actor = purpose ? s : await inventoryActor(tx, s);
+  if (purpose) await requireModule(tx, s);
+  else authorize(actor, write ? WRITE : READ);
   const ids = [...new Set(positionIds)];
   const positions = ids.length
     ? await tx.financeStockItem.findMany({
@@ -592,7 +595,17 @@ export async function applyStockDelta(
     exactTraces?: { id: string; quantity: number }[];
   },
 ) {
-  await requireInventoryAccess(tx, s, true);
+  const purpose = reservationAutomationPurpose(tx, s);
+  if (purpose) {
+    await requireModule(tx, s);
+    if (!input.ownerLineId || input.delta !== 0 ||
+      (purpose === "expiry"
+        ? input.kind !== "cancellation" || input.reservedDelta >= 0
+        : input.kind !== "reservation" || input.reservedDelta <= 0))
+      throw new DomainError("FORBIDDEN", 403);
+  } else {
+    await requireInventoryAccess(tx, s, true);
+  }
   const old = await tx.financeStockMovement.findFirst({
     where: { ...scopeWhere(s), externalKey: input.externalKey },
     omit: nativeStockMovementOmit,

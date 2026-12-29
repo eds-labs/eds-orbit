@@ -330,8 +330,8 @@ const sectionMetadata = {
     label: text("Reservierungen", "Reservations"),
     icon: "details",
     description: text(
-      "Zeigt offene, gebundene und gelieferte Mengen je Position sowie berechtigte Picklisten.",
-      "Shows outstanding, reserved and delivered quantities by line and authorized pick lists.",
+      "Zeigt Bestandsbindungen je Position mit Frist, Schutzgrund und berechtigten Picklisten.",
+      "Shows stock reservations by line with deadlines, protection reasons and authorized pick lists.",
     ),
     category: "table",
     permission: "inventory.read",

@@ -22,6 +22,7 @@ import {
   reservationReceiptKeys,
   reservationStockPositions,
 } from "../inventory/contract.ts";
+import { visibleReservationBindings } from "./reservation-bindings.ts";
 import { requireModule } from "./gate.ts";
 import { WRITE } from "./permissions.ts";
 import {
@@ -158,6 +159,7 @@ export async function readOrderReservations(
       !order.directFulfillment &&
       physical.some((line) => compareSalesQuantities(line.outstanding, 0) > 0),
     lines: physical.map((line) => projectLine(s, order, line, stock)),
+    lifecycle: await visibleReservationBindings(tx, s, orderId),
   };
 }
 

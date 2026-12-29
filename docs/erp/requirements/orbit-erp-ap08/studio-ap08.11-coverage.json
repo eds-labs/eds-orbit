@@ -35,6 +35,12 @@
       "source": "Native Manage reservations dialog in the order header. Submits the target, reviewed inventory version and one immutable request identity. Inventory books only the difference and the dialog shows the persisted receipt."
     },
     {
+      "id": "orderReservationLifecycle",
+      "status": "protected",
+      "requiredPermissions": ["sales.write", "inventory.write"],
+      "source": "AP04.13 augments the existing authorized Reservations component. Deadline changes and reallocation review use the native action contract with version, reason and request receipt. They stay available in the native disclosure when a layout omits the component."
+    },
+    {
       "id": "orderReservationRecovery",
       "status": "protected",
       "requiredPermissions": ["sales.write", "inventory.write"],

@@ -1,3 +1,4 @@
+export { reservationInvoicePayment, hasUnassignedReservationAdvance } from "./reservation-payment.ts";
 import { actorScope } from "../../platform/tenancy/member-scope.ts";
 import { randomUUID } from "node:crypto";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";

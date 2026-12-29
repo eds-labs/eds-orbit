@@ -994,8 +994,20 @@ function OrderWorklist({
         return <OrderNet value={row.orderValue} locale={locale} />;
       case "fulfillment":
         return <Fulfillment value={row.fulfillment} locale={locale} />;
+      case "availability": {
+        const lifecycle = row.reservationLifecycle;
+        return (
+          <span className="grid gap-ods-4">
+            <OrderIndicator value={row.availability} locale={locale} />
+            {lifecycle?.protected && <small>{L("Reservierung geschützt", "Reservation protected")}</small>}
+            {lifecycle?.expired && <small>{L("Reservierung abgelaufen", "Reservation expired")}</small>}
+            {lifecycle?.nextExpiry && <small><time dateTime={lifecycle.nextExpiry}>
+              {new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: project.timezone }).format(new Date(lifecycle.nextExpiry))}
+            </time></small>}
+          </span>
+        );
+      }
       case "source":
-      case "availability":
       case "clarification":
       case "shippingStatus":
         return <OrderIndicator value={row[id]} locale={locale} />;

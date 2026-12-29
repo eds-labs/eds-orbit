@@ -33,3 +33,28 @@ export async function salesShipmentStatus(tx: DbTx, s: Scope) {
     WHERE shipment."workspaceId" = ${s.workspaceId}::uuid AND shipment."projectId" = ${s.projectId}::uuid
       AND shipment."originShipmentId" IS NULL`;
 }
+
+/** In-progress or unresolved packaging/booking for an exact native order line. */
+export async function activeSalesShipmentPreparation(tx: DbTx, s: Scope, lineId: string) {
+  const [row] = await tx.$queryRaw<{ active: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM "FinanceShipment" shipment
+      WHERE shipment."workspaceId" = ${s.workspaceId}::uuid AND shipment."projectId" = ${s.projectId}::uuid
+        AND shipment."originShipmentId" IS NULL AND shipment."cancellationState" <> 'cancelled'
+        AND shipment."handedOverAt" IS NULL AND shipment.status NOT IN ('delivered', 'in_transit', 'out_for_delivery')
+        AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(shipment.lines) = 'array'
+               THEN shipment.lines ELSE '[]'::jsonb END) position
+          WHERE lower(position->>'lineId') = ${lineId}
+        )
+        AND (shipment."leaseToken" IS NOT NULL OR shipment."bookingState" IN ('booking', 'uncertain')
+          OR shipment."cancellationState" = 'void_pending'
+          OR EXISTS (
+            SELECT 1 FROM "LogisticsShipmentPackaging" packaging
+            WHERE (packaging."workspaceId", packaging."projectId", packaging."shipmentId") =
+              (shipment."workspaceId", shipment."projectId", shipment.id) AND packaging."returnedAt" IS NULL
+          ))
+    ) AS active
+  `;
+  return row?.active ?? true;
+}
