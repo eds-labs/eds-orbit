@@ -1,3 +1,4 @@
+import { recordReservationBooking } from "./reservation-bindings.ts";
 import { queueReleasedStock, type ReservationMovement } from "./released-stock.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { salesOrderCustomerReferences, type SalesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
@@ -1760,6 +1761,8 @@ export async function bookOrderReservations(
     requestHash: string;
     movements?: ReservationMovement[];
     receipt?: { key: string; value: Prisma.InputJsonValue };
+    expiryBindingId?: string;
+    automaticAllocation?: boolean;
   },
 ) {
   await assertPickedQuantityRetained(tx, s, order.id, changes
@@ -1795,6 +1798,7 @@ export async function bookOrderReservations(
   let receipt = operation.receipt;
   const movements = operation.movements ?? [];
   for (const { line, delta, components } of changes) {
+    const booked: string[] = [];
     // Even a no-op consumes the request key in the Inventory journal.
     for (const component of delta ? components : components.slice(0, 1)) {
       const movement = await applyStockDelta(tx, s, {
@@ -1809,8 +1813,10 @@ export async function bookOrderReservations(
         reason: order.id,
         ...(receipt && { reservationReceipt: receipt.value }),
       });
-      if (movement.reservedDelta)
+      if (movement.reservedDelta) {
         movements.push({ id: movement.id, itemId: movement.itemId, reservedDelta: movement.reservedDelta, lineId: line.id });
+        booked.push(movement.id);
+      }
       receipt = undefined;
     }
     if (delta) {
@@ -1818,6 +1824,9 @@ export async function bookOrderReservations(
         where: { id: line.id },
         data: { reserved: { increment: salesQuantityDecimal(delta) } },
       });
+      if (!operation.expiryBindingId)
+        await recordReservationBooking(tx, s, { orderId: order.id, lineId: line.id,
+          previous: line.reserved, delta, movements: booked, automaticAllocation: operation.automaticAllocation });
     }
   }
   await assertPickStockRetained(tx, s, order.id, changes
@@ -1967,8 +1976,9 @@ export async function applyDeliveredPositions(
   { externalKey, requestHash }: { externalKey: string; requestHash: string },
 ) {
   for (const { p, line, isPhysical, components } of selected) {
+    const movements: string[] = [];
     for (const component of components) {
-      await applyStockDelta(tx, s, {
+      const booked = await applyStockDelta(tx, s, {
         itemId: component.itemId,
         ownerLineId: line.id,
         externalKey: `delivery:${externalKey}:${component.key}`,
@@ -1978,6 +1988,7 @@ export async function applyDeliveredPositions(
         reservedDelta: -component.quantity,
         reason: orderId,
       });
+      movements.push(booked.id);
     }
     if (line.setSnapshot) await enableSetSalesWrites(tx);
     await tx.financeSaleLine.update({
@@ -1989,6 +2000,9 @@ export async function applyDeliveredPositions(
         delivered: { increment: salesQuantityDecimal(p.quantity) },
       },
     });
+    if (isPhysical)
+      await recordReservationBooking(tx, s, { orderId, lineId: line.id, previous: line.reserved,
+        delta: subtractSalesQuantities(0, p.quantity), movements, consumed: true });
   }
 }
 
@@ -2219,8 +2233,11 @@ export async function applyOpenOrderLineAdjustment(
       canceled: salesQuantityDecimal(projection.canceled),
     },
   });
-  if (compareSalesQuantities(projection.released, 0) > 0)
+  if (compareSalesQuantities(projection.released, 0) > 0) {
     await assertPickStockRetained(tx, s, orderId, [line.id]);
+    await recordReservationBooking(tx, s, { orderId, lineId: line.id, previous: line.reserved,
+      delta: subtractSalesQuantities(0, projection.released), movements: movements.map(({ id }) => id) });
+  }
   return movements;
 }
 

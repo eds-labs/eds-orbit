@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { compareSalesQuantities } from "../../module-contracts/src/sales-quantities.ts";
+import { reservationBindingView } from "./sales-reservation-lifecycle.ts";
 import { salesQuantityValue } from "./sales-line.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -33,6 +34,7 @@ const stock = z.strictObject({
 
 export const salesOrderReservationsView = z.strictObject({
   canWrite: z.boolean(),
+  lifecycle: z.array(reservationBindingView).optional(),
   lines: z
     .array(
       z.strictObject({

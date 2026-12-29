@@ -1,3 +1,9 @@
+import {
+  reservationAutomationInput, reservationAutomationView, reservationBindingView, reservationLifecycleActionInput,
+  reservationPolicyInput, reservationPolicyResult, reservationPolicySimulation, reservationPolicyView,
+} from "../../../../../packages/schemas/src/sales-reservation-lifecycle.ts";
+import { changeReservationLifecycle, stockPositionReservationLifecycle } from "./reservation-bindings.ts";
+import { readReservationAdministration, saveReservationAutomation, saveReservationPolicy, simulateReservationPolicy } from "./reservation-policy.ts";
 import { orderBatchConfirm, orderBatchCreate, orderBatchHistory, orderBatchRetry, orderBatchView } from "../../../../../packages/schemas/src/sales-order-batch.ts";
 import { confirmOrderBatch, createOrderBatch, listOrderBatches, readOrderBatch, retryOrderBatchEntry } from "./order-batches.ts";
 import { stockRedistributionSettings } from "../../../../../packages/schemas/src/sales-stock-redistribution.ts";
@@ -1971,6 +1977,53 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     });
   });
 
+  const policiesPath = b + "/sales/reservation-policies";
+  app.get(policiesPath, {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: salesContract(reservationAutomationView, "output") } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) => readReservationAdministration(tx, s));
+  });
+  app.put(policiesPath, {
+    config: { openApiResponse: "declared" },
+    schema: { body: salesContract(reservationAutomationInput, "input"),
+      response: { 200: salesContract(reservationAutomationView, "output") } },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) => saveReservationAutomation(tx, s, req.body));
+  });
+  app.post(policiesPath, {
+    config: { openApiResponse: "declared" },
+    schema: { body: salesContract(reservationPolicyInput, "input"),
+      response: { 200: salesContract(reservationPolicyView, "output") } },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) => saveReservationPolicy(tx, s, req.body));
+  });
+  app.post(policiesPath + "/test", {
+    config: { openApiResponse: "declared" },
+    schema: { body: salesContract(reservationPolicySimulation, "input"),
+      response: { 200: salesContract(reservationPolicyResult, "output") } },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, SALES_SETTINGS, (tx, s) => simulateReservationPolicy(tx, s, req.body));
+  });
+
+  app.get(b + "/sales/stock-items/:id/reservations", {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: salesContract(
+      z.object({ items: z.array(reservationBindingView.extend({ orderId: z.uuid(), unit: z.string().nullable() })) }),
+      "output",
+    ) } },
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_READ, (tx, s, p) => stockPositionReservationLifecycle(tx, s, id(p)));
+  });
+
   const reservationsPath = b + "/sales/orders/:id/reservations";
   app.get(
     reservationsPath,
@@ -2004,6 +2057,20 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       );
     },
   );
+  app.post(reservationsPath + "/lifecycle/:bindingId", {
+    config: { openApiResponse: "declared" },
+    schema: {
+      params: salesContract(z.object({ projectId: z.uuid(), id: z.uuid(), bindingId: z.uuid() }), "input"),
+      body: salesContract(reservationLifecycleActionInput, "input"),
+      response: { 200: salesContract(reservationBindingView, "output") },
+    },
+    validatorCompiler: () => (value) => ({ value }),
+  }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+      changeReservationLifecycle(tx, s, id(p).toLowerCase(),
+        z.object({ bindingId: z.uuid().toLowerCase() }).parse(p).bindingId, req.body));
+  });
   app.get(
     reservationsPath + "/requests/:externalKey",
     {

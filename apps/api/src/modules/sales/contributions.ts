@@ -1,3 +1,4 @@
+import { nativeReservationExpiryTask, reservationExpiryNotifications, SALES_RESERVATION_EXPIRED } from "./reservation-expiry.ts";
 import { salesDeliveryBatchJob } from "./delivery-batches.ts";
 import { salesOrderBatchJob } from "./order-batches.ts";
 import { stockRedistributionJob } from "./released-stock.ts";
@@ -67,7 +68,7 @@ export const salesContributions: ModuleContributions = {
   representativeEventOrders,
   unavailableCode: "SALES_DISABLED",
   events: {
-    publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED, ...erpSalesEvents, ERP_WORKFLOW_PREREQUISITE],
+    publishes: [SALES_DELIVERY_FOLLOWUP_EVENT, SALES_COMMERCE_PRICE_CHANGED, ...erpSalesEvents, ERP_WORKFLOW_PREREQUISITE, SALES_RESERVATION_EXPIRED],
     subscribes: [erpWorkflowSubscriber],
   },
   apiScopes: [{
@@ -79,7 +80,8 @@ export const salesContributions: ModuleContributions = {
     },
   }],
   jobs: [salesDeliveryFollowupJob, orderReviewJob, erpWorkflowJob, stockRedistributionJob, salesOrderBatchJob, salesDeliveryBatchJob],
-  periodic: [orderReviewReceiptTask, erpWorkflowPeriodic],
+  periodic: [orderReviewReceiptTask, erpWorkflowPeriodic, nativeReservationExpiryTask],
+  userNotifications: reservationExpiryNotifications,
   tools: [...salesReadTools, ...salesMcpProposals.map(({ tool }) => tool)],
   actionTypes: {
     ...Object.fromEntries(

@@ -2656,9 +2656,9 @@
       "requirementId": "BST-026",
       "status": {
         "database": "verified",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/requirements/sales-order-workflow-acceptance.md",
@@ -2674,21 +2674,25 @@
         "apps/api/tests/purchasing-order-receipts.integration.test.ts",
         "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
-        "apps/api/tests/commerce-channels.integration.test.ts"
+        "apps/api/tests/commerce-channels.integration.test.ts",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.13_IMPLEMENTATION.md",
+        "apps/api/tests/sales-reservation-lifecycle.integration.test.ts",
+        "apps/web/tests/ap08-order-reservation.spec.ts",
+        "docs/erp/requirements/erp-integration-gate-ap08-wf09.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "AP04.02 local acceptance — Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
-        "Set reservations, cancellations and shipments use the existing scoped stock transaction. General reservation expiry and policy remain AP04 work.",
-        "Observed — Sales reserve/deliver/cancel uses stable movement keys and shared project lock. Executed tests prove single last-unit winner and synthetic replay. Source exposes reserve/deliver UI, with no general reservation release/expiry UI.",
-        "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
+        "Native Sales reservation, delivery, cancellation and Set movements retain their scoped transaction and stable movement keys.",
         "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce",
         "Positive native Inventory receipts can allocate the received quantity to open Sales backlog in one scoped transaction. Local evidence covers exact priority, scoped authorization, existing reservations and replay.",
-        "Local AP06.06 checks physical slices and existing native reservations and channel commitments under the Inventory project lock. Native external order handoff remains in AP08.39.",
-        "AP04.12 local Commerce closeout on main 67897477 — Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy."
+        "AP06.06–08 own channel coverage, evidence-bound release and AP08.39 handoff. AP04.13 leaves those contracts and their feature flags intact.",
+        "AP04.13 local acceptance closes ordinary native Sales expiry. Versioned policies and precise release bookings preserve paid, picked and unresolved stock. The allocator waits for a new authorized review signal before rebinding expired quantities automatically.",
+        "Acceptance covered a real worker and restart, DE/EN and native layout, replay and transaction races, scoped roles and RLS, and an AP04.12 upgrade and restore. Project expiry defaults off. Deployment and the WF.09 connector pilot remain separate.",
+        "AP04.12 joint scope includes channel reservation and consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release. AP04.13 supplies the separately verified native Sales expiry policy."
       ],
-      "lastReviewedAt": "2026-12-29T09:04:14Z"
+      "lastReviewedAt": "2026-12-29T12:05:36Z"
     },
     {
       "requirementId": "MER-001",

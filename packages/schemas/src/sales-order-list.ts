@@ -1,3 +1,4 @@
+import { reservationSummaryView } from "./sales-reservation-lifecycle.ts";
 import { z } from "zod";
 import { salesCurrencies } from "./sales-line.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
@@ -92,6 +93,7 @@ export const salesOrderListItem = z.object({
     "mixed",
     "unavailable",
   ]),
+  reservationLifecycle: reservationSummaryView.optional(),
   releaseStatus: z.enum([
     "offer_accepted",
     "released",

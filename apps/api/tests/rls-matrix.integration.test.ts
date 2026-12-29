@@ -35,7 +35,8 @@ const SALES_ORDER_REVIEW_TABLES = [
   "SalesOrderReviewHold",
   "SalesOrderReviewRule",
 ];
-const OPERATIONS_TABLES = [...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, SHIPMENT_BATCH_TABLE, ...SALES_ORDER_REVIEW_TABLES, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
+const SALES_RESERVATION_TABLES = ["SalesReservationAction", "SalesReservationBinding", "SalesReservationPolicy"];
+const OPERATIONS_TABLES = [...SALES_RESERVATION_TABLES, ...REPRESENTATIVES_TABLES, ...ADVANCE_TABLES, ...SALES_PROCESS_TABLES, SALES_FOLLOWUP_TABLE, SHIPMENT_BATCH_TABLE, ...SALES_ORDER_REVIEW_TABLES, "FinanceRefundIntent","FinanceRefundEvent","LogisticsReturnReplacement","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","SalesInvoiceCorrection","SalesInvoiceAllocation","SalesInvoiceDraft","SalesCrossBorderEvidence","SalesInvoiceSourceFinding","SalesImmediateSale","SalesServiceProof","SalesDeliverySource","SalesOrderRevision","SalesOrderConfirmation","FinanceDocumentHandoff","FinanceShipment","FinanceTrackingEvent","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant","FinancePaymentNotice","FinanceIssuerRelease", "FinanceSaleOffer", "FinanceStockItem", "FinanceSaleOrder", "FinanceSaleLine", "FinanceStockMovement", "FinanceDelivery", "FinanceIssuedInvoice", "FinanceContract", "FinanceContractRevision", "FinanceSubscription", "FinanceLicenseSeat", "FinanceSubscriptionPeriod", "WorkHrGrant", "WorkEmployee", "WorkAttendance", "WorkTimeCorrection", "WorkAbsence", "WorkEquipment", "WorkEquipmentEvent", "WorkInstructionRevision", "WorkQualityCheck", "WorkQualityMeasure"];
 // Purchasing and AP02 records are populated by their contract-specific HTTP fixtures.
 const AP02_TABLES = [
   "CrmPartnerNote", "CrmPartnerTaxIdentifiers",
@@ -3387,6 +3388,26 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       SELECT has_table_privilege(current_user, '"SalesDeliveryFollowup"', 'SELECT,INSERT,UPDATE,DELETE') AS access
     `;
     expect(auth?.access).toBe(false);
+  });
+
+  it("restricts reservation lifecycle writes to scoped append and lifecycle attributes", async () => {
+    for (const name of SALES_RESERVATION_TABLES) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect([table.select, table.insert, table.update, table.delete], name).toEqual([true, true, false, false]);
+      const [auth] = await authDb.$queryRaw<{ access: boolean; edit: boolean }[]>`
+        SELECT has_table_privilege(current_user, ${'"' + name + '"'}::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS access,
+          has_any_column_privilege(current_user, ${'"' + name + '"'}::regclass, 'UPDATE') AS edit
+      `;
+      expect(auth, name).toEqual({ access: false, edit: false });
+    }
+    const [columns] = await db.$queryRaw<{ publish: boolean; definition: boolean; date: boolean; line: boolean; receipt: boolean }[]>`
+      SELECT has_column_privilege(current_user, '"SalesReservationPolicy"', 'active', 'UPDATE') AS publish,
+        has_column_privilege(current_user, '"SalesReservationPolicy"', 'definition', 'UPDATE') AS definition,
+        has_column_privilege(current_user, '"SalesReservationBinding"', 'expiresAt', 'UPDATE') AS date,
+        has_column_privilege(current_user, '"SalesReservationBinding"', 'lineId', 'UPDATE') AS line,
+        has_any_column_privilege(current_user, '"SalesReservationAction"', 'UPDATE') AS receipt
+    `;
+    expect(columns).toEqual({ publish: true, definition: false, date: true, line: false, receipt: false });
   });
 
   it("limits shipment batch and Sales order review grants to read, append and explicit column updates", async () => {

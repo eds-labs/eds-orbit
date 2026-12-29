@@ -1,9 +1,9 @@
 # ERP integration gate for AP08-WF.09
 
-The integration candidate combines main at `67897477`, AP04.12
+The original integration combines main at `67897477`, AP04.12
 ([PR #240](https://github.com/eds-labs/eds-orbit/pull/240), `faad4da0`)
 and AP02.8 ([PR #241](https://github.com/eds-labs/eds-orbit/pull/241),
-`77e7128e`). Both PRs had the same main base.
+`77e7128e`). AP04.13 (`19a85197`) adds the [native Sales reservation lifecycle](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.13_IMPLEMENTATION.md) from the same main base.
 
 ## Integration scope
 
@@ -16,6 +16,19 @@ from the two PRs. A comparison against both parents verified that the checked-in
 OpenAPI combines their changes across 13 member paths. Regenerating the
 TypeScript client from that combined specification produces identical output.
 The versioned machine OpenAPI and Commerce flag defaults match main.
+The combined member API and TypeScript client include the AP04.13 policies,
+projections and actions in addition to the earlier member paths. The shared
+Commerce scenario retains AP08.39 handoff assertions and verifies that the
+native expiry worker leaves AP06-owned commitments alone.
+
+Sales uses the same Inventory transaction, signed ledger and native
+reservation writer for expiry. The existing worker scheduler invokes the
+bounded Sales expiry contribution. Release can wake the existing WF.10
+redistribution and refresh native Sales review. Reallocation for the expired
+order requires a new authorized review signal. The access matrix and Studio
+registry include the new Sales policy and reservation controls. The ERP
+catalog keeps the AP02.8 and AP04.12 entries and records all four layers of
+BST-026 as verified.
 
 ## Migration review
 
@@ -40,7 +53,18 @@ workflow version 0 respectively. The migration checksum matched the
 checked-in SQL on all three databases. The historical AP04.09 compatibility
 fixture also passed.
 
-For a future rollback, keep Commerce gates disabled and evaluate code
+AP04.13 applies `202612290005_sales_reservation_lifecycle` after the AP04.12
+migration. It adds three forced-RLS tables and a revision fence on native
+Sales lines without backfilling deadlines or touching Commerce ownership.
+The isolated upgrade from 227 to 228 migrations retained identical
+fingerprints for 126 seeded Sales orders and positions and their two Inventory
+articles. A repeat migration succeeded with the same least-privilege
+and real-role isolation checks.
+
+For a future rollback, pause the project expiry switch and retain its schema,
+bindings and audit receipts. Review already released quantities before
+re-enabling. An authorized native correction can re-reserve available stock.
+Keep Commerce gates disabled and evaluate code
 compatibility with the retained schema and tariff history before reverting
 runtime code. In particular, a former writer assuming one tariff row per
 shipment requires a compatibility check after workflow-version rows exist.
@@ -73,39 +97,41 @@ recovery decision. Production lock time and populated scale remain unverified.
   full nightly browser, visual accessibility and design inventory steps.
 - [PR #241 acceptance](https://github.com/eds-labs/eds-orbit/actions/runs/52499549429)
   passed all three test shards and the browser/build job.
-- The [combined acceptance run](https://github.com/eds-labs/eds-orbit/actions/runs/52511103427)
-  passed on `51fed74c`. All three test shards and the browser/build job
-  passed, including upgrade fixtures, isolated backup and restore, full
-  browser acceptance, and visual and accessibility acceptance. The design
-  inventory job is limited to the nightly or manual main workflow. The design
-  tokens and diagnostic calibration were checked locally for the candidate.
+- The [AP02.8 and AP04.12 gate](https://github.com/eds-labs/eds-orbit/actions/runs/52511103427)
+  passed on `51fed74c`, including upgrade, backup and restore, and browser
+  and accessibility acceptance. Main retained that source tree at
+  `ff43b20f`. The nightly or manual main workflow also runs the design
+  inventory. The branch gate runs its design-token and calibration checks
+  locally.
+- Promote the AP04.13 candidate only when the exact commit passes the
+  [manual acceptance workflow](https://github.com/eds-labs/eds-orbit/actions/workflows/orbit-ci.yml?query=branch%3Acodex%2Ferp-integration-gate+event%3Aworkflow_dispatch)
+  with all three test shards and the full browser/build job. This includes
+  upgrade, backup and restore, and browser and accessibility steps. Keep the
+  production migration and deployment outside this source gate.
 
 ## Source integration
 
-Both PR heads are retained as parents of `51fed74c`. The same reviewed
-runtime tree is integrated on main by fast-forward, with this documentation
-follow-up on top. Every introduced commit carries `[skip cd]` for Coolify.
-Acceptance ran on isolated fixtures. This gate authorizes source integration
-only. A deployment, productive migration or Commerce activation requires
-separate approval.
+The exact accepted commit can advance main by fast-forward. Each introduced
+commit carries the Coolify `[skip cd]` marker. Production migration,
+deployment and activation remain separate.
 
-## AP04.13 follow-up for BST-026
+## BST-026 closeout
 
 [AP04.13](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/arbeitspakete/AP04.13.md)
-tracks this open policy. Keep BST-026 at `PARTIAL_FOLLOW_UP`. Atomic reservation, consumption,
-explicit release, Commerce reconciliation and AP08.39 handoff evidence remain
-in the [AP04.12 closeout](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md).
-Ordinary Sales reservations still need an explicit expiry policy covering
-eligible states, timing and ownership. Verify idempotent release against
-concurrent native consumption and reconciliation before marking the requirement
-complete. Keep this policy decision separate from AP08-WF.09 and make any
-pilot flow that depends on timed release explicitly conditional on it.
+covers project rules, native expiry, authorized deadlines, protected quantities
+and signal-gated reallocation. Orders with a partial payment and unknown
+quantity allocation retain all undelivered reserved quantities. The prior
+AP04.12 evidence remains in the
+[Commerce closeout](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md).
+The project setting defaults off. Connector scenarios that require timed
+release must verify their own AP06 ownership and release evidence.
 
 ## AP08-WF.09 readiness
 
 - The repository contains AP06.00–08, AP08.38–39 and the native WF.05
   manual release path. The candidate adds AP04.12 shipping and tariff
-  compatibility and AP02.8 operator visibility in the customer record.
+  compatibility, AP02.8 operator visibility in the customer record and
+  AP04.13 expiry for reservations owned by native Sales.
 - [AP06.09–10](orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages)
   still require operator and Studio acceptance and integrated API-only simulator
   acceptance. Include stale revisions, lost responses and resumed reconciliation.
@@ -118,6 +144,6 @@ pilot flow that depends on timed release explicitly conditional on it.
   [WF.10 acceptance record](ap08-wf10-erp-acceptance.md) keeps the Commerce
   end-to-end gate dependent on AP06.
 
-This is a source integration gate. Commerce gates remain
-disabled in runtime configuration. Tests that exercise gated behavior use
-isolated fixtures. No production migration or release was performed.
+The project expiry setting and all eight Commerce flags default to off.
+Tests that exercise gated behavior use isolated fixtures. A production
+migration, deployment or scoped activation requires separate authorization.

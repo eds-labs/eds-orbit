@@ -10,6 +10,7 @@ import type {
   SalesOrderReservations,
 } from "../../../../../packages/schemas/src/sales-order-reservation";
 import { financePath } from "./api";
+import { ReservationLifecyclePanel } from "./reservation-lifecycle-panel";
 import { OrderPickList } from "./order-pick-list";
 import {
   displaySalesQuantity,
@@ -207,6 +208,13 @@ function ReservationOverview({
                   {line.description}
                 </h4>
                 <ReservationAvailability line={line} locale={locale} />
+                {!!data.lifecycle?.some(({ lineId }) => lineId === line.lineId) &&
+                  <ReservationLifecyclePanel
+                    bindings={data.lifecycle.filter(({ lineId }) => lineId === line.lineId)}
+                    canWrite={data.canWrite && hasSalesQuantity(line.open)}
+                    path={path}
+                    refresh={resource.refresh}
+                  />}
               </li>
             ))}
           </ul>

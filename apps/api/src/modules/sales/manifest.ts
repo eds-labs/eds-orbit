@@ -19,6 +19,8 @@ export const SALES_SHIPPING_READINESS_POLICY_KIND =
 export const SALES_STOCK_REDISTRIBUTION_KIND = "sales_stock_redistribution";
 export const SALES_STOCK_REDISTRIBUTION_SETTINGS_KIND = "sales_stock_redistribution_settings";
 
+export const SALES_RESERVATION_SETTINGS_KIND = "sales_reservation_lifecycle_settings";
+
 export const SALES_ORDER_BATCH_KIND = "sales_order_batch";
 
 export const salesModule: ServerModule = {
@@ -28,6 +30,7 @@ export const salesModule: ServerModule = {
   dependsOn: [],
   defaultEnabled: false,
   entityKinds: [
+    { kind: SALES_RESERVATION_SETTINGS_KIND, description: "Private Sales reservation automation settings", exported: false },
     { kind: SALES_ORDER_BATCH_KIND, description: "Private user-owned Sales batch and transactional result receipts", exported: false },
     { kind: SALES_STOCK_REDISTRIBUTION_KIND, description: "Private stock redistribution processing receipt", exported: false },
     { kind: SALES_STOCK_REDISTRIBUTION_SETTINGS_KIND, description: "Private project stock redistribution settings", exported: false },
@@ -126,6 +129,9 @@ export const salesModule: ServerModule = {
     "ErpWorkflowConflict",
     "ErpWorkflowReadiness",
     "FinanceSaleLine",
+    "SalesReservationPolicy",
+    "SalesReservationBinding",
+    "SalesReservationAction",
     "FinanceDelivery",
     "FinanceDeliveryBatch",
     "SalesOrderReview",

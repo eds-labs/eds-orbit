@@ -1,3 +1,4 @@
+import { reservationSummaryView } from "./sales-reservation-lifecycle.ts";
 import { z } from "zod";
 
 export const orderReviewId = z.uuid().toLowerCase();
@@ -118,6 +119,7 @@ export const orderReviewView = z.strictObject({
   canRecheck: z.boolean().optional(),
   sourceReference: z.string().nullable().optional(),
   commerce: orderReviewCommerce.optional(),
+  reservationLifecycle: reservationSummaryView.optional(),
   readyAfterRelease: z.boolean().optional(),
   submitted: z.boolean(),
   updatedAt: z.iso.datetime(),

@@ -1,3 +1,4 @@
+import { expireNativeSalesReservations } from "../src/modules/sales/reservation-expiry.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { solidRaster } from "../../../packages/creative/src/raster.ts";
@@ -1329,6 +1330,18 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       return { onHand: row.onHand, reserved: row.reserved, bound: Number(bound!.quantity) };
     });
     expect(await stockState()).toEqual({ onHand: 2, reserved: 0, bound: 1 });
+    const policies = "/finance/sales/reservation-policies";
+    expectStatus(await member(policies, "POST", {
+      revision: 0, priority: 10, active: true,
+      definition: { name: "Synthetic native expiry", mode: "duration", hours: 1, match: {} },
+    }), 200);
+    const automation = await member(policies);
+    expectStatus(automation, 200);
+    expectStatus(await member(policies, "PUT", { enabled: true, version: automation.json().version }), 200);
+    const future = new Date(Date.now() + 2 * 3_600_000);
+    const worker: Scope = { ...primary, userId: "worker", role: "owner" };
+    await expireNativeSalesReservations(worker, future);
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 0, bound: 1 });
     const rules = "/finance/sales/order-review-rules";
     const rule = await member(rules, "POST", {
       scope: { kind: "project" }, expectedVersion: 0,
@@ -1353,6 +1366,8 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
     const nativeStock = await machine(key.token, `${connectorStock}/reservations/${stockReceipt.json().id}`);
     expectStatus(nativeStock, 200);
+    await expireNativeSalesReservations(worker, future);
+    expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
     expect(nativeStock.json()).toMatchObject({ handoffStatus: "native_bound", revision: stockReceipt.json().revision });
     expectStatus(await submit(third, { ...guest, sourceRevision: "r2", sequence: 2 }), 409);
     const cancelled = await machine(key.token, `${connectorStock}/consumptions`, "POST", {

@@ -20,6 +20,7 @@ import { stockRedistributionSettings } from "../../../../../packages/schemas/src
 import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
 import { useSalesProcessProfiles } from "./order-process-profile";
+import { ReservationPolicySettings } from "./reservation-policy-settings";
 import { RecurringOrderSettings } from "./recurring-orders";
 
 const copy = {
@@ -326,6 +327,7 @@ export const salesProcessSettings: readonly SettingsSection[] = [
         <div className="work-stack min-w-0">
           <ProcessProfileSettings />
           <StockRedistributionSettings />
+          <ReservationPolicySettings />
           <RecurringOrderSettings />
         </div>
       ),

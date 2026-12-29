@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type {
@@ -514,4 +515,81 @@ test("keeps the authorized stock projection and protected editor reachable after
       }),
     );
   }
+});
+
+test("shows the policy deadline and saves a deliberate extension in the order record", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  if (process.env.E2E_AP0413_DE === "1") {
+    await body(await page.request.patch("/api/account", { headers: headers(page), data: { locale: "de" } }));
+  }
+  const { api, root } = fixture();
+  const policies = `${api}/finance/sales/reservation-policies`;
+  const settings = await body<{ rules: Array<{ definition: { name: string } }> }>(await page.request.get(policies));
+  if (!settings.rules.some(({ definition }) => definition.name === "Browser expiry policy"))
+    await body(await page.request.post(policies, {
+    headers: headers(page),
+    data: {
+      revision: 0, priority: 1000000, active: true,
+      definition: { name: "Browser expiry policy", mode: "duration", hours: 24, match: { origin: "native" } },
+    },
+  }));
+  const { path, lineId, url, reservations } = await seedOrder(page);
+  await body(await page.request.post(`${path}/reserve`, {
+    headers: headers(page),
+    data: { externalKey: randomUUID(), lines: [{ lineId, quantity: 3 }] },
+  }));
+  const previous = (await getReservations(page, reservations)).lifecycle?.[0];
+  expect(previous?.rule?.name).toBe("Browser expiry policy");
+  expect(previous?.expiresAt).toBeTruthy();
+  await page.goto(url);
+  await expect(detail(page)).toBeVisible();
+  const section = page.getByRole("navigation", { name: /Layout sections|Layoutbereiche/ })
+    .getByRole("button", { name: /^(Reservations|Reservierungen)$/ });
+  const disclosure = detail(page).locator("summary").filter({ hasText: /^(Reservations|Reservierungen)$/ });
+  await section.or(disclosure).first().click();
+  const edit = projection(page).getByRole("button", { name: /Change or extend deadline|Frist ändern oder verlängern/ });
+  await expect(edit).toBeVisible();
+  await edit.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect((await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeFocused();
+  await edit.click();
+  const deadline = dialog.locator('input[name="deadline"]');
+  const old = await deadline.inputValue();
+  const later = new Date(Date.parse(old + "Z") + 3 * 86_400_000).toISOString().slice(0, 16);
+  await deadline.fill(later);
+  await dialog.getByLabel(/Reason|Grund/).fill("Synthetic browser extension");
+  const changed = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.includes(reservations + "/lifecycle/") && response.request().method() === "POST",
+  );
+  await dialog.getByRole("button", { name: /Save|Speichern/ }).click();
+  expect((await changed).ok()).toBe(true);
+  await expect(dialog).toBeHidden();
+  const updated = (await getReservations(page, reservations)).lifecycle?.[0];
+  expect(Date.parse(updated?.expiresAt ?? "")).toBeGreaterThan(Date.parse(previous!.expiresAt!));
+  expect(updated?.quantity).toBe(3);
+
+  if (process.env.E2E_AP0413_WORKER === "1") {
+    const current = await body<{ enabled: boolean; version: number }>(await page.request.get(policies));
+    if (!current.enabled) await body(await page.request.put(policies, {
+      headers: headers(page), data: { version: current.version, enabled: true },
+    }));
+    await body(await page.request.post(reservations + "/lifecycle/" + updated!.id, {
+      headers: headers(page), data: { action: "deadline", version: updated!.version,
+        requestId: randomUUID(), reason: "Synthetic worker acceptance",
+        confirmShorter: true, expiresAt: new Date(Date.now() + 5_000).toISOString(),
+      },
+    }));
+    await expect.poll(async () => (await getReservations(page, reservations)).lifecycle?.[0]?.status, {
+      timeout: 45_000,
+    }).toBe("expired");
+    const final = await getReservations(page, reservations);
+    expect(final.lines[0]).toMatchObject({ open: 10, bound: 0 });
+  }
+  await page.goto(root.replace(/^\/p\//, "/manage/p/").replace(/\/sales$/, "/modules/sales") + "/process-profiles");
+  await expect(page.getByRole("heading", { name: /Reservation policies|Reservierungsrichtlinien/ })).toBeVisible();
 });
