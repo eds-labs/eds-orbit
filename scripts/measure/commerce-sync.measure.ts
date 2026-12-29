@@ -11,25 +11,33 @@ import { materializeBaseUnit } from "../../apps/api/src/modules/inventory/units.
 import { Connector } from "../../apps/connector-simulator/src/connector.ts";
 import { asObject, asString, OrbitClient } from "../../apps/connector-simulator/src/protocol.ts";
 import { Store } from "../../apps/connector-simulator/src/state.ts";
+import { createPublicationList, provisionPublication, verifyPublication } from "./commerce-publication.fixture.ts";
 import { defaultEntitlements, setEntitlementsResolver } from "../../apps/api/src/platform/entitlements/entitlements.ts";
 
+const publicationOnly = process.env.AP0610_PUBLICATION === "1";
 const importLoad = Number(process.env.AP0610_IMPORT_LOAD ?? 0);
 const deltaTargets = Number(process.env.AP0610_DELTA_TARGETS ?? 0);
 const capabilities = [
   "channel.read", "sync.read", "sync.report", "catalog.read", "listing.read",
   "stock.read", "shipments.read", ...(importLoad ? ["orders.write"] : []),
+  ...(publicationOnly ? ["taxonomy.read", "pricing.read"] : []),
 ];
-const scopes = [...capabilities.map(capability => "commerce:" + capability), "commerce:installation.read"];
+const scopes = [...capabilities.map(capability => capability === "pricing.read" ? "sales:commerce_pricing.read" : "commerce:" + capability), "commerce:installation.read"];
 
 const profiles = (process.env.AP0610_PROFILES ?? "1000,5000,10000").split(",").map(Number);
 const sampledPages = Number(process.env.AP0610_SAMPLE_PAGES ?? 3);
 const verify = process.env.AP0610_VERIFY_EXTERNAL === "1";
 const evidencePath = process.env.AP0610_MEASURE_OUTPUT ?? ".runtime/ap0610-commerce-scale.json";
-const operations = [
+const publicationOperations = [
+  { stream: "price", route: "price-sync", status: 202, pageSize: 100 },
+  { stream: "content", route: "content-sync", status: 202, pageSize: 100 },
+] as const;
+const stockOperations = [
   { stream: "catalog", route: "catalog-sync", status: 202, pageSize: 100 },
   { stream: "stock", route: "stock-sync", status: 201, pageSize: 25 },
   { stream: "shipments", route: "lifecycle-sync/shipments", status: 201, pageSize: 100 },
 ] as const;
+const operations = publicationOnly ? publicationOperations : stockOperations;
 
 const workspaces: string[] = [];
 const users: string[] = [];
@@ -48,7 +56,7 @@ afterAll(async () => {
 
 type Channel = {
   id: string; token: string; size: number; orders: number; scope: Scope; positionId: string;
-  installationId: string; label: string; expectedArticles: string[]; expectedListings: string[]; expectedOrders: string[];
+  listId?: string; installationId: string; label: string; expectedArticles: string[]; expectedListings: string[]; expectedOrders: string[];
 };
 
 async function provision(size: number, labels: readonly string[], totalOrders: number): Promise<Channel[]> {
@@ -146,9 +154,11 @@ async function provision(size: number, labels: readonly string[], totalOrders: n
   }
   const access: Channel[] = [];
   for (const [index, channel] of channels.entries()) {
+    const listId = publicationOnly ? randomUUID() : undefined;
+    if (listId) await createPublicationList(scope, channel.label, listId);
     const { id: keyId, token } = await issueCommerceKey(scope, installation.id, {
       name: "Synthetic " + channel.label, expectedRevision: installation.revision,
-      scopes, grants: [{ channelId: channel.id, capabilities }], confirmWrite: true,
+      scopes, grants: [{ channelId: channel.id, capabilities, ...(listId && { salesPriceListIds: [listId] }) }], confirmWrite: true,
     });
     // The skewed fixture puts 501 of the 1,000 order records on one stream.
     const orders = channels.length === 2 ? (index === 0 ? 501 : 249) : totalOrders;
@@ -166,7 +176,7 @@ async function provision(size: number, labels: readonly string[], totalOrders: n
       await tx.commerceOrderImport.createMany({ data: imports });
       expectedOrders.push(...imports.map(row => row.id));
     });
-    access.push({ id: channel.id, token, size, orders, scope, positionId: articles[0]!.positionId,
+    access.push({ id: channel.id, token, size, orders, scope, listId, positionId: articles[0]!.positionId,
       installationId: installation.id, label: channel.label, expectedOrders, expectedListings: channel.expectedListings,
       expectedArticles: articles.map(row => row.id),
     });
@@ -208,7 +218,9 @@ function summarize(rows: Awaited<ReturnType<typeof timed>>[]) {
 
 async function measure(channel: Channel, operation: typeof operations[number]) {
   const route = operation.route;
-  const body = operation.stream === "shipments" ? { schemaRevision: 1 } : { schemaRevision: 1, stream: operation.stream === "catalog" ? "article-listing" : operation.stream };
+  const stream = operation.stream === "catalog" ? "article-listing" : operation.stream;
+  const body = operation.stream === "shipments" ? { schemaRevision: 1 }
+    : operation.stream === "content" ? { stream } : { schemaRevision: 1, stream };
   const snapshot = await timed(channel, route + "/snapshots", "POST", body);
   const pages = [];
   const deltas = [];
@@ -235,7 +247,7 @@ async function measure(channel: Channel, operation: typeof operations[number]) {
       nativeWriteMs = performance.now() - start;
     }
     const query = new URLSearchParams({ cursor: snapshot.json.baseCursor, limit: String(operation.pageSize) });
-    if (operation.stream === "catalog") query.set("stream", "article-listing");
+    if (["catalog", "price", "content"].includes(operation.stream)) query.set("stream", stream);
     deltas.push(await timed(channel, route + "/changes?" + query));
   }
   return { operation: operation.stream, channelSize: channel.size, seededOrders: channel.orders, visible,
@@ -263,7 +275,8 @@ async function verifyCatalogDelta(simulator: Connector, channel: Channel) {
   return { pages: result.pages, withdrawn: withdrawn.size, updated: updated.size, elapsedMs: performance.now() - started };
 }
 
-async function verifyExternal(endpoint: string, channel: Channel, index: number) {
+async function verifyExternal(endpoint: string, channel: Channel, index: number,
+  publication?: Awaited<ReturnType<typeof provisionPublication>>) {
   const credential = "AP0610_SIMULATOR_KEY_" + index;
   vi.stubEnv(credential, channel.token);
   const channelSpecs = {
@@ -278,7 +291,8 @@ async function verifyExternal(endpoint: string, channel: Channel, index: number)
     await simulator.confirmIdentity();
     const started = performance.now();
     const actual: Record<string, number> = {};
-    for (const feed of ["article-listing", "shipments", "stock"] as const) {
+    const feeds = publication ? ["price", "content"] as const : ["article-listing", "shipments", "stock"] as const;
+    for (const feed of feeds) {
       expect(await simulator.sync(feed, { pageBudget: 1 })).toMatchObject({ complete: false });
       store.close();
       store = new Store(stateFile);
@@ -288,7 +302,7 @@ async function verifyExternal(endpoint: string, channel: Channel, index: number)
       const expected = feed === "article-listing"
         ? [...channel.expectedArticles.map(id => "article:" + id), ...channel.expectedListings.map(id => "listing:" + id)]
         : feed === "stock" ? channel.expectedListings.map(id => "stock:" + id) : channel.expectedOrders.map(id => "shipments:" + id);
-      expect(observed.map(item => item.resource).sort()).toEqual(expected.sort());
+      if (!publication) expect(observed.map(item => item.resource).sort()).toEqual(expected.sort());
       if (feed === "stock") {
         expect(observed.every(item => {
           const value = item.value as { data: { status: string; publishableQuantity: number } };
@@ -298,7 +312,8 @@ async function verifyExternal(endpoint: string, channel: Channel, index: number)
       actual[feed] = observed.length;
     }
     const elapsedMs = performance.now() - started;
-    const delta = deltaTargets ? await verifyCatalogDelta(simulator, channel) : undefined;
+    const delta = publication ? await verifyPublication(simulator, channel, publication)
+      : deltaTargets ? await verifyCatalogDelta(simulator, channel) : undefined;
     return { type: channelSpecs.type, listings: channel.size, elapsedMs, actual, delta };
   } finally {
     store.close();
@@ -371,6 +386,7 @@ it("records v1 snapshot, page and delta cost across three synthetic channels", a
   expect(dbUrl.pathname.startsWith("/orbit_test_")).toBe(true);
   for (const flag of [
     "ORBIT_API_V1", "ORBIT_MODULES", "ORBIT_COMMERCE", "ORBIT_COMMERCE_CHANNEL_STOCK", "ORBIT_COMMERCE_ORDER_IMPORT",
+    ...(publicationOnly ? ["ORBIT_COMMERCE_CHANNEL_PRICING", "ORBIT_COMMERCE_CHANNEL_CONTENT"] : []),
     "ORBIT_COMMERCE_ORDER_LIFECYCLE", "ORBIT_SALES_ORDER_REVIEW", "ORBIT_SALES", "ORBIT_INVENTORY", "ORBIT_LOGISTICS",
   ]) vi.stubEnv(flag, "true");
   vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
@@ -393,14 +409,28 @@ it("records v1 snapshot, page and delta cost across three synthetic channels", a
     const results = [];
     for (const size of profiles) {
       const offset = workspaces.length;
-      const channels = await Promise.all([provision(size, ["B2C", "marketplace"], 750), provision(size, ["B2B"], 250)]).then(batch => batch.flat());
+      const channels = await completeChannels([provision(size, ["B2C", "marketplace"], 750), provision(size, ["B2B"], 250)]).then(batch => batch.flat());
+      const publications = await completeChannels(channels.map(channel => channel.listId
+        ? provisionPublication(channel, channel.listId) : Promise.resolve(undefined)));
+      if (publicationOnly) {
+        expect((await timed({ ...channels[2]!, id: channels[0]!.id }, "price-sync/snapshots", "POST", { stream: "price", schemaRevision: 1 })).status).toBe(404);
+        expect((await timed({ ...channels[0]!, id: channels[2]!.id }, "content-sync/snapshots", "POST", { stream: "content" })).status).toBe(404);
+      }
       const before = await databaseCounters(admin);
       const cpu = process.cpuUsage();
       const started = performance.now();
       // Keep calls per client below the existing rate limit in this sample.
-      const perChannel = await Promise.all(channels.map(async channel => {
+      const perChannel = await completeChannels(channels.map(async channel => {
         const series = [];
-        for (const phase of operations) series.push(await measure(channel, phase));
+        for (const phase of operations) {
+          const sample = await measure(channel, phase);
+          if (publicationOnly) {
+            expect(sample.snapshot.statuses, `${size} ${channel.label} ${phase.stream} snapshot`).toEqual([[phase.status]]);
+            expect(sample.pages.statuses, `${size} ${channel.label} ${phase.stream} pages`).toEqual(Array.from({ length: sampledPages }, () => [200]));
+            expect(sample.deltas.statuses, `${size} ${channel.label} ${phase.stream} delta`).toEqual([[200]]);
+          }
+          series.push(sample);
+        }
         return series;
       }));
       const timeMs = performance.now() - started;
@@ -409,7 +439,7 @@ it("records v1 snapshot, page and delta cost across three synthetic channels", a
       const samples = { size, channels: perChannel, timeMs, cpuMicros: process.cpuUsage(cpu), rss: process.memoryUsage().rss,
         calls: after.calls - before.calls, dbBytes: after.bytes - before.bytes, walBytes: wal.rows[0].bytes };
       const external = endpoint && verify
-        ? await completeChannels(channels.map((channel, index) => verifyExternal(endpoint, channel, index)))
+        ? await completeChannels(channels.map((channel, index) => verifyExternal(endpoint, channel, index, publications[index])))
         : [];
       let orderIntake;
       if (endpoint && importLoad) {

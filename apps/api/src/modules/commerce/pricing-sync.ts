@@ -61,6 +61,7 @@ export async function refreshPriceFeed(tx: DbTx, scope: Scope, channelId: string
       else await scheduleCatalogChanges(tx, where, prior, catalogHead);
     }
   }
+  const cache = priceEvaluationCache();
   while (true) {
     const filter = after ? Prisma.sql`AND id > ${after}::uuid` : Prisma.empty;
     const projectionFilter = after ? Prisma.sql`AND "resourceId" > ${after}::uuid` : Prisma.empty;
@@ -92,7 +93,6 @@ export async function refreshPriceFeed(tx: DbTx, scope: Scope, channelId: string
       include: { release: { include: { listing: true, profile: true } } },
     });
     const currentItems = new Map<string, FeedItem>();
-    const cache = priceEvaluationCache();
     const updates: { id: string; revision: string | null; next: string | null }[] = [];
     for (const target of targets) {
       const { release } = target;

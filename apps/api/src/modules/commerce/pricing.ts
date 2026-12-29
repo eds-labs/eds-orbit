@@ -87,10 +87,13 @@ export function priceEvaluationCache() {
   };
 }
 
+const priceCacheLimit = 1024;
+
 function evaluate<T>(cache: Map<string, Promise<T>> | undefined, key: string, load: () => Promise<T>) {
   const known = cache?.get(key);
   if (known) return known;
   const value = load();
+  if (cache && cache.size >= priceCacheLimit) cache.delete(cache.keys().next().value!);
   cache?.set(key, value);
   return value;
 }
