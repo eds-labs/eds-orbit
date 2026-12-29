@@ -34,6 +34,7 @@ export const fullArticleStudioComponentIds = {
   safety: "inventory.article.safety",
   media: "inventory.article.media",
   documents: "inventory.article.documents",
+  commerceChannels: "inventory.article.commerce-channels",
 } as const;
 
 export type FullArticleStudioComponent =
@@ -92,6 +93,15 @@ export const fullArticleStudioComponents: readonly StudioComplexComponent[] = [
     minSpan: 6,
     state: "none",
     dataNeeds: ["article"],
+  }),
+  articleComponent("commerceChannels", {
+    label: text("Verkaufskanäle", "Sales channels"),
+    description: text("Zeigt zugeordnete Kanäle, Listings, Preise und Bestände.", "Shows channel assignments, listings, prices and stock."),
+    category: "module",
+    state: "own",
+    dataNeeds: ["commerce.articleChannels"],
+    permission: "commerce.read",
+    license: "module:commerce",
   }),
   articleComponent("classification", {
     label: text("Warengruppe und Artikel-Tags", "Item group and article tags"),

@@ -1,3 +1,5 @@
+import { listingContentIssue } from "./workspace-readiness.ts";
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import { scoped, scopedRead, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -42,7 +44,11 @@ const queryPage = z.strictObject({
 const querySearch = queryPage.extend({ q: z.string().trim().max(120).optional() });
 const queryArticles = querySearch.extend({ variantGroupId: id.optional() });
 const queryListings = querySearch.extend({ articleId: id.optional(), status: commerceState.optional() });
-const nativeListings = queryListings.extend({ channelId: id.optional() });
+const nativeListings = queryListings.extend({
+  channelId: id.optional(),
+  observed: z.enum(["published", "error", "unknown", "pending", "unpublished"]).optional(),
+  readiness: z.literal("blocked").optional(),
+});
 const nativeAssignments = querySearch.extend({ channelId: id.optional(), status: commerceAssignmentStatus.optional() });
 const referenceQuery = z.strictObject({
   externalProductId: commerceExternalId.optional(), externalVariantId: commerceExternalId.optional(),
@@ -125,21 +131,39 @@ export const commerceCatalogRoutes: RoutesContribution = ({ app, auth }) => {
     const query = nativeListings.parse(req.query);
     const { limit, position, encode } = paginate(query, scope.projectId);
     const text = query.q && { contains: query.q, mode: "insensitive" as const };
-    const rows = await tx.commerceListing.findMany({
+    if (query.readiness && loadConfig().ORBIT_COMMERCE_CHANNEL_CONTENT !== "true") throw commerceNotFound();
+    // Authorize Inventory before loading or evaluating listing facts.
+    await commerceCatalogReferences(tx, scope, [], [], "member");
+    const read = (after?: string) => tx.commerceListing.findMany({
       where: {
-        ...commerceTenant(scope), channelId: query.channelId, articleId: query.articleId, status: query.status,
-        ...(position && { id: { gt: position } }),
+        ...commerceTenant(scope), channelId: query.channelId, articleId: query.articleId,
+        status: query.readiness ? "active" : query.status, observedState: query.observed,
+        ...(query.readiness && { desiredState: "published" }),
+        ...(after && { id: { gt: after } }),
         ...(text && { OR: [
           { externalSku: text }, { externalProductId: text }, { externalListingId: text }, { channel: { name: text } },
         ] }),
       },
       include: { channel: { select: { name: true, kind: true } } }, orderBy: { id: "asc" }, take: limit + 1,
     });
+    let cursor = position;
+    const rows: Awaited<ReturnType<typeof read>> = [];
+    const issues = new Map<string, string>();
+    do {
+      const current = await read(cursor);
+      for (const row of current) {
+        const issue = query.readiness ? await listingContentIssue(tx, scope, row) : null;
+        if (!query.readiness || issue) rows.push(row);
+        if (issue) issues.set(row.id, issue);
+      }
+      cursor = current.length === limit + 1 ? current.at(-1)?.id : undefined;
+    } while (query.readiness && cursor && rows.length <= limit);
     const native = await commerceCatalogReferences(tx, scope, rows.map(({ articleId }) => articleId), [], "member");
     const articleById = new Map(native.articles.map((article) => [article.id, article]));
     return page(rows, limit, (row) => ({
       ...listingView(row, undefined, articleById.get(row.articleId)?.variantGroupId),
       articleName: articleById.get(row.articleId)?.name ?? null, channelName: row.channel.name, kind: row.channel.kind,
+      readinessIssue: issues.get(row.id) ?? null,
     }), encode);
   }));
   app.post(`${native}/listings`, (req, reply) => local(req, true, async (tx, scope) =>

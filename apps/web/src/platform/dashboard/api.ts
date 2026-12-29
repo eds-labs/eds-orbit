@@ -78,5 +78,6 @@ export function dashboardRuntimeHref(projectId: string, id: string) {
   const root = `/p/${encodeURIComponent(projectId)}`;
   if (id === "orbit.home") return root;
   if (id === "erp.overview") return root + "/erp";
+  if (id === "erp.commerce") return root + "/commerce";
   return root + "/dashboard/" + encodeURIComponent(id);
 }

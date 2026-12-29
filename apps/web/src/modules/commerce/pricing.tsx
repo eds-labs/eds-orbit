@@ -128,12 +128,13 @@ export function CommercePricing() {
   const channels = useResource<Page<Channel>>(`/projects/${project.id}/commerce/catalog/channels?limit=100`);
   const profiles = useResource<{ items: ChannelPriceProfile[]; canManage: boolean }>(`${base}/profiles`);
   const all = profiles.data?.items ?? [];
-  const activeChannel = channel || all[0]?.channelId || channels.data?.items[0]?.id || "";
+  const activeChannel = channel || all.find(row => row.channelId === search.get("channel"))?.channelId || all[0]?.channelId || channels.data?.items[0]?.id || "";
   const channelProfiles = all.filter((row) => row.channelId === activeChannel);
-  const profile = channelProfiles.find((item) => item.id === profileId) ?? channelProfiles[0];
+  const profile = channelProfiles.find((item) => item.id === (profileId || search.get("profileId"))) ?? channelProfiles[0];
   const studio = useStudioTable(project.id, commercePriceStudioTable.id, true);
   const studioFilter = studio.layout ? studioTableFilterValues(studio.layout).state : undefined;
-  const inherited = studioFilter === "missing" || studioFilter === "invalid" || studioFilter === "released" ? studioFilter : "";
+  const urlStatus = ["missing", "released", "invalid", "attention"].find(value => value === search.get("status"));
+  const inherited = urlStatus ?? (studioFilter === "missing" || studioFilter === "invalid" || studioFilter === "released" ? studioFilter : "");
   const filters = new URLSearchParams({ limit: "25" });
   if (activeChannel) filters.set("channelId", activeChannel);
   if (profile) filters.set("profileId", profile.id);

@@ -1,3 +1,4 @@
+import { nativeCommerceOrderRecords } from "./lifecycle-context.ts";
 import { z } from "zod";
 import type { FastifyRequest } from "fastify";
 import { Prisma, scoped, scopedRead, type DbTx } from "../../../../../packages/db/src/index.ts";
@@ -99,9 +100,9 @@ export const commerceOrderRoutes: RoutesContribution = ({ app, auth }) => {
   }
 
   app.get(`${project}/order-imports`, { config: { orbitReadOnlyModuleCheck: true } }, (req) => member(req, false, async (tx, scope) => {
-    const { channelId, after, limit, status } = z.strictObject({
+    const { channelId, after, limit, status, receiptId } = z.strictObject({
       channelId: z.uuid().optional(), after: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(25).default(15),
-      status: commerceOrderReceipt.shape.status.optional(),
+      status: commerceOrderReceipt.shape.status.optional(), receiptId: z.uuid().optional(),
     }).parse(req.query);
     const rows = await tx.$queryRaw<{ id: string; channelId: string; currentReceiptId: string; externalOrderNumber: string }[]>`
       SELECT head.id, head."channelId", head."currentReceiptId", head."externalOrderNumber"
@@ -111,6 +112,7 @@ export const commerceOrderRoutes: RoutesContribution = ({ app, auth }) => {
       WHERE (head."workspaceId", head."projectId") = (${scope.workspaceId}::uuid, ${scope.projectId}::uuid)
         ${channelId ? Prisma.sql`AND head."channelId" = ${channelId}::uuid` : Prisma.empty}
         ${status ? Prisma.sql`AND receipt.state = ${status}` : Prisma.empty}
+        ${receiptId ? Prisma.sql`AND receipt.id = ${receiptId}::uuid` : Prisma.empty}
         ${after ? Prisma.sql`AND head.id > ${after}::uuid` : Prisma.empty}
       ORDER BY head.id LIMIT ${limit + 1}
     `;
@@ -128,6 +130,10 @@ export const commerceOrderRoutes: RoutesContribution = ({ app, auth }) => {
       next: rows.length > limit ? rows[limit - 1]!.id : null,
     };
   }));
+  app.get(`${project}/order-imports/:orderRef/native-records`, { config: { orbitReadOnlyModuleCheck: true } }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return member(req, false, (tx, scope) => nativeCommerceOrderRecords(tx, scope, id(req, "orderRef")));
+  });
   app.get(`${native}/policy`, { config: { orbitReadOnlyModuleCheck: true } }, (req) => member(req, false, async (tx, scope) => {
     const channelId = id(req, "channelId");
     await readChannel(tx, scope, channelId);

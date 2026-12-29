@@ -156,6 +156,8 @@ export type V1Result = { status: number; body: unknown };
  * as the write, so a write without its stored answer cannot exist. Without
  * the header the write simply runs. A concurrent first use loses on the
  * unique key and is answered 409 IDEMPOTENCY_KEY_IN_USE; its retry replays.
+ * Return the body to the async route handler so Fastify only sends it after
+ * the caller’s project transaction has committed.
  */
 export async function idempotent(
   tx: DbTx,
@@ -167,7 +169,8 @@ export async function idempotent(
   const header = req.headers["idempotency-key"];
   if (header === undefined) {
     const result = await write();
-    return reply.code(result.status).send(result.body);
+    reply.code(result.status);
+    return result.body;
   }
   const key = String(header);
   if (!IDEMPOTENCY_KEY.test(key)) throw new DomainError("IDEMPOTENCY_KEY_INVALID", 400);
@@ -181,7 +184,8 @@ export async function idempotent(
   if (stored && stored.expiresAt > now) {
     if (stored.requestHash !== requestHash) throw new DomainError("IDEMPOTENCY_KEY_REUSED", 422);
     reply.header("Idempotency-Replayed", "true");
-    return reply.code(stored.responseStatus).send(stored.responseBody);
+    reply.code(stored.responseStatus);
+    return stored.responseBody;
   }
   if (stored) await tx.apiIdempotencyKey.delete({ where: { id: stored.id } });
   const result = await write();
@@ -209,7 +213,8 @@ export async function idempotent(
       throw error;
     }
   }
-  return reply.code(result.status).send(result.body);
+  reply.code(result.status);
+  return result.body;
 }
 
 /** Keyset pagination input: `limit` up to `max`, an opaque `cursor`. */

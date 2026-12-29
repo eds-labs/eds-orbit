@@ -76,18 +76,22 @@ export function ArticleListingStock({ channelId, listingId, showDetails }: { cha
           <dd>{reservation.quantity} {data.unitCode}</dd>
           <dt>{t("Receipt and revision", "Eingangsbeleg und Revision")}</dt>
           <dd className="break-all">{reservation.id} · {reservation.revision}</dd>
-          <dt>{t("Handoff", "Übergabe")}</dt><dd>{t("Awaiting native handoff", "Native Übergabe ausstehend")}</dd>
+          <dt>{t("Handoff", "Übergabe")}</dt><dd>{reservation.cancelOfRef ? t("Reversed", "Storniert")
+            : reservation.handoffStatus === "native_bound" ? t("Bound in ERP", "Im ERP gebunden")
+            : t("Awaiting native handoff", "Native Übergabe ausstehend")}</dd>
         </dl>)}
       </Disclosure>
     </>}
   </>;
 }
 
-export function ChannelStockPanel({ channelId }: { channelId: string }) {
+export function ChannelStockPanel({ channelId, initialArticle = "", initialListing = "" }: {
+  channelId: string; initialArticle?: string; initialListing?: string;
+}) {
   const { root, base, isOwner, t } = useStockLabels(channelId);
   const field = useId();
-  const [ruleArticleId, setRuleArticleId] = useState("");
-  const [listingId, setListing] = useState("");
+  const [ruleArticleId, setRuleArticleId] = useState(initialArticle);
+  const [listingId, setListing] = useState(initialListing);
   const [warehouseId, setWarehouse] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);

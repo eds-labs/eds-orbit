@@ -21,6 +21,7 @@ export function EmbeddedErpStudioTable<Row>({
   value,
   actions,
   fallback,
+  sorting,
 }: {
   projectId: string;
   table: StudioTableDefinition;
@@ -31,6 +32,7 @@ export function EmbeddedErpStudioTable<Row>({
   value: (row: Row, columnId: string) => unknown;
   actions?: (row: Row) => ReactNode;
   fallback: ReactNode;
+  sorting?: { id: string; direction: "asc" | "desc" };
 }) {
   const model = useStudioTable(projectId, table.id, true);
   if (!model.definition || !model.layout) return fallback;
@@ -61,6 +63,7 @@ export function EmbeddedErpStudioTable<Row>({
                 {columns.map(({ config, column }) => (
                   <th
                     scope="col"
+                    aria-sort={sorting?.id === column.id ? sorting.direction === "asc" ? "ascending" : "descending" : undefined}
                     key={column.id}
                     style={studioColumnStyle(model.columns, column.id)}
                   >

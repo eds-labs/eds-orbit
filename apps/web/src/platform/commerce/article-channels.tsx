@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { AppLink } from "@/platform/ui/app-link";
 import { useWorkspace } from "@/components/workspace-context";
 import { Badge, Button, Checkbox, Empty, ErrorState, Field, FieldLabel, Input, Loading, Modal, Select } from "@/components/ui/primitives";
 import { patch, post, useResource } from "@/lib/api";
@@ -177,9 +178,10 @@ function ListingEditor({ listing, onClose, onSaved }: { listing: Listing; onClos
   </Modal>;
 }
 
-export function CommerceArticleChannels({ subject }: { subject: Subject }) {
+export function CommerceArticleChannels({ subject, expanded = false }: { subject: Subject; expanded?: boolean }) {
   const { enabled, t } = useCommerceCatalog();
   const [opened, setOpened] = useState(false);
+  if (expanded) return enabled ? <ChannelDetails key={subject.id} subject={subject} /> : null;
   return enabled ? <Disclosure title={t("Verkaufskanäle", "Sales channels")} onToggle={(event) => {
     if (event.currentTarget.open) setOpened(true);
   }}>
@@ -189,6 +191,7 @@ export function CommerceArticleChannels({ subject }: { subject: Subject }) {
 
 function ChannelDetails({ subject }: { subject: Subject }) {
   const { base, t, locale, contentEnabled, pricingEnabled, stockEnabled } = useCommerceCatalog();
+  const { hrefOf } = useShell();
   const resource = useResource<ArticleCommerce>(`${base}/subjects/${subject.kind}/${subject.id}`);
   const [assigning, setAssigning] = useState(false);
   const [content, setContent] = useState<{ id: string; name: string } | null>(null);
@@ -250,8 +253,14 @@ function ChannelDetails({ subject }: { subject: Subject }) {
       </dl>
       {stockEnabled && row.status === "active" && row.desiredState === "published" &&
         <Disclosure title={t("Kanalbestand", "Channel stock")}>
-          <ArticleListingStock channelId={row.channelId} listingId={row.id} />
+          <ArticleListingStock channelId={row.channelId} listingId={row.id} showDetails />
         </Disclosure>}
+      {stockEnabled && <AppLink href={hrefOf("commerce-stock-conflicts") + "?" + new URLSearchParams({ view: "reservations", channel: row.channelId, article: row.articleId })}>
+        {t("Reservierungen öffnen", "Open reservations")}
+      </AppLink>}
+      <AppLink href={hrefOf("commerce-sync-errors") + "?" + new URLSearchParams({ channel: row.channelId, status: "error" })}>
+        {t("Synchronisationsfehler öffnen", "Open synchronization errors")}
+      </AppLink>
       {pricingEnabled && row.desiredState === "published" &&
         <Disclosure title={t("Kanalpreis", "Channel price")}>
           <ArticleListingPrice listingId={row.id} articleId={subject.id} channelId={row.channelId} />

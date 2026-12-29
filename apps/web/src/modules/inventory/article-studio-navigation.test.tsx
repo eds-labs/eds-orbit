@@ -16,7 +16,7 @@ import {
 
 describe("full Studio article navigation", () => {
   it.each(["de", "en"] as const)(
-    "delivers every price section under one navigation group in %s",
+    "delivers the pricing group and sales channels in %s",
     (locale) => {
       const standard = fullArticleStandardLayout(locale);
       expect(validateStudioLayout(fullArticleStudioView, standard).ok).toBe(
@@ -46,6 +46,11 @@ describe("full Studio article navigation", () => {
           { id: "bom" },
           { id: "relations" },
           { id: "media-group" },
+          {
+            id: "sales-channels",
+            title: locale === "de" ? "Verkaufskanäle" : "Sales channels",
+            children: [{ componentId: "inventory.article.commerce-channels" }],
+          },
           { id: "safety" },
         ],
       });

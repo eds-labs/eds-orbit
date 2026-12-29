@@ -1587,6 +1587,61 @@ export const commerceCatalogStudioTables = {
   ].map((column) => ({ ...column, defaultVisible: true, sortable: false }))),
 } as const;
 
+function commerceWorklist(
+  key: string, label: StudioText, states: readonly string[], details: readonly NativeColumn[],
+  options: { stock?: boolean; sources?: boolean } = {},
+) {
+  const id = `commerce.${key}`;
+  const stockAccess = options.stock ? ["inventory.read"] : undefined;
+  return registeredView({
+    id, viewKey: `${id}.list`, module: "commerce", entity: key, label, adapterId: id,
+    permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "none", actions: [],
+    pagination: { mode: "server", pageSize: 25, maxPageSize: 100 }, features: tableFeatures,
+    filters: [
+      filter("status", text("Status", "Status"), "directory", "enum", { values: states }),
+      ...(options.sources ? [filter("source", text("Herkunft", "Source"), "directory", "enum", {
+        values: ["import", "lifecycle"],
+      })] : []),
+    ],
+  }, [
+    nativeColumn("reference", text("Referenz", "Reference"), identity, "text", "DEMO-001", { protected: true }),
+    nativeColumn("channelName", text("Verkaufskanal", "Sales channel"), identity, "text", "Example Store"),
+    nativeColumn("status", text("Status", "Status"), classification, "text", states[0] ?? ""),
+    ...details,
+    nativeColumn("date", text("Zeitpunkt", "Timestamp"), audit, "dateTime", "2026-12-27T14:30:00Z"),
+  ].map(column => ({ ...column, defaultVisible: true, requiresPermissions: stockAccess })));
+}
+
+const worklistReason = nativeColumn("reason", text("Grund", "Reason"), classification, "text", "MAPPING_REQUIRED", { sortable: false });
+const worklistKind = nativeColumn("kind", text("Vorgang", "Process"), classification, "text", "return", { sortable: false });
+const worklistQuantity = nativeColumn("quantity", text("Menge", "Quantity"), stock, "quantity", 5, { sortable: false });
+const worklistRevision = nativeColumn("revision", text("Revision", "Revision"), audit, "quantity", 1, { sortable: false });
+
+export const commerceWorklistStudioTables = {
+  "stock-rules": commerceWorklist("stock-rules", text("Kanalbestandsregeln", "Channel stock rules"),
+    ["channel_default", "article_override"], [worklistRevision], { stock: true }),
+  "stock-allocations": commerceWorklist("stock-allocations", text("Bestandszuteilungen", "Stock allocations"),
+    ["allocated", "pending_reconciliation", "settled"], [worklistQuantity, worklistRevision], { stock: true }),
+  reservations: commerceWorklist("reservations", text("Externe Reservierungen", "External reservations"),
+    ["native_bound", "awaiting_native_handoff", "reversed"], [
+      nativeColumn("reason", text("Externe Position", "External line"), identity, "text", "LINE-001", { sortable: false }),
+      worklistQuantity,
+    ], { stock: true }),
+  "stock-conflicts": commerceWorklist("stock-conflicts", text("Bestandskonflikte", "Stock conflicts"),
+    ["pending_reconciliation", "count_conflict"], [worklistKind, worklistQuantity], { stock: true }),
+  "sync-errors": commerceWorklist("sync-errors", text("Synchronisation und Fehler", "Synchronization and errors"),
+    ["error", "synchronized"], [worklistReason,
+      nativeColumn("nextRetryAt", text("Nächster Versuch", "Next retry"), audit, "dateTime", "2026-12-27T15:00:00Z", { sortable: false }),
+    ]),
+  "open-follow-up": commerceWorklist("open-follow-up", text("Offene Bestellabwicklung", "Open order follow-up"),
+    ["accepted", "needs_review"], [worklistKind, worklistReason]),
+  clarifications: commerceWorklist("clarifications", text("Klärfälle", "Clarifications"),
+    ["needs_review"], [
+      nativeColumn("source", text("Herkunft", "Source"), classification, "text", "import", { sortable: false }),
+      worklistKind, worklistReason,
+    ], { sources: true }),
+} as const;
+
 export const studioTableDefinitions = [
   articleListTable,
   partnerListTable,
@@ -1603,6 +1658,7 @@ export const studioTableDefinitions = [
   dispatchListTable,
   ...supplierStudioTables,
   ...Object.values(commerceStudioTables),
+  ...Object.values(commerceWorklistStudioTables),
   commerceOrderImportStudioTable,
   commerceLifecycleStudioTable,
   ...Object.values(commerceCatalogStudioTables),

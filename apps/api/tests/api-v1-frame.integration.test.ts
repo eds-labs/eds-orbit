@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ServerModule } from "../../../packages/module-contracts/src/index.ts";
-import { authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
+import { afterCommit, authDb, closeDatabase, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import { buildServer } from "../src/server.ts";
@@ -52,12 +52,13 @@ const probeContributions: ModuleContributions = {
       }),
     );
     app.post("/api/v1/probe/notes", { config: v1RateLimit("management") }, async (req, reply) =>
-      inV1(req, "probe:write", (tx, principal) =>
-        idempotent(tx, principal, req, reply, async () => {
+      inV1(req, "probe:write", (tx, principal) => {
+        afterCommit(tx, () => { reply.header("X-Probe-Committed", "true"); });
+        return idempotent(tx, principal, req, reply, async () => {
           const row = await audit(tx, principal.scope, "probe.note", randomUUID(), {});
           return { status: 201, body: { id: row.resourceId } };
-        }),
-      ),
+        });
+      }),
     );
   },
 };
@@ -178,9 +179,11 @@ describe.skipIf(!enabled)("/api/v1 frame (CH1.2)", () => {
     const key = `idem-${randomUUID()}`;
     const first = await call("POST", "/api/v1/probe/notes", writeToken, { "idempotency-key": key }, { text: "a" });
     expect(first.statusCode).toBe(201);
+    expect(first.headers["x-probe-committed"]).toBe("true");
     const replay = await call("POST", "/api/v1/probe/notes", writeToken, { "idempotency-key": key }, { text: "a" });
     expect(replay.statusCode).toBe(201);
     expect(replay.headers["idempotency-replayed"]).toBe("true");
+    expect(replay.headers["x-probe-committed"]).toBe("true");
     expect(replay.json()).toEqual(first.json());
     expect(await notes()).toBe(before + 1);
     const reused = await call("POST", "/api/v1/probe/notes", writeToken, { "idempotency-key": key }, { text: "b" });

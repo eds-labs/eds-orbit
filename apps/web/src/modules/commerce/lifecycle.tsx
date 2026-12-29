@@ -1,5 +1,9 @@
 "use client";
 
+import { CommerceNativeRecordLinks } from "./native-record-links";
+
+import { CommerceWorklistView } from "./worklists";
+
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import type { z } from "zod";
@@ -207,6 +211,7 @@ function ReceiptDetail({ row, path, t, canManage, refresh, close }: {
     {row.refund && <p>{t("Original payment reference", "Ursprüngliche Zahlungsreferenz")} · {row.refund.paymentRef}</p>}
     {row.request && <p>{row.request.reason}</p>}
     {row.request?.lines && <ul>{row.request.lines.map((line, index) => <li key={line.externalLineId + index}>{line.externalLineId} · {line.quantity}</li>)}</ul>}
+    {row.order?.orderId && <CommerceNativeRecordLinks orderRef={row.order.id} />}
     {row.order?.orderId && <AppLink href={`${hrefOf("sales-record")}?kind=order&id=${row.order.orderId}`}>{t("Open in Sales", "In Vertrieb öffnen")}</AppLink>}
     {row.returns?.map(item => <p key={item.returnRef}>
       <AppLink href={`${hrefOf("logistics")}?view=returns&return=${item.returnRef}`}>{t("Open ERP return", "ERP-Retoure öffnen")}</AppLink>
@@ -237,26 +242,33 @@ function ReceiptDetail({ row, path, t, canManage, refresh, close }: {
 }
 
 export function CommerceLifecycle() {
-  const { locale, project, isOwner, href } = useWorkspace();
+  const search = useSearchParams();
+  if (search.get("queue") === "open") return <CommerceWorklistView list="open-follow-up" />;
+  return <CommerceLifecycleChannel key={search.toString()} />;
+}
+
+function CommerceLifecycleChannel() {
+  const { locale, project, isOwner } = useWorkspace();
   const searchParams = useSearchParams();
-  const { features } = useShell();
+  const { features, hrefOf } = useShell();
   const enabled = features?.commerceOrderLifecycle === true;
   const t: Translate = (en, de) => locale === "de" ? de : en;
   const [channelId, setChannelId] = useState(searchParams.get("channel") ?? "");
   const [kindOverride, setKind] = useState<LifecycleKind | undefined>(() => kinds.find(kind => kind === searchParams.get("kind")));
   const [statusOverride, setStatus] = useState<string>();
   const [page, setPage] = useState<{ key: string; cursor: string }>();
-  const [selectedId, setSelectedId] = useState("");
+  const [receiptId, setReceiptId] = useState(searchParams.get("receipt") ?? "");
+  const [selectedId, setSelectedId] = useState(receiptId);
   const studio = useStudioTable(project.id, commerceLifecycleStudioTable.id, enabled && features?.studioTables === true);
   const filters = studio.layout ? studioTableFilterValues(studio.layout) : {};
   const kind = kindOverride ?? kinds.find(value => value === filters.kind) ?? "method";
-  const status = statusOverride ?? statuses.find(value => value === filters.status) ?? "";
+  const status = statusOverride ?? (receiptId ? "" : statuses.find(value => value === filters.status) ?? "");
   const filterKey = JSON.stringify([channelId, kind, status]);
   const after = page?.key === filterKey ? page.cursor : "";
   const root = `/projects/${project.id}/commerce`;
   const path = `${root}/channels/${channelId}/lifecycle`;
   const channels = useResource<{ items: { id: string; name: string }[] }>(enabled ? `${root}/channels?limit=100` : null);
-  const query = new URLSearchParams({ kind, ...(status && { status }), ...(after && { after }) });
+  const query = new URLSearchParams({ kind, ...(status && { status }), ...(after && { after }), ...(receiptId && { receiptId }) });
   const list = useResource<{ items: Row[]; nextCursor: string | null }>(enabled && channelId ? `${path}/receipts?${query}` : null);
   const syncIssues = useResource<{ items: { stream: string; errorCode: string; nextRetryAt: string | null }[] }>(
     enabled && channelId ? `${path}/sync-issues` : null,
@@ -275,7 +287,7 @@ export function CommerceLifecycle() {
     "lifecycle-payments": names.payment, "lifecycle-fees": names.fee, "lifecycle-refunds": names.refund,
     "lifecycle-cancellations": names.cancellation, "lifecycle-returns": names.return,
   };
-  function reset() { setPage(undefined); setSelectedId(""); }
+  function reset() { setPage(undefined); setSelectedId(""); setReceiptId(""); }
   const rows = list.data?.items ?? [];
   const selected = rows.find(row => row.receipt.id === selectedId);
   const details = (row: Row) => <Button variant="outline" size="sm" onClick={() => setSelectedId(row.receipt.id)}>{t("Details", "Details")}</Button>;
@@ -312,7 +324,7 @@ export function CommerceLifecycle() {
       {list.loading && <Loading />}
       {list.error && <ErrorState title={t("Receipts are unavailable", "Receipts nicht verfügbar")} />}
       {list.data && (features?.studioTables ? <EmbeddedErpStudioTable projectId={project.id} locale={locale}
-        table={commerceLifecycleStudioTable} returnTo={href("/commerce/order-lifecycle")} rows={rows}
+        table={commerceLifecycleStudioTable} returnTo={hrefOf("commerce-order-lifecycle")} rows={rows}
         rowId={row => row.receipt.id} actions={details} fallback={fallback}
         value={(row, column) => {
           if (column === "externalOrderNumber") return row.order?.externalOrderNumber;
@@ -325,7 +337,7 @@ export function CommerceLifecycle() {
       {after && <Button onClick={reset}>{t("First page", "Erste Seite")}</Button>}
       {list.data?.nextCursor && <Button onClick={() => { setSelectedId(""); setPage({ key: filterKey, cursor: list.data!.nextCursor! }); }}>{t("Next page", "Nächste Seite")}</Button>}
       {selected && <ReceiptDetail key={selected.receipt.id} row={selected} path={path} t={t} canManage={isOwner}
-        refresh={list.refresh} close={() => setSelectedId("")} />}
+        refresh={list.refresh} close={() => { setSelectedId(""); setReceiptId(""); }} />}
       {kind === "method" && <MethodMappings key={channelId + (selected?.receipt.id ?? "")} path={path} projectId={project.id}
         canManage={isOwner} t={t} report={selected} refresh={list.refresh} />}
     </>}
