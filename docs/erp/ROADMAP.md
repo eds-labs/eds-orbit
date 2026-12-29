@@ -17,7 +17,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP06.08 | [Order follow-up](requirements/orbit-erp-ap06/AP06.08.md) is integrated into main with Commerce flags off. The remaining rollout gates are listed below. |
 | AP04.12 and AP02.8 integration | Integrated on main through `51fed74c` after the [combined acceptance run](https://github.com/eds-labs/eds-orbit/actions/runs/52511103427) passed. Commerce remains disabled. |
 | AP04.13 (BST-026) | The [ERP integration gate](requirements/erp-integration-gate-ap08-wf09.md) records acceptance of the native Sales reservation lifecycle with AP02.8 and AP04.12. The project expiry switch defaults to off. |
-| AP06.09 | [E-commerce workspace and Orbit Studio](requirements/orbit-erp-ap06/AP06.09.md) has an acceptance record that includes the full repository run, its focused retests and the canonical ODS release run. |
+| AP06.09 | Orbit Production runs `abdffbed` as of 2026-12-29. The rollout applied 15 approved migrations, confirmed eight healthy services and verified that all eight Commerce flags were off. [Acceptance record](requirements/orbit-erp-ap06/AP06.09.md#recorded-verification) and [production rollout evidence](requirements/orbit-erp-ap06/AP06.09.md#production-rollout). |
 | AP06.10–12 and AP08-WF.09 | Integrated workflows and connector pilot have separate acceptance. The pilot must verify platform counter identity, publication and closure evidence, reconciliation and representative load. [AP06 follow-up packages](requirements/orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages). |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
@@ -29,7 +29,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | Orbit Studio | Accept published, edited, restored and permission-loss layouts for the import and follow-up queues and their native Sales, Logistics and Finance links. Verify organization and project context in DE and EN. |
 | Independent connector pilot | Verify platform and channel identities, duplicate and out-of-order events, key rotation, lost responses, restart, delta and snapshot reconciliation, and AP06.06 publication and closure evidence. Exercise representative quantities and load on each authorized channel. |
 | ERP operations | Accept the manual WF.05 release and AP08.39 conversion, mapped shipping and payment defaults, parcel handover and tracking, Finance matching for partial payments, fees and refunds, and Sales and Logistics handling of cancellations, partial returns, inspections, replacements and credits. Real Packtisch and provider handling have their own acceptance. |
-| Production release | Approve the exact schema and release inputs separately. Complete the backup and recovery rehearsal, feature-grant review and operational sign-off before enabling any Commerce capability. |
+| Production release and activation | The AP06.09 production release passed its approved schema, backup and health checks with Commerce off. Complete the recovery rehearsal, feature-grant review and project-specific operational sign-off before enabling Commerce. [Production verification](requirements/orbit-erp-ap06/AP06.09.md#production-rollout). |
 
 - AP06.07 supports manual WF.05 release through the delivery lane. Pickup goes to clarification. Customer matches without an approved external identity need operator confirmation. Commercial values outside native representation need review.
 - AP08.39 can transfer one physical position per article or bundle component, with multiple lots or serialized units at that position. Incompatible, unreconciled or insufficient external evidence keeps stock bound to the existing authority. Native Sales owns changes after release.
@@ -50,5 +50,6 @@ in Packtisch, Analytics and the shipping label view.
 
 The main integration retains AP06.07 `2e44ac78` and AP06.08 `d2258ee6`
 as separate commits over `4820db1d`. Every commit in the push carries
-`[skip cd]`. Commerce flags default to off. This integration is a source
-release. Production deployment, migration and activation need separate approval.
+`[skip cd]`. That push recorded the AP06.07–08 source integration. The later
+[AP06.09 production rollout](requirements/orbit-erp-ap06/AP06.09.md#production-rollout)
+verified the combined release on Orbit Production with Commerce off.
