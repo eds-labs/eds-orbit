@@ -1,3 +1,5 @@
+import { reservationSummaries } from "./reservation-bindings.ts";
+import { salesStockIndicators } from "../inventory/contract.ts";
 import { requireModule } from "./gate.ts";
 import { authorizedOrderIntake } from "../../platform/tenancy/order-intake.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
@@ -161,7 +163,12 @@ async function projectView(tx: DbTx, scope: Scope, review: Review) {
     orderReference(tx, scope, review.orderId),
     commerceReviewMetadata(tx, scope, [review]),
   ]);
-  return view(review, reference, commerce.get(review.id));
+  const result = view(review, reference, commerce.get(review.id));
+  if (review.status === "released" && review.orderId && await salesStockIndicators(tx, scope)) {
+    const lifecycle = (await reservationSummaries(tx, scope, [review.orderId])).get(review.orderId);
+    if (lifecycle) return { ...result, reservationLifecycle: lifecycle };
+  }
+  return result;
 }
 
 async function findReview(tx: DbTx, scope: Scope, id: string) {

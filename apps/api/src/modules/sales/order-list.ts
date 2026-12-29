@@ -1,3 +1,4 @@
+import { reservationSummaries } from "./reservation-bindings.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
@@ -492,6 +493,7 @@ export async function listSalesOrders(
         )
       : null;
 
+  const reservations = stock ? await reservationSummaries(tx, s, orders.map(({ id }) => id)) : new Map();
   const items = orders.map((row): SalesOrderListItem => {
     const {
       id,
@@ -537,6 +539,7 @@ export async function listSalesOrders(
       clarification: row.clarification,
       shippingStatus: row.shippingStatus,
       orderStatus,
+      ...(reservations.has(id) && { reservationLifecycle: reservations.get(id) }),
       ...(serviceOnly && { serviceOnly }),
       ...(immediateSale && { immediateSale: true as const }),
       releaseStatus:

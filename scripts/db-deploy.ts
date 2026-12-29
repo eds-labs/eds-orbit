@@ -363,6 +363,10 @@ try {
   await migrator.query('GRANT UPDATE (version,status,snapshot,"updatedAt","issuedInvoiceId","issueRequestId","issueRequestHash") ON "SalesInvoiceDraft" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "LogisticsShipmentBatch" TO orbit_app');
   await migrator.query('GRANT UPDATE (entries,"updatedAt") ON "LogisticsShipmentBatch" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT ON "SalesReservationPolicy", "SalesReservationBinding", "SalesReservationAction" TO orbit_app');
+  await migrator.query('GRANT UPDATE (active) ON "SalesReservationPolicy" TO orbit_app');
+  await migrator.query(`GRANT UPDATE ("expiresAt", "nextCheckAt", "noticeSentAt", remaining, "expiredQuantity", "reallocationPending",
+    "releaseSignalId", "nativeRevision", version, status, reason, "closedAt") ON "SalesReservationBinding" TO orbit_app`);
   await migrator.query('GRANT SELECT,INSERT ON "SalesOrderReviewRule","SalesOrderReview","SalesOrderReviewDecision","SalesOrderReviewHold" TO orbit_app');
   await migrator.query('GRANT UPDATE (state) ON "SalesOrderReviewRule" TO orbit_app');
   await migrator.query('GRANT UPDATE ("orderId","orderVersion","actorId","sourceRevision","payloadHash",source,"normalizedInput","paymentEvidence",submitted,status,version,result,"jobId","stockItemIds","retryAt","updatedAt") ON "SalesOrderReview" TO orbit_app');

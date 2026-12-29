@@ -1,5 +1,7 @@
 "use client";
 
+import { useWorkspace } from "@/components/workspace-context";
+import type { ReservationBindingView } from "../../../../../packages/schemas/src/sales-reservation-lifecycle";
 import { unitLabelForCode } from "./unit-label";
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -122,6 +124,7 @@ function StockActivity({
   onChanged: () => void;
 }) {
   const L = (de: string, en: string) => (locale === "de" ? de : en);
+  const { project } = useWorkspace();
   const itemPath = position
     ? `${base}/stock-items/${encodeURIComponent(position.id)}`
     : null;
@@ -140,11 +143,15 @@ function StockActivity({
   const holds = useInventoryQuery<{ items: Hold[] }>(
     itemPath ? `${itemPath}/holds` : null,
   );
+  const sales = useInventoryQuery<{ items: Array<ReservationBindingView & { orderId: string; unit: string | null }> }>(
+    position ? `/projects/${project.id}/finance/sales/stock-items/${encodeURIComponent(position.id)}/reservations` : null, historyRevision,
+  );
   const number = new Intl.NumberFormat(locale);
   const signed = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
   const date = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: project.timezone,
   });
   const locationNames = new Map(
     article.positions.map((row) => [row.id, positionName(row)]),
@@ -207,6 +214,25 @@ function StockActivity({
 
   return (
     <div className={styles.stack}>
+      {!!sales.data?.items.length && (
+        <section className={styles.stack} aria-label={L("Auftragsreservierungen", "Order reservations")}>
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">{L("Auftragsreservierungen", "Order reservations")}</h3>
+          <ul className={styles.stack}>
+            {sales.data.items.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center gap-ods-8">
+                <a className="link" href={`/p/${project.id}/sales/record?kind=order&id=${row.orderId}`}>{L("Auftrag öffnen", "Open order")}</a>
+                <span>{L("Gebunden", "Reserved")} {number.format(Number(row.quantity))} {row.unit}</span>
+                {row.status === "expired" && <span>{L("Abgelaufen", "Expired")}</span>}
+                {row.status === "spent" && <span>{L("Beendet", "Closed")}</span>}
+                {(row.status === "clarification" || row.reason === "RESERVATION_PROTECTED") && <span>{L("Geschützt", "Protected")}</span>}
+                <span>{L("Seit", "Since")} <time dateTime={row.reservedAt}>{date.format(new Date(row.reservedAt))}</time></span>
+                {row.expiresAt && <span>{L("Ablauf", "Expiry")} <time dateTime={row.expiresAt}>{date.format(new Date(row.expiresAt))}</time></span>}
+                {row.rule && <span>{row.rule.name}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {itemPath && (
         <section
           className={styles.stack}

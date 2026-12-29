@@ -1,3 +1,5 @@
+import { inReservationAutomation } from "../../platform/tenancy/reservation-automation.ts";
+import { reservationSettings } from "./reservation-policy.ts";
 import { z } from "zod";
 import { stockRedistributionSettings } from "../../../../../packages/schemas/src/sales-stock-redistribution.ts";
 import { publishErpWorkflowPrerequisite } from "../../platform/events/erp-workflow-events.ts";
@@ -26,13 +28,14 @@ const source = z.object({
   stockItemId: z.uuid(),
   quantity,
 });
-const reasonType = z.enum(["reservation", "cancellation", "revision"]);
+const reasonType = z.enum(["reservation", "cancellation", "revision", "expiry"]);
 const record = z.object({
   sourceKey: z.string(),
   actorId: z.string(),
   orderId: z.uuid(),
   reason: reasonType,
   generation: z.int(),
+  automationGeneration: z.int().optional(),
   movements: z.array(z.uuid()),
   excluded: z.array(z.uuid()),
   remaining: z.array(source),
@@ -104,6 +107,9 @@ export async function queueReleasedStock(
   reason: z.infer<typeof reasonType>,
   entries: readonly ReservationMovement[],
 ) {
+  const automation = reason === "expiry" ? await reservationSettings(tx, s) : null;
+  if (reason === "expiry" && (s.userId !== "worker" || !automation?.enabled))
+    throw new DomainError("SALES_STOCK_REDISTRIBUTION_STOPPED", 409);
   const released = entries.filter(({ reservedDelta }) => reservedDelta < 0);
   if (!released.length) return;
   const settings = await readStockRedistributionSettings(tx, s);
@@ -141,6 +147,7 @@ export async function queueReleasedStock(
       orderId,
       reason,
       generation: settings.version,
+      automationGeneration: automation?.version,
       movements,
       excluded: [...new Set(released.map(({ lineId }) => lineId))],
       remaining,
@@ -199,19 +206,24 @@ export const stockRedistributionJob: JobDef = {
       if (pending.status !== "queued" || String(pending.page) !== job.page)
         return;
       const config = await readStockRedistributionSettings(tx, s);
-      const member = await actorScope(
-        s.workspaceId,
-        s.projectId,
-        pending.actorId,
+      const automation = pending.reason === "expiry" ? await reservationSettings(tx, s) : null;
+      const member = pending.reason !== "expiry" && await actorScope(
+        s.workspaceId, s.projectId, pending.actorId,
       );
-      const actor = member && moduleScope(member, "sales");
+      const actor = pending.reason === "expiry"
+        ? (pending.actorId === "worker" && automation?.enabled &&
+            automation.version === pending.automationGeneration
+          ? { ...s, userId: "worker", role: "owner" as const }
+          : null)
+        : member && moduleScope(member, "sales");
       try {
         if (!config.enabled || config.version !== pending.generation || !actor)
           throw new DomainError("SALES_STOCK_REDISTRIBUTION_STOPPED", 409);
         await requireModule(tx, actor);
         authorize(actor, WRITE);
         await requireRunningProject(tx, actor);
-        await reservationStockPositions(tx, actor, [], true);
+        if (automation) await inReservationAutomation(tx, actor, "redistribution", () => reservationStockPositions(tx, actor, [], true));
+        else await reservationStockPositions(tx, actor, [], true);
       } catch (error) {
         if (
           !(error instanceof DomainError) ||
@@ -227,7 +239,7 @@ export const stockRedistributionJob: JobDef = {
         allocated: 0,
         allocatedLines: new Set<string>(),
       }));
-      const { more, visited, affected, skippedLines } = await distributeBacklog(
+      const distribute = () => distributeBacklog(
         tx,
         actor,
         receipts,
@@ -240,6 +252,9 @@ export const stockRedistributionJob: JobDef = {
           continue: true,
         },
       );
+      const { more, visited, affected, skippedLines } = await (automation
+        ? inReservationAutomation(tx, actor, "redistribution", distribute)
+        : distribute());
       const remaining = receipts.flatMap(
         ({ allocated, allocatedLines: _lines, ...entry }) =>
           entry.quantity > allocated

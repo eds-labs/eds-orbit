@@ -467,6 +467,10 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
                 <ReviewStatusBadge status={review.status} L={L} />
               </div>
               <CommerceOrderContext row={review} L={L} />
+              {review.reservationLifecycle?.expired &&
+                <Alert kind="info">{L("Eine Reservierung ist abgelaufen. Die offene Menge bleibt im Auftrag.", "A reservation expired. The outstanding quantity remains on the order.")}</Alert>}
+              {review.reservationLifecycle?.protected &&
+                <Alert kind="info">{L("Eine Reservierung ist vor der automatischen Freigabe geschützt.", "A reservation is protected from automatic release.")}</Alert>}
               <OrderReviewReasons reasons={review.reasons} L={L} />
               <ReviewActions
                 key={`${review.id}:${review.version}`}

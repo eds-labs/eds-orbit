@@ -969,27 +969,27 @@
     {
       "id": "BST-026",
       "owner": "AP04.02",
-      "state": "PARTIAL_FOLLOW_UP",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "P",
         "frontend": "P",
         "tests": "P"
       },
-      "scope": "AP04.02 / AP04.12 – native and channel lifecycle verified locally",
+      "scope": "STANDARD – native Sales reservation lifecycle, AP04.13",
       "implementation": {
         "base": "67897477aa536ae0f4bd229003baecc389a41335",
-        "state": "PARTIAL_FOLLOW_UP",
+        "state": "PR_READY",
         "layers": {
           "database": "verified",
-          "backend": "partial",
-          "frontend": "partial",
-          "tests": "partial"
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
         },
-        "finding": "Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy.",
-        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
-        "testExecution": "PASS_LOCAL_CHANNEL_LIFECYCLE_GENERAL_EXPIRY_OPEN",
-        "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
+        "finding": "Native Sales expiry is locally verified with project policies, exact reservation release through Inventory, payment and fulfillment protection, replay, and signal-gated reallocation. AP06 authority remains independent.",
+        "evidence": "AP04.13_IMPLEMENTATION.md",
+        "testExecution": "PASS_AP04_13_LOCAL_ACCEPTANCE",
+        "localTest": "apps/api/tests/sales-reservation-lifecycle.integration.test.ts"
       }
     },
     {
@@ -3770,6 +3770,23 @@
           "repositoryUnitSuite": "PASS_5381_WITH_4_SKIPPED"
         }
       }
+    },
+    "AP04.13": {
+      "branch": "codex/orbit-ap04-13-reservation-lifecycle",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
+      "pullRequest": null,
+      "evidence": "AP04.13_IMPLEMENTATION.md",
+      "blockedRequirements": [],
+      "verification": {
+        "nativeReservationExpiry": "PASS",
+        "ap0412CommerceAndWarehouseIntegration": "PASS_LOCAL_DRAFT_OVERLAY",
+        "realWorkerRestart": "PASS",
+        "upgradeAndRestore": "PASS_STOCK_AND_JOURNAL_FINGERPRINTS",
+        "authorizationAndRls": "PASS",
+        "chromiumAndWebKit": "PASS_DE_EN_STUDIO_AND_NATIVE"
+      },
+      "integrationGate": "docs/erp/requirements/erp-integration-gate-ap08-wf09.md"
     },
     "AP04.F": {
       "branch": "codex/orbit-ap04-f",

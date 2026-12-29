@@ -228,6 +228,7 @@ describe("module contributions", () => {
       "sales_order_batch",
       "sales_recurring_period",
       "sales_recurring_template",
+      "sales_reservation_lifecycle_settings",
       "sales_shipping_readiness_policy",
       "sales_stock_redistribution",
       "sales_stock_redistribution_settings",
