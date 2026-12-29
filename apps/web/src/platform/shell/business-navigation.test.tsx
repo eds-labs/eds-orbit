@@ -140,6 +140,7 @@ describe("business navigation projection", () => {
       "Lager und Lagerplätze",
       "Versand & Retouren",
       "E-Commerce",
+      "Packtische",
     ]);
     expect(labels("finance-contracts", "de")).toEqual([
       "Übersicht",
@@ -239,6 +240,14 @@ describe("business navigation projection", () => {
     ).toBe(false);
   });
 
+  it("shows Packtisch only for an effectively enabled owner", () => {
+    expect(moduleShown(undefined, "packtisch", true, "owner")).toBe(false);
+    expect(moduleShown([{ id: "packtisch", enabled: true, effectiveEnabled: false, access: "owner" }], "packtisch", true, "owner")).toBe(false);
+    expect(moduleShown([{ id: "packtisch", enabled: true, effectiveEnabled: true, access: "editor" }], "packtisch", true, "owner")).toBe(false);
+    expect(moduleShown([{ id: "packtisch", enabled: true, effectiveEnabled: true, access: "owner" }], "packtisch", true, "owner")).toBe(true);
+    expect(fixture(["packtisch"]).nav.groups.flatMap((group) => group.entries.map(({ key }) => key))).not.toContain("packtisch");
+  });
+
   it("independently gates every area entry, omits empty areas and does not restore feature-hidden routes", () => {
     const { nav } = fixture([
       "marketing",
@@ -275,6 +284,7 @@ describe("business navigation projection", () => {
       "inventory-warehouses",
       "logistics",
       "commerce-overview",
+      "packtisch",
     ]);
     expect(businessActiveKey(nav, route("content"))).toBeUndefined();
     expect(

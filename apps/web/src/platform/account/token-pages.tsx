@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { post, useMutation } from "@/lib/api";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
+import { AccountFactorForm, verifyAccountFactor } from "./account-factor-form";
 import { DataForm, str } from "@/platform/ui/form";
 import { useStandalone } from "@/platform/shell/standalone-context";
 import { errorText, orgRoleLabel, projectRoleLabel } from "@/platform/administration/texts";
@@ -51,6 +52,7 @@ export function InviteView() {
   const token = useFragmentToken();
   const view = useMutation();
   const accept = useMutation();
+  const [needsFactor, setNeedsFactor] = useState(false);
   const [invitation, setInvitation] = useState<InvitationView | null>(null);
   useEffect(() => {
     if (!token) return;
@@ -95,7 +97,21 @@ export function InviteView() {
               ? "Für diese Adresse gibt es schon ein Konto. Melde dich an, um die Einladung anzunehmen."
               : "This address already has an account. Sign in to accept the invitation."}
           </p>
-          <DataForm
+          {needsFactor ? (
+            <AccountFactorForm
+              locale={locale}
+              pending={accept.pending}
+              error={errorText(accept.error, locale)}
+              verify={async (code, recovery) => {
+                const ok = await accept.run(async () => {
+                  await verifyAccountFactor(code, recovery);
+                  setNeedsFactor(false);
+                  return post("/invitations/accept", { token });
+                });
+                if (ok) await done();
+              }}
+            />
+          ) : <DataForm
             fields={[
               {
                 name: "password",
@@ -109,15 +125,19 @@ export function InviteView() {
             submitLabel={de ? "Anmelden und annehmen" : "Sign in and accept"}
             onSubmit={async (v) => {
               const ok = await accept.run(async () => {
-                await post("/auth/sign-in/email", {
+                const result = await post<{ twoFactorRedirect?: boolean }>("/auth/sign-in/email", {
                   email: invitation.email,
                   password: String(v.password),
                 });
+                if (result.twoFactorRedirect) {
+                  setNeedsFactor(true);
+                  return null;
+                }
                 return post("/invitations/accept", { token });
               });
               if (ok) await done();
             }}
-          />
+          />}
         </>
       ) : (
         <DataForm

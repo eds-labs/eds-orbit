@@ -41,6 +41,7 @@ Object.assign(process.env, {
   ORBIT_FINANCE: "true",
   ORBIT_PURCHASING: "true",
   ORBIT_REPRESENTATIVES: "true",
+  ORBIT_PACKTISCH: "true",
   ORBIT_COMMERCE: "true",
   ORBIT_COMMERCE_CHANNEL_CONTENT: "true",
   ORBIT_COMMERCE_CHANNEL_PRICING: "true",
@@ -139,6 +140,10 @@ const PUBLIC_ROUTES = [
   "POST /api/customer-portal/{projectId}/register",
   // OAuth authorization server metadata (RFC 8414), public by design.
   "GET /.well-known/oauth-authorization-server/api/auth",
+  // Native OAuth validates the protocol request before consulting an account.
+  "GET /api/packtisch-auth/oauth2/authorize",
+  "POST /api/packtisch-auth/oauth2/token",
+  "POST /api/packtisch-auth/oauth2/revoke",
   "GET /api/google-drive/callback",
   "GET /api/health/agent-scheduler",
   "GET /api/health/postiz",
@@ -525,6 +530,19 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
           .map((role) => `${key} [${role}]: ${roles[role]}`),
       );
     expect(reached).toEqual([]);
+  });
+
+  it("covers all 29 Packtisch operations with the intended cookie policy", () => {
+    const operations = Object.entries(actual).filter(([key]) =>
+      key.includes("/packtisch/"),
+    );
+    expect(operations).toHaveLength(29);
+    for (const [key, roles] of operations) {
+      expect(roles.anonymous, key).toBe("unauthenticated");
+      if (key.includes("/api/desktop/")) {
+        expect(Object.values(roles), key).toEqual(ROLES.map(() => "unauthenticated"));
+      }
+    }
   });
 
   it("never rate-limits, times out or fails with a server error", () => {

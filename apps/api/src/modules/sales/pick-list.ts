@@ -1,3 +1,4 @@
+import { publishPackTaskOnConfirmedPick } from "../../platform/packtisch/assignments.ts";
 import { publishErpWorkflowPrerequisite } from "../../platform/events/erp-workflow-events.ts";
 import { randomUUID } from "node:crypto";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -355,6 +356,12 @@ async function confirmPick(
       confirmedBy: scope.userId,
     },
   });
+  await publishPackTaskOnConfirmedPick(tx, scope, {
+    id: orderId,
+    version: order.version,
+    methodId: order.deliveryDetails?.shippingMethod?.id,
+    promisedDeliveryOn: order.promisedDeliveryOn,
+  }, row.id, plan);
   await audit(tx, scope, "sales.pick-list.confirmed", row.id, { orderId });
   await publishErpWorkflowPrerequisite(tx, scope, orderId, "pick");
   return receipt(row);

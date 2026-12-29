@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { Button } from "@orbit/design-system";
+import { ConnectedStation } from "./connected-station";
 import { createRoot } from "react-dom/client";
 import {
   appearanceMode,
@@ -27,11 +31,29 @@ export function applyAppearance(mode: ReturnType<typeof appearanceMode>) {
 
 const selectedAppearance = readAppearance();
 applyAppearance(selectedAppearance);
-createRoot(document.getElementById("root")!).render(
-  <Packtisch
-    ports={stationPorts()}
-    hardware={hardwarePorts()}
-    appearance={selectedAppearance}
-    onAppearance={applyAppearance}
-  />,
-);
+function StationRoot() {
+  const native = isTauri();
+  const [demo, setDemo] = useState(!native);
+  return (
+    <div>
+      {native &&
+        (demo ? (
+          <Button variant="ghost" onClick={() => setDemo(false)}>
+            Mit Orbit ERP verbinden
+          </Button>
+        ) : (
+          <ConnectedStation onDemo={() => setDemo(true)} />
+        ))}
+      {demo && (
+        <Packtisch
+          ports={stationPorts()}
+          hardware={hardwarePorts()}
+          appearance={selectedAppearance}
+          onAppearance={applyAppearance}
+        />
+      )}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<StationRoot />);

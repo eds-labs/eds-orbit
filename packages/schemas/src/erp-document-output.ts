@@ -67,7 +67,10 @@ export const printState = z.enum([
 ]);
 export const printAttempt = z.strictObject({
   id: outputId,
-  executor: z.enum(["browser", "test"]),
+  executor: z.enum(["browser", "test", "device"]),
+  deviceId: outputId.optional(),
+  stationId: outputId.optional(),
+  requestId: outputId.optional(),
   state: printState,
   at: z.iso.datetime(),
   expiresAt: z.iso.datetime(),

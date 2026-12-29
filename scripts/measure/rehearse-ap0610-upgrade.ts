@@ -31,8 +31,8 @@ const readLedger = async (directory: string) => {
     `SELECT migration_name, checksum, finished_at IS NOT NULL AND rolled_back_at IS NULL AS complete
      FROM _prisma_migrations ORDER BY migration_name`,
   )).rows;
-  const expected = readdirSync(directory, { withFileTypes: true }).filter(entry => entry.isDirectory())
-    .map(entry => ({ migration_name: entry.name, checksum: digest(readFileSync(join(directory, entry.name, "migration.sql"))), complete: true }));
+  const expected = readdirSync(directory, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
+    .map(name => ({ migration_name: name, checksum: digest(readFileSync(join(directory, name, "migration.sql"))), complete: true }));
   assert.deepEqual(rows, expected);
   return rows;
 };
@@ -76,12 +76,14 @@ try {
   setEntitlementsResolver(() => ({ ...defaultEntitlements(), modulesAllowed: new Set([...defaultEntitlements().modulesAllowed!, "commerce"]) }));
   const effective = ["channel.read", "stock.read", "sync.read", "sync.report"];
   const seed = async (label: string) => {
-    const user = await authDb.user.create({ data: { id: randomUUID(), email: `${label}@example.invalid`, name: label } });
-    const workspace = await authDb.workspace.create({ data: { name: label, members: { create: { userId: user.id, role: "owner" } } } });
+    const userId = randomUUID();
+    // The historical role writes only columns present in the AP06.09 schema.
+    await authDb.$executeRaw`INSERT INTO "user" (id, name, email, "updatedAt") VALUES (${userId}, ${label}, ${`${label}@example.invalid`}, CURRENT_TIMESTAMP)`;
+    const workspace = await authDb.workspace.create({ data: { name: label, members: { create: { userId, role: "owner" } } } });
     const project = await authDb.project.create({ data: { name: label, workspaceId: workspace.id } });
     const tenant = { workspaceId: workspace.id, projectId: project.id };
     await authDb.organizationModule.create({ data: { workspaceId: workspace.id, moduleId: "commerce", enabled: true } });
-    const scope = { ...tenant, userId: user.id, role: "owner" as const };
+    const scope = { ...tenant, userId, role: "owner" as const };
     return scoped(workspace.id, project.id, async tx => {
       await tx.projectModule.createMany({ data: ["commerce", "inventory"].map(moduleId => ({ ...tenant, moduleId, moduleVersion: "1.0.0", enabled: true })) });
       await materializeBaseUnit(tx, scope, "piece");
@@ -117,8 +119,12 @@ try {
     deploy("scripts/db-deploy.ts");
     deploy("scripts/db-deploy.ts");
     const after = await readLedger(migrationDir);
-    assert.deepEqual(after.slice(0, 228), before);
-    assert.equal(after.length, 234);
+    const originalNames = new Set(before.map(row => row.migration_name));
+    const added = after.filter(row => !originalNames.has(row.migration_name)).map(row => row.migration_name);
+    assert.deepEqual(after.filter(row => originalNames.has(row.migration_name)), before);
+    assert.equal(added.filter(name => /_commerce_/.test(name)).length, 6);
+    assert.equal(added.filter(name => /_packtisch_/.test(name)).length, 4);
+    assert.equal(after.length, 238);
     const issue = (fixture: typeof primary) => issueCommerceKey(fixture.scope, fixture.installation.id, {
       name: "AP06.10 upgrade fixture", expectedRevision: fixture.installation.revision, confirmWrite: true,
       scopes: effective.map(scope => "commerce:" + scope), grants: [{ channelId: fixture.channel.id, capabilities: effective }],
@@ -146,7 +152,7 @@ try {
       await app.close();
     }
     const evidence = { baseline, fingerprint, baselineMigrations: before.length, finalMigrations: after.length,
-      added: after.slice(228).map(row => row.migration_name), checksumsMatch: true, repeatDeploy: true,
+      added, checksumsMatch: true, repeatDeploy: true,
       legacyV1SnapshotStatus: 200, legacyV1CursorStatus: 200, foreignV1Status: 404, realRoleIsolation: true };
     writeFileSync(".runtime/ap0610-upgrade-228.json", JSON.stringify(evidence, null, 2) + "\n", { mode: 0o600 });
     console.log(JSON.stringify(evidence));

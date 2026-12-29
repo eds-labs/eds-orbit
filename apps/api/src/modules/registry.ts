@@ -1,3 +1,13 @@
+import { bindPackTaskPublisher } from "../platform/packtisch/assignments.ts";
+import { publishPackTask } from "./packtisch/assignment.ts";
+import { bindPackPrint, type PackPrintPort } from "../platform/packtisch/print-port.ts";
+import { requireDocumentOutput } from "./erp-workflows/output/access.ts";
+import {
+  acknowledgePrint, claimDevicePrint, inspectDevicePrint, queuePrint, readPrintPdf,
+  renewDevicePrint, reprint,
+} from "./erp-workflows/output/print.ts";
+import { wakePrintedRuns } from "./erp-workflows/output/print-wake.ts";
+import { packtischModule } from "./packtisch/manifest.ts";
 import { analyticsModule } from "./analytics/manifest.ts";
 import { analyticsContributions } from "./analytics/contributions.ts";
 import { installedModuleDefinitions, moduleDefinition } from "../../../../packages/module-contracts/src/catalog.ts";
@@ -132,6 +142,7 @@ const implementations: readonly ServerModule[] = [
   representativesModule,
   commerceModule,
   logisticsModule,
+  packtischModule,
   contractsModule,
   customer_portalModule,
   hrModule,
@@ -365,6 +376,12 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
  * the platform. The API, the worker and the test setup call it at startup.
  */
 export function registerModules(): ValidatedRegistry {
+  bindPackTaskPublisher(publishPackTask);
+  const packPrint: PackPrintPort = {
+    requireDocumentOutput, acknowledgePrint, claimDevicePrint, inspectDevicePrint,
+    queuePrint, readPrintPdf, renewDevicePrint, reprint, wakePrintedRuns,
+  };
+  bindPackPrint(packPrint);
   const registry = moduleRegistry();
   const platform = { ...platformContributions, routes: applicationPlatformRoutes };
   registerContributions(registry, platform, {

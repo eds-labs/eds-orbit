@@ -6,6 +6,7 @@ fn main() {
             "mock_scale",
             "mock_print",
             "hardware_request",
+            "orbit_request",
         ]),
     ))
     .expect("Packtisch Tauri manifest is valid");

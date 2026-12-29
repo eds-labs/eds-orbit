@@ -14,6 +14,12 @@ pub(crate) struct HardwareState {
     operations: Arc<AtomicUsize>,
 }
 
+impl HardwareState {
+    pub(crate) fn manager(&self) -> Option<Arc<DeviceManager>> {
+        self.manager.clone()
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(
     tag = "type",

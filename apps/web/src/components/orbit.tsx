@@ -1802,7 +1802,9 @@ function Authentication({
   onDone: () => void;
 }) {
   const t: Text = (k) => translate(locale, k);
-  const mutation = useMutation(onDone);
+  const mutation = useMutation();
+  const [factorRequired, setFactorRequired] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
   const de = locale === "de";
   const fields: FormField[] = [
     ...(setup
@@ -1910,7 +1912,12 @@ function Authentication({
                 : "Sign in to continue your work."}
           </p>
           <DataForm
-            fields={fields}
+            fields={factorRequired ? [{
+              name: "code", required: true,
+              label: useRecovery
+                ? de ? "Wiederherstellungscode" : "Recovery code"
+                : de ? "Code aus der Authenticator-App" : "Authenticator code",
+            }] : fields}
             pending={mutation.pending}
             error={mutation.error}
             submitLabel={
@@ -1926,6 +1933,19 @@ function Authentication({
             onSubmit={(v) =>
               mutation
                 .run(async () => {
+                  if (factorRequired) {
+                    await post(useRecovery
+                      ? "/auth/two-factor/verify-backup-code" : "/auth/two-factor/verify-totp",
+                      { code: str(v, "code") });
+                    const oauthQuery = oauthLogin ? signedQuery(window.location.search) : null;
+                    if (oauthQuery) {
+                      const original = new URLSearchParams(oauthQuery);
+                      for (const key of ["sig", "ba_iat", "ba_param", "ba_pl", "exp"])
+                        original.delete(key);
+                      window.location.assign(`/api/auth/oauth2/authorize?${original}`);
+                    } else onDone();
+                    return;
+                  }
                   if (setup)
                     await post("/setup", {
                       name: str(v, "name"),
@@ -1934,7 +1954,7 @@ function Authentication({
                       password: String(v.password),
                       setupToken: String(v.setupToken),
                     });
-                  await signIn({
+                  const needsFactor = await signIn({
                     post,
                     navigate: (url) => window.location.assign(url),
                     email: str(v, "email"),
@@ -1943,11 +1963,18 @@ function Authentication({
                       ? signedQuery(window.location.search)
                       : null,
                   });
+                  if (needsFactor) setFactorRequired(true);
+                  else onDone();
                 })
                 .then(() => {})
             }
           />
-          {!setup && passwordReset && (
+          {factorRequired && <Button variant="ghost" onClick={() => setUseRecovery(!useRecovery)}>
+            {useRecovery
+              ? de ? "Authenticator-Code verwenden" : "Use an authenticator code"
+              : de ? "Wiederherstellungscode verwenden" : "Use a recovery code"}
+          </Button>}
+          {!factorRequired && !setup && passwordReset && (
             <Link className="auth-forgot" href="/reset-password">
               {t("forgotPassword")}
             </Link>

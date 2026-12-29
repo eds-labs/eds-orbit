@@ -27,7 +27,7 @@ fn virtual_queue_accepts_a4_and_label() {
             ConfigChange::Device {
                 device: InstalledDevice {
                     id: "virtual-queue".into(),
-                    name: queue,
+                    name: queue.clone(),
                     profile_id: "builtin-os-pdf".into(),
                     profile_version: 1,
                     target_id: Some(target.id),
@@ -94,6 +94,68 @@ fn virtual_queue_accepts_a4_and_label() {
             );
             std::thread::sleep(Duration::from_millis(100));
         }
+    }
+
+    if let Some(directory) = capture_dir {
+        use sha2::{Digest, Sha256};
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let path = directory.join("job-1.spool");
+        while !path.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let bytes = std::fs::read(path)
+            .expect("capture a synthetic PDF before testing the authorized path");
+        let digest = Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>();
+        let params = PrintParameters::for_document(DocumentType::DeliveryNote);
+        let revision = manager.snapshot(None).unwrap().config.revision;
+        manager
+            .configure(
+                revision,
+                ConfigChange::Route {
+                    route: PrintRoute {
+                        document_type: DocumentType::DeliveryNote,
+                        device_id: "virtual-queue".into(),
+                        parameters: params.clone(),
+                    },
+                },
+            )
+            .unwrap();
+        let request_id = uuid::Uuid::new_v4().simple().to_string();
+        let receipt = manager
+            .submit_approved_pdf(
+                request_id.clone(),
+                &queue,
+                DocumentType::DeliveryNote,
+                params.clone(),
+                &bytes,
+                &digest,
+            )
+            .unwrap();
+        assert_eq!(receipt.state, PrintOutcome::Accepted);
+        assert!(receipt.spool_id.is_some());
+        let replay = manager
+            .submit_approved_pdf(
+                request_id,
+                &queue,
+                DocumentType::DeliveryNote,
+                params,
+                &bytes,
+                &digest,
+            )
+            .unwrap();
+        assert_eq!(receipt, replay);
+        assert_eq!(
+            manager.reprint(
+                &receipt.id,
+                uuid::Uuid::new_v4().simple().to_string(),
+                "Fixture".into()
+            ),
+            Err(HardwareError::ReconciliationRequired),
+        );
+        println!("Authorized PDF submitted and replayed as one OS job.");
     }
 
     drop(manager);

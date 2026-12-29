@@ -78,7 +78,18 @@ const ERP_WORKFLOW_UPDATES = {
 };
 const ERP_WORKFLOW_TABLES = Object.keys(ERP_WORKFLOW_UPDATES);
 
+const PACK_TABLES = [
+  "PackWorkstation",
+  "PackDevice",
+  "PackStationGrant",
+  "PackPilotRoute",
+  "PackTask",
+  "PackSession",
+  "PackReceipt",
+];
+
 const PROJECT_TABLES = [
+  ...PACK_TABLES,
   "SalesOrderDraftCounter",
   "SalesPriceList",
   "SalesPriceListRevision",
@@ -445,6 +456,7 @@ const AUTH_ONLY_TABLES = [
   "session",
   "user",
   "verification",
+  "twoFactor",
 ];
 const SYSTEM_TABLES = ["_prisma_migrations"];
 // Control plane with forced row-level security that the business role may
@@ -481,6 +493,12 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
   {
     // Append-only audit log.
     AuditEvent: [true, true, false, false],
+    PackWorkstation: [true, true, true, false],
+    PackDevice: [true, true, true, false],
+    PackPilotRoute: [true, true, true, false],
+    PackTask: [true, true, true, false],
+    PackSession: [true, true, true, false],
+    PackReceipt: [true, true, false, false],
     SalesOrderDraftCounter: [true, true, false, false],
     SalesPriceList: [true, true, false, false],
     SalesPriceListRevision: [true, true, false, false],
@@ -1574,12 +1592,13 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           snapshot: { code: packaging.code }, selectionKey: "fixture:selection",
         },
       });
-      await tx.salesPickConfirmation.create({
+      const tracePick = await tx.salesPickConfirmation.create({
         data: {
           ...projectScope, id: randomUUID(), orderId: traceOrder.id, requestId: randomUUID(),
           requestHash: "fixture-request", previewToken: "fixture-preview", progressToken: "fixture-progress", payload: {}, confirmedBy: s.userId,
         },
       });
+      await seedPacktisch(tx, s, warehouse.id, traceOrder.id, tracePick.id);
       const traceLine = await tx.financeSaleLine.create({
         data: {
           ...projectScope, id: randomUUID(), orderId: traceOrder.id, itemId: tracedItem.id,
@@ -2354,6 +2373,33 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceChannelMediaRelease.create({
       data: { ...content, assignmentId: randomUUID(), versionId: randomUUID(), releasedBy: randomUUID() },
     });
+  }
+
+  async function seedPacktisch(tx: DbTx, s: Scope, warehouseId: string, orderId: string, pickId: string) {
+    const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
+    const station = await tx.packWorkstation.create({ data: {
+      ...scope, id: randomUUID(), warehouseId, name: "Synthetic workstation", site: "RLS",
+    } });
+    const device = await tx.packDevice.create({ data: {
+      ...scope, id: randomUUID(), stationId: station.id, label: "Synthetic device",
+    } });
+    await tx.packStationGrant.create({ data: {
+      ...scope, stationId: station.id, userId: s.userId, role: "operator",
+    } });
+    const route = await tx.packPilotRoute.create({ data: {
+      ...scope, id: randomUUID(), warehouseId, methodId: randomUUID(),
+    } });
+    const task = await tx.packTask.create({ data: {
+      ...scope, id: randomUUID(), orderId, pickId, warehouseId, routeId: route.id,
+      methodId: route.methodId, routeRevision: 1, methodRevision: 1, status: "claimed", snapshot: {},
+    } });
+    const session = await tx.packSession.create({ data: {
+      ...scope, id: randomUUID(), taskId: task.id, stationId: station.id, deviceId: device.id,
+      orderId, userId: s.userId, status: "paused", leaseUntil: new Date(0), draft: {},
+    } });
+    await tx.packReceipt.create({ data: {
+      ...scope, sessionId: session.id, requestId: randomUUID(), requestHash: "fixture", result: {},
+    } });
   }
 
   async function seedErpWorkflow(tx: DbTx, s: Scope, orderId: string) {
@@ -4083,6 +4129,31 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       });
   });
 
+  it("keeps Packtisch data within the business scope and factor secrets in auth", async () => {
+    const [factor] = await authDb.$queryRaw<{ allowed: boolean }[]>`
+      SELECT bool_and(has_table_privilege(current_user, '"twoFactor"', verb)) AS allowed
+      FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS grant_info(verb)
+    `;
+    expect(factor?.allowed).toBe(true);
+    for (const table of PACK_TABLES) {
+      const [auth] = await authDb.$queryRaw<{ allowed: boolean }[]>`
+        SELECT bool_or(has_table_privilege(current_user, ${'"' + table + '"'}, verb)) AS allowed
+        FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) AS grant_info(verb)
+      `;
+      expect(auth?.allowed, table).toBe(false);
+      for (const target of [b, c]) {
+        const [row] = await asScope(target, (tx) =>
+          tx.$queryRawUnsafe<{ data: unknown }[]>(`SELECT to_jsonb(p) AS data FROM "${table}" p LIMIT 1`),
+        );
+        const denied = await attempt(a,
+          `INSERT INTO "${table}" SELECT * FROM jsonb_populate_record(NULL::"${table}", $1::jsonb)`,
+          JSON.stringify(row!.data),
+        );
+        expect(denied.error, table).toMatch(/row-level security policy/);
+      }
+    }
+  });
+
   it("blocks foreign workflow writes across project and workspace boundaries", async () => {
     for (const target of [b, c]) {
       for (const [table, [column]] of Object.entries(ERP_WORKFLOW_UPDATES)) {
@@ -4625,6 +4696,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
         t === "SalesOrderDraftCounter" ||
         t === "ErpTaxClassRate" ||
         ERP_WORKFLOW_TABLES.includes(t) ||
+        PACK_TABLES.includes(t) ||
         t === "ProjectCompanyData",
     ))
       expect({ table, rows: await visible(doomed, table, doomed) }).toEqual({

@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod hardware;
+mod orbit;
 
 use orbit_desktop_core::{
     DeviceFault, LabelFixture, MockStation, PrintReceipt, Printer, Scale, ScaleReading,
@@ -49,7 +50,8 @@ fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         mock_scan,
         mock_scale,
         mock_print,
-        hardware::hardware_request
+        hardware::hardware_request,
+        orbit::orbit_request
     ])
 }
 
@@ -57,6 +59,7 @@ fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
             hardware::install(app);
+            orbit::install(app);
             let config = &app.config().app.windows[0];
             #[cfg(feature = "ipc-smoke")]
             let handle = app.handle().clone();

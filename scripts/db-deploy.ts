@@ -133,6 +133,7 @@ try {
     "session",
     "account",
     "verification",
+    "twoFactor",
     "Workspace",
     "WorkspaceMember",
     "Project",
@@ -303,6 +304,11 @@ try {
   await migrator.query(
     `GRANT SELECT,INSERT,UPDATE,DELETE ON ${business.map(identifier).join(",")} TO orbit_app`,
   );
+  await migrator.query(`
+    GRANT SELECT, INSERT, UPDATE ON "PackWorkstation", "PackDevice", "PackPilotRoute", "PackTask", "PackSession" TO orbit_app;
+    GRANT SELECT, INSERT, UPDATE, DELETE ON "PackStationGrant" TO orbit_app;
+    GRANT SELECT, INSERT ON "PackReceipt" TO orbit_app;
+  `);
   await migrator.query('REVOKE DELETE ON "OrganizationModule","OrganizationEntitlement" FROM orbit_auth');
   await migrator.query('GRANT SELECT,INSERT,UPDATE ON "SeoGeoPrompt" TO orbit_app');
   // AP03 history is append-only for the application; tenant teardown still cascades.
