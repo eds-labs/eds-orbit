@@ -19,7 +19,8 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP04.13 (BST-026) | The [ERP integration gate](requirements/erp-integration-gate-ap08-wf09.md) records acceptance of the native Sales reservation lifecycle with AP02.8 and AP04.12. The project expiry switch defaults to off. |
 | AP06.09 | Orbit Production runs `abdffbed` as of 2026-12-29. The rollout applied 15 approved migrations, confirmed eight healthy services and verified that all eight Commerce flags were off. [Acceptance record](requirements/orbit-erp-ap06/AP06.09.md#recorded-verification) and [production rollout evidence](requirements/orbit-erp-ap06/AP06.09.md#production-rollout). |
 | AP06.10–12 and AP08-WF.09 | Integrated workflows and connector pilot have separate acceptance. The pilot must verify platform counter identity, publication and closure evidence, reconciliation and representative load. [AP06 follow-up packages](requirements/orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages). |
-| AP PACK 01.G | The [integration and acceptance gate](requirements/ap-pack-01-g-acceptance.md) tracks PR #238, its Main baseline, and the required Windows, macOS, ERP and migration proofs. |
+| AP PACK 01.G | [PR #238](https://github.com/eds-labs/eds-orbit/pull/238) reached main at `ac6b60c0` with `[skip cd]`. The [acceptance gate](requirements/ap-pack-01-g-acceptance.md) records the integration baseline and checks. |
+| AP PACK 02 | [Connected station acceptance](requirements/ap-pack-02-acceptance.md) tracks the touch workflow, ERP and native verification, and separate pilot gates. |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 

@@ -344912,6 +344912,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                q?: string;
             };
             header?: never;
             path: {
@@ -344940,6 +344941,9 @@ export interface operations {
                             /** Format: uuid */
                             methodId: string;
                             orderReference: string;
+                            customer?: null | string;
+                            methodName?: null | string;
+                            positionCount?: number;
                             /** Format: date */
                             deliveredOn: string;
                             promisedDeliveryOn: string | null;
@@ -344967,6 +344971,9 @@ export interface operations {
                             /** Format: uuid */
                             methodId: string;
                             orderReference: string;
+                            customer?: null | string;
+                            methodName?: null | string;
+                            positionCount?: number;
                             /** Format: date */
                             deliveredOn: string;
                             promisedDeliveryOn: string | null;
@@ -345090,6 +345097,7 @@ export interface operations {
                         status: string;
                         /** Format: uuid */
                         methodId: string;
+                        methodName?: null | string;
                         blocker: null | string;
                         groups: {
                             /** Format: uuid */
@@ -345196,6 +345204,7 @@ export interface operations {
                         status: string;
                         /** Format: uuid */
                         methodId: string;
+                        methodName?: null | string;
                         blocker: null | string;
                         groups: {
                             /** Format: uuid */
@@ -345385,6 +345394,8 @@ export interface operations {
                 "application/json": {
                     /** Format: uuid */
                     taskId: string;
+                } | {
+                    barcode: string;
                 };
             };
         };
@@ -345587,7 +345598,9 @@ export interface operations {
     };
     GET__api_desktop_v1_projects__projectId_packtisch_sessions__id: {
         parameters: {
-            query?: never;
+            query?: {
+                observationId?: string;
+            };
             header?: never;
             path: {
                 projectId: string;
@@ -346390,6 +346403,16 @@ export interface operations {
                                 };
                             };
                         }[];
+                        printJobs: {
+                            /** @enum {string} */
+                            kind: "label" | "delivery";
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
+                        }[];
                     };
                 };
             };
@@ -346457,6 +346480,16 @@ export interface operations {
                                     insurance: boolean;
                                 };
                             };
+                        }[];
+                        printJobs: {
+                            /** @enum {string} */
+                            kind: "label" | "delivery";
+                            /** Format: uuid */
+                            sourceId: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            state: "blocked" | "queued" | "claimed" | "accepted" | "printed" | "failed" | "unknown";
                         }[];
                     };
                 };

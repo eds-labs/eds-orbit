@@ -1,7 +1,7 @@
 import { salesPickListPreviewView } from "../../../packages/schemas/src/sales-pick-list.ts";
-import { claimPackTask, mutatePackSession, packQueue, packRecoveries, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
+import { claimPackBarcode, mutatePackSession, packQueue, packRecoveries, readPackSession, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
 import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
-import { handoverPackShipment, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
+import { handoverPackShipment, packShipmentStatus, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
@@ -975,6 +975,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       return [await makeStation(), await makeStation()] as const;
     });
     try {
+      const barcode = `ORBIT:${orderId}`;
+      await expect(fixture.run((tx, scope) => claimPackBarcode(tx, scope, bindings[0], barcode)))
+        .rejects.toMatchObject({ code: "PACKTISCH_ORDER_NOT_READY" });
       const ready = await read(path);
       await okay(claim(path, ready.readinessToken!));
       const task = await fixture.run((tx) => tx.packTask.findFirstOrThrow({ where: { orderId } }));
@@ -982,9 +985,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       expect((await fixture.run(listPackStations)).held)
         .toContainEqual(expect.objectContaining({ id: task.id, status: "ready" }));
       const queue = await fixture.run((tx, s) => packQueue(tx, s, bindings[0], 20));
-      expect(queue.items).toContainEqual(expect.objectContaining({ id: task.id, promisedDeliveryOn: "2027-01-15" }));
+      expect(queue.items).toContainEqual(expect.objectContaining({
+        id: task.id, promisedDeliveryOn: "2027-01-15", positionCount: 1,
+      }));
+      const orderRef = queue.items.find((row) => row.id === task.id)!.orderReference;
+      expect((await fixture.run((tx, s) => packQueue(tx, s, bindings[0], 1, undefined, orderRef))).items)
+        .toEqual([expect.objectContaining({ id: task.id, orderReference: orderRef })]);
       const competing = await Promise.allSettled(bindings.map((binding) =>
-        fixture.run((tx, scope) => claimPackTask(tx, scope, binding, task.id))));
+        fixture.run((tx, scope) => claimPackBarcode(tx, scope, binding, barcode))));
       expect(competing.filter((result) => result.status === "fulfilled")).toHaveLength(1);
       const winnerIndex = competing.findIndex((result) => result.status === "fulfilled");
       const result = competing[winnerIndex];
@@ -1000,6 +1008,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       const replayed = await fixture.run((tx, s) => mutatePackSession(tx, s, keeper, result.value.id, scan));
       expect(scanned).toEqual(replayed);
       expect(scanned.draft.pieces[0]!.positions[0]!.quantity).toBe("1");
+      expect((await fixture.run((tx, s) => readPackSession(tx, s, keeper, scanned.id, scan.requestId))).observation)
+        .toEqual({ requestId: scan.requestId, outcome: "accepted" });
+      const uncertain = { ...scan, requestId: randomUUID(), revision: scanned.revision };
+      expect((await fixture.run((tx, s) => readPackSession(tx, s, keeper, scanned.id, uncertain.requestId))).observation)
+        .toBeUndefined();
+      await expect(fixture.run((tx, s) => readPackSession(
+        tx, s, { ...keeper, deviceId: randomUUID() }, scanned.id, scan.requestId,
+      ))).rejects.toMatchObject({ code: "NOT_FOUND" });
+      const renewed = await fixture.run((tx, s) => mutatePackSession(tx, s, keeper, scanned.id, {
+        type: "renew", requestId: randomUUID(), generation: scanned.generation, revision: scanned.revision,
+      }));
+      await expect(fixture.run((tx, s) => mutatePackSession(tx, s, keeper, scanned.id, uncertain)))
+        .rejects.toMatchObject({ code: "PACKTISCH_REVISION_CHANGED" });
+      expect(renewed.draft).toEqual(scanned.draft);
       await fixture.run((tx) => tx.packSession.update({
         where: { id: scanned.id }, data: { leaseUntil: new Date(0) },
       }));
@@ -1015,7 +1037,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       expect((await fixture.run((tx, s) => packRecoveries(tx, s, { ...other, role: "operator" }))).items).toEqual([]);
       const takeover = await fixture.run((tx, s) => resolvePackSession(tx, s, other, scanned.id, {
         action: "takeover", reason: "Verified physical contents of the first parcel",
-        requestId: randomUUID(), generation: scanned.generation, revision: scanned.revision,
+        requestId: randomUUID(), generation: renewed.generation, revision: renewed.revision,
       }));
       expect(takeover.generation).toBeGreaterThan(scanned.generation);
       await expect(fixture.run((tx, s) => mutatePackSession(tx, s, keeper, scanned.id, scan)))
@@ -1057,6 +1079,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         payload: Buffer.from("%PDF-1.4\n% synthetic local Packtisch label\n%%EOF\n"),
       });
       expect(upload.statusCode, upload.body).toBe(200);
+      expect(await fixture.run((tx, s) => packShipmentStatus(tx, s, other, first.id))).toMatchObject({
+        deliveryId: first.deliveryId, printJobs: [],
+        shipments: [{ shipmentId: shipment.shipmentId, labelFileId: upload.json().id }],
+      });
       const handover = {
         shipmentId: shipment.shipmentId, requestId: randomUUID(),
         confirmed: true as const, labelFileId: upload.json().id as string,

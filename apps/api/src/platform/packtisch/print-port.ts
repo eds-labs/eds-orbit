@@ -16,6 +16,23 @@ export type PackPrintDevice = {
 
 export type PackPrintPort = {
   requireDocumentOutput(): void;
+  listStationPrintStatus(
+    tx: DbTx,
+    s: Scope,
+    location: { site: string; workplace: string },
+    sources: {
+      kind: "label" | "delivery";
+      sourceId: string;
+      labelFileId?: string;
+    }[],
+  ): Promise<
+    {
+      kind: "label" | "delivery";
+      sourceId: string;
+      id: string;
+      state: PrintJobView["state"];
+    }[]
+  >;
   queuePrint(
     tx: DbTx,
     s: Scope,

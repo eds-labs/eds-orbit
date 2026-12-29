@@ -7,23 +7,24 @@
         (button) => button.textContent.trim() === text,
       );
     let demo;
-    while (!(demo = buttonByText("Geräteeinstellungen und Testmodus"))) {
+    while (!(demo = buttonByText("Demo öffnen"))) {
       if (Date.now() > readyBy) throw new Error("connected-station-ui");
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    await window.__TAURI_INTERNALS__
-      .invoke("orbit_request", {
-        request: { type: "context" },
-      })
-      .then(
-        () => {
-          throw new Error("unsigned-context");
-        },
+    const fixtureId = "00000000-0000-4000-8000-000000000001";
+    for (const request of [
+      { type: "context" },
+      { type: "orders", cursor: "sample", query: "00042" },
+      { type: "claimBarcode", barcode: `ORBIT:${fixtureId}` },
+      { type: "session", id: fixtureId, observationId: fixtureId },
+    ]) {
+      await window.__TAURI_INTERNALS__.invoke("orbit_request", { request }).then(
+        () => { throw new Error(`unsigned-${request.type}`); },
         (error) => {
-          if (!String(error).includes("PACKTISCH_SIGN_IN_REQUIRED"))
-            throw error;
+          if (!String(error).includes("PACKTISCH_SIGN_IN_REQUIRED")) throw error;
         },
       );
+    }
     demo.click();
     while (!document.body.textContent.includes("Orbit Core · Bereit")) {
       if (Date.now() > readyBy) throw new Error("station-status-ui");

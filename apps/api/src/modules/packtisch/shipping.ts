@@ -22,6 +22,7 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
+import { packPrintPort } from "../../platform/packtisch/print-port.ts";
 import type { StationBinding } from "./stations.ts";
 
 export const packShipmentInput = z.strictObject({
@@ -72,14 +73,21 @@ export async function packShipmentStatus(
     select: { id: true },
     orderBy: { id: "asc" },
   });
-  return {
-    deliveryId,
-    shipments: await Promise.all(
-      existing.map((shipment) =>
-        managedShipmentView(tx, logistics, shipment.id),
-      ),
-    ),
-  };
+  const shipments = await Promise.all(
+    existing.map((shipment) => managedShipmentView(tx, logistics, shipment.id)),
+  );
+  const printJobs = await packPrintPort().listStationPrintStatus(
+    tx,
+    moduleScope(s, "sales"),
+    { site: station.station.site, workplace: station.station.id },
+    [
+      { kind: "delivery", sourceId: deliveryId },
+      ...shipments.flatMap((shipment) => shipment.labelFileId
+        ? [{ kind: "label" as const, sourceId: shipment.shipmentId, labelFileId: shipment.labelFileId }]
+        : []),
+    ],
+  );
+  return { deliveryId, shipments, printJobs };
 }
 
 export async function preparePackShipment(
