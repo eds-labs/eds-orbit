@@ -152,13 +152,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", workspaceId);
       await inProject(async (tx) => {
         const scope = { projectId, workspaceId };
-        await tx.projectModule.create({
-          data: {
-            ...scope,
-            moduleId: "packtisch",
-            moduleVersion: "1.0.0",
-            enabled: true,
-          },
+        await tx.projectModule.createMany({
+          data: ["finance", "inventory", "sales", "logistics", "packtisch"].map(
+            (moduleId) => ({
+              ...scope,
+              moduleId,
+              moduleVersion: "1.0.0",
+              enabled: true,
+            }),
+          ),
         });
         const warehouse = await tx.inventoryWarehouse.create({
           data: {
@@ -311,11 +313,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           (await desktop(method, path, foreignProjectId, payload)).statusCode,
           path,
         ).toBe(404);
-        if (path !== "/enroll")
-          expect(
-            (await desktop(method, path, projectId, payload)).statusCode,
-            path,
-          ).toBe(401);
+        if (path !== "/enroll") {
+          const denied = await desktop(method, path, projectId, payload);
+          expect(denied.statusCode, path).toBe(401);
+          expect(denied.json().error.code, path).toBe(
+            "PACKTISCH_DEVICE_REQUIRED",
+          );
+        }
       }
       const invites = async (id: string) => {
         const result = await post(
@@ -342,6 +346,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           (await post(projectPath(project) + "/stations", {})).statusCode,
         ).toBe(404);
       }
+
+      await authDb.projectMember.updateMany({
+        where: { projectId, userId },
+        data: { role: "viewer" },
+      });
+      expect((await desktop("POST", "/enroll", projectId, {})).statusCode).toBe(
+        403,
+      );
+      await authDb.projectMember.updateMany({
+        where: { projectId, userId },
+        data: { role: "owner" },
+      });
 
       vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", randomUUID());
       expect(
