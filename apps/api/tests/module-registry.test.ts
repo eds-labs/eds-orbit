@@ -302,7 +302,7 @@ describe("static module registry", () => {
       expect(registry.tableOwner.get(table)).toBe("inventory");
     }
     const scopes = registeredApiScopes();
-    expect([...scopes.values()].filter(({ owner }) => owner === "commerce")).toHaveLength(19);
+    expect([...scopes.values()].filter(({ owner }) => owner === "commerce")).toHaveLength(35);
     expect(scopes.get("commerce:stock.read")).toMatchObject({ owner: "commerce", access: "read" });
     for (const key of ["commerce:stock.consume", "commerce:stock.publication.report", "commerce:stock.reconcile"]) {
       expect(scopes.get(key)).toMatchObject({ owner: "commerce", access: "write" });

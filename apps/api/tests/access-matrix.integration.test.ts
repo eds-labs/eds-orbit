@@ -46,6 +46,7 @@ Object.assign(process.env, {
   ORBIT_COMMERCE_CHANNEL_PRICING: "true",
   ORBIT_COMMERCE_CHANNEL_STOCK: "true",
   ORBIT_COMMERCE_ORDER_IMPORT: "true",
+  ORBIT_COMMERCE_ORDER_LIFECYCLE: "true",
   ORBIT_COMMERCE_ORDER_HANDOFF: "true",
   ORBIT_CUSTOMER_PORTAL: "true",
   // Project management (ADR 0016): routes exist; the project never enables it.

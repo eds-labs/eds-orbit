@@ -158,3 +158,30 @@ Relative to `/api/v1/commerce/channels/{channelId}`:
 | `POST /price-sync/reconciliations`, `GET /price-sync/reconciliations/{receiptId}` | Check whether a connector position needs further changes or a scoped replacement snapshot. |
 
 Price sync uses `commerce:sync.read` and `commerce:sync.report` as applicable. Mutations require the existing `Idempotency-Key`. Responses use `Cache-Control: private, no-store`. Invalid or expired cursors return 410. After a scope change fetch a new snapshot and replace the old scoped feed. Revocation of the complete binding closes access immediately.
+
+## Commerce order follow-up
+
+With AP06.07 and `ORBIT_COMMERCE_ORDER_LIFECYCLE` enabled, use the paths below
+under `/api/v1/commerce/channels/{channelId}`. The installation-bound key
+needs the listed scope and the corresponding channel capability. The channel
+must permit order import. All POSTs require an `Idempotency-Key`.
+
+| Path | Operation and capability |
+| --- | --- |
+| `/method-reports` | Report discovered shipping and payment methods with `method_reports.write`. Read a receipt at `/{receiptId}` with `method_reports.read`. |
+| `/shipping-method-mappings`, `/payment-method-mappings` | Read current mapping revisions, validity and active status with `shipping_methods.read` or `payment_methods.read`. |
+| `/shipping-quotes` | Preview the native customer shipping charge for a scoped AP06.07 order with `shipping_methods.read` and the effective `orders.read` grant. |
+| `/orders/{orderRef}/shipments` | Read native readiness, partial or complete fulfillment, package and tracking facts with `shipments.read`. A package without a confirmed departure omits tracking. |
+| `/payment-evidence`, `/fee-evidence`, `/refund-evidence` | Submit immutable evidence with `payments.report`, `fees.report` or `refunds.report`. Read a receipt suffix with the corresponding read grant. `/orders/{orderRef}/payment-status` shows reported and linked Finance states. |
+| `/cancellation-requests`, `/return-requests` | Submit versioned requests with `cancellations.write` or `returns.write`. Read a receipt suffix with the corresponding read grant. Read a return's current status at `/returns/{objectRef}`. |
+| `/lifecycle-receipts/{receiptId}/retry` | Re-evaluate the existing receipt at `expectedVersion` using `lifecycle_retry.write` plus the original write grant. |
+| `/lifecycle-sync/{stream}` | Snapshots, snapshot pages, change pages, checkpoints, failures and reconciliation use `sync.read` or `sync.report` plus the stream's read scope. |
+
+The feeds are `shipping_methods`, `payment_methods`, `shipments`, `payments`,
+`fees`, `refunds`, `cancellations` and `returns`. Keep the channel, external
+reference, source revision and sequence stable across retries and key changes.
+A repeated identical payload returns the same receipt. Advance the sequence
+after each accepted revision. A stale event, skipped sequence or conflicting
+replay yields HTTP 409. Submitted evidence awaits the appropriate native
+decision. Human approvals and ERP bookings use the existing Orbit session
+and module permissions.

@@ -20,6 +20,7 @@ import {
   acceptOrder, orderImportEnabled, orderPolicy, orderReceipt, orderStatus, receiptView, retryOrder,
 } from "./order-inbox.ts";
 import { customerCandidates, financeOrderPaymentMethodAvailable, shippingOrderMethodAvailable } from "./order-mappings.ts";
+import { approveLifecycleMethod, usesLifecycleMethods } from "./lifecycle-methods.ts";
 import { commerceScopes } from "./scopes.ts";
 
 const machine = "/api/v1/commerce/channels/:channelId/orders";
@@ -172,6 +173,19 @@ export const commerceOrderRoutes: RoutesContribution = ({ app, auth }) => {
         : await tx.commerceCustomerIdentity.create({ data: { ...ids(scope), ...where, customerId: targetId } });
       await audit(tx, scope, "commerce.order_customer_mapping.saved", row.id, { channelId, version: row.version });
       return { id: row.id, version: row.version };
+    }
+    if (await usesLifecycleMethods(tx, scope, channelId)) {
+      const where = { ...tenant, channelId, kind, externalRef };
+      const previous = await tx.commerceMethodRevision.findFirst({ where: { ...where, version: expectedRevision } });
+      const row = await approveLifecycleMethod(tx, scope, channelId, kind, externalRef, {
+        expectedRevision, targetId,
+        ...(previous && {
+          enabled: previous.enabled, standard: previous.standard, paymentTermId: previous.paymentTermId ?? undefined,
+          validFrom: previous.validFrom?.toISOString().slice(0, 10), validUntil: previous.validUntil?.toISOString().slice(0, 10),
+        }),
+      });
+      const mapping = await tx.commerceOrderMapping.findFirstOrThrow({ where, select: { id: true } });
+      return { id: mapping.id, version: row.version };
     }
     const available = kind === "shipping"
       ? await shippingOrderMethodAvailable(tx, scope, targetId)

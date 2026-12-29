@@ -12333,42 +12333,46 @@
     {
       "requirementId": "EC-016",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-016"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-016",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Logistics records carrier/service and native shipment but no channel shipping-method translation.",
         "Gap or follow-up — Define mapping from channel shipping key to authorized Logistics service with snapshot semantics.",
-        "Audit dependencies — EC-001, STD-012, logistics"
+        "Audit dependencies — EC-001, STD-012, logistics",
+        "Local AP06.08 adds approved channel shipping-method revisions, optional channel defaults and native shipping quote resolution."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-017",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "partial",
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-017"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-017",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Finance records payments against accounts, with no channel payment normalization layer.",
         "Gap or follow-up — Map channel payment keys to approved payment semantics, keeping external and internal identities.",
-        "Audit dependencies — EC-001, STD-006, finance"
+        "Audit dependencies — EC-001, STD-006, finance",
+        "Local AP06.08 maps external payment methods to approved Finance methods and terms under native permission and version checks."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-018",
@@ -12419,16 +12423,18 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-020"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-020",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — FinanceReturnCase.externalKey identifies a native origin-linked return, scoped to the project.",
         "Gap or follow-up — Persist external return number together with its channel and native return relationship.",
-        "Audit dependencies — EC-001, EC-018, logistics"
+        "Audit dependencies — EC-001, EC-018, logistics",
+        "Local AP06.08 retains the external return identity and the native case references against exact order and package positions."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-021",
@@ -12439,16 +12445,18 @@
         "tests": "partial"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-021"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-021",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — FinanceReturnCase exposes native requested/received state with origin linkage.",
         "Gap or follow-up — Keep raw external status and a versioned mapping to the Logistics lifecycle.",
-        "Audit dependencies — EC-020, logistics"
+        "Audit dependencies — EC-020, logistics",
+        "Local AP06.08 exposes reported return state separately from native receipt, disposition and replacement state."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-022",
@@ -12459,16 +12467,18 @@
         "tests": "missing"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-022"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-022",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
         "Observed — Sales and Finance persist gross/net, taxes and payment facts. Marketplace fees are absent from these terms.",
         "Gap or follow-up — Define source fees, refund corrections and accounting handoff without applying representative commission rules.",
-        "Audit dependencies — EC-001, EC-018, finance"
+        "Audit dependencies — EC-001, EC-018, finance",
+        "Local AP06.08 stores clarification and synchronization failures with versioned recheck and scoped restart."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-023",
@@ -12528,7 +12538,8 @@
         "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.04.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.05.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12540,9 +12551,10 @@
         "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
         "AP06.04 adds durable taxonomy report sequences, content approval revisions and content snapshots, delta events, checkpoints and reconciliation.",
         "AP06.05 adds price target revisions, dated transitions, observed prices and scoped feed reconciliation.",
-        "Local AP06.06 differentiates claim revision, platform evidence sequence, feed watermark and resumable cursor."
+        "Local AP06.06 differentiates claim revision, platform evidence sequence, feed watermark and resumable cursor.",
+        "Local AP06.08 retains immutable source revisions and contiguous channel-event sequences and emits scoped projection revisions."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-026",
@@ -12556,7 +12568,8 @@
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-026",
         "docs/erp/requirements/orbit-erp-ap06/AP06.01.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12566,9 +12579,10 @@
         "Audit dependencies — EC-002, EC-025, ARC-002",
         "AP06.00 defines canonical data ownership and synchronization directions in the approved design. AP06.01 records these contracts. Technical enforcement is assigned to the owning AP06 feature packages.",
         "AP06.02 enforces Orbit authority over channel profiles, connector authority over reported observations, and owner control of exposure.",
-        "Local AP06.06 reserves and releases quantities only as Inventory transitions. A Commerce connector reports scoped evidence."
+        "Local AP06.06 reserves and releases quantities only as Inventory transitions. A Commerce connector reports scoped evidence.",
+        "Local AP06.08 requires native ERP approval and uses Logistics, Sales and Finance as authorities for their effects."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-027",
@@ -12581,7 +12595,8 @@
       "evidence": [
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-027",
         "docs/erp/requirements/orbit-erp-ap06/AP06.02.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12590,9 +12605,10 @@
         "Gap or follow-up — Define queue deduplication, delayed backoff, permanent conflict handling and manual resolution ownership.",
         "Audit dependencies — EC-019, EC-024, EC-025, EC-032",
         "AP06.02 deduplicates discovery and synchronization reports across key replacement and enforces stale-event protections. Other domain operations retain independent idempotency contracts.",
-        "Local AP06.06 stores durable stock event receipts, rejects mismatches and supports replay during a flag-off drain with an active grant."
+        "Local AP06.06 stores durable stock event receipts, rejects mismatches and supports replay during a flag-off drain with an active grant.",
+        "Local AP06.08 deduplicates receipt submissions across key rotation and native effects across request retries."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-028",
@@ -12609,7 +12625,8 @@
         "docs/erp/requirements/orbit-erp-ap06/AP06.03.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.04.md",
         "docs/erp/requirements/orbit-erp-ap06/AP06.05.md",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -12622,9 +12639,10 @@
         "AP06.03 adds local article and listing implementation evidence. Later AP06 features retain their own acceptance.",
         "AP06.04 adds the scoped content and taxonomy v1 contract and media release compatibility tests. Later AP06 features retain their own acceptance.",
         "AP06.05 adds price delivery and synchronization while preserving the existing unbound v1 pricing contracts.",
-        "Local AP06.06 adds versioned stock reads, event receipts, snapshots, deltas and checkpoints with opt-in scopes and capabilities."
+        "Local AP06.06 adds versioned stock reads, event receipts, snapshots, deltas and checkpoints with opt-in scopes and capabilities.",
+        "Local AP06.08 exposes authorized snapshots, deltas, checkpoints and reconciliation for eight lifecycle streams."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T00:00:00Z"
     },
     {
       "requirementId": "EC-029",

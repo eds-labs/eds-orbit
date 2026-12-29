@@ -1,4 +1,5 @@
 "use client";
+import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
 import { ErpPageStar } from "@/platform/erp/workspace";
 import { useCallback, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -226,6 +227,7 @@ function InvoiceDetailPanel({
         </Button>
       </div>
       <div className="finance-body">
+        <CommerceLifecycleLink kind="invoice" recordId={invoiceId} />
         <dl className="finance-sums">
           <div>
             <dt>{v.totalNet}</dt>

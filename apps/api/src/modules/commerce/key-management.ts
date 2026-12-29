@@ -8,7 +8,10 @@ import { commerceTenant } from "./contract.ts";
 import { checkRevision, commerceNotFound, readInstallation } from "./records.ts";
 
 type Issue = ReturnType<typeof commerceKeyIssue.parse>;
+import { lifecycleScopes } from "./scopes.ts";
+
 const allowedCapabilities = new Set([
+  ...Object.keys(lifecycleScopes),
   "channel.read", "sync.read", "sync.report",
   "stock.read", "stock.consume", "stock.publication.report", "stock.reconcile",
   "order_retry.write", "order_mappings.read",

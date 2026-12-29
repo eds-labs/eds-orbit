@@ -676,6 +676,7 @@ export async function appendTrackingEvent(
       state: i.state,
       occurredAt,
       notified: advance,
+      transportVerified: source === "carrier" && rank[i.state]! >= rank.in_transit!,
     },
   });
   if (advance) {

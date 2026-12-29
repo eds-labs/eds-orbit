@@ -7,6 +7,8 @@ import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
 import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import {
   normalizeSalesQuantity,
+  compareSalesQuantities,
+  subtractSalesQuantities,
   wholeSalesQuantity,
 } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -67,6 +69,7 @@ const draftSelect = {
   version: true,
   createdAt: true,
   draftSnapshot: true,
+  draftCanceledAt: true,
   draftPartnerId: true,
   draftRequestHash: true,
   immediateSale: true,
@@ -707,7 +710,7 @@ export async function patchOrderDraft(
   } = salesOrderDraftPatch.parse(raw);
   const row = await findDraft(tx, s, id);
   const conflict = () => new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
-  if (row.version !== expectedVersion) throw conflict();
+  if (row.version !== expectedVersion || row.draftCanceledAt) throw conflict();
 
   const snapshot = salesOrderDraftSnapshot.parse(row.draftSnapshot);
   const echoedUnits = new Map<
@@ -797,4 +800,33 @@ async function auditPriceOverrides(
       lineIds: approved.map(({ id }) => id),
     });
   }
+}
+
+/** Apply a human-confirmed quantity reduction to the native Sales draft. */
+export async function cancelCommerceDraft(
+  tx: DbTx, scope: Scope, id: string, expectedVersion: number,
+  reason: string, requested?: readonly { lineId: string; quantity: string }[],
+) {
+  await requireModule(tx, scope);
+  const row = await findDraft(tx, scope, id);
+  if (row.version !== expectedVersion || row.draftCanceledAt)
+    throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
+  const snapshot = salesOrderDraftSnapshot.parse(row.draftSnapshot);
+  const reductions = new Map(requested?.map(line => [line.lineId, line.quantity]));
+  const remaining = requested?.length ? snapshot.lines.flatMap(line => {
+    const quantity = reductions.get(line.id);
+    const editable = editableLine(visibleLine(line));
+    if (!quantity) return [editable];
+    reductions.delete(line.id);
+    if (compareSalesQuantities(quantity, line.quantity) > 0) throw new DomainError("COMMERCE_CANCELLATION_QUANTITY", 409);
+    const next = subtractSalesQuantities(line.quantity, quantity);
+    return compareSalesQuantities(next, 0) > 0 ? [{ ...editable, quantity: next }] : [];
+  }) : [];
+  if (reductions.size) throw new DomainError("COMMERCE_CANCELLATION_POSITION", 409);
+  if (remaining.length) await patchOrderDraft(tx, scope, id, { expectedVersion, lines: remaining }, "delivery");
+  else await tx.financeSaleOrder.update({
+    where: { id, version: expectedVersion },
+    data: { draftCanceledAt: new Date(), version: { increment: 1 } },
+  });
+  await audit(tx, scope, "sales.order_draft.cancellation_confirmed", id, { reason, expectedVersion, lines: requested });
 }

@@ -334,6 +334,10 @@ const PROJECT_TABLES = [
   "InventoryChannelHandoff",
   "CommerceOrderPolicy",
   "CommerceOrderMapping",
+  "CommerceLifecycleEvent",
+  "CommerceMethodRevision",
+  "CommerceLifecycleEffect",
+  "CommerceLifecycleProjection",
   "CommerceCustomerIdentity",
   "CommerceOrderImport",
   "CommerceOrderImportRevision",
@@ -621,6 +625,10 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     InventoryChannelHandoff: [true, true, false, false],
     CommerceOrderPolicy: [true, true, false, false],
     CommerceOrderMapping: [true, true, false, false],
+    CommerceLifecycleEvent: [true, true, false, false],
+    CommerceMethodRevision: [true, true, false, false],
+    CommerceLifecycleEffect: [true, true, false, false],
+    CommerceLifecycleProjection: [true, true, false, true],
     CommerceCustomerIdentity: [true, true, false, false],
     CommerceOrderImport: [true, true, false, false],
     CommerceOrderImportRevision: [true, true, false, false],
@@ -2259,8 +2267,26 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     await tx.commerceOrderLineLink.create({ data: { ...tenant, importId, draftLineId: randomUUID(), externalLineId: "line" } });
     await tx.commerceCustomerIdentity.create({ data: { ...tenant, id: randomUUID(), accountId: account.id, externalRef: "customer", customerId: native.customerId } });
     await tx.commerceOrderPolicy.create({ data: { ...tenant, id: randomUUID(), channelId: channel.id, policy: {} } });
-    await tx.commerceOrderMapping.create({ data: {
+    const mapping = await tx.commerceOrderMapping.create({ data: {
       ...tenant, id: randomUUID(), channelId: channel.id, kind: "shipping", externalRef: "delivery", targetId: randomUUID(),
+    } });
+    const lifecycleScope = { ...tenant, channelId: channel.id };
+    const digest = "a".repeat(64);
+    const receipt = await tx.commerceInboxReceipt.create({ data: {
+      ...identity, ...lifecycleScope, keyId, kind: "lifecycle-payment", requestRef: "payment", payloadHash: digest,
+    } });
+    const objectRef = randomUUID();
+    await tx.commerceLifecycleEvent.create({ data: {
+      ...lifecycleScope, id: randomUUID(), orderRef: importId, receiptId: receipt.id, objectRef,
+      kind: "payment", businessKey: digest, externalRef: "payment", sourceRevision: "r1", sequence: 1,
+    } });
+    await tx.commerceLifecycleEffect.create({ data: {
+      ...lifecycleScope, id: randomUUID(), receiptId: receipt.id, kind: "payment", authorityKey: digest,
+    } });
+    await tx.commerceLifecycleProjection.create({ data: { ...lifecycleScope, resourceId: objectRef, stream: "lifecycle-payments", digest } });
+    await tx.commerceMethodRevision.create({ data: {
+      ...lifecycleScope, id: randomUUID(), mappingId: mapping.id, externalRef: mapping.externalRef,
+      kind: "shipping", version: mapping.version, targetId: mapping.targetId,
     } });
     await tx.commerceSyncState.create({ data: profile });
     await tx.commerceChannelChange.create({ data: { ...profile, revision: 1, operation: "tombstone" } });
@@ -3654,6 +3680,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...ERP_WORKFLOW_UPDATES,
       CommerceOrderPolicy: ["policy", "version"],
       CommerceOrderMapping: ["targetId", "version"],
+      CommerceLifecycleEvent: [],
+      CommerceMethodRevision: [],
+      CommerceLifecycleEffect: [],
+      CommerceLifecycleProjection: ["digest"],
       CommerceCustomerIdentity: ["customerId", "version"],
       CommerceOrderImport: ["currentReceiptId", "customerId", "draftVersion", "externalOrderNumber", "handoffAt", "orderId", "reviewId"],
       CommerceOrderImportRevision: [],

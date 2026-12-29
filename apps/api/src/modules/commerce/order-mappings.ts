@@ -1,3 +1,4 @@
+import { resolveLifecycleMethod, usesLifecycleMethods } from "./lifecycle-methods.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -158,9 +159,14 @@ export async function resolveOrderDraft(tx: DbTx, scope: Scope, order: Order, in
   if (input.destination === "pickup") issues.push({ code: "ORDER_REVIEW_INELIGIBLE" });
   if (order.inventoryAuthority === "orbit" && input.lines.some(line => line.stock.length))
     issues.push({ code: "COMMERCE_ORDER_STOCK_AUTHORITY_CONFLICT" });
+  const versionedMethods = await usesLifecycleMethods(tx, scope, order.channelId);
   const [shipping, payment] = await Promise.all([
-    tx.commerceOrderMapping.findFirst({ where: { ...where, kind: "shipping", externalRef: input.shippingMethodRef } }),
-    tx.commerceOrderMapping.findFirst({ where: { ...where, kind: "payment", externalRef: input.paymentMethodRef } }),
+    versionedMethods
+      ? resolveLifecycleMethod(tx, scope, order.channelId, "shipping", input.shippingMethodRef, input.orderedAt.slice(0, 10))
+      : input.shippingMethodRef ? tx.commerceOrderMapping.findFirst({ where: { ...where, kind: "shipping", externalRef: input.shippingMethodRef } }) : null,
+    versionedMethods
+      ? resolveLifecycleMethod(tx, scope, order.channelId, "payment", input.paymentMethodRef, input.orderedAt.slice(0, 10))
+      : input.paymentMethodRef ? tx.commerceOrderMapping.findFirst({ where: { ...where, kind: "payment", externalRef: input.paymentMethodRef } }) : null,
   ]);
   if (!shipping || !await shippingOrderMethodAvailable(tx, scope, shipping.targetId))
     issues.push({ code: "COMMERCE_ORDER_SHIPPING_UNMAPPED" });
@@ -197,9 +203,11 @@ export async function resolveOrderDraft(tx: DbTx, scope: Scope, order: Order, in
     const customerId = await resolveCustomer(tx, scope, order, input);
     const draft: Draft = {
       customerId, address: input.billingAddress, currency: input.currency, lines,
-      terms: { shippingAddress: input.shippingAddress, shippingMethodId: shipping!.targetId, paymentMethodId: payment!.targetId },
+      terms: { shippingAddress: input.shippingAddress, shippingMethodId: shipping!.targetId, paymentMethodId: payment!.targetId,
+        ...(payment && "paymentTermId" in payment && payment.paymentTermId && { paymentTermId: payment.paymentTermId }) },
     };
-    return { issues, draft, customerId, releasedChannelPrices, handoff: order.inventoryAuthority === "channel_claim"
+    const methodRevisions = { shipping: shipping!.version, payment: payment!.version };
+    return { issues, draft, customerId, releasedChannelPrices, methodRevisions, handoff: order.inventoryAuthority === "channel_claim"
       ? { channelId: order.channelId, externalOrderId: order.externalOrderId, lines: handoffLines }
       : undefined };
   } catch (error) {

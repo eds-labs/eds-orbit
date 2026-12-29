@@ -1,4 +1,5 @@
 "use client";
+import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { ErpPageStar } from "@/platform/erp/workspace";
@@ -460,6 +461,7 @@ function ShipmentsWorkspace({
             <p>
               {shippingText(p.bookingState, de)} · {shippingText(p.status, de)}
             </p>
+            {shipmentId === p.id && <CommerceLifecycleLink kind="shipment" recordId={p.id} />}
             {p.bookingState === "supplier_dispatched" && <p>{p.service}</p>}
             {(p.hasMethod || hasManagedMethod(p.bookingState)) && (
               <ManagedShipmentDetails

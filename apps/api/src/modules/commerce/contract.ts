@@ -7,7 +7,7 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../platform/shared.ts";
 import { COMMERCE_READ } from "./permissions.ts";
-import { commerceScopes } from "./scopes.ts";
+import { commerceScopes, lifecycleScopes } from "./scopes.ts";
 
 export const commerceTenant = (scope: Pick<Scope, "workspaceId" | "projectId">) => ({
   workspaceId: scope.workspaceId, projectId: scope.projectId,
@@ -48,6 +48,7 @@ export const commerceCredentialAccess: CommerceCredentialAccess = {
 };
 
 const supportedScopes: Readonly<Record<string, string>> = {
+  ...lifecycleScopes,
   "channel.read": commerceScopes.channelRead,
   "orders.read": commerceScopes.orderRead,
   "orders.write": commerceScopes.orderWrite,

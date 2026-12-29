@@ -763,6 +763,9 @@ try {
   await migrator.query('GRANT UPDATE ("customerId", version) ON "CommerceCustomerIdentity" TO orbit_app');
   await migrator.query(`GRANT UPDATE ("currentReceiptId", "externalOrderNumber", "orderId", "reviewId", "draftVersion", "customerId", "handoffAt")
     ON "CommerceOrderImport" TO orbit_app`);
+  await migrator.query('GRANT SELECT, INSERT ON "CommerceLifecycleEvent", "CommerceLifecycleEffect", "CommerceMethodRevision" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommerceLifecycleProjection" TO orbit_app');
+  await migrator.query('GRANT UPDATE (digest) ON "CommerceLifecycleProjection" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "CommerceOrderImportRevision", "CommerceOrderLineLink" TO orbit_app');
   // CH1.2: stored v1 answers are written once and removed by retention.
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "ApiIdempotencyKey" TO orbit_app');

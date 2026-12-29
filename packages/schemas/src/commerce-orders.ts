@@ -52,8 +52,8 @@ export const commerceOrderImport = z.strictObject({
   billingAddress: salesOrderDraftAddress,
   shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]),
   destination: z.enum(["delivery", "pickup"]).default("delivery"),
-  shippingMethodRef: reference,
-  paymentMethodRef: reference,
+  shippingMethodRef: reference.optional(),
+  paymentMethodRef: reference.optional(),
   payment: z.strictObject({
     reference,
     state: z.enum(["paid", "pending", "refunded", "disputed"]),

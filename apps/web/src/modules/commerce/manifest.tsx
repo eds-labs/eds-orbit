@@ -1,6 +1,7 @@
 import { Cable, ClipboardList, FolderTree, ListFilter, LayoutDashboard, Package, ShoppingBag, Store } from "lucide-react";
 import { commerceWorkspaceViews } from "../../../../../packages/module-contracts/src/erp-navigation";
 import type { WebModule } from "@/platform/shell/types";
+import { CommerceLifecycle } from "./lifecycle";
 import { CommerceOrderImports } from "./order-imports";
 import { CommercePricing } from "./pricing";
 import { CommerceCatalog } from "./catalog";
@@ -11,6 +12,7 @@ import { CommerceAttributeMappings, CommerceCategoryMappings } from "./taxonomy"
 const viewComponents = {
   "commerce-category-mappings": { component: CommerceCategoryMappings, icon: FolderTree },
   "commerce-attribute-mappings": { component: CommerceAttributeMappings, icon: ListFilter },
+  "commerce-order-lifecycle": { component: CommerceLifecycle, icon: ClipboardList },
   "commerce-order-imports": { component: CommerceOrderImports, icon: ClipboardList },
   "commerce-pricing": { component: CommercePricing, icon: Store },
   "commerce-catalog": { component: CommerceCatalog, icon: Package },

@@ -1,3 +1,4 @@
+import { commerceLifecycleRoutes } from "./lifecycle-routes.ts";
 import { commerceOrderRoutes } from "./order-routes.ts";
 import { commerceOrderJob, commerceOrderReviewSource } from "./order-processing.ts";
 import { commercePricingRoutes } from "./pricing-routes.ts";
@@ -27,6 +28,7 @@ export const commerceContributions: ModuleContributions = {
     commercePricingRoutes(context);
     commerceContentRoutes(context);
     commerceOrderRoutes(context);
+    commerceLifecycleRoutes(context);
   },
   scheduler: priceScheduler,
   events: { subscribes: [priceRefreshSubscriber] },

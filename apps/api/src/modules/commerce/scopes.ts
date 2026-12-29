@@ -22,7 +22,31 @@ export const commerceScopes = {
   taxonomyReport: "commerce:taxonomy.report",
 } as const;
 
+
+export const lifecycleScopes = {
+  "shipping_methods.read": "commerce:shipping_methods.read",
+  "payment_methods.read": "commerce:payment_methods.read",
+  "method_reports.write": "commerce:method_reports.write",
+  "method_reports.read": "commerce:method_reports.read",
+  "shipments.read": "commerce:shipments.read",
+  "payments.read": "commerce:payments.read",
+  "payments.report": "commerce:payments.report",
+  "fees.read": "commerce:fees.read",
+  "fees.report": "commerce:fees.report",
+  "refunds.read": "commerce:refunds.read",
+  "refunds.report": "commerce:refunds.report",
+  "cancellations.read": "commerce:cancellations.read",
+  "cancellations.write": "commerce:cancellations.write",
+  "returns.read": "commerce:returns.read",
+  "returns.write": "commerce:returns.write",
+  "lifecycle_retry.write": "commerce:lifecycle_retry.write",
+ } as const;
+
 export const commerceApiScopes: ApiScopeDef[] = [
+  ...Object.entries(lifecycleScopes).map(([capability, key]): ApiScopeDef => ({
+    key, access: capability.endsWith(".read") ? "read" : "write",
+    description: { en: `Commerce lifecycle · ${capability}`, de: `Commerce-Vorgänge · ${capability}` },
+  })),
   { key: commerceScopes.orderRead, access: "read", description: { en: "Read order imports and status", de: "Bestellimporte und Status lesen" } },
   { key: commerceScopes.orderWrite, access: "write", description: { en: "Submit external orders", de: "Externe Bestellungen einreichen" } },
   { key: commerceScopes.orderRetry, access: "write", description: { en: "Retry accepted imports", de: "Angenommene Importe wiederholen" } },

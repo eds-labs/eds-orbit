@@ -608,3 +608,10 @@ export { SALES_COMMERCE_PRICE_CHANGED } from "./commerce-pricing-events.ts";
 export { createOrderDraft, patchOrderDraft } from "./order-drafts.ts";
 export { saveCommerceIntakeReview } from "./order-review-processing.ts";
 export { salesLineAmounts } from "./line-amounts.ts";
+
+export { approveOrderRevision, previewOrderRevision } from "./order-revisions.ts";
+export { cancelCommerceDraft } from "./order-drafts.ts";
+export { automaticDocumentTaxContext, resolveDocumentTaxes } from "./document-tax.ts";
+export { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
+export { displaySalesShippingCharge } from "./line-amounts.ts";
+export { releasedOrderSnapshot } from "./release-order.ts";

@@ -26,3 +26,5 @@ export {
 } from "./workflow-shipment.ts";
 export { WRITE as LOGISTICS_WRITE } from "./permissions.ts";
 export { previewShipmentTariffs } from "./shipment-tariff.ts";
+
+export { createPositionReturn, readReturnContext } from "./returns.ts";

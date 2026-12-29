@@ -5082,6 +5082,7 @@ model InventoryStockHold {
 }
 
 model FinanceSaleOrder {
+draftCanceledAt DateTime? @db.Timestamptz(3)
 directFulfillment Boolean @default(false)
 immediateSale Boolean @default(false)
 noChargeReplacement Boolean @default(false)
@@ -6073,6 +6074,7 @@ model LogisticsDirectFulfillment {
 }
 
 model FinanceTrackingEvent {
+transportVerified Boolean @default(false)
 id String @id @db.Uuid
 workspaceId String @db.Uuid
 projectId String @db.Uuid
@@ -8451,6 +8453,7 @@ model CommerceInboxReceipt {
 
   @@unique([workspaceId, projectId, id])
   @@unique([workspaceId, projectId, installationId, kind, requestRef], map: "CommerceInbox_identity_key")
+  @@unique([workspaceId, projectId, channelId, id], map: "commerce_inbox_channel_scope")
   @@index([workspaceId, projectId, channelId, state])
 }
 
@@ -8863,6 +8866,7 @@ model CommerceOrderMapping {
   targetId    String @db.Uuid
   version     Int    @default(1)
   @@unique([workspaceId, projectId, channelId, kind, externalRef], map: "commerce_order_mapping_identity")
+  @@unique([workspaceId, projectId, channelId, id], map: "commerce_order_mapping_channel_scope")
 }
 
 model CommerceCustomerIdentity {
@@ -8892,6 +8896,7 @@ model CommerceOrderImport {
   customerId          String?   @db.Uuid
   handoffAt           DateTime? @db.Timestamptz(3)
   @@unique([workspaceId, projectId, id], map: "commerce_order_import_scope")
+  @@unique([workspaceId, projectId, channelId, id], map: "commerce_order_import_channel_scope")
   @@unique([workspaceId, projectId, accountId, channelId, externalOrderId], map: "commerce_order_import_identity")
   @@unique([projectId, orderId], map: "commerce_order_native_identity")
   @@index([workspaceId, projectId, channelId, id], map: "commerce_order_channel_queue")
@@ -8926,4 +8931,74 @@ model InventoryChannelHandoff {
   requestHash String   @db.Char(64)
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
   @@index([workspaceId, projectId, orderId], map: "inventory_channel_handoff_order")
+}
+
+model CommerceLifecycleEvent {
+  id             String @id @db.Uuid
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  channelId      String @db.Uuid
+  orderRef       String? @db.Uuid
+  receiptId      String @unique @db.Uuid
+  objectRef      String @db.Uuid
+  kind           String
+  businessKey    String @db.Char(64)
+  externalRef    String @db.VarChar(160)
+  sourceRevision String @db.VarChar(160)
+  sequence       Int
+
+  @@unique([workspaceId, projectId, channelId, kind, businessKey, sourceRevision], map: "CommerceLifecycleEvent_revision_key")
+  @@unique([workspaceId, projectId, channelId, kind, businessKey, sequence], map: "CommerceLifecycleEvent_sequence_key")
+  @@index([workspaceId, projectId, channelId, orderRef, kind])
+  @@unique([workspaceId, projectId, channelId, receiptId], map: "commerce_lifecycle_receipt_channel_scope")
+  @@index([workspaceId, projectId, channelId, objectRef, sequence(sort: Desc)])
+}
+
+model CommerceMethodRevision {
+  id            String @id @db.Uuid
+  workspaceId   String @db.Uuid
+  projectId     String @db.Uuid
+  channelId     String @db.Uuid
+  mappingId     String @db.Uuid
+  kind          String
+  externalRef   String @db.VarChar(160)
+  version       Int
+  targetId      String @db.Uuid
+  targetVersion Int?
+  paymentTermId String? @db.Uuid
+  paymentTermVersion Int?
+  enabled       Boolean @default(true)
+  validFrom     DateTime? @db.Date
+  validUntil    DateTime? @db.Date
+  standard      Boolean @default(false)
+  approvedBy    String?
+  approvedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([workspaceId, projectId, mappingId, version], map: "CommerceMethodRevision_version_key")
+  @@index([workspaceId, projectId, channelId, kind, externalRef])
+}
+
+model CommerceLifecycleEffect {
+  id             String @id @db.Uuid
+  workspaceId    String @db.Uuid
+  projectId      String @db.Uuid
+  channelId      String @db.Uuid
+  receiptId      String @unique @db.Uuid
+  kind           String
+  authorityKey   String @db.Char(64)
+  nativeRef      String? @db.Uuid
+
+  @@unique([workspaceId, projectId, kind, authorityKey], map: "CommerceLifecycleEffect_authority_key")
+  @@unique([workspaceId, projectId, kind, nativeRef], map: "CommerceLifecycleEffect_native_key")
+}
+
+model CommerceLifecycleProjection {
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  channelId   String @db.Uuid
+  stream      String
+  resourceId  String @db.Uuid
+  digest      String @db.Char(64)
+
+  @@id([workspaceId, projectId, channelId, stream, resourceId])
 }

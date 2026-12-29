@@ -1,3 +1,4 @@
+import { draftCancellationFence } from "./lifecycle-inbox.ts";
 import { z, ZodError } from "zod";
 import { Prisma, scoped, withSavepoint, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -66,6 +67,8 @@ export const commerceOrderJob: JobDef = {
         if (!row?.channelId) return;
         const { order, revision } = await orderReceipt(tx, scope, row.channelId, row.id);
         if (order.currentReceiptId !== row.id) return;
+        if (await draftCancellationFence(tx, scope, row.channelId, order.id))
+          return blocked(tx, scope, job, "COMMERCE_ORDER_CANCELLED");
         if (!orderImportEnabled() || !(await orderPolicy(tx, scope, row.channelId)).policy.enabled)
           return blocked(tx, scope, job, "COMMERCE_ORDER_IMPORT_DISABLED");
         const project = await tx.project.findFirst({ where: { workspaceId: scope.workspaceId, id: scope.projectId, kind: "project" }, select: { paused: true } });
@@ -91,6 +94,7 @@ export const commerceOrderJob: JobDef = {
             draft?: CommerceSalesOrderReviewInput["draft"];
             materialized?: { id: string; version: number };
             handoff?: CommerceSalesOrderReviewInput["handoff"];
+            methodRevisions?: { shipping: number; payment: number };
             releasedChannelPrices?: CommerceSalesOrderReviewInput["releasedChannelPrices"];
           }>(tx, async () => {
             const mapped = await resolveOrderDraft(tx, principal.scope, order, input);
@@ -124,7 +128,7 @@ export const commerceOrderJob: JobDef = {
             result: outcome.issues.length ? outcome.issues : Prisma.DbNull,
           } });
           await audit(tx, principal.scope, "commerce.order_import.processed", order.id, {
-            receiptId: row.id, reviewId: review.id, orderId: materialized?.id, issues: outcome.issues.map(x => x.code),
+            receiptId: row.id, reviewId: review.id, orderId: materialized?.id, methodRevisions: outcome.methodRevisions, issues: outcome.issues.map(x => x.code),
           });
         });
       });

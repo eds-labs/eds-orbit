@@ -50,6 +50,12 @@ const labels = {
 } as const;
 const controlCapabilities = ["channel.read", "sync.read", "sync.report", "catalog.read", "listing.read", "listing.report", "taxonomy.read", "taxonomy.report", "media.read", "pricing.read", "pricing.report"];
 const orderCapabilities = ["orders.read", "orders.write", "order_retry.write", "order_mappings.read"];
+const lifecycleCapabilities = [
+  "shipping_methods.read", "payment_methods.read", "method_reports.read", "method_reports.write",
+  "shipments.read", "payments.read", "payments.report", "fees.read", "fees.report",
+  "refunds.read", "refunds.report", "cancellations.read", "cancellations.write",
+  "returns.read", "returns.write", "lifecycle_retry.write",
+];
 const stockCapabilities = ["stock.read", "stock.consume", "stock.publication.report", "stock.reconcile"];
 const formValue = (data: FormData, name: string) => String(data.get(name) ?? "");
 
@@ -144,8 +150,8 @@ function RecordForm({ collection, record, onSaved }: { collection: Collection; r
           <Select id="commerce-kind" name="kind"><option value="shop">Shop</option><option value="marketplace">{t("Marketplace", "Marktplatz")}</option></Select>
         </Field>
         <fieldset><legend>{t("Declared channel capabilities", "Gemeldete Kanalfähigkeiten")}</legend>
-          {[...controlCapabilities, ...(stockEnabled ? stockCapabilities : []), ...(features?.commerceOrderImport ? orderCapabilities : [])].map((cap) => <label key={cap}>
-            <Checkbox name="capability" value={cap} defaultChecked={!cap.startsWith("taxonomy.") && !cap.startsWith("stock.") && cap !== "media.read" && !orderCapabilities.includes(cap)} /> {cap}
+          {[...controlCapabilities, ...(stockEnabled ? stockCapabilities : []), ...(features?.commerceOrderImport ? orderCapabilities : []), ...(features?.commerceOrderLifecycle ? lifecycleCapabilities : [])].map((cap) => <label key={cap}>
+            <Checkbox name="capability" value={cap} defaultChecked={!cap.startsWith("taxonomy.") && !cap.startsWith("stock.") && cap !== "media.read" && !orderCapabilities.includes(cap) && !lifecycleCapabilities.includes(cap)} /> {cap}
           </label>)}
         </fieldset>
       </>}

@@ -1497,6 +1497,31 @@ export const commerceOrderImportStudioTable = registeredView({
   nativeColumn("acceptedAt", text("Empfangen", "Received"), audit, "dateTime", "2026-12-01T10:00:00Z"),
 ].map((column) => ({ ...column, defaultVisible: true, sortable: false })));
 
+export const commerceLifecycleStudioTable = registeredView({
+  id: "commerce.order-lifecycle", viewKey: "commerce.order-lifecycle.list", module: "commerce", entity: "lifecycleReceipts",
+  label: text("Bestellabwicklung", "Order follow-up"), adapterId: "commerce.order-lifecycle",
+  permission: "commerce.read", writePermission: "commerce.manage", rowSelection: "none", actions: [],
+  pagination: { mode: "server", pageSize: 25, maxPageSize: 100 }, features: tableFeatures,
+  filters: [
+    filter("kind", text("Vorgang", "Process"), "directory", "enum", {
+      values: ["method", "payment", "fee", "refund", "cancellation", "return"],
+    }),
+    filter("status", text("Bearbeitungsstatus", "Processing status"), "directory", "enum", {
+      values: ["accepted", "needs_review", "applied", "rejected", "superseded"],
+    }),
+  ],
+}, [
+  nativeColumn("externalRef", text("Externe Referenz", "External reference"), identity, "text", "DEMO-REF-001", { protected: true }),
+  nativeColumn("externalOrderNumber", text("Bestellung", "Order"), identity, "text", "DEMO-001"),
+  nativeColumn("status", text("Bearbeitungsstatus", "Processing status"), classification, "text", "Needs clarification"),
+  nativeColumn("reportedStatus", text("Gemeldeter Status", "Reported status"), classification, "text", "Reported"),
+  nativeColumn("nativeStatus", text("ERP-Status", "ERP status"), classification, "text", "Recorded"),
+  nativeColumn("amount", text("Betrag", "Amount"), commercial, "text", "15.00 EUR"),
+  nativeColumn("settlementRef", text("Abrechnungsreferenz", "Settlement reference"), commercial, "text", "DEMO-SETTLEMENT"),
+  nativeColumn("sequence", text("Quellsequenz", "Source sequence"), audit, "text", "1"),
+  nativeColumn("acceptedAt", text("Empfangen", "Received"), audit, "dateTime", "2026-12-01T10:00:00Z"),
+].map(column => ({ ...column, defaultVisible: !["settlementRef", "sequence"].includes(column.id), sortable: false })));
+
 export const commercePriceStudioTable = registeredView({
   id: "commerce.prices", viewKey: "commerce.prices.list", module: "commerce", entity: "channelPrices",
   label: text("Kanalpreise", "Channel prices"), adapterId: "commerce.prices",
@@ -1579,6 +1604,7 @@ export const studioTableDefinitions = [
   ...supplierStudioTables,
   ...Object.values(commerceStudioTables),
   commerceOrderImportStudioTable,
+  commerceLifecycleStudioTable,
   ...Object.values(commerceCatalogStudioTables),
   ...Object.values(commerceMappingStudioTables),
   commercePriceStudioTable,

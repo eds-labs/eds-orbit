@@ -1,5 +1,6 @@
 "use client";
 
+import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
 import {
   useEffect,
   useRef,
@@ -203,6 +204,7 @@ export function ReturnRecord({
       data-testid={quick ? "logistics-return-quick" : "logistics-return-detail"}
     >
       {booked && loaded && <Alert kind="success">{copy[booked]}</Alert>}
+      {loaded && <CommerceLifecycleLink kind="return" recordId={id} />}
       {error ? (
         [401, 403, 404].includes(error.status) ? (
           <div className="work-stack">

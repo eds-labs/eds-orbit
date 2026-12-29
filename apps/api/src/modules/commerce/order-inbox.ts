@@ -1,3 +1,4 @@
+import { draftCancellationFence } from "./lifecycle-inbox.ts";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
@@ -96,6 +97,7 @@ export async function acceptOrder(tx: DbTx, principal: ApiPrincipal, access: Aut
   const payloadHash = hash(input);
   const id = existing?.id ?? ids(scope).id;
   if (existing) {
+    const cancelled = await draftCancellationFence(tx, scope, channelId, id);
     const duplicate = await tx.commerceOrderImportRevision.findFirst({
       where: { ...tenant, importId: id, OR: [{ sourceRevision: input.sourceRevision }, { sequence: input.sequence }] },
     });
@@ -103,11 +105,13 @@ export async function acceptOrder(tx: DbTx, principal: ApiPrincipal, access: Aut
       const row = await orderReceipt(tx, scope, channelId, duplicate.receiptId);
       if (duplicate.sourceRevision !== input.sourceRevision || duplicate.sequence !== input.sequence || row.receipt.payloadHash !== payloadHash)
         throw new DomainError("COMMERCE_ORDER_IMPORT_CONFLICT", 409);
-      if (existing.currentReceiptId === duplicate.receiptId && row.receipt.keyId !== principal.keyId &&
+      if (!cancelled && existing.currentReceiptId === duplicate.receiptId && row.receipt.keyId !== principal.keyId &&
           (row.receipt.state === "accepted" || row.receipt.errorCode === "COMMERCE_ORDER_AUTHORITY_UNAVAILABLE"))
         await requeue(tx, scope, row.receipt, principal.keyId);
       return receiptView(tx, scope, channelId, duplicate.receiptId);
     }
+    if (cancelled)
+      throw new DomainError("COMMERCE_ORDER_CANCELLED", 409);
     const current = await orderReceipt(tx, scope, channelId, existing.currentReceiptId);
     if (input.sequence <= current.revision.sequence) throw new DomainError("COMMERCE_ORDER_STALE_REVISION", 409);
     if (!await nativeIsDraft(tx, scope, existing)) throw new DomainError("COMMERCE_ORDER_ALREADY_RELEASED", 409);
@@ -141,6 +145,8 @@ export async function retryOrder(
   options: { keyId?: string; replaceDraftVersion?: number } = {},
 ) {
   const { order, receipt } = await orderReceipt(tx, scope, channelId, receiptId);
+  if (await draftCancellationFence(tx, scope, channelId, order.id))
+    throw new DomainError("COMMERCE_ORDER_CANCELLED", 409);
   if (receipt.revision !== version || order.currentReceiptId !== receiptId)
     throw new DomainError("STALE_VERSION", 409);
   if (receipt.state === "accepted") return receiptView(tx, scope, channelId, receiptId);

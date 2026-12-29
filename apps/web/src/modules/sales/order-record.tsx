@@ -1,5 +1,6 @@
 "use client";
 
+import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
@@ -356,11 +357,12 @@ function LoadedOrderRecord({
 
   const draftEditor =
     result.data.state === "draft" ? renderDraft?.(result.data, result.refresh) : null;
-  if (draftEditor) return draftEditor;
+  if (draftEditor) return <><CommerceLifecycleLink kind="order" recordId={id} />{draftEditor}</>;
   if (!showRead) return null;
 
   return (
     <OrderDocumentFlowProvider record={result.data}>
+      <CommerceLifecycleLink kind="order" recordId={id} />
       <OrderLayout
         record={result.data}
         mode={mode}

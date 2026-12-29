@@ -8727,6 +8727,550 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/commerce/channels/{channelId}/method-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/method-reports */
+        post: operations["POST__api_v1_commerce_channels__channelId_method_reports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/method-reports/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/method-reports/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_method_reports__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/payment-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/payment-evidence */
+        post: operations["POST__api_v1_commerce_channels__channelId_payment_evidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/payment-evidence/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/payment-evidence/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_payment_evidence__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/fee-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/fee-evidence */
+        post: operations["POST__api_v1_commerce_channels__channelId_fee_evidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/fee-evidence/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/fee-evidence/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_fee_evidence__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/refund-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/refund-evidence */
+        post: operations["POST__api_v1_commerce_channels__channelId_refund_evidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/refund-evidence/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/refund-evidence/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_refund_evidence__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/cancellation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/cancellation-requests */
+        post: operations["POST__api_v1_commerce_channels__channelId_cancellation_requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/cancellation-requests/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/cancellation-requests/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_cancellation_requests__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/return-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/return-requests */
+        post: operations["POST__api_v1_commerce_channels__channelId_return_requests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/return-requests/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/return-requests/:receiptId */
+        get: operations["GET__api_v1_commerce_channels__channelId_return_requests__receiptId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-receipts/{receiptId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/lifecycle-receipts/:receiptId/retry */
+        post: operations["POST__api_v1_commerce_channels__channelId_lifecycle_receipts__receiptId_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/shipping-method-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/shipping-method-mappings */
+        get: operations["GET__api_v1_commerce_channels__channelId_shipping_method_mappings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/payment-method-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/payment-method-mappings */
+        get: operations["GET__api_v1_commerce_channels__channelId_payment_method_mappings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/shipping-quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/shipping-quotes */
+        post: operations["POST__api_v1_commerce_channels__channelId_shipping_quotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/orders/{orderRef}/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/orders/:orderRef/shipments */
+        get: operations["GET__api_v1_commerce_channels__channelId_orders__orderRef_shipments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/orders/{orderRef}/payment-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/orders/:orderRef/payment-status */
+        get: operations["GET__api_v1_commerce_channels__channelId_orders__orderRef_payment_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/returns/{returnRef}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/returns/:returnRef */
+        get: operations["GET__api_v1_commerce_channels__channelId_returns__returnRef"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/snapshots */
+        post: operations["POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_snapshots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/snapshots/{snapshotId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/snapshots/:snapshotId/items */
+        get: operations["GET__api_v1_commerce_channels__channelId_lifecycle_sync__stream_snapshots__snapshotId_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/changes */
+        get: operations["GET__api_v1_commerce_channels__channelId_lifecycle_sync__stream_changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/checkpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/checkpoints */
+        post: operations["POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_checkpoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/reconciliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/reconciliations */
+        post: operations["POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_reconciliations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/commerce/channels/{channelId}/lifecycle-sync/{stream}/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/v1/commerce/channels/:channelId/lifecycle-sync/:stream/failures */
+        post: operations["POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_failures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/lifecycle-context/{kind}/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/lifecycle-context/:kind/:ref */
+        get: operations["GET__api_projects__projectId_commerce_lifecycle_context__kind__ref"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/sync-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/sync-issues */
+        get: operations["GET__api_projects__projectId_commerce_channels__channelId_lifecycle_sync_issues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/receipts */
+        get: operations["GET__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/methods/{kind}/{externalRef}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/methods/:kind/:externalRef */
+        put: operations["PUT__api_projects__projectId_commerce_channels__channelId_lifecycle_methods__kind__externalRef"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/methods/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/methods/:kind */
+        get: operations["GET__api_projects__projectId_commerce_channels__channelId_lifecycle_methods__kind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/receipts/{receiptId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/receipts/:receiptId/decision */
+        post: operations["POST__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts__receiptId_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/commerce/channels/{channelId}/lifecycle/receipts/{receiptId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/commerce/channels/:channelId/lifecycle/receipts/:receiptId/retry */
+        post: operations["POST__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts__receiptId_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/finance/contracts": {
         parameters: {
             query?: never;
@@ -112732,8 +113276,8 @@ export interface operations {
                      * @enum {string}
                      */
                     destination?: "delivery" | "pickup";
-                    shippingMethodRef: string;
-                    paymentMethodRef: string;
+                    shippingMethodRef?: string;
+                    paymentMethodRef?: string;
                     payment?: {
                         reference: string;
                         /** @enum {string} */
@@ -114587,6 +115131,5538 @@ export interface operations {
         };
     };
     POST__api_projects__projectId_commerce_channels__channelId_orders_imports__receiptId_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_method_reports: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    /** @enum {string} */
+                    method: "shipping" | "payment";
+                    name: string;
+                    available: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_method_reports__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_payment_evidence: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    /** Format: uuid */
+                    orderRef: string;
+                    amount: string;
+                    currency: string;
+                    settlementRef?: string;
+                    /** @enum {string} */
+                    status: "pending" | "authorized" | "paid" | "failed" | "reversed";
+                    methodRef?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_payment_evidence__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_fee_evidence: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    amount: string;
+                    currency: string;
+                    settlementRef: string;
+                    /** Format: uuid */
+                    orderRef?: string;
+                    /** @enum {string} */
+                    feeType: "commission" | "service" | "payment" | "shipping" | "other";
+                    /** @enum {string} */
+                    effect: "charge" | "reversal";
+                    originalRef?: string;
+                    tax?: string;
+                    gross?: string;
+                    netPayout?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_fee_evidence__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_refund_evidence: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    /** Format: uuid */
+                    orderRef: string;
+                    amount: string;
+                    currency: string;
+                    settlementRef?: string;
+                    paymentRef: string;
+                    /** Format: uuid */
+                    returnRef?: string;
+                    /** @enum {string} */
+                    status: "pending" | "refunded" | "failed" | "reversed";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_refund_evidence__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_cancellation_requests: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    /** Format: uuid */
+                    orderRef: string;
+                    reason: string;
+                    lines?: {
+                        externalLineId: string;
+                        quantity: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_cancellation_requests__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_return_requests: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    sourceRevision: string;
+                    sequence: number;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    externalRef: string;
+                    /** Format: uuid */
+                    orderRef: string;
+                    reason: string;
+                    /**
+                     * @default requested
+                     * @enum {string}
+                     */
+                    status?: "requested" | "in_transit" | "received" | "refused" | "withdrawn";
+                    /**
+                     * @default inspect
+                     * @enum {string}
+                     */
+                    handling?: "inspect" | "replacement_requested" | "credit_requested";
+                    lines: {
+                        externalLineId: string;
+                        quantity: string;
+                        /** Format: uuid */
+                        shipmentRef?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_return_requests__receiptId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_lifecycle_receipts__receiptId_retry: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_shipping_method_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        externalRef: string;
+                        version: number;
+                        /** Format: uuid */
+                        targetId: string;
+                        targetVersion: number | null;
+                        active: boolean;
+                        enabled: boolean;
+                        paymentTermId: string | null;
+                        paymentTermVersion: number | null;
+                        validFrom: string | null;
+                        validUntil: string | null;
+                        standard: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        externalRef: string;
+                        version: number;
+                        /** Format: uuid */
+                        targetId: string;
+                        targetVersion: number | null;
+                        active: boolean;
+                        enabled: boolean;
+                        paymentTermId: string | null;
+                        paymentTermVersion: number | null;
+                        validFrom: string | null;
+                        validUntil: string | null;
+                        standard: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_payment_method_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        externalRef: string;
+                        version: number;
+                        /** Format: uuid */
+                        targetId: string;
+                        targetVersion: number | null;
+                        active: boolean;
+                        enabled: boolean;
+                        paymentTermId: string | null;
+                        paymentTermVersion: number | null;
+                        validFrom: string | null;
+                        validUntil: string | null;
+                        standard: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        externalRef: string;
+                        version: number;
+                        /** Format: uuid */
+                        targetId: string;
+                        targetVersion: number | null;
+                        active: boolean;
+                        enabled: boolean;
+                        paymentTermId: string | null;
+                        paymentTermVersion: number | null;
+                        validFrom: string | null;
+                        validUntil: string | null;
+                        standard: boolean;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_shipping_quotes: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    orderRef: string;
+                    methodRef?: string;
+                    currency: string;
+                    destination?: {
+                        street: string;
+                        houseNumber?: string;
+                        extra?: string;
+                        postalCode: string;
+                        city: string;
+                        region?: string;
+                        countryCode: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        methodId: string;
+                        mappingRevision: number;
+                        methodVersion: number;
+                        currency: string;
+                        net: string;
+                        tax: string;
+                        gross: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        methodId: string;
+                        mappingRevision: number;
+                        methodVersion: number;
+                        currency: string;
+                        net: string;
+                        tax: string;
+                        gross: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_orders__orderRef_shipments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                orderRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderRef: string;
+                        readiness: null | string;
+                        /** @enum {string} */
+                        fulfillment: "none" | "partial" | "complete";
+                        items: {
+                            /** Format: uuid */
+                            deliveryRef: string;
+                            /** Format: uuid */
+                            shipmentRef: string;
+                            /** Format: uuid */
+                            parcelRef: string;
+                            externalShipmentRef: null | string;
+                            /** @enum {string} */
+                            state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                            carrier: null | string;
+                            trackingNumber: null | string;
+                            trackingStatus: null | string;
+                            shippedAt: string | null;
+                            deliveredAt: string | null;
+                            lines: {
+                                externalLineId: string;
+                                quantity: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        orderRef: string;
+                        readiness: null | string;
+                        /** @enum {string} */
+                        fulfillment: "none" | "partial" | "complete";
+                        items: {
+                            /** Format: uuid */
+                            deliveryRef: string;
+                            /** Format: uuid */
+                            shipmentRef: string;
+                            /** Format: uuid */
+                            parcelRef: string;
+                            externalShipmentRef: null | string;
+                            /** @enum {string} */
+                            state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                            carrier: null | string;
+                            trackingNumber: null | string;
+                            trackingStatus: null | string;
+                            shippedAt: string | null;
+                            deliveredAt: string | null;
+                            lines: {
+                                externalLineId: string;
+                                quantity: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_orders__orderRef_payment_status: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                channelId: string;
+                orderRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            receipt: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                objectRef: string;
+                                orderRef: string | null;
+                                externalRef: string;
+                                /** @enum {string} */
+                                kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                sourceRevision: string;
+                                sequence: number;
+                                version: number;
+                                /** @enum {string} */
+                                status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                issueCode: null | string;
+                                /** Format: date-time */
+                                acceptedAt: string;
+                            };
+                            /** Format: date-time */
+                            occurredAt: string;
+                            reportedStatus: null | string;
+                            amount: string | null;
+                            currency: string | null;
+                            settlementRef: string | null;
+                            nativeStatus: null | string;
+                            paymentMethodRef?: string;
+                            fee?: {
+                                /** @enum {string} */
+                                type: "commission" | "service" | "payment" | "shipping" | "other";
+                                /** @enum {string} */
+                                effect: "charge" | "reversal";
+                                originalRef?: string;
+                                tax?: string;
+                                gross?: string;
+                                netPayout?: string;
+                            };
+                            refund?: {
+                                paymentRef: string;
+                                /** Format: uuid */
+                                returnRef?: string;
+                            };
+                            method?: {
+                                /** @enum {string} */
+                                kind: "shipping" | "payment";
+                                name: string;
+                                available: boolean;
+                            };
+                            returns?: {
+                                /** Format: uuid */
+                                returnRef: string;
+                                state: string;
+                                receivedAt: string | null;
+                                received: number;
+                                disposed: number;
+                                replacements: number;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            receipt: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                objectRef: string;
+                                orderRef: string | null;
+                                externalRef: string;
+                                /** @enum {string} */
+                                kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                sourceRevision: string;
+                                sequence: number;
+                                version: number;
+                                /** @enum {string} */
+                                status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                issueCode: null | string;
+                                /** Format: date-time */
+                                acceptedAt: string;
+                            };
+                            /** Format: date-time */
+                            occurredAt: string;
+                            reportedStatus: null | string;
+                            amount: string | null;
+                            currency: string | null;
+                            settlementRef: string | null;
+                            nativeStatus: null | string;
+                            paymentMethodRef?: string;
+                            fee?: {
+                                /** @enum {string} */
+                                type: "commission" | "service" | "payment" | "shipping" | "other";
+                                /** @enum {string} */
+                                effect: "charge" | "reversal";
+                                originalRef?: string;
+                                tax?: string;
+                                gross?: string;
+                                netPayout?: string;
+                            };
+                            refund?: {
+                                paymentRef: string;
+                                /** Format: uuid */
+                                returnRef?: string;
+                            };
+                            method?: {
+                                /** @enum {string} */
+                                kind: "shipping" | "payment";
+                                name: string;
+                                available: boolean;
+                            };
+                            returns?: {
+                                /** Format: uuid */
+                                returnRef: string;
+                                state: string;
+                                receivedAt: string | null;
+                                received: number;
+                                disposed: number;
+                                replacements: number;
+                            }[];
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_returns__returnRef: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+                returnRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        receipt: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            objectRef: string;
+                            orderRef: string | null;
+                            externalRef: string;
+                            /** @enum {string} */
+                            kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                            sourceRevision: string;
+                            sequence: number;
+                            version: number;
+                            /** @enum {string} */
+                            status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                            issueCode: null | string;
+                            /** Format: date-time */
+                            acceptedAt: string;
+                        };
+                        /** Format: date-time */
+                        occurredAt: string;
+                        reportedStatus: null | string;
+                        amount: string | null;
+                        currency: string | null;
+                        settlementRef: string | null;
+                        nativeStatus: null | string;
+                        paymentMethodRef?: string;
+                        fee?: {
+                            /** @enum {string} */
+                            type: "commission" | "service" | "payment" | "shipping" | "other";
+                            /** @enum {string} */
+                            effect: "charge" | "reversal";
+                            originalRef?: string;
+                            tax?: string;
+                            gross?: string;
+                            netPayout?: string;
+                        };
+                        refund?: {
+                            paymentRef: string;
+                            /** Format: uuid */
+                            returnRef?: string;
+                        };
+                        method?: {
+                            /** @enum {string} */
+                            kind: "shipping" | "payment";
+                            name: string;
+                            available: boolean;
+                        };
+                        returns?: {
+                            /** Format: uuid */
+                            returnRef: string;
+                            state: string;
+                            receivedAt: string | null;
+                            received: number;
+                            disposed: number;
+                            replacements: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_snapshots: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+                stream: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {number} */
+                    schemaRevision: 1;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        state: "applied";
+                        /** Format: uuid */
+                        baseCursor: string;
+                        /** Format: date-time */
+                        expiresAt: string;
+                        /** @enum {number} */
+                        schemaRevision: 1;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_lifecycle_sync__stream_snapshots__snapshotId_items: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                channelId: string;
+                stream: string;
+                snapshotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                            /** Format: uuid */
+                            resourceId: string;
+                            data: {
+                                externalRef: string;
+                                version: number;
+                                /** Format: uuid */
+                                targetId: string;
+                                targetVersion: number | null;
+                                active: boolean;
+                                enabled: boolean;
+                                paymentTermId: string | null;
+                                paymentTermVersion: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                standard: boolean;
+                            } | {
+                                receipt: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: uuid */
+                                    objectRef: string;
+                                    orderRef: string | null;
+                                    externalRef: string;
+                                    /** @enum {string} */
+                                    kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                    sourceRevision: string;
+                                    sequence: number;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                    issueCode: string | null;
+                                    /** Format: date-time */
+                                    acceptedAt: string;
+                                };
+                                /** Format: date-time */
+                                occurredAt: string;
+                                reportedStatus: string | null;
+                                amount: string | null;
+                                currency: string | null;
+                                settlementRef: string | null;
+                                nativeStatus: string | null;
+                                paymentMethodRef?: string;
+                                fee?: {
+                                    /** @enum {string} */
+                                    type: "commission" | "service" | "payment" | "shipping" | "other";
+                                    /** @enum {string} */
+                                    effect: "charge" | "reversal";
+                                    originalRef?: string;
+                                    tax?: string;
+                                    gross?: string;
+                                    netPayout?: string;
+                                };
+                                refund?: {
+                                    paymentRef: string;
+                                    /** Format: uuid */
+                                    returnRef?: string;
+                                };
+                                method?: {
+                                    /** @enum {string} */
+                                    kind: "shipping" | "payment";
+                                    name: string;
+                                    available: boolean;
+                                };
+                                returns?: {
+                                    /** Format: uuid */
+                                    returnRef: string;
+                                    state: string;
+                                    receivedAt: string | null;
+                                    received: number;
+                                    disposed: number;
+                                    replacements: number;
+                                }[];
+                            } | {
+                                /** Format: uuid */
+                                orderRef: string;
+                                readiness: string | null;
+                                /** @enum {string} */
+                                fulfillment: "none" | "partial" | "complete";
+                                items: {
+                                    /** Format: uuid */
+                                    deliveryRef: string;
+                                    /** Format: uuid */
+                                    shipmentRef: string;
+                                    /** Format: uuid */
+                                    parcelRef: string;
+                                    externalShipmentRef: string | null;
+                                    /** @enum {string} */
+                                    state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                                    carrier: string | null;
+                                    trackingNumber: string | null;
+                                    trackingStatus: string | null;
+                                    shippedAt: string | null;
+                                    deliveredAt: string | null;
+                                    lines: {
+                                        externalLineId: string;
+                                        quantity: string;
+                                    }[];
+                                }[];
+                            };
+                        }[];
+                        nextCursor: null | string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                            /** Format: uuid */
+                            resourceId: string;
+                            data: {
+                                externalRef: string;
+                                version: number;
+                                /** Format: uuid */
+                                targetId: string;
+                                targetVersion: number | null;
+                                active: boolean;
+                                enabled: boolean;
+                                paymentTermId: string | null;
+                                paymentTermVersion: number | null;
+                                validFrom: string | null;
+                                validUntil: string | null;
+                                standard: boolean;
+                            } | {
+                                receipt: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    /** Format: uuid */
+                                    objectRef: string;
+                                    orderRef: string | null;
+                                    externalRef: string;
+                                    /** @enum {string} */
+                                    kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                    sourceRevision: string;
+                                    sequence: number;
+                                    version: number;
+                                    /** @enum {string} */
+                                    status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                    issueCode: string | null;
+                                    /** Format: date-time */
+                                    acceptedAt: string;
+                                };
+                                /** Format: date-time */
+                                occurredAt: string;
+                                reportedStatus: string | null;
+                                amount: string | null;
+                                currency: string | null;
+                                settlementRef: string | null;
+                                nativeStatus: string | null;
+                                paymentMethodRef?: string;
+                                fee?: {
+                                    /** @enum {string} */
+                                    type: "commission" | "service" | "payment" | "shipping" | "other";
+                                    /** @enum {string} */
+                                    effect: "charge" | "reversal";
+                                    originalRef?: string;
+                                    tax?: string;
+                                    gross?: string;
+                                    netPayout?: string;
+                                };
+                                refund?: {
+                                    paymentRef: string;
+                                    /** Format: uuid */
+                                    returnRef?: string;
+                                };
+                                method?: {
+                                    /** @enum {string} */
+                                    kind: "shipping" | "payment";
+                                    name: string;
+                                    available: boolean;
+                                };
+                                returns?: {
+                                    /** Format: uuid */
+                                    returnRef: string;
+                                    state: string;
+                                    receivedAt: string | null;
+                                    received: number;
+                                    disposed: number;
+                                    replacements: number;
+                                }[];
+                            } | {
+                                /** Format: uuid */
+                                orderRef: string;
+                                readiness: string | null;
+                                /** @enum {string} */
+                                fulfillment: "none" | "partial" | "complete";
+                                items: {
+                                    /** Format: uuid */
+                                    deliveryRef: string;
+                                    /** Format: uuid */
+                                    shipmentRef: string;
+                                    /** Format: uuid */
+                                    parcelRef: string;
+                                    externalShipmentRef: string | null;
+                                    /** @enum {string} */
+                                    state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                                    carrier: string | null;
+                                    trackingNumber: string | null;
+                                    trackingStatus: string | null;
+                                    shippedAt: string | null;
+                                    deliveredAt: string | null;
+                                    lines: {
+                                        externalLineId: string;
+                                        quantity: string;
+                                    }[];
+                                }[];
+                            };
+                        }[];
+                        nextCursor: null | string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_v1_commerce_channels__channelId_lifecycle_sync__stream_changes: {
+        parameters: {
+            query: {
+                limit?: number;
+                cursor: string;
+            };
+            header?: never;
+            path: {
+                channelId: string;
+                stream: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                            /** Format: uuid */
+                            resourceId: string;
+                            /** Format: uuid */
+                            eventId: string;
+                            revision: number;
+                            /** @enum {string} */
+                            operation: "upsert" | "tombstone";
+                            payload?: {
+                                /** @enum {string} */
+                                kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                                /** Format: uuid */
+                                resourceId: string;
+                                data: {
+                                    externalRef: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    targetId: string;
+                                    targetVersion: number | null;
+                                    active: boolean;
+                                    enabled: boolean;
+                                    paymentTermId: string | null;
+                                    paymentTermVersion: number | null;
+                                    validFrom: string | null;
+                                    validUntil: string | null;
+                                    standard: boolean;
+                                } | {
+                                    receipt: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        /** Format: uuid */
+                                        objectRef: string;
+                                        orderRef: string | null;
+                                        externalRef: string;
+                                        /** @enum {string} */
+                                        kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                        sourceRevision: string;
+                                        sequence: number;
+                                        version: number;
+                                        /** @enum {string} */
+                                        status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                        issueCode: string | null;
+                                        /** Format: date-time */
+                                        acceptedAt: string;
+                                    };
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    reportedStatus: string | null;
+                                    amount: string | null;
+                                    currency: string | null;
+                                    settlementRef: string | null;
+                                    nativeStatus: string | null;
+                                    paymentMethodRef?: string;
+                                    fee?: {
+                                        /** @enum {string} */
+                                        type: "commission" | "service" | "payment" | "shipping" | "other";
+                                        /** @enum {string} */
+                                        effect: "charge" | "reversal";
+                                        originalRef?: string;
+                                        tax?: string;
+                                        gross?: string;
+                                        netPayout?: string;
+                                    };
+                                    refund?: {
+                                        paymentRef: string;
+                                        /** Format: uuid */
+                                        returnRef?: string;
+                                    };
+                                    method?: {
+                                        /** @enum {string} */
+                                        kind: "shipping" | "payment";
+                                        name: string;
+                                        available: boolean;
+                                    };
+                                    returns?: {
+                                        /** Format: uuid */
+                                        returnRef: string;
+                                        state: string;
+                                        receivedAt: string | null;
+                                        received: number;
+                                        disposed: number;
+                                        replacements: number;
+                                    }[];
+                                } | {
+                                    /** Format: uuid */
+                                    orderRef: string;
+                                    readiness: string | null;
+                                    /** @enum {string} */
+                                    fulfillment: "none" | "partial" | "complete";
+                                    items: {
+                                        /** Format: uuid */
+                                        deliveryRef: string;
+                                        /** Format: uuid */
+                                        shipmentRef: string;
+                                        /** Format: uuid */
+                                        parcelRef: string;
+                                        externalShipmentRef: string | null;
+                                        /** @enum {string} */
+                                        state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                                        carrier: string | null;
+                                        trackingNumber: string | null;
+                                        trackingStatus: string | null;
+                                        shippedAt: string | null;
+                                        deliveredAt: string | null;
+                                        lines: {
+                                            externalLineId: string;
+                                            quantity: string;
+                                        }[];
+                                    }[];
+                                };
+                            };
+                        }[];
+                        /** Format: uuid */
+                        highWatermark: string;
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                            /** Format: uuid */
+                            resourceId: string;
+                            /** Format: uuid */
+                            eventId: string;
+                            revision: number;
+                            /** @enum {string} */
+                            operation: "upsert" | "tombstone";
+                            payload?: {
+                                /** @enum {string} */
+                                kind: "shipping_methods" | "payment_methods" | "shipments" | "payments" | "fees" | "refunds" | "cancellations" | "returns";
+                                /** Format: uuid */
+                                resourceId: string;
+                                data: {
+                                    externalRef: string;
+                                    version: number;
+                                    /** Format: uuid */
+                                    targetId: string;
+                                    targetVersion: number | null;
+                                    active: boolean;
+                                    enabled: boolean;
+                                    paymentTermId: string | null;
+                                    paymentTermVersion: number | null;
+                                    validFrom: string | null;
+                                    validUntil: string | null;
+                                    standard: boolean;
+                                } | {
+                                    receipt: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        /** Format: uuid */
+                                        objectRef: string;
+                                        orderRef: string | null;
+                                        externalRef: string;
+                                        /** @enum {string} */
+                                        kind: "method" | "payment" | "fee" | "refund" | "cancellation" | "return";
+                                        sourceRevision: string;
+                                        sequence: number;
+                                        version: number;
+                                        /** @enum {string} */
+                                        status: "accepted" | "needs_review" | "applied" | "rejected" | "superseded";
+                                        issueCode: string | null;
+                                        /** Format: date-time */
+                                        acceptedAt: string;
+                                    };
+                                    /** Format: date-time */
+                                    occurredAt: string;
+                                    reportedStatus: string | null;
+                                    amount: string | null;
+                                    currency: string | null;
+                                    settlementRef: string | null;
+                                    nativeStatus: string | null;
+                                    paymentMethodRef?: string;
+                                    fee?: {
+                                        /** @enum {string} */
+                                        type: "commission" | "service" | "payment" | "shipping" | "other";
+                                        /** @enum {string} */
+                                        effect: "charge" | "reversal";
+                                        originalRef?: string;
+                                        tax?: string;
+                                        gross?: string;
+                                        netPayout?: string;
+                                    };
+                                    refund?: {
+                                        paymentRef: string;
+                                        /** Format: uuid */
+                                        returnRef?: string;
+                                    };
+                                    method?: {
+                                        /** @enum {string} */
+                                        kind: "shipping" | "payment";
+                                        name: string;
+                                        available: boolean;
+                                    };
+                                    returns?: {
+                                        /** Format: uuid */
+                                        returnRef: string;
+                                        state: string;
+                                        receivedAt: string | null;
+                                        received: number;
+                                        disposed: number;
+                                        replacements: number;
+                                    }[];
+                                } | {
+                                    /** Format: uuid */
+                                    orderRef: string;
+                                    readiness: string | null;
+                                    /** @enum {string} */
+                                    fulfillment: "none" | "partial" | "complete";
+                                    items: {
+                                        /** Format: uuid */
+                                        deliveryRef: string;
+                                        /** Format: uuid */
+                                        shipmentRef: string;
+                                        /** Format: uuid */
+                                        parcelRef: string;
+                                        externalShipmentRef: string | null;
+                                        /** @enum {string} */
+                                        state: "planned" | "booked" | "shipped" | "delivered" | "cancelled";
+                                        carrier: string | null;
+                                        trackingNumber: string | null;
+                                        trackingStatus: string | null;
+                                        shippedAt: string | null;
+                                        deliveredAt: string | null;
+                                        lines: {
+                                            externalLineId: string;
+                                            quantity: string;
+                                        }[];
+                                    }[];
+                                };
+                            };
+                        }[];
+                        /** Format: uuid */
+                        highWatermark: string;
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_checkpoints: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+                stream: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    appliedCursor: string;
+                    checkpointRef: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        state: "accepted" | "applied" | "rejected";
+                        revision: number;
+                        /** Format: date-time */
+                        acceptedAt: string;
+                        reasonCodes: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        state: "accepted" | "applied" | "rejected";
+                        revision: number;
+                        /** Format: date-time */
+                        acceptedAt: string;
+                        reasonCodes: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_reconciliations: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+                stream: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reconciliationRef: string;
+                    /** Format: uuid */
+                    appliedCursor?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        state: "accepted" | "applied" | "rejected";
+                        revision: number;
+                        /** Format: date-time */
+                        acceptedAt: string;
+                        reasonCodes: string[];
+                        stream: string;
+                        result: {
+                            comparedRevision: number;
+                            behind: boolean;
+                            needsSnapshot: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {string} */
+                        state: "accepted" | "applied" | "rejected";
+                        revision: number;
+                        /** Format: date-time */
+                        acceptedAt: string;
+                        reasonCodes: string[];
+                        stream: string;
+                        result: {
+                            comparedRevision: number;
+                            behind: boolean;
+                            needsSnapshot: boolean;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_v1_commerce_channels__channelId_lifecycle_sync__stream_failures: {
+        parameters: {
+            query?: never;
+            header: {
+                "idempotency-key": string;
+            };
+            path: {
+                channelId: string;
+                stream: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    eventRef: string;
+                    expectedRevision: number;
+                    /** @enum {string} */
+                    errorCode: "CONNECTOR_UNAVAILABLE" | "APPLY_FAILED" | "RECONCILIATION_REQUIRED";
+                    retryAfterSeconds?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_commerce_lifecycle_context__kind__ref: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                kind: string;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_commerce_channels__channelId_lifecycle_sync_issues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_commerce_channels__channelId_lifecycle_methods__kind__externalRef: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+                kind: string;
+                externalRef: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_commerce_channels__channelId_lifecycle_methods__kind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts__receiptId_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                channelId: string;
+                receiptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_commerce_channels__channelId_lifecycle_receipts__receiptId_retry: {
         parameters: {
             query?: never;
             header?: never;

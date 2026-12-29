@@ -20,6 +20,7 @@ export const commerceModule: ServerModule = {
     "CommercePriceProfile", "CommercePriceRelease", "CommercePriceTarget",
     "CommerceStockRule",
     "CommerceOrderPolicy", "CommerceOrderMapping", "CommerceCustomerIdentity",
+    "CommerceLifecycleEvent", "CommerceLifecycleEffect", "CommerceMethodRevision", "CommerceLifecycleProjection",
     "CommerceOrderImport", "CommerceOrderImportRevision", "CommerceOrderLineLink",
   ],
 };

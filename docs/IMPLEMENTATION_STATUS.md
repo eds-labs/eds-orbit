@@ -1,3 +1,12 @@
+## ERP AP06.08 order follow-up
+
+The [local AP06.08 candidate](erp/requirements/orbit-erp-ap06/AP06.08.md)
+adds channel method approvals, shipment and tracking projections,
+external financial evidence, Sales cancellation and Logistics return requests.
+It retains native authorization and posting controls. Commerce flags default
+off. Published Studio layouts, connector and operational acceptance are
+tracked separately.
+
 ## ERP AP06.07 order intake and Sales integration
 
 The [local AP06.07 implementation](erp/requirements/orbit-erp-ap06/AP06.07.md)

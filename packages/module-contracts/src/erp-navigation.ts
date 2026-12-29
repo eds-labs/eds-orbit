@@ -76,6 +76,7 @@ export const commerceWorkspaceViews = [
   { id: "commerce-installations", path: "installations", label: { en: "Connector installations", de: "Connector-Installationen" } },
   { id: "commerce-catalog", path: "catalog", label: { en: "Articles and listings", de: "Artikel und Listings" } },
   { id: "commerce-order-imports", path: "order-imports", label: { en: "Order imports", de: "Bestellimporte" }, feature: "commerceOrderImport" },
+  { id: "commerce-order-lifecycle", path: "order-lifecycle", label: { en: "Order follow-up", de: "Bestellabwicklung" }, feature: "commerceOrderLifecycle" },
   { id: "commerce-pricing", path: "pricing", label: { en: "Channel prices", de: "Kanalpreise" }, feature: "commerceChannelPricing" },
   { id: "commerce-category-mappings", path: "category-mappings", label: { en: "Category mappings", de: "Kategorie-Mappings" }, feature: "commerceChannelContent" },
   { id: "commerce-attribute-mappings", path: "attribute-mappings", label: { en: "Attribute mappings", de: "Attribut-Mappings" }, feature: "commerceChannelContent" },

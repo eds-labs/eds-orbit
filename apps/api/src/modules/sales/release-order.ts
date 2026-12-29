@@ -131,6 +131,7 @@ const orderReleaseSelect = {
   status: true,
   version: true,
   draftSnapshot: true,
+  draftCanceledAt: true,
   draftPartnerId: true,
   releaseSnapshot: true,
   releaseVersion: true,
@@ -247,6 +248,7 @@ async function prepareOrderRelease(
   handoff?: CommerceStockHandoff,
 ) {
   const scope = offerScope(s);
+  if (order.draftCanceledAt) throw new DomainError("COMMERCE_ORDER_CANCELLED", 409);
   if (order.version >= 2_147_483_647)
     throw new DomainError("SALES_ORDER_DRAFT_CONFLICT", 409);
   const parsed = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
