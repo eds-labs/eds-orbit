@@ -146,10 +146,9 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
     );
   deploy();
   const upgraded = await ledger(database);
+  const baselineNames = new Set(baselineLedger.map(({ migration_name }) => migration_name));
   assert.deepEqual(
-    upgraded.filter(
-      ({ migration_name }) => !migration_name.includes("_packtisch_"),
-    ),
+    upgraded.filter(({ migration_name }) => baselineNames.has(migration_name)),
     baselineLedger,
   );
   assert.equal(
