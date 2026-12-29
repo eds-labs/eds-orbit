@@ -987,6 +987,23 @@
       "notes": "Native offer, order, delivery and invoice drilldowns. This path belongs to Sales."
     },
     {
+      "module": "commerce",
+      "entity": "partner",
+      "type": "component",
+      "id": "crm.partner.history.commerce",
+      "source": "apps/web/src/modules/commerce/partner-context.tsx",
+      "api": [
+        "GET /api/projects/:projectId/commerce/partners/:id/customer-context"
+      ],
+      "permissions": [
+        "crm.read",
+        "commerce.read"
+      ],
+      "license": "commerce",
+      "storage": "Existing account, identity, channel and confirmed import references",
+      "notes": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce."
+    },
+    {
       "module": "finance",
       "entity": "partner",
       "type": "component",

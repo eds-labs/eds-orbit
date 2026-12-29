@@ -77,7 +77,8 @@ export function ClientRecords() {
 
 function ClientRecordContent() {
   const { locale, project } = useWorkspace();
-  const { hrefOf } = useShell();
+  const { hrefOf, partnerHistories } = useShell();
+  const CommerceHistory = partnerHistories?.commerce;
   const { write } = useFinanceAccess();
   const de = locale === "de";
   const base = financePath(project.id);
@@ -366,6 +367,7 @@ function ClientRecordContent() {
             </Button>
           </form>
           <PartnerSalesHistory partnerId={c.counterpartyId} />
+          {CommerceHistory && <CommerceHistory partnerId={c.counterpartyId} collapsible />}
           <PartnerFinanceHistory partnerId={c.counterpartyId} collapsible />
           <PartnerLogisticsHistory partnerId={c.counterpartyId} collapsible />
           <PartnerContractHistory partnerId={c.counterpartyId} collapsible />

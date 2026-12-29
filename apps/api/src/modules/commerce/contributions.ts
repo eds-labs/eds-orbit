@@ -13,10 +13,12 @@ import { commerceDiscoveryJob } from "./discovery.ts";
 import { commerceMachineRoutes, commerceNativeRoutes } from "./routes.ts";
 import { commerceApiScopes } from "./scopes.ts";
 import { commerceSyncRetention } from "./sync.ts";
+import { commercePartnerHistoryRoutes, commercePartnerOrderSource } from "./partner-history.ts";
 
 export const commerceContributions: ModuleContributions = {
   apiScopes: commerceApiScopes,
   commerceSalesChannels,
+  commercePartnerOrderSource,
   commerceSalesOrderReviewSource: commerceOrderReviewSource,
   commerceCredentialAccess,
   commercePricingAccess,
@@ -29,6 +31,7 @@ export const commerceContributions: ModuleContributions = {
     commerceContentRoutes(context);
     commerceOrderRoutes(context);
     commerceLifecycleRoutes(context);
+    commercePartnerHistoryRoutes(context);
   },
   scheduler: priceScheduler,
   events: { subscribes: [priceRefreshSubscriber] },

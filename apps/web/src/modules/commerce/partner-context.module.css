@@ -1,0 +1,21 @@
+.heading {
+  font-weight: var(--ods-weight-semibold);
+}
+
+.item {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ods-space-8);
+}
+
+.account {
+  font-size: var(--ods-font-size-label);
+  overflow-wrap: anywhere;
+}
+
+.identifier {
+  overflow-wrap: anywhere;
+}

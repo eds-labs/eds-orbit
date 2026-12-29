@@ -100,3 +100,7 @@
   z-index: 1;
   background: var(--background);
 }
+
+.commerceSource {
+  margin-block-end: var(--ods-space-12);
+}

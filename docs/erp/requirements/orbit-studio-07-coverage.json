@@ -11,31 +11,31 @@
   "summary": {
     "crm": {
       "registryFields": 18,
-      "registryComponents": 20,
+      "registryComponents": 21,
       "registryTables": 3,
       "registryColumns": 30,
       "registryFilters": 3,
       "registrySorts": 5,
-      "baseline": 77,
-      "present": 74,
-      "placeableOrComposed": 58,
+      "baseline": 78,
+      "present": 75,
+      "placeableOrComposed": 59,
       "protectedNative": 12,
       "internal": 4,
       "missing": 3
     },
     "sales": {
       "registryFields": 22,
-      "registryComponents": 10,
+      "registryComponents": 11,
       "registryTables": 1,
       "registryColumns": 5,
       "registryFilters": 3,
       "registrySorts": 5,
       "baseline": 69,
-      "present": 57,
-      "placeableOrComposed": 46,
+      "present": 58,
+      "placeableOrComposed": 47,
       "protectedNative": 7,
       "internal": 4,
-      "missing": 12
+      "missing": 11
     },
     "purchasing": {
       "registryFields": 14,
@@ -249,6 +249,15 @@
           "dataNeeds": [
             "collaboration.partner-history"
           ]
+        },
+        {
+          "id": "crm.partner.panel.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
+          ]
         }
       ]
     },
@@ -339,6 +348,15 @@
           "state": "none",
           "dataNeeds": [
             "partner.changes"
+          ]
+        },
+        {
+          "id": "crm.partner.panel.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
           ]
         }
       ]
@@ -726,6 +744,15 @@
           "license": null,
           "state": "own",
           "dataNeeds": []
+        },
+        {
+          "id": "sales.customer.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
+          ]
         }
       ]
     },
@@ -942,6 +969,15 @@
           "state": "own",
           "dataNeeds": [
             "crm.partner.changes"
+          ]
+        },
+        {
+          "id": "sales.customer.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
           ]
         }
       ]
@@ -3475,6 +3511,32 @@
         ],
         "exception": "Native offer, order, delivery and invoice drilldowns. This path belongs to Sales.",
         "supportedViews": [
+          "crm.partner.detail"
+        ]
+      },
+      {
+        "id": "crm.partner.history.commerce",
+        "type": "component",
+        "owningModule": "commerce",
+        "entity": "partner",
+        "dataSource": "apps/web/src/modules/commerce/partner-context.tsx",
+        "api": [
+          "GET /api/projects/:projectId/commerce/partners/:id/customer-context"
+        ],
+        "permissions": [
+          "crm.read",
+          "commerce.read"
+        ],
+        "license": [
+          "module:commerce"
+        ],
+        "saveBoundary": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
+        "status": "registered",
+        "registryIds": [
+          "crm.partner.panel.commerce"
+        ],
+        "supportedViews": [
+          "crm.partner.quick-edit",
           "crm.partner.detail"
         ]
       },
@@ -6258,24 +6320,37 @@
         "id": "external-ids-and-sales-channels",
         "entity": "customer",
         "source": [
-          "docs/erp/requirements/ap02-status-matrix.md",
-          "apps/api/src/modules/sales/customer-master.ts"
+          "apps/api/src/modules/commerce/partner-history.ts",
+          "apps/web/src/modules/commerce/partner-context.tsx"
         ],
-        "dataSource": null,
-        "api": [],
-        "permissions": [],
+        "dataSource": "Selected canonical partner, Commerce customer identities and verified native order channels",
+        "api": [
+          "GET /api/projects/:projectId/commerce/partners/:id/customer-context"
+        ],
+        "permissions": [
+          "commerce.read",
+          "crm.read or sales.read"
+        ],
         "license": [
-          "Owning domain to be determined or verified"
+          "ORBIT_COMMERCE",
+          "module:commerce"
         ],
-        "nativeViews": [],
-        "saveBoundary": null,
-        "dispositionAtBaseline": "not-implemented",
-        "exception": "KUN-065/066/067 need scoped Commerce mappings to identify external history.",
-        "type": "missing-domain-capability",
-        "owningModule": "sales",
-        "status": "missing",
-        "registryIds": [],
-        "supportedViews": []
+        "nativeViews": [
+          "quick",
+          "detail"
+        ],
+        "saveBoundary": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
+        "dispositionAtBaseline": "native",
+        "type": "component",
+        "owningModule": "commerce",
+        "status": "registered",
+        "registryIds": [
+          "sales.customer.commerce"
+        ],
+        "supportedViews": [
+          "sales.customer.quick",
+          "sales.customer.detail"
+        ]
       },
       {
         "id": "custom-fields-and-tags",

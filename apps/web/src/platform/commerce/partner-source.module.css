@@ -1,0 +1,12 @@
+.source {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  gap: var(--ods-space-8);
+  font-size: var(--ods-font-size-label);
+  font-weight: var(--ods-weight-medium);
+}
+
+.value {
+  overflow-wrap: anywhere;
+}

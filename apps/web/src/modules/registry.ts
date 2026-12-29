@@ -192,6 +192,10 @@ export const webRegistry: WebRegistry = {
     { loading: () => createElement(Loading) },
   ),
   partnerHistories: {
+    commerce: dynamic(
+      () => import("./commerce/partner-context").then(({ CommercePartnerContext }) => CommercePartnerContext),
+      { loading: () => createElement(Loading) },
+    ),
     sales: dynamic(
       () => import("./crm/partner-sales-history").then(({ PartnerSalesHistory }) => PartnerSalesHistory),
       { loading: () => createElement(Loading) },
