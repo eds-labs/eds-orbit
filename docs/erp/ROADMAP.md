@@ -13,8 +13,39 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | Activation in business projects | Awaiting explicit project-specific approval. Review the [activation proposal](requirements/ap08-wf10-3-production-activation.md). WF.05 stays in review pending its own approval. |
 | AP06.00–06 | [Architecture and Orbit implementation](requirements/orbit-erp-ap06/AP06.00.md#repository-status) integrated into main with all Commerce flags off. [Integration and verification](requirements/orbit-erp-ap06/AP06.06.md#main-integration-and-release-boundary). |
 | AP06 Studio and operator acceptance | Finish configurable stock columns and filters, channel-wide reservation and conflict filtering, and the edited, published, restored and permission-loss layout matrix. [AP06.06 UI acceptance](requirements/orbit-erp-ap06/AP06.06.md#local-acceptance-and-handoff). |
-| AP06.07, AP08.38 and AP08.39 | [Generic order import and native reservation handoff](requirements/orbit-erp-ap06/AP06.07.md) are available for isolated local acceptance. Pilot channels retain manual WF.05 release. |
-| AP06.08 | [Order follow-up](requirements/orbit-erp-ap06/AP06.08.md) is available as a local candidate. Studio publication, connector acceptance and native operational sign-off remain open. |
+| AP06.07, AP08.38 and AP08.39 | [Generic order import and native reservation handoff](requirements/orbit-erp-ap06/AP06.07.md) are integrated into main with Commerce flags off. Pilot channels retain manual WF.05 release. |
+| AP06.08 | [Order follow-up](requirements/orbit-erp-ap06/AP06.08.md) is integrated into main with Commerce flags off. The remaining rollout gates are listed below. |
 | AP06.09–12 and AP08-WF.09 | Integrated workflows and connector pilot have separate acceptance. The pilot must verify platform counter identity, publication and closure evidence, reconciliation and representative load. [AP06 follow-up packages](requirements/orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages). |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
+
+## AP06.07–08 rollout gates and pilot limits
+
+| Open gate | Acceptance required |
+| --- | --- |
+| Orbit Studio | Accept published, edited, restored and permission-loss layouts for the import and follow-up queues and their native Sales, Logistics and Finance links. Verify organization and project context in DE and EN. |
+| Independent connector pilot | Verify platform and channel identities, duplicate and out-of-order events, key rotation, lost responses, restart, delta and snapshot reconciliation, and AP06.06 publication and closure evidence. Exercise representative quantities and load on each authorized channel. |
+| ERP operations | Accept the manual WF.05 release and AP08.39 conversion, mapped shipping and payment defaults, parcel handover and tracking, Finance matching for partial payments, fees and refunds, and Sales and Logistics handling of cancellations, partial returns, inspections, replacements and credits. Real Packtisch and provider handling have their own acceptance. |
+| Production release | Approve the exact schema and release inputs separately. Complete the backup and recovery rehearsal, feature-grant review and operational sign-off before enabling any Commerce capability. |
+
+- AP06.07 supports manual WF.05 release through the delivery lane. Pickup goes to clarification. Customer matches without an approved external identity need operator confirmation. Commercial values outside native representation need review.
+- AP08.39 can transfer one physical position per article or bundle component, with multiple lots or serialized units at that position. Incompatible, unreconciled or insufficient external evidence keeps stock bound to the existing authority. Native Sales owns changes after release.
+- AP06.08 snapshots and deltas materialize up to 500 current items per channel and stream. Shipment projections cover up to 500 packages per order. Higher load requires an incremental projection and separate performance acceptance.
+- The API withholds shared parcels with ambiguous line ownership and requires native handover or verified carrier evidence before publishing tracking as shipped. Existing tracking rows are unverified until there is trusted evidence. Shipping quotes use the native customer charge and applicable tax rules. Logistics freight tariffs remain in the native shipment workflow.
+- External financial facts need matching native Finance transactions before they are reconciled. Native Logistics confirmation is required for physical receipt and disposition. Return requests with ambiguous origins need an exact native parcel. Live carrier and payment provider adapters remain separate from this pilot.
+- A connector key supports at most 20 scopes and 20 channel grants. The receipt and feed APIs require contiguous event sequences and can recover an expired cursor with a full snapshot.
+- The existing v1 stock reservation response adds `native_bound` to `handoffStatus` after an authorized AP08.39 conversion. Strict response validators must accept the extra state before the pilot. AP06.08 also accepts omitted shipping or payment references if an active channel default exists. Explicit AP06.07 references still work.
+
+The integration gate passed 155 ERP, Commerce, worker and RLS checks plus
+seven access-matrix tests. Chromium EN and WebKit DE exercised import,
+follow-up and Studio entry points and the disabled feature paths. The
+generated OpenAPI and client reproduced byte for byte. Fresh installation,
+upgrades from AP06.06 and AP06.07, and the AP04 and AP08 historical fixtures
+verified migrations against their exact checksums. Build, type checks and
+framework validation passed. Design report mode retained six existing findings
+in Packtisch, Analytics and the shipping label view.
+
+The main integration retains AP06.07 `2e44ac78` and AP06.08 `d2258ee6`
+as separate commits over `4820db1d`. Every commit in the push carries
+`[skip cd]`. Commerce flags default to off. This integration is a source
+release. Production deployment, migration and activation need separate approval.
