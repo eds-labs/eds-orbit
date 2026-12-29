@@ -177,14 +177,16 @@ export function WedgeCapture({
   ports,
   onScan,
   onError,
+  autoStart = false,
 }: {
   device: InstalledDevice;
   framing: FrameOptions;
   ports: HardwarePorts;
   onScan: (code: string, id: string) => void;
   onError: (message: string) => void;
+  autoStart?: boolean;
 }) {
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(autoStart);
   const [input, setInput] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const activateRef = useRef<HTMLButtonElement>(null);
@@ -203,12 +205,15 @@ export function WedgeCapture({
   useEffect(
     () => () => {
       session.current++;
+      if (autoStart && pending.current > 0) {
+        onError(`${pending.current} noch nicht zugeordnete Scans bitte erneut erfassen.`);
+      }
     },
     [],
   );
 
   function stop() {
-    session.current++;
+    if (!autoStart) session.current++;
     setActive(false);
     setInput("");
     expired.current = false;
@@ -239,7 +244,15 @@ export function WedgeCapture({
         spellCheck={false}
         maxLength={1025}
         value={input}
-        onBlur={stop}
+        onBlur={() => {
+          if (!autoStart) stop();
+          else if (input) {
+            setInput("");
+            expired.current = false;
+            if (timer.current) clearTimeout(timer.current);
+            onError("Unvollständige Scannereingabe bitte erneut erfassen.");
+          }
+        }}
         onChange={(event) => {
           const value = event.currentTarget.value;
           if (!input && value) {

@@ -2,6 +2,15 @@ import { z } from "zod";
 import { salesPickListPreviewView } from "./sales-pick-list.ts";
 
 export const packId = z.uuid().toLowerCase();
+export const packOrderBarcodePrefix = "ORBIT:";
+export const packOrderBarcode = z
+  .string()
+  .length(packOrderBarcodePrefix.length + 36)
+  .refine(
+    (value) =>
+      value.startsWith(packOrderBarcodePrefix) &&
+      packId.safeParse(value.slice(packOrderBarcodePrefix.length)).success,
+  );
 const label = z.string().trim().min(1).max(120);
 export const packRole = z.enum(["operator", "supervisor"]);
 export const packStationInput = z.strictObject({
@@ -34,6 +43,7 @@ export const packHeartBeatInput = z.strictObject({ appVersion: label });
 export const packQueueQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().max(120).optional(),
+  q: z.string().trim().min(1).max(120).optional(),
 });
 export const packQueueView = z.strictObject({
   items: z.array(
@@ -44,6 +54,9 @@ export const packQueueView = z.strictObject({
       warehouseId: packId,
       methodId: packId,
       orderReference: z.string(),
+      customer: z.string().nullable().optional(),
+      methodName: z.string().nullable().optional(),
+      positionCount: z.int().nonnegative().optional(),
       deliveredOn: z.iso.date(),
       promisedDeliveryOn: z.iso.date().nullable(),
     }),
@@ -64,7 +77,13 @@ export const packRecoveriesView = z.strictObject({
     }),
   ),
 });
-export const packClaimInput = z.strictObject({ taskId: packId });
+export const packClaimInput = z.union([
+  z.strictObject({ taskId: packId }),
+  z.strictObject({ barcode: packOrderBarcode }),
+]);
+export const packSessionQuery = z.strictObject({
+  observationId: packId.optional(),
+});
 export const packMutation = z.strictObject({
   requestId: packId,
   generation: z.int().positive(),
@@ -152,6 +171,7 @@ export const packOrderView = z.strictObject({
   reference: z.string().nullable(),
   status: z.string(),
   methodId: packId,
+  methodName: z.string().nullable().optional(),
   blocker: z.string().nullable(),
   groups: salesPickListPreviewView.shape.groups,
   articles: z.array(

@@ -1,3 +1,4 @@
+import { pickListBarcode } from "./pick-list-barcode.ts";
 import type { SalesPickListPreview } from "../../../../../packages/schemas/src/sales-pick-list.ts";
 import type { SalesInvoiceAdvanceApplication } from "../../../../../packages/schemas/src/sales-order-advance.ts";
 import type { SalesOrderConfirmationSnapshot } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
@@ -558,6 +559,7 @@ export function salesPickListPdf(
   plan: SalesPickListPreview,
   compact: boolean,
   state: "preview" | "confirmed",
+  orderId: string,
 ) {
   const rows = [
     `Pick list / Kommissionierliste — ${reference}`,
@@ -572,13 +574,17 @@ export function salesPickListPdf(
       if (trace.length) rows.push(trace.join(" / "));
     }
   }
-  return renderSalesTextPdf(rows);
+  return renderSalesTextPdf(rows, undefined, pickListBarcode(orderId));
 }
 
-function renderSalesTextPdf(rows: string[], contentLanguage?: string) {
+function renderSalesTextPdf(rows: string[], contentLanguage?: string, firstPageMark?: string) {
   const lines = rows.flatMap(pdfTextRows);
   const pages: string[][] = [];
-  for (let i = 0; i < lines.length; i += 49) pages.push(lines.slice(i, i + 49));
+  for (let index = 0; index < lines.length;) {
+    const count = index === 0 && firstPageMark ? 46 : 49;
+    pages.push(lines.slice(index, index + count));
+    index += count;
+  }
   const language = contentLanguage
     ? ` /Lang (${pdfString(contentLanguage)})`
     : "";
@@ -588,10 +594,11 @@ function renderSalesTextPdf(rows: string[], contentLanguage?: string) {
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
   ];
   const pageIds: number[] = [];
-  for (const p of pages) {
+  for (const [page, p] of pages.entries()) {
+    const mark = page === 0 ? firstPageMark : undefined;
     const id = objects.length + 1;
     pageIds.push(id);
-    const stream = `BT /F1 10 Tf 45 795 Td 14 TL ${p.map((s, i) => (i ? "T* " : "") + `(${pdfString(s)}) Tj`).join("\n")} ET`;
+    const stream = `${mark ? `${mark}\n` : ""}BT /F1 10 Tf 45 ${mark ? 753 : 795} Td 14 TL ${p.map((s, i) => (i ? "T* " : "") + `(${pdfString(s)}) Tj`).join("\n")} ET`;
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${id + 1} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`,
