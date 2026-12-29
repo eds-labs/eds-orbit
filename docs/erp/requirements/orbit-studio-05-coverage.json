@@ -161,6 +161,11 @@
       "id": "inventory.article.documents",
       "mode": "read-only",
       "integration": "Vorhandene Dokumente und Datenblätter. Schreiben und Versionieren bleiben in der Vollansicht."
+    },
+    {
+      "id": "inventory.article.commerce-channels",
+      "mode": "native-action",
+      "integration": "The Commerce component requires Commerce access and uses separate native actions for assignments, listings, content, and price approvals."
     }
   ],
   "exceptions": [

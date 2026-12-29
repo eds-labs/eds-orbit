@@ -41,6 +41,7 @@ const componentModes = {
   safety: "full-detail-only",
   media: "read-only",
   documents: "read-only",
+  commerceChannels: "native-action",
 } as const satisfies Record<
   FullArticleStudioComponent,
   "shared-draft" | "read-only" | "native-action" | "full-detail-only" | "protected-action"
@@ -189,6 +190,9 @@ export function quickArticleStandardLayout(locale: "de" | "en"): StudioLayout {
             component("stockOverview"),
             component("stockPositions"),
             component("logistics"),
+          ]),
+          tab("sales-channels", label("Verkaufskanäle", "Sales channels"), [
+            component("commerceChannels"),
           ]),
           tab("variants", label("Varianten", "Variants"), [
             component("variants"),

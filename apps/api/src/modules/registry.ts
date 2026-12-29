@@ -83,7 +83,7 @@ import {
 } from "../../../../packages/studio/src/sales-order-record.ts";
 import { commerceStudioDetails } from "../../../../packages/studio/src/commerce-details.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./commerce/permissions.ts";
-import { partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
+import { commerceWorklistStudioTables, partnerChildStudioTables, partnerListTable, studioTableDefinitions } from "../../../../packages/studio/src/table-references.ts";
 import { advancedArticleStudioView, articleStudioView } from "../../../../packages/studio/src/inventory.ts";
 import {
   warehouseDetailStudioView,
@@ -310,6 +310,22 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   const childTables = new Set(partnerChildStudioTables);
   const supplierTables = new Set(supplierStudioTables);
   const tables: StudioTableRegistration[] = studioTableDefinitions.filter((definition) => {
+    if (definition.module === "commerce" && context.config.ORBIT_COMMERCE !== "true") return false;
+    if ([
+      commerceWorklistStudioTables["stock-rules"],
+      commerceWorklistStudioTables["stock-allocations"],
+      commerceWorklistStudioTables["stock-conflicts"],
+      commerceWorklistStudioTables.reservations,
+    ].includes(definition) && context.config.ORBIT_COMMERCE_CHANNEL_STOCK !== "true") return false;
+    if ((definition.id === "commerce.order-lifecycle" || definition === commerceWorklistStudioTables["open-follow-up"]) &&
+      (context.config.ORBIT_COMMERCE_ORDER_LIFECYCLE !== "true" || context.config.ORBIT_COMMERCE_ORDER_IMPORT !== "true" ||
+        context.config.ORBIT_SALES_ORDER_REVIEW !== "true")) return false;
+    if (definition.id === "commerce.prices" && context.config.ORBIT_COMMERCE_CHANNEL_PRICING !== "true") return false;
+    if ((definition.id === "commerce.category-mappings" || definition.id === "commerce.attribute-mappings") &&
+      context.config.ORBIT_COMMERCE_CHANNEL_CONTENT !== "true") return false;
+    if ((definition === commerceWorklistStudioTables.clarifications || definition.id === "commerce.order-imports") &&
+      (context.config.ORBIT_COMMERCE_ORDER_IMPORT !== "true" || context.config.ORBIT_SALES_ORDER_REVIEW !== "true")) return false;
+
     if (supplierTables.has(definition)) return ORBIT_STUDIO_SUPPLIERS === "true";
     if (
       definition === salesOrderListTable ||

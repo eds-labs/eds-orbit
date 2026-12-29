@@ -34,6 +34,10 @@ import {
 import { commerceScopes } from "./scopes.ts";
 import { makeStockSnapshot, readStockChanges, readStockSnapshotPage, stockFeedChanges, stockFeedPage, stockHead, stockStream, touchStockListing } from "./stock-sync.ts";
 import { saveStreamCheckpoint } from "./sync.ts";
+import { commerceWorkspaceLists, commerceWorkspaceQuery } from "../../../../../packages/schemas/src/commerce-workspace.ts";
+import { readWorkspaceList } from "./workspace-lists.ts";
+import { workspaceDashboardCatalog, workspaceMetric } from "./workspace-dashboard.ts";
+import { commerceDashboardWidgets, type CommerceDashboardMetric } from "../../../../../packages/module-contracts/src/commerce-dashboard.ts";
 import { channelChanges, makeSnapshot, publicChannel, readReconciliation, reconcileChannel, reportSyncFailure, saveCheckpoint, snapshotItems } from "./sync.ts";
 
 const native = "/api/projects/:projectId/commerce";
@@ -47,6 +51,7 @@ const listQuery = z.strictObject({
 });
 const nativeQuery = listQuery.extend({
   q: z.string().trim().max(120).optional(), status: commerceState.optional(), installationId: z.uuid().optional(),
+  contact: z.enum(["seen", "unseen"]).optional(),
 });
 const channelsQuery = listQuery.extend({ q: z.string().trim().max(120).optional() });
 const deltaQuery = z.strictObject({
@@ -382,6 +387,25 @@ export const commerceNativeRoutes: RoutesContribution = ({ app, auth }) => {
       return work(tx, scope);
     });
   }
+  app.get(`${native}/dashboard`, { config: { orbitReadOnlyModuleCheck: true } }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return nativeAccess(req, false, async (tx, scope) => ({ items: await workspaceDashboardCatalog(tx, scope) }));
+  });
+  app.get(`${native}/dashboard/:metric`, { config: { orbitReadOnlyModuleCheck: true } }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return nativeAccess(req, false, async (tx, scope) => {
+      const { metric } = z.object({ metric: z.string() }).parse(req.params);
+      if (!Object.hasOwn(commerceDashboardWidgets, metric)) throw commerceNotFound();
+      return { items: await workspaceMetric(tx, scope, metric as CommerceDashboardMetric) };
+    });
+  });
+  app.get(`${native}/worklists/:list`, { config: { orbitReadOnlyModuleCheck: true } }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return nativeAccess(req, false, (tx, scope) => {
+      const { list } = z.object({ list: z.enum(commerceWorkspaceLists) }).parse(req.params);
+      return readWorkspaceList(tx, scope, list, commerceWorkspaceQuery.parse(req.query));
+    });
+  });
   app.get(`${channelStockPath}/rule`, { config: { orbitReadOnlyModuleCheck: true } }, (req) =>
     nativeAccess(req, false, (tx, scope) => {
       if (!channelStockEnabled()) throw commerceNotFound();
@@ -470,9 +494,14 @@ export const commerceNativeRoutes: RoutesContribution = ({ app, auth }) => {
         },
         orderBy: { id: "asc" as const }, take: limit + 1,
       };
-      const rows = kind === "installation" ? await tx.commerceInstallation.findMany(args)
+      const rows = kind === "installation" ? await tx.commerceInstallation.findMany({ ...args, where: {
+        ...args.where, lastSeenAt: query.contact === "seen" ? { not: null } : query.contact === "unseen" ? null : undefined,
+      } })
         : kind === "account" ? await tx.commercePlatformAccount.findMany({ ...args, where: { ...args.where, installationId: query.installationId } })
-          : await tx.commerceChannel.findMany({ ...args, where: { ...args.where, ...(query.installationId ? { account: { installationId: query.installationId } } : {}) }, include: { sync: true } });
+          : await tx.commerceChannel.findMany({ ...args, where: { ...args.where, account: {
+            installationId: query.installationId,
+            ...(query.status === "active" ? { status: "active", installation: { status: "active" } } : {}),
+          } }, include: { sync: true } });
       return page(rows, limit, (row) => row, cursor);
     }));
     app.get(`${path}/:id`, { config: { orbitReadOnlyModuleCheck: true } }, (req) => nativeAccess(req, false, async (tx, scope) =>

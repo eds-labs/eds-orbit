@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { Badge, Button, Checkbox, Empty, ErrorState, Field, FieldLabel, Input, Loading, Select, Status } from "@/components/ui/primitives";
@@ -17,6 +18,7 @@ import { useStudioTable } from "@/platform/studio/table-runtime";
 import { commerceStudioTables } from "../../../../../packages/studio/src/table-references";
 import { studioTableFilterValues } from "../../../../../packages/studio/src/table";
 
+import { CommerceDashboard } from "./dashboard";
 import styles from "./workspace.module.css";
 
 type Collection = keyof typeof commerceStudioTables;
@@ -60,7 +62,8 @@ const stockCapabilities = ["stock.read", "stock.consume", "stock.publication.rep
 const formValue = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 function useCommerce() {
-  const { project, locale, isOwner, href } = useWorkspace();
+  const { project, locale, isOwner } = useWorkspace();
+  const href = (path: string) => `/p/${encodeURIComponent(project.id)}${path}`;
   const t = (en: string, de: string) => locale === "de" ? de : en;
   const base = `/projects/${encodeURIComponent(project.id)}/commerce`;
   const formatDate = (date: string | null | undefined) => date ? new Date(date).toLocaleString(locale) : "—";
@@ -289,6 +292,7 @@ function RecordDetails({ collection, record, refresh, close }: {
   collection: Collection; record: Row; refresh: () => void; close: () => void;
 }) {
   const { t, base, isOwner, formatDate, project, href, locale } = useCommerce();
+  const params = useSearchParams();
   const { features } = useShell();
   const definition = commerceStudioDetails[collection];
   const studio = useErpStudioLayout(project.id, features?.studioTables === true, definition, locale, () => definition.standardLayout);
@@ -337,7 +341,9 @@ function RecordDetails({ collection, record, refresh, close }: {
     </>} />}
     {isOwner && editing && <RecordForm key={record.revision} collection={collection} record={record} onSaved={() => { setEditing(false); refresh(); }} />}
     {isOwner && collection === "installations" && <KeyManagement installation={record} />}
-    {features?.commerceChannelStock === true && collection === "channels" && record.status === "active" && <ChannelStockPanel channelId={record.id} />}
+    {features?.commerceChannelStock === true && collection === "channels" && record.status === "active" && <ChannelStockPanel channelId={record.id}
+      initialArticle={params.get("record") === record.id ? params.get("article") ?? "" : ""}
+      initialListing={params.get("record") === record.id ? params.get("listing") ?? "" : ""} />}
   </Panel>;
 }
 
@@ -350,10 +356,17 @@ function CommerceRecords({ collection }: { collection: Collection }) {
   const [status, setStatus] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const params = useSearchParams();
+  const requested = params.get("record") ?? "";
+  const recordId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(requested) ? requested : null;
+  const [selected, setSelected] = useState<string | null>(recordId);
   const [creating, setCreating] = useState(false);
   const query = new URLSearchParams({ limit: "20" });
-  if (status ?? inheritedStatus) query.set("status", status ?? inheritedStatus);
+  const requestedStatus = params.get("status");
+  const effectiveStatus = status ?? (["active", "inactive", "archived"].includes(requestedStatus ?? "") ? requestedStatus : undefined) ?? inheritedStatus;
+  if (effectiveStatus) query.set("status", effectiveStatus);
+  const contact = params.get("contact");
+  if (collection === "installations" && (contact === "seen" || contact === "unseen")) query.set("contact", contact);
   if (search.trim()) query.set("q", search.trim());
   if (cursor) query.set("cursor", cursor);
   const list = useResource<Page<Row>>(`${base}/${collection}?${query}`);
@@ -379,7 +392,7 @@ function CommerceRecords({ collection }: { collection: Collection }) {
     <PageHead title={labels[collection][locale]} actions={isOwner && <Button variant="primary" onClick={() => setCreating(!creating)}>{creating ? t("Cancel", "Abbrechen") : t("Create", "Anlegen")}</Button>} />
     {creating && isOwner && <Panel title={t("New record", "Neuer Eintrag")}><RecordForm collection={collection} onSaved={() => { setCreating(false); list.refresh(); }} /></Panel>}
     <Toolbar search={<Input type="search" placeholder={t("Search by name", "Nach Name suchen")} aria-label={t("Search by name", "Nach Name suchen")} value={search} onChange={(event) => { setSearch(event.target.value); setCursor(null); }} />}
-      filters={<Select aria-label="Status" value={status ?? inheritedStatus} onChange={(event) => { setStatus(event.target.value); setCursor(null); }}>
+      filters={<Select aria-label="Status" value={effectiveStatus} onChange={(event) => { setStatus(event.target.value); setCursor(null); }}>
         <option value="">{t("All statuses", "Alle Status")}</option><option value="active">{t("Active", "Aktiv")}</option>
         <option value="inactive">{t("Inactive", "Inaktiv")}</option><option value="archived">{t("Archived", "Archiviert")}</option>
       </Select>} />
@@ -401,28 +414,20 @@ export function CommerceInstallations() { return <CommerceRecords collection="in
 export function CommerceAccounts() { return <CommerceRecords collection="accounts" />; }
 export function CommerceChannels() { return <CommerceRecords collection="channels" />; }
 
-export function CommerceOverview() {
+export function CommerceSettings() {
   const { t, base, href, isOwner } = useCommerce();
-  const overview = useResource<Record<Collection | "proposals" | "syncErrors", number>>(`${base}/overview`);
   const [cursor, setCursor] = useState<string | null>(null);
   const proposals = useResource<Page<Proposal>>(`${base}/proposals${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`);
   const act = useAction();
   function decision(proposal: Proposal, decision: "accept" | "reject") {
     void act.run(async () => {
       await post(`${base}/proposals/${proposal.id}/decision`, { decision, expectedRevision: proposal.revision });
-      overview.refresh();
       proposals.refresh();
     });
   }
   return <>
-    <PageHead title={t("E-commerce overview", "E-Commerce-Übersicht")} />
-    {overview.loading ? <Loading /> : overview.error ? <ErrorState title={t("Could not load overview", "Übersicht konnte nicht geladen werden")} retry={overview.refresh} />
-      : overview.data && <Panel title={t("Connector status", "Connector-Status")}>
-          <ul>{(Object.keys(labels) as Collection[]).map((collection) => <li key={collection}>
-            <a href={href(`/commerce/${collection}`)}>{t(labels[collection].en, labels[collection].de)}</a> · {overview.data?.[collection]}
-          </li>)}</ul>
-          <p>{t("Synchronization errors", "Abgleichfehler")} · {overview.data.syncErrors}</p>
-        </Panel>}
+    <PageHead title={t("E-commerce settings", "E-Commerce-Einstellungen")} />
+    <Toolbar actions={<a href={href("/commerce/installations")}>{t("Connector installations", "Connector-Installationen")}</a>} />
     <Panel title={t("Discovery proposals", "Erkannte Konten und Kanäle")}>
       <ActionError error={act.error} />
       {proposals.loading ? <Loading /> : proposals.error ? <ErrorState title={t("Could not load proposals", "Vorschläge konnten nicht geladen werden")} retry={proposals.refresh} />
@@ -439,5 +444,15 @@ export function CommerceOverview() {
         {proposals.data?.nextCursor && <Button size="sm" onClick={() => setCursor(proposals.data!.nextCursor)}>{t("Next page", "Nächste Seite")}</Button>}
       </>} />
     </Panel>
+  </>;
+}
+
+
+export function CommerceOverview() {
+  const { t, href } = useCommerce();
+  return <>
+    <PageHead title={t("E-commerce overview", "E-Commerce-Übersicht")} />
+    <CommerceDashboard />
+    <a className="text-link" href={href("/commerce/settings")}>{t("Settings and discovery proposals", "Einstellungen und erkannte Kanäle")}</a>
   </>;
 }

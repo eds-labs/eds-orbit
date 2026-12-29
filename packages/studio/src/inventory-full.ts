@@ -296,6 +296,9 @@ export function fullArticleStandardLayout(locale: "de" | "en"): StudioLayout {
               ),
             ],
           ),
+          entry("sales-channels", label("Verkaufskanäle", "Sales channels"), "details", [
+            component("commerceChannels"),
+          ]),
           entry(
             "safety",
             label("Produktsicherheit", "Product safety"),

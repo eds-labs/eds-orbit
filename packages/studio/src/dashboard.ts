@@ -1,3 +1,4 @@
+import { commerceDashboardId, commerceDashboardWidgets } from "../../module-contracts/src/commerce-dashboard.ts";
 import { z } from "zod";
 
 export const MAX_DASHBOARD_WIDGETS = 100;
@@ -323,6 +324,15 @@ export const dashboardRegistry = [
     { module: "platform", feature: "erpFavorites" },
   ),
   dashboard(
+    commerceDashboardId,
+    "erp",
+    "dashboard-erp-commerce",
+    { en: "E-commerce dashboard", de: "E-Commerce-Dashboard" },
+    { en: "Operational commerce worklists.", de: "Operative E-Commerce-Arbeitslisten." },
+    Object.keys(commerceDashboardWidgets).map(key => `commerce.${key}`),
+    { module: "commerce", erpTarget: "commerce-overview", permission: "commerce.read", minAccess: "editor" },
+  ),
+  dashboard(
     "erp.inventory",
     "erp",
     "dashboard-erp-inventory",
@@ -521,6 +531,14 @@ function widget(
 }
 
 export const dashboardWidgetRegistry = [
+  ...Object.entries(commerceDashboardWidgets).map(([key, definition]) => widget(
+    `commerce.${key}`, key === "synchronization" || key === "connections" ? "status" : "kpi",
+    definition.title,
+    { en: "Observed Commerce data from this project.", de: "Beobachtete Commerce-Daten aus diesem Projekt." },
+    [commerceDashboardId], definition.target, "Commerce workspace",
+    { permission: "commerce.read", erpTarget: definition.target, feature: "feature" in definition ? definition.feature : undefined },
+  )),
+
   ...analyticsWidgets.map(([id, category, en, de]) =>
     widget(
       `analytics.${id}`,

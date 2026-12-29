@@ -13,19 +13,24 @@ export function CommerceLifecycleLink({ kind, recordId }: {
   const { project, locale } = useWorkspace();
   const { hrefOf, modules, features } = useShell();
   const commerce = modules.find(module => module.id === "commerce");
-  const enabled = features?.commerceOrderLifecycle && commerce?.enabled && ["owner", "editor"].includes(commerce.access ?? project.role ?? "");
-  const context = useResource<{ items: { id: string; channelId: string; channelName: string; externalOrderNumber: string }[] }>(
-    enabled ? `/projects/${project.id}/commerce/lifecycle-context/${kind}/${recordId}` : null,
+  const enabled = features?.commerceOrderImport && commerce?.enabled && ["owner", "editor"].includes(commerce.access ?? project.role ?? "");
+  const path = enabled ? `/projects/${project.id}/commerce/lifecycle-context/${kind}/${recordId}` : null;
+  const context = useResource<{ items: { id: string; channelId: string; channelName: string; externalOrderNumber: string; receiptId: string | null; importStatus: string | null }[] }>(
+    path,
   );
-  if (!enabled || !context.data?.items.length) return null;
-  const label = locale === "de" ? "Bestellabwicklung" : "Order follow-up";
-  const focus = kind === "return" ? "return" : kind === "invoice" ? "payment" : undefined;
+  if (!enabled || context.path !== path || context.error || !context.data?.items.length) return null;
+  const label = locale === "de" ? "E-Commerce-Herkunft" : "E-commerce source";
+  const statusText: Record<string, [string, string]> = {
+    accepted: ["Eingegangen", "Received"], needs_review: ["Klärung erforderlich", "Needs clarification"],
+    draft_created: ["Entwurf angelegt", "Draft created"], failed: ["Fehlgeschlagen", "Failed"], superseded: ["Ersetzt", "Superseded"],
+  };
   return <ul aria-label={label} className="work-stack">
     {context.data.items.map(item => <li key={item.id}>
       <Badge>{item.channelName}</Badge>{" "}
-      <AppLink href={`${hrefOf("commerce-order-lifecycle")}?${new URLSearchParams({ channel: item.channelId, ...(focus && { kind: focus }) })}`}>
-        {label} · {item.externalOrderNumber}
-      </AppLink>
+      {item.receiptId ? <AppLink href={`${hrefOf("commerce-order-imports")}?${new URLSearchParams({ channel: item.channelId, receipt: item.receiptId })}`}>
+        {item.externalOrderNumber}
+      </AppLink> : <span>{item.externalOrderNumber}</span>}
+      {item.importStatus && statusText[item.importStatus] && <> · {statusText[item.importStatus]?.[locale === "de" ? 0 : 1]}</>}
     </li>)}
   </ul>;
 }

@@ -1,3 +1,11 @@
+## ERP AP06.09 E-commerce workspace
+
+The [AP06.09 implementation](erp/requirements/orbit-erp-ap06/AP06.09.md)
+adds the ERP Commerce workspace, live dashboard, unified clarification list,
+Studio layouts and scoped links to native ERP records. It uses existing
+schema and retains the default-off Commerce feature configuration. The
+package evidence records the completed local repository and canonical ODS checks.
+
 ## ERP AP06.08 order follow-up
 
 The [AP06.08 implementation on main](erp/requirements/orbit-erp-ap06/AP06.08.md)

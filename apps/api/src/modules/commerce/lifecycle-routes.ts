@@ -19,6 +19,7 @@ import { nativeLifecycleContext } from "./lifecycle-context.ts";
 import { decideLifecycle } from "./lifecycle-decisions.ts";
 import { acceptLifecycle, lifecycleOrder, lifecycleRecord, retryLifecycle } from "./lifecycle-inbox.ts";
 import { approveLifecycleMethod, assertLifecycleAccess, lifecycleEnabled, readLifecycleMethods } from "./lifecycle-methods.ts";
+import { lifecycleOwners as owners } from "./workspace-lists.ts";
 import { lifecycleShippingQuote, lifecycleShipmentsForOrder, lifecycleStatus } from "./lifecycle-projections.ts";
 import { lifecycleDelta, lifecycleIdentity, lifecycleItem, lifecyclePage, lifecycleStreamName, refreshLifecycleFeed } from "./lifecycle-sync.ts";
 import { orderImportEnabled, orderPolicy } from "./order-inbox.ts";
@@ -47,7 +48,7 @@ const domains = [
   ["return", "return-requests", "returns.write", "returns.read"],
 ] as const;
 const domainFor = (kind: LifecycleKind) => domains.find(([candidate]) => candidate === kind)!;
-const owners = { method: "commerce", payment: "finance", fee: "finance", refund: "finance", cancellation: "sales", return: "logistics" } as const;
+
 
 async function enabled(tx: DbTx, scope: Scope, channelId: string) {
   if (!lifecycleEnabled() || !orderImportEnabled() || !(await orderPolicy(tx, scope, channelId)).policy.enabled)
@@ -214,7 +215,7 @@ export const commerceLifecycleRoutes: RoutesContribution = ({ app, auth }) => {
     });
   }
   app.get(`${project}/lifecycle-context/:kind/:ref`, { config: { orbitReadOnlyModuleCheck: true } }, async (req, reply) => {
-    if (!lifecycleEnabled()) throw commerceNotFound();
+    if (!orderImportEnabled()) throw commerceNotFound();
     reply.header("Cache-Control", "private, no-store");
     const kind = z.enum(["order", "shipment", "return", "invoice"]).parse(param(req, "kind"));
     const scope = await scopeFor(auth, req, id(req, "projectId"), COMMERCE_READ);
@@ -235,13 +236,13 @@ export const commerceLifecycleRoutes: RoutesContribution = ({ app, auth }) => {
       return { items };
     });
   });
-  const nativeQuery = listQuery.extend({ kind: lifecycleKinds, status: lifecycleReceipt.shape.status.optional() });
+  const nativeQuery = listQuery.extend({ kind: lifecycleKinds, status: lifecycleReceipt.shape.status.optional(), receiptId: z.uuid().optional() });
   app.get(`${native}/receipts`, { config: { orbitReadOnlyModuleCheck: true } }, (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
     return member(req, false, async (tx, scope, channelId) => {
-      const { kind, after, limit, status } = nativeQuery.parse(req.query);
+      const { kind, after, limit, status, receiptId } = nativeQuery.parse(req.query);
       await assertLifecycleAccess(tx, scope, owners[kind], "read");
-      const ids = await latest(tx, scope, channelId, kind, after, limit, undefined, status);
+      const ids = await latest(tx, scope, channelId, kind, after, limit, undefined, status, receiptId);
       const result = await pageStatus(tx, scope, channelId, ids, limit);
       const orderRefs = result.items.flatMap(row => row.receipt.orderRef ? [row.receipt.orderRef] : []);
       const orders = await tx.commerceOrderImport.findMany({ where: {
@@ -285,7 +286,7 @@ export const commerceLifecycleRoutes: RoutesContribution = ({ app, auth }) => {
   }));
 };
 
-async function latest(tx: DbTx, scope: Scope, channelId: string, kind: LifecycleKind, after: string | undefined, limit: number, orderRef?: string, status?: string) {
+async function latest(tx: DbTx, scope: Scope, channelId: string, kind: LifecycleKind, after: string | undefined, limit: number, orderRef?: string, status?: string, receiptId?: string) {
   return tx.$queryRaw<{ receiptId: string; objectRef: string }[]>`
     SELECT head."receiptId", head."objectRef"
     FROM (
@@ -297,7 +298,9 @@ async function latest(tx: DbTx, scope: Scope, channelId: string, kind: Lifecycle
       ORDER BY "objectRef", sequence DESC
     ) head
     JOIN "CommerceInboxReceipt" receipt ON receipt.id = head."receiptId"
-    ${status ? Prisma.sql`WHERE receipt.state = ${status}` : Prisma.empty}
+    WHERE true
+    ${status ? Prisma.sql`AND receipt.state = ${status}` : Prisma.empty}
+    ${receiptId ? Prisma.sql`AND receipt.id = ${receiptId}::uuid` : Prisma.empty}
     ORDER BY head."objectRef" LIMIT ${limit + 1}
   `;
 }

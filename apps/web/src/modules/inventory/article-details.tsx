@@ -31,7 +31,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
-import { CommerceArticleChannels } from "@/platform/commerce/article-channels";
+import { CommerceArticleChannels, useCommerceCatalog } from "@/platform/commerce/article-channels";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -1452,6 +1452,7 @@ const fullSections = [
       { id: "documents", label: { de: "Dokumente", en: "Documents" } },
     ],
   },
+  { id: "sales-channels", label: { de: "Verkaufskanäle", en: "Sales channels" } },
   { id: "safety", label: { de: "Produktsicherheit", en: "Product safety" } },
 ] as const;
 type FullArticleSection =
@@ -1475,7 +1476,8 @@ type FullArticleSection =
   | "variants"
   | "relations"
   | "sources"
-  | "safety";
+  | "safety"
+  | "sales-channels";
 
 function ArticleSections({
   active,
@@ -1484,6 +1486,7 @@ function ArticleSections({
   bundle,
   component,
   showSources,
+  showCommerce,
   pricingSections,
 }: {
   active: FullArticleSection;
@@ -1491,6 +1494,7 @@ function ArticleSections({
   bundle: boolean;
   component: boolean;
   showSources: boolean;
+  showCommerce: boolean;
   pricingSections: readonly PricingSection[];
   onChange: (section: FullArticleSection, moveFocus: boolean) => void;
 }) {
@@ -1501,6 +1505,7 @@ function ArticleSections({
     (id !== "bom" || bundle) &&
     (id !== "bomUsage" || component) &&
     (id !== "sources" || showSources) &&
+    (id !== "sales-channels" || showCommerce) &&
     (!isPricingSection(id) || pricingSections.includes(id));
   const sections = fullSections.filter((section) => "id" in section
     ? visibleSection(section.id)
@@ -1652,6 +1657,7 @@ export function ArticleDetails({
   const id = useId();
   const studioId = `${id}-studio`;
   const full = navigation?.kind === "full";
+  const { enabled: showCommerce } = useCommerceCatalog();
   const { features, modules } = useShell();
   const purchasing = modules.find(({ id }) => id === "purchasing");
   const sales = modules.find(({ id }) => id === "sales");
@@ -1740,6 +1746,7 @@ export function ArticleDetails({
     if (!extendedStudio)
       return !bundle && registration.id === articleStockOverviewId && registration.permission === "inventory.read";
     switch (registration.id) {
+      case componentIds.commerceChannels: return showCommerce;
       case componentIds.stockOverview:
       case componentIds.stockPositions: return !bundle;
       case componentIds.stockBooking: return !bundle && write && !stockRestriction;
@@ -1763,7 +1770,8 @@ export function ArticleDetails({
     canRead: (field: { readPermission: string }) => field.readPermission === "inventory.read",
     canReadComponent,
     hasComponentLicense: (key: string) =>
-      (key === "module:purchasing" && showSources) || (key === "module:sales" && pricingAccess?.sales === true),
+      (key === "module:purchasing" && showSources) || (key === "module:sales" && pricingAccess?.sales === true) ||
+      (key === "module:commerce" && showCommerce),
   } as const;
 
   const field = draft.issue && "field" in draft.issue ? draft.issue.field : null;
@@ -1827,9 +1835,11 @@ export function ArticleDetails({
   } | null>(null);
   const localRegulatory = regulatoryNavigation?.articleId === articleId ? regulatoryNavigation : null;
   const linkedTab = sectionFromLink || safetyOrderLineId ? "safety"
-    : linkedPricing ?? (operation ? "positions" : null);
+    : pricingParam === "sales-channels" && showCommerce ? "sales-channels"
+    : linkedPricing ?? (operation || pricingParam === "stock" ? "positions" : null);
   const linkedComponent = linkedTab === "safety" ? componentIds.safety
     : linkedTab === "positions" ? componentIds.stockPositions
+    : linkedTab === "sales-channels" ? componentIds.commerceChannels
       : linkedTab ? articlePricingComponentIds[linkedTab] : undefined;
   const needsLegacyLink = !hasStudioLink && Boolean(linkedComponent);
   const reachableLink = needsLegacyLink && linkedComponent && activeStudioLayout
@@ -1888,7 +1898,7 @@ export function ArticleDetails({
   const pendingIssue = draft.issue && draft.issue !== handledIssue;
   const active = field && pendingIssue
     ? tabForField(field, full, masterField)
-    : (selectedTab === "sources" && !showSources) || (isPricingSection(selectedTab) && !pricingSectionIds.includes(selectedTab))
+    : (selectedTab === "sources" && !showSources) || (selectedTab === "sales-channels" && !showCommerce) || (isPricingSection(selectedTab) && !pricingSectionIds.includes(selectedTab))
       ? full ? "master" : "overview"
       : selectedTab;
   useEffect(() => {
@@ -1957,13 +1967,14 @@ export function ArticleDetails({
     ...pricingSections
       .filter(({ id }) => full || id === "pricing-overview")
       .map(({ id, label }) => ({ id, label: full ? label[locale] : L("Preise", "Prices") })),
+    { id: "sales-channels", label: L("Verkaufskanäle", "Sales channels") },
     { id: "safety", label: L("Produktsicherheit", "Product safety") },
   ];
   const visibleTabs = tabs.filter(({ id }) =>
     (id !== "booking" || !bundle) &&
     (id !== "bom" || bundle) &&
     (id !== "bomUsage" || component) &&
-    (id !== "sources" || showSources)
+    (id !== "sources" || showSources) && (id !== "sales-channels" || showCommerce)
   );
   const showIdentifiers =
     active === "identifiers" || (!full && active === "master");
@@ -2213,6 +2224,7 @@ export function ArticleDetails({
         locale={locale} contentLocale={relationLocale} location={location} locations={locations}
         write={write && detail.master.lifecycle !== "archived"} />
     ),
+    commerceChannels: () => <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} expanded />,
     pricingOverview: () => full ? pricingPanel("pricing-overview") : quickSales(),
     pricingSales: () => pricingPanel("pricing-sales"),
     pricingPurchase: () => pricingPanel("pricing-purchase"),
@@ -2380,6 +2392,7 @@ export function ArticleDetails({
         : active === "variants" && panels.variants()}
       {active === "media" && panels.media()}
       {active === "documents" && panels.documents()}
+      {active === "sales-channels" && showCommerce && panels.commerceChannels()}
       {editing && (
         <form className={styles.stack} onSubmit={(event) => void save(event, detail.id)} noValidate>
           {readOnlyNotice}
@@ -2413,6 +2426,12 @@ export function ArticleDetails({
     </>
   );
 
+  const commerceFallback = showCommerce && workspaceLayout &&
+    !reachableStudioPath(findStudioComponent(workspaceLayout.nodes, componentIds.commerceChannels)) && (
+      <Button size="sm" variant="outline" onClick={() => goToComponent(componentIds.commerceChannels, "sales-channels")}>
+        {L("Verkaufskanäle öffnen", "Open sales channels")}
+      </Button>
+    );
   const body = (
     <>
       {studioBody}
@@ -2459,7 +2478,7 @@ export function ArticleDetails({
               locale={locale}
               bundle={bundle}
               component={component}
-              showSources={showSources}
+              showSources={showSources} showCommerce={showCommerce}
               pricingSections={pricingSectionIds}
               onChange={(next, moveFocus) => {
                 setTab({ articleId: detail.id, tab: next });
@@ -2481,6 +2500,7 @@ export function ArticleDetails({
           actions={
             <>
               {navigation.action}
+              {commerceFallback}
               {fullStudioEnabled && (
                 <>
                   {editLayout}
@@ -2504,7 +2524,6 @@ export function ArticleDetails({
           {requiredFieldAction}
           {body}
         </Panel>
-        <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
       </RecordWorkspace>
     );
     return <ArticlePricingWorkspace key={detail.id} article={detail}>{workspace}</ArticlePricingWorkspace>;
@@ -2564,7 +2583,7 @@ export function ArticleDetails({
           {write && <form onSubmit={(event) => void save(event, detail.id)} noValidate>{draftActions}</form>}
         </div>
         {requiredFieldAction}
-        <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
+        {commerceFallback}
         {studioBody}
         {studioLayout.loading && !activeStudioLayout ? (
           <Loading label={L("Schnellbearbeitungslayout wird geladen …", "Loading quick edit layout…")} />
@@ -2607,8 +2626,7 @@ export function ArticleDetails({
           label={L("Artikelbereiche", "Article sections")}
         >
           {body}
-          <CommerceArticleChannels subject={{ kind: "article", id: detail.id }} />
-        </RecordTabs>
+          </RecordTabs>
       </ResizableRecordPane>
     </>
   );

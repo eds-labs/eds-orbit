@@ -167,19 +167,50 @@ describe("ERP targets on the project route table", () => {
   });
 
   it("groups Commerce views in the ERP rail and gates them with Commerce access", () => {
-    const targetsFor = (moduleId: string) =>
+    const targetsFor = (...modules: string[]) =>
       erpNavigationTargets({
         table,
         projectCenterHref,
         hrefOf: (key) => projectHref("p-1", routeFor(key)),
         locale: "de",
-        moduleShown: (id) => id === moduleId,
-        features: { commerceChannelContent: true },
+        moduleShown: (id) => modules.includes(id),
+        features: {
+          commerceChannelContent: true,
+          commerceChannelPricing: true,
+          commerceChannelStock: true,
+          commerceOrderImport: true,
+          commerceOrderLifecycle: true,
+        },
       }).filter(({ id }) => id.startsWith("commerce-"));
-    expect(targetsFor("commerce").map(({ label }) => label)).toEqual([
-      "E-Commerce-Übersicht", "Verkaufskanäle", "Plattformkonten", "Connector-Installationen", "Artikel und Listings", "Kategorie-Mappings", "Attribut-Mappings",
+    const targets = targetsFor("commerce", "inventory", "sales");
+    expect(targets.map(({ label }) => label)).toEqual([
+      "E-Commerce-Übersicht",
+      "Verkaufskanäle",
+      "Plattformkonten",
+      "Connector-Installationen",
+      "Artikelzuordnungen",
+      "Listings",
+      "Kategoriezuordnungen",
+      "Attributzuordnungen",
+      "Kanalpreise",
+      "Kanalregeln",
+      "Bestandszuteilungen",
+      "Reservierungen und Konflikte",
+      "Bestellimporte",
+      "Klärfälle",
+      "Bestellabwicklung",
+      "Synchronisation und Fehler",
+      "Einstellungen",
     ]);
-    expect(targetsFor("inventory")).toEqual([]);
+    expect(targets).toContainEqual({
+      id: "commerce-clarifications",
+      label: "Klärfälle",
+      origin: "E-Commerce · Bestellungen · Klärfälle",
+      href: "/p/p-1/commerce/clarifications?erpView=commerce-clarifications",
+    });
+    expect(targetsFor("inventory", "sales")).toEqual([]);
+    expect(targetsFor("commerce").some(({ id }) => id === "commerce-listings")).toBe(false);
+    expect(targetsFor("commerce", "inventory").some(({ id }) => id === "commerce-order-imports")).toBe(false);
     expect(active("commerce-channels")?.id).toBe("commerce-channels");
   });
 

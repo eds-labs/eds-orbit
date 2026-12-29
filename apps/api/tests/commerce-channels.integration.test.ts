@@ -1148,6 +1148,14 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     await processOrder(unresolved.json().id, unresolved.json().version);
     const stuck = (await status(first, unresolved.json().id)).json();
     expect(stuck).toMatchObject({ status: "needs_review", issues: [{ code: "COMMERCE_CUSTOMER_MATCH_REVIEW_REQUIRED" }] });
+    const importClarifications = await member(`/commerce/worklists/clarifications?source=import&channelId=${first.channelId}`);
+    expectStatus(importClarifications, 200);
+    expect(importClarifications.json().items).toMatchObject([{
+      receiptId: stuck.id, source: "import", status: "needs_review", reason: "COMMERCE_CUSTOMER_MATCH_REVIEW_REQUIRED",
+    }]);
+    const exactImport = await member(`/commerce/order-imports?receiptId=${stuck.id}`);
+    expectStatus(exactImport, 200);
+    expect(exactImport.json().items).toMatchObject([{ id: stuck.id }]);
     const suggestions = await member(native(first.channelId) + "/" + stuck.orderRef + "/customer-clarification");
     expectStatus(suggestions, 200);
     expect(suggestions.json()).toMatchObject({ externalRef: "buyer-2", candidates: [{ name: draftInput.customer.name }] });
@@ -1294,6 +1302,35 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const proposed = await machine(key.token, path(first.channelId) + "/method-reports", "POST", incoming);
     expectStatus(proposed, 202);
     expect(proposed.json()).toMatchObject({ status: "needs_review", issueCode: "COMMERCE_METHOD_APPROVAL_REQUIRED" });
+    const secondProposal = await machine(key.token, path(first.channelId) + "/method-reports", "POST", {
+      ...incoming, externalRef: "detected-standard",
+    });
+    expectStatus(secondProposal, 202);
+    const queuePath = `/commerce/worklists/clarifications?source=lifecycle&channelId=${first.channelId}&limit=1&sort=reference&direction=asc`;
+    const firstPage = await member(queuePath);
+    expectStatus(firstPage, 200);
+    expect(firstPage.json().items).toMatchObject([{ receiptId: proposed.json().id }]);
+    expect(firstPage.json().nextCursor).toBeTruthy();
+    const nextPage = await member(`${queuePath}&cursor=${encodeURIComponent(firstPage.json().nextCursor)}`);
+    expectStatus(nextPage, 200);
+    expect(nextPage.json().items).toMatchObject([{ receiptId: secondProposal.json().id }]);
+    expect(nextPage.json().nextCursor).toBeNull();
+    const filteredPage = await member(`${queuePath}&q=detected-standard`);
+    expectStatus(filteredPage, 200);
+    expect(filteredPage.json().items).toMatchObject([{ receiptId: secondProposal.json().id }]);
+    const lifecycleClarifications = await member(`/commerce/worklists/clarifications?source=lifecycle&channelId=${first.channelId}`);
+    expectStatus(lifecycleClarifications, 200);
+    expect(lifecycleClarifications.json().items).toMatchObject([{
+      receiptId: expect.any(String), source: "lifecycle", kind: "method", status: "needs_review",
+    }, {
+      receiptId: expect.any(String), source: "lifecycle", kind: "method", status: "needs_review",
+    }]);
+    const clarificationWidget = await member("/commerce/dashboard/clarifications");
+    expectStatus(clarificationWidget, 200);
+    expect(clarificationWidget.json().items[0].value).toBeGreaterThanOrEqual(1);
+    const foreignClarifications = await member(`/commerce/worklists/clarifications?channelId=${first.channelId}`, "GET", undefined, foreign);
+    expectStatus(foreignClarifications, 200);
+    expect(foreignClarifications.json().items).toEqual([]);
     const detectAgain = await machine(rotated.token, path(first.channelId) + "/method-reports", "POST", incoming);
     expectStatus(detectAgain, 202);
     expect(detectAgain.json().id).toBe(proposed.json().id);
@@ -1302,6 +1339,10 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     });
     expectStatus(approved, 200);
     expect(approved.json()).toMatchObject({ active: true, version: 1, standard: true });
+    const currentClarifications = await member(`/commerce/worklists/clarifications?source=lifecycle&channelId=${first.channelId}`);
+    expectStatus(currentClarifications, 200);
+    expect(currentClarifications.json().items).not.toEqual(expect.arrayContaining([expect.objectContaining({ receiptId: proposed.json().id })]));
+
     const alternateMethods = await scoped(primary.workspaceId, primary.projectId, async tx => {
       const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
       const shipping = await tx.logisticsShippingMethod.create({ data: {
@@ -1445,6 +1486,22 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       lines: [{ externalLineId: "external-line-1", quantity: "1", shipmentRef: shipment.id }],
     });
     expectStatus(returned, 202);
+    const followUpList = `/commerce/worklists/open-follow-up?channelId=${first.channelId}&q=return-1`;
+    const editorFollowUp = await member(followUpList, "GET", undefined, primary, "editor");
+    expectStatus(editorFollowUp, 200);
+    expect(editorFollowUp.json().items).toMatchObject([{ receiptId: returned.json().id, kind: "return" }]);
+    vi.stubEnv("ORBIT_MODULE_ROLES", "true");
+    const logisticsRole = { projectId: primary.projectId, workspaceId: primary.workspaceId, userId: users[1]!, moduleId: "logistics" };
+    await authDb.projectMemberModuleRole.create({ data: { ...logisticsRole, role: "none" } });
+    try {
+      const afterRevocation = await member(followUpList, "GET", undefined, primary, "editor");
+      expectStatus(afterRevocation, 200);
+      expect(afterRevocation.json().items).toEqual([]);
+    } finally {
+      await authDb.projectMemberModuleRole.deleteMany({ where: logisticsRole });
+      vi.stubEnv("ORBIT_MODULE_ROLES", "false");
+    }
+
     const returnDecision = {
       expectedVersion: 1, confirmed: true, outcome: "confirm", reason: "Synthetic logistics review",
       returnTransport: { carrier: "manual", service: "standard", mode: "road", packaging: "box", condition: "normal",
@@ -1464,6 +1521,18 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const nativeReturn = await machine(key.token, path(first.channelId) + `/returns/${returned.json().objectRef}`);
     expectStatus(nativeReturn, 200);
     expect(nativeReturn.json().returns).toMatchObject([{ state: "requested", received: 0, disposed: 0, replacements: 0 }]);
+    const nativeRecords = await member(`/commerce/order-imports/${receipt.orderRef}/native-records`);
+    expectStatus(nativeRecords, 200);
+    expect(nativeRecords.json().items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "shipment", id: shipment.id }),
+      expect.objectContaining({ kind: "return", id: nativeReturn.json().returns[0].returnRef }),
+    ]));
+    const nativeSource = await member(`/commerce/lifecycle-context/return/${nativeReturn.json().returns[0].returnRef}`);
+    expectStatus(nativeSource, 200);
+    expect(nativeSource.json().items).toMatchObject([{
+      id: receipt.orderRef, receiptId: expect.any(String), externalOrderNumber: draftInput.externalOrderNumber,
+    }]);
+
     expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
     const refundEvidence = await machine(key.token, path(first.channelId) + "/refund-evidence", "POST", {
       externalRef: "refund-1", sourceRevision: "refund-v1", sequence: 1, occurredAt: incoming.occurredAt,
@@ -1573,6 +1642,20 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const consumed = await machine(key.token, `${connector}/stock/consumptions`, "POST", consumption);
     expectStatus(consumed, 200);
     expect(consumed.json()).toMatchObject({ consumedQuantity: 1, releasedQuantity: 0, revision: 2 });
+    const reservationList = await member(`/commerce/worklists/reservations?channelId=${winnerChannel}&q=fixture-order`);
+    expectStatus(reservationList, 200);
+    expect(reservationList.json().items).toMatchObject([{
+      id: consumed.json().id, listingId: input.listingId, reference: "fixture-order", status: "awaiting_native_handoff",
+    }]);
+    const allocationList = await member(`/commerce/worklists/stock-allocations?channelId=${winnerChannel}&sort=reference&limit=1`);
+    expectStatus(allocationList, 200);
+    expect(allocationList.json().items).toMatchObject([{ id: allocationId }]);
+    const conflicts = await member(`/commerce/worklists/stock-conflicts?channelId=${winnerChannel}`);
+    expectStatus(conflicts, 200);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "false");
+    expectStatus(await member(`/commerce/worklists/reservations?channelId=${winnerChannel}`), 404);
+    vi.stubEnv("ORBIT_COMMERCE_CHANNEL_STOCK", "true");
+
     const duplicate = await machine(key.token, `${connector}/stock/consumptions`, "POST", consumption);
     expectStatus(duplicate, 200);
     expect(duplicate.json()).toEqual(consumed.json());

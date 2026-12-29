@@ -1,5 +1,9 @@
 "use client";
 
+import { CommerceNativeRecordLinks } from "./native-record-links";
+
+import { useSearchParams } from "next/navigation";
+
 import { useState, type FormEvent } from "react";
 import type { z } from "zod";
 import { useWorkspace } from "@/components/workspace-context";
@@ -134,6 +138,7 @@ function OrderImportDetail({ row, base, isOwner, t, refresh, close }: {
         refresh();
       }} />}
     {orderHref && <Button asChild variant="outline"><AppLink href={orderHref}>{t("Open in Sales", "In Vertrieb öffnen")}</AppLink></Button>}
+    {receipt.orderId && <CommerceNativeRecordLinks orderRef={row.orderRef} />}
     {action.failed && <ErrorState title={errorLabel(t)} />}
     {isOwner && changedDraft && <label>
       <Checkbox checked={replaceDraft} onChange={event => setReplaceDraft(event.target.checked)} />
@@ -247,21 +252,24 @@ function ChannelOrderMappings({ path, projectId, isOwner, t }: {
 }
 
 export function CommerceOrderImports() {
-  const { locale, project, isOwner, href } = useWorkspace();
-  const { features } = useShell();
+  const { locale, project, isOwner } = useWorkspace();
+  const { features, hrefOf } = useShell();
   const t = (en: string, de: string) => locale === "de" ? de : en;
   const enabled = features?.commerceOrderImport === true;
   const base = `/projects/${project.id}/commerce`;
-  const [channelId, setChannelId] = useState("");
+  const search = useSearchParams();
+  const [channelId, setChannelId] = useState(search.get("channel") ?? "");
+  const [receiptId, setReceiptId] = useState(search.get("receipt") ?? "");
   const [after, setAfter] = useState("");
-  const [status, setStatus] = useState<Receipt["status"] | "">("");
+  const [status, setStatus] = useState<Receipt["status"] | "">(search.get("status") === "accepted" ? "accepted" : "");
   const [selection, setSelection] = useState<QueueRow | null>(null);
   const channels = useResource<{ items: { id: string; name: string }[] }>(enabled ? `${base}/channels?limit=100` : null);
-  const params = new URLSearchParams({ ...(channelId && { channelId }), ...(after && { after }), ...(status && { status }) });
+  const params = new URLSearchParams({ ...(channelId && { channelId }), ...(after && { after }), ...(status && { status }), ...(receiptId && { receiptId }) });
   const queue = useResource<{ items: QueueRow[]; next: string | null }>(enabled ? `${base}/order-imports?${params}` : null);
   if (!enabled) return null;
   const title = t("Order imports", "Bestellimporte");
   const rows = queue.data?.items ?? [];
+  const activeSelection = selection ?? rows.find(row => row.id === receiptId);
   const empty = <Empty title={t("No order imports", "Keine Bestellimporte")} />;
   const actions = (row: QueueRow) => <Button size="sm" aria-label={`${t("Order details", "Bestelldetails")} ${row.externalOrderNumber}`}
     onClick={() => setSelection(row)}>{t("Details", "Details")}</Button>;
@@ -276,6 +284,7 @@ export function CommerceOrderImports() {
         setChannelId(event.target.value);
         setAfter("");
         setSelection(null);
+        setReceiptId("");
       }}>
         <option value="">{t("All channels", "Alle Kanäle")}</option>
         {channels.data?.items.map(channel => <option key={channel.id} value={channel.id}>{channel.name}</option>)}
@@ -286,6 +295,7 @@ export function CommerceOrderImports() {
         setStatus(event.target.value as Receipt["status"] | "");
         setAfter("");
         setSelection(null);
+        setReceiptId("");
       }}>
         <option value="">{t("All import statuses", "Alle Importstatus")}</option>
         {(["accepted", "needs_review", "draft_created", "failed"] as const).map(value =>
@@ -295,7 +305,7 @@ export function CommerceOrderImports() {
     {queue.loading && <Loading />}
     {queue.error && <ErrorState title={t("Imports are unavailable", "Importe nicht verfügbar")} />}
     {queue.data && (features?.studioTables ? <EmbeddedErpStudioTable projectId={project.id} locale={locale}
-      table={commerceOrderImportStudioTable} returnTo={href("/commerce/order-imports")}
+      table={commerceOrderImportStudioTable} returnTo={hrefOf("commerce-order-imports")}
       rows={rows} rowId={row => row.id}
       value={(row, column) => column === "status" ? receiptLabel(row.status, t) : row[column as keyof QueueRow]}
       actions={actions}
@@ -303,8 +313,8 @@ export function CommerceOrderImports() {
     /> : fallback)}
     {after && <Button onClick={() => setAfter("")}>{t("First page", "Erste Seite")}</Button>}
     {queue.data?.next && <Button onClick={() => setAfter(queue.data!.next!)}>{t("Next page", "Nächste Seite")}</Button>}
-    {selection && <OrderImportDetail key={selection.orderRef} row={selection} base={base} isOwner={isOwner}
-      t={t} refresh={queue.refresh} close={() => setSelection(null)} />}
+    {activeSelection && <OrderImportDetail key={activeSelection.orderRef} row={activeSelection} base={base} isOwner={isOwner}
+      t={t} refresh={queue.refresh} close={() => { setSelection(null); setReceiptId(""); }} />}
     {channelId && <ChannelOrderMappings key={channelId} path={`${base}/channels/${channelId}/orders`} projectId={project.id} isOwner={isOwner} t={t} />}
   </>;
 }

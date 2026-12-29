@@ -32,6 +32,9 @@ type Label = { en: string; de: string };
 
 export const erpGroups = {
   shippingSettings: { en: "Shipping settings", de: "Versandeinstellungen" },
+  commerceCatalog: { en: "Articles and listings", de: "Artikel und Listings" },
+  commerceStock: { en: "Stock", de: "Bestände" },
+  commerceOrders: { en: "Orders", de: "Bestellungen" },
   makers: { en: "Manufacturers & brands", de: "Hersteller & Marken" },
 } satisfies Record<string, Label>;
 
@@ -74,12 +77,19 @@ export const commerceWorkspaceViews = [
   { id: "commerce-channels", path: "channels", label: { en: "Sales channels", de: "Verkaufskanäle" } },
   { id: "commerce-accounts", path: "accounts", label: { en: "Platform accounts", de: "Plattformkonten" } },
   { id: "commerce-installations", path: "installations", label: { en: "Connector installations", de: "Connector-Installationen" } },
-  { id: "commerce-catalog", path: "catalog", label: { en: "Articles and listings", de: "Artikel und Listings" } },
-  { id: "commerce-order-imports", path: "order-imports", label: { en: "Order imports", de: "Bestellimporte" }, feature: "commerceOrderImport" },
-  { id: "commerce-order-lifecycle", path: "order-lifecycle", label: { en: "Order follow-up", de: "Bestellabwicklung" }, feature: "commerceOrderLifecycle" },
+  { id: "commerce-catalog", path: "catalog", label: { en: "Article assignments", de: "Artikelzuordnungen" }, group: "commerceCatalog" },
+  { id: "commerce-listings", path: "listings", label: { en: "Listings", de: "Listings" }, group: "commerceCatalog" },
+  { id: "commerce-category-mappings", path: "category-mappings", label: { en: "Category mappings", de: "Kategoriezuordnungen" }, group: "commerceCatalog", feature: "commerceChannelContent" },
+  { id: "commerce-attribute-mappings", path: "attribute-mappings", label: { en: "Attribute mappings", de: "Attributzuordnungen" }, group: "commerceCatalog", feature: "commerceChannelContent" },
   { id: "commerce-pricing", path: "pricing", label: { en: "Channel prices", de: "Kanalpreise" }, feature: "commerceChannelPricing" },
-  { id: "commerce-category-mappings", path: "category-mappings", label: { en: "Category mappings", de: "Kategorie-Mappings" }, feature: "commerceChannelContent" },
-  { id: "commerce-attribute-mappings", path: "attribute-mappings", label: { en: "Attribute mappings", de: "Attribut-Mappings" }, feature: "commerceChannelContent" },
+  { id: "commerce-stock-rules", path: "stock-rules", label: { en: "Channel rules", de: "Kanalregeln" }, group: "commerceStock", feature: "commerceChannelStock" },
+  { id: "commerce-stock-allocations", path: "stock-allocations", label: { en: "Stock allocations", de: "Bestandszuteilungen" }, group: "commerceStock", feature: "commerceChannelStock" },
+  { id: "commerce-stock-conflicts", path: "stock-conflicts", label: { en: "Reservations and conflicts", de: "Reservierungen und Konflikte" }, group: "commerceStock", feature: "commerceChannelStock" },
+  { id: "commerce-order-imports", path: "order-imports", label: { en: "Order imports", de: "Bestellimporte" }, group: "commerceOrders", feature: "commerceOrderImport" },
+  { id: "commerce-clarifications", path: "clarifications", label: { en: "Clarifications", de: "Klärfälle" }, group: "commerceOrders", feature: "commerceOrderImport" },
+  { id: "commerce-order-lifecycle", path: "order-lifecycle", label: { en: "Order follow-up", de: "Bestellabwicklung" }, group: "commerceOrders", feature: "commerceOrderLifecycle" },
+  { id: "commerce-sync-errors", path: "sync-errors", label: { en: "Synchronization and errors", de: "Synchronisation und Fehler" } },
+  { id: "commerce-settings", path: "settings", label: { en: "Settings", de: "Einstellungen" } },
 ] as const;
 
 const read = (moduleId: string, permission = `${moduleId}.read`) => [
@@ -471,7 +481,14 @@ export const erpTargets: readonly ErpTarget[] = [
   }),
   ...commerceWorkspaceViews.map((view) => target({
     id: view.id, area: "commerce", routeKey: view.id, icon: "sales", label: view.label,
-    requirements: view.id === "commerce-pricing" ? [...read("commerce"), ...read("sales", "sales.pricing.read")] : read("commerce"),
+    requirements: [
+      ...read("commerce"),
+      ...(view.id === "commerce-pricing" ? read("sales", "sales.pricing.read") : []),
+      ...(("group" in view && (view.group === "commerceStock" || view.group === "commerceCatalog")) ||
+        view.id === "commerce-pricing" ? read("inventory") : []),
+      ...(view.id === "commerce-order-imports" ? read("sales") : []),
+    ],
+    group: "group" in view ? view.group : undefined,
     feature: "feature" in view ? view.feature : undefined,
   })),
   target({

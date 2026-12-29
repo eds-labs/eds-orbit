@@ -25,13 +25,14 @@ import { commerceTenant } from "./contract.ts";
 import { changePriceListGrant } from "./key-management.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./permissions.ts";
 import {
-  approvePrice, authorizePriceChannel, channelPricingEnabled, effectivePriceForMember, previewPrice, readPriceForSelection,
+  approvePrice, authorizePriceChannel, channelPricingEnabled, previewPrice, readPriceForSelection,
   savePriceProfile, withdrawPrice,
 } from "./pricing.ts";
 import {
   authorizedPriceFeed, priceChanges, priceCheckpoint, priceDelta, priceEventVisible, priceFailure,
   priceFeedIdentity, pricePage, priceReconciliation, priceStream, refreshPriceFeed, storedPriceProjection,
 } from "./pricing-sync.ts";
+import { memberListingPrices } from "./workspace-readiness.ts";
 import { commerceConflict, commerceNotFound } from "./records.ts";
 import { finishMachine, machineOptions, writeMachine } from "./routes.ts";
 import { commerceScopes } from "./scopes.ts";
@@ -50,7 +51,7 @@ const pageQuery = z.strictObject({
 const nativeListings = pageQuery.extend({
   channelId: id.optional(), articleId: id.optional(), profileId: id.optional(),
   articleIds: z.string().max(3700).transform((value) => z.array(id).min(1).max(100).parse(value.split(","))).optional(),
-  q: z.string().trim().max(120).optional(), status: z.enum(["missing", "released", "invalid"]).optional(),
+  q: z.string().trim().max(120).optional(), status: z.enum(["missing", "released", "invalid", "attention"]).optional(),
 });
 const reconcileView = commerceReceiptView.extend({
   stream: commercePriceStream,
@@ -115,39 +116,39 @@ export const commercePricingRoutes: RoutesContribution = ({ app, auth }) => {
     if ((query.profileId && !profiles.length) || (query.status && !query.profileId)) throw commerceNotFound();
     const profile = profiles[0];
     const tenant = commerceTenant(scope);
-    const targetFilter = profile ? priceStatusFilter(profile.id, profile.revision, query.status) : undefined;
     const match = query.q && { contains: query.q, mode: "insensitive" as const };
-    const rows = await tx.commerceListing.findMany({
-      where: {
-        ...tenant, channelId: profile?.channelId ?? query.channelId, articleId: query.articleIds ? { in: query.articleIds, equals: query.articleId } : query.articleId,
-        status: "active", desiredState: "published", ...(cursor && { id: { gt: cursor.id } }),
-        ...(match && { OR: [{ externalSku: match }, { externalListingId: match }, { channel: { name: match } }] }),
-        ...targetFilter,
-      },
+    const where: Prisma.CommerceListingWhereInput = {
+      ...tenant, channelId: profile?.channelId ?? query.channelId,
+      articleId: query.articleIds ? { in: query.articleIds, equals: query.articleId } : query.articleId,
+      status: "active", desiredState: "published",
+      ...(match && { OR: [{ externalSku: match }, { externalListingId: match }, { channel: { name: match } }] }),
+    };
+    const read = (afterId?: string) => tx.commerceListing.findMany({
+      where: { ...where, ...(afterId && { id: { gt: afterId } }) },
       include: { channel: { select: { name: true } } }, orderBy: { id: "asc" }, take: limit + 1,
     });
-    const [articles, states] = await Promise.all([
-      commerceCatalogReferences(tx, scope, rows.map(({ articleId }) => articleId), [], "member"),
-      tx.commercePriceTarget.findMany({ where: {
-        ...tenant, listingId: { in: rows.map(({ id }) => id) }, profileId: query.profileId,
-      }, include: { release: { include: { profile: true } } } }),
-    ]);
+    type Row = Awaited<ReturnType<typeof read>>[number];
+    type Price = Awaited<ReturnType<typeof memberListingPrices>>[number];
+    const matches: { row: Row; prices: Price[] }[] = [];
+    let afterId = cursor?.id;
+    do {
+      const candidates = await read(afterId);
+      const states = await memberListingPrices(tx, scope, candidates, query.profileId);
+      for (const row of candidates) {
+        const prices = states.filter(price => price.listingId === row.id);
+        const status = prices[0]?.status ?? "missing";
+        if (!query.status || query.status === status || query.status === "attention" && status !== "released")
+          matches.push({ row, prices });
+      }
+      afterId = candidates.length === limit + 1 ? candidates.at(-1)?.id : undefined;
+    } while (query.status && afterId && matches.length <= limit);
+    const articles = await commerceCatalogReferences(tx, scope, matches.slice(0, limit).map(({ row }) => row.articleId), [], "member");
     const names = new Map(articles.articles.map(({ id, name }) => [id, name]));
-    const listingById = new Map(rows.map((row) => [row.id, row]));
-    const quotes = new Map(await Promise.all(states.map(async (target) => [
-      target.id, await effectivePriceForMember(tx, scope, target, target.release.profile, target.release, listingById.get(target.listingId)!),
-    ] as const)));
-    return page(rows, limit, (row) => ({
+    return page(matches, limit, ({ row, prices }) => ({
       id: row.id, articleId: row.articleId, channelId: row.channelId, channelName: row.channel.name,
       title: names.get(row.articleId) ?? null, externalSku: row.externalSku,
-      prices: states.filter(({ listingId }) => listingId === row.id)
-        .map(({ id, profileId, releaseVersion, effectiveRevision, withdrawn, reportedPrice, lastReportedAt, release }) => ({
-          profileId, releaseVersion,
-          status: !withdrawn && quotes.get(id)?.status === "resolved" ? "released" : "invalid",
-          priceRevision: effectiveRevision, quote: quotes.get(id) ?? null,
-          observedPrice: reportedPrice, lastReportedAt, approvedAt: release.approvedAt,
-        })),
-    }), ({ id }) => ({ id, context }));
+      prices: prices.map(({ id, listingId, ...price }) => price),
+    }), ({ row }) => ({ id: row.id, context }));
   }));
   app.get(`${native}/listings/:listingId/preview`, readConfig, (req) => local(req, false, (tx, scope) => {
     const { profileId, on, ...selection } = priceQuery.parse(req.query);
@@ -287,11 +288,3 @@ export const commercePricingRoutes: RoutesContribution = ({ app, auth }) => {
 };
 
 const commerceReleasedPriceProjection = storedPriceProjection.omit({ listId: true, needsStandard: true });
-function priceStatusFilter(profileId: string, revision: number, status: "missing" | "released" | "invalid" | undefined): Prisma.CommerceListingWhereInput | undefined {
-  const hasTarget = { profileId, targets: { some: {} } };
-  const effective = { profileId, profileRevision: revision, targets: { some: { withdrawn: false, effectiveRevision: { not: null } } } };
-  if (status === "missing") return { priceReleases: { none: hasTarget } };
-  if (status === "released") return { priceReleases: { some: effective } };
-  if (status === "invalid") return { priceReleases: { some: hasTarget, none: effective } };
-  return undefined;
-}

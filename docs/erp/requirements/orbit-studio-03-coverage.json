@@ -3396,6 +3396,24 @@
       "reason": "Der vorhandene SEO- und Dateifreigabepfad führt nicht zu einer vorhandenen externen Shop-Veröffentlichungsoberfläche für diesen Artikel."
     },
     {
+      "id": "inventory.article.commerce-channels",
+      "kind": "component",
+      "label": "Sales channels",
+      "area": "Commerce",
+      "ui": ["apps/web/src/platform/commerce/article-channels.tsx"],
+      "dataSource": ["apps/api/src/modules/commerce/catalog-routes.ts", "apps/api/src/modules/commerce/workspace-lists.ts"],
+      "api": ["/api/projects/:projectId/commerce/catalog/subjects/:kind/:subjectId"],
+      "dataType": "Native Commerce projection",
+      "permissions": ["inventory.read", "commerce.read"],
+      "licenses": ["module:commerce"],
+      "modes": ["view", "edit"],
+      "required": "Optional",
+      "visibility": "Commerce is available to this member in the current project.",
+      "saveBoundary": "Native Commerce actions validate permissions, revisions and approvals.",
+      "studioStatus": "registered",
+      "integration": "Full and quick layouts share the native channel workspace and its authorized navigation."
+    },
+    {
       "id": "article.audit.unavailable.article-history",
       "kind": "unavailable",
       "label": "Allgemeine Änderungshistorie und getrennte Erstellungsdaten",
