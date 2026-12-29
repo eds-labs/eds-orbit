@@ -17094,5 +17094,269 @@
     "editor": "not_found:MODULE_DISABLED",
     "sysadmin": "not_found",
     "owner": "not_found:MODULE_DISABLED"
+  },
+  "DELETE /api/projects/{projectId}/erp/packtisch/devices/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/context": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/orders": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/orders/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/orders/{id}/articles/{articleId}/image": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/packaging": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/print/{id}/pdf": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/recoveries": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}/shipments": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/packtisch-auth/mfa": {
+    "anonymous": "unauthenticated",
+    "outsider": "forbidden:PACKTISCH_PILOT_REQUIRED",
+    "viewer": "forbidden:PACKTISCH_PILOT_REQUIRED",
+    "editor": "forbidden:PACKTISCH_PILOT_REQUIRED",
+    "sysadmin": "forbidden:PACKTISCH_PILOT_REQUIRED",
+    "owner": "forbidden:PACKTISCH_PILOT_REQUIRED"
+  },
+  "GET /api/packtisch-auth/oauth2/authorize": {
+    "anonymous": "allowed:400",
+    "outsider": "allowed:400",
+    "viewer": "allowed:400",
+    "editor": "allowed:400",
+    "sysadmin": "allowed:400",
+    "owner": "allowed:400"
+  },
+  "GET /api/projects/{projectId}/erp/packtisch/stations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/enroll": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/heartbeat": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/print": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/print/{id}/ack": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/print/{id}/claim": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/print/{id}/renew": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/print/{id}/reprint": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/sessions": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}/actions": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}/handover": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}/resolve": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/desktop/v1/projects/{projectId}/packtisch/sessions/{id}/shipments": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "POST /api/packtisch-auth/oauth2/revoke": {
+    "anonymous": "allowed:400",
+    "outsider": "allowed:400",
+    "viewer": "allowed:400",
+    "editor": "allowed:400",
+    "sysadmin": "allowed:400",
+    "owner": "allowed:400"
+  },
+  "POST /api/packtisch-auth/oauth2/token": {
+    "anonymous": "allowed:400",
+    "outsider": "allowed:400",
+    "viewer": "allowed:400",
+    "editor": "allowed:400",
+    "sysadmin": "allowed:400",
+    "owner": "allowed:400"
+  },
+  "POST /api/projects/{projectId}/erp/packtisch/stations": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/erp/packtisch/stations/{id}/devices": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "POST /api/projects/{projectId}/erp/packtisch/tasks/{id}/release": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "allowed:400"
+  },
+  "PUT /api/admin/packtisch/pilot-users/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "not_found",
+    "editor": "not_found",
+    "sysadmin": "allowed:400",
+    "owner": "not_found"
+  },
+  "PUT /api/projects/{projectId}/erp/packtisch/routes": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
+  "PUT /api/projects/{projectId}/erp/packtisch/stations/{id}": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
   }
 }

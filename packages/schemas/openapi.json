@@ -896861,7 +896861,8 @@
           {
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "minLength": 1,
+              "maxLength": 120
             },
             "in": "path",
             "name": "id",

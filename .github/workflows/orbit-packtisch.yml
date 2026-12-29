@@ -4,6 +4,12 @@ on:
   pull_request:
     paths:
       - 'apps/desktop-packtisch/**'
+      - 'apps/api/src/modules/packtisch/**'
+      - 'apps/api/src/platform/packtisch/**'
+      - 'apps/api/tests/packtisch-auth.integration.test.ts'
+      - 'apps/web/src/modules/packtisch/**'
+      - 'packages/db/prisma/migrations/*_packtisch_*/**'
+      - 'scripts/check-packtisch-upgrade.ts'
       - 'apps/web/src/app/globals.css'
       - 'apps/web/src/components/ui/button.tsx'
       - 'apps/web/src/platform/appearance/**'
@@ -104,6 +110,45 @@ jobs:
           else
             python3 apps/desktop-packtisch/tests/run-virtual-print.py "${{ matrix.target }}"
           fi
+
+  integration:
+    name: Packtisch access and database upgrade
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: orbit-packtisch-gate
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v6
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-node@v6
+        with: {node-version: '24.18.0'}
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate && pnpm local:setup
+      - name: Confirm fresh install and upgrade from the PR base
+        env:
+          PACK_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node --env-file=.runtime/local.env --import tsx scripts/check-packtisch-upgrade.ts "$PACK_BASE"
+      - name: Run targeted access and ERP regression suites
+        run: >-
+          pnpm test
+          apps/api/tests/access-matrix.integration.test.ts
+          apps/api/tests/packtisch-auth.integration.test.ts
+          apps/api/tests/rls-matrix.integration.test.ts
+          apps/api/tests/sales-shipping-readiness.integration.test.ts
+          apps/api/tests/sales-reservation-lifecycle.integration.test.ts
+          apps/api/tests/sales-delivery-batches.integration.test.ts
+          apps/api/tests/erp-workflow-finance.integration.test.ts
+          apps/api/tests/mcp-oauth-config.unit.test.ts
+          apps/api/tests/mcp-oauth-flow.integration.test.ts
+      - name: Remove the synthetic Compose project
+        if: always() && hashFiles('.runtime/local.env') != ''
+        run: |
+          docker compose --env-file .runtime/local.env -f infra/compose.local.yml down --volumes --remove-orphans
+          test -z "$(docker ps -aq --filter label=com.docker.compose.project=orbit-packtisch-gate)"
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=orbit-packtisch-gate)"
 
   containers:
     runs-on: ubuntu-latest

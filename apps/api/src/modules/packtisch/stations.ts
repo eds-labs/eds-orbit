@@ -43,9 +43,10 @@ function matches(value: string, stored: string | null) {
 export async function desktopScope(
   req: FastifyRequest,
   config: Config,
-  projectId: string,
+  project: unknown,
 ): Promise<Scope> {
   const userId = await packtischActor(req, config);
+  const projectId = packId.parse(project);
   const member = await projectMembership(projectId, userId);
   if (!member?.role || member.archivedAt)
     throw new DomainError("NOT_FOUND", 404);

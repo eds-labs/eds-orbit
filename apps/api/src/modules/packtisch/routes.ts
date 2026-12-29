@@ -1,5 +1,7 @@
 import { packArticleImage, packPackagingOptions } from "./options.ts";
 import { SALES_SETTINGS } from "../sales/contract.ts";
+import { LOGISTICS_WRITE } from "../logistics/contract.ts";
+import { INVENTORY_WRITE } from "../inventory/contract.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import {
@@ -56,7 +58,11 @@ import {
 } from "../../platform/administration/authz.ts";
 import { systemAudit } from "../../platform/administration/audit.ts";
 import { DomainError } from "../../platform/shared.ts";
-import { scopeFor, type Auth } from "../../platform/tenancy/auth.ts";
+import {
+  scopeForProjectMember,
+  userFor,
+  type Auth,
+} from "../../platform/tenancy/auth.ts";
 import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import {
@@ -85,7 +91,10 @@ import {
 
 const stationPrefix = "/api/desktop/v1/projects/:projectId/packtisch";
 const adminPrefix = "/api/projects/:projectId/erp/packtisch";
-const parameters = z.object({ projectId: packId, id: packId.optional() });
+const releasePath = adminPrefix + "/tasks/:id/release";
+const pilotPath = "/api/admin/packtisch/pilot-users/:id";
+const pilotUser = z.string().min(1).max(120);
+const deferredRequest = { openApiDeferredRequest: true as const };
 const json = (schema: z.ZodType) =>
   z.toJSONSchema(schema, { target: "draft-7", io: "input" });
 const bearerSecurity = [{ packtischBearer: [] }];
@@ -100,7 +109,7 @@ const stationResponse = (
     device?: boolean;
   } = {},
 ) => ({
-  config: { openApiResponse: "declared" as const },
+  config: { ...deferredRequest, openApiResponse: "declared" as const },
   schema: {
     security: request.device === false ? bearerSecurity : security,
     response: { 200: json(schema) },
@@ -121,16 +130,20 @@ const signedPrintClaim = z.strictObject({
 });
 
 function idOf(req: FastifyRequest) {
-  return packId.parse(parameters.parse(req.params).id);
+  return packId.parse((req.params as { id?: unknown }).id);
 }
 
-export function desktopPacktischRequest(config: Config, req: FastifyRequest) {
+export function desktopPacktischRequest(req: FastifyRequest) {
+  // Desktop authorization never consumes browser cookies.
+  return req.routeOptions.url?.startsWith(stationPrefix) ?? false;
+}
+
+export function packtischRouteUnavailable(config: Config, route: string) {
   return (
-    config.ORBIT_PACKTISCH === "true" &&
-    req.routeOptions.url?.startsWith(stationPrefix) &&
-    /^Bearer orbit_pack_at_[A-Za-z0-9_-]+$/i.test(
-      req.headers.authorization ?? "",
-    )
+    config.ORBIT_PACKTISCH !== "true" &&
+    (route.startsWith(stationPrefix) ||
+      (route.startsWith(adminPrefix) && route !== releasePath) ||
+      route === pilotPath)
   );
 }
 
@@ -144,13 +157,20 @@ export function registerPacktischRoutes(
       throw new DomainError("NOT_FOUND", 404);
   }
 
+  async function projectOwner(req: FastifyRequest) {
+    const user = await userFor(auth, req);
+    const projectId = packId.parse(
+      (req.params as { projectId?: unknown }).projectId,
+    );
+    return scopeForProjectMember(req, user.id, projectId, PROJECT_OWN);
+  }
+
   async function admin<T>(
     req: FastifyRequest,
     run: (tx: DbTx, s: Scope) => Promise<T>,
   ) {
     enabled();
-    const { projectId } = parameters.parse(req.params);
-    const s = await scopeFor(auth, req, projectId, PROJECT_OWN);
+    const s = await projectOwner(req);
     return scoped(s.workspaceId, s.projectId, async (tx) => {
       await requirePackSettings(tx, s);
       return run(tx, s);
@@ -166,7 +186,7 @@ export function registerPacktischRoutes(
     const s = await desktopScope(
       req,
       config,
-      parameters.parse(req.params).projectId,
+      (req.params as { projectId?: unknown }).projectId,
     );
     return scoped(s.workspaceId, s.projectId, async (tx) => {
       await requirePackModules(tx, s, write);
@@ -184,10 +204,11 @@ export function registerPacktischRoutes(
     );
   }
 
-  app.get(adminPrefix + "/stations", (req) => admin(req, listPackStations));
-  app.post(adminPrefix + "/tasks/:id/release", async (req) => {
-    const { projectId } = parameters.parse(req.params);
-    const scope = await scopeFor(auth, req, projectId, PROJECT_OWN);
+  app.get(adminPrefix + "/stations", { config: deferredRequest }, (req) =>
+    admin(req, listPackStations),
+  );
+  app.post(releasePath, { config: deferredRequest }, async (req) => {
+    const scope = await projectOwner(req);
     authorize(moduleScope(scope, "sales"), SALES_SETTINGS);
     const { reason } = z
       .strictObject({ reason: z.string().trim().min(3).max(400) })
@@ -198,7 +219,7 @@ export function registerPacktischRoutes(
   });
   app.post(
     adminPrefix + "/stations",
-    { schema: { body: json(packStationInput) } },
+    { config: deferredRequest, schema: { body: json(packStationInput) } },
     (req) =>
       admin(req, (tx, s) =>
         savePackStation(tx, s, undefined, packStationInput.parse(req.body)),
@@ -206,7 +227,7 @@ export function registerPacktischRoutes(
   );
   app.put(
     adminPrefix + "/stations/:id",
-    { schema: { body: json(packStationInput) } },
+    { config: deferredRequest, schema: { body: json(packStationInput) } },
     (req) =>
       admin(req, (tx, s) =>
         savePackStation(tx, s, idOf(req), packStationInput.parse(req.body)),
@@ -214,7 +235,7 @@ export function registerPacktischRoutes(
   );
   app.put(
     adminPrefix + "/routes",
-    { schema: { body: json(packRouteInput) } },
+    { config: deferredRequest, schema: { body: json(packRouteInput) } },
     (req) =>
       admin(req, (tx, s) =>
         savePackRoute(tx, s, packRouteInput.parse(req.body)),
@@ -222,7 +243,7 @@ export function registerPacktischRoutes(
   );
   app.post(
     adminPrefix + "/stations/:id/devices",
-    { schema: { body: json(packDeviceInput) } },
+    { config: deferredRequest, schema: { body: json(packDeviceInput) } },
     (req) =>
       admin(req, (tx, s) =>
         invitePackDevice(
@@ -233,61 +254,66 @@ export function registerPacktischRoutes(
         ),
       ),
   );
-  app.delete(adminPrefix + "/devices/:id", (req) =>
+  app.delete(adminPrefix + "/devices/:id", { config: deferredRequest }, (req) =>
     admin(req, (tx, s) => revokePackDevice(tx, s, idOf(req))),
   );
 
-  app.put("/api/admin/packtisch/pilot-users/:id", async (req) => {
-    enabled();
-    if (!administrationEnabled()) throw new DomainError("NOT_FOUND", 404);
-    const { userId } = await systemAdminFor(auth, req);
-    const target = z
-      .object({ id: z.string().min(1).max(120) })
-      .parse(req.params).id;
-    const { allowed } = z
-      .strictObject({ allowed: z.boolean() })
-      .parse(req.body);
-    return authDb.$transaction(async (tx) => {
-      const updated = await tx.user.updateMany({
-        where: { id: target, banned: false },
-        data: { packtischPilot: allowed },
+  app.put(
+    pilotPath,
+    {
+      config: deferredRequest,
+      schema: { params: json(z.object({ id: pilotUser })) },
+    },
+    async (req) => {
+      enabled();
+      if (!administrationEnabled()) throw new DomainError("NOT_FOUND", 404);
+      const { userId } = await systemAdminFor(auth, req);
+      const target = pilotUser.parse((req.params as { id?: unknown }).id);
+      const { allowed } = z
+        .strictObject({ allowed: z.boolean() })
+        .parse(req.body);
+      return authDb.$transaction(async (tx) => {
+        const updated = await tx.user.updateMany({
+          where: { id: target, banned: false },
+          data: { packtischPilot: allowed },
+        });
+        if (!updated.count) throw new DomainError("NOT_FOUND", 404);
+        if (!allowed) {
+          await tx.session.updateMany({
+            where: { userId: target },
+            data: { packtischMfaAt: null },
+          });
+          await tx.oauthRefreshToken.updateMany({
+            where: {
+              userId: target,
+              clientId: "orbit-packtisch",
+              revoked: null,
+            },
+            data: { revoked: new Date() },
+          });
+          await tx.oauthAccessToken.updateMany({
+            where: {
+              userId: target,
+              clientId: "orbit-packtisch",
+              revoked: null,
+            },
+            data: { revoked: new Date() },
+          });
+        }
+        await systemAudit(
+          {
+            actorId: userId,
+            targetType: "user",
+            targetId: target,
+            action: "packtisch.pilot_access_changed",
+            metadata: { allowed },
+          },
+          tx,
+        );
+        return { userId: target, allowed };
       });
-      if (!updated.count) throw new DomainError("NOT_FOUND", 404);
-      if (!allowed) {
-        await tx.session.updateMany({
-          where: { userId: target },
-          data: { packtischMfaAt: null },
-        });
-        await tx.oauthRefreshToken.updateMany({
-          where: {
-            userId: target,
-            clientId: "orbit-packtisch",
-            revoked: null,
-          },
-          data: { revoked: new Date() },
-        });
-        await tx.oauthAccessToken.updateMany({
-          where: {
-            userId: target,
-            clientId: "orbit-packtisch",
-            revoked: null,
-          },
-          data: { revoked: new Date() },
-        });
-      }
-      await systemAudit(
-        {
-          actorId: userId,
-          targetType: "user",
-          targetId: target,
-          action: "packtisch.pilot_access_changed",
-          metadata: { allowed },
-        },
-        tx,
-      );
-      return { userId: target, allowed };
-    });
-  });
+    },
+  );
 
   app.get(stationPrefix + "/context", stationResponse(packContextView), (req) =>
     station(req, false, async (tx, s, bound) => {
@@ -416,9 +442,17 @@ export function registerPacktischRoutes(
     stationPrefix + "/sessions/:id/actions",
     { ...sessionDoc, schema: { ...sessionDoc.schema, body: json(packAction) } },
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        mutatePackSession(tx, s, bound, idOf(req), packAction.parse(req.body)),
-      ),
+      station(req, true, (tx, s, bound) => {
+        if ((req.body as { type?: unknown } | undefined)?.type === "book")
+          authorize(moduleScope(s, "inventory"), INVENTORY_WRITE);
+        return mutatePackSession(
+          tx,
+          s,
+          bound,
+          idOf(req),
+          packAction.parse(req.body),
+        );
+      }),
   );
   app.post(
     stationPrefix + "/sessions/:id/resolve",
@@ -427,15 +461,21 @@ export function registerPacktischRoutes(
       schema: { ...sessionDoc.schema, body: json(packResolveInput) },
     },
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        resolvePackSession(
+      station(req, true, (tx, s, bound) => {
+        const action = (req.body as { action?: unknown } | undefined)?.action;
+        if (
+          (action === "takeover" || action === "release") &&
+          bound.role !== "supervisor"
+        )
+          throw new DomainError("FORBIDDEN", 403);
+        return resolvePackSession(
           tx,
           s,
           bound,
           idOf(req),
           packResolveInput.parse(req.body),
-        ),
-      ),
+        );
+      }),
   );
   app.get(
     stationPrefix + "/sessions/:id/shipments",
@@ -454,29 +494,31 @@ export function registerPacktischRoutes(
     stationPrefix + "/sessions/:id/shipments",
     stationResponse(managedShipmentView, { body: packShipmentInput }),
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        preparePackShipment(
+      station(req, true, (tx, s, bound) => {
+        authorize(moduleScope(s, "logistics"), LOGISTICS_WRITE);
+        return preparePackShipment(
           tx,
           s,
           bound,
           idOf(req),
           packShipmentInput.parse(req.body),
-        ),
-      ),
+        );
+      }),
   );
   app.post(
     stationPrefix + "/sessions/:id/handover",
     stationResponse(managedShipmentView, { body: packHandoverInput }),
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        handoverPackShipment(
+      station(req, true, (tx, s, bound) => {
+        authorize(moduleScope(s, "logistics"), LOGISTICS_WRITE);
+        return handoverPackShipment(
           tx,
           s,
           bound,
           idOf(req),
           packHandoverInput.parse(req.body),
-        ),
-      ),
+        );
+      }),
   );
   app.post(
     stationPrefix + "/print",
@@ -521,7 +563,7 @@ export function registerPacktischRoutes(
   app.get(
     stationPrefix + "/print/:id/pdf",
     {
-      config: { openApiResponse: "declared" },
+      config: { ...deferredRequest, openApiResponse: "declared" },
       schema: {
         security,
         querystring: json(renewPackPrint),
@@ -538,10 +580,10 @@ export function registerPacktischRoutes(
       },
     },
     async (req, reply) => {
-      const { attemptId } = renewPackPrint.parse(req.query);
-      const artifact = await station(req, false, (tx, s, bound) =>
-        stationPrintPdf(tx, s, bound, idOf(req), attemptId),
-      );
+      const artifact = await station(req, false, (tx, s, bound) => {
+        const { attemptId } = renewPackPrint.parse(req.query);
+        return stationPrintPdf(tx, s, bound, idOf(req), attemptId);
+      });
       return reply.type("application/pdf").send(artifact.bytes);
     },
   );
@@ -563,14 +605,16 @@ export function registerPacktischRoutes(
     stationPrefix + "/print/:id/reprint",
     stationResponse(printJobView, { body: reprintPackPrint }),
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        stationReprint(
+      station(req, true, (tx, s, bound) => {
+        if (bound.role !== "supervisor")
+          throw new DomainError("FORBIDDEN", 403);
+        return stationReprint(
           tx,
           s,
           bound,
           idOf(req),
           reprintPackPrint.parse(req.body),
-        ),
-      ),
+        );
+      }),
   );
 }

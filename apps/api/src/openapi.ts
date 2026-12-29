@@ -18,6 +18,7 @@ declare module "fastify" {
   }
   interface FastifyContextConfig {
     openApiResponse?: "declared";
+    openApiDeferredRequest?: true;
   }
 }
 
@@ -94,7 +95,11 @@ export function installOpenApiSchemas(app: FastifyInstance) {
       ...route.schema,
       operationId: method + "_" + route.url.replace(/[^a-z0-9]/gi, "_"),
       summary: route.url,
-      ...(params ? { params: params as any } : {}),
+      ...(params ? {
+        params: route.config?.openApiDeferredRequest && route.schema?.params
+          ? route.schema.params
+          : params,
+      } : {}),
       response: {
         200: declaredResponse?.[200] ?? response,
         201: declaredResponse?.[201] ?? declaredResponse?.[200] ?? response,
@@ -107,6 +112,19 @@ export function installOpenApiSchemas(app: FastifyInstance) {
         ...(isInboxSummary ? { 503: error } : {}),
       },
     };
+    if (route.config?.openApiDeferredRequest) {
+      // These routes parse the same Zod inputs inside the authorized scope.
+      // Keep the advertised request schemas without applying them before that boundary.
+      const { params, body, querystring, ...runtimeSchema } = route.schema;
+      route.schema = runtimeSchema;
+      route.config = {
+        ...route.config,
+        swaggerTransform: ({ schema, url }) => ({
+          schema: { ...schema, params, body, querystring },
+          url,
+        }),
+      };
+    }
     // Fastify response serializers keep generic entity data as validated JSON instead of exposing ORM internals.
   });
 }

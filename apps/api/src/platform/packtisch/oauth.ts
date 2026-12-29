@@ -76,9 +76,13 @@ export function packtischMachineAuth(
 export function isPacktischClientRequest(req: FastifyRequest) {
   const url = new URL(req.url, "http://localhost");
   if (url.searchParams.getAll("client_id").includes(clientId)) return true;
+  if (typeof req.body === "string")
+    return new URLSearchParams(req.body).getAll("client_id").includes(clientId);
   return (
-    typeof req.body === "string" &&
-    new URLSearchParams(req.body).getAll("client_id").includes(clientId)
+    Boolean(req.body) &&
+    typeof req.body === "object" &&
+    "client_id" in (req.body as object) &&
+    (req.body as { client_id: unknown }).client_id === clientId
   );
 }
 

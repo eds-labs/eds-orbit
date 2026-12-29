@@ -135,6 +135,7 @@ export const platformDeclaration: PlatformDeclaration = {
     "session",
     "account",
     "verification",
+    "twoFactor",
     // OAuth authorization server for MCP clients (Track M, WP-M1): Better
     // Auth's provider tables and Orbit's grants, all in the auth table set.
     "jwks",

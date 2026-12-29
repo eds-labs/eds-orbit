@@ -43,19 +43,19 @@ type Plugin = {
   options?: Record<string, any>;
 };
 const pluginsOf = (auth: ReturnType<typeof makeAuth>) =>
-  // The MCP plugins; the admin plugin (ADR 0013) is always first.
+  // Inspect the MCP plugins independently from the account plugins.
   ((auth.options.plugins ?? []) as unknown as Plugin[]).filter(
-    (p) => p.id !== "admin",
+    (p) => p.id !== "admin" && p.id !== "two-factor",
   );
 const pluginIds = (auth: ReturnType<typeof makeAuth>) =>
   ((auth.options.plugins ?? []) as unknown as Plugin[]).map((p) => p.id);
 
 describe("MCP OAuth configuration", () => {
-  it("flag off: makeAuth registers only the admin plugin", () => {
+  it("flag off: makeAuth registers the admin and account MFA plugins", () => {
     setEnv({ ORBIT_MCP_OAUTH: "false" });
-    expect(pluginIds(makeAuth())).toEqual(["admin"]);
+    expect(pluginIds(makeAuth())).toEqual(["admin", "two-factor"]);
     setEnv({});
-    expect(pluginIds(makeAuth())).toEqual(["admin"]);
+    expect(pluginIds(makeAuth())).toEqual(["admin", "two-factor"]);
   });
 
   it("the session token endpoint stays disabled in every mode", () => {
@@ -69,12 +69,12 @@ describe("MCP OAuth configuration", () => {
     setEnv({ ORBIT_MCP_OAUTH: "true", MCP_RESOURCE: RESOURCE });
     const auth = makeAuth();
     const plugins = pluginsOf(auth);
-    expect(pluginIds(auth)).toEqual(["admin", "jwt", "oauth-provider", "cimd"]);
+    expect(pluginIds(auth)).toEqual(["admin", "two-factor", "jwt", "oauth-provider", "cimd"]);
 
-    expect(plugins[0]!.options).toMatchObject({
+    expect(plugins.find((plugin) => plugin.id === "jwt")!.options).toMatchObject({
       disableSettingJwtHeader: true,
     });
-    const mcpOptions = plugins[1]!.options!;
+    const mcpOptions = plugins.find((plugin) => plugin.id === "oauth-provider")!.options!;
     expect(mcpOptions).toMatchObject({
       accessTokenExpiresIn: 600,
       refreshTokenReuseInterval: 30,
@@ -157,7 +157,7 @@ describe("MCP OAuth configuration", () => {
 
   it("the default post-login hooks fail closed until a workspace is selected", async () => {
     setEnv({ ORBIT_MCP_OAUTH: "true", MCP_RESOURCE: RESOURCE });
-    const postLogin = pluginsOf(makeAuth())[1]!.options!.postLogin;
+    const postLogin = pluginsOf(makeAuth()).find((plugin) => plugin.id === "oauth-provider")!.options!.postLogin;
     const ctx = { session: { id: "s1" }, user: { id: "u1" }, scopes: [] };
     await expect(postLogin.shouldRedirect(ctx)).resolves.toBe(true);
     const error = await postLogin

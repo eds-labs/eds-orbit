@@ -153,14 +153,24 @@ export async function scopeFor(
   options: { allowArchived?: boolean } = {},
 ): Promise<Scope> {
   const user = await userFor(auth, req);
-  const membership = await projectMembership(projectId, user.id);
+  return scopeForProjectMember(req, user.id, projectId, required, options);
+}
+
+export async function scopeForProjectMember(
+  req: FastifyRequest,
+  userId: string,
+  projectId: string,
+  required: PermissionDef = PROJECT_READ,
+  options: { allowArchived?: boolean } = {},
+): Promise<Scope> {
+  const membership = await projectMembership(projectId, userId);
   if (!membership) throw new DomainError("NOT_FOUND", 404);
   const role = membership.role;
   if (!role) throw new DomainError("FORBIDDEN", 403);
   const scope: Scope = {
     workspaceId: membership.workspaceId,
     projectId,
-    userId: user.id,
+    userId,
     role,
     ...(membership.moduleRoles ? { moduleRoles: membership.moduleRoles } : {}),
   };

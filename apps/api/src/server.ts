@@ -1,4 +1,4 @@
-import { desktopPacktischRequest, registerPacktischRoutes } from "./modules/packtisch/routes.ts";
+import { desktopPacktischRequest, packtischRouteUnavailable, registerPacktischRoutes } from "./modules/packtisch/routes.ts";
 import {
   isPacktischClientRequest,
   packtischMachineAuth,
@@ -430,6 +430,8 @@ export async function buildServer(
   );
   app.addHook("onRequest", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
+    if (packtischRouteUnavailable(config, req.routeOptions.url ?? ""))
+      throw new DomainError("NOT_FOUND", 404);
     // Orbit Agents routes do not exist while Orbit Agents is off: the same
     // 404 before Origin checking, body parsing and authentication. The
     // matched route pattern is checked, not the raw URL, so percent-encoded
@@ -495,7 +497,7 @@ export async function buildServer(
     if (
       !isOriginExemptOAuth(config, req.method, req.url) &&
       !packtischMachineAuth(config, req.method, pathOf(req.url)) &&
-      !desktopPacktischRequest(config, req) &&
+      !desktopPacktischRequest(req) &&
       !/^\/api\/slack\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/interactions$/.test(
         req.url,
       ) &&

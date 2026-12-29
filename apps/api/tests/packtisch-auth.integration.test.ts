@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { authDb } from "../../../packages/db/src/index.ts";
+import { authDb, scoped } from "../../../packages/db/src/index.ts";
 import { makeAuth } from "../src/auth.ts";
 import { buildServer } from "../src/server.ts";
 
@@ -45,6 +45,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
   () => {
     let app: Awaited<ReturnType<typeof buildServer>>;
     let userId: string;
+    let workspaceId: string;
+    let projectId: string;
+    let siblingId: string;
+    let foreignWorkspaceId: string;
+    let foreignProjectId: string;
+    let stationId: string;
+    let unassignedStationId: string;
+    const projectPath = (project: string) =>
+      `/api/projects/${project}/erp/packtisch`;
+    const nativePath = (project: string) =>
+      `/api/desktop/v1/projects/${project}/packtisch`;
+    const inProject = <T>(run: Parameters<typeof scoped<T>>[2]) =>
+      scoped(workspaceId, projectId, run);
     const credentials = {
       email: `${randomUUID()}@example.invalid`,
       password: randomBytes(24).toString("base64url"),
@@ -85,8 +98,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     }
 
     beforeAll(async () => {
-      vi.stubEnv("ORBIT_PACKTISCH", "true");
-      app = await buildServer();
+      for (const flag of [
+        "ORBIT_PACKTISCH",
+        "ORBIT_MODULES",
+        "ORBIT_MODULE_ROLES",
+        "ORBIT_FINANCE",
+        "ORBIT_SALES",
+        "ORBIT_INVENTORY",
+        "ORBIT_LOGISTICS",
+      ])
+        vi.stubEnv(flag, "true");
+      vi.stubEnv("ORBIT_ENTITLEMENT_MODE", "internal");
       const user = await makeAuth().api.signUpEmail({
         body: { ...credentials, name: "Synthetic Packtisch operator" },
       });
@@ -95,9 +117,87 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         where: { id: userId },
         data: { packtischPilot: true },
       });
+      const scope = await authDb.workspace.create({
+        data: {
+          name: "Synthetic approved Packtisch workspace",
+          members: { create: { userId, role: "member" } },
+          projects: {
+            create: [
+              {
+                name: "Synthetic approved project",
+                members: { create: { userId, role: "owner" } },
+              },
+              { name: "Synthetic sister project" },
+            ],
+          },
+        },
+        include: { projects: true },
+      });
+      workspaceId = scope.id;
+      projectId = scope.projects.find(
+        (project) => project.name === "Synthetic approved project",
+      )!.id;
+      siblingId = scope.projects.find(
+        (project) => project.name === "Synthetic sister project",
+      )!.id;
+      const foreign = await authDb.workspace.create({
+        data: {
+          name: "Synthetic foreign workspace",
+          projects: { create: { name: "Synthetic foreign project" } },
+        },
+        include: { projects: true },
+      });
+      foreignWorkspaceId = foreign.id;
+      foreignProjectId = foreign.projects[0]!.id;
+      vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", workspaceId);
+      await inProject(async (tx) => {
+        const scope = { projectId, workspaceId };
+        await tx.projectModule.create({
+          data: {
+            ...scope,
+            moduleId: "packtisch",
+            moduleVersion: "1.0.0",
+            enabled: true,
+          },
+        });
+        const warehouse = await tx.inventoryWarehouse.create({
+          data: {
+            ...scope,
+            id: randomUUID(),
+            code: "AUTHZ",
+            name: "Synthetic warehouse",
+          },
+        });
+        for (const assigned of [true, false]) {
+          const station = await tx.packWorkstation.create({
+            data: {
+              ...scope,
+              id: randomUUID(),
+              warehouseId: warehouse.id,
+              enabled: true,
+              name: assigned
+                ? "Synthetic assigned station"
+                : "Synthetic unassigned station",
+              site: "AUTHZ",
+            },
+          });
+          if (assigned) {
+            stationId = station.id;
+            await tx.packStationGrant.create({
+              data: { ...scope, stationId, userId, role: "operator" },
+            });
+          } else unassignedStationId = station.id;
+        }
+      });
+      app = await buildServer();
     });
     afterAll(async () => {
       await app?.close();
+      await authDb.workspace.deleteMany({
+        where: {
+          id: { in: [workspaceId, foreignWorkspaceId].filter(Boolean) },
+        },
+      });
       if (userId) await authDb.user.delete({ where: { id: userId } });
       vi.unstubAllEnvs();
     });
@@ -153,6 +253,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         (await exchange("/api/auth/oauth2/token", input)).statusCode,
       ).toBeGreaterThanOrEqual(400);
+      const jsonExchange = await app.inject({
+        method: "POST",
+        url: "/api/auth/oauth2/token",
+        headers: { origin },
+        payload: { client_id: "orbit-packtisch", ...input },
+      });
+      expect(jsonExchange.statusCode).toBe(403);
       const token = await exchange("/api/packtisch-auth/oauth2/token", input);
       expect(token.statusCode).toBe(200);
       expect(token.json().access_token.startsWith("orbit_pack_at_")).toBe(true);
@@ -164,6 +271,175 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         headers: { authorization: `Bearer ${token.json().access_token}` },
       });
       expect(withoutProject.statusCode).toBe(404);
+      const access = token.json().access_token as string;
+      function desktop(
+        method: "GET" | "POST",
+        path: string,
+        projectId: string,
+        payload?: object,
+        headers: Record<string, string> = {},
+      ) {
+        return app.inject({
+          method,
+          url: nativePath(projectId) + path,
+          headers: { authorization: `Bearer ${access}`, ...headers },
+          payload,
+        });
+      }
+      const invites = async (id: string) => {
+        const result = await post(
+          `${projectPath(projectId)}/stations/${id}/devices`,
+          { label: "Synthetic device" },
+        );
+        expect(result.statusCode).toBe(200);
+        return result.json() as { deviceId: string; code: string };
+      };
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: nativePath(projectId) + "/sessions",
+            payload: {},
+          })
+        ).statusCode,
+      ).toBe(401);
+      for (const project of [siblingId, foreignProjectId]) {
+        expect(
+          (await desktop("POST", "/sessions", project, {})).statusCode,
+        ).toBe(404);
+        expect(
+          (await post(projectPath(project) + "/stations", {})).statusCode,
+        ).toBe(404);
+      }
+
+      vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", randomUUID());
+      expect(
+        (await desktop("POST", "/enroll", projectId, {})).json().error.code,
+      ).toBe("MODULE_ENTITLEMENT_REQUIRED");
+      vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", workspaceId);
+      await inProject(async (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId, moduleId: "packtisch" },
+          data: { enabled: false },
+        }),
+      );
+      expect(
+        (await desktop("POST", "/enroll", projectId, {})).json().error.code,
+      ).toBe("MODULE_DISABLED");
+      await inProject(async (tx) =>
+        tx.projectModule.updateMany({
+          where: { projectId, moduleId: "packtisch" },
+          data: { enabled: true },
+        }),
+      );
+      expect((await desktop("POST", "/enroll", projectId, {})).statusCode).toBe(
+        400,
+      );
+      expect(
+        (
+          await desktop(
+            "POST",
+            "/enroll",
+            projectId,
+            await invites(unassignedStationId),
+          )
+        ).statusCode,
+      ).toBe(404);
+      const invite = await invites(stationId);
+      const expired = await invites(stationId);
+      await inProject(async (tx) =>
+        tx.packDevice.updateMany({
+          where: { id: expired.deviceId },
+          data: { enrollmentEnds: new Date(0) },
+        }),
+      );
+      expect(
+        (await desktop("POST", "/enroll", projectId, expired)).statusCode,
+      ).toBe(404);
+      const enrolled = await desktop("POST", "/enroll", projectId, invite);
+      expect(enrolled.statusCode).toBe(200);
+      expect(
+        (await desktop("POST", "/enroll", projectId, invite)).statusCode,
+      ).toBe(404);
+      const proof = {
+        "x-orbit-pack-device": invite.deviceId,
+        "x-orbit-pack-credential": enrolled.json().credential as string,
+      };
+      const context = await desktop(
+        "GET",
+        "/context",
+        projectId,
+        undefined,
+        proof,
+      );
+      expect(context.statusCode).toBe(200);
+      expect(context.json()).toMatchObject({
+        stationId,
+        deviceId: invite.deviceId,
+        role: "operator",
+      });
+      expect(
+        (
+          await desktop(
+            "POST",
+            "/sessions",
+            projectId,
+            {},
+            {
+              ...proof,
+              "x-orbit-pack-credential": randomBytes(32).toString("base64url"),
+            },
+          )
+        ).json().error.code,
+      ).toBe("PACKTISCH_DEVICE_REQUIRED");
+      expect(
+        (await desktop("POST", "/sessions", projectId, {}, proof)).statusCode,
+      ).toBe(400);
+      expect(
+        (await desktop("GET", "/orders", projectId, undefined, proof))
+          .statusCode,
+      ).toBe(200);
+      expect(
+        (
+          await desktop(
+            "POST",
+            `/print/${randomUUID()}/reprint`,
+            projectId,
+            {},
+            proof,
+          )
+        ).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await desktop(
+            "POST",
+            `/sessions/${randomUUID()}/resolve`,
+            projectId,
+            { action: "release" },
+            proof,
+          )
+        ).statusCode,
+      ).toBe(403);
+      expect(await inProject((tx) => tx.packSession.count())).toBe(0);
+      await inProject(async (tx) =>
+        tx.packStationGrant.deleteMany({ where: { stationId, userId } }),
+      );
+      expect(
+        (await desktop("GET", "/context", projectId, undefined, proof))
+          .statusCode,
+      ).toBe(404);
+      await inProject(async (tx) =>
+        tx.packDevice.updateMany({
+          where: { id: invite.deviceId },
+          data: { revokedAt: new Date() },
+        }),
+      );
+      expect(
+        (await desktop("GET", "/context", projectId, undefined, proof))
+          .statusCode,
+      ).toBe(401);
+
       const rotated = await exchange("/api/packtisch-auth/oauth2/token", {
         grant_type: "refresh_token",
         refresh_token: token.json().refresh_token,
@@ -172,6 +448,57 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(rotated.json().refresh_token !== token.json().refresh_token).toBe(
         true,
       );
+      vi.stubEnv("ORBIT_PACKTISCH", "false");
+      const dormant = await buildServer();
+      try {
+        expect(
+          (
+            await dormant.inject({
+              method: "POST",
+              url: nativePath(projectId) + "/sessions",
+              payload: {},
+            })
+          ).statusCode,
+        ).toBe(404);
+        expect(
+          (await dormant.inject({ url: "/api/packtisch-auth/mfa" })).statusCode,
+        ).toBe(404);
+        cookie.clear();
+        const loginWithoutPilot = await dormant.inject({
+          method: "POST",
+          url: "/api/auth/sign-in/email",
+          headers: { origin },
+          payload: credentials,
+        });
+        capture(loginWithoutPilot.headers);
+        expect(loginWithoutPilot.json()).toMatchObject({
+          twoFactorRedirect: true,
+        });
+        const pending = await dormant.inject({
+          url: "/api/auth/get-session",
+          headers: {
+            cookie: [...cookie]
+              .map(([name, value]) => `${name}=${value}`)
+              .join("; "),
+          },
+        });
+        expect(pending.json()).toBeNull();
+        const recovered = await dormant.inject({
+          method: "POST",
+          url: "/api/auth/two-factor/verify-backup-code",
+          payload: { code: enroll.json().backupCodes[0] },
+          headers: {
+            origin,
+            cookie: [...cookie]
+              .map(([name, value]) => `${name}=${value}`)
+              .join("; "),
+          },
+        });
+        expect(recovered.statusCode).toBe(200);
+      } finally {
+        await dormant.close();
+        vi.stubEnv("ORBIT_PACKTISCH", "true");
+      }
       await authDb.user.update({
         where: { id: userId },
         data: { packtischPilot: false },
