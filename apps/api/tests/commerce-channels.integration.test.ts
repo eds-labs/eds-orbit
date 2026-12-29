@@ -1,3 +1,8 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Connector, type Channel } from "../../connector-simulator/src/connector.ts";
+import { Store } from "../../connector-simulator/src/state.ts";
 import { expireNativeSalesReservations } from "../src/modules/sales/reservation-expiry.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -12,6 +17,7 @@ import { commerceOrderJob } from "../src/modules/commerce/order-processing.ts";
 import { commerceDiscoveryJob } from "../src/modules/commerce/discovery.ts";
 import { commerceScopes, lifecycleScopes } from "../src/modules/commerce/scopes.ts";
 import { priceScheduler } from "../src/modules/commerce/pricing-sync.ts";
+import { commerceSyncRetention } from "../src/modules/commerce/sync.ts";
 import { publishPriceList, publishPriceRule } from "../src/modules/sales/pricing-store.ts";
 import { publishVariantPricePolicy } from "../src/modules/sales/variant-price-policy.ts";
 import { applyStockDelta } from "../src/modules/inventory/service.ts";
@@ -19,7 +25,7 @@ import { materializeBaseUnit } from "../src/modules/inventory/units.ts";
 import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
 import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
 import { defaultEntitlements, setEntitlementsResolver } from "../src/platform/entitlements/entitlements.ts";
-import { data, list, update } from "../src/platform/shared.ts";
+import { data, hash, list, update } from "../src/platform/shared.ts";
 
 const enabled = Boolean(process.env.TEST_DATABASE_URL && process.env.TEST_AUTH_DATABASE_URL);
 const prefix = "/api/v1/commerce";
@@ -30,6 +36,7 @@ const accountIdentity = { platformType: "fixture-shop", providerNamespace: "comm
 
 describe.skipIf(!enabled)("Commerce channel identity, authority and synchronization", () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
+  let endpoint: string | undefined;
   let primary: Scope;
   let foreign: Scope;
   const users: string[] = [];
@@ -958,6 +965,46 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(savedProfiles, 200);
     expect(savedProfiles.json().items).toHaveLength(2);
     expectStatus(await member("/commerce/pricing/profiles", "PUT", { items: shared }), 409);
+    const scaleKey = await issue(install, [], { grants: [
+      { channelId: channels[0]!.id, capabilities: declared, salesPriceListIds: [listIds[0]!] },
+    ] });
+    const extraListings = Array.from({ length: 2_000 }, (_, index) => ({
+      id: randomUUID(), externalListingId: "scale-price-" + index,
+    }));
+    for (let offset = 0; offset < extraListings.length; offset += 200) {
+      await scoped(primary.workspaceId, primary.projectId, async tx => {
+        const channel = { workspaceId: primary.workspaceId, projectId: primary.projectId, channelId: channels[0]!.id };
+        const release = await tx.commercePriceRelease.findFirstOrThrow({
+          where: { ...channel, listingId: listingIds[0]!, profileId: first.profileId }, orderBy: { version: "desc" },
+        });
+        const rows = extraListings.slice(offset, offset + 200);
+        await tx.commerceListing.createMany({ data: rows.map(listing => ({
+          ...channel, ...listing, articleId, desiredState: "published", externalIdentifiers: [],
+        })) });
+        await tx.commercePriceRelease.createMany({ data: rows.map(listing => ({
+          ...channel, listingId: listing.id, profileId: first.profileId, profileRevision: release.profileRevision,
+          version: 1, digest: hash([listing.id, first.profileId, release.profileRevision, release.snapshot]),
+          snapshot: release.snapshot ?? {},
+          approvedBy: primary.userId,
+        })) });
+        await tx.commercePriceTarget.createMany({ data: rows.map(listing => ({
+          ...channel, listingId: listing.id, profileId: first.profileId, releaseVersion: 1,
+        })) });
+      });
+    }
+    const large = await machine(scaleKey.token, path + "/snapshots", "POST", { stream: "price", schemaRevision: 1 });
+    expectStatus(large, 202);
+    const receivedPrices = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const match = "/items?limit=100" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+      const response = await machine(scaleKey.token, path + "/snapshots/" + large.json().id + match);
+      expectStatus(response, 200);
+      const data = response.json<{ items: { listingId: string }[]; nextCursor: string | null }>();
+      for (const item of data.items) receivedPrices.add(item.listingId);
+      cursor = data.nextCursor;
+    } while (cursor);
+    expect(receivedPrices).toEqual(new Set([listingIds[0]!, ...extraListings.map(listing => listing.id)]));
   }, 120_000);
 
 
@@ -977,6 +1024,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       "returns.write", "returns.read", "refunds.report", "sync.read", "sync.report",
     ] as const;
     caps.push(...followUpCaps);
+    const declared = [...caps, "fees.report", "fees.read"];
     const address = { street: "Synthetic street", houseNumber: "16", postalCode: "10115", city: "Berlin", countryCode: "DE" };
     const fixture = await scoped(primary.workspaceId, primary.projectId, async (tx) => {
       const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
@@ -995,7 +1043,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
         stockLocationId: bin.id, location: bin.legacyKey, onHand: 2,
       } });
       const installation = await tx.commerceInstallation.create({ data: {
-        ...tenant, name: "Order intake fixture", connectorType: "fixture-order", status: "active", capabilities: caps,
+        ...tenant, name: "Order intake fixture", connectorType: "fixture-order", status: "active", capabilities: declared,
       } });
       const account = await tx.commercePlatformAccount.create({ data: {
         ...tenant, installationId: installation.id, platformType: "fixture-order", providerNamespace: "fixture",
@@ -1022,8 +1070,8 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       const channels = [];
       for (const externalChannelId of ["intake-a", "intake-b", "intake-c"]) {
         const channel = await tx.commerceChannel.create({ data: {
-          ...tenant, accountId: account.id, externalChannelId, name: externalChannelId, kind: "shop",
-          locale: "en", currency: "EUR", status: "active", capabilities: caps,
+          ...tenant, accountId: account.id, externalChannelId, name: externalChannelId, kind: externalChannelId === "intake-c" ? "marketplace" : "shop",
+          locale: "en", currency: "EUR", status: "active", capabilities: declared,
         } });
         await tx.commerceArticleAssignment.create({ data: {
           ...tenant, channelId: channel.id, subjectKind: "article", subjectId: article.id, status: "active",
@@ -1047,7 +1095,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const native = (channelId: string) => `/commerce/channels/${channelId}/orders`;
     for (const channel of fixture.channels) {
       expectStatus(await member(native(channel.channelId) + "/policy", "PUT", {
-        expectedRevision: 0, enabled: true, createConsumer: true, createGuest: true,
+        expectedRevision: 0, enabled: true, createBusiness: true, createConsumer: true, createGuest: true,
         inventoryAuthority: channel.channelId === third.channelId ? "channel_claim" : "orbit",
       }), 200);
       expectStatus(await member(native(channel.channelId) + "/mappings", "PUT", {
@@ -1087,6 +1135,31 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       machine(token, sending(channel.channelId) + "/imports", "POST", body);
     const status = (channel: typeof first, id: string, token = key.token) =>
       machine(token, sending(channel.channelId) + "/imports/" + id);
+
+    async function queueSimulated<T>(
+      channel: typeof first, type: Channel["type"], role: "stockAndIntake" | "followUp",
+      path: string, payload: object, token = key.token,
+    ) {
+      endpoint ??= await app.listen({ host: "127.0.0.1", port: 0 });
+      const folder = mkdtempSync(join(tmpdir(), "orbit-ap0610-scenario-"));
+      const store = new Store(join(folder, "connector.sqlite"));
+      const variable = "ORBIT_AP0610_COMMERCE_FIXTURE_KEY";
+      vi.stubEnv(variable, token);
+      try {
+        const connector = new Connector(store, endpoint, {
+          project: primary.projectId, installationId: fixture.installation.id,
+          channelId: channel.channelId, externalChannelId: channel.externalChannelId, type,
+          keys: { stockAndIntake: variable, followUp: variable },
+        });
+        connector.enqueue({ id: randomUUID(), method: "POST", role, path, body: JSON.parse(JSON.stringify(payload)) });
+        const [result] = await connector.drain();
+        expect(result?.response).toBeTruthy();
+        return result!.response as T;
+      } finally {
+        store.close();
+        rmSync(folder, { recursive: true, force: true });
+      }
+    }
 
     const draftInput = order(first.listingId);
     vi.stubEnv("ORBIT_COMMERCE_ORDER_IMPORT", "false");
@@ -1205,12 +1278,13 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expect((await status(first, receipt.id)).json().status).toBe("superseded");
     expectStatus(await submit(first, { ...draftInput, sourceRevision: "late-r1" }), 409);
 
-    const independently = await submit(second);
-    expectStatus(independently, 202);
-    await processOrder(independently.json().id, independently.json().version);
-    expect((await status(second, independently.json().id)).json()).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
-    expect(independently.json().orderRef).not.toBe(receipt.orderRef);
-    const secondOrderId = (await status(second, independently.json().id)).json().orderId;
+    const queueReceipt = await queueSimulated<{ id: string; version: number; orderRef: string }>(
+      second, "b2c", "stockAndIntake", "/orders/imports", order(second.listingId),
+    );
+    await processOrder(queueReceipt.id, queueReceipt.version);
+    expect((await status(second, queueReceipt.id)).json()).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
+    expect(queueReceipt.orderRef).not.toBe(receipt.orderRef);
+    const secondOrderId = (await status(second, queueReceipt.id)).json().orderId;
     const search = new URLSearchParams({ kind: "all", externalOrderNumber: "ap06-070001", limit: "1" });
     const firstPage = await member(historyPath + "?" + search);
     expectStatus(firstPage, 200);
@@ -1307,21 +1381,22 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     guest.lines[0]!.stock = [{
       allocationId: consumption.allocationId, receiptId: stockReceipt.json().id, receiptRevision: stockReceipt.json().revision,
     }];
-    const reviewable = await submit(third, guest);
-    expectStatus(reviewable, 202);
-    await processOrder(reviewable.json().id, reviewable.json().version);
-    expect((await status(third, reviewable.json().id)).json()).toMatchObject({
+    const reviewable = await queueSimulated<{ id: string; version: number; orderRef: string }>(
+      third, "marketplace", "stockAndIntake", "/orders/imports", guest,
+    );
+    await processOrder(reviewable.id, reviewable.version);
+    expect((await status(third, reviewable.id)).json()).toMatchObject({
       status: "needs_review", issues: [{ code: "COMMERCE_ORDER_SHIPPING_UNMAPPED" }], orderId: null,
     });
     expectStatus(await addShipping(third.channelId), 200);
-    const retry = await member(native(third.channelId) + "/imports/" + reviewable.json().id + "/retry", "POST", {
-      expectedVersion: reviewable.json().version,
+    const retry = await member(native(third.channelId) + "/imports/" + reviewable.id + "/retry", "POST", {
+      expectedVersion: reviewable.version,
     });
     expectStatus(retry, 200);
     await processOrder(retry.json().id, retry.json().version);
-    expect((await status(third, reviewable.json().id)).json()).toMatchObject({ status: "draft_created" });
+    expect((await status(third, reviewable.id)).json()).toMatchObject({ status: "draft_created" });
 
-    const guestOrder = (await status(third, reviewable.json().id)).json();
+    const guestOrder = (await status(third, reviewable.id)).json();
     const stockState = () => scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
       const row = await tx.financeStockItem.findUniqueOrThrow({ where: { id: fixture.position.id } });
       const [bound] = await tx.$queryRaw<{ quantity: bigint }[]>`
@@ -1401,7 +1476,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expect(releasedRecord.json()).toMatchObject({ id: orderId, commerce: firstSource });
 
     const guestProfile = await scopedRead(primary.workspaceId, primary.projectId, async (tx) => {
-      const head = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: reviewable.json().orderRef } });
+      const head = await tx.commerceOrderImport.findUniqueOrThrow({ where: { id: reviewable.orderRef } });
       return tx.salesCustomerProfile.findUniqueOrThrow({ where: { id: head.customerId! } });
     });
     const guestContext = `/commerce/partners/${guestProfile.partnerId}/customer-context`;
@@ -1437,6 +1512,15 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       externalRef: "detected-express", sourceRevision: "shipping-v1", sequence: 1,
       occurredAt: new Date().toISOString(), method: "shipping", name: "Synthetic express", available: true,
     };
+    const business = await queueSimulated<{ id: string; version: number }>(
+      first, "b2b", "stockAndIntake", "/orders/imports", {
+        ...order(first.listingId), externalOrderId: "business-order-1", externalOrderNumber: "AP0610-B2B",
+        customer: { kind: "business", externalCustomerId: "business-account-1", name: "Synthetic company contact",
+          companyName: "Synthetic wholesaler", email: "wholesale@example.invalid" },
+      },
+    );
+    await processOrder(business.id, business.version);
+    expect((await status(first, business.id)).json()).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
     vi.stubEnv("ORBIT_COMMERCE_ORDER_LIFECYCLE", "false");
     expectStatus(await machine(key.token, path(first.channelId) + "/method-reports", "POST", incoming), 404);
     vi.stubEnv("ORBIT_COMMERCE_ORDER_LIFECYCLE", "true");
@@ -1724,6 +1808,21 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     }]);
 
     expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
+    const feeKey = await issue(fixture.installation, [], {
+      scopes: [lifecycleScopes["fees.report"], lifecycleScopes["fees.read"], commerceScopes.syncRead, commerceScopes.syncReport],
+      grants: [{ channelId: third.channelId, capabilities: ["fees.report", "fees.read", "sync.read", "sync.report"] }],
+    });
+    const fee = await queueSimulated<{ id: string; status: string }>(
+      third, "marketplace", "followUp", "/fee-evidence", {
+        externalRef: "fee-commission-1", sourceRevision: "fee-v1", sequence: 1, occurredAt: incoming.occurredAt,
+        orderRef: guestOrder.orderRef, settlementRef: "synthetic-settlement", feeType: "commission",
+        effect: "charge", amount: "1.00", tax: "0.19", gross: "1.19", currency: "EUR",
+      }, feeKey.token,
+    );
+    expect(fee.status).toBe("accepted");
+    const feeStatus = await machine(feeKey.token, path(third.channelId) + "/fee-evidence/" + fee.id);
+    expectStatus(feeStatus, 200);
+    expect(feeStatus.json()).toMatchObject({ nativeStatus: null, fee: { type: "commission", effect: "charge" } });
     const refundEvidence = await machine(key.token, path(first.channelId) + "/refund-evidence", "POST", {
       externalRef: "refund-1", sourceRevision: "refund-v1", sequence: 1, occurredAt: incoming.occurredAt,
       orderRef: receipt.orderRef, paymentRef: "payment-1", returnRef: returned.json().objectRef, amount: "11.90",
@@ -2116,5 +2215,52 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       status: "blocked", conflictCode: "COMMERCE_STOCK_RECONCILIATION_REQUIRED",
       allocatedQuantity: 5, publishableQuantity: 0,
     });
+  });
+
+  it("prunes bounded snapshot entries and only the expiry prefix of a journal stream", async () => {
+    const { workspaceId, projectId } = primary;
+    const tenant = { workspaceId, projectId };
+    const fixture = await scoped(workspaceId, projectId, async tx => {
+      const installation = await tx.commerceInstallation.create({ data: {
+        ...tenant, name: "Synthetic retention", connectorType: "test-fixture",
+      } });
+      const account = await tx.commercePlatformAccount.create({ data: {
+        ...tenant, installationId: installation.id, platformType: "fixture-retention",
+        providerNamespace: "test", externalAccountId: "retention", name: "Synthetic retention",
+      } });
+      const channel = await tx.commerceChannel.create({ data: {
+        ...tenant, accountId: account.id, externalChannelId: "retention", name: "Synthetic retention",
+        kind: "shop", locale: "en", currency: "EUR",
+      } });
+      const base = { ...tenant, channelId: channel.id, stream: "stock", contextHash: "a".repeat(64), revision: 1 };
+      const cursor = await tx.commerceSyncCursor.create({ data: { ...base, expiresAt: new Date(Date.now() - 3_600_000) } });
+      const snapshot = await tx.commerceSyncSnapshot.create({ data: {
+        ...base, expiresAt: new Date(Date.now() - 3_600_000), cursorId: cursor.id, paged: true, payload: { format: "paged" },
+      } });
+      await tx.commerceSyncSnapshotEntry.createMany({ data: Array.from({ length: 2049 }, (_, i) => ({
+        ...tenant, snapshotId: snapshot.id, entryKey: String(i).padStart(6, "0"), payload: { index: i },
+      })) });
+      const expired = new Date(Date.now() - 31 * 86_400_000);
+      const journal = { ...tenant, channelId: channel.id, stream: "stock", operation: "tombstone" };
+      await tx.commerceChannelChange.createMany({ data: [
+        { ...journal, revision: 1, createdAt: expired },
+        { ...journal, revision: 2, createdAt: new Date() },
+        { ...journal, revision: 3, createdAt: expired },
+      ] });
+      return { snapshot: snapshot.id, channel: channel.id };
+    });
+    const read = () => scopedRead(workspaceId, projectId, async tx => ({
+      entries: await tx.commerceSyncSnapshotEntry.count({ where: { snapshotId: fixture.snapshot } }),
+      snapshots: await tx.commerceSyncSnapshot.count({ where: { id: fixture.snapshot } }),
+      revisions: (await tx.commerceChannelChange.findMany({
+        where: { ...tenant, channelId: fixture.channel, stream: "stock" }, orderBy: { revision: "asc" },
+        select: { revision: true },
+      })).map(row => row.revision),
+    }));
+
+    await commerceSyncRetention.run(primary);
+    expect(await read()).toEqual({ entries: 1, snapshots: 1, revisions: [2, 3] });
+    await commerceSyncRetention.run(primary);
+    expect(await read()).toEqual({ entries: 0, snapshots: 0, revisions: [2, 3] });
   });
 });

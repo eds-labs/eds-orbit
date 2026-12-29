@@ -23,7 +23,7 @@ import {
   activeListingChannel, assignArticles, channelCatalog, createListing, editListing, listingView,
   reportPublication, resolveListing, subjectChannels,
 } from "./catalog.ts";
-import { catalogDelta, catalogSnapshot, catalogSnapshotPage, refreshCatalog } from "./catalog-sync.ts";
+import { makeCatalogSnapshot, readCatalogDelta, readCatalogSnapshotPage, refreshCatalog } from "./catalog-sync.ts";
 import { commerceTenant, requireCommerceChannel } from "./contract.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./permissions.ts";
 import { commerceNotFound } from "./records.ts";
@@ -200,8 +200,11 @@ export const commerceCatalogRoutes: RoutesContribution = ({ app, auth }) => {
     }));
   app.get(`${machine}/articles/:articleId`, machineOptions(commerceCatalogArticle, { delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.catalogRead, async (tx, principal) => {
-      const { catalog } = await readCatalog(tx, principal, req, "catalog.read");
-      const article = catalog.articles.get(pathId(req, "articleId"));
+      const access = await authorizeCatalog(tx, principal, req, "catalog.read");
+      const articleId = pathId(req, "articleId");
+      const channel = await activeListingChannel(tx, principal.scope, access.channel.id);
+      const catalog = await channelCatalog(tx, principal.scope, channel, "authorized-connector", [articleId]);
+      const article = catalog.articles.get(articleId);
       if (!article) throw commerceNotFound();
       return article.view;
     }));
@@ -272,27 +275,28 @@ export const commerceCatalogRoutes: RoutesContribution = ({ app, auth }) => {
       const access = await syncAccess(tx, principal, req, "report");
       commerceCatalogSnapshot.parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 202, body: await catalogSnapshot(tx, principal, access, await refreshCatalog(tx, principal, access), String(req.headers["idempotency-key"])),
+        status: 202, body: await makeCatalogSnapshot(tx, principal, access, await refreshCatalog(tx, principal, access), String(req.headers["idempotency-key"])),
       }));
     }));
   app.get(`${sync}/snapshots/:snapshotId/items`, machineOptions(commercePage(commerceCatalogItem), { query: queryPage, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "read");
       const { cursor, limit = 25 } = queryPage.parse(req.query);
-      return catalogSnapshotPage(tx, access, await refreshCatalog(tx, principal, access), pathId(req, "snapshotId"), cursor, limit);
+      await refreshCatalog(tx, principal, access);
+      return readCatalogSnapshotPage(tx, access, pathId(req, "snapshotId"), cursor, limit);
     }));
   app.get(`${sync}/changes`, machineOptions(commerceCatalogDelta, { query: changesQuery, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "read", true);
       const { cursor, limit } = changesQuery.parse(req.query);
-      return catalogDelta(tx, access, await refreshCatalog(tx, principal, access), cursor, limit);
+      return readCatalogDelta(tx, access, await refreshCatalog(tx, principal, access), cursor, limit);
     }));
   app.post(`${sync}/checkpoints`, machineOptions(commerceReceiptView, { body: commerceCatalogCheckpoint }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "report");
       const input = commerceCatalogCheckpoint.parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 200, body: await saveStreamCheckpoint(tx, principal, access, input, (await refreshCatalog(tx, principal, access)).head),
+        status: 200, body: await saveStreamCheckpoint(tx, principal, access, input, await refreshCatalog(tx, principal, access)),
       }));
     }));
   app.post(`${sync}/reconciliations`, machineOptions(reconciliation, { body: commerceCatalogReconciliation, status: 202 }), (req, reply) =>
@@ -300,7 +304,7 @@ export const commerceCatalogRoutes: RoutesContribution = ({ app, auth }) => {
       const access = await syncAccess(tx, principal, req, "report");
       const input = commerceCatalogReconciliation.parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 202, body: await reconcileStream(tx, principal, access, input, (await refreshCatalog(tx, principal, access)).head),
+        status: 202, body: await reconcileStream(tx, principal, access, input, await refreshCatalog(tx, principal, access)),
       }));
     }));
   app.get(`${sync}/reconciliations/:receiptId`, machineOptions(reconciliation, { delivery: true }), (req, reply) =>

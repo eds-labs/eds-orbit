@@ -293,9 +293,9 @@ export const commerceSyncRetention: PeriodicTask = {
   async nextDueAt(tx, scope) {
     const tenant = commerceTenant(scope);
     const [snapshot, cursor, change, lot] = await Promise.all([
-      tx.commerceSyncSnapshot.findFirst({ where: tenant, orderBy: { expiresAt: "asc" } }),
-      tx.commerceSyncCursor.findFirst({ where: tenant, orderBy: { expiresAt: "asc" } }),
-      tx.commerceChannelChange.findFirst({ where: tenant, orderBy: { createdAt: "asc" } }),
+      tx.commerceSyncSnapshot.findFirst({ where: tenant, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } }),
+      tx.commerceSyncCursor.findFirst({ where: tenant, orderBy: { expiresAt: "asc" }, select: { expiresAt: true } }),
+      tx.commerceChannelChange.findFirst({ where: tenant, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       tx.$queryRaw<{ due: Date | null }[]>`SELECT min(${lotExpiry}) AS due ${boundLotExpiries(scope)}`,
     ]);
     const times = [snapshot?.expiresAt.getTime(), cursor?.expiresAt.getTime(), change && change.createdAt.getTime() + retention, lot[0]?.due?.getTime()]
@@ -306,10 +306,54 @@ export const commerceSyncRetention: PeriodicTask = {
     const now = new Date();
     const tenant = commerceTenant(scope);
     const pending = await scoped(scope.workspaceId, scope.projectId, async (tx) => {
-      await tx.commerceSyncSnapshot.deleteMany({ where: { ...tenant, expiresAt: { lte: now } } });
-      await tx.commerceSyncCursor.deleteMany({ where: { ...tenant, expiresAt: { lte: now } } });
-      await tx.commerceChannelChange.deleteMany({ where: { ...tenant, createdAt: { lte: new Date(now.getTime() - retention) } } });
-      return notifyStockExpiry(tx, scope, now);
+      const key = Prisma.sql`(${tenant.workspaceId}::uuid, ${tenant.projectId}::uuid)`;
+      const limit = 128;
+      const entryLimit = 2048;
+      const entries = await tx.$executeRaw`
+        WITH expired AS (
+          SELECT id FROM "CommerceSyncSnapshot" WHERE ("workspaceId", "projectId") = ${key} AND "expiresAt" <= ${now}
+          ORDER BY "expiresAt", id LIMIT ${limit}
+        ), page AS (
+          SELECT entry."snapshotId", entry."entryKey" FROM "CommerceSyncSnapshotEntry" entry
+          JOIN expired ON expired.id = entry."snapshotId"
+          WHERE (entry."workspaceId", entry."projectId") = ${key}
+          ORDER BY entry."snapshotId", entry."entryKey" LIMIT ${entryLimit}
+        )
+        DELETE FROM "CommerceSyncSnapshotEntry" entry USING page
+        WHERE (entry."workspaceId", entry."projectId") = ${key}
+          AND (entry."snapshotId", entry."entryKey") = (page."snapshotId", page."entryKey")
+      `;
+      const snapshots = await tx.$executeRaw`
+        DELETE FROM "CommerceSyncSnapshot" WHERE id IN (
+          SELECT snapshot.id FROM "CommerceSyncSnapshot" snapshot
+          WHERE (snapshot."workspaceId", snapshot."projectId") = ${key} AND snapshot."expiresAt" <= ${now}
+            AND NOT EXISTS (SELECT 1 FROM "CommerceSyncSnapshotEntry" entry
+              WHERE (entry."workspaceId", entry."projectId", entry."snapshotId")
+                = (snapshot."workspaceId", snapshot."projectId", snapshot.id))
+          ORDER BY snapshot."expiresAt", snapshot.id LIMIT ${limit}
+        ) AND ("workspaceId", "projectId") = ${key}
+      `;
+      const cursors = await tx.$executeRaw`
+        DELETE FROM "CommerceSyncCursor" WHERE id IN (
+          SELECT id FROM "CommerceSyncCursor" WHERE ("workspaceId", "projectId") = ${key} AND "expiresAt" <= ${now}
+          ORDER BY "expiresAt", id LIMIT ${limit}
+        ) AND ("workspaceId", "projectId") = ${key}
+      `;
+      const cutoff = new Date(now.getTime() - retention);
+      // A stream may only lose a prefix. Transactions can share timestamps or commit in a different order.
+      const journal = await tx.$executeRaw`
+        DELETE FROM "CommerceChannelChange" WHERE id IN (
+          SELECT expired.id FROM "CommerceChannelChange" expired
+          WHERE (expired."workspaceId", expired."projectId") = ${key} AND expired."createdAt" <= ${cutoff}
+            AND NOT EXISTS (SELECT 1 FROM "CommerceChannelChange" earlier
+              WHERE (earlier."workspaceId", earlier."projectId", earlier."channelId", earlier.stream) =
+                (expired."workspaceId", expired."projectId", expired."channelId", expired.stream)
+                AND earlier.revision < expired.revision AND earlier."createdAt" > ${cutoff})
+          ORDER BY expired."channelId", expired.stream, expired.revision LIMIT ${limit}
+        ) AND ("workspaceId", "projectId") = ${key}
+      `;
+      const stock = await notifyStockExpiry(tx, scope, now);
+      return stock || entries === entryLimit || snapshots === limit || cursors === limit || journal === limit;
     });
     return { wakeAt: new Date(now.getTime() + (pending ? 1000 : sweepInterval)) };
   },

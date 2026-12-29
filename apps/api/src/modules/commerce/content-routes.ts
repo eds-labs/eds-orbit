@@ -17,13 +17,12 @@ import { page, pageParams } from "../../platform/http/v1.ts";
 import { assertModuleEnabled } from "../../platform/modules/enforcement.ts";
 import { scopeFor } from "../../platform/tenancy/auth.ts";
 import { DomainError, hash } from "../../platform/shared.ts";
-import { catalogDelta, catalogSnapshot, catalogSnapshotPage } from "./catalog-sync.ts";
 import { channelWhere, prepareChannelContent, readContentPolicy, readOverride, writeContentPolicy, writeOverride } from "./channel-content.ts";
 import { channelContentEnabled } from "./content-feature.ts";
 import { deliverContent } from "./content-approval.ts";
 import { createChannelMediaRelease, revokeChannelMediaRelease } from "./content-media.ts";
 import {
-  contentCheckpoint, contentFeedDelta, contentFeedIdentity, contentFeedItem, contentFeedPage, contentReconciliation, refreshContentFeed,
+  contentCheckpoint, contentFeedDelta, contentFeedPage, contentReconciliation, makeContentSnapshot, readContentDelta, readContentSnapshotPage, refreshContentFeed,
 } from "./content-sync.ts";
 import { requireCommerceChannel } from "./contract.ts";
 import { COMMERCE_MANAGE, COMMERCE_READ } from "./permissions.ts";
@@ -251,27 +250,28 @@ export const commerceContentRoutes: RoutesContribution = ({ app, auth }) => {
       const access = await syncAccess(tx, principal, req, "report");
       z.strictObject({ stream: channelContentStream }).parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 202, body: await catalogSnapshot(tx, principal, access, await refreshContentFeed(tx, principal, access), String(req.headers["idempotency-key"]), stream),
+        status: 202, body: await makeContentSnapshot(tx, principal, access, await refreshContentFeed(tx, principal, access), String(req.headers["idempotency-key"])),
       }));
     }));
   app.get(`${sync}/snapshots/:snapshotId/items`, machineOptions(contentFeedPage, { query: pageQuery, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "read");
       const { cursor, limit = 25 } = pageQuery.parse(req.query);
-      return catalogSnapshotPage(tx, access, await refreshContentFeed(tx, principal, access), id(req, "snapshotId"), cursor, limit, stream, contentFeedItem);
+      await refreshContentFeed(tx, principal, access);
+      return readContentSnapshotPage(tx, access, id(req, "snapshotId"), cursor, limit);
     }));
   app.get(`${sync}/changes`, machineOptions(contentFeedDelta, { query: changesQuery, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "read", true);
       const { cursor, limit } = changesQuery.parse(req.query);
-      return catalogDelta(tx, access, await refreshContentFeed(tx, principal, access), cursor, limit, stream, contentFeedItem, contentFeedIdentity);
+      return readContentDelta(tx, access, await refreshContentFeed(tx, principal, access), cursor, limit);
     }));
   app.post(`${sync}/checkpoints`, machineOptions(commerceReceiptView, { body: contentCheckpoint }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
       const access = await syncAccess(tx, principal, req, "report");
       const input = contentCheckpoint.parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 200, body: await saveStreamCheckpoint(tx, principal, access, input, (await refreshContentFeed(tx, principal, access)).head),
+        status: 200, body: await saveStreamCheckpoint(tx, principal, access, input, await refreshContentFeed(tx, principal, access)),
       }));
     }));
   app.post(`${sync}/reconciliations`, machineOptions(reconcileView, { body: contentReconciliation, status: 202 }), (req, reply) =>
@@ -279,7 +279,7 @@ export const commerceContentRoutes: RoutesContribution = ({ app, auth }) => {
       const access = await syncAccess(tx, principal, req, "report");
       const input = contentReconciliation.parse(req.body);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 202, body: await reconcileStream(tx, principal, access, input, (await refreshContentFeed(tx, principal, access)).head),
+        status: 202, body: await reconcileStream(tx, principal, access, input, await refreshContentFeed(tx, principal, access)),
       }));
     }));
   app.get(`${sync}/reconciliations/:receiptId`, machineOptions(reconcileView, { delivery: true }), (req, reply) =>

@@ -185,3 +185,17 @@ after each accepted revision. A stale event, skipped sequence or conflicting
 replay yields HTTP 409. Submitted evidence awaits the appropriate native
 decision. Human approvals and ERP bookings use the existing Orbit session
 and module permissions.
+
+## Connector scale and restart behaviour (AP06.10)
+
+Commerce snapshots can retain fixed membership in indexed rows, while the
+public response and cursor formats remain the same. A snapshot page may be
+empty and still carry a continuation. Consume the entire snapshot, commit it
+locally and acknowledge the returned base cursor after the commit. Continue
+through filtered delta pages and persist the high watermark atomically with
+external state. A 410 response starts a new scoped snapshot. A 429 response
+requires pacing by the rate class and route. The per-key limiter may return
+429 without a retry hint. Use a bounded retry delay that covers its minute
+window. For the API operation catalog, tested capacities and role bundles,
+see [API scale](erp/requirements/orbit-erp-ap06/AP06.10.1.md) and the
+[connector simulator](erp/requirements/orbit-erp-ap06/AP06.10.2.md).

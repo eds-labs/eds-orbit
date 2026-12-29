@@ -74,12 +74,33 @@ export async function savePriceProfile(tx: DbTx, scope: Scope, channelId: string
   return profile;
 }
 
-export async function listingCanDeliverPrice(tx: DbTx, scope: Scope, listing: Listing, member = false) {
+export type PriceEvaluationCache = ReturnType<typeof priceEvaluationCache>;
+
+/** Request-local, used for one project, channel, principal and business day. */
+export function priceEvaluationCache() {
+  return {
+    eligibility: new Map<string, ReturnType<typeof contentEligibility>>(),
+    policy: new Map<string, ReturnType<typeof readContentPolicy>>(),
+    articles: new Map<string, ReturnType<typeof salesPricingArticles>>(),
+    lists: new Map<string, ReturnType<typeof commerceSalesPriceListAt>>(),
+    taxes: new Map<string, ReturnType<typeof catalogueTax>>(),
+  };
+}
+
+function evaluate<T>(cache: Map<string, Promise<T>> | undefined, key: string, load: () => Promise<T>) {
+  const known = cache?.get(key);
+  if (known) return known;
+  const value = load();
+  cache?.set(key, value);
+  return value;
+}
+
+export async function listingCanDeliverPrice(tx: DbTx, scope: Scope, listing: Listing, member = false, cache?: PriceEvaluationCache) {
   if (listing.status !== "active" || listing.desiredState !== "published") return null;
   try {
     const [context, policy] = await Promise.all([
-      contentEligibility(tx, scope, listing.channelId, listing.articleId, member ? "member" : "authorized-connector"),
-      readContentPolicy(tx, scope, listing.channelId),
+      evaluate(cache?.eligibility, listing.articleId, () => contentEligibility(tx, scope, listing.channelId, listing.articleId, member ? "member" : "authorized-connector")),
+      evaluate(cache?.policy, listing.channelId, () => readContentPolicy(tx, scope, listing.channelId)),
     ]);
     if (!context.eligible || (policy.enabled && !listing.contentVersion)) return null;
     return context;
@@ -202,24 +223,26 @@ export function profileAllowed(profile: Pick<Profile, "listId" | "allowStandardP
 }
 
 export async function livePriceTarget(
-  tx: DbTx, scope: Scope, target: Target, profile: Profile, release: Release, listing: Listing, on: string, access?: PriceAccess, principal = access?.principal,
+  tx: DbTx, scope: Scope, target: Target, profile: Profile, release: Release, listing: Listing, on: string, access?: PriceAccess, principal = access?.principal, cache?: PriceEvaluationCache,
 ) {
   if (target.withdrawn || !profile.enabled || release.profileRevision !== profile.revision) return null;
   if (access && !profileAllowed(profile, access)) return null;
-  const context = await listingCanDeliverPrice(tx, scope, listing);
+  const context = await listingCanDeliverPrice(tx, scope, listing, false, cache);
   if (!context) return null;
   const { basis, channelAccessRevision } = readPin(release);
   if (channelAccessRevision !== context.channel.accessRevision || basis.article.id !== listing.articleId
       || (context.article.variantGroupId ?? null) !== (basis.article.variantGroup?.id ?? null)) return null;
-  const [article] = principal
-    ? await commercePricingArticles(tx, principal, [listing.articleId])
-    : await salesPricingArticles(tx, scope, [{ articleId: listing.articleId }]);
+  const [article] = await evaluate(cache?.articles, listing.articleId, () => principal
+    ? commercePricingArticles(tx, principal, [listing.articleId])
+    : salesPricingArticles(tx, scope, [{ articleId: listing.articleId }]));
+  const listAt = (listId: string) => evaluate(cache?.lists, listId, () => commerceSalesPriceListAt(tx, scope, listId, on));
   if (!article || priceArticleIdentity(article) !== basis.variantIdentity) return null;
-  if (profile.listId && !(await commerceSalesPriceListAt(tx, scope, profile.listId, on))) return null;
+  if (profile.listId && !(await listAt(profile.listId))) return null;
   const segment = priceSegment(basis, on);
   if (!segment) return null;
-  const tax = await catalogueTax(tx, scope, basis.article.taxClassId, basis.source, on);
-  const standardLive = basis.standardListId === null || Boolean(await commerceSalesPriceListAt(tx, scope, basis.standardListId, on));
+  const taxKey = JSON.stringify([basis.article.taxClassId, basis.source.destinationCountry, basis.source.audience]);
+  const tax = await evaluate(cache?.taxes, taxKey, () => catalogueTax(tx, scope, basis.article.taxClassId, basis.source, on));
+  const standardLive = basis.standardListId === null || Boolean(await listAt(basis.standardListId));
   const allowFallback = standardLive && (!access || access.grant.allowStandardPrice);
   const pinnedBasis = allowFallback ? basis : { ...basis, source: { ...basis.source, allowStandardPrice: false } };
   return {

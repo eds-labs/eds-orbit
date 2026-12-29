@@ -740,13 +740,16 @@ try {
     TO orbit_app`);
   await migrator.query(`GRANT SELECT, INSERT, DELETE ON
     "CommerceChannelChange","CommerceSyncSnapshot","CommerceSyncCursor" TO orbit_app`);
+  await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommerceSyncSnapshotEntry" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT, UPDATE ON "CommerceArticleAssignment", "CommerceListing" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT, UPDATE, DELETE ON "CommerceCatalogProjection" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommerceCatalogDirty" TO orbit_app');
   await migrator.query(`GRANT SELECT, INSERT, UPDATE ON
     "CommerceContentPolicy", "CommerceContentOverride", "CommerceTaxonomyReport", "CommerceTaxonomyMapping",
     "CommerceChannelMediaRelease" TO orbit_app`);
   await migrator.query('GRANT SELECT, INSERT ON "CommerceContentApproval" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT, UPDATE ON "CommercePriceProfile", "CommercePriceTarget" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommercePriceDirty" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "CommercePriceRelease" TO orbit_app');
   await migrator.query(
     'GRANT SELECT, INSERT ON "InventoryChannelAllocation", "InventoryChannelAllocationLine", "InventoryCountConflict" TO orbit_app',
@@ -770,6 +773,7 @@ try {
   await migrator.query('GRANT SELECT, INSERT ON "CommerceLifecycleEvent", "CommerceLifecycleEffect", "CommerceMethodRevision" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommerceLifecycleProjection" TO orbit_app');
   await migrator.query('GRANT UPDATE (digest) ON "CommerceLifecycleProjection" TO orbit_app');
+  await migrator.query('GRANT SELECT, INSERT, DELETE ON "CommerceLifecycleDirty" TO orbit_app');
   await migrator.query('GRANT SELECT, INSERT ON "CommerceOrderImportRevision", "CommerceOrderLineLink" TO orbit_app');
   // CH1.2: stored v1 answers are written once and removed by retention.
   await migrator.query('GRANT SELECT,INSERT,DELETE ON "ApiIdempotencyKey" TO orbit_app');

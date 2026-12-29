@@ -69,15 +69,19 @@ export async function assignArticles(tx: DbTx, scope: Scope, input: Batch) {
   return { changed };
 }
 
-export async function channelCatalog(tx: DbTx, scope: Scope, channel: Channel, reader: Reader) {
+export async function channelCatalog(tx: DbTx, scope: Scope, channel: Channel, reader: Reader, articleIds?: readonly string[]) {
   const tenant = commerceTenant(scope);
+  const selected = articleIds ? await commerceCatalogReferences(tx, scope, articleIds, [], reader) : null;
   const assignments = await tx.commerceArticleAssignment.findMany({
-    where: { ...tenant, channelId: channel.id },
+    where: { ...tenant, channelId: channel.id, ...(articleIds && { OR: [
+      { subjectKind: "article", subjectId: { in: [...articleIds] } },
+      { subjectKind: "variant-group", subjectId: { in: selected?.groups.map(group => group.id) ?? [] } },
+    ] }) },
   });
   const direct = new Map(assignments.filter(({ subjectKind }) => subjectKind === "article").map((row) => [row.subjectId, row]));
   const parents = new Map(assignments.filter(({ subjectKind, status }) => subjectKind === "variant-group" && status === "active")
     .map((row) => [row.subjectId, row]));
-  const native = await commerceCatalogReferences(tx, scope, [...direct.keys()], [...parents.keys()], reader);
+  const native = selected ?? await commerceCatalogReferences(tx, scope, [...direct.keys()], [...parents.keys()], reader);
   const articles = new Map<string, { view: z.infer<typeof commerceCatalogArticle>; version: string }>();
   if (activeChannel(channel)) {
     for (const article of native.articles) {
@@ -125,7 +129,7 @@ export async function getListing(tx: DbTx, scope: Scope, id: string) {
 }
 export async function createListing(tx: DbTx, scope: Scope, input: z.infer<typeof commerceListingCreate>) {
   const channel = await activeListingChannel(tx, scope, input.channelId);
-  const catalog = await channelCatalog(tx, scope, channel, "member");
+  const catalog = await channelCatalog(tx, scope, channel, "member", [input.articleId]);
   const article = catalog.articles.get(input.articleId);
   if (!article) throw commerceNotFound();
   const listing = await tx.commerceListing.create({
@@ -139,7 +143,7 @@ export async function editListing(tx: DbTx, scope: Scope, id: string, input: z.i
   if (listing.revision !== input.expectedRevision) throw commerceConflict();
   if (listing.status === "archived") throw commerceNotFound();
   const channel = await readChannel(tx, scope, listing.channelId);
-  const catalog = await channelCatalog(tx, scope, channel, "member");
+  const catalog = await channelCatalog(tx, scope, channel, "member", [listing.articleId]);
   const article = catalog.articles.get(listing.articleId);
   if ((input.status === "active" || input.desiredState === "published") && !article) throw commerceNotFound();
   const status = input.status ?? listing.status;

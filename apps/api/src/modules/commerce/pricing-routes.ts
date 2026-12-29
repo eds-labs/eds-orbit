@@ -19,7 +19,6 @@ import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { commerceCatalogReferences } from "../inventory/contract.ts";
 import { PRICING_APPROVE, PRICING_READ } from "../sales/contract.ts";
-import { catalogDelta, catalogSnapshot, catalogSnapshotPage } from "./catalog-sync.ts";
 import { channelWhere } from "./channel-content.ts";
 import { commerceTenant } from "./contract.ts";
 import { changePriceListGrant } from "./key-management.ts";
@@ -29,8 +28,8 @@ import {
   savePriceProfile, withdrawPrice,
 } from "./pricing.ts";
 import {
-  authorizedPriceFeed, priceChanges, priceCheckpoint, priceDelta, priceEventVisible, priceFailure,
-  priceFeedIdentity, pricePage, priceReconciliation, priceStream, refreshPriceFeed, storedPriceProjection,
+  authorizedPriceHead, makePriceSnapshot, priceChanges, priceCheckpoint, priceDelta, priceFailure,
+  pricePage, priceReconciliation, priceStream, readPriceDelta, readPriceSnapshotPage, refreshPriceFeed,
 } from "./pricing-sync.ts";
 import { memberListingPrices } from "./workspace-readiness.ts";
 import { commerceConflict, commerceNotFound } from "./records.ts";
@@ -220,63 +219,66 @@ export const commercePricingRoutes: RoutesContribution = ({ app, auth }) => {
   async function feed(tx: DbTx, principal: Parameters<typeof authorizePriceChannel>[1], req: FastifyRequest, write = false, withdrawal = false) {
     const access = await authorizePriceChannel(tx, principal, field(req, "channelId"), withdrawal ? "withdrawal" : "active");
     if (!access.effective.includes(write ? "sync.report" : "sync.read")) throw commerceNotFound();
-    return { access, projection: await authorizedPriceFeed(tx, access) };
+    return { access, head: await authorizedPriceHead(tx, access) };
   }
   app.post(`${sync}/snapshots`, machineOptions(commerceSnapshotView, { body: snapshotQuery, status: 202 }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
       snapshotQuery.parse(req.body);
-      const { access, projection } = await feed(tx, principal, req, true);
+      const { access, head } = await feed(tx, principal, req, true);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 202, body: await catalogSnapshot(tx, principal, access, projection, String(req.headers["idempotency-key"]), priceStream),
+        status: 202, body: await makePriceSnapshot(tx, principal, access, head, String(req.headers["idempotency-key"])),
       }));
     }));
   app.get(`${sync}/snapshots/:snapshotId/items`, machineOptions(pricePage, { query: pageQuery, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
-      const { access, projection } = await feed(tx, principal, req);
+      const { access } = await feed(tx, principal, req);
       const query = pageQuery.parse(req.query);
-      return catalogSnapshotPage(tx, access, projection, field(req, "snapshotId"), query.cursor, query.limit, priceStream, commerceReleasedPriceProjection);
+      return readPriceSnapshotPage(tx, access, field(req, "snapshotId"), query.cursor, query.limit);
     }));
   app.get(`${sync}/changes`, machineOptions(priceDelta, { query: priceChanges, delivery: true }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncRead, async (tx, principal) => {
-      const { access, projection } = await feed(tx, principal, req, false, true);
+      const { access, head } = await feed(tx, principal, req, false, true);
       const query = priceChanges.parse(req.query);
-      return catalogDelta(tx, access, projection, query.cursor, query.limit, priceStream,
-        commerceReleasedPriceProjection, priceFeedIdentity, (item) => priceEventVisible(access, item));
+      return readPriceDelta(tx, access, head, query.cursor, query.limit);
     }));
   app.post(`${sync}/checkpoints`, machineOptions(commerceReceiptView, { body: priceCheckpoint }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
-      const { access, projection } = await feed(tx, principal, req, true, true);
+      const { access, head } = await feed(tx, principal, req, true, true);
       return writeMachine(req, reply, tx, principal, async () => {
         const input = priceCheckpoint.parse(req.body);
-        const cursor = await readCursor(tx, access, input.appliedCursor, priceStream, projection.head);
-        const body = await saveStreamCheckpoint(tx, principal, access, input, projection.head);
-        const recorded = await tx.commerceCatalogProjection.findMany({
-          where: { ...channelWhere(principal.scope, access.channel.id), kind: "price", revision: { lte: cursor.revision } },
-          select: { resourceId: true },
-        });
-        const eligible = new Set(recorded.map(({ resourceId }) => resourceId));
-        for (const row of projection.items.values()) if (eligible.has(row.resourceId))
-          await tx.commercePriceTarget.updateMany({
-            where: { ...channelWhere(principal.scope, access.channel.id), id: row.resourceId,
-              effectiveRevision: row.priceRevision, OR: [{ syncedRevision: null }, { syncedRevision: { not: row.priceRevision } }],
-            },
-            data: { syncedRevision: row.priceRevision, lastSyncedAt: new Date() },
-          });
+        const cursor = await readCursor(tx, access, input.appliedCursor, priceStream, head);
+        const body = await saveStreamCheckpoint(tx, principal, access, input, head);
+        const where = channelWhere(principal.scope, access.channel.id);
+        await tx.$executeRaw`
+          UPDATE "CommercePriceTarget" AS target
+          SET "syncedRevision" = record.payload->>'priceRevision', "lastSyncedAt" = CURRENT_TIMESTAMP
+          FROM "CommerceCatalogProjection" record
+          WHERE (record."workspaceId", record."projectId", record."channelId") =
+            (${where.workspaceId}::uuid, ${where.projectId}::uuid, ${where.channelId}::uuid)
+            AND (target."workspaceId", target."projectId", target."channelId", target.id) =
+              (record."workspaceId", record."projectId", record."channelId", record."resourceId")
+            AND record.kind = 'price' AND record.revision <= ${cursor.revision}
+            AND target."effectiveRevision" = record.payload->>'priceRevision'
+            AND target."syncedRevision" IS DISTINCT FROM target."effectiveRevision"
+            AND ((record.payload->>'listId' IS NULL AND ${access.grant.allowStandardPrice})
+              OR (record.payload->>'listId')::uuid = ANY(${access.grant.salesPriceListIds}::uuid[]))
+            AND (NOT coalesce((record.payload->>'needsStandard')::boolean, true) OR ${access.grant.allowStandardPrice})
+        `;
         return { status: 200, body };
       });
     }));
   app.put(`${sync}/status`, machineOptions(commerceReceiptView, { body: priceFailure }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
-      const { access, projection } = await feed(tx, principal, req, true);
+      const { access, head } = await feed(tx, principal, req, true);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 200, body: await reportStreamFailure(tx, principal, access, priceFailure.parse(req.body), projection.head),
+        status: 200, body: await reportStreamFailure(tx, principal, access, priceFailure.parse(req.body), head),
       }));
     }));
   app.post(`${sync}/reconciliations`, machineOptions(reconcileView, { body: priceReconciliation }), (req, reply) =>
     finishMachine(req, reply, commerceScopes.syncReport, async (tx, principal) => {
-      const { access, projection } = await feed(tx, principal, req, true);
+      const { access, head } = await feed(tx, principal, req, true);
       return writeMachine(req, reply, tx, principal, async () => ({
-        status: 200, body: await reconcileStream(tx, principal, access, priceReconciliation.parse(req.body), projection.head),
+        status: 200, body: await reconcileStream(tx, principal, access, priceReconciliation.parse(req.body), head),
       }));
     }));
   app.get(`${sync}/reconciliations/:receiptId`, machineOptions(reconcileView, { delivery: true }), (req, reply) =>
@@ -286,5 +288,3 @@ export const commercePricingRoutes: RoutesContribution = ({ app, auth }) => {
       return readReconciliation(tx, principal, access, field(req, "receiptId"), priceStream);
     }));
 };
-
-const commerceReleasedPriceProjection = storedPriceProjection.omit({ listId: true, needsStandard: true });
