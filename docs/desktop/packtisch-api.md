@@ -1,0 +1,27 @@
+# AP PACK 01 · Orbit Packtisch API
+
+The Packtisch pilot runs on Orbit Core. The project-scoped queue is created from confirmed Sales picks in explicitly configured warehouses and manual PDF shipping methods. The same Sales write transaction records the routing decision before the pick event. The queue uses the promised delivery date from Sales and then the order in which confirmations arrived. The Packtisch workspace license, project activation, owning-module permissions, station membership and device binding are independent gates.
+
+## Local setup
+
+- Use an isolated worktree database and Redis namespace. Apply the migrations with the existing migrator and restricted runtime roles.
+- Enable the Packtisch installation feature with `ORBIT_PACKTISCH=true`. Assign the explicit Packtisch entitlement to the workspace. An internal test workspace can use `ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID`.
+- Enable Packtisch and its Sales, Inventory and Logistics dependencies in the project. Enable the Sales dispatch workspace and ERP document output features for the exercised paths.
+- A system administrator can enable an existing pilot account through `PUT /api/admin/packtisch/pilot-users/:id`. The user enrolls an authenticator in the Orbit browser flow. A completed TOTP check is required for the Desktop grant.
+- A project owner opens Pack stations from the ERP navigation, configures the warehouse, site, document routes and station roles, and issues a short-lived device invitation. The operator pairs the authorized native installation using the invitation. The native app uses the system browser and the OS credential store.
+- Select a manual PDF shipping method and configure the existing WF.08 document routes. Configure the matching OS queue and print parameters in the native Device Manager. The route's printer label must match the name of the locally approved device.
+
+## Contracts and recovery
+
+The native endpoints live under `/api/desktop/v1/projects/{projectId}/packtisch`. See the [versioned OpenAPI document](../../packages/schemas/openapi-desktop-v1.json). The generated TypeScript client uses the same Fastify route schemas. Desktop transport uses the static Public Client, OAuth Authorization Code with PKCE S256, a loopback callback, a short-lived opaque bearer credential and rotating refresh credentials. Project scope and the device grant are checked on each station request.
+
+- **Packing.** A database lease fences writes by generation and revision. The current lock also protects the order from Web, consolidated, batch and workflow deliveries. A paused or expired lease retains the protected task. A supervisor checks the goods before transferring the task or freeing it for Web delivery. On the station, the recovery list shows interrupted work in the same warehouse and previously booked work for continued shipment and printing.
+- **Network loss.** New scans pause. The client reloads the server draft and resolves submitted observation IDs before it resumes capture. An identical request returns its recorded result. Request IDs with different payloads conflict.
+- **Shipping.** Sales books the confirmed delivery once. Logistics validates its native parcel portions, packaging and manual PDF method. Confirm that each parcel has items, dimensions and a measured weight before booking. Supply the PDF through the scoped Logistics upload. When a packaging type tracks material, confirm its Inventory position through the existing Logistics packaging workflow. Confirm handover explicitly after checking the shipment. Use native owner correction paths for already booked effects.
+- **Printing.** WF.08 keeps the job, immutable artifact, route and attempt. The Desktop verifies the signed claim and digest and submits only to the approved AP02 local queue. A spool receipt records acceptance. A crash or uncertain submission requires case resolution before another attempt. Reprint uses a linked WF.08 job and the same PDF version.
+
+## Rollback and handoff
+
+Stop assigning new work before disabling the Packtisch feature. Revoke affected devices or pilot grants and follow the recorded verification flow for every open pack, shipment or print attempt. Keep the Sales owner guard deployed until protected orders have been resolved. If returning to an auth build without the MFA feature, first suspend affected pilot access and invalidate its active sessions and grants. Preserve native receipts and the AP02 journal during any application downgrade.
+
+AP PACK 02 receives the authenticated API, draft, scoped images, claim and failure contracts for the full station UX. AP PACK 03 receives exact pick, Inventory, article and unit references for lot, serial-number and expiry rules. AP PACK 04 receives native delivery, parcel, label and print references for the complete multi-piece handover. The standalone Print Agent can use the same device-side WF.08 job and attempt contract.

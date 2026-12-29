@@ -11,6 +11,7 @@ import { SalesArticleCreateDialog } from "./inventory/sales-article-creation";
 import { purchasingWeb } from "./purchasing/manifest";
 import { commerceWeb } from "./commerce/manifest";
 import { logisticsWeb } from "./logistics/manifest";
+import { packtischWeb } from "./packtisch/manifest";
 import { contractsWeb } from "./contracts/manifest";
 import { customer_portalWeb } from "./customer-portal/manifest";
 import { hrWeb } from "./hr/manifest";
@@ -503,6 +504,7 @@ export const webRegistry: WebRegistry = {
     },
     commerceWeb,
     logisticsWeb,
+    packtischWeb,
     contractsWeb,
     customer_portalWeb,
     hrWeb,

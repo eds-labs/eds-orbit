@@ -1,4 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { salesPickListPreviewView } from "../../../packages/schemas/src/sales-pick-list.ts";
+import { claimPackTask, mutatePackSession, packQueue, packRecoveries, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
+import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
+import { handoverPackShipment, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
+import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
 import type { OrderReviewPolicy } from "../../../packages/schemas/src/sales-order-review.ts";
@@ -42,6 +46,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       ORBIT_SALES: "true",
       ORBIT_INVENTORY: "true",
       ORBIT_LOGISTICS: "true",
+      ORBIT_FILES: "true",
+      FILES_BACKEND: "database",
+      FILES_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
       ORBIT_ENTITLEMENT_MODE: "internal",
       ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "false",
       ORBIT_SALES_DISPATCH_WORKSPACE: "true",
@@ -184,11 +191,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
 
   function orderDraft(
     itemId: string,
-    { withMethod = true, withAddress = true } = {},
+    { withMethod = true, withAddress = true, promisedDeliveryOn = undefined as string | undefined } = {},
   ) {
     return {
       id: randomUUID(),
       customerId,
+      ...(promisedDeliveryOn && { promisedDeliveryOn }),
       currency: "EUR",
       address: {
         street: "Synthetic delivery street", houseNumber: "16a",
@@ -931,4 +939,143 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     expect(outdated.statusCode, outdated.body).toBe(409);
     expect(outdated.json()).toMatchObject({ error: { code: "SHIPPING_READINESS_STALE" } });
   });
+  it("locks a routed partial pick across stations and Web, then books the accepted scans once", async () => {
+    vi.stubEnv("ORBIT_PACKTISCH", "true");
+    vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", fixture.workspaceId);
+    await fixture.run((tx) => tx.logisticsShippingMethod.update({
+      where: { id: shippingMethodId },
+      data: { active: true, version: { increment: 1 } },
+    }));
+    const { path, orderId, itemId } = await release(6, { promisedDeliveryOn: "2027-01-15" });
+    await okay(policy(path, 0, true));
+    const pick = salesPickListPreviewView.parse(await okay(request("POST", `/orders/${orderId}/pick-list/preview`, {})));
+    const warehouseId = pick.groups[0]!.warehouseId;
+    const bindings = await fixture.run(async (tx, scope) => {
+      const tenant = { projectId: scope.projectId, workspaceId: scope.workspaceId };
+      await tx.projectModule.create({ data: {
+        ...tenant, moduleId: "packtisch", moduleVersion: "1.0.0", enabled: true,
+      } });
+      const method = await tx.logisticsShippingMethod.update({
+        where: { id: shippingMethodId }, data: { labelFormat: "pdf" },
+      });
+      await tx.logisticsCarrierAccount.update({
+        where: { id: method.accountId! },
+        data: { capabilities: { tracking: false, pdfLabel: true, insurance: false } },
+      });
+      await tx.packPilotRoute.create({ data: {
+        ...tenant, id: randomUUID(), warehouseId, methodId: shippingMethodId, enabled: true,
+      } });
+      const makeStation = async (): Promise<StationBinding> => ({
+        station: await tx.packWorkstation.create({ data: {
+          ...tenant, id: randomUUID(), name: "Synthetic workstation", site: "Test", warehouseId, enabled: true,
+        } }),
+        deviceId: randomUUID(),
+        role: "supervisor",
+      });
+      return [await makeStation(), await makeStation()] as const;
+    });
+    try {
+      const ready = await read(path);
+      await okay(claim(path, ready.readinessToken!));
+      const task = await fixture.run((tx) => tx.packTask.findFirstOrThrow({ where: { orderId } }));
+      expect(task.status).toBe("ready");
+      expect((await fixture.run(listPackStations)).held)
+        .toContainEqual(expect.objectContaining({ id: task.id, status: "ready" }));
+      const queue = await fixture.run((tx, s) => packQueue(tx, s, bindings[0], 20));
+      expect(queue.items).toContainEqual(expect.objectContaining({ id: task.id, promisedDeliveryOn: "2027-01-15" }));
+      const competing = await Promise.allSettled(bindings.map((binding) =>
+        fixture.run((tx, scope) => claimPackTask(tx, scope, binding, task.id))));
+      expect(competing.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      const winnerIndex = competing.findIndex((result) => result.status === "fulfilled");
+      const result = competing[winnerIndex];
+      if (!result || result.status !== "fulfilled") throw new Error("Missing claim");
+      const keeper = bindings[winnerIndex]!;
+      const other = bindings[1 - winnerIndex]!;
+      const scan = {
+        type: "scan" as const, requestId: randomUUID(), generation: result.value.generation,
+        revision: result.value.revision, pieceId: result.value.draft.activePiece,
+        code: pick.groups[0]!.positions[0]!.sku,
+      };
+      const scanned = await fixture.run((tx, s) => mutatePackSession(tx, s, keeper, result.value.id, scan));
+      const replayed = await fixture.run((tx, s) => mutatePackSession(tx, s, keeper, result.value.id, scan));
+      expect(scanned).toEqual(replayed);
+      expect(scanned.draft.pieces[0]!.positions[0]!.quantity).toBe("1");
+      await fixture.run((tx) => tx.packSession.update({
+        where: { id: scanned.id }, data: { leaseUntil: new Date(0) },
+      }));
+      const lineId = ready.lines[0]!.lineId;
+      const web = await request("POST", `/orders/${orderId}/deliver`, {
+        externalKey: randomUUID(), deliveredOn: new Date().toISOString().slice(0, 10),
+        lines: [{ lineId, quantity: 6 }],
+      });
+      expect(web.statusCode, web.body).toBe(409);
+      expect(web.json()).toMatchObject({ error: { code: "PACKTISCH_BOOKING_HELD" } });
+      const recovered = await fixture.run((tx, s) => packRecoveries(tx, s, other));
+      expect(recovered.items).toContainEqual(expect.objectContaining({ id: scanned.id, status: "paused" }));
+      expect((await fixture.run((tx, s) => packRecoveries(tx, s, { ...other, role: "operator" }))).items).toEqual([]);
+      const takeover = await fixture.run((tx, s) => resolvePackSession(tx, s, other, scanned.id, {
+        action: "takeover", reason: "Verified physical contents of the first parcel",
+        requestId: randomUUID(), generation: scanned.generation, revision: scanned.revision,
+      }));
+      expect(takeover.generation).toBeGreaterThan(scanned.generation);
+      await expect(fixture.run((tx, s) => mutatePackSession(tx, s, keeper, scanned.id, scan)))
+        .rejects.toMatchObject({ code: "NOT_FOUND" });
+      const counted = await fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, {
+        type: "quantity", requestId: randomUUID(), generation: takeover.generation, revision: takeover.revision,
+        pieceId: takeover.draft.activePiece, position: { lineId, itemId }, quantity: "6",
+      }));
+      await expect(fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, {
+        type: "check", requestId: randomUUID(), generation: counted.generation, revision: counted.revision,
+      }))).rejects.toMatchObject({ code: "PACKTISCH_PARCEL_INPUT_REQUIRED" });
+      const measured = await fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, {
+        type: "piece", requestId: randomUUID(), generation: counted.generation, revision: counted.revision,
+        pieceId: counted.draft.activePiece, dimensionsMm: [200, 150, 100], weightG: 1000, packagingId: null,
+      }));
+      const checked = await fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, {
+        type: "check", requestId: randomUUID(), generation: measured.generation, revision: measured.revision,
+      }));
+      const book = { type: "book" as const, requestId: randomUUID(), generation: checked.generation, revision: checked.revision };
+      const first = await fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, book));
+      const again = await fixture.run((tx, s) => mutatePackSession(tx, s, other, takeover.id, book));
+      expect(first.deliveryId).toBeTruthy();
+      expect(again).toEqual(first);
+      const parcel = { pieceId: first.draft.activePiece, packagingReviewed: false };
+      const shipment = await fixture.run((tx, s) => preparePackShipment(tx, s, other, first.id, parcel));
+      expect((await fixture.run((tx, s) => preparePackShipment(tx, s, other, first.id, parcel))).shipmentId)
+        .toBe(shipment.shipmentId);
+      await expect(fixture.run((tx, s) => handoverPackShipment(tx, s, other, first.id, {
+        shipmentId: shipment.shipmentId, requestId: randomUUID(), confirmed: true,
+      }))).rejects.toMatchObject({ code: "PACKTISCH_LABEL_REQUIRED" });
+      const upload = await app.inject({
+        method: "PUT",
+        url: `/api/projects/${fixture.projectId}/finance/shipping/${shipment.shipmentId}/label-file`,
+        headers: {
+          origin: process.env.APP_ORIGIN!,
+          cookie: cookies.get("owner")!,
+          "content-type": "application/octet-stream",
+        },
+        payload: Buffer.from("%PDF-1.4\n% synthetic local Packtisch label\n%%EOF\n"),
+      });
+      expect(upload.statusCode, upload.body).toBe(200);
+      const handover = {
+        shipmentId: shipment.shipmentId, requestId: randomUUID(),
+        confirmed: true as const, labelFileId: upload.json().id as string,
+      };
+      const dispatched = await fixture.run((tx, s) => handoverPackShipment(tx, s, other, first.id, handover));
+      expect(dispatched.dispatchedAt).toBeTruthy();
+      expect(await fixture.run((tx, s) => handoverPackShipment(tx, s, other, first.id, handover)))
+        .toEqual(dispatched);
+      expect((await read(path)).lines[0]!.outstanding).toBe(4);
+      expect((await fixture.run((tx, s) => packRecoveries(tx, s, other))).items)
+        .toContainEqual(expect.objectContaining({ id: first.id, status: "booked" }));
+      await fixture.run(async (tx) => {
+        expect(await tx.financeDelivery.count({ where: { orderId } })).toBe(1);
+        expect(await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemId } }))
+          .toMatchObject({ onHand: 0, reserved: 0 });
+      });
+    } finally {
+      vi.stubEnv("ORBIT_PACKTISCH", "false");
+    }
+  });
+
 });

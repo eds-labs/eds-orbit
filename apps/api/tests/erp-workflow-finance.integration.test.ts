@@ -29,6 +29,8 @@ import {
 import {
   acknowledgePrint,
   claimPrint,
+  claimDevicePrint,
+  renewDevicePrint,
   listPrintJobs,
   queuePrint,
   readPrintPdf,
@@ -661,6 +663,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(await execute(step)).toMatchObject({
         state: "succeeded",
         result: { printJobs: [{ id: reissued.id, state: "accepted" }] },
+      });
+    });
+
+    it("protects the existing WF.08 device job and records the same spool acknowledgment once", async () => {
+      const { refs: { deliveryId } } = await bookedDelivery("08D");
+      await fixture.run(async (tx, scope) => {
+        const stationId = randomUUID();
+        const warehouseId = randomUUID();
+        await tx.packWorkstation.create({ data: {
+          workspaceId: scope.workspaceId, projectId: scope.projectId,
+          id: stationId, warehouseId, name: "Synthetic Tauri station", site: "Warehouse device",
+        } });
+        const location = { site: "Warehouse device", workplace: stationId };
+        const route = await savePrintRoute(tx, scope, {
+          ...location, document: "delivery", printer: "Approved virtual queue", copies: 1,
+          available: true, format: "pdf", paper: "a4", template: "native",
+        });
+        const jobs = await queuePrint(tx, scope, randomUUID(), location, [{ kind: "delivery", sourceId: deliveryId }]);
+        const job = jobs[0]!;
+        await expect(claimPrint(tx, scope, job.id, { executor: "browser" })).rejects.toMatchObject({
+          code: "ERP_PRINT_DEVICE_REQUIRED",
+        });
+        const device = { stationId, deviceId: randomUUID(), site: location.site, routes: { delivery: route.id } };
+        const claim = await claimDevicePrint(tx, scope, job.id, randomUUID(), device);
+        const attempt = claim.attempts[0]!;
+        expect(attempt.executor).toBe("device");
+        const recovered = await claimDevicePrint(tx, scope, job.id, randomUUID(), device);
+        expect(recovered.attempts.map(({ id }) => id)).toEqual([attempt.id]);
+        await expect(readPrintPdf(tx, scope, job.id, {
+          attemptId: attempt.id, device: { ...device, deviceId: randomUUID() },
+        })).rejects.toMatchObject({ code: "ERP_PRINT_ATTEMPT_CHANGED" });
+        await renewDevicePrint(tx, scope, job.id, attempt.id, device);
+        const bytes = await readPrintPdf(tx, scope, job.id, { attemptId: attempt.id, device });
+        expect(bytes.bytes.subarray(0, 5).toString()).toBe("%PDF-");
+        const input = { attemptId: attempt.id, outcome: "accepted", receipt: "virtual-queue-001" } as const;
+        const accepted = await acknowledgePrint(tx, scope, job.id, input, device);
+        expect(accepted.state).toBe("accepted");
+        expect(await acknowledgePrint(tx, scope, job.id, input, device)).toEqual(accepted);
+        expect(await tx.financeDelivery.count({ where: { id: deliveryId } })).toBe(1);
       });
     });
 

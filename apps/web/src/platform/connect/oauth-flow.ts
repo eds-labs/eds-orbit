@@ -76,8 +76,11 @@ export async function signIn(input: {
       ? { email, password, oauth_query: oauthQuery }
       : { email, password },
   );
+  if ((result as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true)
+    return true;
   const next = oauthQuery ? redirectTarget(result) : null;
   if (next) input.navigate(next);
+  return false;
 }
 
 export type Selection = {

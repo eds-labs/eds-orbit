@@ -9,6 +9,7 @@
     "allow-mock-scan",
     "allow-mock-scale",
     "allow-mock-print",
-    "allow-hardware-request"
+    "allow-hardware-request",
+    "allow-orbit-request"
   ]
 }

@@ -41,6 +41,12 @@
       "apps/api/src/modules/agents/runtime/",
       "apps/api/src/modules/agents/tools/registry.ts"
     ],
+    "module:packtisch": [
+      "apps/api/src/modules/packtisch/"
+    ],
+    "web-module:packtisch": [
+      "apps/web/src/modules/packtisch/"
+    ],
     "module:erp-data-transfer": [
       "apps/api/src/modules/erp-data-transfer/"
     ],
@@ -276,6 +282,11 @@
     ]
   },
   "dependencies": {
+    "module:packtisch": [
+      "module:sales",
+      "module:inventory",
+      "module:logistics"
+    ],
     "module:marketing": [
       "module:knowledge",
       "module:social",

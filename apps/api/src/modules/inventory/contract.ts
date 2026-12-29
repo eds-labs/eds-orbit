@@ -152,3 +152,5 @@ export { requireInventoryAccess } from "./service.ts";
 export { postChannelStockEvent, readChannelStockDetails, stockAllocationView, stockReservationView } from "./channel-stock-events.ts";
 
 export { proveChannelHandoff, convertChannelHandoff, hasChannelConsumption, type ChannelHandoffProof } from "./channel-handoff.ts";
+export { listMedia } from "./media.ts";
+export { isInventoryRaster, mediaImageRendition } from "./media-formats.ts";

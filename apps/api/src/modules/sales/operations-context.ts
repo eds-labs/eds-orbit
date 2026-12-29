@@ -54,6 +54,7 @@ const storedOrderContext = offeredDestination.extend({
     .catch(undefined),
   paymentConditions: selectedPaymentConditions.optional().catch(undefined),
   contentLanguage: languageCode.optional().catch(undefined),
+  promisedDeliveryOn: z.iso.date().optional().catch(undefined),
 });
 
 type OrderSourceFields = {
@@ -201,6 +202,7 @@ export async function orderDocumentContext(
 ) {
   const source = await orderSource(tx, s, order);
   const original = storedOrderContext.parse(source.snapshot);
+  const { promisedDeliveryOn } = original;
   return {
     orderRevision: source.orderRevision,
     destination:
@@ -211,6 +213,7 @@ export async function orderDocumentContext(
     recipient: original.recipient,
     paymentConditions: original.paymentConditions,
     contentLanguage: original.contentLanguage,
+    ...(promisedDeliveryOn && { promisedDeliveryOn }),
     deliveryDetails: source.deliveryDetails,
     ...(source.offer && { offerRevision: source.offer.revision }),
   };

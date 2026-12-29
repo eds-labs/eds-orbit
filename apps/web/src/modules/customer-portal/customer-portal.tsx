@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Input } from "@/components/ui/primitives";
+import { AccountFactorForm, verifyAccountFactor } from "@/platform/account/account-factor-form";
 import { api, ApiError, post } from "@/lib/api";
 import styles from "./customer-portal.module.css";
 import { shippingText } from "@/platform/ui/customer-shipping-text";
@@ -34,6 +35,7 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
     [error, setError] = useState(""),
     [login, setLogin] = useState(false),
     [signUp, setSignUp] = useState(false),
+    [needsFactor, setNeedsFactor] = useState(false),
     [token, setToken] = useState(""),
     [busy, setBusy] = useState(false),
     [ready, setReady] = useState(false);
@@ -86,13 +88,13 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [refresh]);
-  const act = async (fn: () => Promise<unknown>) => {
+  const act = async (fn: () => Promise<unknown>, refreshAfter = true) => {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
       await fn();
-      await refresh();
+      if (refreshAfter) await refresh();
     } catch (e) {
       const message =
         e instanceof ApiError && e.code === "OFFER_TEXT_PDF_UNSUPPORTED"
@@ -155,13 +157,22 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
               "Sign in with the email address of your invitation.",
             )}
           </p>
-          <form
+          {needsFactor ? (
+            <AccountFactorForm
+              locale={locale}
+              pending={busy}
+              verify={(code, recovery) => act(async () => {
+                await verifyAccountFactor(code, recovery);
+                setNeedsFactor(false);
+              })}
+            />
+          ) : <form
             className={styles.form}
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               void act(async () => {
-                await post(
+                const result = await post<{ twoFactorRedirect?: boolean }>(
                   signUp ? base + "/register" : "/auth/sign-in/email",
                   {
                     ...(signUp ? { name: f.get("name"), token } : {}),
@@ -169,8 +180,13 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
                     password: f.get("password"),
                   },
                 );
+                if (!signUp && result.twoFactorRedirect) {
+                  setNeedsFactor(true);
+                  return;
+                }
                 if (signUp) setToken("");
-              });
+                await refresh();
+              }, false);
             }}
           >
             {signUp && (
@@ -221,7 +237,7 @@ export function CustomerPortal({ projectId }: { projectId: string }) {
                     )}
               </Button>
             )}
-          </form>
+          </form>}
         </section>
       )}
       {!login && token && (

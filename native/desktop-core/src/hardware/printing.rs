@@ -72,6 +72,8 @@ struct PrintJob {
     kind: DocumentType,
     parameters: PrintParameters,
     artifact_sha256: String,
+    #[serde(default)]
+    approved_pdf: bool,
 }
 
 impl PrintJob {
@@ -102,6 +104,7 @@ impl PrintJob {
             simulated_fault,
             kind,
             artifact_sha256: digest(&test_artifact(kind, &params)),
+            approved_pdf: false,
             parameters: params,
         })
     }
@@ -212,6 +215,9 @@ impl Store {
             return Err(HardwareError::InvalidInput);
         }
         let previous = self.read_attempt(attempt_id)?;
+        if self.read_job(&previous.job_id)?.approved_pdf {
+            return Err(HardwareError::ReconciliationRequired);
+        }
         if let Some(prior) = self.prior_request(&request_id)? {
             return if prior.job_id == previous.job_id && prior.reason.as_ref() == Some(&reason) {
                 Ok(prior)
@@ -303,7 +309,10 @@ impl Store {
         reason: Option<String>,
         new: bool,
     ) -> HardwareResult<PrintAttempt> {
-        let attempt = job.attempt(request_id, reason);
+        let mut attempt = job.attempt(request_id, reason);
+        if job.approved_pdf {
+            attempt.state = PrintOutcome::Submitting;
+        }
         let tx = self
             .db
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -440,8 +449,17 @@ pub(crate) fn start_dispatch(store: Arc<Mutex<Store>>) -> mpsc::SyncSender<()> {
     wake
 }
 
-fn dispatch(store: &Mutex<Store>, job: PrintJob, mut attempt: PrintAttempt) {
+fn dispatch(store: &Mutex<Store>, job: PrintJob, attempt: PrintAttempt) {
     let output = test_artifact(job.kind, &job.parameters);
+    let _ = dispatch_bytes(store, job, attempt, &output);
+}
+
+fn dispatch_bytes(
+    store: &Mutex<Store>,
+    job: PrintJob,
+    mut attempt: PrintAttempt,
+    output: &[u8],
+) -> HardwareResult<PrintAttempt> {
     let authorized = store.lock().map_err(storage_error).and_then(|db| {
         let config = db.load()?;
         let (device, profile) = config.device(&job.device_id)?;
@@ -456,7 +474,7 @@ fn dispatch(store: &Mutex<Store>, job: PrintJob, mut attempt: PrintAttempt) {
     });
     let outcome = match authorized {
         Err(err) => Err(err),
-        Ok(()) if digest(&output) != job.artifact_sha256 => Err(HardwareError::Conflict),
+        Ok(()) if digest(output) != job.artifact_sha256 => Err(HardwareError::Conflict),
         Ok(()) if job.simulated => match job.simulated_fault.filter(|_| attempt.reason.is_none()) {
             Some(SimulatedPrintFault::Rejected) => Err(HardwareError::SpoolRejected),
             Some(SimulatedPrintFault::Unknown) => Err(HardwareError::SpoolUnknown),
@@ -466,7 +484,7 @@ fn dispatch(store: &Mutex<Store>, job: PrintJob, mut attempt: PrintAttempt) {
             job.target_id.as_deref().unwrap_or_default(),
             &attempt.id.clone(),
             &job.parameters,
-            &output,
+            output,
             |spool_id| {
                 attempt.spool_id = Some(spool_id);
                 attempt.state = PrintOutcome::Submitted;
@@ -484,9 +502,63 @@ fn dispatch(store: &Mutex<Store>, job: PrintJob, mut attempt: PrintAttempt) {
         }
         Err(error) => (PrintOutcome::Failed, Some(error)),
     };
-    if let Ok(mut db) = store.lock() {
-        let _ = db.update_attempt(&mut attempt);
+    store
+        .lock()
+        .map_err(storage_error)?
+        .update_attempt(&mut attempt)?;
+    Ok(attempt)
+}
+
+pub(crate) fn submit_approved_pdf(
+    store: &Mutex<Store>,
+    request_id: String,
+    printer: &str,
+    kind: DocumentType,
+    parameters: PrintParameters,
+    bytes: &[u8],
+    expected_digest: &str,
+) -> HardwareResult<PrintAttempt> {
+    if !valid_id(&request_id)
+        || !bytes.starts_with(b"%PDF-")
+        || bytes.len() > 25 * 1024 * 1024
+        || digest(bytes) != expected_digest
+    {
+        return Err(HardwareError::InvalidInput);
     }
+    let (job, attempt) = {
+        let mut db = store.lock().map_err(storage_error)?;
+        if let Some(attempt) = db.prior_request(&request_id)? {
+            let job = db.read_job(&attempt.job_id)?;
+            if !job.approved_pdf
+                || job.parameters != parameters
+                || job.artifact_sha256 != expected_digest
+                || job.kind != kind
+            {
+                return Err(HardwareError::Conflict);
+            }
+            return Ok(attempt);
+        }
+        let config = db.load()?;
+        let route = config
+            .routes
+            .iter()
+            .find(|route| route.document_type == kind)
+            .ok_or(HardwareError::NotFound)?;
+        let (device, profile) = config.device(&route.device_id)?;
+        if device.name != printer
+            || profile.protocol != Protocol::Pdf
+            || profile.transport != Transport::OsQueue
+            || route.parameters != parameters
+        {
+            return Err(HardwareError::TargetUnavailable);
+        }
+        let mut job = PrintJob::new(device, profile, kind, parameters, None)?;
+        job.approved_pdf = true;
+        job.artifact_sha256 = expected_digest.to_owned();
+        let attempt = db.insert_attempt(&job, request_id, None, true)?;
+        (job, attempt)
+    };
+    dispatch_bytes(store, job, attempt, bytes)
 }
 
 pub(crate) fn test_artifact(kind: DocumentType, params: &PrintParameters) -> Vec<u8> {

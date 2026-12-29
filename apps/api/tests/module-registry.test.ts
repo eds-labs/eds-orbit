@@ -226,7 +226,7 @@ describe("static module registry", () => {
   it("validates and orders marketing after knowledge", () => {
     expect(new Set(modules.map((m) => m.id))).toEqual(new Set([
       "knowledge", "marketing", "support", "finance", "work", "issues", "social", "webmail", "ads", "cms", "seo", "analytics",
-      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives", "commerce",
+      "crm", "sales", "inventory", "purchasing", "logistics", "contracts", "customer-portal", "hr", "assets", "quality", "collaboration", "representatives", "commerce", "packtisch",
     ]));
     expect(registry.order.indexOf("marketing")).toBeGreaterThan(registry.order.indexOf("knowledge"));
     expect(registry.kindOwner.get("analytics_sites")).toBe("analytics");
