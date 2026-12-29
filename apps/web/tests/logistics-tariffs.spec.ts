@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
@@ -133,7 +134,9 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     lines,
   });
 
-  await page.goto(`/p/${projectId}/logistics?view=rules`);
+  const rulesPage = `/p/${projectId}/logistics?view=rules`;
+  const shipmentsPage = `/p/${projectId}/logistics?view=shipments`;
+  await page.goto(rulesPage);
   await page.getByRole("button", { name: "Shipping zones", exact: true }).click();
   await page.getByRole("button", { name: "Create zone", exact: true }).click();
   const zone = page.getByRole("form", { name: "Edit shipping zone" });
@@ -181,6 +184,7 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     }),
   ).toBeVisible();
 
+  await page.goto(shipmentsPage);
   await page
     .getByText("Prepare shipment with a shipping method", { exact: true })
     .click();
@@ -219,11 +223,11 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
   const retained = page.getByRole("region", { name: "Saved tariff decision" });
   await expect(retained.getByText(/Rate · 2[.]5(?:0)? EUR/)).toBeVisible();
 
-  await page.getByRole("button", { name: "Shipping zones", exact: true }).click();
-  await page.getByRole("button", { name: "Tariff rules", exact: true }).click();
+  await page.goto(rulesPage);
   await page
     .getByRole("button", { name: "REGIONAL-" + id + " · Regional tariff · v1" })
-    .click();
+    .press("Enter");
+  await expect(rule).toBeVisible();
   await rule.getByLabel("Fixed price amount", { exact: true }).fill("8.50");
   await rule.getByRole("button", { name: "Save rule" }).click();
   await expect(
@@ -232,11 +236,48 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     }),
   ).toBeVisible();
 
-  await page.reload();
+  await page.goto(shipmentsPage);
   await page
     .getByText("Shipping method and handover", { exact: true })
     .last()
     .click();
   await expect(retained.getByText(/Rate · 2[.]5(?:0)? EUR/)).toBeVisible();
   await expect(retained.getByText("Rule version · 1")).toBeVisible();
+
+  if (process.env.E2E_AP04_12_COMMERCE === "1") {
+    await page.getByText("Sales channel and shipping rule", { exact: true }).last().click();
+    await expect(page.getByText("Internal order with project-wide rules.")).toBeVisible();
+    await page.goto(rulesPage);
+    const { items: [channel] } = await read<{ items: { id: string; name: string }[] }>(
+      shipping + "/tariffs/rules/channels",
+    );
+    expect(channel?.name).toBe("Synthetic tariff channel");
+    await page.getByRole("button", { name: "Tariff rules", exact: true }).click();
+    await page.getByRole("button", { name: "Create rule", exact: true }).click();
+    await rule.getByLabel("Code", { exact: true }).fill("CHANNEL-" + id);
+    await rule.getByLabel("Name", { exact: true }).fill("Channel tariff");
+    await rule.getByLabel("Shipping method", { exact: true }).selectOption(method.id);
+    const selector = rule.getByRole("combobox", { name: "Sales channel", exact: true });
+    await selector.focus();
+    await expect(selector).toBeFocused();
+    await selector.selectOption(channel!.id);
+    const accessibility = await new AxeBuilder({ page })
+      .include('select[name="channelId"]')
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(accessibility.violations).toEqual([]);
+    await rule.getByRole("button", { name: "Save rule" }).click();
+    await expect(page.getByRole("button", {
+      name: "CHANNEL-" + id + " · Channel tariff · v1 · Synthetic tariff channel",
+    })).toBeVisible();
+    const rules = await read<{ items: { code: string; channelId?: string }[] }>(shipping + "/tariffs/rules");
+    expect(rules.items).toContainEqual(expect.objectContaining({ code: "CHANNEL-" + id, channelId: channel!.id }));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => localStorage.setItem("orbit.locale", "de"));
+    await page.reload();
+    await page.getByRole("button", { name: "Tarifregeln", exact: true }).click();
+    await page.getByRole("button", { name: /CHANNEL-.*Synthetic tariff channel/ }).press("Enter");
+    await expect(page.getByRole("combobox", { name: "Verkaufskanal", exact: true })).toHaveValue(channel!.id);
+
+  }
 });

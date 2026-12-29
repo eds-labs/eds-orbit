@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { scoped, type DbTx } from "../../../../../packages/db/src/index.ts";
-import { json } from "../../../../../packages/module-contracts/src/domain-values.ts";
+import { ids, json } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   parcelInput,
@@ -313,6 +313,12 @@ export async function editWorkflowShipment(
       workflowVersion: { increment: 1 },
     },
   });
+  if (assessment.evidence.channelRevision) {
+    await tx.logisticsShipmentTariff.create({ data: {
+      ...ids(scope), shipmentId: id, methodId: method.methodId, workflowVersion: updated.workflowVersion,
+      snapshot: json(assessment), recordedAt: new Date(assessment.evaluatedAt), recordedBy: scope.userId,
+    } });
+  }
   await audit(tx, scope, "logistics.shipment.parcel_edited", id, {
     version: updated.workflowVersion,
     evaluatedAt: assessment.evaluatedAt,

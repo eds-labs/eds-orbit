@@ -280,6 +280,7 @@ async function committedShipmentLines(
     select: {
       id: true,
       orderId: true,
+      sourceDraftLineId: true,
       description: true,
       articleId: true,
       itemId: true,
@@ -437,6 +438,28 @@ async function requestedTariffCustomerGroups(tx: DbTx, scope: Scope, companyId: 
     if (error instanceof DomainError && [403, 404].includes(error.status)) return null;
     throw error;
   }
+}
+
+/** Only exact committed parcel positions can identify an order's Commerce source. */
+export async function shipmentChannelSource(
+  tx: DbTx,
+  scope: Scope,
+  deliveryId: string,
+  positions: ReadonlyArray<{ lineId: string; quantity: number }>,
+) {
+  await readReference(tx, scope);
+  const { delivery, sources, selected } = await committedShipmentLines(tx, scope, deliveryId, positions);
+  const orderIds = [...new Set(selected.map(({ line }) => line.orderId))];
+  const orderId = orderIds.length === 1 ? orderIds[0] : undefined;
+  const revision = sources?.find((source) => source.orderId === orderId)?.orderRevision ??
+    (delivery.orderId === orderId ? delivery.orderRevision : null);
+  const source = orderId ? await readOrderSource(tx, scope, orderId, revision ?? null) : null;
+  return {
+    orderIds,
+    orderRevision: source?.orderRevision ?? null,
+    methodId: source?.deliveryDetails?.shippingMethod?.id ?? null,
+    draftLineIds: selected.map(({ line }) => line.sourceDraftLineId),
+  };
 }
 
 /** Commercial tariff facts belong to the exact committed order revision. */

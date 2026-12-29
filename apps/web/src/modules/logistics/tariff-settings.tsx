@@ -306,6 +306,10 @@ export function TariffSettings({
   const rules = useResource<{ items: ShippingRule[] }>(
     open ? path + "/rules" : null,
   );
+  const channels = useResource<{ items: { id: string; name: string }[] }>(
+    open && owner && tab === "rules" ? path + "/rules/channels" : null,
+  );
+  const channelOptions = channels.data?.items ?? [];
   const methods = useResource<{ items: Ref[] }>(
     open ? base + "/master/methods" : null,
   );
@@ -361,6 +365,19 @@ export function TariffSettings({
             value: rule?.methodId,
             options: namedOptions(methods.data?.items ?? []),
           },
+          ...(channelOptions.length || rule?.channelId ? [{
+            name: "channelId",
+            label: L("Verkaufskanal", "Sales channel"),
+            required: false,
+            value: rule?.channelId ?? "",
+            options: [
+              { value: "", label: L("Projektweiter Standard", "Project default") },
+              ...channelOptions.map(({ id, name }) => ({ value: id, label: name })),
+              ...(rule?.channelId && !channelOptions.some(({ id }) => id === rule.channelId)
+                ? [{ value: rule.channelId, label: L("Kanal nicht verfügbar", "Channel unavailable") }]
+                : []),
+            ],
+          }] : []),
           {
             name: "zoneId",
             label: L("Versandzone", "Shipping zone"),
@@ -462,8 +479,8 @@ export function TariffSettings({
                 : L("Regel erstellen", "Create rule")}
             </Button>
           </div>
-          {(zones.loading || rules.loading || methods.loading) && <Loading />}
-          {(zones.error || rules.error || methods.error) && (
+          {(zones.loading || rules.loading || methods.loading || channels.loading) && <Loading />}
+          {(zones.error || rules.error || methods.error || channels.error) && (
             <Alert kind="error">
               {L(
                 "Versandeinstellungen konnten nicht geladen werden.",
@@ -476,6 +493,9 @@ export function TariffSettings({
               <li key={item.id}>
                 <Button onClick={() => setEditing(item)}>
                   {item.code} · {item.name} · v{item.version}
+                  {"channelId" in item && item.channelId &&
+                    ` · ${channelOptions.find(({ id }) => id === item.channelId)?.name ??
+                      L("Kanal nicht verfügbar", "Channel unavailable")}`}
                 </Button>
               </li>
             ))}
@@ -515,6 +535,7 @@ export function TariffSettings({
                         enabled: read("active") === "true",
                         methodId: read("methodId"),
                         zoneId: read("zoneId") || null,
+                        ...(data.has("channelId") && { channelId: read("channelId") || null }),
                         priority: Number(read("priority")),
                         validFrom: read("validFrom"),
                         validUntil: read("validUntil") || null,

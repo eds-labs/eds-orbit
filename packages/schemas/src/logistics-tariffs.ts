@@ -134,6 +134,7 @@ const ruleFields = {
   name,
   methodId: id,
   zoneId: id.nullable(),
+  channelId: id.toLowerCase().nullable().optional(),
   priority: z.int().min(-10_000).max(10_000),
   validFrom: z.iso.datetime({ offset: true }),
   validUntil: z.iso.datetime({ offset: true }).nullable(),
@@ -214,6 +215,7 @@ export const tariffDecision = z.strictObject({
     "CURRENCY_MISMATCH",
   ]),
   matchedRuleIds: z.array(id),
+  ruleScope: z.enum(["channel", "project", "base"]).optional(),
   chargeableWeightGrams: measure.nullable(),
 });
 

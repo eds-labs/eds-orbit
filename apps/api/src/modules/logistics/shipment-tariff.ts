@@ -1,3 +1,7 @@
+import { parcelInput } from "../../../../../packages/schemas/src/customer-shipping.ts";
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
+import { resolveShipmentChannel } from "./commerce-channel.ts";
+import { resolveShippingMethodForShipment } from "./shipping-master.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import type {
@@ -35,7 +39,7 @@ import {
   executableShippingMethods,
   scopedSnapshot,
 } from "./shipping-method-options.ts";
-import { shipment, validateOutboundShipment } from "./service.ts";
+import { shipment, shipmentPositions, validateOutboundShipment } from "./service.ts";
 import { evaluateConfiguredShippingTariffs } from "./tariff-catalog.ts";
 
 type Source = Awaited<ReturnType<typeof shipmentTariffSource>>;
@@ -160,6 +164,7 @@ export async function evaluateShipmentTariffs(
   draft: ManagedShipmentDraftInput,
   methods: ShippingMethodSnapshot[],
   excludedShipmentId?: string,
+  verifiedChannel?: Awaited<ReturnType<typeof resolveShipmentChannel>>,
 ): Promise<Evaluated[]> {
   const lines = draft.lines.map((line) => ({
     ...line,
@@ -168,9 +173,15 @@ export async function evaluateShipmentTariffs(
   const input = { deliveryId: draft.deliveryId, lines, parcel: draft.parcel };
   const evaluatedAt = new Date();
   const source = await shipmentTariffSource(tx, scope, input.deliveryId, lines);
+  const channel = verifiedChannel ?? await resolveShipmentChannel(tx, scope, input.deliveryId, lines);
+  if (channel.status === "blocked") throw new DomainError(channel.reasonCode, 409);
   const candidates = methods.filter((method) =>
+    (channel.status !== "mapped" ||
+      (channel.methodId === method.methodId && channel.methodVersion === method.methodVersion)) &&
     methodMatches(source, input, method),
   );
+  if (channel.status === "mapped" && !candidates.length)
+    throw new DomainError("COMMERCE_SHIPMENT_METHOD_CHANGED", 409);
   if (!candidates.length) return [];
   const articles = [...new Set(source.items.map(({ articleId }) => articleId))];
   const hazardous = await shipmentTariffHazard(tx, scope, articles);
@@ -215,6 +226,7 @@ export async function evaluateShipmentTariffs(
       group[0]!.context,
       group.map(({ candidate }) => candidate),
       evaluatedAt,
+      channel.status === "mapped" ? channel.channelId : undefined,
     );
     for (const [index, { method, context, assessment }] of group.entries()) {
       const decision = decisions[index]!;
@@ -223,6 +235,15 @@ export async function evaluateShipmentTariffs(
         orderRevision: source.orderRevision,
         country: context.country,
         parcelBasis: "actual_parcel" as const,
+        ...(channel.status === "mapped" && { channelRevision: hash({
+          source: channel.revision,
+          method: method.methodId,
+          methodVersion: method.methodVersion,
+          account: method.accountId,
+          accountVersion: method.accountVersion,
+          sender: method.senderProfileId,
+          senderVersion: method.senderProfileVersion,
+        }) }),
         safetyRevisions: assessment.revisions.toSorted(
           (left, right) =>
             left.domain.localeCompare(right.domain) ||
@@ -344,6 +365,67 @@ export async function acceptShipmentTariff(
   return result.snapshot;
 }
 
+function tariffRecord(tx: DbTx, scope: Scope, shipmentId: string) {
+  return tx.logisticsShipmentTariff.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, shipmentId },
+    orderBy: { workflowVersion: "desc" },
+    select: { snapshot: true },
+  });
+}
+
+function decisionRevision({ evaluatedAt: _observed, ...facts }: ShippingTariffSnapshot) {
+  return hash(facts);
+}
+
+/** Shared read-only decision consumed by the preview, batch and native write paths. */
+export async function inspectBoundShipmentChannel(
+  tx: DbTx,
+  scope: Scope,
+  row: Awaited<ReturnType<typeof shipment>>,
+  expectedChannelId?: string | null,
+) {
+  if (row.originShipmentId || row.bookingState === "supplier_dispatched")
+    return { status: "disabled" } as const;
+  const lines = shipmentPositions.parse(row.lines);
+  const channel = await resolveShipmentChannel(tx, scope, row.deliveryId, lines);
+  if (channel.status !== "mapped") return channel;
+  if (expectedChannelId && expectedChannelId.toLowerCase() !== channel.channelId)
+    return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_CHANNEL_MISMATCH", mapped: false } as const;
+  const where = { workspaceId: scope.workspaceId, projectId: scope.projectId, shipmentId: row.id };
+  const binding = await tx.logisticsShipmentMethod.findFirst({ where, select: { snapshot: true } });
+  const pinned = shippingMethodSnapshot.safeParse(binding?.snapshot).data;
+  if (!pinned || pinned.methodId !== channel.methodId || pinned.methodVersion !== channel.methodVersion)
+    return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_METHOD_CHANGED", mapped: false } as const;
+  try {
+    const current = await resolveShippingMethodForShipment(tx, scope, pinned.methodId, pinned.methodVersion);
+    if (hash(current) !== hash(pinned))
+      return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_METHOD_CHANGED", mapped: false } as const;
+    const { sender: _sender, ...parcel } = parcelInput.parse(row.parcel);
+    const [evaluated] = await evaluateShipmentTariffs(tx, scope, { deliveryId: row.deliveryId, lines, parcel },
+      [current], row.id, channel);
+    if (!evaluated) return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_METHOD_CHANGED", mapped: false } as const;
+    const revision = decisionRevision(evaluated.snapshot);
+    const recorded = shippingTariffSnapshot.safeParse((await tariffRecord(tx, scope, row.id))?.snapshot).data;
+    const reasonCode = evaluated.snapshot.decision.eligibility !== "eligible" ? evaluated.snapshot.decision.reason :
+      !recorded || decisionRevision(recorded) !== revision ? "SHIPPING_TARIFF_PREVIEW_CHANGED" : null;
+    return reasonCode ? { status: "blocked", reasonCode, mapped: true, revision } as const :
+      { status: "mapped", reasonCode: evaluated.snapshot.decision.reason, ruleScope: evaluated.snapshot.decision.ruleScope, revision } as const;
+  } catch (error) {
+    if (!(error instanceof DomainError) || ![403, 404, 409, 422].includes(error.status)) throw error;
+    return { status: "blocked", reasonCode: error.code, mapped: false } as const;
+  }
+}
+
+export async function assertBoundShipmentChannel(
+  tx: DbTx,
+  scope: Scope,
+  row: Awaited<ReturnType<typeof shipment>>,
+) {
+  const decision = await inspectBoundShipmentChannel(tx, scope, row);
+  if (decision.status === "blocked") throw new DomainError(decision.reasonCode, 409);
+  return decision.status === "mapped" ? decision.revision : undefined;
+}
+
 async function canReadCommercialContext(tx: DbTx, scope: Scope) {
   try {
     return (
@@ -364,14 +446,7 @@ export async function readShipmentTariff(
   id: string,
 ): Promise<ShippingTariffSnapshot> {
   await shipment(tx, scope, id);
-  const row = await tx.logisticsShipmentTariff.findFirst({
-    where: {
-      workspaceId: scope.workspaceId,
-      projectId: scope.projectId,
-      shipmentId: id,
-    },
-    select: { snapshot: true },
-  });
+  const row = await tariffRecord(tx, scope, id);
   if (!row) throw new DomainError("SHIPPING_TARIFF_NOT_RECORDED", 404);
   const snapshot = shippingTariffSnapshot.parse(row.snapshot);
   return (await canReadCommercialContext(tx, scope))

@@ -1,3 +1,5 @@
+import { canReadShipmentCommerce } from "../commerce/contract.ts";
+import { inspectBoundShipmentChannel } from "./shipment-tariff.ts";
 import { z } from "zod";
 import { scopedRead } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -41,13 +43,20 @@ export async function readShipmentCommerceEligibility(
         bookingState: row.bookingState,
         lastEventAt: row.lastEventAt?.toISOString() ?? null,
       };
-      const channel = {
-        status: "unsupported",
-        reasonCode: channelId
-          ? "CHANNEL_INTEGRATION_UNSUPPORTED"
-          : "CHANNEL_REQUIRED",
-        mapping: "unsupported",
-      } as const;
+      const outcome = await canReadShipmentCommerce(tx, scope)
+        ? await inspectBoundShipmentChannel(tx, scope, row, channelId)
+        : { status: "disabled" as const };
+      const channel: ShipmentCommerceEligibility["channel"] =
+        outcome.status === "mapped" ? { status: "mapped", reasonCode: outcome.reasonCode, mapping: "approved", ruleScope: outcome.ruleScope } :
+        outcome.status === "blocked" ? {
+          status: "blocked", reasonCode: outcome.reasonCode,
+          mapping: "mapped" in outcome && outcome.mapped ? "approved" : "unavailable",
+        } :
+        outcome.status === "internal" && !channelId ? { status: "internal", reasonCode: "INTERNAL_ORDER", mapping: "not_applicable" } : {
+          status: "unsupported",
+          reasonCode: channelId ? "CHANNEL_INTEGRATION_UNSUPPORTED" : "CHANNEL_REQUIRED",
+          mapping: "unsupported",
+        };
 
       const snapshot = (
         local: ShipmentCommerceEligibility["local"],
@@ -66,6 +75,7 @@ export async function readShipmentCommerceEligibility(
             lifecycle,
             local,
             facts,
+            ...(channel.status !== "unsupported" && { channel, revision: "revision" in outcome ? outcome.revision : null }),
           }),
           local,
           channel,
@@ -222,7 +232,7 @@ export const logisticsCommerceTools = [
     name: "logistics_shipment_eligibility",
     ...logisticsCommerceTool,
     description:
-      "Read the native product and transport decision for a shipment. Use null when no channel is supplied. External channel evaluation and method mapping are unsupported.",
+      "Read native product and transport checks and the authorized Commerce decision. A supplied channel is only checked against the committed shipment source.",
     parameters: eligibilityInput,
     outputSchema: shipmentCommerceEligibility,
     async execute({ scope }, args) {

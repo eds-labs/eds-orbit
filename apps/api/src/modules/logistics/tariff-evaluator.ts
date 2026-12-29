@@ -167,6 +167,7 @@ export function evaluateShippingTariff(
   rules: readonly ShippingRule[],
   zones: readonly ShippingZone[],
   at: Date,
+  channelId?: string,
 ): TariffDecision {
   const result: TariffDecision = {
     methodId: candidate.methodId,
@@ -181,6 +182,7 @@ export function evaluateShippingTariff(
     matchedRuleIds: [],
     chargeableWeightGrams: context.weightGrams,
   };
+  if (channelId) result.ruleScope = "base";
   if (candidate.safety !== "allowed") {
     return candidate.safety === "blocked"
       ? { ...result, eligibility: "excluded", reason: "SAFETY_BLOCKED" }
@@ -199,6 +201,7 @@ export function evaluateShippingTariff(
     .filter(
       (rule) =>
         rule.methodId === candidate.methodId &&
+        (rule.channelId == null || rule.channelId === channelId) &&
         rule.enabled &&
         Date.parse(rule.validFrom) <= instant &&
         (rule.validUntil === null || instant < Date.parse(rule.validUntil)),
@@ -218,10 +221,16 @@ export function evaluateShippingTariff(
     }))
     .filter(({ match }) => match !== false);
 
-  const top = viable.filter(
-    ({ rule }) => rule.priority === viable[0]?.rule.priority,
-  );
-  result.matchedRuleIds = viable
+  const highestTier = (entries: typeof viable) =>
+    entries.filter(({ rule }) => rule.priority === entries[0]?.rule.priority);
+  const shared = viable.filter(({ rule }) => !rule.channelId);
+  const scoped = viable.filter(({ rule }) => rule.channelId != null);
+  const sharedTop = highestTier(shared);
+  // A project-wide decision that can still exclude the shipment takes precedence.
+  const baselineCanExclude = sharedTop.some(({ rule }) => rule.effect.eligibility === "exclude");
+  const effective = scoped.length && !baselineCanExclude ? scoped : shared;
+  const top = highestTier(effective);
+  result.matchedRuleIds = effective
     .filter(({ match }) => match === true)
     .map(({ rule }) => rule.id);
   if (top.filter(({ match }) => match === true).length > 1) {
@@ -238,6 +247,7 @@ export function evaluateShippingTariff(
   const selected = top[0];
   if (selected) {
     result.ruleId = selected.rule.id;
+    if (channelId) result.ruleScope = selected.rule.channelId ? "channel" : "project";
     result.ruleVersion = selected.rule.version;
     result.ruleRevisionId = selected.rule.revisionId;
     result.zoneId = selected.rule.zoneId;

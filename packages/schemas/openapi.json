@@ -466697,6 +466697,14 @@
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                 }
                               },
+                              "ruleScope": {
+                                "type": "string",
+                                "enum": [
+                                  "channel",
+                                  "project",
+                                  "base"
+                                ]
+                              },
                               "chargeableWeightGrams": {
                                 "anyOf": [
                                   {
@@ -467267,6 +467275,14 @@
                                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                                 }
                               },
+                              "ruleScope": {
+                                "type": "string",
+                                "enum": [
+                                  "channel",
+                                  "project",
+                                  "base"
+                                ]
+                              },
                               "chargeableWeightGrams": {
                                 "anyOf": [
                                   {
@@ -467735,6 +467751,14 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           }
                         },
+                        "ruleScope": {
+                          "type": "string",
+                          "enum": [
+                            "channel",
+                            "project",
+                            "base"
+                          ]
+                        },
                         "chargeableWeightGrams": {
                           "anyOf": [
                             {
@@ -467997,6 +468021,10 @@
                           "enum": [
                             "actual_parcel"
                           ]
+                        },
+                        "channelRevision": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
                         },
                         "safetyRevisions": {
                           "type": "array",
@@ -468198,6 +468226,14 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           }
                         },
+                        "ruleScope": {
+                          "type": "string",
+                          "enum": [
+                            "channel",
+                            "project",
+                            "base"
+                          ]
+                        },
                         "chargeableWeightGrams": {
                           "anyOf": [
                             {
@@ -468460,6 +468496,10 @@
                           "enum": [
                             "actual_parcel"
                           ]
+                        },
+                        "channelRevision": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$"
                         },
                         "safetyRevisions": {
                           "type": "array",
@@ -479457,6 +479497,10 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -479526,6 +479570,10 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           },
                           "status": {
                             "type": "string",
@@ -479875,6 +479923,10 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -479960,6 +480012,10 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           },
                           "status": {
                             "type": "string",
@@ -480255,6 +480311,10 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -480340,6 +480400,10 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           },
                           "status": {
                             "type": "string",
@@ -480635,6 +480699,10 @@
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
@@ -480720,6 +480788,10 @@
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "channelRevision": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
                           },
                           "status": {
                             "type": "string",
@@ -492562,34 +492634,128 @@
                       "additionalProperties": false
                     },
                     "channel": {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "unsupported"
-                          ]
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "unsupported"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string",
+                              "enum": [
+                                "CHANNEL_REQUIRED",
+                                "CHANNEL_INTEGRATION_UNSUPPORTED"
+                              ]
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "unsupported"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         },
-                        "reasonCode": {
-                          "type": "string",
-                          "enum": [
-                            "CHANNEL_REQUIRED",
-                            "CHANNEL_INTEGRATION_UNSUPPORTED"
-                          ]
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "internal"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ORDER"
+                              ]
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "not_applicable"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         },
-                        "mapping": {
-                          "type": "string",
-                          "enum": [
-                            "unsupported"
-                          ]
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "mapped"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "approved"
+                              ]
+                            },
+                            "ruleScope": {
+                              "type": "string",
+                              "enum": [
+                                "channel",
+                                "project",
+                                "base"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "blocked"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "approved",
+                                "unavailable"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "status",
-                        "reasonCode",
-                        "mapping"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -492657,34 +492823,128 @@
                       "additionalProperties": false
                     },
                     "channel": {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "unsupported"
-                          ]
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "unsupported"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string",
+                              "enum": [
+                                "CHANNEL_REQUIRED",
+                                "CHANNEL_INTEGRATION_UNSUPPORTED"
+                              ]
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "unsupported"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         },
-                        "reasonCode": {
-                          "type": "string",
-                          "enum": [
-                            "CHANNEL_REQUIRED",
-                            "CHANNEL_INTEGRATION_UNSUPPORTED"
-                          ]
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "internal"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string",
+                              "enum": [
+                                "INTERNAL_ORDER"
+                              ]
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "not_applicable"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         },
-                        "mapping": {
-                          "type": "string",
-                          "enum": [
-                            "unsupported"
-                          ]
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "mapped"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "approved"
+                              ]
+                            },
+                            "ruleScope": {
+                              "type": "string",
+                              "enum": [
+                                "channel",
+                                "project",
+                                "base"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "blocked"
+                              ]
+                            },
+                            "reasonCode": {
+                              "type": "string"
+                            },
+                            "mapping": {
+                              "type": "string",
+                              "enum": [
+                                "approved",
+                                "unavailable"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "reasonCode",
+                            "mapping"
+                          ],
+                          "additionalProperties": false
                         }
-                      },
-                      "required": [
-                        "status",
-                        "reasonCode",
-                        "mapping"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
@@ -507979,6 +508239,18 @@
                               }
                             ]
                           },
+                          "channelId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "priority": {
                             "type": "integer",
                             "minimum": -10000,
@@ -508354,6 +508626,18 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                           },
                           "zoneId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "channelId": {
                             "anyOf": [
                               {
                                 "type": "string",
@@ -508916,6 +509200,18 @@
                       }
                     ]
                   },
+                  "channelId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "priority": {
                     "type": "integer",
                     "minimum": -10000,
@@ -509299,6 +509595,18 @@
                         }
                       ]
                     },
+                    "channelId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "priority": {
                       "type": "integer",
                       "minimum": -10000,
@@ -509662,6 +509970,18 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "zoneId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "channelId": {
                       "anyOf": [
                         {
                           "type": "string",
@@ -510182,6 +510502,279 @@
         }
       }
     },
+    "/api/projects/{projectId}/finance/shipping/tariffs/rules/channels": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_finance_shipping_tariffs_rules_channels",
+        "summary": "/api/projects/:projectId/finance/shipping/tariffs/rules/channels",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{projectId}/finance/shipping/tariffs/rules/{id}": {
       "patch": {
         "operationId": "PATCH__api_projects__projectId_finance_shipping_tariffs_rules__id",
@@ -510209,6 +510802,18 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "zoneId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "channelId": {
                     "anyOf": [
                       {
                         "type": "string",
@@ -510612,6 +511217,18 @@
                         }
                       ]
                     },
+                    "channelId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "priority": {
                       "type": "integer",
                       "minimum": -10000,
@@ -510975,6 +511592,18 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "zoneId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "channelId": {
                       "anyOf": [
                         {
                           "type": "string",

@@ -132,6 +132,23 @@ const projectId = await project(
   "Synthetic long project for business navigation acceptance",
   modules.map((m) => m.id),
 );
+const channelTariffFixture = process.env.E2E_AP04_12_COMMERCE === "1";
+if (channelTariffFixture) {
+  await scoped(workspaceId, projectId, async (tx) => {
+    const tenant = { workspaceId, projectId };
+    const installation = await tx.commerceInstallation.create({ data: {
+      ...tenant, name: "Synthetic channel fixture", connectorType: "test-shop", status: "active",
+    } });
+    const account = await tx.commercePlatformAccount.create({ data: {
+      ...tenant, installationId: installation.id, platformType: "test-shop", providerNamespace: "local-fixture",
+      externalAccountId: "tariff-fixture", name: "Synthetic shop account", status: "active",
+    } });
+    await tx.commerceChannel.create({ data: {
+      ...tenant, accountId: account.id, externalChannelId: "ap04-12", name: "Synthetic tariff channel",
+      kind: "shop", locale: "en", currency: "EUR", status: "active",
+    } });
+  });
+}
 if (process.env.E2E_SALES_EXPORT_EVIDENCE === "1") {
   process.env.ORBIT_SALES_CROSS_BORDER_PROJECT_ID = projectId;
   delete process.env.ORBIT_SALES_VIES_PROJECT_ID;
@@ -201,19 +218,23 @@ const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";
 const planningFixture = process.env.E2E_AP04_03 === "1";
 const warehouseWorkspaceFixture = process.env.E2E_AP04_11 === "1";
 const articleStudioFixture = process.env.E2E_ODS06 === "1" && process.env.E2E_STUDIO === "full";
-if (favoritesFixture || planningFixture || warehouseWorkspaceFixture || articleStudioFixture) {
+if (favoritesFixture || planningFixture || warehouseWorkspaceFixture || articleStudioFixture || channelTariffFixture) {
   const { defaultEntitlements, setEntitlementsResolver } =
     await import("../apps/api/src/platform/entitlements/entitlements.ts");
   const baseline = defaultEntitlements();
   const licensed = defaultEntitlements(true);
   const { modulesAllowed, license } = licensed;
   if (!modulesAllowed || !license) throw new Error("Missing test entitlements");
-  const primary = favoritesFixture ? {
+  const extraModules = [
+    ...(favoritesFixture ? ["representatives"] : []),
+    ...(channelTariffFixture ? ["commerce"] : []),
+  ];
+  const primary = extraModules.length ? {
     ...licensed,
-    modulesAllowed: new Set([...modulesAllowed, "representatives"]),
+    modulesAllowed: new Set([...modulesAllowed, ...extraModules]),
     license: {
       ...license,
-      modules: { ...license.modules, representatives: "active" as const },
+      modules: { ...license.modules, ...Object.fromEntries(extraModules.map(id => [id, "active" as const])) },
     },
   } : licensed;
   setEntitlementsResolver((id) => (id === workspaceId ? primary : baseline));

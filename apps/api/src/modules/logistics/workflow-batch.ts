@@ -1,3 +1,4 @@
+import { assertBoundShipmentChannel } from "./shipment-tariff.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -22,7 +23,7 @@ import { authorize } from "../../platform/tenancy/permissions.ts";
 import { DomainError, hash } from "../../shared.ts";
 import { requireProductOperationAllowed } from "../inventory/contract.ts";
 import { WRITE } from "./permissions.ts";
-import { previewShipmentOperation, shipmentLabel } from "./service.ts";
+import { previewShipmentOperation, shipment, shipmentLabel } from "./service.ts";
 import { requireShipmentWorkflow } from "./workflow-access.ts";
 import {
   bookWorkflowShipment,
@@ -181,7 +182,8 @@ async function assess(
         action === "handover",
       ),
     );
-    return { ...base, status: "ready" };
+    const channelRevision = await assertBoundShipmentChannel(tx, scope, await shipment(tx, scope, shipmentId));
+    return { ...base, status: "ready", ...(channelRevision && { channelRevision }) };
   } catch (error) {
     if (isKnownFailure(error)) return fail(error.code);
     throw error;
@@ -308,6 +310,8 @@ async function processLocalEntry(
             labelFileId: assessed.labelFileId,
           });
         }
+        if (assessed.channelRevision !== entry.channelRevision)
+          return outcome(entry, "failed", { code: "SHIPPING_TARIFF_PREVIEW_CHANGED" });
         await handoverWorkflowShipment(tx, scope, entry.shipmentId, {
           expectedVersion: entry.version,
           confirmed: true,
@@ -346,6 +350,7 @@ async function processBookingEntry(scope: Scope, id: string, index: number) {
       shipmentId: entry.shipmentId,
       version: entry.version,
       status: "processing",
+      ...(entry.channelRevision && { channelRevision: entry.channelRevision }),
       claim: { token, until: new Date(now.getTime() + claimMs).toISOString() },
     };
     await writeEntries(tx, scope, id, entries);
@@ -357,7 +362,11 @@ async function processBookingEntry(scope: Scope, id: string, index: number) {
   let confirmedAbsent = false;
   try {
     if (entry.status === "ready") {
-      await bookWorkflowShipment(scope, entry.shipmentId, entry.version);
+      await bookWorkflowShipment(scope, entry.shipmentId, entry.version, async tx => {
+        const revision = await assertBoundShipmentChannel(tx, scope, await shipment(tx, scope, entry.shipmentId));
+        if (revision !== entry.channelRevision)
+          throw new DomainError("SHIPPING_TARIFF_PREVIEW_CHANGED", 409);
+      });
     } else {
       // A stale claim or an unresolved outcome may have reached the carrier.
       const reconciled = await reconcileWorkflowBooking(

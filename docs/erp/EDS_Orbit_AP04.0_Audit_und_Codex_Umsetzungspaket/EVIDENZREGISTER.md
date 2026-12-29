@@ -150,8 +150,10 @@ the mainline migration replay. AP04.11 carries no catalog IDs.
 
 The [AP04.12 acceptance record](AP04.12_IMPLEMENTATION.md) links the local
 Commerce read snapshots, OAuth and MCP authorization, owner-reviewed
-stock block and migration rehearsal. BST-017, VSA-014 and VSR-010 retain
-their AP06 integration blockers.
+stock block and migration rehearsal. The
+[Commerce closeout](AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477)
+records the AP06 channel integration for BST-017, BST-025, BST-026, VSA-014
+and VSR-010. The five IDs retain explicit acceptance status in [status.json](status.json).
 
 ## AP04.F architecture evidence
 

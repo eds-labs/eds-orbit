@@ -2447,15 +2447,17 @@
     {
       "requirementId": "BST-017",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-017",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "apps/api/tests/commerce-channels.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -2464,9 +2466,10 @@
         "Observed — The availability query contains no sales-channel dimension; Inventory model contains no channel-specific stock allocation or buffer rule.",
         "Gap or follow-up — Define scoped channel policy and protect publication against concurrent consumption and stale reads.",
         "Audit dependencies — BST-010, BST-025, module:inventory, module:commerce",
-        "Local AP06.06 applies channel and article safety stock, percentage and fixed buffers, warehouse eligibility and caps in an Inventory allocation preview and commit."
+        "Local AP06.06 applies channel and article safety stock, percentage and fixed buffers, warehouse eligibility and caps in an Inventory allocation preview and commit.",
+        "AP04.12 local Commerce closeout on main 67897477 — AP06 allocation, fixed and percentage buffer, inherited policy and stale revision checks passed locally. A higher buffer preserves existing covered quantity."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T09:04:14Z"
     },
     {
       "requirementId": "BST-018",
@@ -2628,13 +2631,15 @@
       "requirementId": "BST-025",
       "status": {
         "database": "verified",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.02_IMPLEMENTATION.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-025"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#bst-025",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "apps/api/tests/commerce-channels.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -2642,17 +2647,18 @@
         "AP04.02 local acceptance — Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
         "Observed — Base available calculation consumes reservation once, but no buffer, mapping or external publishable-stock dimension exists.",
         "Gap or follow-up — Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.",
-        "Audit dependencies — BST-002, BST-017, module:inventory, module:commerce"
+        "Audit dependencies — BST-002, BST-017, module:inventory, module:commerce",
+        "AP04.12 local Commerce closeout on main 67897477 — AP06 listing availability, snapshot and delta, channel disablement and coverage fences passed locally. Platform publication remains a separate pilot gate."
       ],
-      "lastReviewedAt": "2026-12-20T12:31:00Z"
+      "lastReviewedAt": "2026-12-29T09:04:14Z"
     },
     {
       "requirementId": "BST-026",
       "status": {
         "database": "verified",
-        "backend": "verified",
-        "frontend": "verified",
-        "tests": "verified"
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
       "evidence": [
         "docs/erp/requirements/sales-order-workflow-acceptance.md",
@@ -2666,7 +2672,9 @@
         "docs/IMPLEMENTATION_STATUS.md#erp-automatic-backlog-allocation-from-receipts-local",
         "apps/api/tests/sales-receipt-allocation.integration.test.ts",
         "apps/api/tests/purchasing-order-receipts.integration.test.ts",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.06.md",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "apps/api/tests/commerce-channels.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -2677,9 +2685,10 @@
         "Gap or follow-up — Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
         "Audit dependencies — BST-003, BST-016, module:inventory, module:sales, module:commerce",
         "Positive native Inventory receipts can allocate the received quantity to open Sales backlog in one scoped transaction. Local evidence covers exact priority, scoped authorization, existing reservations and replay.",
-        "Local AP06.06 checks physical slices and existing native reservations and channel commitments under the Inventory project lock. Native external order handoff remains in AP08.39."
+        "Local AP06.06 checks physical slices and existing native reservations and channel commitments under the Inventory project lock. Native external order handoff remains in AP08.39.",
+        "AP04.12 local Commerce closeout on main 67897477 — Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy."
       ],
-      "lastReviewedAt": "2026-12-28T19:00:00Z"
+      "lastReviewedAt": "2026-12-29T09:04:14Z"
     },
     {
       "requirementId": "MER-001",
@@ -9860,14 +9869,16 @@
     {
       "requirementId": "VSA-014",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-014"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsa-014",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "apps/api/tests/commerce-channels.integration.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -9875,9 +9886,10 @@
         "AP04.12 local acceptance — Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
         "Observed — FinanceShipment.externalKey is a transaction idempotency key and service is provider text. No channel-level external method mapping exists.",
         "Gap or follow-up — Map external shop method IDs to approved internal shipping methods/account per scope and log unmapped cases.",
-        "Audit dependencies — EC-001, VSA-001, module:commerce, module:logistics"
+        "Audit dependencies — EC-001, VSA-001, module:commerce, module:logistics",
+        "AP04.12 local Commerce closeout on main 67897477 — Approved AP06.08 mapping, native parcel creation, foreign channel and stale handover checks passed. The native view shows the scoped decision in Chromium and WebKit."
       ],
-      "lastReviewedAt": "2026-12-20T20:48:36Z"
+      "lastReviewedAt": "2026-12-29T09:04:14Z"
     },
     {
       "requirementId": "VSA-015",
@@ -10124,14 +10136,16 @@
     {
       "requirementId": "VSR-010",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
         "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md",
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-010"
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/stock-logistics.md#vsr-010",
+        "docs/erp/EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "apps/api/tests/logistics-tariff-evaluator.test.ts"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
@@ -10139,9 +10153,10 @@
         "AP04.12 local acceptance — Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
         "Observed — Shipping create inputs carry no Commerce channel dimension or per-channel rate policy.",
         "Gap or follow-up — Define channel identity and configured shipping-rule overrides with explicit fallback for internal orders.",
-        "Audit dependencies — VSA-014, EC-001, module:commerce, module:logistics"
+        "Audit dependencies — VSA-014, EC-001, module:commerce, module:logistics",
+        "AP04.12 local Commerce closeout on main 67897477 — Channel priority, internal fallback, native tariff evidence and channel rule editing passed. The DE/EN rule control passed browser and scoped Axe checks."
       ],
-      "lastReviewedAt": "2026-12-20T20:48:36Z"
+      "lastReviewedAt": "2026-12-29T09:04:14Z"
     },
     {
       "requirementId": "VSR-011",

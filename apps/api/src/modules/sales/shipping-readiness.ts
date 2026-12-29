@@ -1,3 +1,4 @@
+import { commerceShipmentEnabled, readShipmentOrderChannel } from "../commerce/contract.ts";
 import { ZodError } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
@@ -198,6 +199,13 @@ export async function shippingPrerequisites(
   methodId: string | null | undefined,
 ) {
   const { method, reasons } = await shippingHeaderPrerequisites(tx, scope, order, methodId);
+  const channel = commerceShipmentEnabled() && methodId
+    ? await readShipmentOrderChannel(tx, scope, {
+        orderIds: [order.id], orderRevision: order.orderRevision ?? null, methodId,
+      })
+    : null;
+  if (channel?.status === "blocked") reasons.push("SHIPMENT_REVIEW_REQUIRED");
+
   if (methodId && method && order.destination) {
     try {
       await assertDeliveryShippingMethodTax(
@@ -219,7 +227,7 @@ export async function shippingPrerequisites(
     reasons.push(paymentReason(error));
   }
 
-  return { method, reasons };
+  return { method, reasons, channelRevision: channel?.status === "mapped" ? channel.revision : undefined };
 }
 
 async function evaluateOpenOrder(
@@ -296,7 +304,7 @@ async function evaluateOpenOrder(
   )
     reasons.push("PARTIAL_DELIVERY_DISABLED");
 
-  const { method, reasons: prerequisites } = await shippingPrerequisites(
+  const { method, reasons: prerequisites, channelRevision } = await shippingPrerequisites(
     tx, scope, order, order.deliveryDetails?.shippingMethod?.id,
   );
   reasons.push(...prerequisites);
@@ -335,6 +343,7 @@ async function evaluateOpenOrder(
     previewToken: pick.plan.previewToken,
     policyVersion: header.policyVersion,
     shippingMethod: method,
+    ...(channelRevision && { channelRevision }),
   });
   return {
     plan: pick.plan,

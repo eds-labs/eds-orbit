@@ -59,6 +59,28 @@ const now = new Date("2026-12-15T00:00:00Z");
 const base = { price: { amount: "9", currency: "EUR" }, reason: "BASE_RATE" };
 
 describe("AP04.09 shipping tariff evaluator", () => {
+  it("prefers an exact channel and preserves the internal standard and shared veto", () => {
+    const channelId = "00000000-0000-4000-8000-000000000031";
+    const channelRule: ShippingRule = {
+      ...rule, channelId, id: "00000000-0000-4000-8000-000000000032", priority: 1,
+      effect: { eligibility: "allow", price: { kind: "free" } },
+    };
+    const otherChannel = { ...channelRule, channelId: "00000000-0000-4000-8000-000000000033" };
+    const evaluate = (rules: ShippingRule[], selected?: string, facts = context, method = candidate) =>
+      evaluateShippingTariff(facts, method, rules, [zone], now, selected);
+    expect(evaluate([rule, channelRule])).toMatchObject({ ruleId: rule.id });
+    expect(evaluate([rule, otherChannel], channelId)).toMatchObject({ ruleId: rule.id });
+    expect(evaluate([rule, channelRule], channelId)).toMatchObject({ ruleId: channelRule.id, price: { amount: "0" } });
+    const higher = { ...channelRule, id: "00000000-0000-4000-8000-000000000034", priority: 2 };
+    expect(evaluate([rule, channelRule, higher], channelId)).toMatchObject({ ruleId: higher.id });
+    expect(evaluate([rule, channelRule, { ...higher, priority: 1 }], channelId)).toMatchObject({ reason: "PRIORITY_CONFLICT" });
+    expect(evaluate([rule, channelRule, { ...higher, conditions: { weightGrams: { max: 100 } } }],
+      channelId, { ...context, weightGrams: null })).toMatchObject({ reason: "CONTEXT_INCOMPLETE" });
+    const veto = { eligibility: "exclude", price: { kind: "base" } } as const;
+    expect(evaluate([{ ...rule, effect: veto }, channelRule], channelId)).toMatchObject({ reason: "RULE_EXCLUDED", ruleId: rule.id });
+    expect(evaluate([rule, channelRule], channelId, context, { ...candidate, safety: "blocked" })).toMatchObject({ reason: "SAFETY_BLOCKED" });
+  });
+
   it("uses inclusive grams and millimeters, scoped zones and zero-prefixed postcodes", () => {
     const rules = [
       {

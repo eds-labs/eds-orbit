@@ -15,11 +15,16 @@ export const shipmentCommerceEligibility = z.strictObject({
     decision: z.enum(["allowed", "blocked", "incomplete"]),
     reasonCodes: z.array(z.string()),
   }),
-  channel: z.strictObject({
-    status: z.literal("unsupported"),
-    reasonCode: z.enum(["CHANNEL_REQUIRED", "CHANNEL_INTEGRATION_UNSUPPORTED"]),
-    mapping: z.literal("unsupported"),
-  }),
+  channel: z.discriminatedUnion("status", [
+    z.strictObject({
+      status: z.literal("unsupported"),
+      reasonCode: z.enum(["CHANNEL_REQUIRED", "CHANNEL_INTEGRATION_UNSUPPORTED"]),
+      mapping: z.literal("unsupported"),
+    }),
+    z.strictObject({ status: z.literal("internal"), reasonCode: z.literal("INTERNAL_ORDER"), mapping: z.literal("not_applicable") }),
+    z.strictObject({ status: z.literal("mapped"), reasonCode: z.string(), mapping: z.literal("approved"), ruleScope: z.enum(["channel", "project", "base"]).optional() }),
+    z.strictObject({ status: z.literal("blocked"), reasonCode: z.string(), mapping: z.enum(["approved", "unavailable"]) }),
+  ]),
 });
 
 export const shipmentCommerceList = z.strictObject({

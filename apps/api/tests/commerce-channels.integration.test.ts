@@ -1412,27 +1412,76 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expect(await stockState()).toEqual({ onHand: 2, reserved: 1, bound: 0 });
 
     const shipmentPath = path(first.channelId) + `/orders/${receipt.orderRef}/shipments`;
+    const shippingPath = "/finance/shipping";
+    expectStatus(await member(ownerPath(first.channelId) + "/methods/shipping/delivery", "PUT", {
+      expectedRevision: 1, targetId: fixture.shipping.id,
+    }), 200);
+    const ruleFields = {
+      name: "Synthetic channel tariff", methodId: fixture.shipping.id, zoneId: null,
+      priority: 10, validFrom: "2020-01-01T00:00:00Z", validUntil: null, enabled: true,
+      conditions: {}, effect: { eligibility: "allow", price: { kind: "fixed", amount: "3.20", currency: "EUR" } },
+    };
+    expectStatus(await member(shippingPath + "/tariffs/rules", "POST", {
+      ...ruleFields, code: "FOREIGN-CHANNEL", channelId: randomUUID(),
+    }), 404);
+    const tariff = await member(shippingPath + "/tariffs/rules", "POST", {
+      ...ruleFields, code: "INTAKE-A", channelId: first.channelId,
+    });
+    expectStatus(tariff, 200);
+    const delivery = await scoped(primary.workspaceId, primary.projectId, async tx => {
+      const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
+      const line = await tx.financeSaleLine.findFirstOrThrow({ where: { orderId } });
+      return tx.financeDelivery.create({ data: {
+        ...tenant, id: randomUUID(), orderId, externalKey: "lifecycle-testing", requestHash: "fixture",
+        deliveredOn: new Date(), lines: [{ lineId: line.id, quantity: 1 }],
+      } });
+    });
+    const lines = delivery.lines as { lineId: string; quantity: number }[];
+    const recipient = { name: "Synthetic recipient", street: address.street,
+      city: address.city, postalCode: address.postalCode, country: "DE" };
+    const draft = { deliveryId: delivery.id, lines, parcel: {
+      weightGrams: 250, lengthMm: 200, widthMm: 100, heightMm: 80, recipient,
+    } };
+    expectStatus(await member(shippingPath, "POST", {
+      ...draft, externalKey: randomUUID(), carrier: "manual", service: "standard",
+      parcel: { ...draft.parcel, sender: recipient },
+    }), 409);
+    const preview = await member(shippingPath + "/tariffs/preview", "POST", draft);
+    expectStatus(preview, 200);
+    expect(preview.json().options).toMatchObject([{
+      decision: { ruleId: tariff.json().id, price: { amount: "3.20", currency: "EUR" } },
+    }]);
+    const created = await member(shippingPath + "/managed", "POST", {
+      ...draft, externalKey: randomUUID(), methodId: fixture.shipping.id, methodVersion: fixture.shipping.version,
+      tariffDecisionKey: preview.json().options[0].decisionKey,
+    });
+    expectStatus(created, 200);
+    const shipmentId = created.json().shipmentId;
+    const channelRead = shippingPath + `/${shipmentId}/commerce-eligibility`;
+    const resolved = await member(channelRead);
+    expectStatus(resolved, 200);
+    expect(resolved.json().channel).toMatchObject({ status: "mapped", mapping: "approved", reasonCode: "RULE_APPLIED" });
+    expect((await member(channelRead + "?channelId=" + second.channelId)).json().channel)
+      .toMatchObject({ status: "blocked", reasonCode: "COMMERCE_SHIPMENT_CHANNEL_MISMATCH" });
+    expectStatus(await member(channelRead, "GET", undefined, foreign), 404);
+    expectStatus(await member(shippingPath + "/tariffs/rules/" + tariff.json().id, "PATCH", {
+      ...ruleFields, version: 1, priority: 11,
+    }), 200);
+    const stale = await member(shippingPath + `/${shipmentId}/dispatch`, "POST", {
+      externalKey: randomUUID(), confirmed: true,
+    });
+    expectStatus(stale, 409);
+    expect(stale.json().error.code).toBe("SHIPPING_TARIFF_PREVIEW_CHANGED");
+    expect((await member(channelRead)).json().revision).not.toBe(resolved.json().revision);
+    // Retain the AP06.08 fixture for an already booked external shipment.
     const shipment = await scoped(primary.workspaceId, primary.projectId, async tx => {
       const tenant = { workspaceId: primary.workspaceId, projectId: primary.projectId };
-      const orderRow = await tx.financeSaleOrder.findUniqueOrThrow({ where: { id: orderId } });
-      const line = await tx.financeSaleLine.findFirstOrThrow({ where: { orderId } });
-      const lines = [{ lineId: line.id, quantity: 1 }];
-      const delivery = await tx.financeDelivery.create({ data: {
-        ...tenant, id: randomUUID(), orderId, externalKey: "lifecycle-testing", requestHash: "fixture",
-        deliveredOn: new Date(), lines,
-      } });
       const label = await tx.file.create({ data: {
         ...tenant, id: randomUUID(), moduleId: "logistics", key: randomUUID(), mime: "application/pdf",
         size: 0, sha256: "0".repeat(64), encryption: "fixture", createdBy: primary.userId,
       } });
-      return tx.financeShipment.create({ data: {
-        ...tenant, id: randomUUID(), deliveryId: delivery.id, companyId: orderRow.releaseCompanyId!,
-        bookingId: "fixture-booking", labelFileId: label.id,
-        externalKey: "shipment-ap06-08", requestHash: "fixture", carrier: "manual", service: "standard",
-        providerReference: "lifecycle-fixture", lines, bookingState: "booked",
-        parcel: { weightGrams: 250, lengthMm: 200, widthMm: 100, heightMm: 80,
-          sender: { name: "Synthetic dispatch", street: address.street, city: address.city, postalCode: address.postalCode, country: "DE" },
-          recipient: { name: "Synthetic recipient", street: address.street, city: address.city, postalCode: address.postalCode, country: "DE" } },
+      return tx.financeShipment.update({ where: { id: shipmentId }, data: {
+        bookingId: "fixture-booking", labelFileId: label.id, bookingState: "booked",
         trackingNumber: "NO-EXPORT-BEFORE-HANDOFF", status: "label_created",
       } });
     });
@@ -1551,6 +1600,14 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     expectStatus(availability, 200);
     expect(availability.json()).toMatchObject({ allocatedQuantity: 1, publishableQuantity: 1, unitCode: "piece" });
     expect(availability.headers["cache-control"]).toBe("private, no-store");
+    const bufferPath = channelPath(winnerChannel) + "/rule";
+    const raised = await member(bufferPath, "PUT", { expectedRevision: 0, policy: { bufferUnits: 1 } });
+    expectStatus(raised, 200);
+    const stillBacked = await machine(key.token, `${connector}/stock/availability?listingId=${input.listingId}`);
+    expectStatus(stillBacked, 200);
+    expect(stillBacked.json()).toMatchObject({ allocatedQuantity: 1, publishableQuantity: 1 });
+    expectStatus(await member(bufferPath, "PUT", { expectedRevision: raised.json().revision, policy: {} }), 200);
+
     const channelStatus = `/commerce/channels/${winnerChannel}/status`;
     const inactive = await member(channelStatus, "POST", { status: "inactive", expectedRevision: 1 });
     expectStatus(inactive, 200);
@@ -1740,8 +1797,24 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       return { listingId: input.listingId, warehouseId: warehouse.id };
     });
     const offlinePreview = `${channelPath(winnerChannel)}/availability?${new URLSearchParams(offline)}`;
+    const beforeBuffer = await member(offlinePreview);
+    expectStatus(beforeBuffer, 200);
+    expect(beforeBuffer.json().availableQuantity).toBe(6);
+    const rulePath = channelPath(winnerChannel) + "/rule";
+    const previousRule = await member(rulePath);
+    expectStatus(previousRule, 200);
+    const buffered = await member(rulePath, "PUT", {
+      expectedRevision: previousRule.json().revision,
+      policy: { safetyStock: 1, bufferBasisPoints: 1000, bufferUnits: 1 },
+    });
+    expectStatus(buffered, 200);
+    expectStatus(await member(path, "POST", {
+      ...offline, unitCode: "piece", quantity: 1, requestRef: randomUUID(),
+      expectedStockRevision: beforeBuffer.json().stockRevision,
+    }), 409);
     const offlineStock = await member(offlinePreview);
     expectStatus(offlineStock, 200);
+    expect(offlineStock.json().availableQuantity).toBe(3);
     const occurredAt = new Date(Date.now() - 500).toISOString();
     const budget = { validFrom: new Date(Date.now() - 1000).toISOString(), validUntil: new Date(Date.now() + 1500).toISOString() };
     const offlineInput = { ...offline, unitCode: "piece", quantity: 2, requestRef: randomUUID(), budget,
@@ -1750,6 +1823,8 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     vi.stubEnv("ORBIT_COMMERCE_STOCK_SIMULATOR", "true");
     const opened = await member(path, "POST", offlineInput);
     expectStatus(opened, 201);
+    const restoredRule = await member(rulePath, "PUT", { expectedRevision: buffered.json().revision, policy: {} });
+    expectStatus(restoredRule, 200);
     const budgetId = opened.json().id;
     const view = await machine(key.token, `${connector}/stock/budgets/${budgetId}`);
     expectStatus(view, 200);
@@ -1786,7 +1861,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     });
     expectStatus(await member(operatorDetail, "GET", undefined, foreign), 404);
     expect((await member(offlinePreview)).json().availableQuantity).toBe(5);
-    expectStatus(await member(`${channelPath(winnerChannel)}/rule`, "PUT", { expectedRevision: 0, policy: { priority: 1 } }), 200);
+    expectStatus(await member(rulePath, "PUT", { expectedRevision: restoredRule.json().revision, policy: { priority: 1 } }), 200);
     expectStatus(await member(`${channelPath(other.channelId)}/rule`, "PUT", { expectedRevision: 0, policy: { priority: 9 } }), 200);
     const group = await Promise.all([
       { channelId: winnerChannel, listingId: input.listingId },

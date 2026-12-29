@@ -1,3 +1,4 @@
+import { canSetShippingRuleChannel } from "../commerce/contract.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   ids,
@@ -34,10 +35,12 @@ function ruleView(row: RuleRow) {
     projectId: _projectId,
     createdAt: _createdAt,
     createdBy: _createdBy,
+    channelId,
     ...fields
   } = row;
   return shippingRuleView.parse({
     ...fields,
+    ...(channelId && { channelId }),
     id: ruleId,
     revisionId: id,
     validFrom: row.validFrom.toISOString(),
@@ -150,6 +153,9 @@ async function validateReferences(
   if (!method || (rule.zoneId && !zone)) {
     throw new DomainError("SHIPPING_TARIFF_REFERENCE_INVALID", 409);
   }
+  if (rule.channelId && !(await canSetShippingRuleChannel(tx, scope, rule.channelId, rule.enabled))) {
+    throw new DomainError("SHIPPING_TARIFF_CHANNEL_UNAVAILABLE", 404);
+  }
   if (!rule.enabled) return;
   if (
     rule.conditions.postal &&
@@ -185,6 +191,7 @@ async function saveRevision(
     data: {
       ...ids(scope),
       ...input,
+      channelId: input.channelId ?? null,
       ruleId,
       version,
       createdBy: scope.userId,
@@ -214,10 +221,14 @@ export async function createTariffRule(
       where: { ...tenant(scope), ruleId: existing.id },
       orderBy: { version: "desc" },
     });
+    if (revision.channelId && !(await canSetShippingRuleChannel(tx, scope, revision.channelId, false)))
+      throw new DomainError("SHIPPING_TARIFF_CHANNEL_UNAVAILABLE", 404);
     const view = ruleView(revision);
     const { id: _id, revisionId: _revisionId, version, ...old } = view;
+    const { channelId, ...fields } = input;
     const normalized = {
-      ...input,
+      ...fields,
+      ...(channelId && { channelId }),
       validFrom: new Date(input.validFrom).toISOString(),
       validUntil: input.validUntil
         ? new Date(input.validUntil).toISOString()
@@ -243,10 +254,12 @@ export async function reviseTariffRule(
     orderBy: { version: "desc" },
   });
   if (!row) throw new DomainError("SHIPPING_TARIFF_RULE_NOT_FOUND", 404);
+  if (row.channelId && !(await canSetShippingRuleChannel(tx, scope, row.channelId, false)))
+    throw new DomainError("SHIPPING_TARIFF_CHANNEL_UNAVAILABLE", 404);
   if (row.version !== input.version)
     throw new DomainError("SHIPPING_TARIFF_VERSION_CONFLICT", 409);
   const { version, ...data } = input;
-  return saveRevision(tx, scope, id, version + 1, { ...data, code: row.code });
+  return saveRevision(tx, scope, id, version + 1, { ...data, channelId: data.channelId === undefined ? row.channelId : data.channelId, code: row.code });
 }
 
 export async function evaluateConfiguredShippingTariffs(
@@ -255,13 +268,14 @@ export async function evaluateConfiguredShippingTariffs(
   context: TariffContext,
   candidates: readonly TariffCandidate[],
   at: Date,
+  channelId?: string,
 ) {
   const [{ items: rules }, { items: zones }] = await Promise.all([
     listShippingRules(tx, scope),
     listShippingZones(tx, scope),
   ]);
   return candidates.map((candidate) =>
-    evaluateShippingTariff(context, candidate, rules, zones, at),
+    evaluateShippingTariff(context, candidate, rules, zones, at, channelId),
   );
 }
 

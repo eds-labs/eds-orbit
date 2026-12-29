@@ -175,3 +175,5 @@ async function enabledForReader(tx: DbTx, scope: Scope, actor?: CommerceChannelA
     throw error;
   }
 }
+
+export { canReadShipmentCommerce, canSetShippingRuleChannel, commerceShipmentEnabled, hasCommerceOrderForShipmentLines, readShipmentOrderChannel, shipmentRuleChannelOptions } from "./shipment-channel.ts";
