@@ -327,7 +327,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           { label: "Synthetic device" },
         );
         expect(result.statusCode).toBe(200);
-        return result.json() as { deviceId: string; code: string };
+        const { deviceId, code } = result.json() as {
+          deviceId: string;
+          code: string;
+        };
+        return { deviceId, code };
       };
       expect(
         (
