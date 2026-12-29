@@ -149,6 +149,14 @@ const panel = {
     license: "sales",
     data: "sales.partner-history",
   },
+  commerce: {
+    label: text("E-Commerce", "E-commerce"),
+    permission: "commerce.read",
+    license: "commerce",
+    data: "commerce.partner.customer-context",
+    quick: true,
+    own: true,
+  },
   purchasing: {
     label: text("Einkaufshistorie", "Purchasing history"),
     permission: "purchasing.prices.read",
@@ -262,6 +270,7 @@ const detailGroups = [
     entries: [
       "changes",
       "sales",
+      "commerce",
       "purchasing",
       "finance",
       "contracts",
@@ -336,6 +345,7 @@ export function partnerQuickEditStandardLayout(
     "contacts",
     "profiles",
     "conversation",
+    "commerce",
     "changes",
   ] as const;
   return {

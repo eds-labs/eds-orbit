@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { commercePartnerOrderSourceView } from "./commerce-partner-history.ts";
 import { salesInvoiceSettlement } from "./sales-settlement.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
 
@@ -10,6 +11,10 @@ export const salesPartnerDocumentKinds = [
   "correction",
 ] as const;
 const documentKind = z.enum(salesPartnerDocumentKinds);
+const orderOrigin = z.enum([
+  "orbit",
+  ...commercePartnerOrderSourceView.shape.origin.options,
+]);
 const uuid = z.uuid().toLowerCase();
 const day = z.iso.date();
 
@@ -28,6 +33,9 @@ export const partnerHistoryQuery = z
     afterId: uuid.optional(),
     afterKind: documentKind.optional(),
     q: z.string().trim().max(160).optional(),
+    origin: orderOrigin.optional(),
+    channelId: uuid.optional(),
+    externalOrderNumber: z.string().trim().min(1).max(160).optional(),
     from: day.optional(),
     to: day.optional(),
   })
@@ -37,7 +45,13 @@ export const partnerHistoryQuery = z
       Boolean(afterCreatedAt) === Boolean(afterId) &&
       Boolean(afterKind) === Boolean(afterId && kind === "all"),
   )
-  .refine(({ from, to }) => !from || !to || from <= to);
+  .refine(({ from, to }) => !from || !to || from <= to)
+  .refine(
+    ({ kind, origin, channelId, externalOrderNumber }) =>
+      kind === "all" ||
+      kind === "order" ||
+      !(origin || channelId || externalOrderNumber),
+  );
 
 export const partnerHistoryView = z.object({
   items: z
@@ -53,6 +67,8 @@ export const partnerHistoryView = z.object({
         documentDate: day.optional(),
         originalInvoiceId: uuid.optional(),
         settlement: salesInvoiceSettlement.optional(),
+        origin: orderOrigin.optional(),
+        commerce: commercePartnerOrderSourceView.optional(),
       }),
     )
     .max(100),

@@ -6,8 +6,8 @@ The current local status is `partial`. The partner record projects native Sales,
 
 - [`GET /api/projects/:projectId/finance/sales/partners/:id/history`](../../../apps/api/src/modules/sales/routes.ts) uses `FinanceCounterparty.id` as the partner key. It requires the existing Sales read permission, effective project/organization activation, membership and entitlement. The `finance` URL prefix follows the existing Sales routes and uses the Sales guard. CRM management and Finance ledger permissions are independent.
 - [CRM reverse identity lookup](../../../apps/api/src/modules/crm/contract.ts) selects only the associated company ID in the caller's workspace and project. A partner without a matching company and a foreign partner both yield a 404 through the same query.
-- [Sales history projection](../../../apps/api/src/modules/sales/partner-history.ts) returns `{items, next}` for one `kind` (`offer`, `order`, `delivery`, `invoice`), with at most 100 records per page ordered by `createdAt` and stable UUID. The optional `afterCreatedAt` and `afterId` pair carries the next cursor. Rows contain identity, reference, creation date, available state and offer revision. Sales snapshots, invoice PDFs, tax data, accounting data and CRM contacts remain outside this response. The endpoint sends `Cache-Control: private, no-store`.
-- [CRM customer record panel](../../../apps/web/src/modules/crm/partner-sales-history.tsx) uses the authorized source query on expansion. It renders a localized selection, loading, error, empty and unavailable states, and backward/forward paging. Issued invoices use the existing protected Sales PDF route. Offers, orders and delivery notes currently display metadata; direct browser detail views for these records remain open.
+- [Sales history projection](../../../apps/api/src/modules/sales/partner-history.ts) returns `{items, next}` for one document kind or the authorized mixed view. Pages contain at most 100 records, ordered by creation time and stable ID, with a document-kind tie-breaker in the mixed view. The optional Commerce filters apply to order rows before pagination. Responses use `Cache-Control: private, no-store`.
+- The [CRM customer record panel](../../../apps/web/src/modules/crm/partner-sales-history.tsx) loads the authorized source on expansion. It uses localized available, empty and unavailable states and cursor paging. Offers, orders, delivery notes and issued invoices open their exact native records. Issued invoices use the existing protected Sales PDF route.
 
 ## Finance history
 
@@ -77,11 +77,48 @@ Work tasks are associated explicitly by their native task number. The Work servi
 
 Calendar sessions use a separate explicit relation. The organizer confirms the exact native session and needs both CRM and Collaboration write rights. The list applies current participant membership before pagination. A busy-only reader receives no title, link or count through CRM, including a CRM owner who was not made a participant. The native meeting remains in Collaboration.
 
+## Commerce identities and channel orders
+
+Commerce owns external customer identities, platform accounts, channels and order imports.
+The partner read at `GET /api/projects/:projectId/commerce/partners/:id/customer-context`
+accepts `kind=identities|channels`, an optional `after` UUID and a page size from 1 to 100.
+It checks current project membership, Commerce read and availability, and current CRM or
+Sales read and availability. The canonical partner resolves its Sales profile in the same
+workspace and project. The identity view returns the external customer reference and
+limited account labels. The channel view returns each proven channel once, with its current
+account and channel status. An account's unused channels are excluded.
+
+The existing [Sales history](../../../apps/api/src/modules/sales/partner-history.ts) and
+[native order record](../../../apps/api/src/modules/sales/record.ts) use the
+[Commerce-owned order source](../../../apps/api/src/modules/commerce/partner-history.ts)
+after their existing Sales authorization. It admits a source only when the import's durable
+native order ID and customer match the native draft or release snapshot in the same project.
+The channel appears from the native draft onward. The external number appears once the
+current receipt is materialized. A newer receipt awaiting processing or review can update
+the import header early. The number remains hidden during that interval.
+Clarification before draft creation remains in Commerce. Replay, release,
+and changes to current identity mappings preserve history. Native customer reassignment
+can suppress conflicting Commerce metadata independently of the native order.
+Archived channels can remain visible in historical reads.
+
+Sales applies the authorized origin, channel and external number filters before cursor
+pagination. The exact native order endpoint checks access again. Without Commerce access,
+the native Sales history remains available and Commerce filters are rejected. The member
+views keep responses private and non-cacheable. Project and organization activation,
+entitlement and current roles govern reads. Intake, review and stock handoff flags govern
+their separate workflows.
+
+CRM and the quick and full Sales and CRM Studio views use the same read-only sources.
+The Studio sections are `sales.customer.commerce` and `crm.partner.panel.commerce`.
+The original Sales history and order detail retain native references, document navigation
+and snapshots. All customer reads use the existing tables and RLS. Roll back the application
+projection and layouts if needed. No backfill or schema rollback is required.
+
 ## Source contract and coverage
 
 | IDs | Owner and current source | Remaining AP02 work |
 | --- | --- | --- |
-| KUN-056, KUN-057, KUN-058, KUN-059, KUN-067 | [Sales](../../../apps/api/src/modules/sales/service.ts) owns the offer → order → delivery → invoice chain. This slice exposes all native types through the CRM panel. | Native exact offer, order, delivery and invoice links are implemented. KUN-067 still needs the AP06 mapping for external channel orders. |
+| KUN-056, KUN-057, KUN-058, KUN-059, KUN-067 | [Sales](../../../apps/api/src/modules/sales/service.ts) owns the offer → order → delivery → invoice chain. This slice exposes all native types through the CRM panel. | Native exact offer, order, delivery and invoice links are implemented. Verified Commerce intake references enrich the same native order row starting with the draft. |
 | KUN-040, KUN-060, KUN-076 | Native Finance shows scoped open items, accounting credit notes and payment allocations with correction states and document drilldowns. | An overall partner balance summary and reporting as of a historical date remain open. |
 | KUN-075 | Posted Finance net document turnover by partner, Finance booking period and native currency. Original and reversal events keep their own dates. | Unposted Sales activity and broader account analytics have separate source contracts. |
 | KUN-049 | [Module catalog](../../../packages/module-contracts/src/catalog.ts) reserves Representatives as planned. | AP07 must supply an authorized, effective-dated association. |
@@ -91,7 +128,7 @@ Calendar sessions use a separate explicit relation. The organizer confirms the e
 | KUN-061 | Native Support tickets are explicitly associated with the scoped CRM partner, listed under both active read scopes, and opened at their native detail. | Support's existing project-level ticket read remains the source rule. |
 | KUN-062, KUN-063 | Support tickets and Logistics returns exist. A service repair or warranty lifecycle is not implemented. | AP07 must provide repair/warranty objects, product/serial reference and source permissions. |
 | KUN-064 | Native Logistics returns and outbound shipments appear under independent Logistics read authority. Detail links include the verified original shipment and bounded tracking events. | Purchasing supplier returns and service repair or warranty records retain their separate owners. |
-| KUN-065, KUN-066 | CRM local `externalKey` and Sales origin/replay keys already have distinct local semantics. | AP06 owns source/account/channel to partner mapping; preserve uniqueness and privacy at that boundary. |
+| KUN-065, KUN-066 | Commerce projects scoped customer identities, platform accounts and channels proven by native customer orders. | The lookup and browser acceptance are tracked in the four-layer matrix. |
 | KUN-071, LIE-055 | Typed Inventory attributes are scoped to articles and variants. | Await AP05 scoped custom-field definitions, validation and lifecycle for partner objects. |
 | KUN-072, LIE-056 | [Inventory classification](../../../apps/api/src/modules/inventory/classification.ts) and Support ticket taxonomy are scoped to those owners. | The existing ERP vocabulary RLS admits the article domain. AP05 must authorize a typed partner assignment and a precisely scoped partner-domain policy. |
 | LIE-049 | The partner history pages supplier and customer contracts through the native company mapping and current object readers. The native Contracts detail rechecks access before opening revision history. | Files retain their separate native source authority. |

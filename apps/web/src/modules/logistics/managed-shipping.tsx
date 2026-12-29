@@ -1,5 +1,7 @@
 "use client";
 
+import { ShipmentCommerceDecision } from "./shipment-commerce-decision";
+
 import { useFinanceAccess } from "./access";
 
 import { useState } from "react";
@@ -549,6 +551,7 @@ export function ManagedShipmentDetails({
             · {data.method.sender.name}, {data.method.sender.street},{" "}
             {data.method.sender.postalCode} {data.method.sender.city}
           </p>
+          {open && <ShipmentCommerceDecision path={path + "/commerce-eligibility"} L={L} />}
           {tariff.data && (
             <section
               aria-label={L(

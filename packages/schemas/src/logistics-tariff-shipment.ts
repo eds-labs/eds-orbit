@@ -32,6 +32,7 @@ export const shippingTariffSnapshot = z.strictObject({
     orderRevision: z.int().positive().nullable(),
     country: z.string().nullable(),
     parcelBasis: z.literal("actual_parcel"),
+    channelRevision: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
     safetyRevisions: z.array(
       z.strictObject({
         domain: z.enum(["country", "recall", "transport"]),

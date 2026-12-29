@@ -312,6 +312,7 @@
       "module:sales"
     ],
     "module:sales": [
+      "module:commerce",
       "module:crm",
       "module:finance",
       "module:inventory",
@@ -328,6 +329,7 @@
       "module:contracts"
     ],
     "module:logistics": [
+      "module:commerce",
       "module:purchasing",
       "module:sales",
       "module:inventory",

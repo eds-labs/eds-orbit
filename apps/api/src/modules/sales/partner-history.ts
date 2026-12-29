@@ -17,6 +17,7 @@ import {
   parseAmount,
   readIssuedInvoiceSettlements,
 } from "../finance/contract.ts";
+import { registeredCommercePartnerOrderSource } from "../../platform/modules/contributions.ts";
 import { DomainError } from "../../shared.ts";
 import { salesLineNet, salesLineTax } from "./line-amounts.ts";
 import { releasedOrderLegacyDraftReference } from "./order-reference.ts";
@@ -28,6 +29,7 @@ export {
 } from "../../../../../packages/schemas/src/sales-partner-history.ts";
 
 const isoDay = z.iso.date();
+const noOrderSource = Prisma.sql`NULL::text AS origin, NULL::jsonb AS commerce`;
 
 type HistoryItem = SalesPartnerHistory["items"][number];
 type HistoryRow = Pick<
@@ -41,6 +43,8 @@ type HistoryRow = Pick<
   financeId: string | null;
   documentTotal: string | null;
   originalInvoiceId: string | null;
+  origin: NonNullable<HistoryItem["origin"]> | null;
+  commerce: NonNullable<HistoryItem["commerce"]> | null;
 };
 
 export async function resolveSalesHistoryPartner(
@@ -65,7 +69,7 @@ function partnerOrders(scope: Scope, partner: Partner) {
     SELECT sale.id, sale."externalKey", sale."createdAt", sale.status,
            sale.version, sale."releaseVersion", sale."noChargeReplacement",
            sale."draftSnapshot", sale."draftReference", sale."draftRequestId",
-           sale."offerId", offer."acceptedAt",
+           sale."offerId", sale."immediateSale", offer."acceptedAt",
            COALESCE(sale."releaseSnapshot" ->> 'currency',
                     offer.snapshot ->> 'currency') AS currency
     FROM "FinanceSaleOrder" sale
@@ -182,12 +186,20 @@ export async function listPartnerHistory(
   input: unknown,
 ): Promise<SalesPartnerHistory> {
   const query = partnerHistoryQuery.parse(input);
-  const partner = await resolveSalesHistoryPartner(tx, scope, partnerId);
   const mixed = query.kind === "all";
   const detailed =
     mixed || query.kind === "correction" || query.details === "1";
+  const sourceFiltered = Boolean(
+    query.origin || query.channelId || query.externalOrderNumber,
+  );
   const requested = (kind: SalesPartnerDocumentKind) =>
-    mixed || query.kind === kind;
+    (mixed || query.kind === kind) && (!sourceFiltered || kind === "order");
+  const source = requested("order")
+    ? await registeredCommercePartnerOrderSource()?.(tx, scope, { partnerId })
+    : null;
+  if (sourceFiltered && !source)
+    throw new DomainError("SALES_ORDER_SOURCE_UNAVAILABLE", 403);
+  const partner = await resolveSalesHistoryPartner(tx, scope, partnerId);
   const includeCorrections =
     requested("correction") && (await canReadCorrections(tx, scope));
   const invoices = requested("invoice") || includeCorrections;
@@ -225,7 +237,7 @@ export async function listPartnerHistory(
              ${offerState} AS state, offer.revision,
              ${calendarDate(Prisma.sql`offer."createdAt"`, timezone)} AS "documentDate",
              NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
-             NULL::text AS "draftReference"
+             NULL::text AS "draftReference", ${noOrderSource}
       FROM "FinanceSaleOffer" offer
       WHERE offer."workspaceId" = ${scope.workspaceId}::uuid
         AND offer."projectId" = ${scope.projectId}::uuid
@@ -236,6 +248,27 @@ export async function listPartnerHistory(
     `);
   }
   if (requested("order")) {
+    // Native evidence distinguishes Orbit orders from orders of unknown origin.
+    const orderSource = source
+      ? Prisma.sql`
+      COALESCE(source_order.origin, CASE
+        WHEN sale."offerId" IS NOT NULL OR sale."immediateSale" OR EXISTS (
+          SELECT 1 FROM "SalesOrderReview" review
+          WHERE review."workspaceId" = ${scope.workspaceId}::uuid
+            AND review."projectId" = ${scope.projectId}::uuid
+            AND review."orderId" = sale.id
+            AND review."sourceKey" IS NULL
+            AND review.source ->> 'kind' = 'orbit'
+        ) THEN 'orbit'
+      END) AS origin,
+      CASE WHEN source_order."orderId" IS NOT NULL THEN jsonb_build_object(
+        'origin', source_order.origin,
+        'externalOrderNumber', source_order."externalOrderNumber",
+        'channelId', source_order."channelId",
+        'channelName', source_order."channelName"
+      ) END AS commerce
+    `
+      : noOrderSource;
     rowsFrom.push(Prisma.sql`
       SELECT 'order' AS kind, sale.id, sale."externalKey" AS reference, sale."createdAt", sale.status AS state,
              CASE WHEN sale.status = 'draft' THEN sale.version
@@ -247,14 +280,17 @@ export async function listPartnerHistory(
                ), sale."releaseVersion") END AS revision,
              ${calendarDate(Prisma.sql`sale."createdAt"`, timezone)} AS "documentDate",
              NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
-             CASE WHEN sale.status = 'draft' THEN sale."draftReference" END AS "draftReference"
+             CASE WHEN sale.status = 'draft' THEN sale."draftReference" END AS "draftReference",
+             ${orderSource}
       FROM partner_orders sale
+      ${source ? Prisma.sql`LEFT JOIN (${source}) source_order ON source_order."orderId" = sale.id` : Prisma.empty}
       WHERE TRUE ${filterSearch(
         query.q,
         Prisma.sql`sale."externalKey"`,
         (q) => Prisma.sql`
         ${matches(q, Prisma.sql`sale."draftReference"`)}
         OR ${matches(q, releasedOrderLegacyDraftReference)}
+        ${source ? Prisma.sql`OR ${matches(q, Prisma.sql`source_order."externalOrderNumber"`)}` : Prisma.empty}
         OR (sale.status = 'draft' AND ${snapshotLinesMatch(q, Prisma.sql`sale."draftSnapshot" -> 'lines'`)})
         OR EXISTS (
           SELECT 1 FROM "FinanceSaleLine" line
@@ -273,7 +309,7 @@ export async function listPartnerHistory(
              ${detailed ? "posted" : null}::text AS state, NULL::int AS revision,
              to_char(delivery."deliveredOn", 'YYYY-MM-DD') AS "documentDate",
              NULL::uuid AS "financeId", NULL::text AS "documentTotal", NULL::uuid AS "originalInvoiceId",
-             NULL::text AS "draftReference"
+             NULL::text AS "draftReference", ${noOrderSource}
       FROM partner_deliveries delivery
       WHERE TRUE ${filterSearch(
         query.q,
@@ -314,7 +350,7 @@ export async function listPartnerHistory(
                   ELSE ${calendarDate(Prisma.sql`invoice."createdAt"`, timezone)}
              END AS "documentDate",
              invoice."invoiceId" AS "financeId", invoice.snapshot->>'total' AS "documentTotal",
-             NULL::uuid AS "originalInvoiceId", NULL::text AS "draftReference"
+             NULL::uuid AS "originalInvoiceId", NULL::text AS "draftReference", ${noOrderSource}
       FROM partner_invoices invoice
       WHERE TRUE ${filterSearch(query.q, Prisma.sql`invoice.number`, (q) =>
         snapshotLinesMatch(q, Prisma.sql`invoice.snapshot -> 'lines'`),
@@ -327,7 +363,7 @@ export async function listPartnerHistory(
              'issued' AS state, NULL::int AS revision,
              to_char(correction."issueDate", 'YYYY-MM-DD') AS "documentDate",
              NULL::uuid AS "financeId", NULL::text AS "documentTotal", correction."originalInvoiceId",
-             NULL::text AS "draftReference"
+             NULL::text AS "draftReference", ${noOrderSource}
       FROM "SalesInvoiceCorrection" correction
       JOIN partner_invoices invoice ON invoice.id = correction."originalInvoiceId"
       WHERE correction."workspaceId" = ${scope.workspaceId}::uuid
@@ -357,6 +393,13 @@ export async function listPartnerHistory(
     ${invoices ? Prisma.sql`, partner_invoices AS (${partnerInvoices(scope)})` : Prisma.empty}
     SELECT * FROM (${Prisma.join(rowsFrom, " UNION ALL ")}) historical
     WHERE TRUE
+      ${query.origin ? Prisma.sql`AND origin = ${query.origin}` : Prisma.empty}
+      ${query.channelId ? Prisma.sql`AND commerce ->> 'channelId' = ${query.channelId}` : Prisma.empty}
+      ${
+        query.externalOrderNumber
+          ? Prisma.sql`AND ${matches(query.externalOrderNumber, Prisma.sql`commerce ->> 'externalOrderNumber'`)}`
+          : Prisma.empty
+      }
       ${query.from ? Prisma.sql`AND "documentDate" >= ${query.from}` : Prisma.empty}
       ${query.to ? Prisma.sql`AND "documentDate" <= ${query.to}` : Prisma.empty}
       ${after}
@@ -378,11 +421,15 @@ export async function listPartnerHistory(
       documentTotal,
       documentDate,
       originalInvoiceId,
+      origin,
+      commerce,
       ...row
     }): HistoryItem => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
       ...(draftReference && { draftReference }),
+      ...(origin && { origin }),
+      ...(commerce && { commerce }),
       ...(detailed && {
         kind,
         documentDate: isoDay.safeParse(documentDate).data,

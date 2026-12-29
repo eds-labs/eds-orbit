@@ -17,6 +17,7 @@ import {
   parcelMeasuresFromForm,
   PrepareManagedShipment,
 } from "./managed-shipping";
+import { ShipmentCommerceDecision } from "./shipment-commerce-decision";
 import { ParcelQuantityFields, readParcelQuantities } from "./parcel-lines";
 import {
   actualCostFields,
@@ -336,6 +337,7 @@ export function ShipmentWorkflowParcelCard({
         </h4>
         <ParcelStatus parcel={parcel} L={L} />
       </div>
+      <ShipmentCommerceDecision key={parcel.version} path={nativePath + "/commerce-eligibility"} L={L} />
       {selection && (
         <label className="support-check min-h-[var(--ods-mobile-touch-target)]">
           <input

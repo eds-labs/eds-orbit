@@ -1,3 +1,5 @@
+import { assertLegacyShipmentAllowed } from "./commerce-channel.ts";
+import { assertBoundShipmentChannel } from "./shipment-tariff.ts";
 import { publishParcelWorkflowEvent } from "./erp-events.ts";
 import { actualShippingCostInput } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
 import { shipmentViewForOperator, visibleActualShippingCost } from "./shipping-cost-access.ts";
@@ -207,6 +209,7 @@ async function insertShipment(
   }
   let companyId: string;
   if (!originShipmentId) {
+    if (!configuration) await assertLegacyShipmentAllowed(tx, s, i.deliveryId, i.lines);
     companyId = await validateOutboundShipment(
       tx,
       s,
@@ -352,6 +355,7 @@ export async function assertShipmentHandoff(
     shipmentItems,
   );
   requireProductOperationAllowed(assessment);
+  await assertBoundShipmentChannel(tx, scope, row);
   return assessment;
 }
 
@@ -471,8 +475,10 @@ export async function bookShipment(
     }
     if (row.leaseUntil && row.leaseUntil > new Date())
       return { row, token: null };
-    if (row.bookingState === "pending")
+    if (row.bookingState === "pending") {
       await requirePackagingNotReturned(tx, s, id);
+      await assertBoundShipmentChannel(tx, s, row);
+    }
     await requireConfiguredCarrierMode(
       tx,
       s,

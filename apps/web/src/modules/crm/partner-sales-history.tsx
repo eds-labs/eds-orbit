@@ -10,8 +10,15 @@ import {
   FieldLabel,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
+import {
+  CommerceOrderSource,
+  commercePartnerContextPath,
+  commercePartnerText,
+  useCommercePartnerRead,
+} from "@/platform/commerce/partner-source";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -29,6 +36,7 @@ import type {
   SalesPartnerDocumentKind,
   SalesPartnerHistory,
 } from "../../../../../packages/schemas/src/sales-partner-history";
+import type { CommercePartnerChannelPage } from "../../../../../packages/schemas/src/commerce-partner-history";
 import styles from "./partner-sales-history.module.css";
 
 const kinds = [
@@ -45,7 +53,20 @@ type Row = SalesPartnerHistory["items"][number] & {
   kind: SalesPartnerDocumentKind;
 };
 
-type Filters = { kind: Kind; q: string; from: string; to: string };
+type CommerceFilters = {
+  origin: NonNullable<Row["origin"]> | "";
+  channelId: string;
+  externalOrderNumber: string;
+};
+type Filters = CommerceFilters & { kind: Kind; q: string; from: string; to: string };
+const emptyCommerceFilters: CommerceFilters = {
+  origin: "",
+  channelId: "",
+  externalOrderNumber: "",
+};
+
+const origins = ["orbit", "shop", "marketplace"] as const;
+type Channel = CommercePartnerChannelPage["items"][number];
 type Visit = {
   filters: Filters;
   cursors: Array<Cursor | null>;
@@ -108,6 +129,12 @@ const text = {
     pagination: "Seiten der Verkaufsbelege",
     search: "Verkaufsbelege suchen",
     searchAction: "Suchen",
+    anyOrigin: "Alle Herkünfte",
+    anyChannel: "Alle Verkaufskanäle",
+    selectedChannel: "Ausgewählter Verkaufskanal",
+    moreChannels: "Weitere Verkaufskanäle laden",
+    channelFailed: "Verkaufskanäle konnten nicht geladen werden.",
+    commerceUnavailable: "E-Commerce-Daten sind für dich in diesem Projekt nicht verfügbar.",
     from: "Von",
     to: "Bis",
     invalidRange: "Das Enddatum muss am oder nach dem Startdatum liegen.",
@@ -168,6 +195,12 @@ const text = {
     pagination: "Sales document pages",
     search: "Search sales documents",
     searchAction: "Search",
+    anyOrigin: "All origins",
+    anyChannel: "All sales channels",
+    selectedChannel: "Selected sales channel",
+    moreChannels: "Load more sales channels",
+    channelFailed: "Could not load sales channels.",
+    commerceUnavailable: "E-commerce data is unavailable to you in this project.",
     from: "From",
     to: "To",
     invalidRange: "The end date must be on or after the start date.",
@@ -194,6 +227,7 @@ export function PartnerSalesHistory({
   const { identity, locale, project, revision } = useWorkspace();
   const sales = useShell().modules.find(({ id }) => id === "sales");
   const financeRead = useSalesSettlementFinanceRead();
+  const commerceRead = useCommercePartnerRead();
   const allowed =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
   const [expanded, setExpanded] = useState(false);
@@ -208,10 +242,11 @@ export function PartnerSalesHistory({
   const { title, unavailable } = text[locale];
   const content = allowed ? (
     <SalesHistory
-      key={`${scope}:${sales.access}:${financeRead}:${revision}`}
+      key={`${scope}:${sales.access}:${financeRead}:${commerceRead}:${revision}`}
       scope={scope}
       partnerId={partnerId}
       compact={collapsible}
+      commerceRead={commerceRead}
       returnContext={returnContext}
     />
   ) : (
@@ -241,11 +276,13 @@ function SalesHistory({
   scope,
   partnerId,
   compact,
+  commerceRead,
   returnContext,
 }: {
   scope: string;
   partnerId: string;
   compact: boolean;
+  commerceRead: boolean;
   returnContext?: PartnerSalesHistoryReturnContext;
 }) {
   const { locale, project } = useWorkspace();
@@ -263,30 +300,56 @@ function SalesHistory({
   const returnFocus = useRef(initial?.opener);
   const correctionUnavailable =
     initial?.filters.kind === "correction" && !financeRead;
+  const commerceUnavailable = Boolean(
+    !commerceRead &&
+      initial &&
+      (initial.filters.origin || initial.filters.channelId || initial.filters.externalOrderNumber),
+  );
+  const reset = correctionUnavailable || commerceUnavailable;
   const [filters, setFilters] = useState<Filters>(() => {
     if (!initial)
-      return { kind: returnContext ? "all" : "order", q: "", from: "", to: "" };
-    return correctionUnavailable
-      ? { ...initial.filters, kind: "all" }
-      : initial.filters;
+      return {
+        ...emptyCommerceFilters,
+        kind: returnContext ? "all" : "order",
+        q: "",
+        from: "",
+        to: "",
+      };
+    return {
+      ...initial.filters,
+      ...(!commerceRead && emptyCommerceFilters),
+      ...(correctionUnavailable ? { kind: "all" } : {}),
+    };
   });
   const [draftFilter, setDraftFilter] = useState(() => ({
     q: filters.q,
     from: filters.from,
     to: filters.to,
+    origin: filters.origin,
+    channelId: filters.channelId,
+    externalOrderNumber: filters.externalOrderNumber,
   }));
   const [cursors, setCursors] = useState<Array<Cursor | null>>(
-    correctionUnavailable ? [null] : (initial?.cursors ?? [null]),
+    reset ? [null] : (initial?.cursors ?? [null]),
   );
-  const [inspected, setInspected] = useState(initial?.inspected ?? null);
+  const [inspected, setInspected] = useState(reset ? null : initial?.inspected ?? null);
   const [invalidRange, setInvalidRange] = useState(false);
   const [visible, setVisible] = useState(true);
+  const [commerceRejected, setCommerceRejected] = useState(false);
   const cursor = cursors.at(-1);
   const { kind } = filters;
+  const showCommerce = commerceRead && !commerceRejected && (kind === "all" || kind === "order");
+  const sourceCopy = commercePartnerText[locale];
   const query = new URLSearchParams({ kind, details: "1", limit: "10" });
   if (filters.q) query.set("q", filters.q);
   if (filters.from) query.set("from", filters.from);
   if (filters.to) query.set("to", filters.to);
+  if (showCommerce) {
+    if (filters.origin) query.set("origin", filters.origin);
+    if (filters.channelId) query.set("channelId", filters.channelId);
+    if (filters.externalOrderNumber)
+      query.set("externalOrderNumber", filters.externalOrderNumber);
+  }
   if (cursor) {
     query.set("afterCreatedAt", cursor.createdAt);
     query.set("afterId", cursor.id);
@@ -300,6 +363,15 @@ function SalesHistory({
       ? resource.data
       : null;
   const error = visible && resource.errorPath === path ? resource.error : null;
+  useEffect(() => {
+    if (error?.code !== "SALES_ORDER_SOURCE_UNAVAILABLE") return;
+    visits.delete(scope);
+    setCommerceRejected(true);
+    setFilters((previous) => ({ ...previous, ...emptyCommerceFilters }));
+    setDraftFilter((previous) => ({ ...previous, ...emptyCommerceFilters }));
+    setCursors([null]);
+    setInspected(null);
+  }, [error, scope]);
   const next = history?.next;
   const rows: Row[] =
     history?.items.flatMap((row) => {
@@ -371,7 +443,11 @@ function SalesHistory({
   const page = cursors.length;
 
   function changeFilters(value: Filters) {
-    setFilters(value);
+    setFilters(
+      value.kind === "all" || value.kind === "order"
+        ? value
+        : { ...value, ...emptyCommerceFilters },
+    );
     setCursors([null]);
     setInspected(null);
   }
@@ -383,7 +459,12 @@ function SalesHistory({
     );
     setInvalidRange(invalid);
     if (invalid) return;
-    changeFilters({ kind, ...draftFilter, q: draftFilter.q.trim() });
+    changeFilters({
+      kind,
+      ...draftFilter,
+      q: draftFilter.q.trim(),
+      externalOrderNumber: draftFilter.externalOrderNumber.trim(),
+    });
   }
 
   function remember(row: Row, opener: "record" | "preview" = "record") {
@@ -482,7 +563,10 @@ function SalesHistory({
               const type = kinds.find(
                 (option) => option === event.currentTarget.value,
               );
-              if (type) changeFilters({ ...filters, kind: type });
+              if (!type) return;
+              if (type !== "all" && type !== "order")
+                setDraftFilter((current) => ({ ...current, ...emptyCommerceFilters }));
+              changeFilters({ ...filters, kind: type });
             }}
           >
             {kinds
@@ -532,9 +616,51 @@ function SalesHistory({
             }
           />
         </Field>
+        {showCommerce && (
+          <>
+            <Field>
+              <FieldLabel htmlFor={filterId + "-origin"}>{sourceCopy.origin}</FieldLabel>
+              <Select
+                id={filterId + "-origin"}
+                value={draftFilter.origin}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setDraftFilter({
+                    ...draftFilter,
+                    origin: origins.find((option) => option === value) ?? "",
+                  });
+                }}
+              >
+                <option value="">{copy.anyOrigin}</option>
+                {origins.map((origin) => (
+                  <option value={origin} key={origin}>{sourceCopy.origins[origin]}</option>
+                ))}
+              </Select>
+            </Field>
+            <CommerceChannelFilter
+              id={filterId + "-channel"}
+              partnerId={partnerId}
+              value={draftFilter.channelId}
+              onChange={(channelId) => setDraftFilter({ ...draftFilter, channelId })}
+            />
+            <Field>
+              <FieldLabel htmlFor={filterId + "-external-number"}>{sourceCopy.orderNumber}</FieldLabel>
+              <Input
+                id={filterId + "-external-number"}
+                type="search"
+                maxLength={160}
+                value={draftFilter.externalOrderNumber}
+                onChange={(event) =>
+                  setDraftFilter({ ...draftFilter, externalOrderNumber: event.currentTarget.value })
+                }
+              />
+            </Field>
+          </>
+        )}
         <Button type="submit">{copy.searchAction}</Button>
       </form>
       {invalidRange && <Alert kind="error">{copy.invalidRange}</Alert>}
+      {commerceRejected && <Alert>{copy.commerceUnavailable}</Alert>}
       {error ? (
         [401, 403, 404].includes(error.status) ? (
           <Alert>{copy.unavailable}</Alert>
@@ -556,6 +682,7 @@ function SalesHistory({
                       labels[row.state] &&
                       ` · ${labels[row.state]}`}
                   </span>
+                  {showCommerce && row.kind === "order" && <CommerceOrderSource {...row} />}
                   {actions(row)}
                   {row.kind === "invoice" && row.settlement && (
                     <SalesInvoiceSettlementPanel settlement={row.settlement} />
@@ -632,6 +759,7 @@ function SalesHistory({
                             {copy.revision} {row.revision}
                           </small>
                         )}
+                        {showCommerce && row.kind === "order" && <CommerceOrderSource {...row} />}
                       </th>
                       <td role="cell">
                         <span aria-hidden="true" className={styles.mobileLabel}>
@@ -743,5 +871,70 @@ function SalesHistory({
         )}
       </div>
     </div>
+  );
+}
+
+function CommerceChannelFilter({
+  id,
+  partnerId,
+  value,
+  onChange,
+}: {
+  id: string;
+  partnerId: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { locale, project } = useWorkspace();
+  const copy = text[locale];
+  const [after, setAfter] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<Channel[]>([]);
+  const path = commercePartnerContextPath(project.id, partnerId, "channels", after);
+  const resource = useResource<CommercePartnerChannelPage>(path);
+  const page = resource.path === path && !resource.loading ? resource.data : null;
+  const error = resource.errorPath === path && resource.error;
+  const denied = error && [401, 403, 404].includes(error.status);
+  const items = denied ? [] : [...previous, ...(page?.items ?? [])];
+  const missing = Boolean(value && !items.some(({ id: channelId }) => channelId === value));
+
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{commercePartnerText[locale].channel}</FieldLabel>
+      <Select
+        id={id}
+        disabled={Boolean(denied) || (!items.length && !value)}
+        value={denied ? "" : value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      >
+        <option value="">{copy.anyChannel}</option>
+        {!denied && missing && <option value={value}>{copy.selectedChannel}</option>}
+        {items.map((channel) => (
+          <option value={channel.id} key={channel.id}>
+            {channel.name} · {channel.account.name}
+          </option>
+        ))}
+      </Select>
+      {page?.next && !denied && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setPrevious(items);
+            setAfter(page.next);
+          }}
+        >
+          {copy.moreChannels}
+        </Button>
+      )}
+      {error && !denied && (
+        <Alert kind="error">
+          <p>{copy.channelFailed}</p>
+          <Button type="button" size="sm" variant="outline" onClick={resource.refresh}>
+            {locale === "de" ? "Erneut versuchen" : "Try again"}
+          </Button>
+        </Alert>
+      )}
+    </Field>
   );
 }

@@ -1220,24 +1220,24 @@
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
-    "remaining": "Define scoped channel policy and protect publication against concurrent consumption and stale reads.",
+    "remaining": "Channel allocation, stale preview and existing coverage acceptance are recorded in the AP04.12 closeout evidence.",
     "profile": "stock-policy",
     "dependencies": "[BST-010](#bst-010), [BST-025](#bst-025), inventory, commerce",
     "current": {
-      "database": "N",
-      "backend": "N",
-      "frontend": "N",
-      "tests": "N"
+      "database": "V",
+      "backend": "V",
+      "frontend": "V",
+      "tests": "V"
     },
-    "finding": "AP00-Befund, im aktuellen Profil abgeglichen: The availability query contains no sales-channel dimension; Inventory model contains no channel-specific stock allocation or buffer rule.",
-    "gap": "Define scoped channel policy and protect publication against concurrent consumption and stale reads.",
+    "finding": "AP06 allocation, fixed and percentage buffer, inherited policy and stale revision checks passed locally. A higher buffer preserves existing covered quantity.",
+    "gap": "Channel allocation, stale preview and existing coverage acceptance are recorded in the AP04.12 closeout evidence.",
     "task": "AP04.12",
-    "scope": "AP06 BLOCKED – Vertragsentwurf",
+    "scope": "AP04.12 Commerce integration – local verification",
     "evidence_current": {
       "database": "packages/db/prisma/schema.prisma:3709,4607,4621,4695,4787,4805,5303,5374 – FinanceStockItem / FinanceStockMovement / FinanceDelivery",
-      "backend": "inventory/service.ts:60,196,265,542; sales/service.ts:1673,1809; inventory/article-list.ts",
+      "backend": "apps/api/src/modules/inventory/channel-stock.ts",
       "frontend": "inventory/article-details.tsx:520,1251; sales/sales.tsx",
-      "tests": "inventory-articles.integration.test.ts:237,585; sales-operations.integration.test.ts:1275"
+      "tests": "apps/api/tests/commerce-channels.integration.test.ts"
     },
     "acceptance": "Native Abnahme für Verkaufskanalbezogene Bestandspuffer: Define scoped channel policy and protect publication against concurrent consumption and stale reads.; konkrete Szenarien in AP04.12; Scope/Rolle, Modulstatus, Validierung und ggf. Replay / Parallelität belegen; bei deferred nur Vertrag/Non-goals prüfen.",
     "confidence": "Statischer Profilabgleich; keine Laufzeitabnahme; Negativbefund begrenzt auf gelesene Quellen. Historische Status und Testberichte sind keine neuen Testläufe.",
@@ -1251,18 +1251,18 @@
       "testDetail": "No requirement-specific current Main acceptance."
     },
     "implementation": {
-      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-      "state": "BLOCKED_AP06",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
       "layers": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
-      "finding": "Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
-      "evidence": "AP04.12_IMPLEMENTATION.md",
-      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-      "localTest": "apps/api/tests/inventory-commerce.integration.test.ts"
+      "finding": "AP06 allocation, fixed and percentage buffer, inherited policy and stale revision checks passed locally. A higher buffer preserves existing covered quantity.",
+      "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+      "testExecution": "PASS_LOCAL_CLOSEOUT",
+      "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
     }
   },
   {
@@ -1815,24 +1815,24 @@
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
-    "remaining": "Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.",
+    "remaining": "Verify channel snapshot and delta parity, current coverage, and display in the approved AP04/AP06 layouts.",
     "profile": "stock-policy",
     "dependencies": "[BST-002](#bst-002), [BST-017](#bst-017), inventory, commerce",
     "current": {
-      "database": "P",
-      "backend": "N",
-      "frontend": "N",
-      "tests": "N"
+      "database": "V",
+      "backend": "V",
+      "frontend": "V",
+      "tests": "V"
     },
-    "finding": "AP00-Befund, im aktuellen Profil abgeglichen: Base available calculation consumes reservation once, but no buffer, mapping or external publishable-stock dimension exists.",
-    "gap": "Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.",
+    "finding": "AP06 listing availability, snapshot and delta, channel disablement and coverage fences passed locally. Platform publication remains a separate pilot gate.",
+    "gap": "Verify channel snapshot and delta parity, current coverage, and display in the approved AP04/AP06 layouts.",
     "task": "AP04.02",
-    "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED",
+    "scope": "AP04.12 Commerce integration – local verification",
     "evidence_current": {
       "database": "packages/db/prisma/schema.prisma:3709,4607,4621,4695,4787,4805,5303,5374 – FinanceStockItem / FinanceStockMovement / FinanceDelivery",
-      "backend": "inventory/service.ts:60,196,265,542; sales/service.ts:1673,1809; inventory/article-list.ts",
+      "backend": "apps/api/src/modules/inventory/channel-stock.ts",
       "frontend": "inventory/article-details.tsx:520,1251; sales/sales.tsx",
-      "tests": "inventory-articles.integration.test.ts:237,585; sales-operations.integration.test.ts:1275"
+      "tests": "apps/api/tests/commerce-channels.integration.test.ts"
     },
     "acceptance": "Native Abnahme für Veröffentlichbarer Bestand: Define publishable projection max(0, eligible stock minus reservations minus effective policy buffer) and any reconciled connector ownership before publishing.; konkrete Szenarien in AP04.02; Scope/Rolle, Modulstatus, Validierung und ggf. Replay / Parallelität belegen; bei deferred nur Vertrag/Non-goals prüfen.",
     "confidence": "Statischer Profilabgleich; keine Laufzeitabnahme; Negativbefund begrenzt auf gelesene Quellen. Historische Status und Testberichte sind keine neuen Testläufe.",
@@ -1846,17 +1846,18 @@
       "testDetail": "No requirement-specific current Main acceptance."
     },
     "implementation": {
-      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
-      "state": "PARTIAL_FOLLOW_UP",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
       "layers": {
         "database": "verified",
-        "backend": "partial",
-        "frontend": "partial",
-        "tests": "partial"
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
-      "finding": "Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
-      "evidence": "AP04.02_IMPLEMENTATION.md",
-      "testExecution": "PASS_AP04_02_SCOPE"
+      "finding": "AP06 listing availability, snapshot and delta, channel disablement and coverage fences passed locally. Platform publication remains a separate pilot gate.",
+      "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+      "testExecution": "PASS_LOCAL_CLOSEOUT",
+      "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
     }
   },
   {
@@ -1895,24 +1896,24 @@
       ],
       "lastReviewedAt": "2026-12-03T06:34:52Z"
     },
-    "remaining": "Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
+    "remaining": "Keep ordinary Sales reservation expiry as an open policy question. Reconcile scoped channel claims before release.",
     "profile": "stock-policy",
     "dependencies": "[BST-003](#bst-003), [BST-016](#bst-016), inventory, sales, commerce",
     "current": {
-      "database": "P",
+      "database": "V",
       "backend": "P",
       "frontend": "P",
       "tests": "P"
     },
-    "finding": "AP08.11 Zielreservierung und Replay, AP08.12 Delivery, AP01.6a Sets; allgemeiner Ablauf-Hold und Politik offen.",
-    "gap": "Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.",
+    "finding": "Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy.",
+    "gap": "Keep ordinary Sales reservation expiry as an open policy question. Reconcile scoped channel claims before release.",
     "task": "AP04.02",
-    "scope": "STANDARD – Umsetzung/Regression",
+    "scope": "AP04.02 / AP04.12 – native and channel lifecycle verified locally",
     "evidence_current": {
       "database": "packages/db/prisma/schema.prisma:3709,4607,4621,4695,4787,4805,5303,5374 – FinanceStockItem / FinanceStockMovement / FinanceDelivery",
-      "backend": "inventory/service.ts:60,196,265,542; sales/service.ts:1673,1809; inventory/article-list.ts",
+      "backend": "apps/api/src/modules/inventory/channel-handoff.ts",
       "frontend": "inventory/article-details.tsx:520,1251; sales/sales.tsx",
-      "tests": "inventory-articles.integration.test.ts:237,585; sales-operations.integration.test.ts:1275"
+      "tests": "apps/api/tests/commerce-channels.integration.test.ts"
     },
     "acceptance": "Native Abnahme für Atomare Bestandsreservierung und Freigabe: Add reservation owner/reference and expiry semantics, automatic expiry release and multi-channel races. Do not equate aggregate reserved counter with autonomous expiring hold.; konkrete Szenarien in AP04.02; Scope/Rolle, Modulstatus, Validierung und ggf. Replay / Parallelität belegen; bei deferred nur Vertrag/Non-goals prüfen.",
     "confidence": "Statischer Profilabgleich; keine Laufzeitabnahme; Negativbefund begrenzt auf gelesene Quellen. Historische Status und Testberichte sind keine neuen Testläufe.",
@@ -1926,17 +1927,18 @@
       "testDetail": "apps/api/tests/inventory-articles.integration.test.ts#L585"
     },
     "implementation": {
-      "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
-      "state": "PR_READY",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PARTIAL_FOLLOW_UP",
       "layers": {
         "database": "verified",
-        "backend": "verified",
-        "frontend": "verified",
-        "tests": "verified"
+        "backend": "partial",
+        "frontend": "partial",
+        "tests": "partial"
       },
-      "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
-      "evidence": "AP04.02_IMPLEMENTATION.md",
-      "testExecution": "PASS_AP04_02_SCOPE"
+      "finding": "Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy.",
+      "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+      "testExecution": "PASS_LOCAL_CHANNEL_LIFECYCLE_GENERAL_EXPIRY_OPEN",
+      "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
     }
   },
   {
@@ -7055,24 +7057,24 @@
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
-    "remaining": "Map external shop method IDs to approved internal shipping methods/account per scope and log unmapped cases.",
+    "remaining": "Verify mapping, stale dispatch, visibility and permissions in the AP04.12 closeout acceptance.",
     "profile": "shipping-parcel",
     "dependencies": "[EC-001](shared-platform.md#ec-001), [VSA-001](#vsa-001), commerce, logistics",
     "current": {
-      "database": "N",
-      "backend": "N",
-      "frontend": "N",
-      "tests": "N"
+      "database": "V",
+      "backend": "V",
+      "frontend": "V",
+      "tests": "V"
     },
-    "finding": "AP00-Befund, im aktuellen Profil abgeglichen: FinanceShipment.externalKey is a transaction idempotency key and service is provider text. No channel-level external method mapping exists.",
-    "gap": "Map external shop method IDs to approved internal shipping methods/account per scope and log unmapped cases.",
+    "finding": "Approved AP06.08 mapping, native parcel creation, foreign channel and stale handover checks passed. The native view shows the scoped decision in Chromium and WebKit.",
+    "gap": "Verify mapping, stale dispatch, visibility and permissions in the AP04.12 closeout acceptance.",
     "task": "AP04.12",
-    "scope": "AP06 BLOCKED – Vertragsentwurf",
+    "scope": "AP04.12 Commerce integration – local verification",
     "evidence_current": {
       "database": "packages/db/prisma/schema.prisma:3709,4607,4621,4695,4787,4805,5303,5374 – FinanceShipment / FinanceReturnCase / FinanceDelivery",
-      "backend": "logistics/service.ts:114,245,280,407,460,643; logistics/routes.ts; packages/schemas/src/customer-shipping.ts",
+      "backend": "apps/api/src/modules/commerce/shipment-channel.ts",
       "frontend": "logistics/shipping.tsx:72,87",
-      "tests": "customer-shipping.integration.test.ts:132,224,977,1335; customer-shipping.spec.ts:8"
+      "tests": "apps/api/tests/commerce-channels.integration.test.ts"
     },
     "acceptance": "Native Abnahme für Mapping externer Versandarten: Map external shop method IDs to approved internal shipping methods/account per scope and log unmapped cases.; konkrete Szenarien in AP04.12; Scope/Rolle, Modulstatus, Validierung und ggf. Replay / Parallelität belegen; bei deferred nur Vertrag/Non-goals prüfen.",
     "confidence": "Statischer Profilabgleich; keine Laufzeitabnahme; Negativbefund begrenzt auf gelesene Quellen. Historische Status und Testberichte sind keine neuen Testläufe.",
@@ -7086,18 +7088,18 @@
       "testDetail": "No requirement-specific current Main acceptance."
     },
     "implementation": {
-      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-      "state": "BLOCKED_AP06",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
       "layers": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
-      "finding": "Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
-      "evidence": "AP04.12_IMPLEMENTATION.md",
-      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-      "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      "finding": "Approved AP06.08 mapping, native parcel creation, foreign channel and stale handover checks passed. The native view shows the scoped decision in Chromium and WebKit.",
+      "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+      "testExecution": "PASS_LOCAL_CLOSEOUT",
+      "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
     }
   },
   {
@@ -8684,24 +8686,24 @@
       ],
       "lastReviewedAt": "2026-12-02T11:37:05Z"
     },
-    "remaining": "Define channel identity and configured shipping-rule overrides with explicit fallback for internal orders.",
+    "remaining": "Verify channel selection, project defaults and read/write parity, including the Studio and permission matrix.",
     "profile": "shipping-rules",
     "dependencies": "[VSA-014](#vsa-014), [EC-001](shared-platform.md#ec-001), commerce, logistics",
     "current": {
-      "database": "N",
-      "backend": "N",
-      "frontend": "N",
-      "tests": "N"
+      "database": "V",
+      "backend": "V",
+      "frontend": "V",
+      "tests": "V"
     },
-    "finding": "AP00-Befund, im aktuellen Profil abgeglichen: Shipping create inputs carry no Commerce channel dimension or per-channel rate policy.",
-    "gap": "Define channel identity and configured shipping-rule overrides with explicit fallback for internal orders.",
+    "finding": "Channel priority, internal fallback, native tariff evidence and channel rule editing passed. The DE/EN rule control passed browser and scoped Axe checks.",
+    "gap": "Verify channel selection, project defaults and read/write parity, including the Studio and permission matrix.",
     "task": "AP04.12",
-    "scope": "AP06 BLOCKED – Vertragsentwurf",
+    "scope": "AP04.12 Commerce integration – local verification",
     "evidence_current": {
       "database": "packages/db/prisma/schema.prisma:3709,4607,4621,4695,4787,4805,5303,5374 – FinanceShipment / FinanceDelivery / InventoryArticle",
-      "backend": "logistics/service.ts:114,280; packages/schemas/src/customer-shipping.ts; sales/service.ts:1809",
+      "backend": "apps/api/src/modules/logistics/tariff-evaluator.ts",
       "frontend": "logistics/shipping.tsx:72,87",
-      "tests": "customer-shipping.integration.test.ts:132,224,977"
+      "tests": "apps/api/tests/logistics-tariff-evaluator.test.ts"
     },
     "acceptance": "Native Abnahme für Regeln nach Verkaufskanal: Define channel identity and configured shipping-rule overrides with explicit fallback for internal orders.; konkrete Szenarien in AP04.12; Scope/Rolle, Modulstatus, Validierung und ggf. Replay / Parallelität belegen; bei deferred nur Vertrag/Non-goals prüfen.",
     "confidence": "Statischer Profilabgleich; keine Laufzeitabnahme; Negativbefund begrenzt auf gelesene Quellen. Historische Status und Testberichte sind keine neuen Testläufe.",
@@ -8715,18 +8717,18 @@
       "testDetail": "No requirement-specific current Main acceptance."
     },
     "implementation": {
-      "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-      "state": "BLOCKED_AP06",
+      "base": "67897477aa536ae0f4bd229003baecc389a41335",
+      "state": "PR_READY",
       "layers": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
-      "finding": "Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
-      "evidence": "AP04.12_IMPLEMENTATION.md",
-      "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-      "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+      "finding": "Channel priority, internal fallback, native tariff evidence and channel rule editing passed. The DE/EN rule control passed browser and scoped Axe checks.",
+      "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+      "testExecution": "PASS_LOCAL_CLOSEOUT",
+      "localTest": "apps/api/tests/logistics-tariff-evaluator.test.ts"
     }
   },
   {

@@ -72,13 +72,26 @@ export async function readLifecycleMethods(tx: DbTx, scope: Scope, channelId: st
   return Promise.all(rows.map(async row => methodView(row, (await liveTargetVersion(tx, scope, kind, row, today)) !== null)));
 }
 
-export async function resolveLifecycleMethod(tx: DbTx, scope: Scope, channelId: string, kind: MethodKind, externalRef?: string, on = new Date().toISOString().slice(0, 10)) {
+export async function resolveLifecycleMethod(tx: DbTx, scope: Scope, channelId: string, kind: MethodKind, externalRef?: string, on = new Date().toISOString().slice(0, 10), options?: { approvedShipping: true }) {
   const at = day(on);
   const candidates = (await currentRows(tx, scope, channelId, kind)).filter(row =>
     row.enabled && (externalRef ? row.externalRef === externalRef : row.standard) &&
     (!row.validFrom || row.validFrom <= at) && (!row.validUntil || row.validUntil >= at));
   if (candidates.length !== 1) return null;
   const row = candidates[0]!;
+  if (options?.approvedShipping) {
+    if (kind !== "shipping" || !row.approvedBy || row.targetVersion === null) return null;
+    const event = await tx.commerceLifecycleEvent.findFirst({
+      where: { ...commerceTenant(scope), channelId, kind: "method", businessKey: hash([kind, row.externalRef]) },
+      orderBy: { sequence: "desc" },
+      select: { receiptId: true },
+    });
+    const report = event && await tx.commerceInboxReceipt.findFirst({
+      where: { ...commerceTenant(scope), channelId, id: event.receiptId },
+      select: { payload: true },
+    });
+    if (event && lifecycleInput.method.safeParse(report?.payload).data?.available !== true) return null;
+  }
   const targetVersion = await liveTargetVersion(tx, scope, kind, row, on);
   return targetVersion === null ? null : { ...methodView(row, true), targetVersion };
 }

@@ -17,7 +17,10 @@ import type {
   SalesRecord,
   SalesRecordKind,
 } from "../../../../../packages/schemas/src/sales-record.ts";
-import { registeredRepresentativesContract } from "../../platform/modules/contributions.ts";
+import {
+  registeredCommercePartnerOrderSource,
+  registeredRepresentativesContract,
+} from "../../platform/modules/contributions.ts";
 import { DomainError } from "../../shared.ts";
 import { salesDocumentAddresses } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import {
@@ -413,6 +416,20 @@ function releasedRecordTotals(
   }
 }
 
+async function readOrderCommerceSource(tx: DbTx, scope: Scope, orderId: string) {
+  const projection = await registeredCommercePartnerOrderSource()?.(tx, scope, {
+    orderId,
+  });
+  if (!projection) return;
+  const [source] = await tx.$queryRaw<NonNullable<SalesRecord["commerce"]>[]>`
+    SELECT origin, "externalOrderNumber", "channelId", "channelName"
+    FROM (${projection}) source_order
+    WHERE "orderId" = ${orderId}::uuid
+    LIMIT 1
+  `;
+  return source;
+}
+
 /** One native Sales record, after current Sales authorization. */
 export async function readSalesRecord(
   tx: DbTx,
@@ -482,7 +499,10 @@ export async function readSalesRecord(
           },
         }),
       );
-      const processProfile = await readSalesOrderProcess(tx, s, id);
+      const [processProfile, commerce] = await Promise.all([
+        readSalesOrderProcess(tx, s, id),
+        readOrderCommerceSource(tx, s, id),
+      ]);
       if (order.status === "draft" && !order.offerId) {
         const draft = salesOrderDraftSnapshot.safeParse(order.draftSnapshot);
         if (!draft.success)
@@ -495,6 +515,7 @@ export async function readSalesRecord(
           kind,
           id,
           reference: order.externalKey,
+          ...(commerce && { commerce }),
           ...(order.draftReference && { draftReference: order.draftReference }),
           createdAt: order.createdAt.toISOString(),
           state: "draft",
@@ -622,6 +643,7 @@ export async function readSalesRecord(
         kind,
         id,
         reference: order.externalKey,
+        ...(commerce && { commerce }),
         customerName: recipient?.name,
         createdAt: order.createdAt.toISOString(),
         state:

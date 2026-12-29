@@ -5954,6 +5954,7 @@ model LogisticsShippingRuleRevision {
   name        String
   methodId    String   @db.Uuid
   zoneId      String?  @db.Uuid
+  channelId   String?  @db.Uuid
   priority    Int
   validFrom   DateTime @db.Timestamptz(3)
   validUntil  DateTime? @db.Timestamptz(3)
@@ -5974,10 +5975,11 @@ model LogisticsShipmentTariff {
   shipmentId  String   @db.Uuid
   methodId    String   @db.Uuid
   snapshot    Json
+  workflowVersion Int @default(0)
   recordedAt  DateTime @default(now()) @db.Timestamptz(3)
   recordedBy  String
 
-  @@unique([workspaceId, projectId, shipmentId], map: "logistics_shipment_tariff_shipment_key")
+  @@unique([workspaceId, projectId, shipmentId, workflowVersion], map: "logistics_shipment_tariff_workflow_key")
 }
 
 model LogisticsShipmentMethod {

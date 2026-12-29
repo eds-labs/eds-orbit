@@ -742,27 +742,27 @@
     {
       "id": "BST-017",
       "owner": "AP04.12",
-      "state": "BLOCKED_AP06",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "scope": "AP04.12 Commerce integration – local verification",
       "implementation": {
-        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-        "state": "BLOCKED_AP06",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
+        "state": "PR_READY",
         "layers": {
-          "database": "missing",
-          "backend": "missing",
-          "frontend": "missing",
-          "tests": "missing"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
         },
-        "finding": "Local Inventory availability is versioned by project, article and warehouse. Channel buffers, allocations and stale publication policy remain blocked on the AP06 Connect identity and ownership contract.",
-        "evidence": "AP04.12_IMPLEMENTATION.md",
-        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-        "localTest": "apps/api/tests/inventory-commerce.integration.test.ts"
+        "finding": "AP06 allocation, fixed and percentage buffer, inherited policy and stale revision checks passed locally. A higher buffer preserves existing covered quantity.",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "testExecution": "PASS_LOCAL_CLOSEOUT",
+        "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
       }
     },
     {
@@ -943,41 +943,16 @@
     {
       "id": "BST-025",
       "owner": "AP04.02",
-      "state": "PARTIAL_FOLLOW_UP",
+      "state": "PR_READY",
       "static": {
         "database": "P",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "STANDARD – lokale Projektion; Publish AP06 BLOCKED",
+      "scope": "AP04.12 Commerce integration – local verification",
       "implementation": {
-        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
-        "state": "PARTIAL_FOLLOW_UP",
-        "layers": {
-          "database": "verified",
-          "backend": "partial",
-          "frontend": "partial",
-          "tests": "partial"
-        },
-        "finding": "Local publishable stock equals eligible free stock. Connector ownership, buffers and publication policy remain in AP04.12/AP06.",
-        "evidence": "AP04.02_IMPLEMENTATION.md",
-        "testExecution": "PASS_AP04_02_SCOPE"
-      }
-    },
-    {
-      "id": "BST-026",
-      "owner": "AP04.02",
-      "state": "PR_READY",
-      "static": {
-        "database": "P",
-        "backend": "P",
-        "frontend": "P",
-        "tests": "P"
-      },
-      "scope": "STANDARD – Umsetzung/Regression",
-      "implementation": {
-        "commit": "a0a48c79160724dae97327a6d0a153bcf0d9d6a1",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
         "state": "PR_READY",
         "layers": {
           "database": "verified",
@@ -985,9 +960,36 @@
           "frontend": "verified",
           "tests": "verified"
         },
-        "finding": "Native stock and hold commands share the project mutex, durable replay, signed deltas and scoped atomic booking. Enabled Inventory workers release only explicitly due standalone holds. Channel reservations remain AP06.",
-        "evidence": "AP04.02_IMPLEMENTATION.md",
-        "testExecution": "PASS_AP04_02_SCOPE"
+        "finding": "AP06 listing availability, snapshot and delta, channel disablement and coverage fences passed locally. Platform publication remains a separate pilot gate.",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "testExecution": "PASS_LOCAL_CLOSEOUT",
+        "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
+      }
+    },
+    {
+      "id": "BST-026",
+      "owner": "AP04.02",
+      "state": "PARTIAL_FOLLOW_UP",
+      "static": {
+        "database": "P",
+        "backend": "P",
+        "frontend": "P",
+        "tests": "P"
+      },
+      "scope": "AP04.02 / AP04.12 – native and channel lifecycle verified locally",
+      "implementation": {
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
+        "state": "PARTIAL_FOLLOW_UP",
+        "layers": {
+          "database": "verified",
+          "backend": "partial",
+          "frontend": "partial",
+          "tests": "partial"
+        },
+        "finding": "Atomic native and channel reservation, consumption, AP08.39 handoff, replay, offline expiry and evidence-bound release passed locally. General expiry of ordinary Sales reservations still needs a policy.",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "testExecution": "PASS_LOCAL_CHANNEL_LIFECYCLE_GENERAL_EXPIRY_OPEN",
+        "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
       }
     },
     {
@@ -2712,27 +2714,27 @@
     {
       "id": "VSA-014",
       "owner": "AP04.12",
-      "state": "BLOCKED_AP06",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "scope": "AP04.12 Commerce integration – local verification",
       "implementation": {
-        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-        "state": "BLOCKED_AP06",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
+        "state": "PR_READY",
         "layers": {
-          "database": "missing",
-          "backend": "missing",
-          "frontend": "missing",
-          "tests": "missing"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
         },
-        "finding": "Local Logistics shipment eligibility explicitly reports external mapping as unsupported. The external method identifier and approved method/account mapping remain blocked on AP06.",
-        "evidence": "AP04.12_IMPLEMENTATION.md",
-        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+        "finding": "Approved AP06.08 mapping, native parcel creation, foreign channel and stale handover checks passed. The native view shows the scoped decision in Chromium and WebKit.",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "testExecution": "PASS_LOCAL_CLOSEOUT",
+        "localTest": "apps/api/tests/commerce-channels.integration.test.ts"
       }
     },
     {
@@ -3263,27 +3265,27 @@
     {
       "id": "VSR-010",
       "owner": "AP04.12",
-      "state": "BLOCKED_AP06",
+      "state": "PR_READY",
       "static": {
         "database": "N",
         "backend": "N",
         "frontend": "N",
         "tests": "N"
       },
-      "scope": "AP06 BLOCKED – Vertragsentwurf",
+      "scope": "AP04.12 Commerce integration – local verification",
       "implementation": {
-        "commit": "77d5296b7d8c21ccee9a94cd1eed168ce8a7e9c7",
-        "state": "BLOCKED_AP06",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
+        "state": "PR_READY",
         "layers": {
-          "database": "missing",
-          "backend": "missing",
-          "frontend": "missing",
-          "tests": "missing"
+          "database": "verified",
+          "backend": "verified",
+          "frontend": "verified",
+          "tests": "verified"
         },
-        "finding": "Native shipment eligibility stays separate from the unsupported channel outcome. The AP06 channel identity, rule precedence and internal-order fallback remain unapproved.",
-        "evidence": "AP04.12_IMPLEMENTATION.md",
-        "testExecution": "PASS_LOCAL_BOUNDARY_BLOCKED_AP06",
-        "localTest": "apps/api/tests/logistics-commerce-read.integration.test.ts"
+        "finding": "Channel priority, internal fallback, native tariff evidence and channel rule editing passed. The DE/EN rule control passed browser and scoped Axe checks.",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "testExecution": "PASS_LOCAL_CLOSEOUT",
+        "localTest": "apps/api/tests/logistics-tariff-evaluator.test.ts"
       }
     },
     {
@@ -3734,11 +3736,7 @@
       "pullRequest": null,
       "fullGitHubActions": "DEFERRED_BY_OWNER",
       "evidence": "AP04.12_IMPLEMENTATION.md",
-      "blockedRequirements": [
-        "BST-017",
-        "VSA-014",
-        "VSR-010"
-      ],
+      "blockedRequirements": [],
       "verification": {
         "nativePostgresMcpAndConformance": "PASS_63",
         "authorizationMatrixAndRealRoleRls": "PASS_45_WITH_2_ADDITIONS",
@@ -3748,10 +3746,29 @@
         "compose": "PASS",
         "openapiAndClient": "REGENERATED",
         "localMainMergeTree": "CLEAN",
-        "commerceChannelIntegration": "BLOCKED_AP06",
+        "commerceChannelIntegration": "PASS_LOCAL_CLOSEOUT",
         "authenticatedAccessMatrixReplay": "PASS_7",
         "lintTypecheckProductionBuild": "PASS",
         "frameworkAndCatalog": "PASS"
+      },
+      "commerceCloseout": {
+        "branch": "codex/orbit-ap04-12-commerce-closeout",
+        "base": "67897477aa536ae0f4bd229003baecc389a41335",
+        "evidence": "AP04.12_IMPLEMENTATION.md#commerce-integration-closeout-on-main-67897477",
+        "acceptanceRequirements": [
+          "BST-026"
+        ],
+        "state": "PR_READY",
+        "localChecks": {
+          "stockAndShippingPostgres": "PASS_FOCUSED",
+          "nativeWorkflowsAndSalesReadiness": "PASS_13",
+          "shippingRulesBrowserDeEnAndAxe": "PASS_CHROMIUM_PROFILES_WEBKIT_STANDARD",
+          "odsQuickStudioOn": "PASS_8",
+          "migrationCleanUpgradeRepeatAndRestore": "PASS",
+          "buildTypecheckLintFramework": "PASS",
+          "rolesRlsAndStudioProfiles": "PASS_59_ACROSS_RUNS",
+          "repositoryUnitSuite": "PASS_5381_WITH_4_SKIPPED"
+        }
       }
     },
     "AP04.F": {

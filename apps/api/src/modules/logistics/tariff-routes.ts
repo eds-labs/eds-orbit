@@ -1,3 +1,4 @@
+import { canReadShipmentCommerce, shipmentRuleChannelOptions } from "../commerce/contract.ts";
 import { z } from "zod";
 import {
   createShippingRule,
@@ -71,11 +72,24 @@ export const tariffAdminRoutes: RoutesContribution = ({ app, auth }) => {
       ),
   );
   app.get(
+    rules + "/channels",
+    options(z.strictObject({ items: z.array(z.strictObject({ id, name: z.string() })) })),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, SETTINGS, async (tx, scope) => ({
+        items: await shipmentRuleChannelOptions(tx, scope),
+      }));
+    },
+  );
+  app.get(
     rules,
     options(z.strictObject({ items: z.array(shippingRuleView) })),
     (req, reply) => {
       reply.header("Cache-Control", "private, no-store");
-      return inModule(auth, req, SETTINGS, listShippingRules);
+      return inModule(auth, req, SETTINGS, async (tx, scope) => {
+        const { items } = await listShippingRules(tx, scope);
+        return { items: await canReadShipmentCommerce(tx, scope) ? items : items.filter(rule => !rule.channelId) };
+      });
     },
   );
   app.post(rules, options(shippingRuleView, createShippingRule), (req) =>

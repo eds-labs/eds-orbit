@@ -6,6 +6,7 @@ import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { AppLink } from "@/platform/ui/app-link";
+import { useCommercePartnerRead } from "@/platform/commerce/partner-source";
 import { useErpStudioLayout } from "@/platform/studio/erp-layout";
 import {
   StudioLayoutRuntime,
@@ -79,6 +80,8 @@ export function useCustomerStudio({
     partnerHistories,
   } = useShell();
   const SalesHistory = partnerHistories?.sales;
+  const CommerceHistory = partnerHistories?.commerce;
+  const commerceRead = useCommercePartnerRead();
   const FinanceHistory = partnerHistories?.finance;
   const LogisticsHistory = partnerHistories?.logistics;
   const ChangeHistory = partnerHistories?.crmAudit;
@@ -108,6 +111,7 @@ export function useCustomerStudio({
         [customerStudioFieldIds.blocked]: selected?.blocked ?? null,
       },
       canRead: (field) => field.readPermission === "sales.read",
+      hasComponentLicense: (id) => allowed(id),
       canReadComponent: (component) => {
         switch (component.permission) {
           case "sales.read":
@@ -116,6 +120,8 @@ export function useCustomerStudio({
               (component.id === componentIds.salesMetrics ||
                 Boolean(SalesHistory))
             );
+          case "commerce.read":
+            return Boolean(CommerceHistory && commerceRead);
           case "finance.read":
             return Boolean(FinanceHistory && allowed("finance"));
           case "logistics.read":
@@ -139,6 +145,8 @@ export function useCustomerStudio({
     modules,
     PartnerOverview,
     SalesHistory,
+    CommerceHistory,
+    commerceRead,
     FinanceHistory,
     LogisticsHistory,
     ChangeHistory,
@@ -240,6 +248,8 @@ export function useCustomerStudio({
             />
           )
         );
+      case componentIds.commerce:
+        return CommerceHistory && <CommerceHistory partnerId={partnerId} />;
       case componentIds.financeHistory:
         return (
           FinanceHistory && (

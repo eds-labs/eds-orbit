@@ -8691,6 +8691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/commerce/partners/{id}/customer-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/commerce/partners/:id/customer-context */
+        get: operations["GET__api_projects__projectId_commerce_partners__id_customer_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/commerce/channels/{channelId}/orders/policy": {
         parameters: {
             query?: never;
@@ -15764,6 +15781,23 @@ export interface paths {
         put?: never;
         /** /api/projects/:projectId/finance/shipping/tariffs/rules */
         post: operations["POST__api_projects__projectId_finance_shipping_tariffs_rules"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/rules/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/rules/channels */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_rules_channels"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -114834,6 +114868,194 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_commerce_partners__id_customer_context: {
+        parameters: {
+            query: {
+                kind: "identities" | "channels";
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            externalCustomerId: string;
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    } | {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "shop" | "marketplace";
+                            /** @enum {string} */
+                            status: "active" | "inactive" | "archived";
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            externalCustomerId: string;
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    } | {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "shop" | "marketplace";
+                            /** @enum {string} */
+                            status: "active" | "inactive" | "archived";
+                            account: {
+                                /** Format: uuid */
+                                id: string;
+                                name: string;
+                                platformType: string;
+                                /** @enum {string} */
+                                status: "active" | "inactive" | "archived";
+                            };
+                        }[];
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     GET__api_projects__projectId_commerce_channels__channelId_orders_policy: {
         parameters: {
             query?: never;
@@ -194527,6 +194749,8 @@ export interface operations {
                                 /** @enum {string} */
                                 reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
                                 matchedRuleIds: string[];
+                                /** @enum {string} */
+                                ruleScope?: "channel" | "project" | "base";
                                 chargeableWeightGrams: number | null;
                             };
                             decisionKey: string | null;
@@ -194611,6 +194835,8 @@ export interface operations {
                                 /** @enum {string} */
                                 reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
                                 matchedRuleIds: string[];
+                                /** @enum {string} */
+                                ruleScope?: "channel" | "project" | "base";
                                 chargeableWeightGrams: number | null;
                             };
                             decisionKey: string | null;
@@ -194754,6 +194980,8 @@ export interface operations {
                             /** @enum {string} */
                             reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
                             matchedRuleIds: string[];
+                            /** @enum {string} */
+                            ruleScope?: "channel" | "project" | "base";
                             chargeableWeightGrams: number | null;
                         };
                         context: {
@@ -194782,6 +195010,7 @@ export interface operations {
                             country: null | string;
                             /** @enum {string} */
                             parcelBasis: "actual_parcel";
+                            channelRevision?: string;
                             safetyRevisions: {
                                 /** @enum {string} */
                                 domain: "country" | "recall" | "transport";
@@ -194822,6 +195051,8 @@ export interface operations {
                             /** @enum {string} */
                             reason: "SAFETY_BLOCKED" | "SAFETY_INCOMPLETE" | "CONTEXT_INCOMPLETE" | "PRIORITY_CONFLICT" | "RULE_EXCLUDED" | "RULE_APPLIED" | "BASE_RATE" | "RATE_UNAVAILABLE" | "CURRENCY_MISMATCH";
                             matchedRuleIds: string[];
+                            /** @enum {string} */
+                            ruleScope?: "channel" | "project" | "base";
                             chargeableWeightGrams: number | null;
                         };
                         context: {
@@ -194850,6 +195081,7 @@ export interface operations {
                             country: null | string;
                             /** @enum {string} */
                             parcelBasis: "actual_parcel";
+                            channelRevision?: string;
                             safetyRevisions: {
                                 /** @enum {string} */
                                 domain: "country" | "recall" | "transport";
@@ -197186,6 +197418,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "skipped" | "failed";
                         }[];
@@ -197209,6 +197442,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "skipped" | "failed";
                         }[];
@@ -197349,6 +197583,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -197377,6 +197612,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -197503,6 +197739,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -197531,6 +197768,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -197657,6 +197895,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -197685,6 +197924,7 @@ export interface operations {
                             code?: string;
                             /** Format: uuid */
                             labelFileId?: string;
+                            channelRevision?: string;
                             /** @enum {string} */
                             status: "ready" | "processing" | "succeeded" | "skipped" | "failed" | "unknown";
                         }[];
@@ -201726,6 +201966,27 @@ export interface operations {
                             reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
                             /** @enum {string} */
                             mapping: "unsupported";
+                        } | {
+                            /** @enum {string} */
+                            status: "internal";
+                            /** @enum {string} */
+                            reasonCode: "INTERNAL_ORDER";
+                            /** @enum {string} */
+                            mapping: "not_applicable";
+                        } | {
+                            /** @enum {string} */
+                            status: "mapped";
+                            reasonCode: string;
+                            /** @enum {string} */
+                            mapping: "approved";
+                            /** @enum {string} */
+                            ruleScope?: "channel" | "project" | "base";
+                        } | {
+                            /** @enum {string} */
+                            status: "blocked";
+                            reasonCode: string;
+                            /** @enum {string} */
+                            mapping: "approved" | "unavailable";
                         };
                     };
                 };
@@ -201756,6 +202017,27 @@ export interface operations {
                             reasonCode: "CHANNEL_REQUIRED" | "CHANNEL_INTEGRATION_UNSUPPORTED";
                             /** @enum {string} */
                             mapping: "unsupported";
+                        } | {
+                            /** @enum {string} */
+                            status: "internal";
+                            /** @enum {string} */
+                            reasonCode: "INTERNAL_ORDER";
+                            /** @enum {string} */
+                            mapping: "not_applicable";
+                        } | {
+                            /** @enum {string} */
+                            status: "mapped";
+                            reasonCode: string;
+                            /** @enum {string} */
+                            mapping: "approved";
+                            /** @enum {string} */
+                            ruleScope?: "channel" | "project" | "base";
+                        } | {
+                            /** @enum {string} */
+                            status: "blocked";
+                            reasonCode: string;
+                            /** @enum {string} */
+                            mapping: "approved" | "unavailable";
                         };
                     };
                 };
@@ -206661,6 +206943,7 @@ export interface operations {
                             /** Format: uuid */
                             methodId: string;
                             zoneId: string | null;
+                            channelId?: string | null;
                             priority: number;
                             /** Format: date-time */
                             validFrom: string;
@@ -206749,6 +207032,7 @@ export interface operations {
                             /** Format: uuid */
                             methodId: string;
                             zoneId: string | null;
+                            channelId?: string | null;
                             priority: number;
                             /** Format: date-time */
                             validFrom: string;
@@ -206922,6 +207206,7 @@ export interface operations {
                     /** Format: uuid */
                     methodId: string;
                     zoneId: string | null;
+                    channelId?: string | null;
                     priority: number;
                     /** Format: date-time */
                     validFrom: string;
@@ -207009,6 +207294,7 @@ export interface operations {
                         /** Format: uuid */
                         methodId: string;
                         zoneId: string | null;
+                        channelId?: string | null;
                         priority: number;
                         /** Format: date-time */
                         validFrom: string;
@@ -207095,6 +207381,7 @@ export interface operations {
                         /** Format: uuid */
                         methodId: string;
                         zoneId: string | null;
+                        channelId?: string | null;
                         priority: number;
                         /** Format: date-time */
                         validFrom: string;
@@ -207250,6 +207537,133 @@ export interface operations {
             };
         };
     };
+    GET__api_projects__projectId_finance_shipping_tariffs_rules_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
     PATCH__api_projects__projectId_finance_shipping_tariffs_rules__id: {
         parameters: {
             query?: never;
@@ -207268,6 +207682,7 @@ export interface operations {
                     /** Format: uuid */
                     methodId: string;
                     zoneId: string | null;
+                    channelId?: string | null;
                     priority: number;
                     /** Format: date-time */
                     validFrom: string;
@@ -207355,6 +207770,7 @@ export interface operations {
                         /** Format: uuid */
                         methodId: string;
                         zoneId: string | null;
+                        channelId?: string | null;
                         priority: number;
                         /** Format: date-time */
                         validFrom: string;
@@ -207441,6 +207857,7 @@ export interface operations {
                         /** Format: uuid */
                         methodId: string;
                         zoneId: string | null;
+                        channelId?: string | null;
                         priority: number;
                         /** Format: date-time */
                         validFrom: string;
@@ -233108,6 +233525,9 @@ export interface operations {
                 afterId?: string;
                 afterKind?: "offer" | "order" | "delivery" | "invoice" | "correction";
                 q?: string;
+                origin?: "orbit" | "shop" | "marketplace";
+                channelId?: string;
+                externalOrderNumber?: string;
                 from?: string;
                 to?: string;
             };
@@ -233165,6 +233585,16 @@ export interface operations {
                                 }[];
                                 canRecordPayment: boolean;
                             };
+                            /** @enum {string} */
+                            origin?: "orbit" | "shop" | "marketplace";
+                            commerce?: {
+                                /** @enum {string} */
+                                origin: "shop" | "marketplace";
+                                externalOrderNumber: string | null;
+                                /** Format: uuid */
+                                channelId: string;
+                                channelName: string;
+                            };
                         }[];
                         next: {
                             /** Format: date-time */
@@ -233221,6 +233651,16 @@ export interface operations {
                                     voidedAt: string | null;
                                 }[];
                                 canRecordPayment: boolean;
+                            };
+                            /** @enum {string} */
+                            origin?: "orbit" | "shop" | "marketplace";
+                            commerce?: {
+                                /** @enum {string} */
+                                origin: "shop" | "marketplace";
+                                externalOrderNumber: string | null;
+                                /** Format: uuid */
+                                channelId: string;
+                                channelName: string;
                             };
                         }[];
                         next: {
@@ -234034,6 +234474,14 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        commerce?: {
+                            /** @enum {string} */
+                            origin: "shop" | "marketplace";
+                            externalOrderNumber: string | null;
+                            /** Format: uuid */
+                            channelId: string;
+                            channelName: string;
+                        };
                     };
                 };
             };
@@ -234602,6 +235050,14 @@ export interface operations {
                             canceled?: number | string;
                             outstanding?: number | string;
                         }[];
+                        commerce?: {
+                            /** @enum {string} */
+                            origin: "shop" | "marketplace";
+                            externalOrderNumber: string | null;
+                            /** Format: uuid */
+                            channelId: string;
+                            channelName: string;
+                        };
                     };
                 };
             };

@@ -13,6 +13,7 @@ import {
 } from "./counterparties.ts";
 export * from "./client-records.ts";
 export * from "./counterparties.ts";
+export { READ as CRM_READ } from "./permissions.ts";
 export { releasedDocumentReference } from "./document-revision.ts";
 export {
   salesDocumentAddressProjection,

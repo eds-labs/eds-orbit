@@ -1,6 +1,7 @@
 "use client";
 
 import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
+import { CommerceOrderSource, useCommercePartnerRead } from "@/platform/commerce/partner-source";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useSalesWork } from "./work-tabs";
 import { DocumentHeader } from "./document-header";
@@ -286,6 +287,7 @@ export function OrderRecordContent({
   const canRead =
     sales && moduleUsable(sales) && accessReaches(sales.access, "editor");
   const financeRead = useSalesSettlementFinanceRead();
+  const commerceRead = useCommercePartnerRead();
 
   return (
     <div
@@ -294,12 +296,13 @@ export function OrderRecordContent({
     >
       {canRead ? (
         <LoadedOrderRecord
-          key={`${identity.user.id}:${project.id}:${id}:${mode}:${sales.access}:${financeRead}:${revision}`}
+          key={`${identity.user.id}:${project.workspaceId}:${project.id}:${id}:${mode}:${sales.access}:${financeRead}:${revision}`}
           id={id}
           mode={mode}
           returnTo={returnTo}
           {...actions}
           financeRead={financeRead}
+          commerceRead={commerceRead}
         />
       ) : (
         <Alert>{copy[locale].unavailable}</Alert>
@@ -313,12 +316,13 @@ function LoadedOrderRecord({
   mode,
   returnTo,
   financeRead,
+  commerceRead,
   onUpdated,
   renderDraft,
   showRead = true,
   pickLists,
   ...actions
-}: OrderRecordProps & { financeRead: boolean }) {
+}: OrderRecordProps & { financeRead: boolean; commerceRead: boolean }) {
   const { project, locale } = useWorkspace();
   const { hrefOf } = useShell();
   const inventory = useModuleAccess("inventory");
@@ -357,12 +361,25 @@ function LoadedOrderRecord({
 
   const draftEditor =
     result.data.state === "draft" ? renderDraft?.(result.data, result.refresh) : null;
-  if (draftEditor) return <><CommerceLifecycleLink kind="order" recordId={id} />{draftEditor}</>;
+  const source = commerceRead && result.data.commerce && (
+    <div className={styles.commerceSource}>
+      <CommerceOrderSource commerce={result.data.commerce} />
+    </div>
+  );
+  if (draftEditor)
+    return (
+      <>
+        <CommerceLifecycleLink kind="order" recordId={id} />
+        {source}
+        {draftEditor}
+      </>
+    );
   if (!showRead) return null;
 
   return (
     <OrderDocumentFlowProvider record={result.data}>
       <CommerceLifecycleLink kind="order" recordId={id} />
+      {source}
       <OrderLayout
         record={result.data}
         mode={mode}

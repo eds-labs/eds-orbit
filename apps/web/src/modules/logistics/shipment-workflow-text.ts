@@ -12,6 +12,24 @@ export function workflowIssue(code: string | undefined, L: LocalizeShipment) {
         "Die Paketdaten wurden geändert. Lade den Versandstatus neu.",
         "The parcel changed. Refresh the shipping status.",
       );
+    case "COMMERCE_SHIPMENT_ORIGIN_UNVERIFIED":
+    case "COMMERCE_SHIPMENT_CHANNEL_MISMATCH":
+      return L("Die Kanalherkunft der Paketpositionen muss geklärt werden.", "Verify the sales channel for the parcel positions.");
+    case "COMMERCE_SHIPMENT_CHANNEL_UNAVAILABLE":
+      return L("Der Verkaufskanal ist für diese Sendung nicht verfügbar.", "The sales channel is unavailable for this shipment.");
+    case "COMMERCE_SHIPMENT_METHOD_UNMAPPED":
+      return L("Für den externen Versandcode fehlt eine aktuelle Freigabe.", "The external shipping method needs a current approval.");
+    case "COMMERCE_SHIPMENT_METHOD_CHANGED":
+    case "COMMERCE_SHIPMENT_MANAGED_REQUIRED":
+      return L("Prüfe die freigegebene Versandart und die Zuordnung des Pakets.", "Review the approved shipping method and the parcel assignment.");
+    case "SHIPPING_TARIFF_PREVIEW_CHANGED":
+      return L("Die Tarifentscheidung hat sich geändert. Prüfe das Paket erneut.", "The tariff decision changed. Review the parcel again.");
+    case "PRIORITY_CONFLICT":
+      return L("Mehrere Versandregeln haben dieselbe Priorität.", "Multiple shipping rules share the same priority.");
+    case "CONTEXT_INCOMPLETE":
+      return L("Für die Versandregel fehlen Angaben zum Paket.", "The shipping rule needs more parcel details.");
+    case "RULE_EXCLUDED":
+      return L("Die wirksame Versandregel schließt diese Sendung aus.", "The applicable shipping rule excludes this shipment.");
     case "SHIPMENT_QUANTITY_EXCEEDED":
       return L(
         "Die verfügbare Menge hat sich geändert. Prüfe den Paketinhalt.",

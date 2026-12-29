@@ -49,6 +49,7 @@ export const shipmentWorkflowBatchExecuteInput =
 const result = selection.omit({ trackingNumber: true }).extend({
   code: z.string().optional(),
   labelFileId: uuid.optional(),
+  channelRevision: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 });
 
 export const shipmentWorkflowBatchEntry = result.extend({

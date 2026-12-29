@@ -2,6 +2,7 @@ import { salesOrderListItem } from "./sales-order-list.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
 import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
+import { commercePartnerOrderSourceView } from "./commerce-partner-history.ts";
 import { crossBorderInvoiceTreatment } from "./sales-cross-border-evidence.ts";
 import { languageCode } from "./project-settings.ts";
 import { salesDiscountApprovalView } from "./sales-discount-approval.ts";
@@ -124,6 +125,7 @@ export const salesRecordView = z.object({
   revision: z.int().positive().optional(),
   orderVersion: z.int().positive().optional(),
   orderCustomerId: z.uuid().optional(),
+  commerce: commercePartnerOrderSourceView.optional(),
   orderChangeAvailable: z.boolean().optional(),
   reservationAvailable: z.boolean().optional(),
   serviceOnly: z.boolean().optional(),

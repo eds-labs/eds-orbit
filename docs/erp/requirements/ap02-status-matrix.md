@@ -7,10 +7,10 @@ AP00 status is historical evidence. The package reports record checks run in thi
 
 | Layer | Verified | Implemented | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: |
-| Database | 117 | 0 | 12 | 28 |
-| Backend | 117 | 0 | 12 | 28 |
-| Frontend | 116 | 0 | 13 | 28 |
-| Tests | 116 | 0 | 13 | 28 |
+| Database | 120 | 0 | 10 | 27 |
+| Backend | 120 | 0 | 10 | 27 |
+| Frontend | 119 | 0 | 11 | 27 |
+| Tests | 119 | 0 | 11 | 27 |
 
 ## AP02.1 — Gemeinsamer Geschäftspartnerstamm
 
@@ -209,9 +209,9 @@ AP00 status is historical evidence. The package reports record checks run in thi
 | KUN-062 | Reparaturen | missing | missing | missing | missing | AP07 Service must own repair records, their source roles and partner, product and serial references. |
 | KUN-063 | Garantiefälle | missing | missing | missing | missing | AP07 Service must own warranty cases and versioned policy, originating order/item and repair links. |
 | KUN-064 | Retouren | verified | verified | verified | verified | Authorized native Logistics returns have scoped history, verified outbound origin, bounded tracking and a protected source detail route. |
-| KUN-065 | Externe Kunden-IDs | partial | partial | partial | partial | AP06 Commerce must own scoped source/account/channel-to-partner mappings with conflict and privacy rules. |
-| KUN-066 | Verkaufskanäle | missing | missing | missing | missing | AP06 Commerce must own configured sales channels and permitted partner/channel relationships. |
-| KUN-067 | Bestellhistorie | partial | partial | partial | partial | Native Sales customer orders and Purchasing supplier orders now have exact drilldown. External shop orders require the AP06 scoped partner/channel mapping. |
+| KUN-065 | Externe Kunden-IDs | verified | verified | verified | verified | Commerce-owned scoped identities and platform accounts are projected into the CRM and Sales customer record. |
+| KUN-066 | Verkaufskanäle | verified | verified | verified | verified | The customer record lists distinct channels proven by that customer’s securely linked native orders. |
+| KUN-067 | Bestellhistorie | verified | verified | verified | verified | Commerce origin, number and channel enrich the existing native order from draft through release, with server-side filters and exact Sales detail. |
 | KUN-071 | Eigene Felder | missing | missing | missing | missing | AP05 must supply typed partner field definitions, authorized values, validation and lifecycle. |
 | KUN-072 | Tags | missing | missing | missing | missing | Use the existing ERP taxonomy after a scoped AP05 partner-domain policy and typed assignment are approved. |
 | KUN-073 | Interne Hinweise | verified | verified | verified | verified | CRM owns dated conversation and separate customer/supplier internal notes. Explicit audiences, redaction by author or CRM owner, body-free audit, exact project/partner scope, retention and native browser workflows are verified. |
