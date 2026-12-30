@@ -17104,12 +17104,12 @@
     "owner": "not_found:MODULE_DISABLED"
   },
   "GET /api/desktop/v1/packtisch/compatibility": {
-    "anonymous": "public",
-    "outsider": "public",
-    "viewer": "public",
-    "editor": "public",
-    "sysadmin": "public",
-    "owner": "public"
+    "anonymous": "allowed:200",
+    "outsider": "allowed:200",
+    "viewer": "allowed:200",
+    "editor": "allowed:200",
+    "sysadmin": "allowed:200",
+    "owner": "allowed:200"
   },
   "GET /api/desktop/v1/packtisch/projects": {
     "anonymous": "unauthenticated",
@@ -17160,6 +17160,14 @@
     "owner": "unauthenticated"
   },
   "GET /api/desktop/v1/projects/{projectId}/packtisch/packaging": {
+    "anonymous": "unauthenticated",
+    "outsider": "unauthenticated",
+    "viewer": "unauthenticated",
+    "editor": "unauthenticated",
+    "sysadmin": "unauthenticated",
+    "owner": "unauthenticated"
+  },
+  "GET /api/desktop/v1/projects/{projectId}/packtisch/packaging/{id}/material": {
     "anonymous": "unauthenticated",
     "outsider": "unauthenticated",
     "viewer": "unauthenticated",
