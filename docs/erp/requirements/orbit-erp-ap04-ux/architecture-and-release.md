@@ -15,10 +15,15 @@ pricing. Equal-priority matches within an exclusive rule group are a
 conflict. A higher-priority base or threshold wins within its group.
 Combinable parts have their own groups. The evaluator selects a base, applies
 a matching free threshold to that base, adds surcharges, applies fixed
-discounts and then percentage discounts. The simulation and binding paths use
+discounts and then percentage discounts. Percentage discounts share the
+same remaining positive base, and the final total has a zero floor.
+The simulation and binding paths use
 the same tariff evaluation. Finance provides permitted currencies. The
 customer agreement requires the document currency, with a missing-tariff
-diagnostic when the tariff is unavailable in that currency.
+diagnostic when the tariff is unavailable in that currency. Operational
+handover can still record an ISO currency from actual carrier evidence,
+with the native minor-unit exponent. Reports compare amounts only on
+matching currencies and comparable bases.
 
 For confirmed ancillary freight, native Sales tax evidence determines the
 supported groups. The net model weights groups by their discounted net

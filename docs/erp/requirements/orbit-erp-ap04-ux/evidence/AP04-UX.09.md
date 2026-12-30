@@ -1,14 +1,12 @@
 # AP04-UX.09 — Integrated acceptance and release assessment
 
-AP04-UX.01 through .08 have local package acceptance. AP04-UX.09 is blocked
-on the complete browser, repository and rollback acceptance. The feature
-branch is `codex/ap04-ux-shipping`. The checked upstream commit at the
-start of the implementation was `4064729dec68a64bb04ae7b36d14272a4c517e9e`.
-The final upstream check returned `c78969b474df839c78250dce86e33e4c1fb0ff2e`.
-Local integration commit `a92424ac` includes that AP PACK.04 checkpoint.
-The AP PACK.04 source branch was inspected at `73324b56` and the parallel
-AP08-WF.04 branch at `424e930e`. The ERP and ODS reference worktrees were
-used for comparison. Their working files were preserved.
+AP04-UX.01 through .08 have local package acceptance. This report tracks
+overall release readiness for `codex/ap04-ux-shipping`. The original
+basis was `4064729dec68a64bb04ae7b36d14272a4c517e9e`.
+The original integration included AP PACK.04 at `c78969b4` through
+`a92424ac`. Main advanced to `90259350eab8c19bc9e03962a6f44564d49e477f`
+during the follow-up. The updated Packtisch baseline entered the local
+candidate at `e3d5441f`.
 
 ## Packages and remaining gaps
 
@@ -25,12 +23,13 @@ used for comparison. Their working files were preserved.
 | .08 | Shipping settings navigation, profile editing, reusable Studio layouts and protected cost dashboard. | `799f3471` |
 | .09 | Added native invoice and correction acceptance with official KoSIT and PostgreSQL grant regression. Overall acceptance pending. | `refs/tags/ap04-ux/09` |
 
-The order draft UI captures a confirmed parcel count and individual freight
-price. Offer and released-order freight overrides use the native API
-contracts. Dedicated editing controls in the offer and released-order
-revision screens remain open. The project-scoped MCP shipment and eligibility
+The native Sales offer, order draft and released-order revision surfaces
+share the freight fields. Offer and revision previews use the native
+calculation in a read-only transaction. Existing agreement projections,
+manual pricing rights, and the optional revision approval hash
+support commercial review. The project-scoped MCP shipment and eligibility
 contracts remain the external MCP surface. The simulator and internal cost
-reports use the ERP's authenticated HTTP interface.
+reports use authenticated ERP HTTP routes.
 
 The business reference is the freight agreement frozen in Sales. A confirmed
 ancillary supply is allocated by discounted net goods value per supported tax
@@ -45,8 +44,7 @@ through a deliberate Sales amendment.
 
 ## Acceptance matrix
 
-Package evidence remains valid for the specific covered scenarios. The
-complete integration run across all surfaces requires a healthy fixture.
+Each row identifies its package-level evidence. The final candidate gates are recorded separately.
 
 | Required scenario | Recorded evidence |
 | --- | --- |
@@ -69,7 +67,7 @@ complete integration run across all surfaces requires a healthy fixture.
 | 17 Mixed tax groups | .09 native 7%/19% invoice plus correction accepted by official KoSIT. |
 | 18 Rounding | .05 cent distribution, exact gross and unsupported round-trip review. |
 | 19 Offer to order | .06 Sales contract and snapshot evidence. Complete browser replay pending. |
-| 20 Order amendment | .06 native versioned amendment. Browser replay pending. |
+| 20 Order amendment | .06 native versioned amendment and .F2 live preview and save on Chromium and WebKit. |
 | 21 Split delivery | .06 native delivery grouping and replay. |
 | 22 Partial invoices | .06 native invoice drafts and open allocations. |
 | 23 Credits and corrections | .09 original-tax quantity correction on goods and both freight positions. |
@@ -82,9 +80,9 @@ complete integration run across all surfaces requires a healthy fixture.
 | 30 Orbit Studio | .08 profile editor, table configuration and publish/restore in Chromium. |
 | 31 Design system | .08 shipping surfaces in Chromium and WebKit with light/dark Axe. Full ODS release matrix pending. |
 | 32 MCP | Existing project-scoped Commerce/Logistics contract retained; AP04 MCP permission replay part of the unfinished full run. |
-| 33 Historical documents | Upgrade retained sampled pre-change invoice snapshot and PDF bytes. Legacy reader and source hashing checks in .02/.06. |
-| 34 Database upgrade | Fresh branch schema passed. The baseline-fixture upgrade preserved values across the sampled rows. Post-upgrade idempotence and full migration ledger comparison pending. |
-| 35 Rollback compatibility | Compatible reader checkpoint identified; boot and exercise against retained new data still pending. |
+| 33 Historical documents | .F3 retained the legacy shipping, Commerce and accounting snapshots and original invoice PDF. |
+| 34 Database upgrade | .F3 passed forward migration, unchanged historical values, RLS, idempotence and 245 identical ledger entries on fresh and upgraded databases. |
+| 35 Rollback compatibility | .F4 proved the previous API on data saved by the new runtime. .F7 prepared an artifact for the updated Packtisch baseline. |
 
 The native PostgreSQL test in `sales-shipping-readiness.integration.test.ts`
 issued a EUR 248.60 gross invoice for two goods groups and two freight
@@ -109,7 +107,7 @@ The internal ERP HTTP additions are the Logistics tariff profile, publication,
 binding, currency and simulation routes, protected shipment cost routes,
 and optional Sales freight terms and agreement projections. The public
 Commerce and Desktop v1 OpenAPI files were compared byte-for-byte against
-`c78969b4`. The comparison passed. The main sources are
+`90259350`. Its regenerated runtime paths, components and security sections were also identical. The main sources are
 `apps/api/src/modules/logistics/tariff-routes.ts`,
 `apps/api/src/modules/logistics/shipment-cost-report.ts`,
 `apps/api/src/modules/sales/order-drafts.ts`,
@@ -119,72 +117,21 @@ Commerce and Desktop v1 OpenAPI files were compared byte-for-byte against
 `packages/module-contracts/src/erp-navigation.ts` and
 `packages/studio/src/logistics-settings.ts`.
 
-## Test environment and unresolved gates
+## Follow-up and release evidence
 
-The first run used the approved AP04.12 containers with a dedicated database
-and a previously empty Redis logical database. The shared PostgreSQL
-container's 1,250 MiB tmpfs filled during the repository suite. PostgreSQL
-reported `No space left on device` while writing WAL during recovery and
-exited. The dedicated Redis namespace was cleared. The existing PostgreSQL
-container was left stopped after the crash. The state of its previous fixture
-catalog could not be verified and existing container definitions, volumes
-and images were preserved.
+| Checkpoint | Record |
+| --- | --- |
+| .09.F1 | [Dedicated test infrastructure and outage diagnosis](AP04-UX.09.F1.md). |
+| .09.F2 | [Offer and revision controls and focused Sales acceptance](AP04-UX.09.F2.md). |
+| .09.F3 | [Fresh database and upgrade rehearsal](AP04-UX.09.F3.md). |
+| .09.F4 | [Paused freight writes, same-data compatibility and rollback procedure](AP04-UX.09.F4.md). |
+| .09.F7 | [Packtisch main integration and public contract comparison](AP04-UX.09.F7.md). |
 
-A second run used labelled PostgreSQL and Redis containers with separate
-memory-backed data and no external network providers. The worktree schema
-migrated successfully and the role check passed. The upgrade probe applied
-all five shipping migrations to a database prepared at `c78969b4` and verified
-equality of existing account, method, tariff revision and shipment snapshot
-values plus offer, order, delivery, invoice and PDF values. A probe assertion
-expected `manual` for a legacy manual-carrier account. The declared mapping
-is `external`, which PostgreSQL returned as intended. The two rehearsal
-databases were removed by the probe. A full corrected rerun could not finish.
+The first aggregate run on the original baseline stopped after the host
+Docker disk filled. The recovered environment uses dedicated labelled
+PostgreSQL and Redis containers and synthetic credentials and fixtures.
+There is no GitHub CI result for the local candidate.
 
-Docker Desktop stopped during the independent Orbit Acceptance and ODS runs.
-Its local log reported `No space left on device`. The standard Docker
-recovery commands did not restore the daemon. Runs after loss of the database
-are inconclusive; the database outages and pre-existing AP08 browser failures
-are tracked separately. AP08 direct-order scenarios still use manual VAT
-expectations in the automatic tax UI. The Chromium PDF response capture
-returned empty bytes in that legacy test. Both issues had reproduced on
-AP04-UX.05. No test threshold or test flag was changed to produce a pass.
-
-Lint, TypeScript, ODS tokens, import boundaries, Compose contracts and the
-repository secret-pattern scan passed. All 35 focused unit tests passed
-with the official KoSIT validator configured, in addition to the native
-mixed invoice and correction test.
-
-The broad local equivalents of Orbit Acceptance and ODS release did not
-complete. The last production build completed on .08. CI for this local
-branch has no GitHub result. The blocked items are the full repository run,
-the remaining Chromium/WebKit suite, both full ODS configurations,
-MCP/Commerce end-to-end reruns, and the complete upgrade and rollback replay.
-Runtime logs and container ownership records are in the worktree's ignored
-`.runtime/ap04-ux` directory. Only explicitly labelled disposable resources
-are eligible for cleanup once the Docker daemon is reachable. The cleanup
-commands ran but could not contact the daemon. The resource labels are
-`com.edslabs.orbit.test=ap04-ux-09-isolated` and
-`com.edslabs.orbit.test=ap04-ux-09-ods`. All three containers used `--rm`.
-The two service containers used tmpfs for data, and the ODS browser mounts
-were read-only. The runner used pre-existing images. Verify final inventory
-before another run on this host.
-
-## Deployment and rollback gate
-
-Main integration and deployment are on hold for complete local acceptance
-and explicit release authorization. Recheck upstream, rerun the gates on
-the updated exact commit and record the precise migration ledger, build and
-backup/restore point. Rehearse a maintenance rollout with the five additive
-migrations, verify projects, document bytes and protected access, and monitor
-freight allocations, shipping mode and invoice errors in the first eligible
-operations. Carrier calls and outbound mail require their own authorized
-configuration.
-
-For rollback after new data exists, retain the expanded schema and all
-archived PDFs, XML, freight agreements and accounting allocations. The
-minimum compatible code checkpoint to rehearse is local `a92424ac`. It
-includes the application readers, invoice allocations, shipping mode and
-upstream Packtisch schema. Quiesce writes before switching artifacts, compare
-retained snapshots and prove existing invoices, corrections and shipments
-remain accessible. A pre-shipping binary is insufficient after new writes.
-No destructive down migration is part of the recovery plan.
+See the [architecture and release procedure](../architecture-and-release.md)
+for migration, pilot activation and recovery, and the
+[ERP operator guide](../operator-guide.md) for the GitBook draft.

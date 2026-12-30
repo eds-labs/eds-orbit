@@ -329,16 +329,23 @@
       "title": "Complete Orbit Acceptance",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
       "status": "in_progress",
-      "implementation_commit": null,
+      "implementation_commit": "9633183a",
       "dependencies": [
         "AP04-UX.09.F4"
       ],
       "verification": {
         "acceptance": "in_progress",
-        "evidence": null,
-        "tests": {}
+        "evidence": "evidence/AP04-UX.09.F5.md",
+        "tests": {
+          "first_shard_passed": 3967,
+          "first_shard_failed": 5,
+          "first_shard_skipped": 15,
+          "targeted_failed_cases_after_correction": "passed"
+        }
       },
-      "open_items": [],
+      "open_items": [
+        "Remaining shards and final browser verification."
+      ],
       "blocker": null
     },
     {
@@ -346,14 +353,16 @@
       "title": "ODS and Studio matrix",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
       "status": "pending",
-      "implementation_commit": null,
+      "implementation_commit": "bf732aa5",
       "dependencies": [
         "AP04-UX.09.F5"
       ],
       "verification": {
         "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "evidence": "evidence/AP04-UX.09.F6.md",
+        "tests": {
+          "unchanged_main_literal_size_findings": 6
+        }
       },
       "open_items": [],
       "blocker": null
@@ -369,9 +378,11 @@
       ],
       "verification": {
         "acceptance": "pending",
-        "evidence": null,
+        "evidence": "evidence/AP04-UX.09.F7.md",
         "tests": {
-          "main_ancestor": "integrated_locally"
+          "main_ancestor": "integrated_locally",
+          "public_v1_runtime_and_tracked_baseline": "passed",
+          "migration_replay_sql_unchanged": "passed"
         }
       },
       "open_items": [
