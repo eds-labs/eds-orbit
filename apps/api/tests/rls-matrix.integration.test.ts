@@ -1600,7 +1600,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
           requestHash: "fixture-request", previewToken: "fixture-preview", progressToken: "fixture-progress", payload: {}, confirmedBy: s.userId,
         },
       });
-      await seedPacktisch(tx, s, warehouse.id, traceOrder.id, tracePick.id);
+      await seedPacktisch(tx, s, warehouse.id, traceOrder.id, tracePick.id, shipment);
       const traceLine = await tx.financeSaleLine.create({
         data: {
           ...projectScope, id: randomUUID(), orderId: traceOrder.id, itemId: tracedItem.id,
@@ -2377,7 +2377,10 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     });
   }
 
-  async function seedPacktisch(tx: DbTx, s: Scope, warehouseId: string, orderId: string, pickId: string) {
+  async function seedPacktisch(
+    tx: DbTx, s: Scope, warehouseId: string, orderId: string, pickId: string,
+    shipment: { id: string; deliveryId: string },
+  ) {
     const scope = { projectId: s.projectId, workspaceId: s.workspaceId };
     const station = await tx.packWorkstation.create({ data: {
       ...scope, id: randomUUID(), warehouseId, name: "Synthetic workstation", site: "RLS",
@@ -2393,11 +2396,17 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
     } });
     const task = await tx.packTask.create({ data: {
       ...scope, id: randomUUID(), orderId, pickId, warehouseId, routeId: route.id,
-      methodId: route.methodId, routeRevision: 1, methodRevision: 1, status: "claimed", snapshot: {},
+      methodId: route.methodId, routeRevision: 1, methodRevision: 1, status: "booked",
+      deliveryId: shipment.deliveryId, snapshot: {},
     } });
     const session = await tx.packSession.create({ data: {
       ...scope, id: randomUUID(), taskId: task.id, stationId: station.id, deviceId: device.id,
-      orderId, userId: s.userId, status: "paused", leaseUntil: new Date(0), draft: {},
+      orderId, userId: s.userId, status: "booked", leaseUntil: new Date(0), draft: {},
+      deliveryId: shipment.deliveryId,
+    } });
+    await tx.packPieceShipment.create({ data: {
+      ...scope, sessionId: session.id, pieceId: randomUUID(), generation: 1,
+      deliveryId: shipment.deliveryId, shipmentId: shipment.id,
     } });
     await tx.packReceipt.create({ data: {
       ...scope, sessionId: session.id, requestId: randomUUID(), requestHash: "fixture", result: {},
