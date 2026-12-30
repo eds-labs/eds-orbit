@@ -92,7 +92,10 @@ export function actualCostFields(L: Localize, currencies?: readonly string[]): A
   ];
 }
 
-export function actualCostFromForm(form: FormData, L: Localize) {
+export function actualCostFromForm(form: FormData, L: Localize): {
+  actualCost?: Pick<ActualShippingCost, "minorAmount" | "currency">;
+  actualCostBasis?: "net" | "gross";
+} {
   const amount = formText(form, "actualAmount").trim().replace(",", ".");
   const currency = formText(form, "actualCurrency").trim().toUpperCase();
   if (!amount && !currency) return {};
