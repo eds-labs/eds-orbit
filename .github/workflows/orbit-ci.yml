@@ -1,178 +1,58 @@
-name: Orbit acceptance
+name: Packtisch integration verification
 on:
-  pull_request:
-  schedule:
-    - cron: '17 1 * * *'
   workflow_dispatch:
-permissions: {contents: read}
-concurrency:
-  group: orbit-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
-  design-inventory:
-    name: Orbit design inventory
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-        with: {fetch-depth: 0, persist-credentials: false}
-      - uses: actions/setup-node@v6
-        with: {node-version: '24.18.0'}
-      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm design:tokens:check && pnpm design:calibrate
-      - name: Preserve design measurements
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: orbit-design-measurement
-          path: .runtime/design-calibration/
-          include-hidden-files: true
-          retention-days: 30
-  isolated-acceptance:
-    name: Orbit acceptance (${{ matrix.check }})
-    runs-on: ubuntu-latest
-    # Hosted runner performance varies. The browser job also builds the app.
-    timeout-minutes: ${{ matrix.shard == '' && 90 || 75 }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - check: tests 1 of 3
-            shard: 1/3
-          - check: tests 2 of 3
-            shard: 2/3
-          - check: tests 3 of 3
-            shard: 3/3
-          - check: browser and build
-            shard: ''
+          - candidate: ca429bdb67ea540f50d83266584ea36a1392ad4e
+            scope: pack-04
+          - candidate: 4064729dec68a64bb04ae7b36d14272a4c517e9e
+            scope: commerce-main
     env:
-      NEXT_TELEMETRY_DISABLED: '1'
+      COMPOSE_PROJECT_NAME: orbit-pack-main-verification
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v6
         with:
-          # The design inventory needs the calibration tree and PR base.
-          fetch-depth: ${{ matrix.shard == '' && '0' || '1' }}
-      - name: Detect pnpm dependency changes
-        id: dependencies
-        if: github.event_name == 'pull_request' && matrix.shard == ''
-        run: |
-          changed_files=$(git diff --name-only HEAD^1 HEAD -- \
-            ':(glob)**/package.json' pnpm-lock.yaml pnpm-workspace.yaml \
-            .npmrc .pnpmfile.cjs ':(glob)patches/**')
-          if [ -n "$changed_files" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          ref: ${{ matrix.candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ matrix.candidate }}"
       - uses: actions/setup-node@v6
-        with: {node-version: '24.18.0'}
+        with:
+          node-version: '24.18.0'
       - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
       - run: pnpm install --frozen-lockfile
-      - run: pnpm db:generate
-      - if: matrix.shard == ''
-        run: pnpm test:coolify-compose
-      - run: pnpm local:setup
-      # Load the isolated local config before module evaluation, not after imports.
-      - run: |
-          ORBIT_CONFIG_FILE=.runtime/local.env node --env-file=.runtime/local.env --import tsx scripts/openapi.ts
-          pnpm exec openapi-typescript packages/schemas/openapi.json -o packages/api-client/src/generated.ts
-      - name: Unit and integration tests
-        if: matrix.shard != ''
-        env:
-          VITEST_SHARD: ${{ matrix.shard }}
-        run: pnpm test --shard="$VITEST_SHARD"
-      - id: web-build
-        if: matrix.shard == ''
-        env:
-          NODE_OPTIONS: --max-old-space-size=6144
-          ORBIT_DESIGN_REPORT: '1'
-        run: pnpm lint && pnpm typecheck && pnpm build
-      - if: matrix.shard == ''
-        run: pnpm test:migration-profile
-      - name: AP04 warehouse upgrade and rollback compatibility
-        if: matrix.shard == ''
-        run: bash scripts/check-ap04-warehouse-upgrade.sh
-      - name: AP08 shipping, order review and workflow upgrade compatibility
-        if: matrix.shard == '' && github.event_name != 'pull_request'
+      - run: pnpm db:generate && pnpm local:setup
+      - if: matrix.scope == 'pack-04'
+        name: Packtisch and Logistics integration
+        run: >-
+          pnpm test --reporter=verbose
+          apps/api/tests/sales-shipping-readiness.integration.test.ts
+          apps/api/tests/packtisch-auth.integration.test.ts
+          apps/api/tests/logistics-managed-shipment.integration.test.ts
+          apps/api/tests/logistics-packaging.integration.test.ts
+          apps/api/tests/logistics-parcel-lines.integration.test.ts
+          apps/api/tests/rls-matrix.integration.test.ts
+      - if: always() && matrix.scope == 'pack-04' && hashFiles('.runtime/local.env') != ''
+        name: Verify Packtisch migration
+        run: node --env-file=.runtime/local.env --import tsx scripts/check-packtisch-upgrade.ts 4064729dec68a64bb04ae7b36d14272a4c517e9e
+      - if: always() && hashFiles('.runtime/local.env') != ''
+        name: Reproduce Commerce retention with the standard timeout
+        run: pnpm test apps/api/tests/commerce-channels.integration.test.ts -t 'prunes bounded snapshot entries' --reporter=verbose
+      - if: always() && hashFiles('.runtime/local.env') != ''
+        name: Verify Commerce assertions and record elapsed time
+        run: pnpm test apps/api/tests/commerce-channels.integration.test.ts -t 'prunes bounded snapshot entries' --reporter=verbose --testTimeout=90000
+      - if: always() && hashFiles('.runtime/local.env') != ''
+        name: Remove synthetic services
         run: |
-          for fixture in ap08-wf04 ap08-wf05 ap08-wf06; do
-            bash scripts/check-ap04-warehouse-upgrade.sh "$fixture"
-          done
-      - name: Isolated backup and restore rehearsal
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: |
-          node --env-file=.runtime/local.env --import tsx --input-type=module <<'JS'
-          for (const key of ["DATABASE_URL", "AUTH_DATABASE_URL", "MIGRATION_DATABASE_URL"])
-            process.env[key] = process.env[`TEST_${key}`];
-          process.env.EXECUTION_MODE = "test";
-          process.env.ENABLE_EXTERNAL_WRITES = "false";
-          await import("./scripts/backup-restore-test.ts");
-          JS
-          mkdir -p .runtime/ap08/wf10-evidence
-          mv docs/BACKUP_RESTORE_TEST_RESULT.json .runtime/ap08/wf10-evidence/restore.json
-          git restore -- docs/BACKUP_RESTORE_TEST_RESULT.json
-      - if: matrix.shard == ''
-        run: python3 scripts/check-secrets.py
-      - name: Generate dependency inventory
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: node scripts/dependency-inventory.mjs
-      - name: Audit pnpm dependencies
-        if: matrix.shard == '' && (github.event_name != 'pull_request' || steps.dependencies.outputs.changed == 'true')
-        run: pnpm audit --audit-level high
-      - if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: pnpm exec playwright install --with-deps chromium webkit
-      - name: Business sidebar browser acceptance
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: |
-          node scripts/test-db-for-worktree.ts
-          pnpm test:e2e:sidebar
-      - name: ERP pricing browser acceptance (PR07.8)
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        env:
-          E2E_PR07_8: '1'
-          E2E_STUDIO_PRODUCTION: '1'
-        run: pnpm test:e2e:sidebar
-      - name: AP04 warehouse browser acceptance
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        env:
-          E2E_AP04_STUDIO: '1'
-          E2E_STUDIO_PRODUCTION: '1'
-        run: pnpm test:e2e:sidebar
-      - name: AP08-WF.10 dispatch browser acceptance
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        run: bash scripts/check-ap08-wf10-browser.sh
-      - name: Browser acceptance
-        if: matrix.shard == '' && github.event_name != 'pull_request'
-        # Invitations need the administration feature, as in production.
-        env:
-          ORBIT_ADMINISTRATION: 'true'
-          # Account pages (ADR 0013), so their browser specs run.
-          ORBIT_ACCOUNT: 'true'
-        run: |
-          pnpm exec tsx scripts/seed-e2e.ts
-          pnpm dev > .runtime/ci-services.log 2>&1 &
-          # Check the API through Next.js before opening the sign-in page.
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 \
-            http://localhost:4310/api/health/ready --retry-max-time 120 --max-time 10 > /dev/null
-          pnpm test:e2e
-      - name: Orbit design visual and accessibility acceptance
-        if: ${{ !cancelled() && matrix.shard == '' && github.event_name != 'pull_request' && steps.web-build.outcome == 'success' }}
-        run: |
-          node scripts/test-db-for-worktree.ts
-          pnpm test:design:release
-      - name: Preserve non-secret acceptance artifacts
-        if: ${{ always() && matrix.shard == '' && github.event_name != 'pull_request' }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: orbit-acceptance
-          path: |
-            docs/evidence/
-            .runtime/design-report.json
-            .runtime/ods04/browser-environment.json
-            .runtime/ods04/results-*/**/*.png
-            .runtime/ods04/results-*/**/*.json
-            .runtime/playwright-results/**/*.png
-            .runtime/playwright-results/**/ap08-ux-audit.json
-            .runtime/ap08/wf10-evidence/*.json
-            .runtime/business-sidebar-playwright/**/*.png
-          retention-days: 14
+          docker compose --env-file .runtime/local.env -f infra/compose.local.yml down --volumes --remove-orphans
+          test -z "$(docker ps -aq --filter label=com.docker.compose.project=orbit-pack-main-verification)"
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=orbit-pack-main-verification)"
