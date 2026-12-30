@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: ca429bdb67ea540f50d83266584ea36a1392ad4e
+          - candidate: ac4f0a215d8fe3a8c024bf6ee8dddb66f1ee15d0
             scope: pack-04
           - candidate: 4064729dec68a64bb04ae7b36d14272a4c517e9e
             scope: commerce-main
