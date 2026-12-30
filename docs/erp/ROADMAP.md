@@ -21,7 +21,8 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP06.10.1–2 | [ERP API scale](requirements/orbit-erp-ap06/AP06.10.1.md) records the AP06.09 upgrade rehearsal from 228 to 238 migrations with AP PACK 01/01.G and v1 compatibility. The [connector acceptance matrix](requirements/orbit-erp-ap06/AP06.10.2.md) records synthetic scenarios, measured capacity and the remaining real-partner checks. Commerce remains disabled by default. |
 | AP08-WF.09.1 | [Internal Commerce and ERP acceptance](requirements/ap08-wf09-1-internal-commerce-acceptance.md) completed locally with all 19 synthetic scenarios verified on the accepted AP06.10.1/2 main baseline, including managed-parcel replacement. |
 | AP08-WF.09.2 and AP06.11–12 | External connector acceptance remains open. The pilot must verify platform counter identity, publication and closure evidence, reconciliation and representative load. [AP06 follow-up packages](requirements/orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages). |
-| AP PACK 01.G | The [integration and acceptance gate](requirements/ap-pack-01-g-acceptance.md) tracks PR #238, its Main baseline, and the required Windows, macOS, ERP and migration proofs. |
+| AP PACK 01.G | [PR #238](https://github.com/eds-labs/eds-orbit/pull/238) reached main at `ac6b60c0` with `[skip cd]`. The [acceptance gate](requirements/ap-pack-01-g-acceptance.md) records the integration baseline and checks. |
+| AP PACK 02 | [Connected station acceptance](requirements/ap-pack-02-acceptance.md) tracks the touch workflow, ERP and native verification, and separate pilot gates. |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 

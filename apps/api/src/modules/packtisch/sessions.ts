@@ -4,6 +4,7 @@ import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   packDraftSchema,
+  packOrderBarcodePrefix,
   packRecoveriesView,
   packSessionView,
   type PackAction,
@@ -111,8 +112,9 @@ export async function packQueue(
   bound: StationBinding,
   limit: number,
   cursor?: string,
+  search?: string,
 ) {
-  const scoped = { ...packTenant(s), warehouseId: bound.station.warehouseId };
+  const tenant = packTenant(s);
   const timeId = cursor ? cursor.split("|") : null;
   const [day, stamp, id] = timeId ?? [];
   const cursorShape = z.tuple([
@@ -122,40 +124,54 @@ export async function packQueue(
   ]);
   if (timeId && !cursorShape.safeParse(timeId).success)
     throw new DomainError("PACKTISCH_CURSOR_INVALID", 400);
-  const rows = await tx.packTask.findMany({
-    where: {
-      ...scoped,
-      status: "ready",
-      ...(day && stamp && id
-        ? {
-            OR: [
-              ...(day === "~"
-                ? []
-                : [{ priorityDay: { gt: day } }, { priorityDay: null }]),
-              {
-                priorityDay: day === "~" ? null : day,
-                createdAt: { gt: new Date(stamp) },
-              },
-              {
-                priorityDay: day === "~" ? null : day,
-                createdAt: new Date(stamp),
-                id: { gt: id },
-              },
-            ],
-          }
-        : {}),
-    },
-    orderBy: [
-      { priorityDay: { sort: "asc", nulls: "last" } },
-      { createdAt: "asc" },
-      { id: "asc" },
-    ],
-    take: limit + 1,
-  });
+  const term = search ? "%" + search.replace(/[\\%_]/gu, "\\$&") + "%" : undefined;
+  const rows = await tx.$queryRaw<(Prisma.PackTaskGetPayload<object> & {
+    customer: string | null;
+    methodName: string | null;
+  })[]>`
+    SELECT task.*, buyer.name AS customer, method.name AS "methodName"
+    FROM "PackTask" task
+    JOIN "FinanceSaleOrder" sale ON (sale."workspaceId", sale."projectId", sale.id) =
+      (task."workspaceId", task."projectId", task."orderId")
+    LEFT JOIN "FinanceSaleOffer" offer ON (offer."workspaceId", offer."projectId", offer.id) =
+      (sale."workspaceId", sale."projectId", sale."offerId")
+    LEFT JOIN LATERAL (
+      SELECT rev.document FROM "SalesOrderRevision" rev
+      WHERE (rev."workspaceId", rev."projectId", rev."orderId") =
+        (sale."workspaceId", sale."projectId", sale.id)
+        AND rev.revision > coalesce(sale."releaseVersion", 1)
+      ORDER BY rev.revision DESC
+      LIMIT 1
+    ) latest ON true
+    CROSS JOIN LATERAL (
+      SELECT coalesce(latest.document->'snapshot',
+        CASE WHEN sale."offerId" IS NULL THEN sale."releaseSnapshot" ELSE offer.snapshot END
+      ) #>> '{recipient,name}' AS name
+    ) buyer
+    LEFT JOIN "LogisticsShippingMethod" method
+      ON (method."workspaceId", method."projectId", method.id) =
+        (task."workspaceId", task."projectId", task."methodId")
+        AND method.version = task."methodRevision" AND method.active
+    WHERE task."workspaceId" = ${tenant.workspaceId}::uuid
+      AND task."projectId" = ${tenant.projectId}::uuid
+      AND task."warehouseId" = ${bound.station.warehouseId}::uuid
+      AND task.status = 'ready'
+      ${term ? Prisma.sql`AND (sale."externalKey" ILIKE ${term}
+        OR buyer.name ILIKE ${term} OR method.name ILIKE ${term})` : Prisma.empty}
+      ${day && stamp && id ? Prisma.sql`AND (
+        ${day === "~" ? Prisma.empty : Prisma.sql`task."priorityDay" > ${day} OR task."priorityDay" IS NULL OR`}
+        (${day === "~" ? Prisma.sql`task."priorityDay" IS NULL` : Prisma.sql`task."priorityDay" = ${day}`}
+          AND (task."createdAt", task.id) > (${new Date(stamp)}, ${id}::uuid))
+      )` : Prisma.empty}
+    ORDER BY task."priorityDay" ASC NULLS LAST, task."createdAt", task.id
+    LIMIT ${limit + 1}
+  `;
   const items = [];
   for (const row of rows.slice(0, limit)) {
     try {
       const assistant = await taskAssistant(tx, s, row);
+      const { plan } = snapshotSchema.parse(row.snapshot);
+      const positions = new Set(plan.groups.flatMap((group) => group.positions.map(keyOf)));
       items.push({
         id: row.id,
         orderId: row.orderId,
@@ -163,6 +179,9 @@ export async function packQueue(
         warehouseId: row.warehouseId,
         methodId: row.methodId,
         orderReference: assistant.orderReference,
+        customer: row.customer,
+        methodName: row.methodName,
+        positionCount: positions.size,
         deliveredOn: assistant.deliveredOn,
         promisedDeliveryOn: row.priorityDay,
       });
@@ -208,7 +227,7 @@ export async function packOrderDetails(
       ),
     ),
   ];
-  const [articles, identifiers] = await Promise.all([
+  const [articles, identifiers, method] = await Promise.all([
     tx.inventoryArticle.findMany({
       where: { ...packTenant(s), id: { in: ids } },
       select: { id: true, ean: true },
@@ -216,6 +235,10 @@ export async function packOrderDetails(
     tx.inventoryArticleIdentifier.findMany({
       where: { ...packTenant(s), articleId: { in: ids } },
       select: { articleId: true, kind: true, value: true, unitCode: true },
+    }),
+    tx.logisticsShippingMethod.findFirst({
+      where: { ...packTenant(s), id: task.methodId, version: task.methodRevision },
+      select: { name: true },
     }),
   ]);
   let reference: string | null = null;
@@ -239,6 +262,7 @@ export async function packOrderDetails(
     reference,
     status: task.status,
     methodId: task.methodId,
+    methodName: method?.name ?? null,
     blocker,
     groups: plan.groups,
     articles: articles.map((article) => ({
@@ -303,8 +327,23 @@ export async function readPackSession(
   s: Scope,
   bound: StationBinding,
   id: string,
+  observationId?: string,
 ) {
-  return sessionView((await sessionForStation(tx, s, bound, id)).row);
+  const { row } = await sessionForStation(tx, s, bound, id);
+  const result = sessionView(row);
+  if (!observationId) return result;
+  if (row.deviceId !== bound.deviceId || row.userId !== s.userId)
+    throw new DomainError("NOT_FOUND", 404);
+  const receipt = await tx.packReceipt.findUnique({
+    where: {
+      workspaceId_projectId_sessionId_requestId: {
+        ...packTenant(s), sessionId: id, requestId: observationId,
+      },
+    },
+    select: { result: true },
+  });
+  const observation = receipt ? packSessionView.parse(receipt.result).observation : undefined;
+  return { ...result, observation };
 }
 
 async function expireStationWriter(tx: DbTx, s: Scope, stationId: string) {
@@ -392,6 +431,26 @@ export async function claimPackTask(
   return sessionView(row);
 }
 
+export async function claimPackBarcode(
+  tx: DbTx,
+  s: Scope,
+  bound: StationBinding,
+  barcode: string,
+) {
+  const orderId = barcode.slice(packOrderBarcodePrefix.length).toLowerCase();
+  const candidates = await tx.packTask.findMany({
+    where: {
+      ...packTenant(s), orderId, warehouseId: bound.station.warehouseId,
+      status: { in: ["ready", "claimed"] },
+    },
+    select: { id: true },
+    take: 2,
+  });
+  if (!candidates.length) throw new DomainError("PACKTISCH_ORDER_NOT_READY", 404);
+  if (candidates.length !== 1) throw new DomainError("PACKTISCH_ORDER_AMBIGUOUS", 409);
+  return claimPackTask(tx, s, bound, candidates[0]!.id);
+}
+
 function packed(draft: PackDraft, key: string) {
   return draft.pieces
     .flatMap((piece) => piece.positions)
@@ -436,11 +495,25 @@ async function scanPosition(
   const unique = new Map(
     matches.map((position) => [keyOf(position), position]),
   );
-  if (unique.size !== 1)
+  if (unique.size > 1)
+    throw new DomainError("PACKTISCH_BARCODE_AMBIGUOUS", 409);
+  if (!unique.size) {
+    const tenant = packTenant(s);
+    const [article, alias] = await Promise.all([
+      tx.inventoryArticle.findFirst({
+        where: { ...tenant, OR: [{ sku: code }, { ean: code }] },
+        select: { id: true },
+      }),
+      tx.inventoryArticleIdentifier.findFirst({
+        where: { ...tenant, value: code },
+        select: { articleId: true },
+      }),
+    ]);
     throw new DomainError(
-      unique.size ? "PACKTISCH_BARCODE_AMBIGUOUS" : "PACKTISCH_BARCODE_UNKNOWN",
+      article || alias ? "PACKTISCH_BARCODE_NOT_IN_ORDER" : "PACKTISCH_BARCODE_UNKNOWN",
       409,
     );
+  }
   const position = [...unique.values()][0]!;
   if (
     packed(draft, keyOf(position)).greaterThanOrEqualTo(

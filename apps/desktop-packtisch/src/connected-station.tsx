@@ -3,14 +3,20 @@ import { Button } from "@orbit/design-system";
 import type { HardwareSnapshot } from "@orbit/desktop-core";
 import {
   configuredDevice,
+  deviceStatusText,
+  weightText,
   useHardwareSnapshot,
   WedgeCapture,
 } from "./hardware-ui";
 import { hardwarePorts } from "./native";
+import { HardwareSettings } from "./hardware-settings";
+import { packFeedback, quantityText, quantityUnits } from "./pack-feedback";
+import type { AppearanceMode } from "@orbit/design-system/appearance";
 import {
   type FormEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from "react";
@@ -22,12 +28,16 @@ const context = z.object({
   warehouseId: id,
   projectId: id,
   stationId: id,
+  deviceId: id,
   role: z.enum(["operator", "supervisor"]),
   current: z.object({ id, taskId: id }).nullable(),
 });
 const order = z.object({
   id,
   orderReference: z.string(),
+  customer: z.string().nullable().optional(),
+  methodName: z.string().nullable().optional(),
+  positionCount: z.number().optional(),
   promisedDeliveryOn: z.string().nullable(),
 });
 const recoveries = z.object({
@@ -53,6 +63,7 @@ const session = z.object({
   status: z.string(),
   generation: z.number(),
   revision: z.number(),
+  leaseUntil: z.string(),
   deliveryId: id.nullable(),
   observation: z
     .object({
@@ -77,6 +88,8 @@ const session = z.object({
   }),
 });
 const detail = z.object({
+  reference: z.string().nullable(),
+  methodName: z.string().nullable().optional(),
   groups: z.array(
     z.object({
       positions: z.array(
@@ -87,12 +100,25 @@ const detail = z.object({
           itemTitle: z.string(),
           sku: z.string(),
           quantity: z.string(),
+          unitCode: z.string(),
+          traceId: z.string().nullable().optional(),
+          lotNumber: z.string().nullable().optional(),
+          serialNumber: z.string().nullable().optional(),
+          expiryDate: z.string().nullable().optional(),
         }),
       ),
     }),
   ),
 });
+const stationPrint = z.object({
+  id,
+  kind: z.enum(["label", "delivery"]),
+  sourceId: id,
+  state: z.string(),
+});
+type StationPrint = z.infer<typeof stationPrint>;
 const shipping = z.object({
+  printJobs: z.array(stationPrint).optional(),
   shipments: z.array(
     z.object({
       shipmentId: id,
@@ -117,17 +143,44 @@ const packagingOptions = z.object({
 const printJob = z.object({ id, state: z.string() });
 const printJobs = z.object({ jobs: z.array(printJob) });
 type Session = z.infer<typeof session>;
-type PendingScan = {
-  id: string;
-  input: {
-    type: "scan";
-    requestId: string;
-    generation: number;
-    revision: number;
-    pieceId: string;
-    code: string;
-  };
+const pendingReceipt = z.object({
+  id,
+  requestId: id,
+  generation: z.number(),
+  revision: z.number(),
+  unsent: z.number().int().nonnegative().optional(),
+});
+type PendingScan = z.infer<typeof pendingReceipt>;
+type QueuedScan = {
+  sessionId: string;
+  pieceId: string;
+  requestId: string;
+  code: string;
 };
+const scanQueueLimit = 32;
+const pendingKey = (sessionId: string) =>
+  `orbit.packtisch.pending.${sessionId}`;
+
+function storedReceipt(sessionId: string) {
+  try {
+    const saved = pendingReceipt.safeParse(
+      JSON.parse(localStorage.getItem(pendingKey(sessionId)) ?? "null"),
+    );
+    if (saved.success && saved.data.id === sessionId) return saved.data;
+  } catch {
+    // The ERP draft is still available when local storage is unavailable.
+  }
+}
+
+function persistReceipt(value: PendingScan | undefined, sessionId: string) {
+  try {
+    if (value)
+      localStorage.setItem(pendingKey(sessionId), JSON.stringify(value));
+    else localStorage.removeItem(pendingKey(sessionId));
+  } catch {
+    // Keep the receipt reference in memory until the ERP responds.
+  }
+}
 
 function native<T extends z.ZodType>(
   type: string,
@@ -150,7 +203,15 @@ function section(heading: string, children: ReactNode) {
   );
 }
 
-export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
+export function ConnectedStation({
+  onDemo,
+  appearance,
+  onAppearance,
+}: {
+  onDemo: () => void;
+  appearance: AppearanceMode;
+  onAppearance: (mode: AppearanceMode) => void;
+}) {
   const [hardware] = useState(hardwarePorts);
   const [server, setServer] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -160,11 +221,29 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
     items: [],
     cursor: null,
   });
+  const [search, setSearch] = useState("");
+  const appliedSearch = useRef("");
+  const pageCursors = useRef<(string | undefined)[]>([undefined]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [orderScan, setOrderScan] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<string>();
+  const [selectedMethod, setSelectedMethod] = useState<string>();
   const [recoverable, setRecoverable] = useState<Recovery[]>([]);
   const [positions, setPositions] = useState<z.infer<typeof detail>["groups"]>(
     [],
   );
-  const [pack, setPack] = useState<Session>();
+  const [pack, renderPack] = useState<Session>();
+  const currentPack = useRef<Session | undefined>(undefined);
+  function setPack(value: Session | undefined) {
+    const previous = currentPack.current;
+    if (
+      previous?.id !== value?.id ||
+      previous?.draft.activePiece !== value?.draft.activePiece
+    )
+      scanStartedAt.current = Date.now();
+    currentPack.current = value;
+    renderPack(value);
+  }
   const [shipments, setShipments] = useState<
     z.infer<typeof shipping>["shipments"]
   >([]);
@@ -179,10 +258,80 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
   const [packageTypes, setPackageTypes] = useState<
     z.infer<typeof packagingOptions>["items"]
   >([]);
-  const [image, setImage] = useState<{ data: string; caption: string }>();
+  const [image, setImage] = useState<{ data: string; articleId: string }>();
   const [positionKey, setPositionKey] = useState("");
   const [manualQuantity, setManualQuantity] = useState("");
-  const items = positions.flatMap((group) => group.positions);
+  const positionMap = new Map<
+    string,
+    (typeof positions)[number]["positions"][number]
+  >();
+  const targets = new Map<string, bigint>();
+  for (const item of positions.flatMap((group) => group.positions)) {
+    const key = `${item.lineId}:${item.itemId}`;
+    const previous = positionMap.get(key);
+    positionMap.set(
+      key,
+      previous?.traceId ||
+        previous?.lotNumber ||
+        previous?.serialNumber ||
+        previous?.expiryDate
+        ? previous
+        : item,
+    );
+    targets.set(key, (targets.get(key) ?? 0n) + quantityUnits(item.quantity));
+  }
+  const items = [...positionMap.values()];
+  const totals = new Map<string, bigint>();
+  for (const entry of pack?.draft.pieces.flatMap((piece) => piece.positions) ??
+    []) {
+    const key = `${entry.lineId}:${entry.itemId}`;
+    totals.set(key, (totals.get(key) ?? 0n) + quantityUnits(entry.quantity));
+  }
+  const completedPositions = [...targets].filter(
+    ([key, target]) => (totals.get(key) ?? 0n) === target,
+  ).length;
+  const homogeneousUnit =
+    items.length > 0 &&
+    items.every((item) => item.unitCode === items[0]!.unitCode);
+  const targetUnits = [...targets.values()].reduce(
+    (sum, units) => sum + units,
+    0n,
+  );
+  const confirmedUnits = [...totals.values()].reduce(
+    (sum, units) => sum + units,
+    0n,
+  );
+  const progressLabel = homogeneousUnit
+    ? `${quantityText(confirmedUnits)} von ${quantityText(targetUnits)} ${items[0]!.unitCode} bestätigt`
+    : `${completedPositions} von ${targets.size} Positionen vollständig bestätigt`;
+  const confirmedProgress = homogeneousUnit
+    ? Number(confirmedUnits)
+    : completedPositions;
+  const targetProgress = homogeneousUnit ? Number(targetUnits) : targets.size;
+  const selectedArticleId = items[Number(positionKey)]?.articleId;
+  const taskId = pack?.taskId;
+  useEffect(() => {
+    if (!selectedArticleId || !taskId) return;
+    let cancelled = false;
+    void native(
+      "image",
+      z.object({ mime: z.literal("image/jpeg"), data: z.base64() }),
+      {
+        taskId,
+        articleId: selectedArticleId,
+      },
+    )
+      .then((result) => {
+        if (!cancelled)
+          setImage({ data: result.data, articleId: selectedArticleId });
+      })
+      .catch(() => {
+        if (!cancelled) setImage(undefined);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedArticleId, taskId]);
   const piece = pack?.draft.pieces.find(
     (entry) => entry.id === pack.draft.activePiece,
   );
@@ -194,15 +343,62 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
   }, [pack?.id, piece?.id]);
 
   const [busy, setBusy] = useState(false);
-  const [online, setOnline] = useState(true);
+  const [online, renderOnline] = useState(true);
+  const connection = useRef(true);
+  function setOnline(value: boolean) {
+    connection.current = value;
+    renderOnline(value);
+  }
   const [message, setMessage] = useState("");
-  const [lastPrint, setLastPrint] = useState<z.infer<typeof printJob>>();
+  const [documentPrints, setDocumentPrints] = useState<StationPrint[]>([]);
+  const [reprintTarget, setReprintTarget] = useState<StationPrint>();
   const [reprintReason, setReprintReason] = useState("");
   const working = useRef(false);
   const pendingScan = useRef<PendingScan | undefined>(undefined);
+  const queuedScans = useRef<QueuedScan[]>([]);
+  const seenObservations = useRef(new Set<string>());
+  const [sound, setSound] = useState(false);
+  const [showHardware, setShowHardware] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const audio = useRef<AudioContext | undefined>(undefined);
+  useEffect(
+    () => () => {
+      void audio.current?.close();
+    },
+    [],
+  );
+  function pickSound(enabled: boolean) {
+    if (enabled && window.AudioContext) {
+      audio.current ??= new AudioContext();
+      void audio.current.resume().catch(() => undefined);
+    }
+    setSound(enabled);
+  }
+  function playScanTone() {
+    const context = audio.current;
+    if (context?.state !== "running") return;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.frequency.value = 880;
+    gain.gain.value = 0.06;
+    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.1);
+    oscillator.connect(gain).connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.1);
+  }
+  const [outstanding, setOutstanding] = useState(0);
+  const [recoveryNotice, setRecoveryNotice] = useState("");
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const packHeading = useRef<HTMLHeadingElement>(null);
+  const manualScanInput = useRef<HTMLInputElement>(null);
+  const lastView = useRef<string | undefined>(undefined);
+  const claiming = useRef(false);
   const attempts = useRef(new Map<string, string>());
   const scanStartedAt = useRef(Date.now());
-  const { snapshot } = useHardwareSnapshot(hardware, observeHardware);
+  const { snapshot, error: hardwareProblem } = useHardwareSnapshot(
+    hardware,
+    observeHardware,
+  );
   const scanner = configuredDevice(snapshot, "scanner");
   const scannerState = snapshot?.states.find(
     (state) => state.deviceId === scanner?.device.id,
@@ -216,20 +412,34 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
       ? snapshot?.weights[scale.device.id]
       : undefined;
 
+  const freshWeight =
+    reading?.status === "stable" &&
+    reading.milligrams !== null &&
+    reading.milligrams > 0 &&
+    Date.now() - reading.atMs <= 3000 &&
+    Date.now() >= reading.atMs;
+  const printer = configuredDevice(snapshot, "printer");
+  const printerState = snapshot?.states.find(
+    (state) => state.deviceId === printer?.device.id,
+  );
+
   useEffect(() => {
     scanStartedAt.current = Date.now();
+    const view = pack?.id;
+    if (lastView.current === view) return;
+    lastView.current = view;
+    if (view) packHeading.current?.focus();
+    else listHeading.current?.focus();
   }, [pack?.id, online, pack?.status]);
 
   function observeHardware(next: HardwareSnapshot) {
-    if (!pack || pack.status !== "active" || !online) return;
+    if (!station || !connection.current || showHardware) return;
     const source = configuredDevice(next, "scanner");
     if (source?.profile.transport !== "serial") return;
     const state = next.states.find(
       (item) => item.deviceId === source.device.id,
     );
     if (!state || state.simulated) return;
-    if (next.gap)
-      setMessage("Scannereingaben prüfen. Geräteereignisse fehlen.");
     for (const event of next.events) {
       if (
         event.atMs < scanStartedAt.current ||
@@ -238,33 +448,68 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
         event.observation.type !== "scan"
       )
         continue;
-      void captureScan(event.observation.data.code);
+      const { code, id } = event.observation.data;
+      if (currentPack.current) receiveArticle(code, id);
+      else if (!claiming.current) void captureOrder(code);
+      else
+        setRecoveryNotice(
+          "Weiterer Auftragsbarcode empfangen. Bitte nach der Übernahme prüfen.",
+        );
+    }
+    if (next.gap)
+      setRecoveryNotice("Scannereingaben prüfen. Geräteereignisse fehlen.");
+  }
+
+  function discardQueued() {
+    const count = queuedScans.current.length;
+    queuedScans.current = [];
+    setOutstanding(0);
+    if (count) {
+      const current = pendingScan.current;
+      if (current) {
+        pendingScan.current = { ...current, unsent: count };
+        persistReceipt(pendingScan.current, current.id);
+      }
+      setRecoveryNotice(`${count} ungesendete Scans bitte erneut erfassen.`);
     }
   }
 
-  async function run(work: () => Promise<void>, quiet = false) {
-    if (working.current) return;
+  async function run(
+    work: () => Promise<void>,
+    quiet = false,
+    background = false,
+  ) {
+    if (working.current) {
+      if (!quiet) setMessage("Eine ERP-Aktion läuft. Bitte kurz warten.");
+      return;
+    }
     working.current = true;
-    setBusy(true);
+    if (!background) setBusy(true);
     if (!quiet) setMessage("");
     try {
       await work();
     } catch (error) {
       const code =
         typeof error === "string" ? error : "PACKTISCH_RESPONSE_INVALID";
-      if (code === "PACKTISCH_CONNECTION_LOST") setOnline(false);
-      setMessage(code);
+      if (code === "PACKTISCH_CONNECTION_LOST" || pendingScan.current) {
+        setOnline(false);
+        discardQueued();
+      }
+      setMessage(packFeedback(code));
     } finally {
       working.current = false;
-      setBusy(false);
+      if (!background) setBusy(false);
+      void drainScans();
     }
   }
 
-  async function loadQueue(cursor?: string) {
-    const page = await native("orders", queue, { cursor });
-    setOrders((previous) =>
-      cursor ? { ...page, items: [...previous.items, ...page.items] } : page,
-    );
+  async function loadQueue(index = pageIndex) {
+    const result = await native("orders", queue, {
+      cursor: pageCursors.current[index],
+      query: appliedSearch.current || undefined,
+    });
+    setOrders(result);
+    setPageIndex(index);
   }
 
   async function refreshLists() {
@@ -286,30 +531,45 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
               reason,
             },
           });
-    setPack(next);
-    setPositions((await native("order", detail, { id: entry.taskId })).groups);
-    if (next.deliveryId)
-      setShipments(
-        (await native("shipments", shipping, { id: next.id })).shipments,
-      );
+    await openPack(next);
     setReason("");
+  }
+
+  async function openPack(next: Session) {
+    const info = await native("order", detail, { id: next.taskId });
+    setPack(next);
+    setSelectedOrder(
+      info.reference ??
+        orders.items.find((row) => row.id === next.taskId)?.orderReference,
+    );
+    setSelectedMethod(
+      info.methodName ??
+        orders.items.find((row) => row.id === next.taskId)?.methodName ??
+        undefined,
+    );
+    setPositions(info.groups);
+    setPositionKey(
+      info.groups.some((group) => group.positions.length) ? "0" : "",
+    );
+    setManualQuantity("");
+    setImage(undefined);
+    await reconcileScan(next);
+    if (next.deliveryId) await refreshShipment(next.id);
+  }
+
+  async function openCurrent() {
+    if (!station?.current) return;
+    await openPack(
+      await native("session", session, { id: station.current.id }),
+    );
   }
 
   async function loadContext() {
     const current = await native("context", context);
     setStation(current);
-    setOnline(true);
     setPackageTypes((await native("packaging", packagingOptions)).items);
-    if (!pack && current.current) {
-      const restored = await native("session", session, {
-        id: current.current.id,
-      });
-      const orderDetails = await native("order", detail, {
-        id: current.current.taskId,
-      });
-      setPack(restored);
-      setPositions(orderDetails.groups);
-    } else await refreshLists();
+    if (!currentPack.current) await refreshLists();
+    setOnline(true);
   }
 
   async function authenticate(type: "signIn" | "resume") {
@@ -320,156 +580,409 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
     await loadContext();
   }
 
-  useEffect(() => {
-    if (!station || busy || !online) return;
-    const timer = setInterval(() => {
-      void run(async () => {
+  const tick = useEffectEvent(() => {
+    void run(
+      async () => {
         await native("heartbeat", z.object({ serverTime: z.string() }));
-        if (pack && (pack.status === "active" || pack.status === "checked"))
+        const current = currentPack.current;
+        if (current && ["active", "checked"].includes(current.status))
           await action({ type: "renew" });
-      }, true);
-    }, 20_000);
+        else if (!current) await refreshLists();
+        if (current?.deliveryId) await refreshShipment(current.id);
+      },
+      true,
+      true,
+    );
+  });
+  useEffect(() => {
+    if (!station || !online) return;
+    const timer = setInterval(tick, 20_000);
     return () => clearInterval(timer);
-  }, [station, busy, online, pack]);
+  }, [station?.stationId, online]);
 
-  async function claim(taskId: string) {
-    const claimed = await native("claim", session, { taskId });
-    const info = await native("order", detail, { id: taskId });
-    setPack(claimed);
-    setPositions(info.groups);
+  async function claim(
+    type: "claim" | "claimBarcode",
+    fields: Record<string, unknown>,
+  ) {
+    if (station?.current) {
+      setRecoveryNotice(
+        "Bitte zuerst den offenen Vorgang fortsetzen oder freigeben.",
+      );
+      return;
+    }
+    const claimed = await native(type, session, fields);
+    await openPack(claimed);
   }
 
-  async function action(input: Record<string, unknown>) {
-    if (!pack || !online) return;
-    const current = await native("action", session, {
-      id: pack.id,
+  async function captureOrder(value: string) {
+    if (!connection.current || !value) return;
+    if (working.current || claiming.current) {
+      setRecoveryNotice(
+        "Auftragsübernahme läuft. Bitte diesen Auftragsbarcode erneut scannen.",
+      );
+      return;
+    }
+    if (!/^ORBIT:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) {
+      setMessage("Bitte den Auftragsbarcode der Orbit-Pickliste scannen.");
+      return;
+    }
+    claiming.current = true;
+    await run(() => claim("claimBarcode", { barcode: value }));
+    claiming.current = false;
+  }
+
+  async function refreshShipment(sessionId: string) {
+    const result = await native("shipments", shipping, { id: sessionId });
+    setShipments(result.shipments);
+    setDocumentPrints(result.printJobs ?? []);
+  }
+
+  function sendAction(current: Session, input: Record<string, unknown>) {
+    return native("action", session, {
+      id: current.id,
       input: {
         ...input,
         requestId: freshRequest(),
-        revision: pack.revision,
-        generation: pack.generation,
+        revision: current.revision,
+        generation: current.generation,
       },
     });
-    setPack(current);
-    if (current.deliveryId)
-      setShipments(
-        (await native("shipments", shipping, { id: current.id })).shipments,
-      );
   }
 
-  async function submitScan(event: FormEvent) {
+  async function action(input: Record<string, unknown>) {
+    const current = currentPack.current;
+    if (!current || !connection.current) return;
+    const updated = await sendAction(current, input);
+    setPack(updated);
+    if (updated.deliveryId) await refreshShipment(updated.id);
+  }
+
+  function submitScan(event: FormEvent) {
     event.preventDefault();
-    if (working.current) return;
-    const submitted = scan;
+    receiveArticle(scan);
     setScan("");
-    await captureScan(submitted);
   }
 
-  async function captureScan(value: string) {
-    if (!pack || pack.status !== "active" || !online || !value) return;
-    if (working.current) {
-      setMessage("Scan offen. Bitte diesen Artikel erneut erfassen.");
+  function receiveArticle(code: string, sourceId?: string) {
+    const current = currentPack.current;
+    if (!current || current.status !== "active" || !connection.current || !code)
+      return;
+    if (sourceId && seenObservations.current.has(sourceId)) return;
+    if (code.length > 256 || queuedScans.current.length >= scanQueueLimit) {
+      setRecoveryNotice(
+        code.length > 256
+          ? "Artikelbarcode ist zu lang. Bitte den Code prüfen."
+          : "Scanpuffer voll. Bitte diesen Artikel nach dem Abgleich erneut scannen.",
+      );
       return;
     }
-    const payload: PendingScan = {
-      id: pack.id,
-      input: {
-        type: "scan",
-        requestId: freshRequest(),
-        pieceId: pack.draft.activePiece,
-        revision: pack.revision,
-        generation: pack.generation,
-        code: value,
-      },
-    };
-    pendingScan.current = payload;
-    await run(async () => {
-      try {
-        const updated = await native("action", session, payload);
-        setPack(updated);
-        if (updated.observation?.outcome === "rejected")
-          setMessage(updated.observation.reason ?? "PACKTISCH_SCAN_REJECTED");
-      } catch (error) {
-        if (error !== "PACKTISCH_CONNECTION_LOST")
-          pendingScan.current = undefined;
-        throw error;
-      }
-      pendingScan.current = undefined;
+    let requestId: string = freshRequest();
+    if (sourceId) {
+      const normalized = sourceId.replace(
+        /^(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})$/,
+        "$1-$2-$3-$4-$5",
+      );
+      if (id.safeParse(normalized).success) requestId = normalized;
+      const observed = seenObservations.current;
+      observed.add(sourceId);
+      if (observed.size > 256) observed.delete(observed.values().next().value!);
+    }
+    queuedScans.current.push({
+      sessionId: current.id,
+      pieceId: current.draft.activePiece,
+      requestId,
+      code,
     });
+    if (pendingScan.current) {
+      pendingScan.current = {
+        ...pendingScan.current,
+        unsent: queuedScans.current.length,
+      };
+      persistReceipt(pendingScan.current, pendingScan.current.id);
+    }
+    setOutstanding(queuedScans.current.length + Number(!!pendingScan.current));
+    void drainScans();
+  }
+
+  async function drainScans() {
+    if (
+      working.current ||
+      !connection.current ||
+      pendingScan.current ||
+      !queuedScans.current.length
+    )
+      return;
+    await run(async () => {
+      while (connection.current && queuedScans.current.length) {
+        let current = currentPack.current;
+        const next = queuedScans.current[0]!;
+        if (
+          !current ||
+          current.id !== next.sessionId ||
+          current.status !== "active" ||
+          current.draft.activePiece !== next.pieceId
+        ) {
+          discardQueued();
+          break;
+        }
+        if (Date.parse(current.leaseUntil) - Date.now() < 20_000) {
+          current = await sendAction(current, { type: "renew" });
+          setPack(current);
+        }
+        queuedScans.current.shift();
+        const receipt = {
+          id: current.id,
+          requestId: next.requestId,
+          revision: current.revision,
+          generation: current.generation,
+          unsent: queuedScans.current.length,
+        };
+        pendingScan.current = receipt;
+        persistReceipt(receipt, receipt.id);
+        const result = await native("action", session, {
+          id: current.id,
+          input: {
+            type: "scan",
+            requestId: receipt.requestId,
+            revision: receipt.revision,
+            generation: receipt.generation,
+            pieceId: next.pieceId,
+            code: next.code,
+          },
+        });
+        setPack(result);
+        pendingScan.current = undefined;
+        persistReceipt(undefined, receipt.id);
+        setOutstanding(queuedScans.current.length);
+        if (result.observation?.outcome === "accepted") {
+          setMessage("Artikel erfasst und vom ERP bestätigt.");
+          if (sound) playScanTone();
+        } else {
+          const rejection = packFeedback(
+            result.observation?.reason ?? "PACKTISCH_SCAN_REJECTED",
+          );
+          setMessage(rejection);
+          setRecoveryNotice(rejection);
+        }
+      }
+    }, true);
+  }
+
+  async function reconcileScan(restored: Session) {
+    const prior =
+      pendingScan.current?.id === restored.id
+        ? pendingScan.current
+        : storedReceipt(restored.id);
+    if (!prior) return;
+    pendingScan.current = prior;
+    const inspect = () =>
+      native("session", session, {
+        id: prior.id,
+        observationId: prior.requestId,
+      });
+    let outcome = await inspect();
+    const stillCurrent =
+      outcome.generation === prior.generation &&
+      outcome.revision === prior.revision;
+    if (!outcome.observation && stillCurrent && outcome.status === "active") {
+      // Advance the existing lease revision so a late scan carrying the old revision cannot commit.
+      try {
+        await sendAction(outcome, { type: "renew" });
+      } catch (error) {
+        if (
+          error !== "PACKTISCH_REVISION_CHANGED" &&
+          error !== "PACKTISCH_LEASE_EXPIRED"
+        )
+          throw error;
+      }
+      outcome = await inspect();
+    }
+    if (
+      !outcome.observation &&
+      outcome.status === "active" &&
+      outcome.generation === prior.generation &&
+      outcome.revision === prior.revision
+    )
+      throw "PACKTISCH_REVISION_CHANGED";
+    setPack(outcome);
+    pendingScan.current = undefined;
+    persistReceipt(undefined, prior.id);
+    const message =
+      outcome.observation?.outcome === "accepted"
+        ? "Der letzte Scan ist im ERP bestätigt."
+        : outcome.observation?.reason
+          ? packFeedback(outcome.observation.reason)
+          : "Kein ERP-Beleg für den letzten Scan. Bitte den Artikel erneut scannen.";
+    setRecoveryNotice(
+      prior.unsent
+        ? `${message} ${prior.unsent} ungesendete Scans bitte ebenfalls erneut erfassen.`
+        : message,
+    );
   }
 
   async function reconnect() {
-    const prior = pendingScan.current;
-    if (pack) {
-      const current = await native("session", session, { id: pack.id });
-      setPack(current);
-      if (prior) {
-        try {
-          const outcome = await native("action", session, prior);
-          if (outcome.revision >= current.revision) setPack(outcome);
-          if (outcome.observation?.outcome === "rejected")
-            setMessage(outcome.observation.reason ?? "PACKTISCH_SCAN_REJECTED");
-        } catch (error) {
-          if (
-            error !== "PACKTISCH_REVISION_CHANGED" &&
-            error !== "PACKTISCH_LEASE_EXPIRED"
-          )
-            throw error;
-          setMessage(
-            "Letzten Scan mit dem gespeicherten Packstand abgleichen.",
-          );
-        }
-      }
-      if (current.deliveryId)
-        setShipments(
-          (await native("shipments", shipping, { id: current.id })).shipments,
-        );
-      pendingScan.current = undefined;
+    const current = currentPack.current;
+    if (current) {
+      const restored = await native("session", session, { id: current.id });
+      setPack(restored);
+      await reconcileScan(restored);
+      if (restored.deliveryId) await refreshShipment(restored.id);
     }
     await loadContext();
   }
 
   async function output(sourceId: string, kind: "label" | "delivery") {
-    const requestId = attempts.current.get(sourceId) ?? freshRequest();
-    attempts.current.set(sourceId, requestId);
-    const out = await native("queuePrint", printJobs, {
+    const current = currentPack.current;
+    if (!current) return;
+    const source = `${kind}:${sourceId}`;
+    const requestId = attempts.current.get(source) ?? freshRequest();
+    attempts.current.set(source, requestId);
+    const result = await native("queuePrint", printJobs, {
       input: { requestId, sourceId, kind },
     });
-    for (const job of out.jobs) await finishPrint(job, requestId);
+    for (const job of result.jobs) await finishPrint(job, requestId);
+    await refreshShipment(current.id);
   }
 
   async function finishPrint(job: z.infer<typeof printJob>, requestId: string) {
     const receipt =
-      job.state === "claimed" || job.state === "queued"
+      job.state === "queued" || job.state === "claimed"
         ? await native("print", printJob, { id: job.id, requestId })
         : job;
-    setLastPrint(receipt);
-    if (receipt.state === "accepted" || receipt.state === "printed")
-      setMessage("Druckauftrag vom Spooler angenommen.");
-    else if (receipt.state === "unknown")
-      setMessage("Druckergebnis im ERP prüfen und klären.");
-    else setMessage(receipt.state);
+    setMessage(printStatusText(receipt.state));
   }
 
   async function reprint() {
-    if (!lastPrint || reprintReason.trim().length < 3) return;
-    const requestId = attempts.current.get(lastPrint.id) ?? freshRequest();
-    attempts.current.set(lastPrint.id, requestId);
+    const current = currentPack.current;
+    if (!current || !reprintTarget || reprintReason.trim().length < 3) return;
+    const attemptKey = `reprint:${reprintTarget.id}`;
+    const requestId = attempts.current.get(attemptKey) ?? freshRequest();
+    attempts.current.set(attemptKey, requestId);
     const job = await native("reprint", printJob, {
-      id: lastPrint.id,
-      input: { requestId, reason: reprintReason },
+      id: reprintTarget.id,
+      input: { requestId, reason: reprintReason.trim() },
     });
     await finishPrint(job, requestId);
+    await refreshShipment(current.id);
+    setReprintTarget(undefined);
     setReprintReason("");
   }
 
+  function printStatusText(state?: string) {
+    const labels: Record<string, string> = {
+      blocked: "Druckroute gesperrt",
+      queued: "Bereit zur Druckübergabe",
+      claimed: "Wird an die Druckwarteschlange übergeben",
+      accepted: "Von der Druckwarteschlange angenommen",
+      printed: "Ausgabe bestätigt",
+      failed: "Druckübergabe fehlgeschlagen",
+      unknown: "Druckausgang unklar. Bitte im ERP klären.",
+    };
+    return state
+      ? (labels[state] ?? "Druckstatus prüfen")
+      : "Noch kein Druckauftrag";
+  }
+
+  function printDocument(
+    kind: "label" | "delivery",
+    sourceId: string,
+    available = true,
+  ) {
+    const job = documentPrints.find(
+      (entry) => entry.kind === kind && entry.sourceId === sourceId,
+    );
+    const label = kind === "label" ? "Etikett" : "Lieferschein";
+    return (
+      <div className="pack-print-status">
+        <strong>{label}</strong>
+        <span>
+          {available ? printStatusText(job?.state) : "Versand-PDF erforderlich"}
+        </span>
+        {available && (!job || job.state === "queued") && (
+          <Button
+            disabled={busy || !online}
+            variant="outline"
+            onClick={() => void run(() => output(sourceId, kind))}
+          >
+            {label} drucken
+          </Button>
+        )}
+        {job &&
+          station?.role === "supervisor" &&
+          ["printed", "failed"].includes(job.state) && (
+            <Button
+              variant="outline"
+              disabled={busy || !online}
+              onClick={() => {
+                setReprintTarget(job);
+                setReprintReason("");
+              }}
+            >
+              {label} erneut drucken
+            </Button>
+          )}
+      </div>
+    );
+  }
+
+  if (showHardware)
+    return (
+      <main className="station-panel">
+        <HardwareSettings
+          ports={hardware}
+          snapshot={snapshot}
+          error={hardwareProblem}
+          sound={sound}
+          onSound={pickSound}
+          onBack={() => {
+            scanStartedAt.current = Date.now();
+            setShowHardware(false);
+            requestAnimationFrame(() => settingsButton.current?.focus());
+          }}
+        />
+      </main>
+    );
+
   return (
-    <main className="station-panel">
+    <main className="station-panel pack-workspace">
       <header className="station-header">
-        <strong>Orbit Packtisch</strong>
-        <span>{station?.stationName ?? "ERP-Verbindung"}</span>
-        <Button variant="ghost" onClick={onDemo}>
-          Geräteeinstellungen und Testmodus
+        <div>
+          <strong>Orbit Packtisch</strong>
+          <span className="station-context">
+            {station?.stationName ?? "ERP-Verbindung"}
+          </span>
+        </div>
+        <label>
+          Darstellung
+          <select
+            value={appearance}
+            onChange={(event) =>
+              onAppearance(event.currentTarget.value as AppearanceMode)
+            }
+          >
+            <option value="system">System</option>
+            <option value="light">Hell</option>
+            <option value="dark">Dunkel</option>
+          </select>
+        </label>
+        <label className="pack-audio">
+          <input
+            type="checkbox"
+            checked={sound}
+            onChange={(event) => pickSound(event.currentTarget.checked)}
+          />{" "}
+          Scanton
+        </label>
+        <Button
+          variant="ghost"
+          ref={settingsButton}
+          disabled={busy}
+          onClick={() => setShowHardware(true)}
+        >
+          Geräteeinstellungen
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={onDemo}>
+          Demo öffnen
         </Button>
         {signedIn && (
           <Button
@@ -481,6 +994,9 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
                 setSignedIn(false);
                 setStation(undefined);
                 setPack(undefined);
+                pendingScan.current = undefined;
+                discardQueued();
+                setRecoveryNotice("");
               })
             }
           >
@@ -488,7 +1004,32 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
           </Button>
         )}
       </header>
-      {message && <p role="status">{message}</p>}
+      {station && (
+        <ul className="station-status" aria-label="Gerätestatus">
+          <li data-ready={online}>
+            {online ? "ERP verbunden" : "ERP-Verbindung unterbrochen"}
+          </li>
+          <li>Scanner · {deviceStatusText(scannerState)}</li>
+          <li>Waage · {deviceStatusText(scaleState)}</li>
+          <li>Drucker · {deviceStatusText(printerState)}</li>
+        </ul>
+      )}
+      {hardwareProblem && <p role="status">{hardwareProblem}</p>}
+      <p className="station-feedback" role="status">
+        {message}
+      </p>
+      {recoveryNotice && (
+        <div className="pack-notice" role="status">
+          <span>{recoveryNotice}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setRecoveryNotice("")}
+          >
+            Hinweis schließen
+          </Button>
+        </div>
+      )}
       {!online && (
         <p role="status">
           Die Verbindung ist unterbrochen. Neue Scans sind pausiert.{" "}
@@ -575,39 +1116,151 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
             </Button>
           </>,
         )}
-      {station &&
-        !pack &&
-        section(
-          "Versandbereite Aufträge",
-          <>
-            {orders.items.length === 0 && (
-              <p>Für diesen Arbeitsplatz sind keine Aufträge bereit.</p>
-            )}
-            <ul>
-              {orders.items.map((row) => (
-                <li key={row.id}>
-                  <Button
-                    disabled={busy || !online}
-                    onClick={() => void run(() => claim(row.id))}
-                  >
-                    {row.orderReference} übernehmen
-                    {row.promisedDeliveryOn
-                      ? ` · ${row.promisedDeliveryOn}`
-                      : ""}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            {orders.cursor && (
+      {station && !pack && (
+        <section className="station-panel" aria-labelledby="pack-queue-title">
+          <h1 id="pack-queue-title" ref={listHeading} tabIndex={-1}>
+            Versandbereite Aufträge
+          </h1>
+          {station.current && (
+            <div className="pack-notice">
+              <span>Ein Packvorgang ist an diesem Arbeitsplatz offen.</span>
               <Button
                 disabled={busy || !online}
-                onClick={() =>
-                  void run(() => loadQueue(orders.cursor ?? undefined))
-                }
+                onClick={() => void run(openCurrent)}
               >
-                Weitere Aufträge
+                Vorgang fortsetzen
               </Button>
+            </div>
+          )}
+          <div className="queue-controls">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(async () => {
+                  appliedSearch.current = search.trim();
+                  pageCursors.current = [undefined];
+                  await loadQueue(0);
+                });
+              }}
+            >
+              <label>
+                Aufträge suchen
+                <input
+                  type="search"
+                  value={search}
+                  maxLength={120}
+                  placeholder="Auftragsnummer, Kunde oder Versandart"
+                  onChange={(event) => setSearch(event.currentTarget.value)}
+                />
+              </label>
+              <Button
+                variant="outline"
+                type="submit"
+                disabled={busy || !online}
+              >
+                Suchen
+              </Button>
+            </form>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void captureOrder(orderScan);
+                setOrderScan("");
+              }}
+            >
+              <label>
+                Auftragsbarcode
+                <input
+                  autoComplete="off"
+                  maxLength={48}
+                  value={orderScan}
+                  onChange={(event) => setOrderScan(event.currentTarget.value)}
+                />
+              </label>
+              <Button
+                type="submit"
+                disabled={!online || !orderScan || !!station.current}
+              >
+                Übernehmen
+              </Button>
+            </form>
+          </div>
+          {online &&
+            scanner?.profile.transport === "keyboardWedge" &&
+            scanner.profile.frame &&
+            scannerState &&
+            !scannerState.simulated &&
+            !station.current && (
+              <WedgeCapture
+                device={scanner.device}
+                framing={scanner.profile.frame}
+                ports={hardware}
+                autoStart
+                onScan={(value) => void captureOrder(value)}
+                onError={setRecoveryNotice}
+              />
             )}
+          {orders.items.length > 0 ? (
+            <div
+              className="pack-queue-table"
+              tabIndex={0}
+              role="region"
+              aria-label="Auftragsliste"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Auftrag</th>
+                    <th scope="col">Kunde</th>
+                    <th scope="col">Versandart</th>
+                    <th scope="col">Positionen</th>
+                    <th scope="col" aria-sort="ascending">
+                      Liefertermin
+                    </th>
+                    <th scope="col">Priorität</th>
+                    <th scope="col">Aktion</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.items.map((row) => (
+                    <tr key={row.id}>
+                      <th scope="row">{row.orderReference}</th>
+                      <td>{row.customer ?? "–"}</td>
+                      <td>{row.methodName ?? "–"}</td>
+                      <td>{row.positionCount ?? "–"}</td>
+                      <td>{row.promisedDeliveryOn ?? "–"}</td>
+                      <td>
+                        {row.promisedDeliveryOn &&
+                        row.promisedDeliveryOn <=
+                          new Date().toLocaleDateString("sv-SE")
+                          ? "Fällig"
+                          : "–"}
+                      </td>
+                      <td>
+                        <Button
+                          variant="outline"
+                          aria-label={`Auftrag ${row.orderReference} übernehmen`}
+                          disabled={busy || !online || !!station.current}
+                          onClick={() =>
+                            void run(() => claim("claim", { taskId: row.id }))
+                          }
+                        >
+                          Übernehmen
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>
+              {appliedSearch.current
+                ? "Keine Aufträge zur Suche gefunden."
+                : "Für diesen Arbeitsplatz sind keine Aufträge bereit."}
+            </p>
+          )}
+          <div className="station-actions pack-pagination">
             <Button
               variant="ghost"
               disabled={busy || !online}
@@ -615,8 +1268,30 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
             >
               Aktualisieren
             </Button>
-          </>,
-        )}
+            <Button
+              variant="outline"
+              disabled={busy || !online || pageIndex === 0}
+              onClick={() => void run(() => loadQueue(pageIndex - 1))}
+            >
+              Zurück
+            </Button>
+            <span>Seite {pageIndex + 1}</span>
+            <Button
+              variant="outline"
+              disabled={busy || !online || !orders.cursor}
+              onClick={() =>
+                void run(async () => {
+                  pageCursors.current[pageIndex + 1] =
+                    orders.cursor ?? undefined;
+                  await loadQueue(pageIndex + 1);
+                })
+              }
+            >
+              Weiter
+            </Button>
+          </div>
+        </section>
+      )}
       {station &&
         !pack &&
         recoverable.length > 0 &&
@@ -653,238 +1328,360 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
             </ul>
           </>,
         )}
-      {pack &&
-        section(
-          "Packvorgang",
-          <>
-            <p>Status {pack.status}</p>
-            <ul>
-              {positions
-                .flatMap((group) => group.positions)
-                .map((position, index) => (
-                  <li key={`${position.itemId}:${index}`}>
-                    {position.itemTitle} · {position.sku} · Soll{" "}
-                    {position.quantity}
-                  </li>
-                ))}
-            </ul>
-            {pack.status === "active" && (
-              <>
-                {image && (
-                  <figure>
-                    <img
-                      width={160}
-                      height={160}
-                      src={`data:image/jpeg;base64,${image.data}`}
-                      alt={image.caption}
-                    />
-                  </figure>
-                )}
-                <label>
-                  Artikelposition{" "}
-                  <select
-                    value={positionKey}
-                    onChange={(event) => setPositionKey(event.target.value)}
-                    disabled={busy || !online}
+      {pack && (
+        <section className="pack-work" aria-labelledby="pack-work-title">
+          <div className="pack-heading">
+            <h1 id="pack-work-title" ref={packHeading} tabIndex={-1}>
+              {selectedOrder
+                ? `Auftrag ${selectedOrder}`
+                : "Übernommener Auftrag"}
+            </h1>
+            <span>
+              {(
+                {
+                  active: "In Bearbeitung",
+                  checked: "Geprüft",
+                  paused: "Pausiert",
+                  booked: "Lieferung gebucht",
+                } as Record<string, string>
+              )[pack.status] ?? pack.status}
+            </span>
+          </div>
+          <div className="packing-grid pack-erp-grid">
+            <section className="station-panel" aria-label="Artikelerfassung">
+              <h2>Artikel erfassen</h2>
+              <label>
+                {progressLabel}
+                <progress
+                  value={confirmedProgress}
+                  max={Math.max(1, targetProgress)}
+                />
+              </label>
+              {pack.status === "active" && (
+                <>
+                  {online &&
+                    scanner?.profile.transport === "keyboardWedge" &&
+                    scanner.profile.frame &&
+                    scannerState &&
+                    !scannerState.simulated && (
+                      <WedgeCapture
+                        key={`${scanner.device.id}:${scanner.profile.version}:${pack.id}:${pack.draft.activePiece}`}
+                        device={scanner.device}
+                        framing={scanner.profile.frame}
+                        ports={hardware}
+                        autoStart
+                        onScan={receiveArticle}
+                        onError={setRecoveryNotice}
+                      />
+                    )}
+                  <form
+                    className="scan-form"
+                    onSubmit={(event) => void submitScan(event)}
                   >
-                    <option value="">Auswählen</option>
-                    {items.map((item, index) => (
-                      <option key={index} value={String(index)}>
-                        {item.itemTitle} · {item.sku}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button
-                  variant="ghost"
-                  disabled={!positionKey || !online || busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const item = items[Number(positionKey)];
-                      if (!item) return;
-                      const result = await native(
-                        "image",
-                        z.object({
-                          mime: z.literal("image/jpeg"),
-                          data: z.base64(),
-                        }),
-                        {
-                          taskId: pack.taskId,
-                          articleId: item.articleId,
-                        },
-                      );
-                      setImage({ data: result.data, caption: item.itemTitle });
-                    })
-                  }
-                >
-                  Artikelbild anzeigen
-                </Button>
-                <label>
-                  Erfasste Menge im Packstück{" "}
-                  <input
-                    inputMode="decimal"
-                    value={manualQuantity}
-                    onChange={(event) => setManualQuantity(event.target.value)}
-                    disabled={!online || busy}
-                  />
-                </label>
-                <Button
-                  disabled={!positionKey || !manualQuantity || !online || busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const item = items[Number(positionKey)];
-                      if (!item) return;
-                      await action({
-                        type: "quantity",
-                        pieceId: pack.draft.activePiece,
-                        position: { lineId: item.lineId, itemId: item.itemId },
-                        quantity: manualQuantity.replace(",", "."),
-                      });
-                    })
-                  }
-                >
-                  Menge speichern
-                </Button>
-
-                {online &&
-                  scanner?.profile.transport === "keyboardWedge" &&
-                  scanner.profile.frame &&
-                  scannerState &&
-                  !scannerState.simulated && (
-                    <WedgeCapture
-                      key={scanner.device.id + scanner.profile.version}
-                      device={scanner.device}
-                      framing={scanner.profile.frame}
-                      ports={hardware}
-                      onScan={(value) => void captureScan(value)}
-                      onError={setMessage}
-                    />
-                  )}
-                <form onSubmit={(event) => void submitScan(event)}>
-                  <label>
-                    Barcode{" "}
-                    <input
-                      value={scan}
-                      onChange={(event) => setScan(event.target.value)}
-                      disabled={!online || busy}
-                    />
-                  </label>
-                  <Button type="submit" disabled={!scan || !online || busy}>
-                    Erfassen
-                  </Button>
-                </form>
-                <label>
-                  Packstück{" "}
-                  <select
-                    value={pack.draft.activePiece}
-                    disabled={busy || !online}
-                    onChange={(event) =>
-                      void run(() =>
-                        action({
-                          type: "active-piece",
-                          pieceId: event.target.value,
-                        }),
-                      )
-                    }
-                  >
-                    {pack.draft.pieces.map((piece, index) => (
-                      <option value={piece.id} key={piece.id}>
-                        {index + 1}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Button
-                  disabled={busy || !online}
-                  onClick={() =>
-                    void run(() =>
-                      action({
-                        type: "piece",
-                        pieceId: freshRequest(),
-                        packagingId: null,
-                        dimensionsMm: null,
-                        weightG: null,
-                      }),
-                    )
-                  }
-                >
-                  Packstück hinzufügen
-                </Button>
-                {pack.draft.pieces.length > 1 &&
-                  piece?.positions.length === 0 && (
+                    <label>
+                      Artikelbarcode
+                      <input
+                        ref={manualScanInput}
+                        autoComplete="off"
+                        maxLength={256}
+                        value={scan}
+                        onChange={(event) => setScan(event.target.value)}
+                        disabled={!online}
+                      />
+                    </label>
+                    <Button type="submit" disabled={!scan || !online}>
+                      Erfassen
+                    </Button>
+                  </form>
+                </>
+              )}
+              <ul className="pack-articles">
+                {items.map((item, index) => {
+                  const key = `${item.lineId}:${item.itemId}`;
+                  const target = targets.get(key) ?? 0n;
+                  const done = totals.get(key) ?? 0n;
+                  return (
+                    <li key={key}>
+                      {image?.articleId === item.articleId && (
+                        <img
+                          width={48}
+                          height={48}
+                          src={`data:image/jpeg;base64,${image.data}`}
+                          alt=""
+                        />
+                      )}
+                      <button
+                        className="pack-item-button"
+                        type="button"
+                        onClick={() => {
+                          setPositionKey(String(index));
+                          const stored = piece?.positions.find(
+                            (entry) =>
+                              `${entry.lineId}:${entry.itemId}` === key,
+                          );
+                          setManualQuantity(stored?.quantity ?? "");
+                        }}
+                      >
+                        <strong>{item.itemTitle}</strong>
+                        <span>
+                          {item.sku} · {item.unitCode}
+                        </span>
+                        {(item.traceId ||
+                          item.lotNumber ||
+                          item.serialNumber ||
+                          item.expiryDate) && (
+                          <span>
+                            ERP-Prüfung ·{" "}
+                            {[
+                              item.lotNumber && "Charge",
+                              item.serialNumber && "Seriennummer",
+                              item.expiryDate && "Mindesthaltbarkeit",
+                            ]
+                              .filter(Boolean)
+                              .join(", ") || "Rückverfolgung"}
+                          </span>
+                        )}
+                      </button>
+                      <div className="pack-quantities">
+                        <span>
+                          Soll <strong>{quantityText(target)}</strong>
+                        </span>
+                        <span>
+                          Erfasst <strong>{quantityText(done)}</strong>
+                        </span>
+                        <span>
+                          Rest{" "}
+                          <strong>
+                            {quantityText(target > done ? target - done : 0n)}
+                          </strong>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {outstanding > 0 && (
+                <p role="status">
+                  {outstanding} Scans warten auf ERP-Bestätigung.
+                </p>
+              )}
+              {pack.status === "active" && (
+                <details className="pack-manual">
+                  <summary>Menge manuell erfassen oder korrigieren</summary>
+                  <div className="station-actions">
+                    <label>
+                      Artikelposition{" "}
+                      <select
+                        value={positionKey}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setPositionKey(value);
+                          const item = items[Number(value)];
+                          const existing =
+                            value &&
+                            item &&
+                            piece?.positions.find(
+                              (entry) =>
+                                entry.lineId === item.lineId &&
+                                entry.itemId === item.itemId,
+                            );
+                          setManualQuantity(existing ? existing.quantity : "");
+                        }}
+                        disabled={busy || !online}
+                      >
+                        <option value="">Auswählen</option>
+                        {items.map((item, index) => (
+                          <option key={index} value={String(index)}>
+                            {item.itemTitle} · {item.sku}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Erfasste Menge im Packstück{" "}
+                      <input
+                        inputMode="decimal"
+                        value={manualQuantity}
+                        onChange={(event) =>
+                          setManualQuantity(event.target.value)
+                        }
+                        disabled={!online || busy}
+                      />
+                    </label>
                     <Button
-                      variant="ghost"
-                      disabled={busy || !online}
+                      disabled={
+                        !positionKey ||
+                        !manualQuantity ||
+                        !online ||
+                        busy ||
+                        !!(
+                          items[Number(positionKey)]?.traceId ||
+                          items[Number(positionKey)]?.lotNumber ||
+                          items[Number(positionKey)]?.serialNumber ||
+                          items[Number(positionKey)]?.expiryDate
+                        )
+                      }
                       onClick={() =>
+                        void run(async () => {
+                          const item = items[Number(positionKey)];
+                          if (!item) return;
+                          await action({
+                            type: "quantity",
+                            pieceId: pack.draft.activePiece,
+                            position: {
+                              lineId: item.lineId,
+                              itemId: item.itemId,
+                            },
+                            quantity: manualQuantity.replace(",", "."),
+                          });
+                          manualScanInput.current?.focus();
+                        })
+                      }
+                    >
+                      Menge speichern
+                    </Button>
+                  </div>
+                </details>
+              )}
+            </section>
+            <section
+              className="station-panel"
+              aria-label="Packstücke und Versand"
+            >
+              <h2>Packstücke und Versand</h2>
+              {selectedMethod && <p>Versandart · {selectedMethod}</p>}
+              {pack.status === "active" && (
+                <>
+                  <label>
+                    Aktives Packstück{" "}
+                    <select
+                      value={pack.draft.activePiece}
+                      disabled={busy || !online}
+                      onChange={(event) =>
                         void run(() =>
-                          action({ type: "remove-piece", pieceId: piece.id }),
+                          action({
+                            type: "active-piece",
+                            pieceId: event.target.value,
+                          }),
                         )
                       }
                     >
-                      Leeres Packstück entfernen
-                    </Button>
-                  )}
-                <p>
-                  Erfasst{" "}
-                  {pack.draft.pieces[
-                    pack.draft.pieces.findIndex(
-                      (piece) => piece.id === pack.draft.activePiece,
-                    )
-                  ]?.positions
-                    .map((entry) => entry.quantity)
-                    .join(", ") || "–"}
-                </p>
-                <label>
-                  Verpackung
-                  <select
-                    value={packaging}
-                    onChange={(event) => {
-                      const selected = packageTypes.find(
-                        (item) => item.id === event.target.value,
-                      );
-                      setPackaging(event.target.value);
-                      if (selected)
-                        setPieceSize(
-                          [
-                            selected.outerLengthMm,
-                            selected.outerWidthMm,
-                            selected.outerHeightMm,
-                          ].map(String),
-                        );
-                    }}
-                  >
-                    <option value="">Freie Maße</option>
-                    {packageTypes.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.code} · {option.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {pieceSize.map((value, index) => (
-                  <label key={index}>
-                    {["Länge", "Breite", "Höhe"][index]} in mm
-                    <input
-                      type="number"
-                      min={1}
-                      value={value}
-                      onChange={(event) =>
-                        setPieceSize((previous) =>
-                          previous.map((entry, pos) =>
-                            pos === index ? event.target.value : entry,
-                          ),
+                      {pack.draft.pieces.map((piece, index) => (
+                        <option value={piece.id} key={piece.id}>
+                          {index + 1}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <details className="pack-manual">
+                    <summary>Packstückübersicht und Verwaltung</summary>
+                    <ul
+                      className="pack-piece-list"
+                      aria-label="Packstückübersicht"
+                    >
+                      {pack.draft.pieces.map((entry, index) => (
+                        <li key={entry.id}>
+                          <strong>
+                            Packstück {index + 1}
+                            {entry.id === pack.draft.activePiece
+                              ? " · aktiv"
+                              : ""}
+                          </strong>
+                          <span>
+                            {entry.positions.length} Positionen
+                            {entry.weightG ? ` · ${entry.weightG} g` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      variant="outline"
+                      disabled={busy || !online}
+                      onClick={() =>
+                        void run(() =>
+                          action({
+                            type: "piece",
+                            pieceId: freshRequest(),
+                            packagingId: null,
+                            dimensionsMm: null,
+                            weightG: null,
+                          }),
                         )
                       }
-                    />
+                    >
+                      Packstück hinzufügen
+                    </Button>
+                    {pack.draft.pieces.length > 1 &&
+                      piece?.positions.length === 0 && (
+                        <Button
+                          variant="ghost"
+                          disabled={busy || !online}
+                          onClick={() =>
+                            void run(() =>
+                              action({
+                                type: "remove-piece",
+                                pieceId: piece.id,
+                              }),
+                            )
+                          }
+                        >
+                          Leeres Packstück entfernen
+                        </Button>
+                      )}
+                  </details>
+                  <label>
+                    Verpackung
+                    <select
+                      value={packaging}
+                      onChange={(event) => {
+                        const selected = packageTypes.find(
+                          (item) => item.id === event.target.value,
+                        );
+                        setPackaging(event.target.value);
+                        if (selected)
+                          setPieceSize(
+                            [
+                              selected.outerLengthMm,
+                              selected.outerWidthMm,
+                              selected.outerHeightMm,
+                            ].map(String),
+                          );
+                      }}
+                    >
+                      <option value="">Freie Maße</option>
+                      {packageTypes.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.code} · {option.name}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                ))}
-                {reading?.status === "stable" &&
-                  reading.milligrams !== null &&
-                  reading.milligrams > 0 && (
+                  <div className="pack-dimensions">
+                    {pieceSize.map((value, index) => (
+                      <label key={index}>
+                        {["Länge", "Breite", "Höhe"][index]} in mm
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          value={value}
+                          onChange={(event) =>
+                            setPieceSize((previous) =>
+                              previous.map((entry, pos) =>
+                                pos === index ? event.target.value : entry,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <p>Waage · {weightText(reading)}</p>
+                  {reading && (
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={!online || busy}
+                      disabled={!online || busy || !freshWeight}
                       onClick={() => {
                         if (
                           Date.now() - reading.atMs > 3000 ||
@@ -905,89 +1702,83 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
                       Stabiles Waagengewicht übernehmen
                     </Button>
                   )}
-                <label>
-                  Gewicht in g{" "}
-                  <input
-                    type="number"
-                    min={1}
-                    value={weight}
-                    onChange={(event) => setWeight(event.target.value)}
-                  />
-                </label>
-                <Button
-                  disabled={busy || !online}
-                  onClick={() =>
-                    void run(() =>
-                      action({
-                        type: "piece",
-                        pieceId: pack.draft.activePiece,
-                        packagingId: packaging || null,
-                        dimensionsMm: pieceSize.every(Boolean)
-                          ? pieceSize.map(Number)
-                          : null,
-                        weightG: weight ? Number(weight) : null,
-                      }),
-                    )
-                  }
-                >
-                  Packstück speichern
-                </Button>
-                <Button
-                  disabled={busy || !online}
-                  onClick={() => void run(() => action({ type: "check" }))}
-                >
-                  Packabschluss prüfen
-                </Button>
-              </>
-            )}
-            {["active", "checked"].includes(pack.status) && (
-              <Button
-                variant="ghost"
-                disabled={busy || !online}
-                onClick={() => void run(() => action({ type: "pause" }))}
-              >
-                Pausieren
-              </Button>
-            )}
-            {pack.status === "checked" && (
-              <Button
-                disabled={busy || !online}
-                onClick={() => void run(() => action({ type: "book" }))}
-              >
-                Lieferung buchen
-              </Button>
-            )}
-            {pack.status === "paused" && (
-              <>
-                <label>
-                  Grund der Wiederaufnahme oder Freigabe{" "}
-                  <input
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                  />
-                </label>
-                <Button
-                  disabled={busy || !online || reason.trim().length < 3}
-                  onClick={() =>
-                    void run(async () => {
-                      setPack(
-                        await native("resolve", session, {
-                          id: pack.id,
-                          input: {
-                            requestId: freshRequest(),
-                            revision: pack.revision,
-                            generation: pack.generation,
-                            action: "resume",
-                            reason,
-                          },
+                  <label>
+                    Gewicht in g{" "}
+                    <input
+                      type="number"
+                      min={1}
+                      value={weight}
+                      onChange={(event) => setWeight(event.target.value)}
+                    />
+                  </label>
+                  <Button
+                    disabled={busy || !online}
+                    onClick={() =>
+                      void run(() =>
+                        action({
+                          type: "piece",
+                          pieceId: pack.draft.activePiece,
+                          packagingId: packaging || null,
+                          dimensionsMm: pieceSize.every(Boolean)
+                            ? pieceSize.map(Number)
+                            : null,
+                          weightG: weight ? Number(weight) : null,
                         }),
-                      );
-                    })
-                  }
+                      )
+                    }
+                  >
+                    Packstück speichern
+                  </Button>
+                  <Button
+                    disabled={busy || !online}
+                    onClick={() => void run(() => action({ type: "check" }))}
+                  >
+                    Packabschluss prüfen
+                  </Button>
+                </>
+              )}
+              {pack.status !== "active" && (
+                <ul className="pack-piece-list" aria-label="Packstückübersicht">
+                  {pack.draft.pieces.map((entry, index) => (
+                    <li key={entry.id}>
+                      <strong>
+                        Packstück {index + 1}
+                        {entry.id === pack.draft.activePiece ? " · aktiv" : ""}
+                      </strong>
+                      <span>
+                        {entry.positions.length} Positionen
+                        {entry.weightG ? ` · ${entry.weightG} g` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {["active", "checked"].includes(pack.status) && (
+                <Button
+                  variant="ghost"
+                  disabled={busy || !online}
+                  onClick={() => void run(() => action({ type: "pause" }))}
                 >
-                  Fortsetzen
+                  Pausieren
                 </Button>
-                {station?.role === "supervisor" && (
+              )}
+              {pack.status === "checked" && (
+                <Button
+                  disabled={busy || !online}
+                  onClick={() => void run(() => action({ type: "book" }))}
+                >
+                  Lieferung buchen
+                </Button>
+              )}
+              {pack.status === "paused" && (
+                <>
+                  <label>
+                    Grund der Wiederaufnahme oder Freigabe{" "}
+                    <input
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </label>
                   <Button
                     disabled={busy || !online || reason.trim().length < 3}
                     onClick={() =>
@@ -999,7 +1790,7 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
                               requestId: freshRequest(),
                               revision: pack.revision,
                               generation: pack.generation,
-                              action: "release",
+                              action: "resume",
                               reason,
                             },
                           }),
@@ -1007,170 +1798,191 @@ export function ConnectedStation({ onDemo }: { onDemo: () => void }) {
                       })
                     }
                   >
-                    Für Webversand freigeben
+                    Fortsetzen
                   </Button>
-                )}
-              </>
-            )}
-            {pack.deliveryId && (
-              <>
-                <p>Lieferbeleg {pack.deliveryId}</p>
-                {station?.role === "supervisor" &&
-                  lastPrint &&
-                  ["printed", "failed"].includes(lastPrint.state) && (
-                    <div className="station-actions">
+                  {station?.role === "supervisor" && (
+                    <Button
+                      disabled={busy || !online || reason.trim().length < 3}
+                      onClick={() =>
+                        void run(async () => {
+                          setPack(
+                            await native("resolve", session, {
+                              id: pack.id,
+                              input: {
+                                requestId: freshRequest(),
+                                revision: pack.revision,
+                                generation: pack.generation,
+                                action: "release",
+                                reason,
+                              },
+                            }),
+                          );
+                        })
+                      }
+                    >
+                      Für Webversand freigeben
+                    </Button>
+                  )}
+                </>
+              )}
+              {pack.deliveryId && (
+                <>
+                  <p>Lieferbeleg {pack.deliveryId}</p>
+                  {printDocument("delivery", pack.deliveryId)}
+                  {reprintTarget && (
+                    <form
+                      className="station-actions"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void run(reprint);
+                      }}
+                    >
                       <label>
-                        Grund für Nachdruck{" "}
+                        Grund für Nachdruck
                         <input
+                          autoFocus
                           value={reprintReason}
+                          maxLength={400}
                           onChange={(event) =>
-                            setReprintReason(event.target.value)
+                            setReprintReason(event.currentTarget.value)
                           }
                         />
                       </label>
                       <Button
+                        variant="ghost"
+                        type="button"
+                        onClick={() => {
+                          setReprintTarget(undefined);
+                          setReprintReason("");
+                        }}
+                      >
+                        Abbrechen
+                      </Button>
+                      <Button
+                        type="submit"
                         disabled={
                           busy || !online || reprintReason.trim().length < 3
                         }
-                        onClick={() => void run(reprint)}
                       >
                         Nachdruck auslösen
                       </Button>
-                    </div>
+                    </form>
                   )}
-                <Button
-                  disabled={busy || !online}
-                  onClick={() =>
-                    void run(() => output(pack.deliveryId!, "delivery"))
-                  }
-                >
-                  Lieferschein drucken
-                </Button>
-                {pack.draft.pieces.map((piece, index) => (
+                  {pack.draft.pieces.map((piece, index) => (
+                    <Button
+                      key={piece.id}
+                      disabled={busy || !online}
+                      onClick={() =>
+                        void run(async () => {
+                          await native(
+                            "prepareShipment",
+                            z.object({ shipmentId: id }),
+                            {
+                              id: pack.id,
+                              pieceId: piece.id,
+                              packagingReviewed: true,
+                            },
+                          );
+                          await refreshShipment(pack.id);
+                        })
+                      }
+                    >
+                      Geprüftes Packstück {index + 1} für Versand vorbereiten
+                    </Button>
+                  ))}
                   <Button
-                    key={piece.id}
+                    variant="ghost"
                     disabled={busy || !online}
                     onClick={() =>
                       void run(async () => {
-                        await native(
-                          "prepareShipment",
-                          z.object({ shipmentId: id }),
-                          {
-                            id: pack.id,
-                            pieceId: piece.id,
-                            packagingReviewed: true,
-                          },
-                        );
-                        setShipments(
-                          (await native("shipments", shipping, { id: pack.id }))
-                            .shipments,
-                        );
+                        await refreshShipment(pack.id);
                       })
                     }
                   >
-                    Geprüftes Packstück {index + 1} für Versand vorbereiten
+                    Sendungen und PDF-Status aktualisieren
                   </Button>
-                ))}
-                <Button
-                  variant="ghost"
-                  disabled={busy || !online}
-                  onClick={() =>
-                    void run(async () => {
-                      setShipments(
-                        (await native("shipments", shipping, { id: pack.id }))
-                          .shipments,
-                      );
-                    })
-                  }
-                >
-                  Sendungen und PDF-Status aktualisieren
-                </Button>
-                {shipments.map((shipment) => (
-                  <div key={shipment.shipmentId}>
-                    <p>Sendung {shipment.status}</p>
-                    {shipment.labelFileId && (
-                      <Button
-                        disabled={busy || !online}
-                        onClick={() =>
-                          void run(() => output(shipment.shipmentId, "label"))
-                        }
-                      >
-                        Etikett drucken
-                      </Button>
-                    )}
-                    {!shipment.dispatchedAt && (
-                      <>
-                        <label>
-                          Sendungsnummer{" "}
-                          <input
-                            value={tracking[shipment.shipmentId] ?? ""}
-                            onChange={(event) => {
-                              const value = event.target.value;
-                              setTracking((current) => ({
-                                ...current,
-                                [shipment.shipmentId]: value,
-                              }));
-                            }}
-                          />
-                        </label>
-                        <Button
-                          disabled={busy || !online || !shipment.labelFileId}
-                          onClick={() =>
-                            void run(async () => {
-                              await native(
-                                "handover",
-                                z.object({ shipmentId: id }),
-                                {
-                                  id: pack.id,
-                                  input: {
-                                    shipmentId: shipment.shipmentId,
-                                    requestId: shipment.shipmentId,
-                                    confirmed: true,
-                                    labelFileId: shipment.labelFileId,
-                                    ...(tracking[shipment.shipmentId]
-                                      ? {
-                                          trackingNumber:
-                                            tracking[shipment.shipmentId],
-                                        }
-                                      : {}),
-                                  },
-                                },
-                              );
-                              setShipments(
-                                (
-                                  await native("shipments", shipping, {
+                  {shipments.map((shipment) => (
+                    <div key={shipment.shipmentId}>
+                      <p>Sendung {shipment.status}</p>
+                      {!shipment.labelFileId && (
+                        <p>Versand-PDF in der Sendung im ERP hinterlegen.</p>
+                      )}
+                      {printDocument(
+                        "label",
+                        shipment.shipmentId,
+                        shipment.labelFileId !== null,
+                      )}
+                      {!shipment.dispatchedAt && (
+                        <>
+                          <label>
+                            Sendungsnummer{" "}
+                            <input
+                              value={tracking[shipment.shipmentId] ?? ""}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setTracking((current) => ({
+                                  ...current,
+                                  [shipment.shipmentId]: value,
+                                }));
+                              }}
+                            />
+                          </label>
+                          <Button
+                            disabled={busy || !online || !shipment.labelFileId}
+                            onClick={() =>
+                              void run(async () => {
+                                await native(
+                                  "handover",
+                                  z.object({ shipmentId: id }),
+                                  {
                                     id: pack.id,
-                                  })
-                                ).shipments,
-                              );
-                            })
-                          }
-                        >
-                          Übergabe bestätigen
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </>
-            )}
-            <Button
-              variant="ghost"
-              disabled={busy || !online}
-              onClick={() =>
-                void run(async () => {
-                  setPack(undefined);
-                  setShipments([]);
-                  setLastPrint(undefined);
-                  setReprintReason("");
-                  await refreshLists();
-                })
-              }
-            >
-              Zur Auftragsliste
-            </Button>
-          </>,
-        )}
+                                    input: {
+                                      shipmentId: shipment.shipmentId,
+                                      requestId: shipment.shipmentId,
+                                      confirmed: true,
+                                      labelFileId: shipment.labelFileId,
+                                      ...(tracking[shipment.shipmentId]
+                                        ? {
+                                            trackingNumber:
+                                              tracking[shipment.shipmentId],
+                                          }
+                                        : {}),
+                                    },
+                                  },
+                                );
+                                await refreshShipment(pack.id);
+                              })
+                            }
+                          >
+                            Übergabe bestätigen
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+          </div>
+          <Button
+            variant="ghost"
+            disabled={busy || !online}
+            onClick={() =>
+              void run(async () => {
+                setPack(undefined);
+                setShipments([]);
+                setDocumentPrints([]);
+                setReprintTarget(undefined);
+                setReprintReason("");
+                setRecoveryNotice("");
+                await loadContext();
+              })
+            }
+          >
+            Zur Auftragsliste
+          </Button>
+        </section>
+      )}
     </main>
   );
 }

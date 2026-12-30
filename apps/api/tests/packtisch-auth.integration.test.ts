@@ -450,6 +450,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await desktop("GET", "/orders", projectId, undefined, proof))
           .statusCode,
       ).toBe(200);
+      const unknownOrder = await desktop(
+        "POST", "/sessions", projectId, { barcode: `ORBIT:${randomUUID()}` }, proof,
+      );
+      expect(unknownOrder.statusCode).toBe(404);
+      expect(unknownOrder.json().error.code).toBe("PACKTISCH_ORDER_NOT_READY");
+      const wrongBarcode = await desktop(
+        "POST", "/sessions", projectId, { barcode: "0040101" }, proof,
+      );
+      expect(wrongBarcode.statusCode).toBe(400);
+      expect((await desktop(
+        "GET", "/orders?q=nonexistent", projectId, undefined, proof,
+      )).json()).toEqual({ items: [], cursor: null });
+      expect((await desktop(
+        "GET", `/sessions/${randomUUID()}?observationId=${randomUUID()}`, projectId, undefined, proof,
+      )).statusCode).toBe(404);
       expect(
         (
           await desktop(

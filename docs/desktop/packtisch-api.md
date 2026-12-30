@@ -20,6 +20,36 @@ The native endpoints live under `/api/desktop/v1/projects/{projectId}/packtisch`
 - **Shipping.** Sales books the confirmed delivery once. Logistics validates its native parcel portions, packaging and manual PDF method. Confirm that each parcel has items, dimensions and a measured weight before booking. Supply the PDF through the scoped Logistics upload. When a packaging type tracks material, confirm its Inventory position through the existing Logistics packaging workflow. Confirm handover explicitly after checking the shipment. Use native owner correction paths for already booked effects.
 - **Printing.** WF.08 keeps the job, immutable artifact, route and attempt. The Desktop verifies the signed claim and digest and submits only to the approved AP02 local queue. A spool receipt records acceptance. A crash or uncertain submission requires case resolution before another attempt. Reprint uses a linked WF.08 job and the same PDF version.
 
+## AP PACK 02 station contract
+
+- `GET /orders` accepts a bounded search term before cursor pagination. The
+  station warehouse and project limit every result. The list includes the
+  Sales customer display name, method name when available, and the number
+  of expected packing positions. Promised delivery day, pick arrival time and
+  task ID continue to order the queue.
+- Preview and confirmed Pick List PDFs encode the same stable Sales order ID
+  as Code 128 with the `ORBIT:` prefix. The printed order reference remains
+  available for manual search. `POST /sessions` accepts either the existing
+  task ID or that barcode. The station resolves only eligible tasks in its
+  scope and uses the existing claim guard. A preview is usable after Sales
+  confirms the pick and routes the work.
+- `GET /sessions/:id?observationId=…` returns the current draft and the
+  requested scan outcome for its authenticated operator and device. An
+  observation lookup has no write effect. After an ambiguous response the
+  station can advance the existing lease revision before concluding a scan
+  was absent. It asks for a fresh scan when no receipt exists, and shows
+  unsent scans explicitly. Only receipt identifiers and revisions are kept
+  locally for recovery.
+- Shipment reads return current document status per delivery and label for
+  the station. Spooler acceptance and confirmed output are separate states.
+  WF.08 reconciliation and the existing reason and permission rules apply
+  before any reprint.
+
+This local implementation covers the desktop portions of ERP requirements
+`LAG-024`, `LAG-026` and `LAG-027`. Physical equipment qualification and
+the broader traced inventory and multi-parcel workflows have their own
+acceptance packages.
+
 ## Rollback and handoff
 
 Stop assigning new work before disabling the Packtisch feature. Revoke affected devices or pilot grants and follow the recorded verification flow for every open pack, shipment or print attempt. Keep the Sales owner guard deployed until protected orders have been resolved. If returning to an auth build without the MFA feature, first suspend affected pilot access and invalidate its active sessions and grants. Preserve native receipts and the AP02 journal during any application downgrade.

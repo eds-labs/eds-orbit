@@ -346,6 +346,36 @@ export async function listPrintJobs(tx: DbTx, scope: Scope, before?: Date) {
   return rows.map(publicJob);
 }
 
+export async function listStationPrintStatus(
+  tx: DbTx,
+  scope: Scope,
+  location: { site: string; workplace: string },
+  sources: { kind: "label" | "delivery"; sourceId: string; labelFileId?: string }[],
+) {
+  const result = [];
+  for (const source of sources) {
+    await assertPrintSourceAccess(tx, scope, source.kind);
+    const row = await tx.entity.findFirst({
+      where: {
+        ...tenant(scope),
+        kind: jobs,
+        AND: [
+          { data: { path: ["kind"], equals: source.kind } },
+          { data: { path: ["sourceId"], equals: source.sourceId } },
+          { data: { path: ["location", "site"], equals: location.site } },
+          { data: { path: ["location", "workplace"], equals: location.workplace } },
+          ...(source.labelFileId ? [{
+            data: { path: ["labelFileId"], equals: source.labelFileId },
+          }] : []),
+        ],
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    if (row) result.push({ kind: source.kind, sourceId: source.sourceId, id: row.id, state: effectiveData(row).state });
+  }
+  return result;
+}
+
 async function readJob(tx: DbTx, scope: Scope, id: string) {
   const row = await entity(tx, scope, jobs, id);
   const data = effectiveData(row);

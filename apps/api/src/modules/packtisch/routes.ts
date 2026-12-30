@@ -25,7 +25,7 @@ import {
 } from "./shipping.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { printJobView } from "../../../../../packages/schemas/src/erp-document-output.ts";
+import { printJobView, printState } from "../../../../../packages/schemas/src/erp-document-output.ts";
 import { managedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import type { Config } from "../../../../../packages/config/src/index.ts";
 import {
@@ -50,6 +50,7 @@ import {
   packResolveInput,
   packRouteInput,
   packSessionView,
+  packSessionQuery,
   packStationInput,
 } from "../../../../../packages/schemas/src/packtisch.ts";
 import {
@@ -67,6 +68,7 @@ import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import {
   claimPackTask,
+  claimPackBarcode,
   mutatePackSession,
   packOrderDetails,
   packQueue,
@@ -410,8 +412,8 @@ export function registerPacktischRoutes(
     stationResponse(packQueueView, { query: packQueueQuery }),
     (req) =>
       station(req, false, (tx, s, bound) => {
-        const { limit, cursor } = packQueueQuery.parse(req.query);
-        return packQueue(tx, s, bound, limit, cursor);
+        const { limit, cursor, q } = packQueueQuery.parse(req.query);
+        return packQueue(tx, s, bound, limit, cursor, q);
       }),
   );
   app.get(
@@ -429,13 +431,18 @@ export function registerPacktischRoutes(
       schema: { ...sessionDoc.schema, body: json(packClaimInput) },
     },
     (req) =>
-      station(req, true, (tx, s, bound) =>
-        claimPackTask(tx, s, bound, packClaimInput.parse(req.body).taskId),
-      ),
+      station(req, true, (tx, s, bound) => {
+        const input = packClaimInput.parse(req.body);
+        return "taskId" in input
+          ? claimPackTask(tx, s, bound, input.taskId)
+          : claimPackBarcode(tx, s, bound, input.barcode);
+      }),
   );
-  app.get(stationPrefix + "/sessions/:id", sessionDoc, (req) =>
-    station(req, false, (tx, s, bound) =>
-      readPackSession(tx, s, bound, idOf(req)),
+  app.get(
+    stationPrefix + "/sessions/:id",
+    stationResponse(packSessionView, { query: packSessionQuery }),
+    (req) => station(req, false, (tx, s, bound) =>
+      readPackSession(tx, s, bound, idOf(req), packSessionQuery.parse(req.query).observationId),
     ),
   );
   app.post(
@@ -483,6 +490,9 @@ export function registerPacktischRoutes(
       z.strictObject({
         deliveryId: packId,
         shipments: z.array(managedShipmentView),
+        printJobs: z.array(z.strictObject({
+          kind: z.enum(["label", "delivery"]), sourceId: packId, id: packId, state: printState,
+        })),
       }),
     ),
     (req) =>
