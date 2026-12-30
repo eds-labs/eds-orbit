@@ -137,9 +137,15 @@ test("uses one exact multipage PDF for preview, download and native print entry"
       expect(readFileSync((await received.path())!)).toEqual(originalBytes);
       await (await opened).close();
     } else {
+      const printResponse = context.waitForEvent("response", (response) =>
+        response.url() === target.href && response.request().isNavigationRequest(),
+      );
       await printLink.click();
       const pdfTab = await opened;
-      await expect(pdfTab).toHaveURL(target.href);
+      const printed = await printResponse;
+      expect(printed.status()).toBe(200);
+      expect(printed.headers()["content-type"]).toContain("application/pdf");
+      expect(printed.headers()["etag"]).toBe(`"${document.sha256}"`);
       await pdfTab.close();
     }
     await page.keyboard.press("Escape");
