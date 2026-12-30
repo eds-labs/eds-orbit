@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: 4064729dec68a64bb04ae7b36d14272a4c517e9e
-            scope: commerce-main
+          - candidate: d85614a9cdb304df2ed5f5e6c5bdf8e2b57ae772
+            scope: pack-04
     env:
       COMPOSE_PROJECT_NAME: orbit-pack-main-verification
       NODE_OPTIONS: --max-old-space-size=6144
@@ -29,8 +29,19 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate && pnpm local:setup
-      - name: Run all Commerce channel tests with standard timeout and shared fixtures
-        run: pnpm test apps/api/tests/commerce-channels.integration.test.ts --reporter=verbose
+      - if: matrix.scope == 'pack-04'
+        name: Packtisch and Logistics integration
+        run: >-
+          pnpm test --reporter=verbose
+          apps/api/tests/sales-shipping-readiness.integration.test.ts
+          apps/api/tests/packtisch-auth.integration.test.ts
+          apps/api/tests/logistics-managed-shipment.integration.test.ts
+          apps/api/tests/logistics-packaging.integration.test.ts
+          apps/api/tests/logistics-parcel-lines.integration.test.ts
+          apps/api/tests/rls-matrix.integration.test.ts
+      - if: always() && matrix.scope == 'pack-04' && hashFiles('.runtime/local.env') != ''
+        name: Verify Packtisch migration
+        run: node --env-file=.runtime/local.env --import tsx scripts/check-packtisch-upgrade.ts 4064729dec68a64bb04ae7b36d14272a4c517e9e
       - if: always() && hashFiles('.runtime/local.env') != ''
         name: Remove synthetic services
         run: |
