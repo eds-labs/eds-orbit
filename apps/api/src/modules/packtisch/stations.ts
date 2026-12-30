@@ -360,11 +360,13 @@ export async function enrollPackDevice(
   s: Scope,
   deviceId: string,
   code: string,
+  expectedStationId?: string,
 ) {
   const device = await tx.packDevice.findFirst({
     where: {
       ...packTenant(s),
       id: deviceId,
+      ...(expectedStationId && { stationId: expectedStationId }),
       revokedAt: null,
       activatedAt: null,
       enrollmentEnds: { gt: new Date() },
@@ -375,8 +377,12 @@ export async function enrollPackDevice(
   await liveStation(tx, s, device.stationId);
   await stationRole(tx, s, device.stationId);
   const credential = newCredential();
-  await tx.packDevice.update({
-    where: { id: deviceId },
+  const consumed = await tx.packDevice.updateMany({
+    where: {
+      ...packTenant(s), id: deviceId, stationId: device.stationId,
+      activatedAt: null, revokedAt: null,
+      enrollmentHash: device.enrollmentHash, enrollmentEnds: { gt: new Date() },
+    },
     data: {
       credentialHash: digest(credential),
       activatedAt: new Date(),
@@ -384,6 +390,7 @@ export async function enrollPackDevice(
       enrollmentHash: null,
     },
   });
+  if (consumed.count !== 1) throw new DomainError("NOT_FOUND", 404);
   await audit(tx, s, "packtisch.device.enrolled", deviceId, {
     stationId: device.stationId,
   });

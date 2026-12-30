@@ -1,0 +1,31 @@
+# Use with the root docker-compose.yml under a dedicated staging Compose project.
+x-packtisch-pilot: &packtisch-pilot
+  APP_ORIGIN: ${ORBIT_PACKTISCH_TEST_ORIGIN:?Set the approved HTTPS test origin}
+  ORBIT_VERSION: ${ORBIT_PACKTISCH_TEST_VERSION:?Set the approved Core version or commit}
+  ORBIT_ENTITLEMENT_MODE: internal
+  ORBIT_PACKTISCH: "true"
+  ORBIT_PACKTISCH_MULTI_PARCEL: "false"
+  ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID: ${ORBIT_PACKTISCH_TEST_WORKSPACE_ID:-}
+  ORBIT_ADMINISTRATION: "true"
+  ORBIT_SALES_DISPATCH_WORKSPACE: "true"
+  ORBIT_ERP_DOCUMENT_OUTPUT: "true"
+  ORBIT_ERP_DOCUMENT_OUTPUT_TEST_EXECUTOR: "false"
+  ORBIT_FILES: "true"
+  FILES_BACKEND: database
+  QUEUE_NAMESPACE: orbit-packtisch-staging
+  EXECUTION_MODE: test
+  ENABLE_EXTERNAL_WRITES: "false"
+
+services:
+  api:
+    environment: *packtisch-pilot
+    networks: !override [frontend, database]
+  worker:
+    environment: *packtisch-pilot
+    networks: !override [database]
+  mcp:
+    profiles: [extras]
+  webmail-bridge:
+    profiles: [extras]
+  backup:
+    profiles: [extras]

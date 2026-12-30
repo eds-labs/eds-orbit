@@ -1,0 +1,124 @@
+name: Orbit Desktop Distribution
+
+on:
+  workflow_call:
+    inputs:
+      application: {type: string, required: true}
+      version: {type: string, required: true}
+      channel: {type: string, required: true}
+      platform: {type: string, required: true}
+      source: {type: string, required: true}
+  workflow_dispatch:
+    inputs:
+      application: {type: choice, options: [packtisch], required: true}
+      version: {type: string, required: true}
+      channel: {type: choice, options: [beta], required: true}
+      platform: {type: choice, options: [all, windows-x64, macos-arm64], required: true}
+      source: {type: string, required: true}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-distribution-${{ inputs.application }}-${{ inputs.channel }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    env:
+      PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+      APPROVED_SOURCE: ${{ vars.ORBIT_DESKTOP_APPROVED_SHA }}
+      ORBIT_RELEASE_SOURCE: ${{ inputs.source }}
+      ORBIT_RELEASE_PLATFORM: ${{ inputs.platform }}
+    steps:
+      - name: Require an approved source and a private caller
+        id: targets
+        run: |
+          test "$PRIVATE_REPOSITORY" = true
+          [[ "$ORBIT_RELEASE_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          test "$ORBIT_RELEASE_SOURCE" = "$APPROVED_SOURCE"
+          windows='{"platform":"windows-x64","target":"x86_64-pc-windows-msvc","bundle":"nsis"}'
+          macos='{"platform":"macos-arm64","target":"aarch64-apple-darwin","bundle":"dmg"}'
+          case "$ORBIT_RELEASE_PLATFORM" in
+            all) targets="[$windows,$macos]" ;;
+            windows-x64) targets="[$windows]" ;;
+            macos-arm64) targets="[$macos]" ;;
+            *) exit 1 ;;
+          esac
+          printf 'matrix=%s\n' "$targets" >> "$GITHUB_OUTPUT"
+
+  installer:
+    needs: source
+    runs-on: ${{ matrix.platform == 'windows-x64' && 'windows-2025' || 'macos-15' }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.source.outputs.matrix) }}
+    env:
+      ORBIT_RELEASE_APPLICATION: ${{ inputs.application }}
+      ORBIT_RELEASE_VERSION: ${{ inputs.version }}
+      ORBIT_RELEASE_CHANNEL: ${{ inputs.channel }}
+      ORBIT_RELEASE_SOURCE: ${{ inputs.source }}
+      ORBIT_BUILD_TARGET: ${{ matrix.target }}
+      ORBIT_BUILD_BUNDLE: ${{ matrix.bundle }}
+      ORBIT_BUILD_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: eds-labs/eds-orbit
+          ref: ${{ inputs.source }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the approved commit belongs to Main
+        run: |
+          git fetch origin refs/heads/main
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24.18.0'}
+      - run: node scripts/desktop-release.mjs verify
+      - run: corepack enable && corepack prepare pnpm@11.19.0 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm design:tokens:check && pnpm --filter @orbit/desktop-packtisch lint
+      - run: pnpm --filter @orbit/desktop-packtisch test
+      - run: pnpm --filter @orbit/desktop-packtisch build
+      - run: pnpm exec playwright install chromium webkit
+      - run: pnpm --filter @orbit/desktop-packtisch test:browser
+      - name: Verify the native toolchain and contracts
+        run: |
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "$ORBIT_BUILD_TARGET"
+          rustup target add "$ORBIT_BUILD_TARGET"
+          cargo fmt --all -- --check
+          cargo test --locked --workspace --target "$ORBIT_BUILD_TARGET"
+      - name: Bundle the internal Beta
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then
+            export APPLE_SIGNING_IDENTITY=-
+            # Retain metadata in host proc-macro dylibs with newer Apple linkers.
+            export CARGO_PROFILE_RELEASE_STRIP=none
+          fi
+          pnpm --filter @orbit/desktop-packtisch tauri build --ci \
+            --config src-tauri/tauri.beta.conf.json --bundles "$ORBIT_BUILD_BUNDLE" \
+            --features distribution --target "$ORBIT_BUILD_TARGET" -- --locked
+          git diff --exit-code -- Cargo.lock pnpm-lock.yaml
+      - run: node scripts/desktop-release.mjs collect "$ORBIT_BUILD_PLATFORM"
+      - name: Launch the macOS app from the DMG
+        if: runner.os == 'macOS'
+        run: bash scripts/smoke-desktop-macos.sh desktop-distribution/*.dmg
+      - name: Launch the NSIS payload on the native runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/smoke-desktop-windows.ps1 "target/$env:ORBIT_BUILD_TARGET/release/orbit-packtisch.exe"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: Orbit-Packtisch-${{ inputs.version }}-${{ matrix.platform }}
+          path: desktop-distribution/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,24 @@
+{
+  "productName": "Orbit Packtisch Beta",
+  "identifier": "com.edslabs.orbit.packtisch.beta",
+  "build": { "beforeBuildCommand": "pnpm build --mode distribution" },
+  "app": { "security": { "capabilities": ["packtisch-release"] } },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "macOS": {
+      "minimumSystemVersion": "15.0",
+      "bundleVersion": "1",
+      "infoPlist": "Info.release.plist"
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows-installer.nsh",
+        "languages": ["English", "German"]
+      }
+    }
+  }
+}

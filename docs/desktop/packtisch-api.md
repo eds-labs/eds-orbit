@@ -20,6 +20,27 @@ The native endpoints live under `/api/desktop/v1/projects/{projectId}/packtisch`
 - **Shipping.** Sales books the confirmed delivery once. Logistics validates its native parcel portions, packaging and manual PDF method. Confirm that each parcel has items, dimensions and a measured weight before booking. Supply the PDF through the scoped Logistics upload. When a packaging type tracks material, confirm its Inventory position through the existing Logistics packaging workflow. Confirm handover explicitly after checking the shipment. Use native owner correction paths for already booked effects.
 - **Printing.** WF.08 keeps the job, immutable artifact, route and attempt. The Desktop verifies the signed claim and digest and submits only to the approved AP02 local queue. A spool receipt records acceptance. A crash or uncertain submission requires case resolution before another attempt. Reprint uses a linked WF.08 job and the same PDF version.
 
+## Installed station setup
+
+- `GET /api/desktop/v1/packtisch/compatibility` describes the Orbit product,
+  Core version, desktop protocol range and minimum desktop release. It is
+  available without a session when the installation enables Packtisch.
+- `GET /api/desktop/v1/packtisch/projects` accepts the Packtisch bearer
+  before station activation. It lists only current business projects visible
+  to that identity and uses an optional project UUID cursor.
+- `GET /api/desktop/v1/projects/{projectId}/packtisch/setup` requires
+  current project access and Packtisch and ERP permissions. It lists enabled
+  stations granted to the caller. It does not expose device credentials.
+- `POST /enroll` still takes the device ID and existing one-use code. The
+  bundled activation code includes both values. An optional
+  `expectedStationId` binds the enrollment to the selected station. The
+  update consumes exactly one unexpired invitation within its scope.
+- `GET /context` includes booleans for other open work on the bound device
+  and unresolved WF.08 work at the station. The server continues to own
+  session receipts, lease fencing, print state and device restrictions.
+
+See [pilot configuration and acceptance](packtisch-test-environment.md).
+
 ## AP PACK 02 station contract
 
 - `GET /orders` accepts a bounded search term before cursor pagination. The

@@ -137,6 +137,7 @@ type Role = (typeof ROLES)[number];
  * The Telegram webhook is public too, but answers 401 without its secret.
  */
 const PUBLIC_ROUTES = [
+  "GET /api/desktop/v1/packtisch/compatibility",
   "POST /api/customer-portal/{projectId}/register",
   // OAuth authorization server metadata (RFC 8414), public by design.
   "GET /.well-known/oauth-authorization-server/api/auth",
@@ -532,12 +533,16 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
     expect(reached).toEqual([]);
   });
 
-  it("covers all 29 Packtisch operations with the intended cookie policy", () => {
+  it("covers all 32 Packtisch operations with the intended cookie policy", () => {
     const operations = Object.entries(actual).filter(([key]) =>
       key.includes("/packtisch/"),
     );
-    expect(operations).toHaveLength(29);
+    expect(operations).toHaveLength(32);
     for (const [key, roles] of operations) {
+      if (key === "GET /api/desktop/v1/packtisch/compatibility") {
+        expect(Object.values(roles), key).toEqual(ROLES.map(() => "public"));
+        continue;
+      }
       expect(roles.anonymous, key).toBe("unauthenticated");
       if (key.includes("/api/desktop/")) {
         expect(Object.values(roles), key).toEqual(ROLES.map(() => "unauthenticated"));

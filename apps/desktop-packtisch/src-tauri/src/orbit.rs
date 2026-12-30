@@ -1,6 +1,7 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use orbit_desktop_core::profile::{Appearance, ProfileStore, WorkstationProfile};
 use reqwest::{Method, blocking::Client, redirect::Policy};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -16,22 +17,57 @@ const TOKEN_PATH: &str = "/api/packtisch-auth/oauth2/token";
 const REVOKE_PATH: &str = "/api/packtisch-auth/oauth2/revoke";
 const CALLBACK_PATH: &str = "/packtisch/callback";
 
-#[derive(Default)]
-pub(crate) struct OrbitState(Arc<Mutex<Option<Session>>>);
+pub(crate) struct OrbitState(Arc<Mutex<Result<RuntimeState>>>);
 
-#[derive(Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Profile {
-    server: String,
-    project_id: Uuid,
+struct RuntimeState {
+    store: ProfileStore,
+    session: Option<Session>,
+    bundle_id: String,
 }
 
 struct Session {
     origin: Url,
-    project: Uuid,
+    profile_id: Uuid,
+    project: Option<Uuid>,
+    bundle_id: String,
     client: Client,
     access: String,
     expires_at: Instant,
+    compatible_until: Instant,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Compatibility {
+    product: String,
+    server_version: String,
+    protocol: Protocol,
+    min_desktop_version: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct Protocol {
+    min: u32,
+    max: u32,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ScanRecovery {
+    id: Uuid,
+    request_id: Uuid,
+    revision: u32,
+    generation: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unsent: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operation: Option<RecoveryOperation>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum RecoveryOperation {
+    Move,
 }
 
 #[derive(Deserialize)]
@@ -49,16 +85,34 @@ struct Tokens {
     deny_unknown_fields
 )]
 enum Request {
+    Profile,
+    Probe {
+        server: String,
+    },
     SignIn {
-        profile: Profile,
+        server: String,
     },
-    Resume {
-        profile: Profile,
-    },
+    Resume,
     SignOut,
+    ClearProfile,
+    Projects {
+        cursor: Option<Uuid>,
+    },
+    SelectProject {
+        project_id: Uuid,
+    },
+    FinishHardware,
+    Appearance {
+        mode: Appearance,
+    },
+    ScanRecoveries,
+    SaveScanRecovery {
+        session_id: Uuid,
+        entry: Option<ScanRecovery>,
+    },
     Enroll {
-        device_id: Uuid,
-        code: String,
+        station_id: Uuid,
+        activation: String,
     },
     Context,
     Heartbeat,
@@ -122,10 +176,11 @@ enum Request {
     },
 }
 
-fn origin(profile: &Profile) -> Result<Url> {
-    let url = Url::parse(&profile.server).map_err(|_| "PACKTISCH_ORIGIN_INVALID".to_owned())?;
-    let local =
-        cfg!(debug_assertions) && url.scheme() == "http" && url.host_str() == Some("127.0.0.1");
+fn origin(server: &str) -> Result<Url> {
+    let url = Url::parse(server).map_err(|_| "PACKTISCH_ORIGIN_INVALID".to_owned())?;
+    let local = cfg!(all(debug_assertions, not(feature = "distribution")))
+        && url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1");
     if (url.scheme() != "https" && !local)
         || url.host().is_none()
         || !url.username().is_empty()
@@ -151,10 +206,65 @@ fn client() -> Result<Client> {
         .map_err(|_| "PACKTISCH_TRANSPORT_UNAVAILABLE".into())
 }
 
-fn credential(origin: &Url, account: &str) -> Result<keyring::Entry> {
-    let profile = format!("{}:{account}", origin.origin().ascii_serialization());
-    keyring::Entry::new("com.edslabs.orbit-packtisch", &profile)
-        .map_err(|_| "PACKTISCH_KEYCHAIN_UNAVAILABLE".into())
+fn credential(bundle: &str, profile: Uuid, origin: &Url, account: &str) -> Result<keyring::Entry> {
+    let identity = format!(
+        "{}:{profile}:{account}",
+        origin.origin().ascii_serialization()
+    );
+    keyring::Entry::new(bundle, &identity).map_err(|_| "PACKTISCH_KEYCHAIN_UNAVAILABLE".into())
+}
+
+fn transport_error(error: reqwest::Error) -> String {
+    use std::error::Error;
+    if error.is_timeout() {
+        return "PACKTISCH_NETWORK_TIMEOUT".into();
+    }
+    let mut cause = error.source();
+    while let Some(source) = cause {
+        let detail = source.to_string().to_ascii_lowercase();
+        if ["certificate", "handshake", "secure transport", "schannel"]
+            .iter()
+            .any(|key| detail.contains(key))
+        {
+            return "PACKTISCH_TLS_FAILED".into();
+        }
+        if [
+            "dns",
+            "name resolution",
+            "no such host",
+            "name or service not known",
+        ]
+        .iter()
+        .any(|key| detail.contains(key))
+        {
+            return "PACKTISCH_DNS_FAILED".into();
+        }
+        cause = source.source();
+    }
+    "PACKTISCH_CONNECTION_LOST".into()
+}
+
+fn probe(client: &Client, url: &Url) -> Result<Compatibility> {
+    let response = client
+        .get(url.join("/api/desktop/v1/packtisch/compatibility").unwrap())
+        .send()
+        .map_err(transport_error)?;
+    if response.status().as_u16() == 404 {
+        return fail("PACKTISCH_SERVER_UPGRADE_REQUIRED");
+    }
+    let data: Compatibility = serde_json::from_slice(&fetch_response(response, 4096)?)
+        .map_err(|_| "PACKTISCH_RESPONSE_INVALID".to_owned())?;
+    if data.product != "Orbit ERP" || data.protocol.min > 1 || data.protocol.max < 1 {
+        return fail("PACKTISCH_SERVER_UPGRADE_REQUIRED");
+    }
+    let minimum = semver::Version::parse(&data.min_desktop_version)
+        .map_err(|_| "PACKTISCH_RESPONSE_INVALID".to_owned())?;
+    let installed =
+        semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo version is SemVer");
+    if installed < minimum && cfg!(feature = "distribution") {
+        return fail("PACKTISCH_CLIENT_UPGRADE_REQUIRED");
+    }
+    Ok(data)
 }
 
 fn random_parameter() -> Result<String> {
@@ -261,14 +371,19 @@ fn callback(listener: &TcpListener, expected_state: &str, port: u16) -> Result<S
 }
 
 impl Session {
-    fn open(profile: Profile, authenticate: bool) -> Result<Self> {
-        let origin = origin(&profile)?;
+    fn open(profile: &WorkstationProfile, authenticate: bool, bundle_id: &str) -> Result<Self> {
+        let origin = origin(&profile.server)?;
+        let client = client()?;
+        probe(&client, &origin)?;
         let mut session = Self {
             origin,
+            profile_id: profile.id,
             project: profile.project_id,
-            client: client()?,
+            bundle_id: bundle_id.into(),
+            client,
             access: String::new(),
             expires_at: Instant::now(),
+            compatible_until: Instant::now() + Duration::from_secs(20),
         };
         if authenticate {
             let listener = TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0))
@@ -320,7 +435,7 @@ impl Session {
             .post(self.origin.join(TOKEN_PATH).unwrap())
             .form(&form)
             .send()
-            .map_err(|_| "PACKTISCH_CONNECTION_LOST".to_owned())?;
+            .map_err(transport_error)?;
         let tokens: Tokens = serde_json::from_slice(&fetch_response(response, 16_384)?)
             .map_err(|_| "PACKTISCH_TOKEN_INVALID".to_owned())?;
         if !tokens.access_token.starts_with("orbit_pack_at_")
@@ -330,38 +445,59 @@ impl Session {
         {
             return fail("PACKTISCH_TOKEN_INVALID");
         }
-        credential(&self.origin, "refresh")?
+        if self
+            .credential("refresh")?
             .set_password(&tokens.refresh_token)
-            .map_err(|_| "PACKTISCH_KEYCHAIN_UNAVAILABLE".to_owned())?;
+            .is_err()
+        {
+            let _ = self
+                .client
+                .post(self.origin.join(REVOKE_PATH).unwrap())
+                .form(&[("client_id", CLIENT_ID), ("token", &tokens.refresh_token)])
+                .send();
+            return fail("PACKTISCH_KEYCHAIN_UNAVAILABLE");
+        }
         self.access = tokens.access_token;
         self.expires_at = Instant::now() + Duration::from_secs(tokens.expires_in);
         Ok(())
     }
 
     fn refresh(&mut self) -> Result<()> {
-        let refresh = credential(&self.origin, "refresh")?
+        let refresh = self
+            .credential("refresh")?
             .get_password()
             .map_err(|_| "PACKTISCH_SIGN_IN_REQUIRED".to_owned())?;
         self.exchange(&[("grant_type", "refresh_token"), ("refresh_token", &refresh)])
     }
 
-    fn sign_out(self) -> Result<()> {
-        let refresh = credential(&self.origin, "refresh")?;
-        if let Ok(value) = refresh.get_password() {
-            let _ = self
-                .client
-                .post(self.origin.join(REVOKE_PATH).unwrap())
-                .form(&[("client_id", CLIENT_ID), ("token", &value)])
-                .send();
-        }
-        match refresh.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(_) => fail("PACKTISCH_KEYCHAIN_UNAVAILABLE"),
-        }
+    fn credential(&self, account: &str) -> Result<keyring::Entry> {
+        credential(&self.bundle_id, self.profile_id, &self.origin, account)
     }
 
     fn device(&self) -> Result<keyring::Entry> {
-        credential(&self.origin, &format!("device:{}", self.project))
+        self.credential("device")
+    }
+
+    fn check_compatibility(&mut self, force: bool) -> Result<()> {
+        if force || self.compatible_until <= Instant::now() {
+            probe(&self.client, &self.origin)?;
+            self.compatible_until = Instant::now() + Duration::from_secs(20);
+        }
+        Ok(())
+    }
+
+    fn platform_get(&mut self, path: &str) -> Result<Value> {
+        if self.expires_at <= Instant::now() + Duration::from_secs(5) {
+            self.refresh()?;
+        }
+        let response = self
+            .client
+            .get(self.origin.join(path).unwrap())
+            .bearer_auth(&self.access)
+            .send()
+            .map_err(transport_error)?;
+        serde_json::from_slice(&fetch_response(response, 256 * 1024)?)
+            .map_err(|_| "PACKTISCH_RESPONSE_INVALID".into())
     }
 
     fn bytes(
@@ -372,6 +508,7 @@ impl Session {
         device: bool,
         max: u64,
     ) -> Result<Vec<u8>> {
+        self.check_compatibility(method != Method::GET && path != "/heartbeat")?;
         if self.expires_at <= Instant::now() + Duration::from_secs(5) {
             self.refresh()?;
         }
@@ -379,7 +516,7 @@ impl Session {
             .origin
             .join(&format!(
                 "/api/desktop/v1/projects/{}/packtisch{path}",
-                self.project
+                self.project.ok_or("PACKTISCH_PROJECT_REQUIRED")?
             ))
             .map_err(|_| "PACKTISCH_REQUEST_INVALID".to_owned())?;
         let mut request = self.client.request(method, url).bearer_auth(&self.access);
@@ -398,12 +535,7 @@ impl Session {
         if let Some(input) = input {
             request = request.json(&input);
         }
-        fetch_response(
-            request
-                .send()
-                .map_err(|_| "PACKTISCH_CONNECTION_LOST".to_owned())?,
-            max,
-        )
+        fetch_response(request.send().map_err(transport_error)?, max)
     }
 
     fn api(
@@ -421,9 +553,14 @@ impl Session {
         &mut self,
         request: Request,
         hardware: Option<Arc<orbit_desktop_core::hardware::DeviceManager>>,
+        store: &ProfileStore,
     ) -> Result<Value> {
         match request {
-            Request::Enroll { device_id, code } => {
+            Request::Enroll {
+                station_id,
+                activation,
+            } => {
+                let (device_id, code) = parse_activation(&activation)?;
                 if code.len() != 43
                     || !code
                         .bytes()
@@ -434,17 +571,22 @@ impl Session {
                 let result = self.api(
                     Method::POST,
                     "/enroll",
-                    Some(json!({"deviceId":device_id,"code":code})),
+                    Some(json!({"deviceId":device_id,"code":code,"expectedStationId":station_id})),
                     false,
                 )?;
                 let proof = result["credential"]
                     .as_str()
                     .filter(|value| value.len() == 43)
                     .ok_or_else(|| "PACKTISCH_RESPONSE_INVALID".to_owned())?;
+                if result["stationId"].as_str() != Some(station_id.to_string().as_str())
+                    || result["deviceId"].as_str() != Some(device_id.to_string().as_str())
+                {
+                    return fail("PACKTISCH_RESPONSE_INVALID");
+                }
                 self.device()?
                     .set_password(&format!("{device_id}:{proof}"))
                     .map_err(|_| "PACKTISCH_KEYCHAIN_UNAVAILABLE".to_owned())?;
-                Ok(json!({"stationId":result["stationId"]}))
+                Ok(json!({"stationId":station_id,"deviceId":device_id}))
             }
             Request::Context => self.api(Method::GET, "/context", None, true),
             Request::Heartbeat => self.api(
@@ -530,7 +672,7 @@ impl Session {
                 true,
             ),
             Request::QueuePrint { input } => self.api(Method::POST, "/print", Some(input), true),
-            Request::Print { id, request_id } => self.print(id, request_id, hardware),
+            Request::Print { id, request_id } => self.print(id, request_id, hardware, store),
             Request::Reprint { id, input } => self.api(
                 Method::POST,
                 &format!("/print/{id}/reprint"),
@@ -553,6 +695,238 @@ fn url_query(cursor: Option<String>, query: Option<String>) -> String {
     url.query().unwrap_or_default().to_owned()
 }
 
+fn parse_activation(value: &str) -> Result<(Uuid, &str)> {
+    let (device, code) = value
+        .trim()
+        .strip_prefix("ORBIT-PACK-1:")
+        .and_then(|value| value.split_once(':'))
+        .ok_or("PACKTISCH_ACTIVATION_INVALID")?;
+    let id = Uuid::parse_str(device).map_err(|_| "PACKTISCH_ACTIVATION_INVALID".to_owned())?;
+    Ok((id, code))
+}
+
+fn revoke_pending(bundle: &str, profile: &WorkstationProfile) -> Result<bool> {
+    let url = origin(&profile.server)?;
+    let refresh = credential(bundle, profile.id, &url, "refresh")?;
+    let token = match refresh.get_password() {
+        Ok(value) => value,
+        Err(keyring::Error::NoEntry) => return Ok(true),
+        Err(_) => return fail("PACKTISCH_KEYCHAIN_UNAVAILABLE"),
+    };
+    let response = client()?
+        .post(url.join(REVOKE_PATH).unwrap())
+        .form(&[("client_id", CLIENT_ID), ("token", &token)])
+        .send();
+    if !response.is_ok_and(|value| value.status().is_success()) {
+        return Ok(false);
+    }
+    refresh
+        .delete_credential()
+        .map_err(|_| "PACKTISCH_KEYCHAIN_UNAVAILABLE".to_owned())?;
+    Ok(true)
+}
+
+impl RuntimeState {
+    fn request(
+        &mut self,
+        request: Request,
+        hardware: crate::hardware::HardwareState,
+    ) -> Result<Value> {
+        let mut profile = self.store.load()?;
+        match request {
+            Request::Profile => {
+                return Ok(json!({
+                    "profile": profile,
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "bundleId": self.bundle_id,
+                    "channel": option_env!("ORBIT_DESKTOP_CHANNEL").unwrap_or("development"),
+                    "commit": option_env!("ORBIT_DESKTOP_COMMIT"),
+                    "build": option_env!("ORBIT_DESKTOP_BUILD"),
+                    "platform": std::env::consts::OS,
+                    "architecture": std::env::consts::ARCH,
+                }));
+            }
+            Request::Probe { server } => {
+                return serde_json::to_value(probe(&client()?, &origin(&server)?)?)
+                    .map_err(|_| "PACKTISCH_RESPONSE_INVALID".into());
+            }
+            Request::SignIn { ref server } => {
+                let url = origin(server)?;
+                if profile.as_ref().is_some_and(|p| p.server != url.as_str()) {
+                    return fail("PACKTISCH_PROFILE_CHANGE_REQUIRED");
+                }
+                if profile.is_none() {
+                    let created = WorkstationProfile::new(url.to_string());
+                    self.store.save(&created)?;
+                    profile = Some(created);
+                }
+            }
+            _ => {}
+        }
+        let mut profile = profile.ok_or("PACKTISCH_SIGN_IN_REQUIRED")?;
+        match request {
+            Request::SignIn { .. } | Request::Resume => {
+                if profile.revoke_pending {
+                    if !revoke_pending(&self.bundle_id, &profile)? {
+                        return fail("PACKTISCH_REVOKE_PENDING");
+                    }
+                    profile.revoke_pending = false;
+                    self.store.save(&profile)?;
+                }
+                let interactive = matches!(request, Request::SignIn { .. });
+                let session = Session::open(&profile, interactive, &self.bundle_id)?;
+                self.session = Some(session);
+                Ok(json!({"signedIn": true}))
+            }
+            Request::SignOut => {
+                self.session = None;
+                // Record intent first so a crash cannot resume a grant awaiting revocation.
+                profile.revoke_pending = true;
+                self.store.save(&profile)?;
+                let revoked = revoke_pending(&self.bundle_id, &profile).unwrap_or(false);
+                profile.revoke_pending = !revoked;
+                self.store.save(&profile)?;
+                Ok(json!({"signedIn": false, "revocationPending": !revoked}))
+            }
+            Request::Appearance { mode } => {
+                profile.appearance = mode;
+                self.store.save(&profile)?;
+                Ok(Value::Null)
+            }
+            Request::ClearProfile => {
+                if !self.store.recoveries(profile.id, "scan")?.is_empty()
+                    || !self.store.recoveries(profile.id, "print")?.is_empty()
+                {
+                    return fail("PACKTISCH_WORK_PENDING");
+                }
+                if profile.station_id.is_some() {
+                    let session = self.session.as_mut().ok_or("PACKTISCH_SIGN_IN_REQUIRED")?;
+                    let status = session.api(Method::GET, "/context", None, true)?;
+                    if status["hasOpenWork"].as_bool() != Some(false)
+                        || status["hasPendingPrint"].as_bool() != Some(false)
+                    {
+                        return fail("PACKTISCH_WORK_PENDING");
+                    }
+                }
+                hardware
+                    .deactivate()
+                    .map_err(|_| "PACKTISCH_WORK_PENDING".to_owned())?;
+                self.session = None;
+                profile.revoke_pending = true;
+                self.store.save(&profile)?;
+                if !revoke_pending(&self.bundle_id, &profile)? {
+                    return fail("PACKTISCH_REVOKE_PENDING");
+                }
+                self.store.archive()?;
+                Ok(json!({"profile":null}))
+            }
+            request => {
+                let session = self.session.as_mut().ok_or("PACKTISCH_SIGN_IN_REQUIRED")?;
+                match request {
+                    Request::Projects { cursor } => {
+                        let query = cursor.map(|id| format!("?cursor={id}")).unwrap_or_default();
+                        session.platform_get(&format!("/api/desktop/v1/packtisch/projects{query}"))
+                    }
+                    Request::SelectProject { project_id } => {
+                        if profile.station_id.is_some() && profile.project_id != Some(project_id) {
+                            return fail("PACKTISCH_PROFILE_CHANGE_REQUIRED");
+                        }
+                        let previous = session.project.replace(project_id);
+                        let setup = session.api(Method::GET, "/setup", None, false);
+                        if setup.is_err() {
+                            session.project = previous;
+                        }
+                        let setup = setup?;
+                        profile.project_id = Some(project_id);
+                        if let Err(error) = self.store.save(&profile) {
+                            session.project = previous;
+                            return Err(error.into());
+                        }
+                        Ok(setup)
+                    }
+                    Request::FinishHardware => {
+                        session.api(Method::GET, "/context", None, true)?;
+                        profile.hardware_ready = true;
+                        self.store.save(&profile)?;
+                        Ok(json!({"ready":true}))
+                    }
+                    Request::ScanRecoveries => {
+                        Ok(json!({ "items": self.store.recoveries(profile.id, "scan")?
+                        .into_iter().map(|(_, item)| item).collect::<Vec<_>>() }))
+                    }
+                    Request::SaveScanRecovery { session_id, entry } => {
+                        if profile.station_id.is_none()
+                            || entry.as_ref().is_some_and(|value| value.id != session_id)
+                        {
+                            return fail("PACKTISCH_REQUEST_INVALID");
+                        }
+                        let entry = entry
+                            .map(serde_json::to_value)
+                            .transpose()
+                            .map_err(|_| "PACKTISCH_REQUEST_INVALID")?;
+                        self.store
+                            .record(profile.id, "scan", session_id, entry.as_ref())?;
+                        Ok(Value::Null)
+                    }
+                    request => {
+                        let enrolled = matches!(request, Request::Enroll { .. });
+                        if enrolled && profile.station_id.is_some() {
+                            return fail("PACKTISCH_PROFILE_CHANGE_REQUIRED");
+                        }
+                        let context = matches!(request, Request::Context);
+                        let heartbeat = matches!(request, Request::Heartbeat);
+                        let mut result =
+                            session.execute(request, hardware.manager(), &self.store)?;
+                        if enrolled {
+                            profile.station_id = result["stationId"]
+                                .as_str()
+                                .and_then(|id| Uuid::parse_str(id).ok());
+                            profile.device_id = result["deviceId"]
+                                .as_str()
+                                .and_then(|id| Uuid::parse_str(id).ok());
+                            self.store.save(&profile)?;
+                        }
+                        if context {
+                            let station_name = result["stationName"]
+                                .as_str()
+                                .ok_or("PACKTISCH_RESPONSE_INVALID")?;
+                            if result["stationId"]
+                                .as_str()
+                                .and_then(|id| Uuid::parse_str(id).ok())
+                                != profile.station_id
+                                || result["deviceId"]
+                                    .as_str()
+                                    .and_then(|id| Uuid::parse_str(id).ok())
+                                    != profile.device_id
+                            {
+                                return fail("PACKTISCH_DEVICE_REQUIRED");
+                            }
+                            if profile.station_name.as_deref() != Some(station_name) {
+                                profile.station_name = Some(station_name.into());
+                                self.store.save(&profile)?;
+                            }
+                            if cfg!(feature = "distribution") {
+                                hardware
+                                    .activate(&self.store.devices(profile.id))
+                                    .map_err(|_| "PACKTISCH_PROFILE_UNAVAILABLE".to_owned())?;
+                            }
+                        }
+                        if context || heartbeat {
+                            let pending =
+                                session.flush_print_acknowledgements(&self.store).is_err()
+                                    || !self.store.recoveries(profile.id, "print")?.is_empty();
+                            result["hasPendingPrint"] = json!(
+                                pending || result["hasPendingPrint"].as_bool().unwrap_or(false)
+                            );
+                        }
+                        Ok(result)
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn orbit_request<R: Runtime>(
     window: tauri::WebviewWindow<R>,
@@ -566,40 +940,39 @@ pub(crate) async fn orbit_request<R: Runtime>(
         return fail("PACKTISCH_REQUEST_INVALID");
     }
     let state = Arc::clone(&state.0);
-    let hardware = hardware.manager();
+    let hardware = hardware.inner().clone();
     let request: Request =
         serde_json::from_value(request).map_err(|_| "PACKTISCH_REQUEST_INVALID".to_owned())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut state = state
+        state
             .try_lock()
-            .map_err(|_| "PACKTISCH_REQUEST_PENDING".to_owned())?;
-        match request {
-            Request::SignIn { profile } => {
-                *state = Some(Session::open(profile, true)?);
-                Ok(json!({"signedIn":true}))
-            }
-            Request::Resume { profile } => {
-                *state = Some(Session::open(profile, false)?);
-                Ok(json!({"signedIn":true}))
-            }
-            Request::SignOut => {
-                if let Some(session) = state.take() {
-                    session.sign_out()?;
-                }
-                Ok(json!({"signedIn":false}))
-            }
-            request => state
-                .as_mut()
-                .ok_or_else(|| "PACKTISCH_SIGN_IN_REQUIRED".to_owned())?
-                .execute(request, hardware),
-        }
+            .map_err(|_| "PACKTISCH_REQUEST_PENDING".to_owned())?
+            .as_mut()
+            .map_err(|error| error.clone())?
+            .request(request, hardware)
     })
     .await
     .map_err(|_| "PACKTISCH_REQUEST_FAILED".to_owned())?
 }
 
-pub(crate) fn install<R: Runtime>(app: &tauri::App<R>) {
-    app.manage(OrbitState::default());
+pub(crate) fn install<R: Runtime>(app: &tauri::App<R>) -> std::result::Result<(), std::io::Error> {
+    #[cfg(feature = "ipc-smoke")]
+    let path =
+        std::env::temp_dir().join(format!("orbit-packtisch-ipc-smoke-{}", std::process::id()));
+    #[cfg(not(feature = "ipc-smoke"))]
+    let path = app
+        .path()
+        .app_local_data_dir()
+        .map_err(std::io::Error::other)?;
+    let state = ProfileStore::open(&path.join("connection"))
+        .map(|store| RuntimeState {
+            store,
+            session: None,
+            bundle_id: app.config().identifier.clone(),
+        })
+        .map_err(str::to_owned);
+    app.manage(OrbitState(Arc::new(Mutex::new(state))));
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -674,9 +1047,17 @@ impl Session {
         id: Uuid,
         request_id: Uuid,
         hardware: Option<Arc<orbit_desktop_core::hardware::DeviceManager>>,
+        store: &ProfileStore,
     ) -> Result<Value> {
         use orbit_desktop_core::hardware::{DocumentType, PrintOutcome, PrintParameters};
         let manager = hardware.ok_or_else(|| "ERP_PRINT_STORAGE_UNAVAILABLE".to_owned())?;
+        if let Some((_, ack)) = store
+            .recoveries(self.profile_id, "print")?
+            .into_iter()
+            .find(|(job, _)| *job == id)
+        {
+            return self.acknowledge_print(store, id, ack);
+        }
         let claim = self.api(
             Method::POST,
             &format!("/print/{id}/claim"),
@@ -691,7 +1072,7 @@ impl Session {
         let grant = envelope.verify()?;
         let context = self.api(Method::GET, "/context", None, true)?;
         if grant.issuer.trim_end_matches('/') != self.origin.as_str().trim_end_matches('/')
-            || grant.project_id != self.project
+            || Some(grant.project_id) != self.project
             || grant.job_id != id
             || grant.format != "pdf"
             || context["deviceId"].as_str() != Some(grant.device_id.to_string().as_str())
@@ -731,6 +1112,15 @@ impl Session {
         let local_id = Uuid::from_bytes(local_key[..16].try_into().unwrap())
             .simple()
             .to_string();
+        // A crash after dispatch must never cause a second OS submission.
+        store.record(
+            self.profile_id,
+            "print",
+            id,
+            Some(&json!({
+                "attemptId": grant.attempt_id, "outcome": "unknown"
+            })),
+        )?;
         let result = manager.submit_approved_pdf(
             local_id,
             &grant.printer,
@@ -751,7 +1141,25 @@ impl Session {
         if let Some(receipt) = receipt {
             ack["receipt"] = json!(receipt);
         }
-        self.api(Method::POST, &format!("/print/{id}/ack"), Some(ack), true)
+        store.record(self.profile_id, "print", id, Some(&ack))?;
+        self.acknowledge_print(store, id, ack)
+    }
+
+    fn acknowledge_print(&mut self, store: &ProfileStore, id: Uuid, ack: Value) -> Result<Value> {
+        let result = self.api(Method::POST, &format!("/print/{id}/ack"), Some(ack), true)?;
+        store.record(self.profile_id, "print", id, None)?;
+        Ok(result)
+    }
+
+    fn flush_print_acknowledgements(&mut self, store: &ProfileStore) -> Result<()> {
+        for (id, ack) in store
+            .recoveries(self.profile_id, "print")?
+            .into_iter()
+            .take(5)
+        {
+            self.acknowledge_print(store, id, ack)?;
+        }
+        Ok(())
     }
 }
 

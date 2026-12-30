@@ -22,7 +22,12 @@ import {
   UserRound,
   Wifi,
 } from "lucide-react";
-import type { HardwareSnapshot } from "@orbit/desktop-core";
+import {
+  desktopInformation,
+  orbitCompatibility,
+  workstationProfile,
+  type HardwareSnapshot,
+} from "@orbit/desktop-core";
 import {
   configuredDevice,
   deviceStatusText,
@@ -54,6 +59,7 @@ const context = z.object({
   deviceId: id,
   role: z.enum(["operator", "supervisor"]),
   multiParcel: z.boolean().optional(),
+  hasPendingPrint: z.boolean().optional(),
   current: z.object({ id, taskId: id }).nullable(),
 });
 const order = z.object({
@@ -220,28 +226,21 @@ type QueuedScan = {
   code: string;
 };
 const scanQueueLimit = 32;
-const pendingKey = (sessionId: string) =>
-  `orbit.packtisch.pending.${sessionId}`;
+const projectList = z.object({
+  items: z.array(z.object({ id, name: z.string(), workspaceName: z.string() })),
+  cursor: id.nullable(),
+});
+const stationChoices = z.object({
+  items: z.array(z.object({ id, name: z.string(), warehouseName: z.string(), site: z.string() })),
+});
 
-function storedReceipt(sessionId: string) {
-  try {
-    const saved = pendingReceipt.safeParse(
-      JSON.parse(localStorage.getItem(pendingKey(sessionId)) ?? "null"),
-    );
-    if (saved.success && saved.data.id === sessionId) return saved.data;
-  } catch {
-    // The ERP draft is still available when local storage is unavailable.
-  }
+async function storedReceipt(sessionId: string) {
+  const { items } = await native("scanRecoveries", z.object({ items: z.array(pendingReceipt) }));
+  return items.find((item) => item.id === sessionId);
 }
 
-function persistReceipt(value: PendingScan | undefined, sessionId: string) {
-  try {
-    if (value)
-      localStorage.setItem(pendingKey(sessionId), JSON.stringify(value));
-    else localStorage.removeItem(pendingKey(sessionId));
-  } catch {
-    // Keep the receipt reference in memory until the ERP responds.
-  }
+async function persistReceipt(entry: PendingScan | undefined, sessionId: string) {
+  await native("saveScanRecovery", z.null(), { sessionId, entry: entry ?? null });
 }
 
 function native<T extends z.ZodType>(
@@ -325,13 +324,19 @@ export function ConnectedStation({
   appearance,
   onAppearance,
 }: {
-  onDemo: () => void;
+  onDemo?: () => void;
   appearance: AppearanceMode;
   onAppearance: (mode: AppearanceMode) => void;
 }) {
   const [hardware] = useState(hardwarePorts);
   const [server, setServer] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [profile, setProfile] = useState<z.infer<typeof workstationProfile> | null>(null);
+  const [appInfo, setAppInfo] = useState<z.infer<typeof desktopInformation>>();
+  const [compatibility, setCompatibility] = useState<z.infer<typeof orbitCompatibility>>();
+  const [projects, setProjects] = useState<z.infer<typeof projectList>>({ items: [], cursor: null });
+  const [choices, setChoices] = useState<z.infer<typeof stationChoices>["items"]>();
+  const [chosenStation, setChosenStation] = useState("");
+  const [hardwareSetup, setHardwareSetup] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [station, setStation] = useState<z.infer<typeof context>>();
   const [orders, setOrders] = useState<z.infer<typeof queue>>({
@@ -373,7 +378,6 @@ export function ConnectedStation({
     z.infer<typeof shipping>["shipments"]
   >([]);
   const [shipmentPieces, setShipmentPieces] = useState<z.infer<typeof shipping>["pieces"]>();
-  const [deviceId, setDeviceId] = useState("");
   const [code, setCode] = useState("");
   const [scan, setScan] = useState("");
   const [reason, setReason] = useState("");
@@ -588,6 +592,7 @@ export function ConnectedStation({
   const { snapshot, error: hardwareProblem } = useHardwareSnapshot(
     hardware,
     observeHardware,
+    !!station,
   );
   const scanner = configuredDevice(snapshot, "scanner");
   const scannerState = snapshot?.states.find(
@@ -659,7 +664,9 @@ export function ConnectedStation({
       const current = pendingScan.current;
       if (current) {
         pendingScan.current = { ...current, unsent: count };
-        persistReceipt(pendingScan.current, current.id);
+        void persistReceipt(pendingScan.current, current.id).catch(() =>
+          setRecoveryNotice("Nicht gesendete Scans müssen erneut erfasst werden."),
+        );
       }
       setRecoveryNotice(`${count} ungesendete Scans bitte erneut erfassen.`);
     }
@@ -682,9 +689,17 @@ export function ConnectedStation({
     } catch (error) {
       const code =
         typeof error === "string" ? error : "PACKTISCH_RESPONSE_INVALID";
-      if (code === "PACKTISCH_CONNECTION_LOST" || pendingScan.current) {
+      if (["PACKTISCH_CONNECTION_LOST", "PACKTISCH_TLS_FAILED", "PACKTISCH_DNS_FAILED",
+        "PACKTISCH_NETWORK_TIMEOUT", "PACKTISCH_DEVICE_REQUIRED", "PACKTISCH_SERVER_UPGRADE_REQUIRED",
+        "PACKTISCH_CLIENT_UPGRADE_REQUIRED", "MODULE_ENTITLEMENT_REQUIRED",
+        "MODULE_DISABLED", "ORGANIZATION_MODULE_DISABLED", "MODULE_DEPENDENCY_DISABLED",
+        "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND"].includes(code) || pendingScan.current) {
         setOnline(false);
         discardQueued();
+      }
+      if (code === "UNAUTHENTICATED" || code === "PACKTISCH_SIGN_IN_REQUIRED") {
+        setSignedIn(false);
+        setStation(undefined);
       }
       setMessage(packFeedback(code));
     } finally {
@@ -759,26 +774,76 @@ export function ConnectedStation({
     );
   }
 
-  async function loadContext() {
+  async function loadContext(restore = false) {
     const current = await native("context", context);
     setStation(current);
+    await native("heartbeat", z.object({ serverTime: z.string() }));
     setPackageTypes((await native("packaging", packagingOptions)).items);
-    if (!currentPack.current) await refreshLists();
     setOnline(true);
+    if (restore && current.current && !currentPack.current) {
+      await openPack(await native("session", session, { id: current.current.id }));
+    } else if (!currentPack.current) {
+      await refreshLists();
+    }
   }
 
-  async function authenticate(type: "signIn" | "resume") {
-    await native(type, z.object({ signedIn: z.boolean() }), {
-      profile: { server, projectId },
-    });
-    setSignedIn(true);
-    await loadContext();
+  async function loadProjects(cursor?: string) {
+    const page = await native("projects", projectList, { cursor });
+    setProjects((previous) => ({
+      items: cursor ? [...previous.items, ...page.items] : page.items,
+      cursor: page.cursor,
+    }));
   }
+
+  async function readProfile() {
+    const value = await native("profile", desktopInformation);
+    setAppInfo(value);
+    setProfile(value.profile);
+    if (value.profile) {
+      setServer(value.profile.server);
+      onAppearance(value.profile.appearance);
+    }
+    return value.profile;
+  }
+
+  async function authenticate(interactive: boolean) {
+    try {
+      await native(interactive ? "signIn" : "resume", z.object({ signedIn: z.boolean() }),
+        interactive ? { server } : {});
+    } catch (error) {
+      await readProfile();
+      throw error;
+    }
+    setSignedIn(true);
+    const saved = await readProfile();
+    if (saved?.stationId) {
+      setHardwareSetup(!saved.hardwareReady);
+      await loadContext(saved.hardwareReady);
+    } else {
+      await loadProjects();
+    }
+  }
+
+  const restoreProfile = useEffectEvent(() =>
+    run(async () => {
+      const saved = await readProfile();
+      if (saved) {
+        try {
+          await authenticate(false);
+        } catch (error) {
+          if (error !== "PACKTISCH_SIGN_IN_REQUIRED") throw error;
+        }
+      }
+    }),
+  );
+  useEffect(() => { void restoreProfile(); }, []);
 
   const tick = useEffectEvent(() => {
     void run(
       async () => {
         await native("heartbeat", z.object({ serverTime: z.string() }));
+        const stationStatus = await native("context", context);
+        setStation(stationStatus);
         const current = currentPack.current;
         if (current && ["active", "checked"].includes(current.status))
           await action({ type: "renew" });
@@ -869,11 +934,11 @@ export function ConnectedStation({
       operation: "move",
     } as const;
     pendingScan.current = receipt;
-    persistReceipt(receipt, receipt.id);
+    await persistReceipt(receipt, receipt.id);
     const result = await sendAction(current, input, receipt.requestId);
     setPack(result);
+    await persistReceipt(undefined, receipt.id);
     pendingScan.current = undefined;
-    persistReceipt(undefined, receipt.id);
     if (result.observation?.outcome !== "accepted") {
       setMessage(packFeedback(result.observation?.reason ?? "PACKTISCH_RESPONSE_INVALID"));
       return;
@@ -958,7 +1023,7 @@ export function ConnectedStation({
         ...pendingScan.current,
         unsent: queuedScans.current.length,
       };
-      persistReceipt(pendingScan.current, pendingScan.current.id);
+
     }
     setOutstanding(queuedScans.current.length + Number(!!pendingScan.current));
     void drainScans();
@@ -998,7 +1063,7 @@ export function ConnectedStation({
           unsent: queuedScans.current.length,
         };
         pendingScan.current = receipt;
-        persistReceipt(receipt, receipt.id);
+        await persistReceipt(receipt, receipt.id);
         const result = await native("action", session, {
           id: current.id,
           input: {
@@ -1011,8 +1076,8 @@ export function ConnectedStation({
           },
         });
         setPack(result);
+        await persistReceipt(undefined, receipt.id);
         pendingScan.current = undefined;
-        persistReceipt(undefined, receipt.id);
         setOutstanding(queuedScans.current.length);
         if (result.observation?.outcome === "accepted") {
           setMessage("Artikel erfasst und vom ERP bestätigt.");
@@ -1032,7 +1097,7 @@ export function ConnectedStation({
     const prior =
       pendingScan.current?.id === restored.id
         ? pendingScan.current
-        : storedReceipt(restored.id);
+        : await storedReceipt(restored.id);
     if (!prior) return;
     pendingScan.current = prior;
     const inspect = () =>
@@ -1065,8 +1130,8 @@ export function ConnectedStation({
     )
       throw "PACKTISCH_REVISION_CHANGED";
     setPack(outcome);
+    await persistReceipt(undefined, prior.id);
     pendingScan.current = undefined;
-    persistReceipt(undefined, prior.id);
     const moving = prior.operation === "move";
     if (moving) setMoveRecovery((previous) => previous + 1);
     const message =
@@ -1266,6 +1331,9 @@ export function ConnectedStation({
                 {deviceStatusText(printerState)}
               </StationBadge>
             </li>
+            {station.hasPendingPrint && <li>
+              <StationBadge tone="notice">Druckvorgänge ausstehend</StationBadge>
+            </li>}
           </ul>
         )}
         <div className="pack-shell-actions">
@@ -1276,7 +1344,7 @@ export function ConnectedStation({
             aria-label="Geräteeinstellungen"
             title="Geräteeinstellungen"
             ref={settingsButton}
-            disabled={busy}
+            disabled={busy || !station}
             onClick={() => setShowHardware(true)}
           >
             <Settings aria-hidden="true" />
@@ -1293,9 +1361,11 @@ export function ConnectedStation({
                 Darstellung
                 <select
                   value={appearance}
-                  onChange={(event) =>
-                    onAppearance(event.currentTarget.value as AppearanceMode)
-                  }
+                  onChange={(event) => {
+                    const mode = event.currentTarget.value as AppearanceMode;
+                    onAppearance(mode);
+                    if (profile) void run(async () => { await native("appearance", z.null(), { mode }); });
+                  }}
                 >
                   <option value="system">System</option>
                   <option value="light">Hell</option>
@@ -1310,25 +1380,50 @@ export function ConnectedStation({
                 />
                 Scanton
               </label>
-              <Button variant="ghost" disabled={busy} onClick={onDemo}>
-                Demo öffnen
-              </Button>
+              {appInfo && (
+                <div>
+                  <strong>Orbit Packtisch {appInfo.version}</strong>
+                  <p>{appInfo.channel} · {appInfo.platform}/{appInfo.architecture}</p>
+                  {appInfo.commit && <p>Build {appInfo.build} · {appInfo.commit.slice(0, 12)}</p>}
+                  <p>Sprache · Deutsch</p>
+                  <p>Software-Updates sind deaktiviert.</p>
+                  {profile && <p>{profile.server} · {profile.stationName ?? "Einrichtung"}</p>}
+                </div>
+              )}
+              {onDemo && <Button variant="ghost" disabled={busy} onClick={onDemo}>Demo öffnen</Button>}
+              {profile && (
+                <Button variant="ghost" disabled={busy || !!pack || (!!profile.stationId && !signedIn)}
+                  onClick={() => void run(async () => {
+                    await native("clearProfile", z.object({ profile: z.null() }));
+                    setStation(undefined);
+                    setSignedIn(false);
+                    setServer("");
+                    setCompatibility(undefined);
+                    setChoices(undefined);
+                    setChosenStation("");
+                    setCode("");
+                    await readProfile();
+                  })}>
+                  Verbindung oder Arbeitsplatz wechseln
+                </Button>
+              )}
               {signedIn && (
                 <Button
                   variant="ghost"
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
-                      await native(
-                        "signOut",
-                        z.object({ signedIn: z.boolean() }),
-                      );
+                      const result = await native("signOut", z.object({
+                        signedIn: z.boolean(), revocationPending: z.boolean(),
+                      }));
                       setSignedIn(false);
                       setStation(undefined);
                       setPack(undefined);
                       pendingScan.current = undefined;
                       discardQueued();
                       setRecoveryNotice("");
+                      await readProfile();
+                      if (result.revocationPending) setMessage(packFeedback("PACKTISCH_REVOKE_PENDING"));
                     })
                   }
                 >
@@ -1364,84 +1459,105 @@ export function ConnectedStation({
         </p>
       )}
       {!signedIn &&
-        section(
-          "Orbit-Server",
-          <>
-            <label>
-              Serveradresse{" "}
-              <input
-                type="url"
-                value={server}
-                onChange={(e) => setServer(e.target.value)}
-              />
-            </label>
-            <label>
-              Projekt-ID{" "}
-              <input
-                value={projectId}
-                onChange={(e) => setProjectId(e.target.value)}
-              />
-            </label>
-            <Button
-              disabled={busy || !server || !projectId}
-              onClick={() => void run(() => authenticate("signIn"))}
-            >
+        section("Mit Orbit verbinden", <>
+          <label>
+            Serveradresse
+            <input type="url" value={server} readOnly={!!profile} autoComplete="url"
+              onChange={(event) => {
+                setServer(event.currentTarget.value);
+                setCompatibility(undefined);
+              }} />
+          </label>
+          <div className="pack-actions">
+            <Button variant="outline" disabled={busy || !server}
+              onClick={() => void run(async () => {
+                setCompatibility(undefined);
+                setCompatibility(await native("probe", orbitCompatibility, { server }));
+              })}>
+              Verbindung prüfen
+            </Button>
+            <Button disabled={busy || (!profile && !compatibility)}
+              onClick={() => void run(() => authenticate(true))}>
               Im Browser anmelden
             </Button>
-            <Button
-              variant="ghost"
-              disabled={busy || !server || !projectId}
-              onClick={() => void run(() => authenticate("resume"))}
-            >
-              Gespeicherte Anmeldung verwenden
-            </Button>
-          </>,
-        )}
-      {signedIn &&
-        !station &&
-        section(
-          "Gerät koppeln",
-          <>
-            <label>
-              Geräte-ID{" "}
-              <input
-                value={deviceId}
-                onChange={(e) => setDeviceId(e.target.value)}
-              />
-            </label>
-            <label>
-              Kopplungscode{" "}
-              <input
-                type="password"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <Button
-              disabled={busy || !deviceId || !code}
-              onClick={() =>
+            {profile && <Button variant="ghost" disabled={busy}
+              onClick={() => void run(() => authenticate(false))}>Anmeldung wiederherstellen</Button>}
+          </div>
+          {compatibility && (
+            <p role="status">{compatibility.product} {compatibility.serverVersion} · API kompatibel</p>
+          )}
+          {profile?.revokePending && <p>{packFeedback("PACKTISCH_REVOKE_PENDING")}</p>}
+        </>)}
+      {signedIn && !station && !profile?.stationId &&
+        section("Projekt und Lizenz prüfen", <>
+          <label>
+            Projekt
+            <select value={profile?.projectId ?? ""} disabled={busy}
+              onChange={(event) => {
+                const projectId = event.currentTarget.value;
+                setChoices(undefined);
+                setChosenStation("");
+                setCode("");
+                if (!projectId) return;
                 void run(async () => {
-                  await native("enroll", z.object({ stationId: id }), {
-                    deviceId,
-                    code,
-                  });
-                  setCode("");
-                  await loadContext();
-                })
-              }
-            >
-              Koppeln
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => void run(loadContext)}
-              disabled={busy}
-            >
-              Arbeitsplatz laden
-            </Button>
-          </>,
-        )}
-      {station && !pack && (
+                  const setup = await native("selectProject", stationChoices, { projectId });
+                  setChoices(setup.items);
+                  await readProfile();
+                });
+              }}>
+              <option value="">Projekt auswählen</option>
+              {projects.items.map((project) => (
+                <option key={project.id} value={project.id}>{project.workspaceName} · {project.name}</option>
+              ))}
+            </select>
+          </label>
+          {projects.cursor && <Button variant="ghost" disabled={busy}
+            onClick={() => void run(() => loadProjects(projects.cursor!))}>Weitere Projekte laden</Button>}
+          {!projects.items.length && <p>Keine freigegebenen Projekte vorhanden.</p>}
+        </>)}
+      {signedIn && !station && choices &&
+        section("Arbeitsplatz registrieren", <>
+          {choices.length ? <>
+            <label>
+              Arbeitsplatz
+              <select value={chosenStation} disabled={busy}
+                onChange={(event) => setChosenStation(event.currentTarget.value)}>
+                <option value="">Arbeitsplatz auswählen</option>
+                {choices.map((item) => <option key={item.id} value={item.id}>
+                  {item.warehouseName} · {item.name}
+                </option>)}
+              </select>
+            </label>
+            <label>
+              Aktivierungscode
+              <input type="password" autoComplete="off" maxLength={100} value={code}
+                onChange={(event) => setCode(event.currentTarget.value)} />
+            </label>
+            <Button disabled={busy || !chosenStation || !code}
+              onClick={() => void run(async () => {
+                const activation = code;
+                setCode("");
+                await native("enroll", z.object({ stationId: id, deviceId: id }), {
+                  stationId: chosenStation, activation,
+                });
+                await readProfile();
+                setHardwareSetup(true);
+                await loadContext();
+              })}>Arbeitsplatz aktivieren</Button>
+          </> : <p>Für dieses Projekt ist kein Arbeitsplatz für dein Konto freigegeben.</p>}
+        </>)}
+      {station && hardwareSetup &&
+        section("Hardware einrichten", <>
+          <p>Scanner, Waage und Drucker lassen sich hier prüfen. Manuelle Eingabe und simulierte Geräte sind verfügbar.</p>
+          <Button variant="outline" onClick={() => setShowHardware(true)}>Geräte konfigurieren und testen</Button>
+          <Button disabled={busy} onClick={() => void run(async () => {
+            await native("finishHardware", z.object({ ready: z.literal(true) }));
+            setHardwareSetup(false);
+            await readProfile();
+            await loadContext(true);
+          })}>Einrichtung abschließen</Button>
+        </>)}
+      {station && !hardwareSetup && !pack && (
         <section
           className="station-panel pack-queue-panel"
           aria-labelledby="pack-queue-title"

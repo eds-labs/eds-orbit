@@ -40,6 +40,22 @@ export const packDeviceInput = z.strictObject({ label });
 export const packEnrollInput = z.strictObject({
   deviceId: packId,
   code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  expectedStationId: packId.optional(),
+});
+export const packCompatibilityView = z.strictObject({
+  product: z.literal("Orbit ERP"),
+  serverVersion: z.string().max(120),
+  protocol: z.strictObject({ min: z.int().positive(), max: z.int().positive() }),
+  minDesktopVersion: z.string(),
+});
+export const packProjectList = z.strictObject({
+  items: z.array(z.strictObject({ id: packId, name: z.string(), workspaceName: z.string() })),
+  cursor: packId.nullable(),
+});
+export const packSetupView = z.strictObject({
+  items: z.array(z.strictObject({
+    id: packId, name: z.string(), site: z.string(), warehouseName: z.string(),
+  })),
 });
 export const packHeartBeatInput = z.strictObject({ appVersion: label });
 export const packQueueQuery = z.strictObject({
@@ -260,6 +276,8 @@ export const packContextView = z.strictObject({
   deviceId: packId,
   warehouseId: packId,
   stationName: z.string(),
+  hasOpenWork: z.boolean().optional(),
+  hasPendingPrint: z.boolean().optional(),
   role: packRole,
   multiParcel: z.boolean().optional(),
   current: z.strictObject({ id: packId, taskId: packId }).nullable(),

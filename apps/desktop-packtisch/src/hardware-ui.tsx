@@ -139,11 +139,13 @@ export function configuredDevice(
 export function useHardwareSnapshot(
   ports: HardwarePorts,
   onUpdate: (snapshot: HardwareSnapshot) => void,
+  enabled = true,
 ) {
   const receive = useEffectEvent(onUpdate);
   const [snapshot, setSnapshot] = useState<HardwareSnapshot>();
   const [error, setError] = useState<string>();
   useEffect(() => {
+    if (!enabled) return;
     let stopped = false;
     let cursor: number | undefined;
     let timer: ReturnType<typeof setTimeout>;
@@ -167,8 +169,8 @@ export function useHardwareSnapshot(
       stopped = true;
       clearTimeout(timer);
     };
-  }, [ports]);
-  return { snapshot, error };
+  }, [enabled, ports]);
+  return enabled ? { snapshot, error } : {};
 }
 
 export function WedgeCapture({

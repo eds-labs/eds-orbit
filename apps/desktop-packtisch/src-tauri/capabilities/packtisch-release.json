@@ -1,0 +1,8 @@
+{
+  "identifier": "packtisch-release",
+  "description": "Packtisch operations for the bundled main window",
+  "webviews": ["main"],
+  "local": true,
+  "platforms": ["macOS", "windows"],
+  "permissions": ["allow-hardware-request", "allow-orbit-request"]
+}

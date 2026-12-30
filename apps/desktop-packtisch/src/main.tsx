@@ -32,13 +32,15 @@ export function applyAppearance(mode: ReturnType<typeof appearanceMode>) {
 const selectedAppearance = readAppearance();
 applyAppearance(selectedAppearance);
 function StationRoot() {
-  const native = isTauri();
+  const distribution = import.meta.env.MODE === "distribution";
+  const native = distribution || isTauri();
   const [demo, setDemo] = useState(!native);
   const [appearance, setAppearance] = useState(selectedAppearance);
   function changeAppearance(mode: ReturnType<typeof appearanceMode>) {
     setAppearance(mode);
     applyAppearance(mode);
   }
+  if (distribution) return <ConnectedStation appearance={appearance} onAppearance={changeAppearance} />;
   return (
     <div>
       {native &&

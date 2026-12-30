@@ -288,6 +288,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           payload,
         });
       }
+      const discovery = await app.inject({ url: "/api/desktop/v1/packtisch/compatibility" });
+      expect(discovery.json()).toMatchObject({ product: "Orbit ERP", protocol: { min: 1, max: 1 } });
+      const projectList = await app.inject({
+        url: "/api/desktop/v1/packtisch/projects",
+        headers: { authorization: `Bearer ${access}` },
+      });
+      expect(projectList.statusCode).toBe(200);
+      const projectIds = (projectList.json().items as { id: string }[]).map(({ id }) => id);
+      expect(projectIds).toContain(projectId);
+      expect(projectIds).not.toContain(foreignProjectId);
+      expect(projectIds).not.toContain(siblingId);
+      const setup = await desktop("GET", "/setup", projectId);
+      const stations = (setup.json().items as { id: string }[]).map(({ id }) => id);
+      expect(stations).toContain(stationId);
+      expect(stations).not.toContain(unassignedStationId);
       const prefix = nativePath("{projectId}");
       const spec = app.swagger() as {
         paths: Record<string, Record<string, unknown>>;
@@ -302,7 +317,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               .replace(/\{[^}]+\}/g, () => randomUUID()),
           })),
         );
-      expect(endpoints).toHaveLength(22);
+      expect(endpoints).toHaveLength(23);
       expect(endpoints).toContainEqual({
         method: "GET",
         path: expect.stringMatching(/^\/packaging\/[\da-f-]{36}\/material$/),
@@ -317,7 +332,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           (await desktop(method, path, foreignProjectId, payload)).statusCode,
           path,
         ).toBe(404);
-        if (path !== "/enroll") {
+        if (path !== "/enroll" && path !== "/setup") {
           const denied = await desktop(method, path, projectId, payload);
           expect(denied.statusCode, path).toBe(401);
           expect(denied.json().error.code, path).toBe(
@@ -411,8 +426,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         (await desktop("POST", "/enroll", projectId, expired)).statusCode,
       ).toBe(404);
-      const enrolled = await desktop("POST", "/enroll", projectId, invite);
-      expect(enrolled.statusCode).toBe(200);
+      expect((await desktop("POST", "/enroll", projectId, {
+        ...invite, expectedStationId: unassignedStationId,
+      })).statusCode).toBe(404);
+      const attempts = await Promise.all([
+        desktop("POST", "/enroll", projectId, { ...invite, expectedStationId: stationId }),
+        desktop("POST", "/enroll", projectId, { ...invite, expectedStationId: stationId }),
+      ]);
+      expect(attempts.map(({ statusCode }) => statusCode).sort()).toEqual([200, 404]);
+      const enrolled = attempts.find(({ statusCode }) => statusCode === 200)!;
       expect(
         (await desktop("POST", "/enroll", projectId, invite)).statusCode,
       ).toBe(404);

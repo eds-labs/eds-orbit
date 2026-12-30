@@ -1,0 +1,20 @@
+{
+  "productName": "Orbit Packtisch",
+  "identifier": "com.edslabs.orbit.packtisch",
+  "build": { "beforeBuildCommand": "pnpm build --mode distribution" },
+  "app": { "security": { "capabilities": ["packtisch-release"] } },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "macOS": { "minimumSystemVersion": "15.0" },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows-installer.nsh",
+        "languages": ["English", "German"]
+      }
+    }
+  }
+}

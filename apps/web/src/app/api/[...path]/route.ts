@@ -79,6 +79,9 @@ async function proxy(
   const oauth = path[0] === "auth" && path[1] === "oauth2";
   const desktop = path[0] === "desktop" && path[1] === "v1" &&
     path[2] === "projects" && path[4] === "packtisch";
+  const desktopSetup = request.method === "GET" && path.length === 4 &&
+    path[0] === "desktop" && path[1] === "v1" && path[2] === "packtisch" &&
+    (path[3] === "compatibility" || path[3] === "projects");
   // Their answers carry their own caching (ETag reads, immutable media), which
   // websites and their CDNs rely on while Orbit is unreachable.
   const socialMediaContent = request.method === "GET" && path.length === 6 &&
@@ -93,6 +96,8 @@ async function proxy(
       ? hookHeaders(request)
       : desktop
         ? desktopHeaders
+        : desktopSetup
+        ? publicHeaders
         : path[0] === "v1"
         ? v1Headers
         : path[0] === "public"

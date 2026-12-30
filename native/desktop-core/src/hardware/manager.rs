@@ -496,6 +496,14 @@ impl DeviceManager {
         self.store()?.resolve(attempt_id, reason)
     }
 
+    pub fn has_pending_print(&self) -> HardwareResult<bool> {
+        self.store()?.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM print_attempt WHERE state IN ('waiting', 'submitting', 'submitted', 'unknown'))",
+            [],
+            |row| row.get(0),
+        ).map_err(super::store::storage_error)
+    }
+
     pub fn reconcile_print(&self, attempt_id: &str) -> HardwareResult<PrintAttempt> {
         let (target, spool_id) = self.store()?.spooler_reference(attempt_id)?;
         if !platform::seen_by_queue(&target, attempt_id, &spool_id)? {
