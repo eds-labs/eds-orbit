@@ -27869,6 +27869,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/tariffs/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/profiles */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_profiles"];
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/profiles */
+        post: operations["POST__api_projects__projectId_finance_shipping_tariffs_profiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/profiles/:id */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_profiles__id"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/profiles/:id */
+        patch: operations["PATCH__api_projects__projectId_finance_shipping_tariffs_profiles__id"];
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/profiles/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/profiles/:id/publish */
+        post: operations["POST__api_projects__projectId_finance_shipping_tariffs_profiles__id_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/finance/shipping/tariffs/profile-bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** /api/projects/:projectId/finance/shipping/tariffs/profile-bindings */
+        put: operations["PUT__api_projects__projectId_finance_shipping_tariffs_profile_bindings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -349152,6 +349222,2068 @@ export interface operations {
                             reconciliationReason?: string;
                             receipt?: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_tariffs_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            draft: {
+                                name: string;
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                rules: {
+                                    code: string;
+                                    name: string;
+                                    zoneId: string | null;
+                                    priority: number;
+                                    enabled: boolean;
+                                    conditions: {
+                                        countries?: string[];
+                                        postal?: {
+                                            country: string;
+                                            /** @enum {string} */
+                                            mode: "exact" | "prefix";
+                                            value: string;
+                                        };
+                                        weightGrams?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        lengthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        widthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        heightMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        volumeMm3?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        dimensionalDivisor?: number;
+                                        orderValue?: {
+                                            /** @enum {string} */
+                                            basis: "net" | "gross";
+                                            currency: string;
+                                            min?: string;
+                                            max?: string;
+                                        };
+                                        customerGroupIds?: string[];
+                                        shippingClassIds?: string[];
+                                        hazardous?: boolean;
+                                        quantity?: {
+                                            unitCode: string;
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        /** Format: uuid */
+                                        customerId?: string;
+                                        packageCount?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                    };
+                                    effect: {
+                                        /** @enum {string} */
+                                        kind: "exclude";
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "base";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_article";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_unit";
+                                        unitCode: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_package";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free_threshold";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "surcharge";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount_percent";
+                                        group?: string;
+                                        basisPoints: number;
+                                        currency: string;
+                                    };
+                                }[];
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                        bindings: {
+                            /** Format: uuid */
+                            methodId: string;
+                            channelId: string | null;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            profileId: string | null;
+                        }[];
+                        currencies: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            code: string;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            draft: {
+                                name: string;
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                rules: {
+                                    code: string;
+                                    name: string;
+                                    zoneId: string | null;
+                                    priority: number;
+                                    enabled: boolean;
+                                    conditions: {
+                                        countries?: string[];
+                                        postal?: {
+                                            country: string;
+                                            /** @enum {string} */
+                                            mode: "exact" | "prefix";
+                                            value: string;
+                                        };
+                                        weightGrams?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        lengthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        widthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        heightMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        volumeMm3?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        dimensionalDivisor?: number;
+                                        orderValue?: {
+                                            /** @enum {string} */
+                                            basis: "net" | "gross";
+                                            currency: string;
+                                            min?: string;
+                                            max?: string;
+                                        };
+                                        customerGroupIds?: string[];
+                                        shippingClassIds?: string[];
+                                        hazardous?: boolean;
+                                        quantity?: {
+                                            unitCode: string;
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        /** Format: uuid */
+                                        customerId?: string;
+                                        packageCount?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                    };
+                                    effect: {
+                                        /** @enum {string} */
+                                        kind: "exclude";
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "base";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_article";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_unit";
+                                        unitCode: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_package";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free_threshold";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "surcharge";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount_percent";
+                                        group?: string;
+                                        basisPoints: number;
+                                        currency: string;
+                                    };
+                                }[];
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                        bindings: {
+                            /** Format: uuid */
+                            methodId: string;
+                            channelId: string | null;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            profileId: string | null;
+                        }[];
+                        currencies: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_tariffs_profiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    /** @enum {string} */
+                    purpose: "customer" | "internal";
+                    draft: {
+                        name: string;
+                        /** @enum {string} */
+                        basis: "net" | "gross";
+                        rules: {
+                            code: string;
+                            name: string;
+                            zoneId: string | null;
+                            priority: number;
+                            enabled: boolean;
+                            conditions: {
+                                countries?: string[];
+                                postal?: {
+                                    country: string;
+                                    /** @enum {string} */
+                                    mode: "exact" | "prefix";
+                                    value: string;
+                                };
+                                weightGrams?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                lengthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                widthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                heightMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                volumeMm3?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                dimensionalDivisor?: number;
+                                orderValue?: {
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                    currency: string;
+                                    min?: string;
+                                    max?: string;
+                                };
+                                customerGroupIds?: string[];
+                                shippingClassIds?: string[];
+                                hazardous?: boolean;
+                                quantity?: {
+                                    unitCode: string;
+                                    min?: number;
+                                    max?: number;
+                                };
+                                /** Format: uuid */
+                                customerId?: string;
+                                packageCount?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                            };
+                            effect: {
+                                /** @enum {string} */
+                                kind: "exclude";
+                            } | {
+                                /** @enum {string} */
+                                kind: "base";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_article";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_unit";
+                                unitCode: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_package";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free_threshold";
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "surcharge";
+                                group?: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount";
+                                group?: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount_percent";
+                                group?: string;
+                                basisPoints: number;
+                                currency: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        draft: {
+                            name: string;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            rules: {
+                                code: string;
+                                name: string;
+                                zoneId: string | null;
+                                priority: number;
+                                enabled: boolean;
+                                conditions: {
+                                    countries?: string[];
+                                    postal?: {
+                                        country: string;
+                                        /** @enum {string} */
+                                        mode: "exact" | "prefix";
+                                        value: string;
+                                    };
+                                    weightGrams?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    lengthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    widthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    heightMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    volumeMm3?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    dimensionalDivisor?: number;
+                                    orderValue?: {
+                                        /** @enum {string} */
+                                        basis: "net" | "gross";
+                                        currency: string;
+                                        min?: string;
+                                        max?: string;
+                                    };
+                                    customerGroupIds?: string[];
+                                    shippingClassIds?: string[];
+                                    hazardous?: boolean;
+                                    quantity?: {
+                                        unitCode: string;
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    /** Format: uuid */
+                                    customerId?: string;
+                                    packageCount?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                };
+                                effect: {
+                                    /** @enum {string} */
+                                    kind: "exclude";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_article";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_unit";
+                                    unitCode: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_package";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free_threshold";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "surcharge";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount_percent";
+                                    group?: string;
+                                    basisPoints: number;
+                                    currency: string;
+                                };
+                            }[];
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        draft: {
+                            name: string;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            rules: {
+                                code: string;
+                                name: string;
+                                zoneId: string | null;
+                                priority: number;
+                                enabled: boolean;
+                                conditions: {
+                                    countries?: string[];
+                                    postal?: {
+                                        country: string;
+                                        /** @enum {string} */
+                                        mode: "exact" | "prefix";
+                                        value: string;
+                                    };
+                                    weightGrams?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    lengthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    widthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    heightMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    volumeMm3?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    dimensionalDivisor?: number;
+                                    orderValue?: {
+                                        /** @enum {string} */
+                                        basis: "net" | "gross";
+                                        currency: string;
+                                        min?: string;
+                                        max?: string;
+                                    };
+                                    customerGroupIds?: string[];
+                                    shippingClassIds?: string[];
+                                    hazardous?: boolean;
+                                    quantity?: {
+                                        unitCode: string;
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    /** Format: uuid */
+                                    customerId?: string;
+                                    packageCount?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                };
+                                effect: {
+                                    /** @enum {string} */
+                                    kind: "exclude";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_article";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_unit";
+                                    unitCode: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_package";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free_threshold";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "surcharge";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount_percent";
+                                    group?: string;
+                                    basisPoints: number;
+                                    currency: string;
+                                };
+                            }[];
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_tariffs_profiles__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            code: string;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            draft: {
+                                name: string;
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                rules: {
+                                    code: string;
+                                    name: string;
+                                    zoneId: string | null;
+                                    priority: number;
+                                    enabled: boolean;
+                                    conditions: {
+                                        countries?: string[];
+                                        postal?: {
+                                            country: string;
+                                            /** @enum {string} */
+                                            mode: "exact" | "prefix";
+                                            value: string;
+                                        };
+                                        weightGrams?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        lengthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        widthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        heightMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        volumeMm3?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        dimensionalDivisor?: number;
+                                        orderValue?: {
+                                            /** @enum {string} */
+                                            basis: "net" | "gross";
+                                            currency: string;
+                                            min?: string;
+                                            max?: string;
+                                        };
+                                        customerGroupIds?: string[];
+                                        shippingClassIds?: string[];
+                                        hazardous?: boolean;
+                                        quantity?: {
+                                            unitCode: string;
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        /** Format: uuid */
+                                        customerId?: string;
+                                        packageCount?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                    };
+                                    effect: {
+                                        /** @enum {string} */
+                                        kind: "exclude";
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "base";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_article";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_unit";
+                                        unitCode: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_package";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free_threshold";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "surcharge";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount_percent";
+                                        group?: string;
+                                        basisPoints: number;
+                                        currency: string;
+                                    };
+                                }[];
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        };
+                        revisions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            profileId: string;
+                            version: number;
+                            name: string;
+                            /** Format: date-time */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            enabled: boolean;
+                            /** @enum {number} */
+                            evaluatorVersion: 1;
+                            zones: {
+                                code: string;
+                                name: string;
+                                countries: string[];
+                                active: boolean;
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        item: {
+                            code: string;
+                            /** @enum {string} */
+                            purpose: "customer" | "internal";
+                            draft: {
+                                name: string;
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                                rules: {
+                                    code: string;
+                                    name: string;
+                                    zoneId: string | null;
+                                    priority: number;
+                                    enabled: boolean;
+                                    conditions: {
+                                        countries?: string[];
+                                        postal?: {
+                                            country: string;
+                                            /** @enum {string} */
+                                            mode: "exact" | "prefix";
+                                            value: string;
+                                        };
+                                        weightGrams?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        lengthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        widthMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        heightMm?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        volumeMm3?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        dimensionalDivisor?: number;
+                                        orderValue?: {
+                                            /** @enum {string} */
+                                            basis: "net" | "gross";
+                                            currency: string;
+                                            min?: string;
+                                            max?: string;
+                                        };
+                                        customerGroupIds?: string[];
+                                        shippingClassIds?: string[];
+                                        hazardous?: boolean;
+                                        quantity?: {
+                                            unitCode: string;
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                        /** Format: uuid */
+                                        customerId?: string;
+                                        packageCount?: {
+                                            min?: number;
+                                            max?: number;
+                                        };
+                                    };
+                                    effect: {
+                                        /** @enum {string} */
+                                        kind: "exclude";
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "base";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_article";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_unit";
+                                        unitCode: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "per_package";
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "free_threshold";
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "surcharge";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount";
+                                        group?: string;
+                                        amount: string;
+                                        currency: string;
+                                    } | {
+                                        /** @enum {string} */
+                                        kind: "discount_percent";
+                                        group?: string;
+                                        basisPoints: number;
+                                        currency: string;
+                                    };
+                                }[];
+                            };
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        };
+                        revisions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            profileId: string;
+                            version: number;
+                            name: string;
+                            /** Format: date-time */
+                            validFrom: string;
+                            validUntil: string | null;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            enabled: boolean;
+                            /** @enum {number} */
+                            evaluatorVersion: 1;
+                            zones: {
+                                code: string;
+                                name: string;
+                                countries: string[];
+                                active: boolean;
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PATCH__api_projects__projectId_finance_shipping_tariffs_profiles__id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    draft: {
+                        name: string;
+                        /** @enum {string} */
+                        basis: "net" | "gross";
+                        rules: {
+                            code: string;
+                            name: string;
+                            zoneId: string | null;
+                            priority: number;
+                            enabled: boolean;
+                            conditions: {
+                                countries?: string[];
+                                postal?: {
+                                    country: string;
+                                    /** @enum {string} */
+                                    mode: "exact" | "prefix";
+                                    value: string;
+                                };
+                                weightGrams?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                lengthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                widthMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                heightMm?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                volumeMm3?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                                dimensionalDivisor?: number;
+                                orderValue?: {
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                    currency: string;
+                                    min?: string;
+                                    max?: string;
+                                };
+                                customerGroupIds?: string[];
+                                shippingClassIds?: string[];
+                                hazardous?: boolean;
+                                quantity?: {
+                                    unitCode: string;
+                                    min?: number;
+                                    max?: number;
+                                };
+                                /** Format: uuid */
+                                customerId?: string;
+                                packageCount?: {
+                                    min?: number;
+                                    max?: number;
+                                };
+                            };
+                            effect: {
+                                /** @enum {string} */
+                                kind: "exclude";
+                            } | {
+                                /** @enum {string} */
+                                kind: "base";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free";
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_article";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_unit";
+                                unitCode: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "per_package";
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "free_threshold";
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "surcharge";
+                                group?: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount";
+                                group?: string;
+                                amount: string;
+                                currency: string;
+                            } | {
+                                /** @enum {string} */
+                                kind: "discount_percent";
+                                group?: string;
+                                basisPoints: number;
+                                currency: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        draft: {
+                            name: string;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            rules: {
+                                code: string;
+                                name: string;
+                                zoneId: string | null;
+                                priority: number;
+                                enabled: boolean;
+                                conditions: {
+                                    countries?: string[];
+                                    postal?: {
+                                        country: string;
+                                        /** @enum {string} */
+                                        mode: "exact" | "prefix";
+                                        value: string;
+                                    };
+                                    weightGrams?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    lengthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    widthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    heightMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    volumeMm3?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    dimensionalDivisor?: number;
+                                    orderValue?: {
+                                        /** @enum {string} */
+                                        basis: "net" | "gross";
+                                        currency: string;
+                                        min?: string;
+                                        max?: string;
+                                    };
+                                    customerGroupIds?: string[];
+                                    shippingClassIds?: string[];
+                                    hazardous?: boolean;
+                                    quantity?: {
+                                        unitCode: string;
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    /** Format: uuid */
+                                    customerId?: string;
+                                    packageCount?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                };
+                                effect: {
+                                    /** @enum {string} */
+                                    kind: "exclude";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_article";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_unit";
+                                    unitCode: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_package";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free_threshold";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "surcharge";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount_percent";
+                                    group?: string;
+                                    basisPoints: number;
+                                    currency: string;
+                                };
+                            }[];
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        draft: {
+                            name: string;
+                            /** @enum {string} */
+                            basis: "net" | "gross";
+                            rules: {
+                                code: string;
+                                name: string;
+                                zoneId: string | null;
+                                priority: number;
+                                enabled: boolean;
+                                conditions: {
+                                    countries?: string[];
+                                    postal?: {
+                                        country: string;
+                                        /** @enum {string} */
+                                        mode: "exact" | "prefix";
+                                        value: string;
+                                    };
+                                    weightGrams?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    lengthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    widthMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    heightMm?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    volumeMm3?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    dimensionalDivisor?: number;
+                                    orderValue?: {
+                                        /** @enum {string} */
+                                        basis: "net" | "gross";
+                                        currency: string;
+                                        min?: string;
+                                        max?: string;
+                                    };
+                                    customerGroupIds?: string[];
+                                    shippingClassIds?: string[];
+                                    hazardous?: boolean;
+                                    quantity?: {
+                                        unitCode: string;
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                    /** Format: uuid */
+                                    customerId?: string;
+                                    packageCount?: {
+                                        min?: number;
+                                        max?: number;
+                                    };
+                                };
+                                effect: {
+                                    /** @enum {string} */
+                                    kind: "exclude";
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "base";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_article";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_unit";
+                                    unitCode: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "per_package";
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "free_threshold";
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "surcharge";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount";
+                                    group?: string;
+                                    amount: string;
+                                    currency: string;
+                                } | {
+                                    /** @enum {string} */
+                                    kind: "discount_percent";
+                                    group?: string;
+                                    basisPoints: number;
+                                    currency: string;
+                                };
+                            }[];
+                        };
+                        /** Format: uuid */
+                        id: string;
+                        version: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_finance_shipping_tariffs_profiles__id_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** Format: date-time */
+                    validFrom?: string;
+                    validUntil: string | null;
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        profileId: string;
+                        version: number;
+                        name: string;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** @enum {string} */
+                        basis: "net" | "gross";
+                        enabled: boolean;
+                        /** @enum {number} */
+                        evaluatorVersion: 1;
+                        zones: {
+                            code: string;
+                            name: string;
+                            countries: string[];
+                            active: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        profileId: string;
+                        version: number;
+                        name: string;
+                        /** Format: date-time */
+                        validFrom: string;
+                        validUntil: string | null;
+                        /** @enum {string} */
+                        basis: "net" | "gross";
+                        enabled: boolean;
+                        /** @enum {number} */
+                        evaluatorVersion: 1;
+                        zones: {
+                            code: string;
+                            name: string;
+                            countries: string[];
+                            active: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            version: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    PUT__api_projects__projectId_finance_shipping_tariffs_profile_bindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    methodId: string;
+                    channelId: string | null;
+                    /** @enum {string} */
+                    purpose: "customer" | "internal";
+                    profileId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        methodId: string;
+                        channelId: string | null;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        profileId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        methodId: string;
+                        channelId: string | null;
+                        /** @enum {string} */
+                        purpose: "customer" | "internal";
+                        profileId: string | null;
                     };
                 };
             };

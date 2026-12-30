@@ -6,6 +6,7 @@ import {
   defaultEntitlements,
   setEntitlementsResolver,
 } from "../src/platform/entitlements/entitlements.ts";
+import { resolveShippingProfile } from "../src/modules/logistics/shipping-profiles.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -82,6 +83,75 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       await app?.close();
       if (f) await authDb.workspace.delete({ where: { id: f.workspaceId } });
       await closeDatabase();
+    });
+
+    it("publishes versioned profiles without displacing today's revision and keeps zone history", async () => {
+      const zoneInput = {
+        code: "PROFILE-DE",
+        name: "Profile zone",
+        countries: ["DE"],
+        active: true,
+      };
+      const zone = await result(call("owner", "POST", "/zones", zoneInput));
+      const method = await f.run(async (tx, scope) => {
+        const owner = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+        const sender = await tx.logisticsSenderProfile.create({
+          data: { id: randomUUID(), ...owner, code: "PROFILE-SENDER",
+            name: "Profile sender", address: f.parcel.sender },
+        });
+        return tx.logisticsShippingMethod.create({
+          data: { id: randomUUID(), ...owner, code: "PROFILE-STD", name: "Standard",
+            type: "standard", dispatchMode: "manual", senderProfileId: sender.id },
+        });
+      });
+      const rule = {
+        code: "WEIGHT-TIER", name: "Weight tier", zoneId: zone.id, enabled: true, priority: 10,
+        conditions: { weightGrams: { max: 5000 } },
+        effect: { kind: "base", amount: "5", currency: "EUR" },
+      };
+      const profileInput = {
+        code: "STD-PRICING", purpose: "customer",
+        draft: { name: "Standard", basis: "net", rules: [rule] },
+      };
+      expect((await call("editor", "POST", "/profiles", profileInput)).statusCode).toBe(403);
+      const profile = await result(call("owner", "POST", "/profiles", profileInput));
+      expect(await result(call("owner", "POST", "/profiles", profileInput))).toEqual(profile);
+      expect((await call("owner", "GET", `/profiles/${profile.id}`, undefined, f.otherProjectId)).statusCode)
+        .toBe(404);
+      const assigned = { methodId: method.id, profileId: profile.id, purpose: "customer", channelId: null };
+      expect(await result(call("owner", "PUT", "/profile-bindings", assigned))).toEqual(assigned);
+      expect(await f.run((tx, scope) => resolveShippingProfile(tx, scope, method.id, "customer", null, new Date())))
+        .toMatchObject({ revision: null });
+
+      const first = await result(call("owner", "POST", `/profiles/${profile.id}/publish`, {
+        version: profile.version, enabled: true, validUntil: null,
+      }));
+      await result(call("owner", "PATCH", `/zones/${zone.id}`, {
+        version: zone.version, name: "Revised zone", countries: ["DE", "AT"], active: true,
+      }));
+      const edited = await result(call("owner", "PATCH", `/profiles/${profile.id}`, {
+        version: first.version,
+        draft: { ...profile.draft, rules: [{ ...rule, effect: { ...rule.effect, amount: "8" } }] },
+      }));
+      const future = new Date(Date.now() + 86_400_000);
+      const futureRelease = await result(call("owner", "POST", `/profiles/${profile.id}/publish`, {
+        version: edited.version, validFrom: future.toISOString(), enabled: true, validUntil: null,
+      }));
+      async function quoteAt(at: Date) {
+        return f.run((tx, scope) => resolveShippingProfile(tx, scope, method.id, "customer", null, at));
+      }
+      expect(await quoteAt(new Date(future.getTime() - 1))).toMatchObject({
+        revision: { id: first.id, zones: [{ countries: ["DE"] }] },
+        rules: [{ effect: { amount: "5" } }],
+      });
+      expect(await quoteAt(future)).toMatchObject({
+        revision: { id: futureRelease.id, zones: [{ countries: ["AT", "DE"] }] },
+        rules: [{ effect: { amount: "8" } }],
+      });
+      expect((await result(call("owner", "GET", "/rules"))).items)
+        .not.toContainEqual(expect.objectContaining({ name: "Weight tier" }));
+      expect((await call("owner", "GET", "/profiles", undefined, f.otherProjectId)).json().items)
+        .toEqual([]);
     });
 
     it("keeps zone and rule authoring owner-only, validates references, and records append-only revisions", async () => {

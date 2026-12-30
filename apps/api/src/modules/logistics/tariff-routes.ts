@@ -8,6 +8,22 @@ import {
   shippingRuleView,
   shippingZoneView,
 } from "../../../../../packages/schemas/src/logistics-tariffs.ts";
+import {
+  shippingProfileAssignment,
+  shippingProfileCreate,
+  shippingProfileEdit,
+  shippingProfilePublish,
+  shippingProfileRevision,
+  shippingProfileView,
+} from "../../../../../packages/schemas/src/logistics-shipping-profiles.ts";
+import {
+  assignShippingProfile,
+  createShippingProfile,
+  editShippingProfile,
+  getShippingProfile,
+  listShippingProfiles,
+  publishShippingProfile,
+} from "./shipping-profiles.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
 import { SETTINGS } from "./permissions.ts";
@@ -44,6 +60,47 @@ export const tariffAdminRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/finance/shipping/tariffs";
   const zones = base + "/zones";
   const rules = base + "/rules";
+  const profiles = base + "/profiles";
+  const profileList = z.strictObject({
+    items: z.array(shippingProfileView),
+    bindings: z.array(shippingProfileAssignment),
+    currencies: z.array(z.string()),
+  });
+  const detail = z.strictObject({
+    item: shippingProfileView,
+    revisions: z.array(shippingProfileRevision),
+  });
+  app.get(profiles, options(profileList), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, SETTINGS, listShippingProfiles);
+  });
+  app.get(profiles + "/:id", options(detail), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, SETTINGS, (tx, scope, params) =>
+      getShippingProfile(tx, scope, id.parse(params.id)),
+    );
+  });
+  app.post(profiles, options(shippingProfileView, shippingProfileCreate), (req) =>
+    inModule(auth, req, SETTINGS, (tx, scope) =>
+      createShippingProfile(tx, scope, shippingProfileCreate.parse(req.body)),
+    ),
+  );
+  app.patch(profiles + "/:id", options(shippingProfileView, shippingProfileEdit), (req) =>
+    inModule(auth, req, SETTINGS, (tx, scope, params) =>
+      editShippingProfile(tx, scope, id.parse(params.id), shippingProfileEdit.parse(req.body)),
+    ),
+  );
+  app.post(profiles + "/:id/publish", options(shippingProfileRevision, shippingProfilePublish), (req) =>
+    inModule(auth, req, SETTINGS, (tx, scope, params) =>
+      publishShippingProfile(tx, scope, id.parse(params.id), shippingProfilePublish.parse(req.body)),
+    ),
+  );
+  app.put(base + "/profile-bindings", options(shippingProfileAssignment, shippingProfileAssignment), (req) =>
+    inModule(auth, req, SETTINGS, (tx, scope) =>
+      assignShippingProfile(tx, scope, shippingProfileAssignment.parse(req.body)),
+    ),
+  );
+
 
   app.get(
     zones,

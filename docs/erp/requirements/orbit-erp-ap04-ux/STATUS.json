@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.03",
-  "next_task": "AP04-UX.04",
+  "current_task": "AP04-UX.04",
+  "next_task": "AP04-UX.05",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -46,7 +46,7 @@
       "title": "Independent shipping methods",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/02",
+      "implementation_commit": "71c73443",
       "dependencies": [
         "AP04-UX.01"
       ],
@@ -67,16 +67,19 @@
     {
       "id": "AP04-UX.03",
       "title": "Shipping price profiles",
-      "base_commit": null,
-      "status": "pending",
-      "implementation_commit": null,
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/03",
       "dependencies": [
         "AP04-UX.02"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.03.md",
+        "tests": {
+          "focused": 12,
+          "postgresql_migration_and_grants": "passed"
+        }
       },
       "open_items": [],
       "blocker": null

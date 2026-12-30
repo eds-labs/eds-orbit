@@ -466,6 +466,10 @@ try {
     END IF;
     IF to_regclass('public."LogisticsShipmentTariff"') IS NOT NULL THEN
       GRANT SELECT, INSERT ON "LogisticsShippingZone", "LogisticsShippingRule", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff" TO orbit_app;
+      GRANT SELECT, INSERT ON "LogisticsShippingProfile", "LogisticsShippingProfileRevision", "LogisticsShippingProfileBinding" TO orbit_app;
+      GRANT UPDATE ("draft", "version") ON "LogisticsShippingProfile" TO orbit_app;
+      GRANT UPDATE ("profileId") ON "LogisticsShippingProfileBinding" TO orbit_app;
+      GRANT DELETE ON "LogisticsShippingProfileBinding" TO orbit_app;
       GRANT UPDATE (name, countries, active, version) ON "LogisticsShippingZone" TO orbit_app;
     END IF;
     IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN

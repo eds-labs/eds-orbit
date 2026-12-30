@@ -36,6 +36,8 @@ function ruleView(row: RuleRow) {
     createdAt: _createdAt,
     createdBy: _createdBy,
     channelId,
+    profileId: _profileId,
+    profileRevisionId: _profileRevisionId,
     ...fields
   } = row;
   return shippingRuleView.parse({
@@ -118,11 +120,12 @@ export async function updateTariffZone(
   return zoneView(updated);
 }
 
-async function latestRules(tx: DbTx, scope: Scope) {
+async function latestRules(tx: DbTx, scope: Scope, at?: Date) {
   return tx.$queryRaw<RuleRow[]>`
     SELECT DISTINCT ON ("ruleId") *
     FROM "LogisticsShippingRuleRevision"
     WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
+    AND "methodId" IS NOT NULL AND (${at ?? null}::timestamptz IS NULL OR "validFrom" <= ${at ?? null}::timestamptz)
     ORDER BY "ruleId", version DESC
   `;
 }
@@ -157,25 +160,27 @@ async function validateReferences(
     throw new DomainError("SHIPPING_TARIFF_CHANNEL_UNAVAILABLE", 404);
   }
   if (!rule.enabled) return;
-  if (
-    rule.conditions.postal &&
-    zone &&
-    !zone.countries.includes(rule.conditions.postal.country)
-  ) {
+  await validateTariffConditions(tx, scope, rule.conditions, zone);
+}
+
+export async function validateTariffConditions(
+  tx: DbTx,
+  scope: Scope,
+  conditions: ShippingRuleInput["conditions"],
+  zone: { countries: string[] } | null,
+) {
+  if (conditions.postal && zone && !zone.countries.includes(conditions.postal.country))
     throw new DomainError("SHIPPING_TARIFF_POSTAL_INVALID", 409);
-  }
-  for (const groupId of rule.conditions.customerGroupIds ?? []) {
-    if (!(await shippingCustomerGroupExists(tx, scope, groupId))) {
+  for (const groupId of conditions.customerGroupIds ?? []) {
+    if (!(await shippingCustomerGroupExists(tx, scope, groupId)))
       throw new DomainError("SHIPPING_TARIFF_REFERENCE_INVALID", 409);
-    }
   }
-  if (rule.conditions.shippingClassIds) {
+  if (conditions.shippingClassIds) {
     const count = await tx.logisticsShippingClass.count({
-      where: { ...where, id: { in: rule.conditions.shippingClassIds } },
+      where: { ...tenant(scope), active: true, id: { in: conditions.shippingClassIds } },
     });
-    if (count !== rule.conditions.shippingClassIds.length) {
+    if (count !== conditions.shippingClassIds.length)
       throw new DomainError("SHIPPING_TARIFF_REFERENCE_INVALID", 409);
-    }
   }
 }
 
@@ -217,10 +222,11 @@ export async function createTariffRule(
     where: { ...tenant(scope), code: input.code },
   });
   if (existing) {
-    const revision = await tx.logisticsShippingRuleRevision.findFirstOrThrow({
-      where: { ...tenant(scope), ruleId: existing.id },
+    const revision = await tx.logisticsShippingRuleRevision.findFirst({
+      where: { ...tenant(scope), ruleId: existing.id, methodId: { not: null } },
       orderBy: { version: "desc" },
     });
+    if (!revision) throw new DomainError("SHIPPING_TARIFF_CODE_CONFLICT", 409);
     if (revision.channelId && !(await canSetShippingRuleChannel(tx, scope, revision.channelId, false)))
       throw new DomainError("SHIPPING_TARIFF_CHANNEL_UNAVAILABLE", 404);
     const view = ruleView(revision);
@@ -250,7 +256,7 @@ export async function reviseTariffRule(
   input: RulePatch,
 ) {
   const row = await tx.logisticsShippingRuleRevision.findFirst({
-    where: { ...tenant(scope), ruleId: id },
+    where: { ...tenant(scope), ruleId: id, methodId: { not: null } },
     orderBy: { version: "desc" },
   });
   if (!row) throw new DomainError("SHIPPING_TARIFF_RULE_NOT_FOUND", 404);
@@ -270,10 +276,11 @@ export async function evaluateConfiguredShippingTariffs(
   at: Date,
   channelId?: string,
 ) {
-  const [{ items: rules }, { items: zones }] = await Promise.all([
-    listShippingRules(tx, scope),
+  const [rows, { items: zones }] = await Promise.all([
+    latestRules(tx, scope, at),
     listShippingZones(tx, scope),
   ]);
+  const rules = rows.map(ruleView);
   return candidates.map((candidate) =>
     evaluateShippingTariff(context, candidate, rules, zones, at, channelId),
   );
