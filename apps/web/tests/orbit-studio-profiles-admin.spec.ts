@@ -235,9 +235,8 @@ test("system profile manager publishes and restores an independently authored pr
   await expect(
     page.getByRole("heading", { name: "Layout profiles", exact: true }),
   ).toBeVisible();
-  await expect.poll(
-    () => page.evaluate(() => document.documentElement.scrollWidth),
-    { message: "The profile browser fits the resized viewport" },
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(391);
   await page.getByRole("link", { name: profileName, exact: true }).click();
   await expect(
