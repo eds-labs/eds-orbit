@@ -61,6 +61,7 @@ test("connected station claims by barcode and reconciles ambiguous scans without
         deviceId: uuid("11"),
         stationName: "Packtisch Nord",
         role: "operator",
+        multiParcel: true,
       };
       const row = {
         id: taskId,
@@ -308,6 +309,23 @@ test("connected station claims by barcode and reconciles ambiguous scans without
                     quantities
                       .get(String(input.pieceId))!
                       .set(key, Number(input.quantity));
+                  } else if (input.type === "move") {
+                    const key = positionKey(
+                      input.position as { lineId: string; itemId: string },
+                    );
+                    const from = quantities.get(String(input.sourcePieceId))!;
+                    const to = quantities.get(String(input.targetPieceId))!;
+                    const amount = Number((input.contents as { quantity: string }).quantity);
+                    from.set(key, (from.get(key) ?? 0) - amount);
+                    to.set(key, (to.get(key) ?? 0) + amount);
+                    const observation = { requestId: String(input.requestId), outcome: "accepted" };
+                    observations.set(observation.requestId, observation);
+                    revision++;
+                    if (failure === "accepted") {
+                      failure = "";
+                      throw "PACKTISCH_CONNECTION_LOST";
+                    }
+                    return view(observation);
                   } else if (input.type === "check") {
                     const allPacked = articles.every((article) => {
                       const key = positionKey(article);
@@ -429,12 +447,42 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   const addCable = cable.getByRole("button", { name: /erhöhen/ });
   await expect(removeCable).toBeDisabled();
   await expect(addCable).toBeDisabled();
-  await page.getByRole("button", { name: /Packstück 2.*mm/ }).click();
+  await page.getByRole("button", { name: /Packstück 2.*cm/ }).click();
   await removeCable.click();
   await expect(cable.getByRole("cell", { name: "Rest 1" })).toBeVisible();
   await addCable.click();
   await expect(addCable).toBeDisabled();
-  await page.getByRole("button", { name: /Packstück 1.*mm/ }).click();
+  const moveCable = page.getByRole("button", { name: /USB-C-Ladekabel.*verschieben/ });
+  await moveCable.click();
+  const mover = page.getByRole("form", { name: "Inhalt verschieben" });
+  await mover.getByLabel("Zielpackstück").selectOption({ label: "Packstück 1" });
+  await mover.getByLabel("Menge verschieben").fill("3");
+  await expect(mover.getByRole("button", { name: "Verschieben bestätigen" })).toBeDisabled();
+  await mover.getByLabel("Menge verschieben").fill("1");
+  await mover.getByRole("button", { name: "Verschieben bestätigen" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Inhalt · Packstück 2" }),
+  ).toBeFocused();
+  await expect(cable.getByRole("cell", { name: "Rest 0" })).toBeVisible();
+  await page.getByRole("button", { name: /Packstück 1.*cm/ }).click();
+  await expect(page.getByText("USB-C-200 · USB-C-Ladekabel, 2 m · 1")).toBeVisible();
+
+  const setFailure = (mode: string) =>
+    page.evaluate((value) => {
+      (
+        window as unknown as { packtischTest: { failNext(mode: string): void } }
+      ).packtischTest.failNext(value);
+    }, mode);
+
+  await moveCable.click();
+  await mover.getByLabel("Zielpackstück").selectOption({ label: "Packstück 2" });
+  await setFailure("accepted");
+  await mover.getByRole("button", { name: "Verschieben bestätigen" }).click();
+  await page.getByRole("button", { name: "Verbindung wiederherstellen" }).click();
+  await expect(page.getByText("Die letzte Verschiebung ist im ERP bestätigt.")).toBeVisible();
+  await expect(mover).toBeHidden();
+  await expect(moveCable).toBeHidden();
+  await expect(cable.getByRole("cell", { name: "Rest 0" })).toBeVisible();
 
   const scanner = page.getByLabel("Artikelbarcode", { exact: true });
   const scan = async () => {
@@ -452,12 +500,7 @@ test("connected station claims by barcode and reconciles ambiguous scans without
     fullPage: true,
   });
 
-  const setFailure = (mode: string) =>
-    page.evaluate((value) => {
-      (
-        window as unknown as { packtischTest: { failNext(mode: string): void } }
-      ).packtischTest.failNext(value);
-    }, mode);
+
 
   await setFailure("accepted");
   await scan();
@@ -504,7 +547,9 @@ test("connected station claims by barcode and reconciles ambiguous scans without
     "active-piece",
     "quantity",
     "quantity",
+    "move",
     "active-piece",
+    "move",
     "scan",
     "scan",
     "scan",
@@ -522,13 +567,14 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await expect(increment).toBeDisabled();
   await page.getByRole("button", { name: "Packstück 1 bearbeiten" }).click();
   for (const [label, value] of [
-    ["Länge", "400"],
-    ["Breite", "300"],
-    ["Höhe", "200"],
-    ["Gewicht", "750"],
+    ["Länge", "40"],
+    ["Breite", "30"],
+    ["Höhe", "20"],
+    ["Bruttogewicht", "0,75"],
   ]) {
     await page.getByLabel(new RegExp(label + " in ")).fill(value);
   }
+  await page.getByRole("checkbox", { name: "Verpackung und Inhalt geprüft" }).check();
   await page.getByRole("button", { name: "Packstück speichern" }).click();
   await page.getByRole("button", { name: "Packabschluss prüfen" }).click();
   await page.getByRole("button", { name: "Lieferung buchen" }).click();

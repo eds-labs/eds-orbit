@@ -11,7 +11,7 @@ import { DomainError } from "../../platform/shared.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import type { StationBinding } from "./stations.ts";
 
-export function packPackagingOptions(tx: DbTx, s: Scope) {
+export function packPackagingOptions(tx: DbTx, s: Scope, multiParcel = false) {
   return tx.logisticsPackaging.findMany({
     where: { ...packTenant(s), active: true },
     orderBy: [{ code: "asc" }, { id: "asc" }],
@@ -23,6 +23,7 @@ export function packPackagingOptions(tx: DbTx, s: Scope) {
       outerWidthMm: true,
       outerHeightMm: true,
       tareGrams: true,
+      ...(multiParcel && { version: true, maxPayloadGrams: true }),
       trackMaterial: true,
     },
     take: 100,

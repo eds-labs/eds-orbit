@@ -86,6 +86,7 @@ const PACK_TABLES = [
   "PackTask",
   "PackSession",
   "PackReceipt",
+  "PackPieceShipment",
 ];
 
 const PROJECT_TABLES = [
@@ -499,6 +500,7 @@ const RESTRICTED_GRANTS: Record<string, [boolean, boolean, boolean, boolean]> =
     PackTask: [true, true, true, false],
     PackSession: [true, true, true, false],
     PackReceipt: [true, true, false, false],
+    PackPieceShipment: [true, true, false, false],
     SalesOrderDraftCounter: [true, true, false, false],
     SalesPriceList: [true, true, false, false],
     SalesPriceListRevision: [true, true, false, false],

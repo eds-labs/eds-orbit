@@ -11,7 +11,7 @@ export const shippingAddress = z
   })
   .strict();
 const carrier = z.string().regex(/^[a-z0-9_-]{1,50}$/);
-const parcelMeasures = z.strictObject({
+export const parcelMeasures = z.strictObject({
   weightGrams: z.number().int().min(1).max(70000),
   lengthMm: z.number().int().min(1).max(3000),
   widthMm: z.number().int().min(1).max(3000),

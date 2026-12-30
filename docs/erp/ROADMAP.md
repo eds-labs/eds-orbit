@@ -23,6 +23,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP08-WF.09.2 and AP06.11–12 | External connector acceptance remains open. The pilot must verify platform counter identity, publication and closure evidence, reconciliation and representative load. [AP06 follow-up packages](requirements/orbit-erp-ap06/AP06.00.md#synchronization-and-remaining-packages). |
 | AP PACK 01.G | [PR #238](https://github.com/eds-labs/eds-orbit/pull/238) reached main at `ac6b60c0` with `[skip cd]`. The [acceptance gate](requirements/ap-pack-01-g-acceptance.md) records the integration baseline and checks. |
 | AP PACK 02 | [Connected station acceptance](requirements/ap-pack-02-acceptance.md) tracks the touch workflow, ERP and native verification, and separate pilot gates. |
+| AP PACK 04 | [Development and acceptance evidence](requirements/ap-pack-04-acceptance.md) tracks parcel redistribution, packaging and native shipment binding. Pilot acceptance depends on the final AP PACK 03 contract. |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 

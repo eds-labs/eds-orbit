@@ -5,6 +5,7 @@ import {
   type PackAction,
   type PackDraft,
 } from "../../../packages/schemas/src/packtisch.ts";
+import { movePackContents, numberPackPieces } from "../src/modules/packtisch/pieces.ts";
 import {
   assertPackedTraces,
   capturePackTrace,
@@ -361,5 +362,98 @@ describe("Packtisch trace evidence", () => {
     ]) {
       expect(packAction.safeParse({ ...valid, trace }).success).toBe(false);
     }
+  });
+});
+
+
+describe("Packtisch parcel redistribution", () => {
+  const move = {
+    ...request,
+    type: "move",
+    sourcePieceId: id(10),
+    targetPieceId: id(11),
+    position,
+  } as const;
+
+  it("keeps numbers when empty parcels are removed and never reuses a number", () => {
+    const state = draft();
+    numberPackPieces(state);
+    expect(state.pieces.map(({ number }) => number)).toEqual([1, 2]);
+    const removed = state.pieces.shift()!;
+    const restored = packDraftSchema.parse({
+      ...state,
+      activePiece: state.pieces[0]!.id,
+    });
+    restored.pieces.push({ ...removed, id: id(12), number: undefined });
+    numberPackPieces(restored);
+    expect(restored.pieces.map(({ number }) => number)).toEqual([2, 3]);
+    expect(restored.nextPieceNumber).toBe(4);
+  });
+
+  it("moves exact decimal quantities and leaves the draft unchanged after invalid attempts", () => {
+    const state = draft();
+    const item = pick(id(31), "4.000001", {
+      traceId: null,
+      lotNumber: null,
+      expiryDate: null,
+    });
+    state.pieces[0]!.positions = [{ ...position, quantity: "3.000001" }];
+    state.pieces[1]!.positions = [{ ...position, quantity: "1" }];
+    movePackContents(state, [item], {
+      ...move,
+      contents: { kind: "quantity", quantity: "1.000001" },
+    });
+    expect(state.pieces.map((piece) => piece.positions[0]?.quantity)).toEqual(["2", "2.000001"]);
+
+    const unchanged = structuredClone(state);
+    for (const quantity of ["0", "2.000001"]) {
+      expect(() => movePackContents(state, [item], {
+        ...move,
+        contents: { kind: "quantity", quantity },
+      })).toThrowError(expect.objectContaining({ code: "PACKTISCH_QUANTITY_EXCEEDED" }));
+      expect(state).toEqual(unchanged);
+    }
+  });
+
+  it("moves lot slices and whole serials with their captured expiry evidence", () => {
+    const state = draft();
+    const serialPosition = { ...position, lineId: id(9) };
+    const lot = pick(id(31), "4");
+    const serial = pick(id(32), "1", {
+      ...serialPosition,
+      lotNumber: null,
+      serialNumber: "SER-1",
+    });
+    const serialArticleId = id(8);
+    serial.articleId = serialArticleId;
+    const serialWithExpiry = { mode: "serial", expiryRequired: true } as const;
+    const policies = new Map<string, typeof lotPolicy | typeof serialWithExpiry>([
+      [articleId, lotPolicy],
+      [serialArticleId, serialWithExpiry],
+    ]);
+    capturePackTrace(state, [lot], capture(id(10), {
+      kind: "lot", code: "A", quantity: 4, ...dates,
+    }), lotPolicy);
+    capturePackTrace(state, [serial], capture(id(10), {
+      kind: "serial", code: "SER-1", ...dates,
+    }, serialPosition), { mode: "serial", expiryRequired: true });
+
+    movePackContents(state, [lot, serial], {
+      ...move, contents: { kind: "trace", traces: [{ traceId: id(31), quantity: "2" }] },
+    });
+    expect(() => movePackContents(state, [lot, serial], {
+      ...move,
+      position: serialPosition,
+      contents: { kind: "trace", traces: [{ traceId: id(32), quantity: "0.5" }] },
+    })).toThrowError(expect.objectContaining({ code: "PACKTISCH_TRACE_QUANTITY_INVALID" }));
+    movePackContents(state, [lot, serial], {
+      ...move, position: serialPosition,
+      contents: { kind: "trace", traces: [{ traceId: id(32), quantity: "1" }] },
+    });
+    expect(state.pieces[1]!.positions.flatMap((entry) => entry.traces)).toEqual([
+      { traceId: id(31), quantity: "2", confirmedExpiryDate: dates.expiryDate },
+      { traceId: id(32), quantity: "1", confirmedExpiryDate: dates.expiryDate },
+    ]);
+    expect(() => assertPackedTraces(state, [lot, serial], policies)).not.toThrow();
   });
 });

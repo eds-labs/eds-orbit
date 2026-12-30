@@ -12,6 +12,7 @@ import { packPrintPort } from "../../platform/packtisch/print-port.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
+import { assertPackLabelSource } from "./shipping.ts";
 import type { StationBinding } from "./stations.ts";
 
 export const submitPackPrint = z.strictObject({
@@ -59,29 +60,20 @@ export async function submitStationPrint(
   const sales = moduleScope(s, "sales");
   if (input.kind !== "label" && input.kind !== "delivery")
     throw new DomainError("ERP_PRINT_FORMAT_UNAVAILABLE", 409);
-  const scope = packTenant(s);
-  const shipment =
-    input.kind === "label"
-      ? await tx.financeShipment.findFirst({
-          where: { ...scope, id: input.sourceId },
-          select: { deliveryId: true },
-        })
-      : null;
-  const deliveryId =
-    input.kind === "delivery" ? input.sourceId : shipment?.deliveryId;
-  if (
-    !deliveryId ||
-    !(await tx.packSession.findFirst({
+  if (input.kind === "label") {
+    await assertPackLabelSource(tx, s, station, input.sourceId);
+  } else {
+    const session = await tx.packSession.findFirst({
       where: {
-        ...scope,
-        deliveryId,
+        ...packTenant(s),
+        deliveryId: input.sourceId,
         stationId: device.stationId,
         status: "booked",
       },
       select: { id: true },
-    }))
-  )
-    throw new DomainError("NOT_FOUND", 404);
+    });
+    if (!session) throw new DomainError("NOT_FOUND", 404);
+  }
 
   const jobs = await packPrintPort().queuePrint(
     tx,
@@ -113,6 +105,8 @@ export async function stationPrintClaim(
   packPrintPort().requireDocumentOutput();
   const device = binding(station);
   const sales = moduleScope(s, "sales");
+  const { job: inspected } = await packPrintPort().inspectDevicePrint(tx, sales, id, device);
+  if (inspected.kind === "label") await assertPackLabelSource(tx, s, station, inspected.sourceId);
   const job =
     "requestId" in request
       ? await packPrintPort().claimDevicePrint(
@@ -169,7 +163,7 @@ export async function stationPrintClaim(
   };
 }
 
-export function stationPrintPdf(
+export async function stationPrintPdf(
   tx: DbTx,
   s: Scope,
   station: StationBinding,
@@ -177,10 +171,11 @@ export function stationPrintPdf(
   attemptId: string,
 ) {
   packPrintPort().requireDocumentOutput();
-  return packPrintPort().readPrintPdf(tx, moduleScope(s, "sales"), id, {
-    attemptId,
-    device: binding(station),
-  });
+  const sales = moduleScope(s, "sales");
+  const device = binding(station);
+  const { job } = await packPrintPort().inspectDevicePrint(tx, sales, id, device);
+  if (job.kind === "label") await assertPackLabelSource(tx, s, station, job.sourceId);
+  return packPrintPort().readPrintPdf(tx, sales, id, { attemptId, device });
 }
 
 export async function stationPrintAck(
@@ -214,6 +209,7 @@ export async function stationReprint(
   packPrintPort().requireDocumentOutput();
   if (station.role !== "supervisor") throw new DomainError("FORBIDDEN", 403);
   const sales = moduleScope(s, "sales");
-  await packPrintPort().inspectDevicePrint(tx, sales, id, binding(station));
+  const { job } = await packPrintPort().inspectDevicePrint(tx, sales, id, binding(station));
+  if (job.kind === "label") await assertPackLabelSource(tx, s, station, job.sourceId);
   return packPrintPort().reprint(tx, sales, id, input.requestId, input.reason);
 }

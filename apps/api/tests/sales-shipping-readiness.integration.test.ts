@@ -1223,7 +1223,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       );
       const submit = (action: PackAction) =>
         fixture.run((tx, scope) =>
-          mutatePackSession(tx, scope, station, session.id, action),
+          mutatePackSession(tx, scope, station, session.id, { ...action, contractVersion: 4 }, true),
         );
       const next = ({
         generation,
@@ -1303,11 +1303,66 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         position,
         trace: { kind: "lot", code: lot, quantity: 2, expiryDate },
       });
-      const checked = await submit({ ...next(filled), type: "check" });
+      const move = {
+        ...next(filled),
+        type: "move",
+        sourcePieceId: firstPiece,
+        targetPieceId: secondPiece,
+        position,
+        contents: {
+          kind: "trace",
+          traces: [{ traceId: reserved[0]!.traceId!, quantity: "1" }],
+        },
+      } satisfies PackAction;
+      const moved = await submit(move);
+      expect(await submit(move)).toEqual(moved);
+      expect((await fixture.run((tx, scope) =>
+        readPackSession(tx, scope, station, session.id, move.requestId),
+      )).observation).toMatchObject({ outcome: "accepted" });
+      await expect(submit({ ...move, requestId: randomUUID() }))
+        .rejects.toMatchObject({ code: "PACKTISCH_REVISION_CHANGED" });
+      expect(moved.draft.pieces.map((entry) => ({
+        number: entry.number, quantity: entry.positions[0]?.quantity,
+      }))).toEqual([{ number: 1, quantity: "3" }, { number: 2, quantity: "3" }]);
+      expect(moved.draft.pieces[1]!.positions[0]!.traces).toContainEqual({
+        traceId: reserved[0]!.traceId, quantity: "1", confirmedExpiryDate: expiryDate,
+      });
+      await expect(submit({ ...next(moved), type: "check" }))
+        .rejects.toMatchObject({ code: "PACKAGING_MANUAL_REVIEW_REQUIRED" });
+      const reviewedFirst = await submit({
+        ...next(moved), type: "piece", pieceId: firstPiece, ...measurements,
+        inspectionConfirmed: true,
+      });
+      const reviewed = await submit({
+        ...next(reviewedFirst), type: "piece", pieceId: secondPiece, ...measurements,
+        inspectionConfirmed: true,
+      });
+      const checked = await submit({ ...next(reviewed), type: "check" });
       const book = { ...next(checked), type: "book" } as const;
       const booked = await submit(book);
       expect(booked.deliveryId).toBeTruthy();
       expect(await submit(book)).toEqual(booked);
+      const prepare = (pieceId: string) => fixture.run((tx, scope) =>
+        preparePackShipment(tx, scope, station, session.id, {
+          pieceId, packagingReviewed: false,
+        }, true),
+      );
+      const shipments = await Promise.all([prepare(firstPiece), prepare(secondPiece)]);
+      expect(shipments[0]!.shipmentId).not.toBe(shipments[1]!.shipmentId);
+      expect(await prepare(firstPiece)).toEqual(shipments[0]);
+      const bindings = await fixture.run((tx) => tx.packPieceShipment.findMany({
+        where: { sessionId: session.id },
+      }));
+      expect(bindings).toHaveLength(2);
+      expect(bindings).toEqual(expect.arrayContaining([
+        expect.objectContaining({ pieceId: firstPiece, deliveryId: booked.deliveryId, shipmentId: shipments[0]!.shipmentId }),
+        expect.objectContaining({ pieceId: secondPiece, deliveryId: booked.deliveryId, shipmentId: shipments[1]!.shipmentId }),
+      ]));
+      await expect(fixture.run((tx, scope) => handoverPackShipment(tx, scope, station, session.id, {
+        shipmentId: shipments[0]!.shipmentId,
+        requestId: randomUUID(),
+        confirmed: true,
+      }))).rejects.toMatchObject({ code: "PACKTISCH_LABEL_REVIEW_REQUIRED" });
       const movements = await fixture.run((tx) =>
         tx.inventoryStockTraceMovement.findMany({
           where: { itemId: item.id, delta: { lt: 0 } },

@@ -104,6 +104,7 @@ export async function availablePackagingPositions(
   tx: DbTx,
   scope: Scope,
   articleIds: readonly string[],
+  warehouseId?: string,
 ): Promise<Map<string, MaterialPosition[]>> {
   const available = new Map<string, MaterialPosition[]>();
   if (!articleIds.length) return available;
@@ -148,6 +149,7 @@ export async function availablePackagingPositions(
     where: {
       ...where,
       id: { in: locationIds },
+      ...(warehouseId && { warehouseId }),
       active: true,
       OR: [{ zone: null }, { zone: { not: "quarantine" } }],
     },

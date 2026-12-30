@@ -74,6 +74,39 @@ Older untracked drafts continue to use the ordinary quantity path.
 This change starts `LAG-025` acceptance on the server. Station views,
 GS1 input and the read view for a booked shipment are subsequent work.
 
+## AP PACK 04 development contract
+
+The multi-parcel path remains a development candidate. Its installation feature
+`ORBIT_PACKTISCH_MULTI_PARCEL` defaults to false and still requires the separate
+Packtisch entitlement, project activation and station binding. The session
+context advertises `multiParcel` when the path is available. Pack checks and
+booking in that path require desktop action `contractVersion: 4`.
+
+Parcel IDs remain stable. The server persists numbers in creation order and
+retains a high-water mark when an empty parcel is deleted. The `move` action
+uses two parcel IDs, an exact pick position, and either a decimal quantity or
+explicit trace slices. An accepted move receives an observation receipt. The
+station reads that receipt and the current draft after a lost response. It
+keeps the original expiry evidence and does not request another move
+automatically.
+
+A station can save manual or stable scale weight separately from the packaging
+inspection. The inspection is recorded only when the operator confirms it for
+the current contents and measurements. Packaging reads and the material
+choices use existing Logistics and Inventory eligibility within the station's
+warehouse. The preflight compares aggregate material demand with free stock,
+maps complete sets and physical units in Sales, and checks parcel isolation in
+Logistics. The Sales booking freezes its native parcel portions with the draft.
+Creating each bound shipment and confirming its packaging use one transaction.
+The shipment bindings are scoped by workspace, project, session and delivery.
+Cancellation retains both the binding and native shipment history.
+
+Bound multi-parcel labels currently wait for the ERP artifact-review workflow.
+The station and native print job entry points enforce this gate. Final
+AP PACK 03 contract reconciliation, the external label review, replacement
+binding, document and handover batches, Commerce acceptance and platform
+acceptance remain open. See the [AP PACK 04 verification record](../erp/requirements/ap-pack-04-acceptance.md).
+
 ## Rollback and handoff
 
 Stop assigning new work before disabling the Packtisch feature. Revoke affected devices or pilot grants and follow the recorded verification flow for every open pack, shipment or print attempt. Keep the Sales owner guard deployed until protected orders have been resolved. If returning to an auth build without the MFA feature, first suspend affected pilot access and invalidate its active sessions and grants. Preserve native receipts and the AP02 journal during any application downgrade.

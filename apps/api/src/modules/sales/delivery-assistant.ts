@@ -35,7 +35,12 @@ import { assertDocumentShippingDestination } from "./document-addresses.ts";
 import { requireModule } from "./gate.ts";
 import { assertOrderAdvanceDelivery } from "./order-advances.ts";
 import { orderShippingChargeLineId } from "./order-shipping-charge.ts";
-import { regulatoryItems } from "./operations-context.ts";
+import {
+  regulatoryItems,
+  regulatoryItemsByPosition,
+  regulatoryLineArticles,
+} from "./operations-context.ts";
+import { assignPackParcelPortions } from "./pack-parcel-portions.ts";
 import {
   assertDeliveryShippingMethodTax,
   bookOrderReservations,
@@ -603,25 +608,42 @@ export async function previewDelivery(
   ).preview;
 }
 
+async function prepareDispatchDelivery(tx: DbTx, s: Scope, orderId: string, raw: unknown) {
+  const { requireDispatchWorkspace } = await import("./dispatch-access.ts");
+  await requireDispatchWorkspace(tx, s);
+  const { dispatchToken, ...fields } = salesDispatchDeliveryPreviewInput.parse(raw);
+  return prepareDeliveryPlan(tx, s, orderId, normalizeDeliveryPreview(fields), { dispatchToken });
+}
+
 export async function previewDispatchDelivery(
   tx: DbTx,
   s: Scope,
   orderId: string,
   raw: unknown,
 ): Promise<SalesDeliveryPreview> {
-  const { requireDispatchWorkspace } = await import("./dispatch-access.ts");
-  await requireDispatchWorkspace(tx, s);
-  const { dispatchToken, ...fields } =
-    salesDispatchDeliveryPreviewInput.parse(raw);
-  return (
-    await prepareDeliveryPlan(
-      tx,
-      s,
-      orderId,
-      normalizeDeliveryPreview(fields),
-      { dispatchToken },
-    )
-  ).preview;
+  return (await prepareDispatchDelivery(tx, s, orderId, raw)).preview;
+}
+
+export async function previewPackDispatchDelivery(
+  tx: DbTx,
+  s: Scope,
+  orderId: string,
+  raw: unknown,
+  pieces: Parameters<typeof assignPackParcelPortions>[1],
+) {
+  const { preview, selected } = await prepareDispatchDelivery(tx, s, orderId, raw);
+  const parcels = assignPackParcelPortions(selected, pieces);
+  const items = await regulatoryItemsByPosition(tx, s, selected, "commercial");
+  const articles = new Map(selected.map(({ line }, index) => [
+    line.id, regulatoryLineArticles(line, items[index]!),
+  ]));
+  return {
+    preview,
+    pieces: parcels.map((parcel) => ({
+      ...parcel,
+      articles: parcel.lines.map(({ lineId }) => articles.get(lineId)!),
+    })),
+  };
 }
 
 function bookingView(

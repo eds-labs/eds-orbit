@@ -678,3 +678,41 @@ main {
   .pack-weight-summary { grid-template-columns: minmax(0, 1fr); }
   .pack-shipping-actions { flex-wrap: wrap; }
 }
+
+.pack-piece-contents,
+.pack-piece-position {
+  display: grid;
+  gap: var(--ods-space-8);
+  min-inline-size: 0;
+}
+
+.pack-piece-trace,
+.pack-workspace .pack-move-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--ods-space-8);
+}
+
+.pack-piece-trace {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pack-workspace .pack-piece-contents button {
+  min-inline-size: var(--ods-space-48);
+}
+
+.pack-move-form label {
+  display: grid;
+  gap: var(--ods-space-4);
+  flex: 1 1 calc(2 * var(--ods-space-64));
+  min-inline-size: 0;
+}
+
+.pack-workspace .pack-inspection-choice {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--ods-space-48);
+  gap: var(--ods-space-8);
+}

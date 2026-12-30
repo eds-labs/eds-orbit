@@ -75,6 +75,7 @@ import {
   orderSource,
   readOrderSource,
   regulatoryItemsByPosition,
+  regulatoryLineArticles,
 } from "./operations-context.ts";
 export { fulfilmentPositions, shipmentLineQuantity } from "./set-fulfilment.ts";
 
@@ -353,17 +354,9 @@ async function shipmentRegulatoryEvidence(
     : null;
   const byPosition = await regulatoryItemsByPosition(tx, s, selected, "base");
   const items = byPosition.flat();
-  const lineArticles = byPosition.map((articles, index) => {
-    const { line } = selected[index]!;
-    const set = storedSetSnapshot(line);
-    return {
-      lineId: line.id,
-      description: line.description,
-      unitCode: articles[0]?.unit ?? null,
-      articleIds: [...new Set(articles.map(({ articleId }) => articleId))],
-      physicalArticleIds: [...new Set((set ? articles.slice(1) : articles).map(({ articleId }) => articleId))],
-    };
-  });
+  const lineArticles = byPosition.map((articles, index) =>
+    regulatoryLineArticles(selected[index]!.line, articles),
+  );
   const sets = new Map(
     selected.flatMap(({ line }) => {
       const set = storedSetSnapshot(line);
@@ -639,5 +632,10 @@ export { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
 export { displaySalesShippingCharge } from "./line-amounts.ts";
 export { releasedOrderSnapshot } from "./release-order.ts";
 export { SETTINGS as SALES_SETTINGS } from "./permissions.ts";
-export { bookDispatchDelivery, previewDispatchDelivery, readDispatchDeliveryAssistant } from "./delivery-assistant.ts";
+export {
+  bookDispatchDelivery,
+  previewDispatchDelivery,
+  previewPackDispatchDelivery,
+  readDispatchDeliveryAssistant,
+} from "./delivery-assistant.ts";
 export { activeOrderPickLock, assertPickStockRetained } from "./pick-lock.ts";
