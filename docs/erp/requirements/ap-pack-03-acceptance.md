@@ -30,10 +30,15 @@ included in Main.
 | Desktop trace workflow | Station capture UI, GS1 input and the booked-shipment trace view remain open. Scanner and operator journeys have no AP PACK 03 acceptance evidence. |
 | Platform acceptance | A connected packaged station, platform-specific hardware/virtual print evidence and final AP PACK 03 acceptance remain open. |
 
-The full Orbit Acceptance run on the Main SHA recorded a failing shard. The
-Commerce retention scenario had previously exceeded its 30-second test timeout
-on pre-AP-PACK-03 source. This protocol records the focused trace result
-separately from broader acceptance.
+The full [Orbit Acceptance run](https://github.com/eds-labs/eds-orbit/actions/runs/52729349220)
+on the Main SHA recorded a failing shard. The Commerce retention scenario
+exceeded its 30-second test timeout in the broader runs on the
+[WF.09.1 baseline](https://github.com/eds-labs/eds-orbit/actions/runs/52706715854)
+and the [AP PACK 02 integration branch](https://github.com/eds-labs/eds-orbit/actions/runs/52710949672).
+The [isolated Main rerun](https://github.com/eds-labs/eds-orbit/actions/runs/52739791560/job/163229842834)
+passed its original assertions at the normal timeout (5.714 seconds) and
+at the diagnostic timeout (5.791 seconds). The results establish a timeout
+in the broader suite and do not establish its exact contention source.
 
 ## Integration and recovery
 
