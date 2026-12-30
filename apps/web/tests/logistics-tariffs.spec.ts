@@ -257,6 +257,54 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
   await expect(retained.getByText(/Rate · 2[.]5(?:0)? EUR/)).toBeVisible();
   await expect(retained.getByText("Rule version · 1")).toBeVisible();
 
+  const pricesPage = `/p/${projectId}/logistics?view=prices`;
+  const name = `Parcel profile ${id}`;
+  await page.goto(pricesPage);
+  await page.getByRole("button", { name: "Create profile", exact: true }).press("Enter");
+  const create = page.getByRole("form", { name: "Create shipping cost profile" });
+  await create.getByLabel("Code", { exact: true }).fill("PROFILE-" + id);
+  await create.getByLabel("Name", { exact: true }).fill(name);
+  await create.getByRole("button", { name: "Save profile", exact: true }).click();
+  await page.getByRole("button", { name: "Create rule", exact: true }).click();
+  const profileRule = page.getByRole("form", { name: "Create rule", exact: true });
+  await profileRule.getByLabel("Code", { exact: true }).fill("PARCEL");
+  await profileRule.getByLabel("Name", { exact: true }).fill("Parcel price");
+  await profileRule.getByRole("combobox", { name: /Effect/ }).selectOption("per_package");
+  await profileRule.getByLabel("Amount", { exact: true }).fill("4.25");
+  await profileRule.getByRole("combobox", { name: /^Currency/ }).selectOption("EUR");
+  await profileRule.getByRole("button", { name: "Save rule", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Parcel price", exact: true })).toBeVisible();
+
+  const publish = page.getByRole("form", { name: "Publish profile", exact: true });
+  await publish.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Published revisions" })).toBeVisible();
+  const assign = page.getByRole("form", { name: "Assign shipping method", exact: true });
+  await assign.getByRole("combobox", { name: /^Shipping method/ }).selectOption(method.id);
+  await assign.getByRole("button", { name: "Save assignment", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove assignment", exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: `Edit profile · ${name}`, exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Parcel price", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Published revisions" })).toBeVisible();
+  if (process.env.ORBIT_STUDIO_TABLES === "true") {
+    await expect(page.locator('[data-studio-table="logistics.shipping.profiles"]')).toBeVisible();
+    await expect(page.getByRole("link", { name: "Edit layout", exact: true })).toBeVisible();
+  }
+  const profileAccessibility = await new AxeBuilder({ page })
+    .include('section[aria-label="Shipping cost profiles"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(profileAccessibility.violations).toEqual([]);
+  await page.evaluate(() => localStorage.setItem("orbit.appearance", "dark"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
+  await page.getByRole("button", { name: `Edit profile · ${name}`, exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Published revisions" })).toBeVisible();
+  const darkAccessibility = await new AxeBuilder({ page })
+    .include('section[aria-label="Shipping cost profiles"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(darkAccessibility.violations).toEqual([]);
+
+
   if (process.env.E2E_AP04_12_COMMERCE === "1") {
     await page.getByText("Sales channel and shipping rule", { exact: true }).last().click();
     await expect(page.getByText("Internal order with project-wide rules.")).toBeVisible();

@@ -33,6 +33,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP04-UX.05 | Finance currencies and the native freight tax preview passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.05.md). |
 | AP04-UX.06 | Sales freight agreements, native delivery and invoice allocation, Commerce intake and mixed VAT passed local package acceptance. AP04-UX.09 tracks the inherited AP08 browser failures. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.06.md). |
 | AP04-UX.07 | Protected operational shipping estimates, actual costs and packaging evidence passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.07.md). |
+| AP04-UX.08 | Shipping settings, profile editing and Orbit Studio passed local browser acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.08.md). |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 
 ## AP04-UX.01 — Carrier and account configuration

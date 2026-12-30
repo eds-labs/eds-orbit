@@ -53,7 +53,7 @@ const bools = (L: Localize) => [
   { value: "false", label: L("Nein", "No") },
 ];
 
-function readConditions(data: FormData): Condition {
+export function readConditions(data: FormData): Condition {
   const value = (key: string) => formText(data, key).trim();
   const bounds = (key: string) => {
     const min = value(key + "Min");
@@ -106,7 +106,7 @@ function readConditions(data: FormData): Condition {
   };
 }
 
-function ConditionFields({
+export function ConditionFields({
   condition,
   currencies,
   groups,

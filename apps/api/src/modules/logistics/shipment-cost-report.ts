@@ -66,6 +66,7 @@ async function projections(tx: DbTx, scope: Scope, shipmentIds: string[]) {
       select: {
         id: true,
         deliveryId: true,
+        externalKey: true,
         carrier: true,
         lines: true,
         costMinor: true,
@@ -125,6 +126,22 @@ async function projections(tx: DbTx, scope: Scope, shipmentIds: string[]) {
     select: { id: true, orderId: true },
   });
   const orders = new Map(orderLines.map(({ id, orderId }) => [id, orderId]));
+  const salesScope =
+    effectiveRole(scope, "sales") !== "none"
+      ? moduleScope(scope, "sales")
+      : null;
+  const references =
+    salesScope &&
+    can(salesScope, SALES_READ) &&
+    (await moduleActive(tx, scope, "sales"))
+      ? await tx.financeSaleOrder.findMany({
+          where: { ...where, id: { in: [...new Set(orders.values())] } },
+          select: { id: true, externalKey: true },
+        })
+      : [];
+  const orderReferences = new Map(
+    references.map(({ id, externalKey }) => [id, externalKey]),
+  );
   const tariffMap = new Map(tariffs.map((row) => [row.shipmentId, row]));
   const methodsMap = new Map(
     methods.map((row) => [row.shipmentId, row.methodId]),
@@ -166,18 +183,24 @@ async function projections(tx: DbTx, scope: Scope, shipmentIds: string[]) {
             ),
           }
         : null;
+    const orderIds = [
+      ...new Set(
+        (positions.get(id) ?? []).flatMap(({ lineId }) => {
+          const order = orders.get(lineId);
+          return order ? [order] : [];
+        }),
+      ),
+    ].sort();
     return [
       shipmentCostView.parse({
         shipmentId: id,
+        shipmentReference: row.externalKey,
         deliveryId: row.deliveryId,
-        orderIds: [
-          ...new Set(
-            (positions.get(id) ?? []).flatMap(({ lineId }) => {
-              const order = orders.get(lineId);
-              return order ? [order] : [];
-            }),
-          ),
-        ].sort(),
+        orderIds,
+        orderReferences: orderIds.flatMap((id) => {
+          const reference = orderReferences.get(id);
+          return reference ? [{ id, reference }] : [];
+        }),
         channelId: tariff?.costChannelId ?? null,
         carrier: row.carrier,
         methodId: methodsMap.get(id) ?? null,

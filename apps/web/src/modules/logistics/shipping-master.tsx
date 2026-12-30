@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useWorkspace } from "@/components/workspace-context";
+import { useShell } from "@/platform/shell/shell-context";
+import { EmbeddedErpStudioTable } from "@/platform/studio/embedded-erp-table";
+import { shippingSettingsTables } from "../../../../../packages/studio/src/table-references";
 import {
   Alert,
   Button,
@@ -109,6 +113,9 @@ export function ShippingMaster({
   initialKind?: Kind;
   L: Localize;
 }) {
+  const { project, locale } = useWorkspace();
+  const studio = useShell().features?.studioTables === true;
+  const [search, setSearch] = useState("");
   const [open, setOpen] = useState(initiallyOpen);
   const [kind, setKind] = useState<Kind>(initialKind);
   const [editing, setEditing] = useState<MasterRecord | "new" | null>(null);
@@ -464,75 +471,9 @@ export function ShippingMaster({
     return { name: read("name"), ...details[kind]() };
   }
 
-  return (
-    <details
-      className="panel work-stack"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary>{L("Versandstammdaten", "Shipping settings")}</summary>
-      <div
-        className="flex flex-wrap gap-2"
-        role="group"
-        aria-label={L("Stammdatenbereiche", "Settings sections")}
-      >
-        {(Object.keys(sectionText) as Kind[]).map((key) => (
-          <Button
-            key={key}
-            type="button"
-            aria-pressed={kind === key}
-            onClick={() => {
-              setKind(key);
-              setEditing(null);
-            }}
-          >
-            {L(sectionText[key][0], sectionText[key][1])}
-          </Button>
-        ))}
-      </div>
-      {open && rows.loading && <Loading />}
-      {logoError && <Alert kind="error">{logoError}</Alert>}
-      {rows.error && (
-        <Alert kind="error">
-          {L(
-            "Stammdaten konnten nicht geladen werden.",
-            "Could not load shipping settings.",
-          )}
-        </Alert>
-      )}
-      {rows.data?.items.length === 0 && (
-        <p>{L("Keine Einträge vorhanden.", "No records yet.")}</p>
-      )}
-      <ul className="work-stack">
-        {rows.data?.items.map((record) => (
-          <li key={record.id}>
-            <p>
-              {record.code} · {record.name}
-              {record.environment &&
-                ` · ${L(environmentText[record.environment as keyof typeof environmentText][0], environmentText[record.environment as keyof typeof environmentText][1])}`}
-              {record.type &&
-                ` · ${L(typeText[record.type as keyof typeof typeText][0], typeText[record.type as keyof typeof typeText][1])}`}
-              {!record.active && L(" · Inaktiv", " · Inactive")}
-            </p>
-            {record.address && (
-              <p>
-                {record.address.street} · {record.address.postalCode}{" "}
-                {record.address.city} · {record.address.country}
-              </p>
-            )}
-            {record.carrierId && (
-              <p>
-                {
-                  carriers.data?.items.find(({ id }) => record.carrierId === id)
-                    ?.name
-                }
-              </p>
-            )}
-            {manage && record.customerNumber && (
-              <p>
-                {L("Kundennummer", "Customer number")} {record.customerNumber}
-              </p>
-            )}
+  const visible = rows.data?.items.filter(({ code, name }) =>
+    `${code} ${name}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [];
+  const recordActions = (record: MasterRecord) => <>
             {kind === "carriers" && record.logoFileId && (
               <img
                 src={`/api${path}/carriers/${record.id}/logo`}
@@ -590,9 +531,102 @@ export function ShippingMaster({
                 {L("Bearbeiten", "Edit")} {record.name}
               </Button>
             )}
+  </>;
+  const fallback = (
+      <ul className="work-stack">
+        {visible.map((record) => (
+          <li key={record.id}>
+            <p>
+              {record.code} · {record.name}
+              {record.environment &&
+                ` · ${L(environmentText[record.environment as keyof typeof environmentText][0], environmentText[record.environment as keyof typeof environmentText][1])}`}
+              {record.type &&
+                ` · ${L(typeText[record.type as keyof typeof typeText][0], typeText[record.type as keyof typeof typeText][1])}`}
+              {!record.active && L(" · Inaktiv", " · Inactive")}
+            </p>
+            {record.address && (
+              <p>
+                {record.address.street} · {record.address.postalCode}{" "}
+                {record.address.city} · {record.address.country}
+              </p>
+            )}
+            {record.carrierId && (
+              <p>
+                {
+                  carriers.data?.items.find(({ id }) => record.carrierId === id)
+                    ?.name
+                }
+              </p>
+            )}
+            {manage && record.customerNumber && (
+              <p>
+                {L("Kundennummer", "Customer number")} {record.customerNumber}
+              </p>
+            )}
+            {recordActions(record)}
           </li>
         ))}
       </ul>
+  );
+  return (
+    <details
+      className="panel work-stack"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>{L("Versandstammdaten", "Shipping settings")}</summary>
+      <div
+        className="flex flex-wrap gap-2"
+        role="group"
+        aria-label={L("Stammdatenbereiche", "Settings sections")}
+      >
+        {(Object.keys(sectionText) as Kind[]).map((key) => (
+          <Button
+            key={key}
+            type="button"
+            aria-pressed={kind === key}
+            onClick={() => {
+              setKind(key);
+              setSearch("");
+              setEditing(null);
+            }}
+          >
+            {L(sectionText[key][0], sectionText[key][1])}
+          </Button>
+        ))}
+      </div>
+      {open && rows.loading && <Loading />}
+      {logoError && <Alert kind="error">{logoError}</Alert>}
+      {rows.error && (
+        <Alert kind="error">
+          {L(
+            "Stammdaten konnten nicht geladen werden.",
+            "Could not load shipping settings.",
+          )}
+        </Alert>
+      )}
+      {rows.data?.items.length === 0 && (
+        <p>{L("Keine Einträge vorhanden.", "No records yet.")}</p>
+      )}
+      <label>{L("Stammdaten suchen", "Find shipping records")}
+        <Input type="search" value={search} onChange={(event) => setSearch(event.currentTarget.value)} />
+      </label>
+      {studio ? (
+        <EmbeddedErpStudioTable projectId={project.id} table={shippingSettingsTables[kind]} locale={locale}
+          returnTo={`/p/${project.id}/logistics?view=${kind}`}
+          rows={visible} rowId={({ id }) => id}
+          value={(record, key) => {
+            if (key === "code" || key === "name") return record[key];
+            const labels = record.environment
+              ? environmentText[record.environment as keyof typeof environmentText]
+              : record.type ? typeText[record.type as keyof typeof typeText] : undefined;
+            if (labels) return L(labels[0], labels[1]);
+            return record.address?.city ?? null;
+          }}
+          actions={recordActions}
+          fallback={fallback}
+        />
+      ) : fallback}
       {manage && (
         <Button type="button" onClick={() => editRecord()}>
           {L("Eintrag anlegen", "Create record")}

@@ -120,7 +120,8 @@ import {
   logisticsReturnQuickStudioView,
 } from "../../../../packages/studio/src/logistics-returns.ts";
 import { dispatchListTable, dispatchQuickStudioView } from "../../../../packages/studio/src/logistics-dispatch.ts";
-import { READ as logisticsRead, WRITE as logisticsWrite } from "./logistics/permissions.ts";
+import { shippingProfileStudioView } from "../../../../packages/studio/src/logistics-settings.ts";
+import { READ as logisticsRead, SETTINGS as logisticsSettings, WRITE as logisticsWrite } from "./logistics/permissions.ts";
 import { READ as purchasingRead, WRITE as purchasingWrite } from "./purchasing/permissions.ts";
 import { READ as salesRead, WRITE as salesWrite, SETTINGS as salesSettings } from "./sales/permissions.ts";
 import { salesRecurringOrdersStudioView } from "../../../../packages/studio/src/sales-recurring-orders.ts";
@@ -220,6 +221,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   const forms: StudioViewRegistration[] = [
     ...(ORBIT_STUDIO_TABLES === "true"
       ? [
+          { view: shippingProfileStudioView, runtimeRead: logisticsSettings, runtimeWrite: logisticsSettings },
           ...[warehouseDetailStudioView, warehouseLocationStudioView].map((view) => ({
             view, runtimeRead: inventoryRead, runtimeWrite: inventoryWrite,
           })),
@@ -291,6 +293,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
   ];
   const formKeys = new Set([
     ...Object.values(commerceStudioDetails).map(({ key }) => key),
+    shippingProfileStudioView.key,
     warehouseDetailStudioView.key,
     warehouseLocationStudioView.key,
     articleStudioView.key,

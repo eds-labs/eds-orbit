@@ -22,8 +22,10 @@ export const shipmentInternalEstimate = shippingProfileQuote
 
 export const shipmentCostView = z.strictObject({
   shipmentId: id,
+  shipmentReference: z.string(),
   deliveryId: id,
   orderIds: z.array(id),
+  orderReferences: z.array(z.strictObject({ id, reference: z.string() })),
   channelId: id.nullable(),
   carrier: z.string(),
   methodId: id.nullable(),

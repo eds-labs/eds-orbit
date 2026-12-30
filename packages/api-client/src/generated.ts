@@ -353633,9 +353633,15 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             shipmentId: string;
+                            shipmentReference: string;
                             /** Format: uuid */
                             deliveryId: string;
                             orderIds: string[];
+                            orderReferences: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                            }[];
                             channelId: string | null;
                             carrier: string;
                             methodId: string | null;
@@ -353699,9 +353705,15 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             shipmentId: string;
+                            shipmentReference: string;
                             /** Format: uuid */
                             deliveryId: string;
                             orderIds: string[];
+                            orderReferences: {
+                                /** Format: uuid */
+                                id: string;
+                                reference: string;
+                            }[];
                             channelId: string | null;
                             carrier: string;
                             methodId: string | null;
@@ -353862,9 +353874,15 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         shipmentId: string;
+                        shipmentReference: string;
                         /** Format: uuid */
                         deliveryId: string;
                         orderIds: string[];
+                        orderReferences: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                        }[];
                         channelId: string | null;
                         carrier: string;
                         methodId: string | null;
@@ -353917,9 +353935,15 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         shipmentId: string;
+                        shipmentReference: string;
                         /** Format: uuid */
                         deliveryId: string;
                         orderIds: string[];
+                        orderReferences: {
+                            /** Format: uuid */
+                            id: string;
+                            reference: string;
+                        }[];
                         channelId: string | null;
                         carrier: string;
                         methodId: string | null;

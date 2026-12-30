@@ -31,7 +31,7 @@ export type ErpAreaId = (typeof erpAreas)[number]["id"];
 type Label = { en: string; de: string };
 
 export const erpGroups = {
-  shippingSettings: { en: "Shipping settings", de: "Versandeinstellungen" },
+  shippingSettings: { en: "Settings", de: "Einstellungen" },
   commerceCatalog: { en: "Articles and listings", de: "Artikel und Listings" },
   commerceStock: { en: "Stock", de: "Bestände" },
   commerceOrders: { en: "Orders", de: "Bestellungen" },
@@ -113,11 +113,14 @@ export const stockOperationTargets = {
 } as const;
 
 export const shippingSettingsTargets = {
-  methods: { id: "shipping-methods", label: { en: "Shipping methods", de: "Versandmethoden" } },
-  rules: { id: "shipping-rules", label: { en: "Shipping rules", de: "Versandregeln" } },
+  methods: { id: "shipping-methods", label: { en: "Shipping methods", de: "Versandarten" } },
+  prices: { id: "shipping-prices", label: { en: "Shipping costs", de: "Versandkosten" } },
+  rules: { id: "shipping-rules", label: { en: "Shipping rules and zones", de: "Versandregeln und Zonen" } },
+  classes: { id: "shipping-classes", label: { en: "Shipping classes", de: "Versandklassen" } },
   carriers: { id: "shipping-carriers", label: { en: "Carriers", de: "Versanddienstleister" } },
   accounts: { id: "shipping-accounts", label: { en: "Carrier accounts", de: "Versandkonten" } },
-  packaging: { id: "shipping-packaging", label: { en: "Packaging", de: "Verpackung" } },
+  senders: { id: "shipping-senders", label: { en: "Sender profiles", de: "Absenderprofile" } },
+  packaging: { id: "shipping-packaging", label: { en: "Packaging", de: "Verpackungen" } },
 } as const;
 
 export type StockOperation = keyof typeof stockOperationTargets;
@@ -433,6 +436,15 @@ export const erpTargets: readonly ErpTarget[] = [
     requirements: read("finance"),
   }),
   target({
+    id: "shipping-dashboard",
+    area: "shipping",
+    routeKey: "logistics",
+    icon: "shipping",
+    label: { en: "Dashboard", de: "Dashboard" },
+    requirements: read("logistics"),
+    query: { view: "dashboard" },
+  }),
+  target({
     id: "dispatch-workspace",
     area: "shipping",
     routeKey: "logistics",
@@ -462,11 +474,11 @@ export const erpTargets: readonly ErpTarget[] = [
   ...Object.entries(shippingSettingsTargets).map(([view, destination]) =>
     target({
       ...destination,
-      area: "administration",
+      area: "shipping",
       group: "shippingSettings",
       routeKey: "logistics",
       icon: "shipping",
-      requirements: read("logistics", view === "rules" ? "logistics.settings" : "logistics.read"),
+      requirements: read("logistics", view === "rules" || view === "prices" ? "logistics.settings" : "logistics.read"),
       query: { view },
     }),
   ),
