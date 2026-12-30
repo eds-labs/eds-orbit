@@ -362,6 +362,43 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
     }
 
+    it.each(["missing handover", "cancelled"] as const)(
+      "rejects an inspected managed replacement origin with %s",
+      async (state) => {
+        const { original, path, proposal } = await inspected();
+        const { input } = await review(path, proposal());
+        await fixture.run((tx) =>
+          tx.financeShipment.update({
+            where: { id: original.shipment.id },
+            data: {
+              bookingId: null,
+              bookingState: "managed_dispatched",
+              handedOverAt: state === "cancelled" ? new Date() : null,
+              ...(state === "cancelled" && {
+                cancellationState: "cancelled",
+                cancellation: { reason: "Synthetic cancellation before replacement" },
+              }),
+            },
+          }),
+        );
+
+        await denied(
+          call("POST", path + "/preview", proposal()),
+          409,
+          "RETURN_REPLACEMENT_INSPECTION_REQUIRED",
+        );
+        await denied(
+          call("POST", path, input),
+          409,
+          "RETURN_REPLACEMENT_INSPECTION_REQUIRED",
+        );
+        const context = customerReplacementContext.parse(
+          await okay(call("GET", path)),
+        );
+        expect(context.approvals).toEqual([]);
+      },
+    );
+
     it("books exactly one independent nonbillable obligation, visibly short, and preserves the original and exclusive financial resolution", async () => {
       const { original, record, path, proposal, correction } =
         await inspected();

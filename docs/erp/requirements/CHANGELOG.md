@@ -1,5 +1,10 @@
 # ERP requirements changelog
 
+## 2026-12-30 — AP08-WF.09.1 internal Commerce acceptance
+
+- Recorded all 19 internal scenarios and the two verified corrections in the [process acceptance matrix](ap08-wf09-1-internal-commerce-acceptance.md#acceptance-matrix). It includes AP06.10 evidence reuse, authorized reservations, native delivery and Finance records, returns and ERP access.
+- Updated EC-019, EC-022, SAL-013 and SAL-019 against the simulator, native ledger and ERP UI evidence. AP08.38 and AP08.39 have local acceptance. WF.09.2 tracks the remaining external connector work.
+
 ## 2026-12-29 — AP04.13 native Sales reservation expiry
 
 - Added [local BST-026 closeout evidence](../EDS_Orbit_AP04.0_Audit_und_Codex_Umsetzungspaket/AP04.13_IMPLEMENTATION.md) for reservation policy, verified expiry, authorized reallocation, and worker restart. Commerce pilot acceptance remains a separate milestone.

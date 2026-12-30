@@ -27,6 +27,7 @@ import { requireModule } from "./gate.ts";
 import { READ, WRITE } from "./permissions.ts";
 import { assertReturnLogisticsWrite } from "./return-inspection.ts";
 import { shipment } from "./service.ts";
+import { managedDispatched } from "./shipment-modes.ts";
 
 const scopedTo = ({ workspaceId, projectId }: Scope) => ({
   workspaceId,
@@ -303,11 +304,15 @@ async function prepare(
     }),
     shipment(tx, scope, record.originShipmentId),
   ]);
+  const handedOverManagedParcel =
+    origin.bookingState === managedDispatched &&
+    origin.cancellationState === "active" &&
+    origin.handedOverAt !== null;
   if (
     !claim ||
     claim.originShipmentId !== origin.id ||
     origin.originShipmentId ||
-    origin.bookingState !== "booked"
+    (origin.bookingState !== "booked" && !handedOverManagedParcel)
   )
     throw invalidSource();
 

@@ -323,16 +323,16 @@
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.38.md",
-      "blocker": "AP06.07 supplies the scoped v1 order contract and the native draft path. External connector pilot and Studio publication acceptance are pending.",
-      "reviewed_at": "2026-12-28T22:25:42+00:00"
+      "blocker": "AP06.07 supplies the scoped v1 order contract and native draft path. AP08-WF.09.1 completed local process and Studio acceptance. External connector acceptance remains open.",
+      "reviewed_at": "2026-12-30T07:39:34+00:00"
     },
     {
       "id": "AP08.39",
       "status": "BLOCKED",
       "implementation_commit": null,
       "evidence_file": "evidence/AP08.39.md",
-      "blocker": "AP06.07 implements the exact AP06.06 claim transfer through manual WF.05 release. External connector reconciliation and the pilot release gate are pending.",
-      "reviewed_at": "2026-12-28T22:25:42+00:00"
+      "blocker": "AP06.07 implements the exact AP06.06 claim transfer through manual WF.05 release. AP08-WF.09.1 completed local reservation and ownership acceptance. External connector reconciliation and pilot release remain open.",
+      "reviewed_at": "2026-12-30T07:39:34+00:00"
     },
     {
       "id": "AP08.40",

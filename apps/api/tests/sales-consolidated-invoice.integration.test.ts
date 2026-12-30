@@ -28,6 +28,7 @@ import {
   reserve,
 } from "../src/modules/sales/service.ts";
 import { saveCompanyData } from "../src/platform/management/company-data.ts";
+import { ownedCommerceInvoices } from "../src/modules/commerce/lifecycle-context.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -506,6 +507,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ).toBe(1);
       });
+      await own.run(async (tx, scope) => {
+        expect(await ownedCommerceInvoices(tx, scope, sold.orderId)).toMatchObject([
+          { id: issued.id, invoiceId: posted.invoiceId, deliveryId: null },
+        ]);
+      });
+      await foreign.run(async (tx, scope) => {
+        expect(await ownedCommerceInvoices(tx, scope, sold.orderId)).toEqual([]);
+      });
       const billed = await groups(deliveries);
       expect(billed.unavailable).toEqual(
         [...expectedIds]
@@ -612,6 +621,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           }),
         ]),
       );
+      await own.run(async (tx, scope) => {
+        for (const orderId of [firstOrder.orderId, secondOrder.orderId]) {
+          const owned = await ownedCommerceInvoices(tx, scope, orderId);
+          expect(owned.map(row => row.id)).not.toContain(receipt.id);
+        }
+      });
     });
 
     it("explains incompatible groups and restricts anchored writes to scoped compatible deliveries", async () => {

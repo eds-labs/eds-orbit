@@ -8,6 +8,7 @@ import {
 } from "./test-database.ts";
 
 const operation = process.argv[2];
+const commerce = process.env.E2E_AP08_WF09_1 === "1";
 const deliveryFollowup = process.env.E2E_AP08_DELIVERY_FOLLOWUP === "1";
 const composer = process.env.E2E_AP08_COMPOSER === "1";
 const workflowDesigner = process.env.E2E_AP08_WF07 === "1";
@@ -32,7 +33,7 @@ const xrechnung = process.env.E2E_AP08_XRECHNUNG === "1";
 const recurring = process.env.E2E_AP08_RECURRING === "1";
 const milestone = process.env.E2E_AP08_MILESTONE === "1";
 const workspaceScale = process.env.E2E_AP08_UX21 === "1";
-const fixtureFile = `${directory}/${erpWorkflows ? "browser-workflows-user.json" : workspaceScale ? "browser-ux21-user.json" : milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
+const fixtureFile = `${directory}/${commerce ? "browser-commerce-user.json" : erpWorkflows ? "browser-workflows-user.json" : workspaceScale ? "browser-ux21-user.json" : milestone ? "browser-milestone-user.json" : recurring ? "browser-recurring-user.json" : xrechnung ? "browser-xrechnung-user.json" : advances ? "browser-advances-user.json" : representatives ? "browser-representatives-user.json" : "browser-user.json"}`;
 const mode = process.env.E2E_AP08_MODE ?? "studio";
 const procurement = process.env.E2E_AP08_PROCUREMENT === "1";
 const serviceBilling = process.env.E2E_AP08_SERVICE_BILLING === "1";
@@ -48,6 +49,7 @@ const optionalModules = [
   ...(procurement ? ["purchasing"] : []),
   ...(procurement || returns || dispatch || orderReview ? ["logistics"] : []),
   ...(representatives ? ["representatives"] : []),
+  ...(commerce ? ["commerce"] : []),
 ];
 if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
@@ -65,6 +67,16 @@ Object.assign(process.env, {
   ORBIT_ADMINISTRATION: "true",
   ORBIT_ACCOUNT: "true",
   ORBIT_SALES: "true",
+  ...(commerce && {
+    ORBIT_API_V1: "true",
+    ORBIT_COMMERCE: "true",
+    ORBIT_COMMERCE_CHANNEL_PRICING: "true",
+    ORBIT_COMMERCE_ORDER_IMPORT: "true",
+    ORBIT_COMMERCE_ORDER_LIFECYCLE: "true",
+    ORBIT_COMMERCE_ORDER_HANDOFF: "true",
+    ORBIT_COMMERCE_CHANNEL_STOCK: "true",
+    ORBIT_SALES_AUTO_RESERVE_RECEIPTS: "true",
+  }),
   ...(deliveryFollowup && { ORBIT_SALES_DELIVERY_FOLLOWUP: "true" }),
   ...(orderReview && { ORBIT_SALES_ORDER_REVIEW: "true" }),
   ...(erpWorkflows && { ORBIT_ERP_WORKFLOWS: "true" }),
@@ -96,10 +108,10 @@ Object.assign(process.env, {
   ORBIT_STUDIO_PARTNER: "false",
   ORBIT_STUDIO_PARTNER_FULL: "false",
   ORBIT_STUDIO_CUSTOMERS: String(
-    process.env.E2E_AP08_SETTLEMENT === "1" && mode !== "native",
+    (process.env.E2E_AP08_SETTLEMENT === "1" || commerce) && mode !== "native",
   ),
   ORBIT_STUDIO_SUPPLIERS: "false",
-  ORBIT_STUDIO_TABLES: "false",
+  ORBIT_STUDIO_TABLES: String(commerce && mode === "studio"),
   ORBIT_STUDIO_QUICK_EDIT: "false",
   ORBIT_STUDIO_PROFILES: String(mode === "studio"),
   LOG_LEVEL: "warn",
@@ -822,6 +834,9 @@ if (operation === "seed") {
     const terms = termsAcceptance
       ? await (await import("./ap08-ux13-fixture.ts")).seedAp08Ux13(positionTenant)
       : undefined;
+    const commerceOrigin = commerce
+      ? await (await import("./ap08-wf09-commerce-fixture.ts")).seedCommerceOrigin(positionTenant)
+      : undefined;
     const search = process.env.E2E_AP08_SEARCH === "1"
       ? await (await import("./ap08-search-fixture.ts")).seedAp08Search(
           positionTenant,
@@ -843,6 +858,7 @@ if (operation === "seed") {
         positions,
         search,
         terms,
+        commerceOrigin,
         procurement: procurementSeed,
         editor: { id: editor.id, email: editorEmail, password: editorPassword },
         orderRecord,
@@ -900,7 +916,7 @@ if (operation === "seed") {
     };
     process.env.ORBIT_SALES_MILESTONE_PILOT_PROJECT_ID = positionProjectId;
   }
-  if (mode === "unlicensed" || procurement || representatives) {
+  if (mode === "unlicensed" || procurement || representatives || commerce) {
     const { defaultEntitlements, setEntitlementsResolver } =
       await import("../apps/api/src/platform/entitlements/entitlements.ts");
     const { workspaceId } = JSON.parse(readFileSync(fixtureFile, "utf8")) as {
@@ -912,6 +928,9 @@ if (operation === "seed") {
           "Only the synthetic orders workspace is licensed in this fixture",
         );
       const entitlements = defaultEntitlements(procurement);
+      if (commerce) {
+        return { ...entitlements, modulesAllowed: new Set([...entitlements.modulesAllowed!, "commerce"]) };
+      }
       if (!representatives) return entitlements;
       return {
         ...entitlements,

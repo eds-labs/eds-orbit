@@ -10,6 +10,7 @@ import { parseAmount } from "../finance/contract.ts";
 import { createPositionReturn, readReturnContext } from "../logistics/contract.ts";
 import { approveOrderRevision, cancelCommerceDraft, orderView, previewOrderRevision } from "../sales/contract.ts";
 import { commerceTenant } from "./contract.ts";
+import { ownedCommerceInvoices } from "./lifecycle-context.ts";
 import { lifecycleOrder, lifecycleRecord, lifecycleView } from "./lifecycle-inbox.ts";
 import { assertLifecycleAccess } from "./lifecycle-methods.ts";
 import { lifecycleShipmentsForOrder, orderParcels } from "./lifecycle-projections.ts";
@@ -19,23 +20,6 @@ type RecordRow = Awaited<ReturnType<typeof lifecycleRecord>>;
 type OrderLink = NonNullable<Awaited<ReturnType<typeof lifecycleOrder>>>;
 const conflict = (code: string) => new DomainError(code, 409);
 const receiptResult = z.object({ nativeRef: z.uuid().optional(), advance: z.boolean().optional(), returnIds: z.array(z.uuid()).optional() });
-
-async function ownedInvoices(tx: DbTx, scope: Scope, orderId: string) {
-  const tenant = commerceTenant(scope);
-  const related = await tx.salesDeliverySource.findMany({ where: { ...tenant, orderId }, select: { deliveryId: true } });
-  const deliveries = await tx.financeDelivery.findMany({
-    where: { ...tenant, OR: [{ orderId }, { id: { in: related.map(row => row.deliveryId) } }] }, select: { id: true },
-  });
-  const combined = await tx.salesDeliverySource.findMany({
-    where: { ...tenant, deliveryId: { in: deliveries.map(row => row.id) }, orderId: { not: orderId } },
-    select: { deliveryId: true },
-  });
-  const shared = new Set(combined.map(row => row.deliveryId));
-  return tx.financeIssuedInvoice.findMany({
-    where: { ...tenant, deliveryId: { in: deliveries.filter(row => !shared.has(row.id)).map(row => row.id) } },
-    select: { id: true, invoiceId: true },
-  });
-}
 
 async function confirmPayment(
   tx: DbTx, scope: Scope, order: OrderLink, input: Extract<LifecycleRecord, { kind: "payment" }>["input"], nativeRef: string,
@@ -47,7 +31,7 @@ async function confirmPayment(
   const advance = await tx.financeAdvanceReceipt.findFirst({ where: { ...tenant, id: nativeRef, grossMicros: amount } });
   if (advance && await tx.salesAdvanceRequest.findFirst({ where: { ...tenant, id: advance.originRequestId, orderId: order.orderId, currency: input.currency } }))
     return { nativeRef, advance: true };
-  const invoices = await ownedInvoices(tx, scope, order.orderId);
+  const invoices = await ownedCommerceInvoices(tx, scope, order.orderId);
   const payment = await tx.financePayment.findFirst({ where: {
     ...tenant, id: nativeRef, direction: "incoming", currency: input.currency, amountMicros: amount,
     entryId: { not: null }, voidedAt: null,
@@ -68,7 +52,7 @@ async function confirmRefund(
   const intent = await tx.financeRefundIntent.findFirst({ where: {
     ...tenant, id: intentId, status: "executed", currency: input.currency, amountMicros: parseAmount(input.amount, input.currency),
   } });
-  const invoices = await ownedInvoices(tx, scope, order.orderId);
+  const invoices = await ownedCommerceInvoices(tx, scope, order.orderId);
   const correction = intent && await tx.salesInvoiceCorrection.findFirst({ where: {
     ...tenant, customerCreditInvoiceId: intent.creditInvoiceId, originalInvoiceId: { in: invoices.map(row => row.id) },
   } });

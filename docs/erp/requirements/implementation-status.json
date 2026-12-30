@@ -12420,22 +12420,26 @@
     {
       "requirementId": "EC-019",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/orbit-erp-ap06/AP06.07.md#acceptance",
+        "docs/erp/requirements/ap08-wf09-1-internal-commerce-acceptance.md",
+        "apps/web/tests/ap08-wf09-commerce.spec.ts",
         "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-019"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Native sales status tracks Order lifecycle, not whether an external message was received, transformed, accepted or rejected.",
-        "Gap or follow-up — Introduce a bounded import state machine with correlation, retry/error and viewing policies.",
-        "Audit dependencies — EC-018, EC-024, EC-027"
+        "AP00 baseline — Native Sales tracked the order lifecycle. The external receipt lifecycle was still undefined.",
+        "AP06.07 supplies the scoped import lifecycle, correlation, retry and clarification.",
+        "Audit dependencies — EC-018, EC-024, EC-027",
+        "The AP06.07 inbox persists current import state and evidence. WF.09.1 opened a real simulator-imported draft and an unmapped order in the live Commerce queues and linked the draft to its exact Sales record."
       ],
-      "lastReviewedAt": "2026-12-02T11:37:05Z"
+      "lastReviewedAt": "2026-12-30T07:40:34Z"
     },
     {
       "requirementId": "EC-020",
@@ -12484,24 +12488,28 @@
     {
       "requirementId": "EC-022",
       "status": {
-        "database": "missing",
-        "backend": "missing",
-        "frontend": "missing",
-        "tests": "missing"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
-        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-022",
-        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md"
+        "docs/erp/requirements/orbit-erp-ap06/AP06.08.md#implementation-and-local-acceptance",
+        "docs/erp/requirements/ap08-wf09-1-internal-commerce-acceptance.md",
+        "apps/api/tests/commerce-channels.integration.test.ts",
+        "apps/web/tests/ap08-wf09-commerce.spec.ts",
+        "AP00 (b8697c3d) — docs/erp/requirements/audit/ap00/shared-platform.md#ec-022"
       ],
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "Observed — Sales and Finance persist gross/net, taxes and payment facts. Marketplace fees are absent from these terms.",
-        "Gap or follow-up — Define source fees, refund corrections and accounting handoff without applying representative commission rules.",
+        "AP00 baseline — Sales and Finance tracked amounts, tax and payments. No Commerce fee evidence was available.",
+        "AP06.08 separates fee evidence and native Finance reconciliation from Sales representative commissions.",
         "Audit dependencies — EC-001, EC-018, finance",
-        "Local AP06.08 stores clarification and synchronization failures with versioned recheck and scoped restart."
+        "AP06.08 stores clarification and synchronization failures with versioned recheck and scoped restart.",
+        "The scoped simulator submits a marketplace commission. A Finance operator reconciles it to an existing native expense. A mismatched amount is rejected. Replay leaves one Commerce effect and the same two balanced journal lines. The live Order Follow-up view opened the matching fee and exact Sales order and confirmed the existing Finance entry. External provider reconciliation remains open."
       ],
-      "lastReviewedAt": "2026-12-29T00:00:00Z"
+      "lastReviewedAt": "2026-12-30T07:40:34Z"
     },
     {
       "requirementId": "EC-023",
@@ -14494,16 +14502,22 @@
     {
       "requirementId": "SAL-013",
       "status": {
-        "database": "not_reviewed",
-        "backend": "not_reviewed",
-        "frontend": "not_reviewed",
-        "tests": "not_reviewed"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
-      "evidence": [],
+      "evidence": [
+        "docs/erp/requirements/ap08-wf09-1-internal-commerce-acceptance.md",
+        "apps/web/tests/ap08-wf09-commerce.spec.ts",
+        "apps/api/tests/customer-return-replacements.integration.test.ts"
+      ],
       "relatedIssues": [],
       "relatedPullRequests": [],
-      "notes": [],
-      "lastReviewedAt": null
+      "notes": [
+        "R1 and R2 verified a simulator-imported order and its actual parcels. Partial and remaining receipts were inspected, one sellable unit was restored, and the managed handover supported one no-charge replacement and one goods issue. The quantity and replay guards kept the original stock and Finance document lineage intact."
+      ],
+      "lastReviewedAt": "2026-12-30T07:39:34Z"
     },
     {
       "requirementId": "SAL-014",
@@ -14582,12 +14596,13 @@
     {
       "requirementId": "SAL-019",
       "status": {
-        "database": "partial",
-        "backend": "partial",
-        "frontend": "not_reviewed",
-        "tests": "partial"
+        "database": "verified",
+        "backend": "verified",
+        "frontend": "verified",
+        "tests": "verified"
       },
       "evidence": [
+        "docs/erp/requirements/ap08-wf09-1-internal-commerce-acceptance.md",
         "docs/erp/requirements/sales-order-workflow-acceptance.md",
         "docs/IMPLEMENTATION_STATUS.md#erp-automatic-release-of-imported-commerce-orders-local",
         "apps/api/src/modules/sales/commerce-order-import.ts",
@@ -14596,9 +14611,9 @@
       "relatedIssues": [],
       "relatedPullRequests": [],
       "notes": [
-        "A synthetic project/shop/channel authority exercises the shared native save-and-release path with replay protection. AP06 live ingestion and reconciliation of external reservations remain pending."
+        "Internal WF.09.1 verified the AP06 simulator import and manual WF.05 release through the existing Sales and Inventory owners. One exact AP06 claim becomes one native reservation, with unchanged on-hand, safe replay and protected external bindings. Independent external connector and reconciliation acceptance remains open in WF.09.2."
       ],
-      "lastReviewedAt": "2026-12-22T05:59:12+00:00"
+      "lastReviewedAt": "2026-12-30T07:39:34Z"
     },
     {
       "requirementId": "SAL-020",

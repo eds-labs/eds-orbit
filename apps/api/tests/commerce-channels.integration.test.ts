@@ -21,6 +21,7 @@ import { commerceSyncRetention } from "../src/modules/commerce/sync.ts";
 import { publishPriceList, publishPriceRule } from "../src/modules/sales/pricing-store.ts";
 import { publishVariantPricePolicy } from "../src/modules/sales/variant-price-policy.ts";
 import { applyStockDelta } from "../src/modules/inventory/service.ts";
+import { applyFinanceTemplate } from "../src/modules/finance/setup.ts";
 import { materializeBaseUnit } from "../src/modules/inventory/units.ts";
 import { assertSalesPriceChannels } from "../src/modules/sales/pricing-channel.ts";
 import { COMMERCE_PRICING_READ } from "../src/platform/api-keys/keys.ts";
@@ -1812,7 +1813,7 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       scopes: [lifecycleScopes["fees.report"], lifecycleScopes["fees.read"], commerceScopes.syncRead, commerceScopes.syncReport],
       grants: [{ channelId: third.channelId, capabilities: ["fees.report", "fees.read", "sync.read", "sync.report"] }],
     });
-    const fee = await queueSimulated<{ id: string; status: string }>(
+    const fee = await queueSimulated<{ id: string; status: string; version: number }>(
       third, "marketplace", "followUp", "/fee-evidence", {
         externalRef: "fee-commission-1", sourceRevision: "fee-v1", sequence: 1, occurredAt: incoming.occurredAt,
         orderRef: guestOrder.orderRef, settlementRef: "synthetic-settlement", feeType: "commission",
@@ -1823,6 +1824,49 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
     const feeStatus = await machine(feeKey.token, path(third.channelId) + "/fee-evidence/" + fee.id);
     expectStatus(feeStatus, 200);
     expect(feeStatus.json()).toMatchObject({ nativeStatus: null, fee: { type: "commission", effect: "charge" } });
+    const feeDecisionPath = ownerPath(third.channelId) + `/receipts/${fee.id}/decision`;
+    const feeDecision = { expectedVersion: fee.version, outcome: "confirm", confirmed: true,
+      reason: "Synthetic Finance operator matched the posted commission" };
+    const [expense, bank] = await scoped(primary.workspaceId, primary.projectId, async tx => {
+      await applyFinanceTemplate(tx, primary);
+      return Promise.all(["6000", "1000"].map(code => tx.financeAccount.findFirstOrThrow({
+        where: { code }, select: { id: true },
+      })));
+    });
+    const accounts = (amount: string) => [
+      { accountId: expense!.id, side: "debit", amount }, { accountId: bank!.id, side: "credit", amount },
+    ];
+    const manualEntry = (amount: string) => member("/finance/entries", "POST", {
+      kind: "adjustment", currency: "EUR", date: new Date().toISOString().slice(0, 10), rateOverride: "1",
+      memo: "Synthetic marketplace commission", lines: accounts(amount),
+    });
+    const mismatchedFee = await manualEntry("1.01");
+    expectStatus(mismatchedFee, 200);
+    const deniedFee = await member(feeDecisionPath, "POST", { ...feeDecision, nativeRef: mismatchedFee.json().entryId });
+    expectStatus(deniedFee, 409);
+    expect(deniedFee.json().error.code).toBe("COMMERCE_FEE_NATIVE_MISMATCH");
+    const postedFee = await manualEntry("1.00");
+    expectStatus(postedFee, 200);
+    const nativeFeeId = postedFee.json().entryId as string;
+    const matchFee = { ...feeDecision, nativeRef: nativeFeeId };
+    const initialMatch = await member(feeDecisionPath, "POST", matchFee);
+    expectStatus(initialMatch, 200);
+    expect(initialMatch.json()).toMatchObject({ status: "applied" });
+    const appliedFee = await machine(feeKey.token, path(third.channelId) + "/fee-evidence/" + fee.id);
+    expectStatus(appliedFee, 200);
+    expect(appliedFee.json()).toMatchObject({ nativeStatus: "posted", receipt: { status: "applied" } });
+    const replayFee = await member(feeDecisionPath, "POST", matchFee);
+    expectStatus(replayFee, 200);
+    expect(replayFee.json()).toEqual(initialMatch.json());
+    const feeLedger = await scopedRead(primary.workspaceId, primary.projectId, async tx => Promise.all([
+      tx.financeJournalEntry.count({ where: { memo: "Synthetic marketplace commission" } }),
+      tx.commerceLifecycleEffect.findMany({ where: { kind: "fee", receiptId: fee.id }, select: { nativeRef: true } }),
+      tx.financeJournalLine.findMany({ where: { entryId: nativeFeeId }, select: { side: true, amountMicros: true } }),
+    ]));
+    expect(feeLedger).toEqual([
+      2, [{ nativeRef: nativeFeeId }],
+      expect.arrayContaining([ { side: "debit", amountMicros: 1_000_000n }, { side: "credit", amountMicros: 1_000_000n } ]),
+    ]);
     const refundEvidence = await machine(key.token, path(first.channelId) + "/refund-evidence", "POST", {
       externalRef: "refund-1", sourceRevision: "refund-v1", sequence: 1, occurredAt: incoming.occurredAt,
       orderRef: receipt.orderRef, paymentRef: "payment-1", returnRef: returned.json().objectRef, amount: "11.90",
@@ -1834,6 +1878,144 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       expect(await tx.commerceLifecycleEvent.count({ where: { kind: "payment" } })).toBe(2);
       expect(await tx.commerceLifecycleEffect.count({ where: { kind: "payment" } })).toBe(0);
     });
+    async function catalogFixture(route: string, value: object) {
+      const response = await member("/inventory/" + route, "POST", value);
+      expectStatus(response, 200);
+      return response.json();
+    }
+    const attributes = await catalogFixture("attribute-groups", { code: "WF091", name: "Synthetic variant attributes" });
+    const attribute = await catalogFixture("attributes", {
+      groupId: attributes.id, code: "WF091_SIZE", name: "Synthetic size", kind: "single", variantAxis: true,
+    });
+    const option = await catalogFixture(`attributes/${attribute.id}/options`, { code: "SMALL", name: "Small" });
+    const { group } = await catalogFixture("variant-groups", {
+      code: "WF091_VARIANT", name: "Synthetic Commerce variant", baseUnitCode: "piece", axisIds: [attribute.id],
+    });
+    const { variants } = await catalogFixture(`variant-groups/${group.id}/apply`, {
+      version: group.version, activate: true, variants: [{ sku: "WF091-VARIANT", optionIds: [option.id] }],
+    });
+    const variantId: string = variants[0].articleId;
+    const taxClasses = await member("/inventory/tax-classes");
+    expectStatus(taxClasses, 200);
+    const taxClassId = taxClasses.json().items.find((row: { managedKind: string }) => row.managedKind === "standard").id;
+    const components = await Promise.all(["A", "B"].map(code => catalogFixture("articles", {
+      sku: "WF091-COMPONENT-" + code, name: "Synthetic set component " + code, baseUnitCode: "piece", activate: true,
+      master: { taxClassId }, location: "WF091 synthetic warehouse",
+    })));
+    for (const component of components) {
+      expectStatus(await member(`/inventory/items/${component.positions[0].id}/movements`, "POST", {
+        externalKey: randomUUID(), kind: "receipt", delta: 3, reason: "Synthetic set fixture receipt",
+      }), 200);
+    }
+    const bundle = await catalogFixture("articles", {
+      sku: "WF091-SET", name: "Synthetic Commerce set", baseUnitCode: "piece", master: { articleType: "bundle", taxClassId },
+    });
+    const bomPath = `/inventory/articles/${bundle.id}/bom`;
+    const bom = await member(bomPath, "PUT", {
+      description: null, validUntil: null, components: [
+        { articleId: components[0].id, quantity: "2", unitCode: "piece", note: null },
+        { articleId: components[1].id, quantity: "1", unitCode: "piece", note: null },
+      ],
+    });
+    expectStatus(bom, 200);
+    expectStatus(await member(bomPath + "/activate", "POST", {
+      version: bom.json().versions.find((version: { status: string }) => version.status === "draft").revision,
+    }), 200);
+    const currentBundle = await member(`/inventory/articles/${bundle.id}`);
+    expectStatus(currentBundle, 200);
+    const activation = await member(`/inventory/articles/${bundle.id}/lifecycle`, "POST", {
+      target: "active", version: currentBundle.json().version,
+    });
+    expectStatus(activation, 200);
+
+    async function mappedOrder(articleId: string, sku: string) {
+      expectStatus(await member("/commerce/catalog/assignments", "POST", {
+        subjects: [{ kind: "article", id: articleId }], channels: [first.channelId], status: "active",
+      }), 200);
+      const listing = await member("/commerce/catalog/listings", "POST", {
+        articleId, channelId: first.channelId, references: { externalListingId: sku, externalSku: sku },
+      });
+      expectStatus(listing, 201);
+      expectStatus(await member("/commerce/catalog/listings/" + listing.json().id, "PATCH", {
+        expectedRevision: listing.json().revision, status: "active", desiredState: "published",
+      }), 200);
+      const input = {
+        ...order(listing.json().id), externalOrderId: sku, externalOrderNumber: sku,
+        customer: { ...draftInput.customer },
+      };
+      const accepted = await queueSimulated<{ id: string; version: number }>(
+        first, "b2c", "stockAndIntake", "/orders/imports", input,
+      );
+      await processOrder(accepted.id, accepted.version);
+      const imported = await status(first, accepted.id);
+      expectStatus(imported, 200);
+      expect(imported.json(), JSON.stringify(imported.json().issues)).toMatchObject({ status: "draft_created", orderId: expect.any(String) });
+      const draft = await scopedRead(primary.workspaceId, primary.projectId, tx => tx.financeSaleOrder.findUniqueOrThrow({
+        where: { id: imported.json().orderId }, select: { draftSnapshot: true },
+      }));
+      expect(draft.draftSnapshot).toMatchObject({ lines: [{ articleId }] });
+      return { input, receipt: imported.json(), snapshot: draft.draftSnapshot };
+    }
+
+    const mapped = await mappedOrder(variantId, "WF091-VARIANT");
+    const mismatched = await queueSimulated<{ id: string; version: number }>(
+      first, "b2c", "stockAndIntake", "/orders/imports", {
+        ...mapped.input, externalOrderId: "WF091-MISMATCH", externalOrderNumber: "WF091-MISMATCH",
+        lines: mapped.input.lines.map(line => ({ ...line, article: { ...line.article, externalSku: "WF091-SET" } })),
+      },
+    );
+    await processOrder(mismatched.id, mismatched.version);
+    expect((await status(first, mismatched.id)).json()).toMatchObject({
+      status: "needs_review", orderId: null, issues: [{ code: "COMMERCE_ORDER_ARTICLE_UNMAPPED" }],
+    });
+    const importedSet = await mappedOrder(bundle.id, "WF091-SET");
+    expect(importedSet.snapshot).toMatchObject({ lines: [{ articleId: bundle.id, setComposition: {
+      components: [{ articleId: components[0].id }, { articleId: components[1].id }],
+    } }] });
+    const setReviewPath = "/finance/sales/order-reviews/" + importedSet.receipt.reviewId;
+    const setReview = await member(setReviewPath);
+    expectStatus(setReview, 200);
+    expectStatus(await member(setReviewPath + "/release", "POST", {
+      expectedVersion: setReview.json().version, reason: "Synthetic operator accepted pinned trade-set components",
+    }), 200);
+    const stockEffects = await scopedRead(primary.workspaceId, primary.projectId, tx => tx.financeStockItem.findMany({
+      where: { id: { in: components.map(row => row.positions[0].id) } }, orderBy: { sku: "asc" },
+      select: { onHand: true, reserved: true },
+    }));
+    expect(stockEffects.map(row => [Number(row.onHand), Number(row.reserved)])).toEqual([[3, 2], [3, 1]]);
+
+    const prepaidRule = await member(rules, "POST", {
+      scope: { kind: "source", key: first.channelId }, expectedVersion: 0,
+      conditions: { mode: "review", stock: "full", payments: [{ methodId: fixture.payment.id, kind: "prepaid" }] },
+    });
+    expectStatus(prepaidRule, 200);
+    expectStatus(await member(`${rules}/${prepaidRule.json().id}/publish`, "POST", {
+      expectedVersion: prepaidRule.json().version,
+    }), 200);
+    const prepaidStock = await stockState();
+    const prepaidReceipt = await queueSimulated<{ id: string; version: number }>(
+      first, "b2c", "stockAndIntake", "/orders/imports", {
+        ...order(first.listingId), externalOrderId: "WF091-PREPAID", externalOrderNumber: "WF091-PREPAID",
+        payment: { reference: "unverified-payment", state: "paid", amount: "11.90", currency: "EUR", observedAt: incoming.occurredAt },
+      },
+    );
+    await processOrder(prepaidReceipt.id, prepaidReceipt.version);
+    const prepaid = await status(first, prepaidReceipt.id);
+    expectStatus(prepaid, 200);
+    expect(prepaid.json()).toMatchObject({ status: "draft_created", reviewId: expect.any(String) });
+    const prepaidPath = "/finance/sales/order-reviews/" + prepaid.json().reviewId;
+    const prepaidReview = await member(prepaidPath);
+    expectStatus(prepaidReview, 200);
+    const prerelease = await member(prepaidPath + "/release", "POST", {
+      expectedVersion: prepaidReview.json().version, reason: "Synthetic imported payment still requires independent confirmation",
+    });
+    expectStatus(prerelease, 409);
+    expect(prerelease.json().error.code).toBe("ORDER_REVIEW_PAYMENT_REQUIRED");
+    expect(await stockState()).toEqual(prepaidStock);
+    await scopedRead(primary.workspaceId, primary.projectId, async tx => {
+      expect(await tx.financePayment.count()).toBe(0);
+    });
+
     vi.stubEnv("ORBIT_COMMERCE_ORDER_LIFECYCLE", "false");
   }, 60_000);
 
