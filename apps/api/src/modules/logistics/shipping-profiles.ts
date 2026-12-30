@@ -23,6 +23,7 @@ import {
   canSetShippingRuleChannel,
 } from "../commerce/contract.ts";
 import { isCurrency, parseAmount, readFinanceSettings } from "../finance/contract.ts";
+import { assertProfileRuleConflicts } from "./profile-rule-conflicts.ts";
 import { validateTariffConditions } from "./tariff-catalog.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -192,7 +193,9 @@ async function validatePublication(
       if (max) parseAmount(max, currency);
     }
   }
-  return zones.map((zone) => shippingZoneView.strip().parse(zone));
+  const snapshots = zones.map((zone) => shippingZoneView.strip().parse(zone));
+  assertProfileRuleConflicts(rules, snapshots);
+  return snapshots;
 }
 
 export async function publishShippingProfile(

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.04",
-  "next_task": "AP04-UX.05",
+  "current_task": "AP04-UX.05",
+  "next_task": "AP04-UX.06",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -69,7 +69,7 @@
       "title": "Shipping price profiles",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/03",
+      "implementation_commit": "d7a8c677",
       "dependencies": [
         "AP04-UX.02"
       ],
@@ -87,16 +87,21 @@
     {
       "id": "AP04-UX.04",
       "title": "Tariff evaluation and simulator",
-      "base_commit": null,
-      "status": "pending",
-      "implementation_commit": null,
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/04",
       "dependencies": [
         "AP04-UX.03"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.04.md",
+        "tests": {
+          "focused": 13,
+          "browser": 2,
+          "typecheck": "passed",
+          "web_build": "passed"
+        }
       },
       "open_items": [],
       "blocker": null

@@ -184,6 +184,19 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     }),
   ).toBeVisible();
 
+  await page.getByText("Shipping cost simulator", { exact: true }).click();
+  const simulator = page.getByRole("form", { name: "Simulate shipping costs" });
+  await simulator.getByRole("combobox", { name: "Shipping method", exact: true }).selectOption(method.id);
+  await simulator.getByLabel("Postal code", { exact: true }).fill("10115");
+  await simulator.getByRole("combobox", { name: "Currency", exact: true }).selectOption("EUR");
+  await simulator.getByRole("combobox", { name: "Dangerous goods", exact: true }).selectOption("no");
+  await simulator.getByLabel("Valuation date", { exact: true }).fill(
+    new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+  );
+  await simulator.getByRole("button", { name: "Calculate", exact: true }).click();
+  const simulation = page.getByRole("region", { name: "Calculation result" });
+  await expect(simulation.getByText(/^Calculated · 2[.]50? EUR · net$/)).toBeVisible();
+
   await page.goto(shipmentsPage);
   await page
     .getByText("Prepare shipment with a shipping method", { exact: true })

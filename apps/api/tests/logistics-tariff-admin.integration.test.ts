@@ -148,6 +148,28 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         revision: { id: futureRelease.id, zones: [{ countries: ["AT", "DE"] }] },
         rules: [{ effect: { amount: "8" } }],
       });
+      const simulation = {
+        methodId: method.id,
+        preferredMethodId: method.id,
+        channelId: null,
+        at: future.toISOString(),
+        context: {
+          country: "DE", postalCode: "10000", currency: "EUR", customerId: null,
+          weightGrams: 4000, lengthMm: null, widthMm: null, heightMm: null,
+          orderValue: null, customerGroupIds: null, shippingClassIds: [],
+          hazardous: false, quantity: null, units: null, articleCount: null, packages: null,
+        },
+      };
+      const count = () => f.run((tx) => tx.financeShipment.count());
+      const before = await count();
+      expect((await call("editor", "POST", "/simulate", simulation)).statusCode).toBe(403);
+      const preview = await result(call("owner", "POST", "/simulate", simulation));
+      expect(preview.options).toEqual([expect.objectContaining({
+        methodId: method.id,
+        customer: expect.objectContaining({ total: "8.00", revisionId: futureRelease.id }),
+      })]);
+      expect(preview.recommended).toMatchObject({ cheapest: method.id, preferred: method.id });
+      expect(await count()).toBe(before);
       expect((await result(call("owner", "GET", "/rules"))).items)
         .not.toContainEqual(expect.objectContaining({ name: "Weight tier" }));
       expect((await call("owner", "GET", "/profiles", undefined, f.otherProjectId)).json().items)

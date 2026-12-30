@@ -43,11 +43,13 @@ function weight(
   return Math.max(context.weightGrams, Number(dimensional));
 }
 
-function matchRule(
+export function matchTariffConditions(
   context: TariffContext,
-  rule: ShippingRule,
+  rule: Pick<ShippingRule, "conditions" | "zoneId"> & {
+    effect: Pick<ShippingRule["effect"], "eligibility">;
+  },
   zone: ShippingZone | undefined,
-  volume: bigint | null,
+  volume = parcelVolume(context),
 ) {
   const constraints = rule.conditions;
   const chargeableWeight = weight(
@@ -189,12 +191,13 @@ export function evaluateShippingTariff(
       : { ...result, eligibility: "incomplete", reason: "SAFETY_INCOMPLETE" };
   }
 
+  const instant = at.getTime();
   const latest = new Map<string, ShippingRule>();
   for (const rule of rules) {
-    if ((latest.get(rule.id)?.version ?? 0) < rule.version)
+    if (Date.parse(rule.validFrom) <= instant &&
+      (latest.get(rule.id)?.version ?? 0) < rule.version)
       latest.set(rule.id, rule);
   }
-  const instant = at.getTime();
   const volume = parcelVolume(context);
   const byZone = new Map(zones.map((zone) => [zone.id, zone]));
   const viable = [...latest.values()]
@@ -212,7 +215,7 @@ export function evaluateShippingTariff(
     )
     .map((rule) => ({
       rule,
-      ...matchRule(
+      ...matchTariffConditions(
         context,
         rule,
         rule.zoneId ? byZone.get(rule.zoneId) : undefined,

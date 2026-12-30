@@ -26,6 +26,7 @@ import { useFinanceAccess } from "./access";
 import { PackagingCatalog } from "./packaging-catalog";
 import { ShipmentPackaging } from "./shipment-packaging";
 import { ShippingClasses } from "./shipping-classes";
+import { ShippingSimulator } from "./shipping-simulator";
 import { TariffSettings } from "./tariff-settings";
 import { ShippingMaster } from "./shipping-master";
 import {
@@ -175,7 +176,10 @@ function ShippingSettingsWorkspace({ view }: { view: ShippingSettingsView }) {
       </PageHead>
       {view === "rules" ? (
         owner ? (
-          <TariffSettings base={base} owner={owner} L={L} initiallyOpen initialTab="rules" />
+          <>
+            <TariffSettings base={base} owner={owner} L={L} initiallyOpen initialTab="rules" />
+            <ShippingSimulator base={base} L={L} />
+          </>
         ) : (
           <Alert>{L("Versandregeln sind für deine Rolle nicht verfügbar.", "Shipping rules are unavailable to your role.")}</Alert>
         )

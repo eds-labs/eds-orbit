@@ -1,3 +1,4 @@
+import { simulateShipping } from "./shipping-simulator.ts";
 import { canReadShipmentCommerce, shipmentRuleChannelOptions } from "../commerce/contract.ts";
 import { z } from "zod";
 import {
@@ -15,6 +16,8 @@ import {
   shippingProfilePublish,
   shippingProfileRevision,
   shippingProfileView,
+  shippingSimulatorInput,
+  shippingSimulatorResult,
 } from "../../../../../packages/schemas/src/logistics-shipping-profiles.ts";
 import {
   assignShippingProfile,
@@ -58,6 +61,12 @@ const id = z.uuid().toLowerCase();
 
 export const tariffAdminRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/finance/shipping/tariffs";
+  app.post(base + "/simulate", options(shippingSimulatorResult, shippingSimulatorInput), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, SETTINGS, (tx, scope) =>
+      simulateShipping(tx, scope, shippingSimulatorInput.parse(req.body)),
+    );
+  });
   const zones = base + "/zones";
   const rules = base + "/rules";
   const profiles = base + "/profiles";

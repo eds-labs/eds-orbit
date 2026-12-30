@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { tariffConditions, shippingZoneView } from "./logistics-tariffs.ts";
+import {
+  tariffConditions,
+  tariffContext,
+  shippingZoneView,
+} from "./logistics-tariffs.ts";
 
 const id = z.uuid().toLowerCase();
 const version = z.int().positive().max(2_147_483_646);
@@ -143,3 +147,82 @@ export type ShippingProfilePurpose = z.infer<typeof shippingProfilePurpose>;
 export type ShippingProfileAssignment = z.infer<
   typeof shippingProfileAssignment
 >;
+
+export const shippingQuoteContext = tariffContext.extend({
+  currency,
+  customerId: id.nullable(),
+  articleCount: z.int().positive().nullable(),
+  units: z
+    .array(
+      z.strictObject({ unitCode: z.string().min(1).max(64), quantity: amount }),
+    )
+    .max(100)
+    .nullable(),
+  packages: z
+    .strictObject({
+      count: z.int().positive().max(500),
+      status: z.enum(["estimated", "confirmed"]),
+    })
+    .nullable(),
+});
+
+export const shippingSimulatorInput = z.strictObject({
+  context: shippingQuoteContext,
+  at: dateTime,
+  methodId: id.nullable(),
+  preferredMethodId: id.nullable(),
+  channelId: id.nullable(),
+});
+
+export const shippingProfileQuote = z.strictObject({
+  status: z.enum([
+    "priced",
+    "incomplete",
+    "excluded",
+    "conflict",
+    "unavailable",
+  ]),
+  reason: z.string().nullable(),
+  currency,
+  basis: shippingPriceBasis,
+  total: amount.nullable(),
+  profileId: id.nullable(),
+  revisionId: id.nullable(),
+  version: version.nullable(),
+  parts: z.array(
+    z.strictObject({
+      id: id.nullable(),
+      revisionId: id.nullable(),
+      name: z.string().nullable(),
+      kind: z.string(),
+      amount: z.string(),
+    }),
+  ),
+  issues: z.array(z.string()),
+  conflictingRevisionIds: z.array(id),
+  requiresPackageConfirmation: z.boolean(),
+});
+
+export const shippingSimulatorResult = z.strictObject({
+  at: dateTime,
+  options: z.array(
+    z.strictObject({
+      methodId: id,
+      name,
+      transitDays: z.int().nonnegative().nullable(),
+      customer: shippingProfileQuote,
+      internal: shippingProfileQuote.nullable(),
+    }),
+  ),
+  recommended: z.strictObject({
+    cheapest: id.nullable(),
+    lowestInternalCost: id.nullable(),
+    fastest: id.nullable(),
+    preferred: id.nullable(),
+  }),
+});
+
+export type ShippingQuoteContext = z.infer<typeof shippingQuoteContext>;
+export type ShippingProfileQuote = z.infer<typeof shippingProfileQuote>;
+export type PublishedShippingRule = z.infer<typeof publishedShippingRule>;
+export type ShippingSimulatorInput = z.infer<typeof shippingSimulatorInput>;
