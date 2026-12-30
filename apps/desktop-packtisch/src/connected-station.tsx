@@ -32,6 +32,7 @@ import {
 } from "./hardware-ui";
 import { hardwarePorts } from "./native";
 import { HardwareSettings } from "./hardware-settings";
+import { PackPieceContents, packPieceNumber } from "./pack-piece-contents";
 import { packFeedback, quantityText, quantityUnits } from "./pack-feedback";
 import type { AppearanceMode } from "@orbit/design-system/appearance";
 import {
@@ -52,6 +53,7 @@ const context = z.object({
   stationId: id,
   deviceId: id,
   role: z.enum(["operator", "supervisor"]),
+  multiParcel: z.boolean().optional(),
   current: z.object({ id, taskId: id }).nullable(),
 });
 const order = z.object({
@@ -99,11 +101,24 @@ const session = z.object({
     pieces: z.array(
       z.object({
         id,
+        number: z.number().int().positive().optional(),
         packagingId: id.nullable(),
         dimensionsMm: z.tuple([z.number(), z.number(), z.number()]).nullable(),
         weightG: z.number().nullable(),
+        weightSource: z.enum(["scale", "manual"]).optional(),
+        inspectionCurrent: z.boolean().optional(),
+        material: z.object({ itemId: id, traceId: id.optional() }).optional(),
         positions: z.array(
-          z.object({ lineId: id, itemId: id, quantity: z.string() }),
+          z.object({
+            lineId: id,
+            itemId: id,
+            quantity: z.string(),
+            traces: z.array(z.object({
+              traceId: id,
+              quantity: z.string(),
+              confirmedExpiryDate: z.string().optional(),
+            })).optional(),
+          }),
         ),
       }),
     ),
@@ -141,6 +156,11 @@ const stationPrint = z.object({
 type StationPrint = z.infer<typeof stationPrint>;
 const shipping = z.object({
   printJobs: z.array(stationPrint).optional(),
+  pieces: z.array(z.object({
+    pieceId: id,
+    shipmentId: id.nullable(),
+    cancellationState: z.string().nullable(),
+  })).optional(),
   shipments: z.array(
     z.object({
       shipmentId: id,
@@ -159,8 +179,27 @@ const packagingOptions = z.object({
       outerLengthMm: z.number(),
       outerWidthMm: z.number(),
       outerHeightMm: z.number(),
+      version: z.number().int().positive().optional(),
+      tareGrams: z.number().optional(),
+      maxPayloadGrams: z.number().optional(),
+      trackMaterial: z.boolean().optional(),
     }),
   ),
+});
+const packagingMaterial = z.object({
+  positions: z.array(z.object({
+    itemId: id,
+    available: z.number(),
+    traceRequired: z.boolean(),
+    locationCode: z.string(),
+  })),
+  traces: z.array(z.object({
+    traceId: id,
+    serialNumber: z.string().nullable(),
+    lotCode: z.string().nullable(),
+    expiresOn: z.string().nullable(),
+    available: z.number(),
+  })),
 });
 const printJob = z.object({ id, state: z.string() });
 const printJobs = z.object({ jobs: z.array(printJob) });
@@ -171,6 +210,7 @@ const pendingReceipt = z.object({
   generation: z.number(),
   revision: z.number(),
   unsent: z.number().int().nonnegative().optional(),
+  operation: z.literal("move").optional(),
 });
 type PendingScan = z.infer<typeof pendingReceipt>;
 type QueuedScan = {
@@ -247,6 +287,15 @@ const dateLabel = new Intl.DateTimeFormat("de-DE", {
   timeZone: "UTC",
 });
 const kgLabel = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+const cmLabel = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+
+function scaledMeasure(value: string, precision: number) {
+  const match = /^(\d{1,5})(?:[,.](\d{1,3}))?$/.exec(value.trim());
+  if (!match || (match[2]?.length ?? 0) > precision) return null;
+  const amount = Number(match[1]) * 10 ** precision +
+    Number((match[2] ?? "").padEnd(precision, "0"));
+  return amount > 0 ? amount : null;
+}
 
 function formatDay(value: string) {
   const date = new Date(value);
@@ -300,6 +349,7 @@ export function ConnectedStation({
     useState<z.infer<typeof order>>();
   const [manualOpen, setManualOpen] = useState(false);
   const [pieceEditorOpen, setPieceEditorOpen] = useState(false);
+  const [moveRecovery, setMoveRecovery] = useState(0);
   const articleSelect = useRef<HTMLSelectElement>(null);
   const pieceEditorToggle = useRef<HTMLButtonElement>(null);
   const [recoverable, setRecoverable] = useState<Recovery[]>([]);
@@ -315,12 +365,14 @@ export function ConnectedStation({
       previous?.draft.activePiece !== value?.draft.activePiece
     )
       scanStartedAt.current = Date.now();
+    if (previous?.id !== value?.id) setShipmentPieces(undefined);
     currentPack.current = value;
     renderPack(value);
   }
   const [shipments, setShipments] = useState<
     z.infer<typeof shipping>["shipments"]
   >([]);
+  const [shipmentPieces, setShipmentPieces] = useState<z.infer<typeof shipping>["pieces"]>();
   const [deviceId, setDeviceId] = useState("");
   const [code, setCode] = useState("");
   const [scan, setScan] = useState("");
@@ -328,7 +380,13 @@ export function ConnectedStation({
   const [tracking, setTracking] = useState<Record<string, string>>({});
   const [pieceSize, setPieceSize] = useState(["", "", ""]);
   const [weight, setWeight] = useState("");
+  const [weightSource, setWeightSource] = useState<"scale" | "manual">("manual");
+  const [inspectedContents, setInspectedContents] = useState<string>();
   const [packaging, setPackaging] = useState("");
+  const [materialItemId, setMaterialItemId] = useState("");
+  const [materialTraceId, setMaterialTraceId] = useState("");
+  const [materialOptions, setMaterialOptions] = useState<z.infer<typeof packagingMaterial>>();
+  const [materialError, setMaterialError] = useState("");
   const [packageTypes, setPackageTypes] = useState<
     z.infer<typeof packagingOptions>["items"]
   >([]);
@@ -398,13 +456,52 @@ export function ConnectedStation({
 
   useEffect(() => {
     setPackaging(piece?.packagingId ?? "");
-    setPieceSize(piece?.dimensionsMm?.map(String) ?? ["", "", ""]);
-    setWeight(piece?.weightG ? String(piece.weightG) : "");
-  }, [pack?.id, piece?.id]);
+    setMaterialItemId(piece?.material?.itemId ?? "");
+    setMaterialTraceId(piece?.material?.traceId ?? "");
+    setPieceSize(piece?.dimensionsMm?.map((value) => String(value / 10)) ?? ["", "", ""]);
+    setWeight(piece?.weightG ? String(piece.weightG / 1_000) : "");
+    setWeightSource(piece?.weightSource ?? "manual");
+    setInspectedContents(undefined);
+  }, [pack?.id, piece?.id, piece?.inspectionCurrent]);
+
+  const selectedPackaging = packageTypes.find((option) => option.id === packaging);
+  const dimensionsMm = pieceSize.map((value) => scaledMeasure(value, 1));
+  const weightG = scaledMeasure(weight, 3);
+  const invalidMeasures = dimensionsMm.some(
+    (value, index) => !!pieceSize[index] && (value === null || value > 3_000),
+  ) || (!!weight && (weightG === null || weightG > 70_000));
+  const selectedMaterial = materialOptions?.positions.find((option) => option.itemId === materialItemId);
+  const hasSelectedMaterial = !selectedPackaging?.trackMaterial || (!!selectedMaterial &&
+    (!selectedMaterial.traceRequired || !!materialOptions?.traces.some((trace) => trace.traceId === materialTraceId)));
+  const packedContents = JSON.stringify(piece?.positions);
+  const inspectionConfirmed = inspectedContents !== undefined && inspectedContents === packedContents;
+  const canInspect = !!piece?.positions.length && !invalidMeasures && hasSelectedMaterial &&
+    dimensionsMm.every((value) => value !== null) && weightG !== null &&
+    (!packaging || selectedPackaging?.version !== undefined);
 
   const [busy, setBusy] = useState(false);
   const [online, renderOnline] = useState(true);
   const connection = useRef(true);
+  useEffect(() => {
+    setMaterialError("");
+    if (!station?.multiParcel || !pieceEditorOpen || !selectedPackaging?.trackMaterial || !online) {
+      setMaterialOptions(undefined);
+      return;
+    }
+    let cancelled = false;
+    void native("packagingMaterial", packagingMaterial, {
+      id: packaging,
+      ...(materialItemId && { itemId: materialItemId }),
+    }).then((result) => {
+      if (!cancelled) setMaterialOptions(result);
+    }).catch((error: unknown) => {
+      if (!cancelled) {
+        setMaterialOptions(undefined);
+        setMaterialError(packFeedback(typeof error === "string" ? error : "PACKTISCH_RESPONSE_INVALID"));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [station?.multiParcel, pieceEditorOpen, selectedPackaging?.trackMaterial, online, packaging, materialItemId]);
   function setOnline(value: boolean) {
     connection.current = value;
     renderOnline(value);
@@ -506,6 +603,7 @@ export function ConnectedStation({
       : undefined;
 
   const freshWeight =
+    (scaleState?.connection === "connected" || scaleState?.connection === "ready") &&
     reading?.status === "stable" &&
     reading.milligrams !== null &&
     reading.milligrams > 0 &&
@@ -731,15 +829,21 @@ export function ConnectedStation({
   async function refreshShipment(sessionId: string) {
     const result = await native("shipments", shipping, { id: sessionId });
     setShipments(result.shipments);
+    setShipmentPieces(result.pieces);
     setDocumentPrints(result.printJobs ?? []);
   }
 
-  function sendAction(current: Session, input: Record<string, unknown>) {
+  function sendAction(
+    current: Session,
+    input: Record<string, unknown>,
+    requestId = freshRequest(),
+  ) {
     return native("action", session, {
       id: current.id,
       input: {
         ...input,
-        requestId: freshRequest(),
+        ...(station?.multiParcel && { contractVersion: 4 }),
+        requestId,
         revision: current.revision,
         generation: current.generation,
       },
@@ -752,6 +856,30 @@ export function ConnectedStation({
     const updated = await sendAction(current, input);
     setPack(updated);
     if (updated.deliveryId) await refreshShipment(updated.id);
+  }
+
+  async function moveContents(input: Record<string, unknown>, onSuccess: () => void) {
+    const current = currentPack.current;
+    if (!current || !connection.current) return;
+    const receipt = {
+      id: current.id,
+      requestId: freshRequest(),
+      generation: current.generation,
+      revision: current.revision,
+      operation: "move",
+    } as const;
+    pendingScan.current = receipt;
+    persistReceipt(receipt, receipt.id);
+    const result = await sendAction(current, input, receipt.requestId);
+    setPack(result);
+    pendingScan.current = undefined;
+    persistReceipt(undefined, receipt.id);
+    if (result.observation?.outcome !== "accepted") {
+      setMessage(packFeedback(result.observation?.reason ?? "PACKTISCH_RESPONSE_INVALID"));
+      return;
+    }
+    onSuccess();
+    setMessage("Packstückinhalt vom ERP aktualisiert.");
   }
 
   async function adjustQuantity(
@@ -917,7 +1045,7 @@ export function ConnectedStation({
       outcome.generation === prior.generation &&
       outcome.revision === prior.revision;
     if (!outcome.observation && stillCurrent && outcome.status === "active") {
-      // Advance the existing lease revision so a late scan carrying the old revision cannot commit.
+      // Fence any late observation carrying the original revision.
       try {
         await sendAction(outcome, { type: "renew" });
       } catch (error) {
@@ -939,12 +1067,16 @@ export function ConnectedStation({
     setPack(outcome);
     pendingScan.current = undefined;
     persistReceipt(undefined, prior.id);
+    const moving = prior.operation === "move";
+    if (moving) setMoveRecovery((previous) => previous + 1);
     const message =
       outcome.observation?.outcome === "accepted"
-        ? "Der letzte Scan ist im ERP bestätigt."
+        ? moving ? "Die letzte Verschiebung ist im ERP bestätigt." : "Der letzte Scan ist im ERP bestätigt."
         : outcome.observation?.reason
           ? packFeedback(outcome.observation.reason)
-          : "Kein ERP-Beleg für den letzten Scan. Bitte den Artikel erneut scannen.";
+          : moving
+            ? "Kein ERP-Beleg für die letzte Verschiebung. Bitte die Packstückinhalte prüfen."
+            : "Kein ERP-Beleg für den letzten Scan. Bitte den Artikel erneut scannen.";
     setRecoveryNotice(
       prior.unsent
         ? `${message} ${prior.unsent} ungesendete Scans bitte ebenfalls erneut erfassen.`
@@ -2035,7 +2167,7 @@ export function ConnectedStation({
                   const packageName = packageTypes.find(
                     (option) => option.id === entry.packagingId,
                   )?.name;
-                  const label = `Packstück ${index + 1}`;
+                  const label = `Packstück ${packPieceNumber(entry, index)}`;
                   const pieceName = (
                     <>
                       <Package aria-hidden="true" />
@@ -2046,8 +2178,10 @@ export function ConnectedStation({
                         </strong>
                         <small>
                           {entry.dimensionsMm
-                            ? `${entry.dimensionsMm.join(" × ")} mm`
+                            ? `${entry.dimensionsMm.map((value) => cmLabel.format(value / 10)).join(" × ")} cm`
                             : "Maße offen"}
+                          {station?.multiParcel && entry.positions.length > 0 &&
+                            (entry.inspectionCurrent ? " · Verpackung geprüft" : " · Verpackungsprüfung offen")}
                         </small>
                       </span>
                     </>
@@ -2113,6 +2247,36 @@ export function ConnectedStation({
                   );
                 })}
               </ul>
+              {station?.multiParcel && piece && (
+                <PackPieceContents
+                  key={`${pack.id}:${piece.id}:${moveRecovery}`}
+                  piece={piece}
+                  pieces={pack.draft.pieces}
+                  canMove={pack.status === "active"}
+                  disabled={busy || !online}
+                  positionLabel={(position) => {
+                    const item = positionMap.get(`${position.lineId}:${position.itemId}`);
+                    return item ? `${item.sku} · ${item.itemTitle}` : "Position";
+                  }}
+                  traceLabel={(traceId) => {
+                    const trace = positions
+                      .flatMap((group) => group.positions)
+                      .find((item) => item.traceId === traceId);
+                    if (trace?.serialNumber) return `Seriennummer ${trace.serialNumber}`;
+                    if (trace?.lotNumber) return `Charge ${trace.lotNumber}`;
+                    return "Erfasster Bestand";
+                  }}
+                  onMove={(targetPieceId, position, contents, onSuccess) =>
+                    void run(() => moveContents({
+                      type: "move",
+                      sourcePieceId: piece.id,
+                      targetPieceId,
+                      position,
+                      contents,
+                    }, onSuccess))
+                  }
+                />
+              )}
               {pack.status === "active" && (
                 <div
                   className="pack-inline-editor pack-piece-editor"
@@ -2128,13 +2292,17 @@ export function ConnectedStation({
                           (item) => item.id === event.target.value,
                         );
                         setPackaging(event.target.value);
+                        setMaterialItemId("");
+                        setMaterialTraceId("");
+                        setMaterialOptions(undefined);
+                        setInspectedContents(undefined);
                         if (selected)
                           setPieceSize(
                             [
                               selected.outerLengthMm,
                               selected.outerWidthMm,
                               selected.outerHeightMm,
-                            ].map(String),
+                            ].map((value) => String(value / 10)),
                           );
                       }}
                     >
@@ -2146,48 +2314,133 @@ export function ConnectedStation({
                       ))}
                     </select>
                   </label>
+                  {station?.multiParcel && selectedPackaging?.trackMaterial && (
+                    <div className="pack-piece-position">
+                      <label>
+                        Materialposition
+                        <select
+                          value={materialItemId}
+                          disabled={busy || !online}
+                          onChange={(event) => {
+                            setMaterialItemId(event.currentTarget.value);
+                            setMaterialTraceId("");
+                            setMaterialOptions((current) => current && ({ ...current, traces: [] }));
+                            setInspectedContents(undefined);
+                          }}
+                        >
+                          <option value="">Materialposition auswählen</option>
+                          {materialOptions?.positions.map((entry) => (
+                            <option key={entry.itemId} value={entry.itemId}>
+                              {entry.locationCode} · {entry.available} verfügbar
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {selectedMaterial?.traceRequired && (
+                        <label>
+                          Charge oder Seriennummer
+                          <select
+                            value={materialTraceId}
+                            disabled={busy || !online}
+                            onChange={(event) => {
+                              setMaterialTraceId(event.currentTarget.value);
+                              setInspectedContents(undefined);
+                            }}
+                          >
+                            <option value="">Trace auswählen</option>
+                            {materialOptions?.traces.map((trace) => (
+                              <option key={trace.traceId} value={trace.traceId}>
+                                {trace.serialNumber ?? trace.lotCode} · {trace.available} verfügbar
+                                {trace.expiresOn && ` · MHD ${formatDay(trace.expiresOn)}`}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {materialError && <p role="status">{materialError}</p>}
+                      {materialOptions?.positions.length === 0 && (
+                        <p role="status">Für diese Verpackung ist im Stationslager kein freier Bestand vorhanden.</p>
+                      )}
+                    </div>
+                  )}
+                  {selectedPackaging?.tareGrams !== undefined && (
+                    <p className="pack-quiet">
+                      Eigengewicht {kgLabel.format(selectedPackaging.tareGrams / 1_000)} kg
+                      {selectedPackaging.maxPayloadGrams !== undefined &&
+                        ` · Nutzlast bis ${kgLabel.format(selectedPackaging.maxPayloadGrams / 1_000)} kg`}
+                    </p>
+                  )}
                   <div className="pack-dimensions">
                     {pieceSize.map((value, index) => (
                       <label key={index}>
-                        {["Länge", "Breite", "Höhe"][index]} in mm
+                        {["Länge", "Breite", "Höhe"][index]} in cm
                         <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
+                          inputMode="decimal"
+                          maxLength={8}
                           value={value}
-                          onChange={(event) =>
+                          aria-invalid={!!value && (dimensionsMm[index] === null || dimensionsMm[index]! > 3_000)}
+                          onChange={(event) => {
+                            setInspectedContents(undefined);
                             setPieceSize((previous) =>
                               previous.map((entry, pos) =>
                                 pos === index ? event.target.value : entry,
                               ),
-                            )
-                          }
+                            );
+                          }}
                         />
                       </label>
                     ))}
                   </div>
                   <label>
-                    Gewicht in g{" "}
+                    Bruttogewicht in kg
                     <input
-                      type="number"
-                      min={1}
+                      inputMode="decimal"
+                      maxLength={9}
                       value={weight}
-                      onChange={(event) => setWeight(event.target.value)}
+                      aria-invalid={!!weight && (weightG === null || weightG > 70_000)}
+                      onChange={(event) => {
+                        setWeight(event.target.value);
+                        setWeightSource("manual");
+                        setInspectedContents(undefined);
+                      }}
                     />
                   </label>
+                  {invalidMeasures && (
+                    <p role="status">Bitte Gewicht und Maße prüfen. Zulässig sind höchstens 70 kg und 300 cm je Seite.</p>
+                  )}
+                  {station?.multiParcel && (
+                    <label className="pack-inspection-choice">
+                      <input
+                        type="checkbox"
+                        checked={inspectionConfirmed && canInspect}
+                        disabled={!canInspect || busy || !online}
+                        onChange={(event) => setInspectedContents(event.target.checked ? packedContents : undefined)}
+                      />
+                      Verpackung und Inhalt geprüft
+                    </label>
+                  )}
                   <Button
-                    disabled={busy || !online}
+                    disabled={busy || !online || invalidMeasures}
                     onClick={() =>
                       void run(async () => {
                         await action({
                           type: "piece",
                           pieceId: pack.draft.activePiece,
                           packagingId: packaging || null,
-                          dimensionsMm: pieceSize.every(Boolean)
-                            ? pieceSize.map(Number)
+                          dimensionsMm: dimensionsMm.every((value) => value !== null)
+                            ? dimensionsMm
                             : null,
-                          weightG: weight ? Number(weight) : null,
+                          weightG,
+                          ...(station?.multiParcel && weightG !== null && { weightSource }),
+                          ...(station?.multiParcel && selectedPackaging?.trackMaterial && materialItemId && {
+                            material: { itemId: materialItemId, traceId: materialTraceId || undefined },
+                          }),
+                          ...(station?.multiParcel && inspectionConfirmed && canInspect && {
+                            inspectionConfirmed: true,
+                            expectedPackagingVersion: selectedPackaging?.version,
+                          }),
                         });
+                        setInspectedContents(undefined);
                         setPieceEditorOpen(false);
                         requestAnimationFrame(() =>
                           pieceEditorToggle.current?.focus(),
@@ -2255,11 +2508,9 @@ export function ConnectedStation({
                           );
                           return;
                         }
-                        setWeight(
-                          String(
-                            Math.max(1, Math.round(reading.milligrams / 1000)),
-                          ),
-                        );
+                        setWeight(String(Math.round(reading.milligrams / 1_000) / 1_000));
+                        setWeightSource("scale");
+                        setInspectedContents(undefined);
                         setPieceEditorOpen(true);
                       }}
                     >
@@ -2400,7 +2651,57 @@ export function ConnectedStation({
                       </Button>
                     </form>
                   )}
-                  {pack.draft.pieces.map((piece, index) => (
+                  {shipmentPieces && (
+                    <ul className="pack-piece-list" aria-label="Versandstatus je Packstück">
+                      {pack.draft.pieces.map((piece, index) => {
+                        const link = shipmentPieces.find(({ pieceId }) => pieceId === piece.id);
+                        const shipment = shipments.find(({ shipmentId }) => shipmentId === link?.shipmentId);
+                        const cancelled = !!link?.cancellationState && link.cancellationState !== "active";
+                        return (
+                          <li key={piece.id}>
+                            <div className="pack-piece-position">
+                              <strong>Packstück {packPieceNumber(piece, index)}</strong>
+                              <span>
+                                {cancelled ? "Sendung gesperrt. Bitte im ERP klären."
+                                  : shipment?.labelFileId ? "Etikett im ERP gespeichert · Sichtabgleich offen"
+                                  : shipment ? "Sendung erstellt · Versandetikett fehlt"
+                                  : "Sendung noch offen"}
+                              </span>
+                              <details>
+                                <summary>Inhalt von Packstück {packPieceNumber(piece, index)}</summary>
+                                <ul>
+                                  {piece.positions.map((position) => {
+                                    const key = `${position.lineId}:${position.itemId}`;
+                                    const article = positionMap.get(key);
+                                    return (
+                                      <li key={key}>
+                                        {article?.itemTitle ?? "Position"} · {quantityText(quantityUnits(position.quantity))}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              </details>
+                            </div>
+                            {!link?.shipmentId && (
+                              <Button
+                                variant="outline"
+                                disabled={busy || !online}
+                                onClick={() => void run(async () => {
+                                  await native("prepareShipment", z.object({ shipmentId: id }), {
+                                    id: pack.id, pieceId: piece.id, packagingReviewed: false,
+                                  });
+                                  await refreshShipment(pack.id);
+                                })}
+                              >
+                                Packstück {packPieceNumber(piece, index)} vorbereiten
+                              </Button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {!shipmentPieces && pack.draft.pieces.map((piece, index) => (
                     <Button
                       key={piece.id}
                       disabled={busy || !online}
@@ -2412,14 +2713,16 @@ export function ConnectedStation({
                             {
                               id: pack.id,
                               pieceId: piece.id,
-                              packagingReviewed: true,
+                              packagingReviewed: !station?.multiParcel && !!piece.packagingId,
                             },
                           );
                           await refreshShipment(pack.id);
                         })
                       }
                     >
-                      Geprüftes Packstück {index + 1} für Versand vorbereiten
+                      {!station?.multiParcel && piece.packagingId
+                        ? `Verpackung von Packstück ${packPieceNumber(piece, index)} bestätigen und Versand vorbereiten`
+                        : `Geprüftes Packstück ${packPieceNumber(piece, index)} für Versand vorbereiten`}
                     </Button>
                   ))}
                   <Button
@@ -2433,7 +2736,7 @@ export function ConnectedStation({
                   >
                     Sendungen und PDF-Status aktualisieren
                   </Button>
-                  {shipments.map((shipment) => (
+                  {!shipmentPieces && shipments.map((shipment) => (
                     <div key={shipment.shipmentId}>
                       <p>Sendung {shipment.status}</p>
                       {!shipment.labelFileId && (

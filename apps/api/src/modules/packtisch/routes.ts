@@ -44,6 +44,8 @@ import {
   packId,
   packOrderView,
   packPackagingView,
+  packMaterialQuery,
+  packMaterialView,
   packQueueQuery,
   packQueueView,
   packRecoveriesView,
@@ -66,6 +68,7 @@ import {
 } from "../../platform/tenancy/auth.ts";
 import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
+import { packMaterialOptions } from "./packaging.ts";
 import {
   claimPackTask,
   claimPackBarcode,
@@ -337,6 +340,7 @@ export function registerPacktischRoutes(
         warehouseId: bound.station.warehouseId,
         stationName: bound.station.name,
         role: bound.role,
+        ...(config.ORBIT_PACKTISCH_MULTI_PARCEL === "true" && { multiParcel: true }),
         current,
       };
     }),
@@ -383,8 +387,20 @@ export function registerPacktischRoutes(
     stationResponse(packPackagingView),
     (req) =>
       station(req, false, async (tx, s) => ({
-        items: await packPackagingOptions(tx, s),
+        items: await packPackagingOptions(tx, s, config.ORBIT_PACKTISCH_MULTI_PARCEL === "true"),
       })),
+  );
+  app.get(
+    stationPrefix + "/packaging/:id/material",
+    stationResponse(packMaterialView, { query: packMaterialQuery }),
+    (req) => station(req, false, (tx, s, bound) => {
+      if (config.ORBIT_PACKTISCH_MULTI_PARCEL !== "true")
+        throw new DomainError("NOT_FOUND", 404);
+      return packMaterialOptions(
+        tx, s, bound.station.warehouseId, idOf(req),
+        packMaterialQuery.parse(req.query).itemId,
+      );
+    }),
   );
   app.get(
     stationPrefix + "/orders/:id/articles/:articleId/image",
@@ -458,6 +474,7 @@ export function registerPacktischRoutes(
           bound,
           idOf(req),
           packAction.parse(req.body),
+          config.ORBIT_PACKTISCH_MULTI_PARCEL === "true",
         );
       }),
   );
@@ -490,6 +507,11 @@ export function registerPacktischRoutes(
       z.strictObject({
         deliveryId: packId,
         shipments: z.array(managedShipmentView),
+        pieces: z.array(z.strictObject({
+          pieceId: packId,
+          shipmentId: packId.nullable(),
+          cancellationState: z.string().nullable(),
+        })).optional(),
         printJobs: z.array(z.strictObject({
           kind: z.enum(["label", "delivery"]), sourceId: packId, id: packId, state: printState,
         })),
@@ -512,6 +534,7 @@ export function registerPacktischRoutes(
           bound,
           idOf(req),
           packShipmentInput.parse(req.body),
+          config.ORBIT_PACKTISCH_MULTI_PARCEL === "true",
         );
       }),
   );

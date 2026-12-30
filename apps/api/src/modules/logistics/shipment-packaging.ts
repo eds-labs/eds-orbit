@@ -184,6 +184,17 @@ function parcelIssue(
   return null;
 }
 
+export function assertShipmentPackagingMeasures(
+  packaging: Packaging,
+  service: string,
+  parcel: ReturnType<typeof parcelMeasures>,
+) {
+  if (!compatible(packaging, service))
+    throw new DomainError("PACKAGING_SERVICE_INCOMPATIBLE", 409);
+  const issue = parcelIssue(packaging, parcel);
+  if (issue) throw new DomainError(issue, 409);
+}
+
 function outerVolume(item: Packaging) {
   return item.outerLengthMm * item.outerWidthMm * item.outerHeightMm;
 }
@@ -359,11 +370,8 @@ export async function selectShipmentPackaging(
   );
   if (packaging.version !== input.version)
     throw new DomainError("PACKAGING_VERSION_CONFLICT", 409);
-  if (!compatible(packaging, row.service))
-    throw new DomainError("PACKAGING_SERVICE_INCOMPATIBLE", 409);
   const parcel = parcelMeasures(row);
-  const issue = parcelIssue(packaging, parcel);
-  if (issue) throw new DomainError(issue, 409);
+  assertShipmentPackagingMeasures(packaging, row.service, parcel);
 
   const item = await contents(tx, scope, row);
   if (item && !fits(item, packaging))

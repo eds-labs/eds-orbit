@@ -75,6 +75,10 @@ enum Request {
         article_id: Uuid,
     },
     Packaging,
+    PackagingMaterial {
+        id: Uuid,
+        item_id: Option<Uuid>,
+    },
     Claim {
         task_id: Uuid,
     },
@@ -465,6 +469,15 @@ impl Session {
                 true,
             ),
             Request::Packaging => self.api(Method::GET, "/packaging", None, true),
+            Request::PackagingMaterial { id, item_id } => {
+                let query = item_id.map_or_else(String::new, |value| format!("?itemId={value}"));
+                self.api(
+                    Method::GET,
+                    &format!("/packaging/{id}/material{query}"),
+                    None,
+                    true,
+                )
+            }
             Request::Claim { task_id } => self.api(
                 Method::POST,
                 "/sessions",
@@ -746,6 +759,27 @@ impl Session {
 mod tests {
     use super::*;
     use std::net::TcpStream;
+
+    #[test]
+    fn material_selection_accepts_only_scoped_erp_ids() {
+        let id = Uuid::from_u128(1);
+        let item = Uuid::from_u128(2);
+        let request = serde_json::from_value::<Request>(
+            json!({"type":"packagingMaterial","id":id,"itemId":item}),
+        )
+        .unwrap();
+        assert!(matches!(
+            request,
+            Request::PackagingMaterial { id: packaging_id, item_id: Some(item_id) }
+                if packaging_id == id && item_id == item
+        ));
+        assert!(
+            serde_json::from_value::<Request>(
+                json!({"type":"packagingMaterial","id":id,"path":"/tmp/label.pdf"}),
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn loopback_returns_only_the_matching_callback() {

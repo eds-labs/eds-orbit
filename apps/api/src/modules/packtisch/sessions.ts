@@ -17,9 +17,11 @@ import {
   assertPickStockRetained,
   bookDispatchDelivery,
   previewDispatchDelivery,
+  previewPackDispatchDelivery,
   readDispatchDeliveryAssistant,
 } from "../sales/contract.ts";
 import { INVENTORY_WRITE, readTrackingPolicy } from "../inventory/contract.ts";
+import { LOGISTICS_WRITE, requireParcelPlanIsolation } from "../logistics/contract.ts";
 import { audit, DomainError, hash } from "../../platform/shared.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -28,6 +30,14 @@ import {
   withPackDelivery,
 } from "../../platform/packtisch/assignments.ts";
 import type { StationBinding } from "./stations.ts";
+import { movePackContents, numberPackPieces } from "./pieces.ts";
+import {
+  inspectPackPiece,
+  inspectionIsCurrent,
+  packPieceMeasures,
+  requireCurrentPackInspection,
+  requirePackMaterial,
+} from "./packaging.ts";
 import {
   assertPackedTraces,
   capturePackTrace,
@@ -47,6 +57,10 @@ type Session = NonNullable<
 const decimal = (n: string) => new Prisma.Decimal(n);
 
 function sessionView(row: Session) {
+  const draft = packDraftSchema.parse(row.draft);
+  for (const piece of draft.pieces) {
+    if (piece.inspection) piece.inspectionCurrent = inspectionIsCurrent(piece);
+  }
   return packSessionView.parse({
     id: row.id,
     taskId: row.taskId,
@@ -60,7 +74,7 @@ function sessionView(row: Session) {
     generation: row.generation,
     revision: row.revision,
     hasEvidence: row.hasEvidence,
-    draft: row.draft,
+    draft,
     deliveryId: row.deliveryId,
   });
 }
@@ -607,10 +621,16 @@ export async function mutatePackSession(
   bound: StationBinding,
   id: string,
   input: PackAction,
+  multiParcel = false,
 ) {
   const { row, task } = await sessionForStation(tx, s, bound, id);
   if (row.deviceId !== bound.deviceId || row.userId !== s.userId)
     throw new DomainError("PACKTISCH_CLAIM_CONFLICT", 409);
+  if (
+    !multiParcel &&
+    (input.type === "move" || (input.type === "piece" && input.inspectionConfirmed))
+  )
+    throw new DomainError("NOT_FOUND", 404);
   const requestHash = hash(input);
   const previous = await previousReceipt(
     tx,
@@ -624,6 +644,7 @@ export async function mutatePackSession(
   if (!open.includes(row.status) || row.leaseUntil <= new Date())
     throw new DomainError("PACKTISCH_LEASE_EXPIRED", 409);
   const draft = packDraftSchema.parse(row.draft);
+  if (multiParcel || draft.nextPieceNumber !== undefined) numberPackPieces(draft);
   const { plan } = snapshotSchema.parse(task.snapshot);
   const positions = plan.groups.flatMap((group) => group.positions);
   let status = "active";
@@ -657,12 +678,32 @@ export async function mutatePackSession(
         packagingId: input.packagingId,
         dimensionsMm: input.dimensionsMm,
         weightG: input.weightG,
+        ...(input.weightG !== null && input.weightSource !== undefined && {
+          weightSource: input.weightSource,
+        }),
       };
-      if (piece) Object.assign(piece, fields);
-      else {
+      if (piece) {
+        Object.assign(piece, fields);
+        if (!input.weightG || !input.weightSource) delete piece.weightSource;
+        if (input.material) piece.material = input.material;
+        else delete piece.material;
+        if (input.inspectionConfirmed) {
+          await inspectPackPiece(
+            tx, moduleScope(s, "logistics"), piece, task, input.expectedPackagingVersion,
+          );
+          await audit(tx, s, "packtisch.piece.inspected", row.id, {
+            pieceId: piece.id,
+            packagingId: piece.packagingId,
+            packagingVersion: piece.inspection?.packagingVersion,
+          });
+        }
+      } else {
+        if (input.inspectionConfirmed)
+          throw new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409);
         if (draft.pieces.length >= 30)
           throw new DomainError("PACKTISCH_PIECE_LIMIT", 409);
         draft.pieces.push({ id: input.pieceId, positions: [], ...fields });
+        if (draft.nextPieceNumber !== undefined) numberPackPieces(draft);
       }
       break;
     }
@@ -692,10 +733,18 @@ export async function mutatePackSession(
         decimal(input.quantity),
       );
       break;
+    case "move":
     case "scan":
     case "trace": {
       try {
-        if (input.type === "trace") {
+        if (input.type === "move") {
+          const sales = moduleScope(s, "sales");
+          const active = await activeOrderPickLock(tx, sales, task.orderId);
+          if (active?.id !== task.pickId)
+            throw new DomainError("PACKTISCH_PICK_CHANGED", 409);
+          await assertPickStockRetained(tx, sales, task.orderId, [input.position.lineId]);
+          movePackContents(draft, positions, input);
+        } else if (input.type === "trace") {
           const position = positions.find((entry) => keyOf(entry) === keyOf(input.position));
           if (!position || !requiresTrace(position))
             throw new DomainError("PACKTISCH_TRACE_NOT_RESERVED", 409);
@@ -738,19 +787,38 @@ export async function mutatePackSession(
       break;
     case "check":
     case "book": {
+      if (draft.nextPieceNumber !== undefined && !multiParcel)
+        throw new DomainError("PACKTISCH_MULTI_PARCEL_DISABLED", 409);
+      if (multiParcel && input.contractVersion !== 4)
+        throw new DomainError("PACKTISCH_CLIENT_UPGRADE_REQUIRED", 409);
       if (
         [...new Set(positions.map(keyOf))].some(
           (key) => !packed(draft, key).equals(expected(positions, key)),
         )
       )
         throw new DomainError("PACKTISCH_QUANTITY_INCOMPLETE", 409);
-      if (
-        draft.pieces.some(
-          (piece) =>
-            !piece.positions.length || !piece.dimensionsMm || !piece.weightG,
-        )
-      )
-        throw new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409);
+      for (const piece of draft.pieces) packPieceMeasures(piece);
+      if (multiParcel) {
+        const currentRoute = await tx.packPilotRoute.findFirst({
+          where: {
+            ...packTenant(s),
+            id: task.routeId,
+            warehouseId: bound.station.warehouseId,
+            methodId: task.methodId,
+            revision: task.routeRevision,
+            enabled: true,
+          },
+          select: { id: true },
+        });
+        if (!currentRoute) throw new DomainError("PACKTISCH_SHIPPING_CHANGED", 409);
+        const logistics = moduleScope(s, "logistics");
+        authorize(logistics, LOGISTICS_WRITE);
+        const demand = new Map<string, number>();
+        for (const piece of draft.pieces) {
+          const packaging = await requireCurrentPackInspection(tx, logistics, piece, task);
+          await requirePackMaterial(tx, s, bound.station.warehouseId, piece, packaging, demand);
+        }
+      }
       const assistant = await taskAssistant(tx, s, task);
       const tracedArticles = new Set(positions.filter(requiresTrace).map(({ articleId }) => articleId));
       const inventory = moduleScope(s, "inventory");
@@ -771,19 +839,30 @@ export async function mutatePackSession(
           })),
       };
       const sales = moduleScope(s, "sales");
-      const preview = await previewDispatchDelivery(
-        tx,
-        sales,
-        row.orderId,
-        booking,
+      const packPreview = multiParcel
+        ? await previewPackDispatchDelivery(tx, sales, row.orderId, booking, draft.pieces)
+        : null;
+      if (packPreview)
+        await requireParcelPlanIsolation(tx, moduleScope(s, "logistics"), packPreview.pieces);
+      const preview = packPreview?.preview ?? await previewDispatchDelivery(
+        tx, sales, row.orderId, booking,
       );
+      const checkedToken = packPreview
+        ? hash({
+            approvalHash: preview.approvalHash,
+            pieces: draft.pieces,
+            portions: packPreview.pieces,
+            pickId: task.pickId,
+            methodRevision: task.methodRevision,
+          })
+        : preview.approvalHash;
       if (input.type === "check") {
-        draft.checkedToken = preview.approvalHash;
+        draft.checkedToken = checkedToken;
         status = "checked";
       } else {
         if (
           row.status !== "checked" ||
-          preview.approvalHash !== draft.checkedToken
+          checkedToken !== draft.checkedToken
         )
           throw new DomainError("PACKTISCH_CHECK_REQUIRED", 409);
         authorize(moduleScope(s, "inventory"), INVENTORY_WRITE);
@@ -796,6 +875,10 @@ export async function mutatePackSession(
           }),
         );
         deliveryId = receipt.id;
+        for (const portion of packPreview?.pieces ?? []) {
+          const piece = draft.pieces.find(({ id }) => id === portion.pieceId)!;
+          piece.shipmentLines = portion.lines;
+        }
         status = "booked";
         await tx.packTask.update({
           where: { id: task.id },
@@ -804,6 +887,9 @@ export async function mutatePackSession(
       }
       break;
     }
+  }
+  for (const piece of draft.pieces) {
+    if (piece.inspection && !inspectionIsCurrent(piece)) delete piece.inspection;
   }
   const changed = await tx.packSession.update({
     where: { id },
@@ -828,7 +914,7 @@ export async function mutatePackSession(
     changed,
     input.requestId,
     requestHash,
-    input.type === "scan" || input.type === "trace"
+    input.type === "scan" || input.type === "trace" || input.type === "move"
       ? { requestId: input.requestId, outcome: "accepted" }
       : undefined,
   );
