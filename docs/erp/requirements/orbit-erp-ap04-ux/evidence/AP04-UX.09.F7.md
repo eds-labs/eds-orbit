@@ -37,10 +37,15 @@ identical PDF, XML and correction context hashes from the same data.
 
 ## Release recommendation
 
-**NO-GO for main integration.** The current upstream is included in the
-local candidate. The migration and application rollback evidence is
-recorded. Final WebKit and ODS coverage, selected browser reruns and the
-backup/restore rehearsal still require an isolated test host with adequate
-storage. The remaining WebKit layout finding requires a baseline
-browser reproduction. Use the [release procedure](../architecture-and-release.md)
-after the open gates are resolved.
+**GO for integration on main after the required approval.** The
+checked remote main tip is still `90259350eab8c19bc9e03962a6f44564d49e477f`.
+The local production build at `68630a34` includes the Studio picker fix.
+The source delta from the native acceptance build is confined to that
+picker and test support. The migration SQL, production backend, Desktop
+and Commerce contracts are unchanged. The isolated backup rehearsal and
+65 ODS release cases passed, as did the targeted Chromium and WebKit
+regressions. The standard Chromium matrix recorded 144 passes,
+501 skips and 0 failures.
+
+See the [release procedure](../architecture-and-release.md) for pilot
+activation, migration and the compatible rollback path.

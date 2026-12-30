@@ -32,10 +32,10 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP04-UX.03 | Versioned customer and internal shipping price profiles passed local API and PostgreSQL acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.03.md). |
 | AP04-UX.04 | Composable tariff rules and the read-only simulator passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.04.md). |
 | AP04-UX.05 | Finance currencies and the native freight tax preview passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.05.md). |
-| AP04-UX.06 | Sales freight agreements, native delivery and invoice allocation, Commerce intake and mixed VAT passed local package acceptance. AP04-UX.09 tracks the inherited AP08 browser failures. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.06.md). |
+| AP04-UX.06 | Sales freight agreements, native delivery and invoice allocation, Commerce intake and mixed VAT passed local package acceptance. The AP08 browser follow-up passed during AP04-UX.09. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.06.md). |
 | AP04-UX.07 | Protected operational shipping estimates, actual costs and packaging evidence passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.07.md). |
 | AP04-UX.08 | Shipping settings, profile editing and Orbit Studio passed local browser acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.08.md). |
-| AP04-UX.09 | **Local candidate, overall acceptance blocked.** Main at `90259350` is integrated locally. The repository cases, upgrade, updated rollback artifact and scoped shipping regressions passed. Host storage interrupted the final browser, ODS and backup gates. See the [NO-GO assessment](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.09.md) and [status](requirements/orbit-erp-ap04-ux/STATUS.json). |
+| AP04-UX.09 | **Local acceptance passed. GO for integration after separate approval.** Main at `90259350` is integrated locally. The isolated backup restore, WebKit and ODS suites passed. The inherited Studio overflow was reproduced on main and fixed in `68630a34`. See the [acceptance report](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.09.md) and [status](requirements/orbit-erp-ap04-ux/STATUS.json). |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 
 ## AP04-UX.01 — Carrier and account configuration

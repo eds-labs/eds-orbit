@@ -64,3 +64,21 @@ The guard shut down the owned browser processes and removed the labelled
 PostgreSQL and Redis containers and synthetic credentials. The earlier
 AP04.12 definitions, the running Paperless services, and the pre-existing
 Docker images and volumes were preserved.
+
+## Capacity recovery and isolated follow-up
+
+At the next run macOS had reclaimed its own swap. Available host storage
+was approximately 9.9 GiB at startup. The follow-up ran sequentially
+with a 2 GiB free-space guard, against a fresh copy of the isolated
+PostgreSQL and Redis fixture. Browser baseline, restore and broad browser
+fixtures used distinct databases in the disposable cluster. Node used a
+larger per-process heap for the sequential production build and TypeScript
+checks after the 4 GiB limit was reached.
+
+The full follow-up finished above the guard, with 7.1 GiB available after
+the teardown. The labelled PostgreSQL and Redis containers and ODS browser
+container were removed. The test label checks found zero remaining Docker
+containers, volumes or images. The eight pre-existing volumes and seven
+images were retained. Paperless remained healthy and the earlier AP04.12
+containers stayed stopped. The detached main baseline checkout was removed
+after recording its browser comparison.

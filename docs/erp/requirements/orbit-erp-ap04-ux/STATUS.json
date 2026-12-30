@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.09.F5",
-  "next_task": "AP04-UX.09.F6",
+  "current_task": null,
+  "next_task": null,
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -149,12 +149,11 @@
           "lint": "passed",
           "web_build": "passed",
           "browser": 4,
-          "manual_price_permission": "passed"
+          "manual_price_permission": "passed",
+          "ap08_browser_followup": "passed_in_ap04_ux_09_f5"
         }
       },
-      "open_items": [
-        "AP04-UX.09 tracks the four reproducible AP08 browser baseline failures."
-      ],
+      "open_items": [],
       "blocker": null
     },
     {
@@ -210,13 +209,13 @@
       "id": "AP04-UX.09",
       "title": "Full integration and acceptance",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
-      "status": "blocked",
+      "status": "locally_accepted",
       "implementation_commit": "refs/tags/ap04-ux/09",
       "dependencies": [
         "AP04-UX.08"
       ],
       "verification": {
-        "acceptance": "incomplete",
+        "acceptance": "passed",
         "evidence": "evidence/AP04-UX.09.md",
         "tests": {
           "native_mixed_invoice_pdf_and_kosit_correction": "passed",
@@ -230,17 +229,16 @@
           "lint": "passed",
           "web_build_ap04_ux_08": "passed",
           "compose_and_secret_scan": "passed",
-          "orbit_acceptance_and_ods_release": "repository_shards_verified_ods_pending",
-          "full_browser_matrix": "incomplete"
+          "orbit_acceptance_and_ods_release": "repository_shards_and_ods_verified",
+          "full_browser_matrix": "passed",
+          "backup_restore": "passed",
+          "fixed_studio_candidate": "68630a34",
+          "production_web_build": "passed"
         }
       },
-      "open_items": [
-        "WebKit workflow and Commerce, legacy offer lifecycle and PDF print retests, and the complete standard browser and Desktop matrix.",
-        "WebKit Studio profile overflow baseline reproduction and ODS release.",
-        "Backup/restore rerun and final test-support typecheck."
-      ],
-      "blocker": "Host storage exhaustion. The guarded restart stopped at about 840 MiB free and disposed of the isolated fixture.",
-      "next_step": "Recreate the isolated fixture on a host with adequate storage and run the pending browser, backup/restore and ODS gates."
+      "open_items": [],
+      "blocker": null,
+      "next_step": "Await explicit approval before integration on main or deployment."
     },
     {
       "id": "AP04-UX.09.F1",
@@ -256,7 +254,8 @@
         "evidence": "evidence/AP04-UX.09.F1.md",
         "tests": {
           "dedicated_postgresql_redis_and_role_smoke": "passed",
-          "guarded_restart_and_labelled_teardown": "passed"
+          "guarded_restart_and_labelled_teardown": "passed",
+          "host_capacity_followup_and_teardown": "passed"
         }
       },
       "open_items": [],
@@ -331,13 +330,13 @@
       "id": "AP04-UX.09.F5",
       "title": "Complete Orbit Acceptance",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
-      "status": "blocked",
+      "status": "locally_accepted",
       "implementation_commit": "998b1c65",
       "dependencies": [
         "AP04-UX.09.F4"
       ],
       "verification": {
-        "acceptance": "incomplete",
+        "acceptance": "passed",
         "evidence": "evidence/AP04-UX.09.F5.md",
         "tests": {
           "first_shard_passed": 3967,
@@ -359,64 +358,79 @@
           "browser_xrechnung": 4,
           "chromium_workflow": 14,
           "chromium_commerce": 3,
-          "browser_shipping_operations": 2
+          "browser_shipping_operations": 2,
+          "webkit_workflow": 14,
+          "webkit_commerce": 3,
+          "offer_lifecycle_and_pdf_browser": 8,
+          "offer_to_invoice_with_synthetic_mail_browser": 2,
+          "packtisch_browser": 10,
+          "backup_restore": "passed",
+          "chromium_shipping_master_replay": 2,
+          "packtisch_build": "passed",
+          "packtisch_unit": 4,
+          "default_sidebar_browser": 17,
+          "pricing_browser": 1,
+          "warehouse_browser": 3,
+          "standard_browser_chromium_passed": 144,
+          "standard_browser_chromium_skipped": 501,
+          "standard_browser_chromium_failed": 0
         }
       },
-      "open_items": [
-        "Repeat the adjusted legacy offer and PDF browser tests, the synthetic offer-to-invoice output chain and the Chromium technical connection case.",
-        "Finish WebKit workflow and Commerce, Desktop, standard browser and backup/restore checks."
-      ],
-      "blocker": "Host storage exhaustion. The guarded restart stopped at about 840 MiB free and disposed of the isolated fixture."
+      "open_items": [],
+      "blocker": null
     },
     {
       "id": "AP04-UX.09.F6",
       "title": "ODS and Studio matrix",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
-      "status": "blocked",
+      "status": "locally_accepted",
       "implementation_commit": "bf732aa5",
       "dependencies": [
         "AP04-UX.09.F5"
       ],
       "verification": {
-        "acceptance": "incomplete",
+        "acceptance": "passed",
         "evidence": "evidence/AP04-UX.09.F6.md",
         "tests": {
           "unchanged_main_literal_size_findings": 6,
           "design_delivery": "passed",
           "scoped_shipping_axe": "passed",
-          "webkit_studio_overflow": "failed"
+          "webkit_studio_overflow": "reproduced_on_main_and_fixed_locally",
+          "ods_release_studio_on": 62,
+          "ods_release_studio_off": 3,
+          "studio_and_warehouse_chromium": 3,
+          "studio_and_warehouse_webkit": 3,
+          "verified_candidate": "68630a34"
         }
       },
-      "open_items": [
-        "Reproduce the 893 px WebKit Studio scroll width on the 390 px baseline viewport.",
-        "Finish the ODS release matrix."
-      ],
-      "blocker": "Host storage exhaustion. The guarded restart stopped at about 840 MiB free and disposed of the isolated fixture."
+      "open_items": [],
+      "blocker": null
     },
     {
       "id": "AP04-UX.09.F7",
       "title": "Local main integration assessment",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
-      "status": "integrated_locally_release_blocked",
+      "status": "integrated_locally_pending_approval",
       "implementation_commit": "e3d5441f",
       "dependencies": [
         "AP04-UX.09.F6"
       ],
       "verification": {
-        "acceptance": "no_go",
+        "acceptance": "go",
         "evidence": "evidence/AP04-UX.09.F7.md",
         "tests": {
           "main_ancestor": "integrated_locally",
           "public_v1_runtime_and_tracked_baseline": "passed",
           "migration_replay_sql_unchanged": "passed",
-          "updated_rollback_replay": "passed"
+          "updated_rollback_replay": "passed",
+          "origin_main_rechecked": "90259350eab8c19bc9e03962a6f44564d49e477f",
+          "verified_candidate": "68630a34"
         }
       },
-      "open_items": [
-        "Complete F5 and F6 before release."
-      ],
-      "blocker": "Host storage exhaustion. The guarded restart stopped at about 840 MiB free and disposed of the isolated fixture."
+      "open_items": [],
+      "blocker": null,
+      "next_step": "Await explicit approval before integration on main or deployment."
     }
   ],
-  "release_recommendation": "no_go"
+  "release_recommendation": "go"
 }

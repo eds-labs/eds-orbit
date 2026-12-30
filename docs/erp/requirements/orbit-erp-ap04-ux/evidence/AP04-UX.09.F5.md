@@ -70,15 +70,25 @@ matrix remains in [the integrated assessment](AP04-UX.09.md).
 | --- | --- |
 | Complete repository shards | 10,614 individual cases passed across the three shards and the corrected reruns. The shards reported 49 skips. All 47 tests in the five initially failing files passed on the neutral configuration. |
 | Shipping operations | Chromium and WebKit each passed the actual KWD handover, tracking, PDF return and stored EUR return-cost case on the fresh guarded stack. |
-| Shipping settings and tariffs | The latest WebKit two-case shipping master run passed, including a technical sandbox connection and the mobile Sales freight amendment with Axe. Chromium passed the full commercial case. The separate Chromium connection test needs replay after the test fixture was corrected. The tariff and simulator case passed on both engines. |
-| Workflow and Commerce | Chromium passed 14 WF.10 cases and three WF.09.1 Commerce journeys. The equivalent WebKit groups are pending. |
+| Shipping settings and tariffs | The latest WebKit two-case shipping master run passed, including a technical sandbox connection and the mobile Sales freight amendment with Axe. Chromium passed the two-case shipping master rerun, including the sandbox connection and commercial case. The tariff and simulator case passed on both engines. |
+| Workflow and Commerce | Chromium and WebKit each passed 14 WF.10 cases and three WF.09.1 Commerce journeys. |
 | XRechnung | Each browser passed two cases for native invoice and correction output and Studio publication, profile and restoration. The separate mixed 7%/19% native chain passed official KoSIT for both XML files. |
-| Sales lifecycle and native PDF printing | The combined run passed 13 Chromium and 14 WebKit cases. Focused offer-lifecycle and native print test adjustments are committed. The updated browser tests and the optional full synthetic mail-receipt chain still need replay. |
-| Aggregate browser checks | Standard browser, Desktop and remaining default sidebar, pricing and warehouse entries are pending. |
-| Backup and restore | The backup runner stopped before the rehearsal because the test database URLs had not been passed to the executable API composition root. The isolated launcher was corrected locally and awaits a rerun. Upgrade and same-data rollback passed independently. |
-| Build and static checks | The production build and TypeScript rerun passed for the functional candidate, as did lint, Compose contracts and the secret scan. The final browser test-support changes still need a TypeScript rerun. |
+| Sales lifecycle and native PDF printing | The earlier combined run passed 13 Chromium and 14 WebKit cases. Both engines then passed all four focused offer lifecycle and native PDF cases after synchronizing on the visible full editor (`00d98f6f`). Chromium and WebKit each passed the stock-sale journey with four PDF and four local Mail receipts. The test mailbox now correlates receipts using the unique native document ID (`ae33778e`). |
+| Aggregate browser checks | Packtisch production build, four unit tests and ten Chromium/WebKit browser cases passed. The two default sidebar configurations passed 9 and 8 cases. Pricing passed 1 and warehouse passed 3. The general Chromium matrix recorded 144 passes, 501 skips and 0 failures on its own synthetic database with an isolated worker. |
+| Backup and restore | The isolated PostgreSQL rehearsal returned `PASS_TEST`. Its 2,711,500-byte dump restored into `orbit_restore_test_ap04ux09`. The restored runtime verified one document tombstone, one uncertain publication in the blocked state and one active index configuration. External writes were disabled and zero publishers started. |
+| Build and static checks | The production build and TypeScript rerun passed for the functional candidate, as did lint, Compose contracts and the secret scan. TypeScript and lint also passed on `68630a34` after the test-support changes and the scoped Studio picker fix. The test scripts use the existing assertions and retain the original timeouts. |
 
-The browser and backup follow-ups were stopped by the host storage
-condition in [F1](AP04-UX.09.F1.md). The incomplete cases remain a release
-gate. Browser failures and the later changes to their test scaffolding
-are reported separately from the verified native scenarios.
+The first browser and backup follow-ups stopped when the host storage
+guard triggered. The follow-up ran sequentially after host capacity
+recovered, on a fresh isolated fixture [documented in F1](AP04-UX.09.F1.md).
+The repository-wide case count above counts distinct cases across the
+three shards and their corrected reruns.
+
+## Backup rehearsal provenance
+
+The local launcher used the repository backup and restore logic with its
+container lookup constrained to the AP04-UX-labelled PostgreSQL instance
+and its output redirected into ignored evidence. The archived dump hash
+was `264603a9e57a16e6d7a3768da4c583b03b9b234a71c4853411bec655e73d1236`.
+The evidence recorded three audit events and zero database deletions.
+The upgrade and same-data rollback passed independently.
