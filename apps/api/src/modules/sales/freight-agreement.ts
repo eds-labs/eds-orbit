@@ -1,3 +1,4 @@
+import { loadConfig } from "../../../../../packages/config/src/index.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
   addSalesQuantities,
@@ -50,6 +51,11 @@ export type ImportedFreight = {
 
 function scoped({ workspaceId, projectId }: Scope) {
   return { workspaceId, projectId };
+}
+
+export function assertSalesFreightChangesEnabled() {
+  if (loadConfig().ORBIT_SALES_FREIGHT_CHANGES_PAUSED === "true")
+    throw new DomainError("SALES_SHIPPING_CHANGES_PAUSED", 409);
 }
 
 export function assertFreightOverrideAccess(

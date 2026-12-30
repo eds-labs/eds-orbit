@@ -45,7 +45,7 @@ import {
 } from "./customer-conditions.ts";
 import { requireModule } from "./gate.ts";
 import { displayShippingAgreement, displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
-import { assertFreightOverrideAccess, bindingFreightLines, freightGroupLineId, isAgreementFreight, prepareShippingAgreement } from "./freight-agreement.ts";
+import { assertFreightOverrideAccess, assertSalesFreightChangesEnabled, bindingFreightLines, freightGroupLineId, isAgreementFreight, prepareShippingAgreement } from "./freight-agreement.ts";
 import { resolveOrderDraftTerms } from "./order-draft-terms.ts";
 import { pinOrderDraftPrices, refreshOrderRevisionBookPrice } from "./order-draft-prices.ts";
 import { readSalesDiscountRule } from "./discount-approvals.ts";
@@ -808,6 +808,7 @@ async function reviseOrder(
       throw new DomainError("RETRY_CONFLICT", 409);
     return result(previous);
   }
+  if (mode === "preview" || input.freightTerms) assertSalesFreightChangesEnabled();
   const order = await orderView(tx, s, orderId);
   if (order.version !== input.expectedVersion)
     throw new DomainError("ORDER_VERSION_CONFLICT", 409);

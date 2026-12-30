@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { PackAction } from "../../../packages/schemas/src/packtisch.ts";
 import { changeTrackingPolicy, readTrackingPolicy } from "../src/modules/inventory/tracking-policy.ts";
 import { postTrackedMovement } from "../src/modules/inventory/tracked-movements.ts";
@@ -958,6 +959,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     expect(await readOrder()).toMatchObject({ customerFreight: { amounts: { net: "10.00", gross: "11.30" } } });
   });
 
+  it("pauses new freight writes while keeping existing agreements readable", async () => {
+    const { released, record } = await releaseMixedFreightOrder();
+    const path = `/orders/${released.id}/revisions`;
+    const draft = {
+      expectedVersion: record.orderVersion, externalKey: randomUUID(), lines: [],
+      reason: "Synthetic approved amendment",
+      freightTerms: { manualPrice: { amount: "8.00", currency: "EUR", basis: "net", reason: "Synthetic customer agreement" } },
+    };
+    vi.stubEnv("ORBIT_SALES_FREIGHT_CHANGES_PAUSED", "true");
+    try {
+      for (const endpoint of ["/freight-preview", "/save"]) {
+        const denied = await request("POST", path + endpoint, draft);
+        expect(denied.statusCode).toBe(409);
+        expect(denied.json()).toMatchObject({ error: { code: "SALES_SHIPPING_CHANGES_PAUSED" } });
+      }
+      expect(await okay(request("GET", `/records/order/${released.id}`))).toEqual(record);
+    } finally {
+      vi.stubEnv("ORBIT_SALES_FREIGHT_CHANGES_PAUSED", "false");
+    }
+    expect(await okay(request("POST", path + "/freight-preview", draft))).toMatchObject({
+      freight: { amounts: { net: "8.00", gross: "9.04" } },
+    });
+  });
+
   it("binds mixed freight once per tax group across deliveries and concurrent issuance", async () => {
     const { released, record } = await releaseMixedFreightOrder();
     const path = `/orders/${released.id}`;
@@ -1095,6 +1120,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
           if (kind === "correction") expect(xml.body).toContain(`<cbc:ID>${invoice.number}</cbc:ID>`);
         }
         expect((await request("GET", base + "/pdf")).rawPayload).toEqual(pdf.rawPayload);
+        if (process.env.AP04_UX_ROLLBACK_ROOT) {
+          const paths = [
+            base + "/pdf",
+            base + `/xrechnung/invoice/${invoice.id}/xml`,
+            base + `/xrechnung/correction/${correction.id}/xml`,
+            base + "/corrections",
+          ];
+          const expected = [];
+          for (const path of paths) {
+            const response = await request("GET", path);
+            expect(response.statusCode).toBe(200);
+            expected.push({ status: 200, sha256: sha256(response.rawPayload) });
+          }
+          const restored = execFileSync(process.execPath, ["--import", "tsx", "scripts/ap04-ux-rollback-probe.ts"], {
+            encoding: "utf8", timeout: 30_000,
+            input: JSON.stringify({ projectId: fixture.projectId, cookie: cookies.get("owner"), paths: paths.map(
+              (path) => "/finance/sales" + path,
+            ) }),
+          });
+          expect(JSON.parse(restored)).toEqual(expected);
+        }
       } finally {
         vi.stubEnv("ORBIT_XRECHNUNG_PILOT_PROJECT_ID", previousPilot);
       }

@@ -256,6 +256,7 @@ function OfferEditorForm({
     setLineDrafts(update);
   }
 
+  const freightChanges = features?.salesFreightChanges === true;
   const workTitle = offer?.externalKey ?? L("Neues Angebot", "New offer");
   const isDirty = dirty || Boolean(replacement);
   const modern = Boolean(managed && !managed.legacySurface);
@@ -603,6 +604,7 @@ function OfferEditorForm({
         L={L}
       />
       {shippingMethodId && <>
+        {freightChanges && <>
         <FreightFields id={freightId} value={pickedFreight ?? freightValues(offer?.snapshot.freightTerms)}
           currency={currency} disabled={saving || Boolean(stale)} override={canOverridePrice}
           change={(value) => { setPickedFreight(value); setFreightPreview(undefined); setDirty(true); }} L={L} />
@@ -610,6 +612,7 @@ function OfferEditorForm({
           disabled={saving || Boolean(stale) || !taxReady}>
           {L("Versandkosten neu berechnen", "Recalculate shipping charges")}
         </Button>
+        </>}
         {visibleFreight && <div aria-live="polite" className="work-stack">
           <strong>{freightPreview ? L("Berechnete Versandkosten", "Calculated shipping charges")
             : L("Gespeicherte Versandkosten", "Saved shipping charges")}</strong>

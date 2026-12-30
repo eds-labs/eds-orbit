@@ -1,4 +1,4 @@
-import { assertFreightOverrideAccess, bindingFreightLines, freightForDelivery, isAgreementFreight, lockFreightInvoiceOrders, prepareShippingAgreement, usesShippingProfile, validateFrozenShippingAgreement } from "./freight-agreement.ts";
+import { assertFreightOverrideAccess, assertSalesFreightChangesEnabled, bindingFreightLines, freightForDelivery, isAgreementFreight, lockFreightInvoiceOrders, prepareShippingAgreement, usesShippingProfile, validateFrozenShippingAgreement } from "./freight-agreement.ts";
 import { salesShippingAgreement, shippingAgreementTerms } from "../../../../../packages/schemas/src/sales-shipping-agreement.ts";
 import { recordReservationBooking } from "./reservation-bindings.ts";
 import { assertPackDelivery } from "../../platform/packtisch/assignments.ts";
@@ -751,8 +751,11 @@ async function prepareOffer(tx: DbTx, s: Scope, raw: unknown) {
   const requestedTax = i.snapshot.taxContext === undefined
     ? previousSnapshot?.taxContext
     : i.snapshot.taxContext ?? undefined;
+  const profileBound = !freightTerms?.manualPrice && offeredMethod && await usesShippingProfile(tx, s, offeredMethod);
+  if (i.freightTerms !== undefined || profileBound || previousSnapshot?.shippingAgreement)
+    assertSalesFreightChangesEnabled();
   const autoTax = requestedTax?.automatic || (!requestedTax && offeredMethod &&
-    (freightTerms?.manualPrice || await usesShippingProfile(tx, s, offeredMethod)));
+    (freightTerms?.manualPrice || profileBound));
   const taxDestination = addresses.destination ?? (autoTax
     ? {
         country: addresses.documentAddresses?.shipping?.countryCode ?? addresses.recipient.country,
@@ -935,6 +938,7 @@ async function prepareOffer(tx: DbTx, s: Scope, raw: unknown) {
 }
 
 export async function previewOfferFreight(tx: DbTx, s: Scope, raw: unknown) {
+  assertSalesFreightChangesEnabled();
   const offer = await prepareOffer(tx, s, raw);
   const snapshot = offer.previous ? offerSnapshot.parse(offer.previous.snapshot) : offer.snapshot;
   return {

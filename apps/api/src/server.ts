@@ -965,6 +965,7 @@ export async function buildServer(
         erpDocumentOutput: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_DOCUMENT_OUTPUT === "true",
         erpWorkflowDesigner: config.ORBIT_ERP_WORKFLOWS === "true" && config.ORBIT_ERP_WORKFLOW_DESIGNER === "true",
         dispatchWorkspace: config.ORBIT_SALES_DISPATCH_WORKSPACE === "true",
+        salesFreightChanges: config.ORBIT_SALES_FREIGHT_CHANGES_PAUSED !== "true",
         commerceChannelContent: config.ORBIT_COMMERCE_CHANNEL_CONTENT === "true",
         commerceChannelPricing: config.ORBIT_COMMERCE_CHANNEL_PRICING === "true",
         commerceChannelStock: config.ORBIT_COMMERCE_CHANNEL_STOCK === "true",

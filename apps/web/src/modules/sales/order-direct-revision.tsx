@@ -11,6 +11,7 @@ import {
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Badge, Button, Input } from "@/components/ui/primitives";
 import { ApiError, api, post, useResource } from "@/lib/api";
+import { useShell } from "@/platform/shell/shell-context";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
@@ -207,6 +208,7 @@ export function OrderDirectRevision({
 }) {
   const { project, locale } = useWorkspace();
   const sales = useModuleAccess("sales");
+  const freightChanges = useShell().features?.salesFreightChanges === true;
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const base = `${financePath(project.id)}/sales`;
   const orderPath = `${base}/orders/${record.id}`;
@@ -546,7 +548,7 @@ export function OrderDirectRevision({
         <strong>{L("Bestehende Versandkosten", "Current shipping charges")}</strong>
         <FreightReadout freight={record.customerFreight} L={L} />
       </div>}
-      {selectedMethod && !freightBound && <>
+      {freightChanges && selectedMethod && !freightBound && <>
         <FreightFields id={freightControlId} value={freightEdit ?? retainedFreight}
           currency={pricingHeader.currency} disabled={disabled || shippingLocked}
           override={sales.owner} change={setFreightEdit} L={L} />
@@ -601,7 +603,7 @@ export function OrderDirectRevision({
           if (key === "deliveryTerms" && typeof value === "string")
             setDeliveryTerms(value);
         }}
-        extraTerms={!selectedMethod || freightBound ? reasonField : undefined}
+        extraTerms={!freightChanges || !selectedMethod || freightBound ? reasonField : undefined}
         L={L}
       />
     </>
