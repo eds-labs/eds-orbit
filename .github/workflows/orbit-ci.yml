@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: d85614a9cdb304df2ed5f5e6c5bdf8e2b57ae772
+          - candidate: e177ed68f12c3fab8f3388b4ae17c4589f0bbb36
             scope: pack-04
     env:
       COMPOSE_PROJECT_NAME: orbit-pack-main-verification
