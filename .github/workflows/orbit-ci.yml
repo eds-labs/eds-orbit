@@ -11,8 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - candidate: e177ed68f12c3fab8f3388b4ae17c4589f0bbb36
+          - candidate: 3a3f4cf7f3e52fbe3ba6fece325687481aca8b06
             scope: pack-04
+          - candidate: 3a3f4cf7f3e52fbe3ba6fece325687481aca8b06
+            scope: commerce
     env:
       COMPOSE_PROJECT_NAME: orbit-pack-main-verification
       NODE_OPTIONS: --max-old-space-size=6144
@@ -42,6 +44,9 @@ jobs:
       - if: always() && matrix.scope == 'pack-04' && hashFiles('.runtime/local.env') != ''
         name: Verify Packtisch migration
         run: node --env-file=.runtime/local.env --import tsx scripts/check-packtisch-upgrade.ts 4064729dec68a64bb04ae7b36d14272a4c517e9e
+      - if: matrix.scope == 'commerce'
+        name: Run all Commerce channel tests with standard timeout
+        run: pnpm test apps/api/tests/commerce-channels.integration.test.ts --reporter=verbose
       - if: always() && hashFiles('.runtime/local.env') != ''
         name: Remove synthetic services
         run: |
