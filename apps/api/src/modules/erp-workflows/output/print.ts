@@ -346,6 +346,27 @@ export async function listPrintJobs(tx: DbTx, scope: Scope, before?: Date) {
   return rows.map(publicJob);
 }
 
+export async function hasStationPrintWork(
+  tx: DbTx,
+  scope: Scope,
+  location: { site: string; workplace: string },
+) {
+  return !!await tx.entity.findFirst({
+    where: {
+      ...tenant(scope),
+      kind: jobs,
+      AND: [
+        { data: { path: ["location", "site"], equals: location.site } },
+        { data: { path: ["location", "workplace"], equals: location.workplace } },
+        { OR: ["queued", "claimed", "accepted", "unknown"].map((state) => ({
+          data: { path: ["state"], equals: state },
+        })) },
+      ],
+    },
+    select: { id: true },
+  });
+}
+
 export async function listStationPrintStatus(
   tx: DbTx,
   scope: Scope,

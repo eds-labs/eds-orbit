@@ -30,6 +30,10 @@ on:
       - '.github/workflows/orbit-packtisch.yml'
   workflow_dispatch:
     inputs:
+      upgrade_base:
+        description: Run isolated API, RLS and database upgrade checks from this full baseline commit
+        type: string
+        required: false
       virtual_print:
         description: Run the isolated OS virtual PDF queue proof
         type: boolean
@@ -113,7 +117,7 @@ jobs:
 
   integration:
     name: Packtisch access and database upgrade
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || inputs.upgrade_base != ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -129,9 +133,9 @@ jobs:
       - run: pnpm db:generate && pnpm local:setup
       - name: Verify native authentication and station access
         run: pnpm test apps/api/tests/packtisch-auth.integration.test.ts
-      - name: Confirm fresh install and upgrade from the PR base
+      - name: Confirm fresh install and upgrade from the reviewed baseline
         env:
-          PACK_BASE: ${{ github.event.pull_request.base.sha }}
+          PACK_BASE: ${{ github.event.pull_request.base.sha || inputs.upgrade_base }}
         run: node --env-file=.runtime/local.env --import tsx scripts/check-packtisch-upgrade.ts "$PACK_BASE"
       - name: Run targeted access and ERP regression suites
         run: >-

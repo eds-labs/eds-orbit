@@ -3,27 +3,32 @@
 mod hardware;
 mod orbit;
 
+#[cfg(not(feature = "distribution"))]
 use orbit_desktop_core::{
     DeviceFault, LabelFixture, MockStation, PrintReceipt, Printer, Scale, ScaleReading,
     ScanFixture, ScanReading, Scanner, StationStatus,
 };
 use tauri::{Runtime, WebviewWindowBuilder};
 
+#[cfg(not(feature = "distribution"))]
 #[tauri::command]
 fn station_status(disconnected: bool) -> StationStatus {
     MockStation { disconnected }.snapshot()
 }
 
+#[cfg(not(feature = "distribution"))]
 #[tauri::command]
 fn mock_scan(fixture: ScanFixture, disconnected: bool) -> Result<ScanReading, DeviceFault> {
     Scanner::read(&MockStation { disconnected }, fixture)
 }
 
+#[cfg(not(feature = "distribution"))]
 #[tauri::command]
 fn mock_scale(disconnected: bool) -> Result<ScaleReading, DeviceFault> {
     Scale::read(&MockStation { disconnected })
 }
 
+#[cfg(not(feature = "distribution"))]
 #[tauri::command]
 fn mock_print(fixture: LabelFixture, disconnected: bool) -> Result<PrintReceipt, DeviceFault> {
     MockStation { disconnected }.submit(fixture)
@@ -44,6 +49,18 @@ fn allowed_navigation(url: &tauri::Url, dev: bool) -> bool {
     }
 }
 
+#[cfg(all(feature = "distribution", feature = "ipc-smoke"))]
+compile_error!("A distribution build cannot include the IPC smoke features");
+
+#[cfg(feature = "distribution")]
+fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        hardware::hardware_request,
+        orbit::orbit_request
+    ])
+}
+
+#[cfg(not(feature = "distribution"))]
 fn commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         station_status,
@@ -59,7 +76,7 @@ fn main() {
     commands(tauri::Builder::default())
         .setup(|app| {
             hardware::install(app);
-            orbit::install(app);
+            orbit::install(app)?;
             let config = &app.config().app.windows[0];
             #[cfg(feature = "ipc-smoke")]
             let handle = app.handle().clone();
@@ -122,6 +139,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(feature = "distribution"))]
     #[test]
     fn allowlisted_commands_require_the_local_main_webview() {
         let app = commands(mock_builder())

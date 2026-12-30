@@ -4,19 +4,45 @@ use orbit_desktop_core::hardware::{
 use serde::Deserialize;
 use serde_json::Value;
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicUsize, Ordering},
 };
 use tauri::{Manager, Runtime, State};
 
+#[derive(Clone)]
 pub(crate) struct HardwareState {
-    manager: Option<Arc<DeviceManager>>,
+    manager: Arc<Mutex<Option<Arc<DeviceManager>>>>,
     operations: Arc<AtomicUsize>,
 }
 
 impl HardwareState {
     pub(crate) fn manager(&self) -> Option<Arc<DeviceManager>> {
-        self.manager.clone()
+        self.manager.lock().ok()?.clone()
+    }
+    pub(crate) fn activate(&self, path: &std::path::Path) -> HardwareResult<()> {
+        let mut manager = self.manager.lock().map_err(|_| HardwareError::DeviceBusy)?;
+        if manager.is_none() {
+            *manager = Some(Arc::new(DeviceManager::open(path)?));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn deactivate(&self) -> HardwareResult<()> {
+        let mut manager = self.manager.lock().map_err(|_| HardwareError::DeviceBusy)?;
+        if self.operations.load(Ordering::Acquire) != 0
+            || manager
+                .as_ref()
+                .is_some_and(|active| Arc::strong_count(active) != 1)
+        {
+            return Err(HardwareError::DeviceBusy);
+        }
+        if let Some(active) = manager.as_ref() {
+            if active.has_pending_print()? {
+                return Err(HardwareError::DeviceBusy);
+            }
+        }
+        *manager = None;
+        Ok(())
     }
 }
 
@@ -92,6 +118,9 @@ impl Request {
                 input,
                 fault,
             } => {
+                if cfg!(feature = "distribution") && fault {
+                    return Err(HardwareError::InvalidInput);
+                }
                 manager.simulate(&device_id, input.as_deref(), fault)?;
                 return Ok(Value::Null);
             }
@@ -104,12 +133,17 @@ impl Request {
                 document_type,
                 device_id,
                 fault,
-            } => serde_json::to_value(manager.test_print(
-                request_id,
-                document_type,
-                device_id,
-                fault,
-            )?),
+            } => {
+                if cfg!(feature = "distribution") && fault.is_some() {
+                    return Err(HardwareError::InvalidInput);
+                }
+                serde_json::to_value(manager.test_print(
+                    request_id,
+                    document_type,
+                    device_id,
+                    fault,
+                )?)
+            }
             Self::Reprint {
                 attempt_id,
                 request_id,
@@ -143,10 +177,7 @@ pub(crate) async fn hardware_request<R: Runtime>(
     if window.label() != "main" {
         return Err(HardwareError::InvalidInput);
     }
-    let manager = state
-        .manager
-        .clone()
-        .ok_or(HardwareError::StorageUnavailable)?;
+    let manager = state.manager().ok_or(HardwareError::StorageUnavailable)?;
     let operations = Arc::clone(&state.operations);
     operations
         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |count| {
@@ -175,7 +206,7 @@ pub(crate) fn install<R: Runtime>(app: &tauri::App<R>) {
     let path = Some(
         std::env::temp_dir().join(format!("orbit-packtisch-ipc-smoke-{}", std::process::id())),
     );
-    #[cfg(not(feature = "ipc-smoke"))]
+    #[cfg(all(not(feature = "ipc-smoke"), not(feature = "distribution")))]
     let path = app.path().app_local_data_dir().ok().map(|directory| {
         directory.join(if tauri::is_dev() {
             "devices-dev"
@@ -183,11 +214,13 @@ pub(crate) fn install<R: Runtime>(app: &tauri::App<R>) {
             "devices"
         })
     });
+    #[cfg(feature = "distribution")]
+    let path: Option<std::path::PathBuf> = None;
     let manager = path
         .and_then(|path| DeviceManager::open(&path).ok())
         .map(Arc::new);
     app.manage(HardwareState {
-        manager,
+        manager: Arc::new(Mutex::new(manager)),
         operations: Arc::new(AtomicUsize::new(0)),
     });
 }

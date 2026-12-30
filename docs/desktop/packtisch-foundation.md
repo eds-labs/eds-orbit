@@ -109,3 +109,9 @@ required. Persist finalization and print intents separately. Use the existing
 Sales delivery approval and replay protections and the Logistics shipment and
 label workflow. The first pilot uses manual shipping with an approved external
 PDF. Production signing, publication and updates require their own approval.
+
+## Internal installed Beta
+
+AP DESKTOP 03 adds the [Packtisch distribution workflow](desktop-distribution.md)
+and [isolated ERP acceptance](packtisch-test-environment.md). OS signing and
+in-app updates follow the separate [release-management gate](desktop-release-management.md).

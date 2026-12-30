@@ -137,6 +137,12 @@ test("connected station claims by barcode and reconciles ambiguous scans without
         });
       }
       let revision = 1;
+      let profile: {
+        id: string; server: string; projectId: string | null; stationId: string | null;
+        deviceId: string | null; stationName: string | null; hardwareReady: boolean;
+        revokePending: boolean;
+      } | null = null;
+      const savedReceipts = new Map<string, unknown>();
       let claimCount = 0;
       let failure = "";
       let status = "active";
@@ -199,8 +205,50 @@ test("connected station claims by barcode and reconciles ambiguous scans without
               },
             });
             switch (request.type) {
+              case "profile":
+                return {
+                  profile, version: "0.2.0-beta.1", bundleId: "com.edslabs.orbit.packtisch.beta",
+                  channel: "beta", commit: null, build: null, platform: "browser", architecture: "fixture",
+                };
+              case "probe":
+                return {
+                  product: "Orbit ERP", serverVersion: "fixture", protocol: { min: 1, max: 1 },
+                  minDesktopVersion: "0.2.0-beta.1",
+                };
+              case "signIn":
+                profile = {
+                  id: uuid("96"), server: String(request.server), projectId: null,
+                  stationId: null, deviceId: null, stationName: null,
+                  hardwareReady: false, revokePending: false,
+                };
+                return { signedIn: true };
               case "resume":
                 return { signedIn: true };
+              case "projects":
+                return { items: [{ id: projectId, name: "Versand", workspaceName: "Pilot" }], cursor: null };
+              case "selectProject":
+                if (!profile || request.projectId !== projectId) throw "NOT_FOUND";
+                profile.projectId = projectId;
+                return { items: [{
+                  id: station.stationId, name: station.stationName, site: "Standort Nord",
+                  warehouseName: "Hauptlager",
+                }] };
+              case "enroll":
+                if (!profile || request.stationId !== station.stationId) throw "NOT_FOUND";
+                profile.stationId = station.stationId;
+                profile.stationName = station.stationName;
+                profile.deviceId = station.deviceId;
+                return { stationId: station.stationId, deviceId: station.deviceId };
+              case "finishHardware":
+                if (!profile) throw "NOT_FOUND";
+                profile.hardwareReady = true;
+                return { ready: true };
+              case "scanRecoveries":
+                return { items: [...savedReceipts.values()] };
+              case "saveScanRecovery":
+                if (request.entry) savedReceipts.set(String(request.sessionId), request.entry);
+                else savedReceipts.delete(String(request.sessionId));
+                return null;
               case "context":
                 return {
                   ...station,
@@ -378,10 +426,14 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   );
   await page.goto("/");
   await page.getByLabel("Serveradresse").fill("https://example.invalid");
-  await page.getByLabel("Projekt-ID").fill(projectId);
-  await page
-    .getByRole("button", { name: "Gespeicherte Anmeldung verwenden" })
-    .click();
+  await page.getByRole("button", { name: "Verbindung prüfen" }).click();
+  await expect(page.getByText("Orbit ERP fixture · API kompatibel")).toBeVisible();
+  await page.getByRole("button", { name: "Im Browser anmelden" }).click();
+  await page.getByRole("combobox", { name: "Projekt", exact: true }).selectOption(projectId);
+  await page.getByRole("combobox", { name: "Arbeitsplatz", exact: true }).selectOption({ label: "Hauptlager · Packtisch Nord" });
+  await page.getByLabel("Aktivierungscode").fill("ORBIT-PACK-1:fixture");
+  await page.getByRole("button", { name: "Arbeitsplatz aktivieren" }).click();
+  await page.getByRole("button", { name: "Einrichtung abschließen" }).click();
   await expect(
     page.getByRole("cell", { name: "Werkstatt Linden" }),
   ).toBeVisible();

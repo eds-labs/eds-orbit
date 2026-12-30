@@ -3,7 +3,7 @@ import { publishPackTask } from "./packtisch/assignment.ts";
 import { bindPackPrint, type PackPrintPort } from "../platform/packtisch/print-port.ts";
 import { requireDocumentOutput } from "./erp-workflows/output/access.ts";
 import {
-  acknowledgePrint, claimDevicePrint, inspectDevicePrint, listStationPrintStatus, queuePrint, readPrintPdf,
+  acknowledgePrint, claimDevicePrint, inspectDevicePrint, hasStationPrintWork, listStationPrintStatus, queuePrint, readPrintPdf,
   renewDevicePrint, reprint,
 } from "./erp-workflows/output/print.ts";
 import { wakePrintedRuns } from "./erp-workflows/output/print-wake.ts";
@@ -381,7 +381,7 @@ export const applicationPlatformRoutes: RoutesContribution = (context) => {
 export function registerModules(): ValidatedRegistry {
   bindPackTaskPublisher(publishPackTask);
   const packPrint: PackPrintPort = {
-    requireDocumentOutput, acknowledgePrint, claimDevicePrint, inspectDevicePrint, listStationPrintStatus,
+    requireDocumentOutput, acknowledgePrint, claimDevicePrint, inspectDevicePrint, hasStationPrintWork, listStationPrintStatus,
     queuePrint, readPrintPdf, renewDevicePrint, reprint, wakePrintedRuns,
   };
   bindPackPrint(packPrint);

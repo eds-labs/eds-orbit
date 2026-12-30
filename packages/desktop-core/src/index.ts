@@ -99,3 +99,5 @@ export function browserMockStation(): StationPorts {
 
 export * from "./hardware";
 export { browserHardware } from "./hardware-fixtures";
+
+export * from "./connection";

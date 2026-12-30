@@ -385,11 +385,13 @@ export async function revealCategoryNavigation(page: Page) {
     name: "Category tree",
     exact: true,
   });
-  if (!(await tree.isVisible())) {
-    await page
-      .getByRole("button", { name: "Workspace context", exact: true })
-      .click();
-  }
+  const toggle = page.getByRole("button", {
+    name: "Workspace context",
+    exact: true,
+  });
+  // Wait for either responsive layout to finish rendering before picking its control.
+  await expect(tree.or(toggle).first()).toBeVisible();
+  if (!(await tree.isVisible())) await toggle.click();
   await expect(tree).toBeVisible();
   return tree;
 }

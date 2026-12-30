@@ -24,6 +24,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP PACK 01.G | [PR #238](https://github.com/eds-labs/eds-orbit/pull/238) reached main at `ac6b60c0` with `[skip cd]`. The [acceptance gate](requirements/ap-pack-01-g-acceptance.md) records the integration baseline and checks. |
 | AP PACK 02 | [Connected station acceptance](requirements/ap-pack-02-acceptance.md) tracks the touch workflow, ERP and native verification, and separate pilot gates. |
 | AP PACK 04 | [Development and acceptance evidence](requirements/ap-pack-04-acceptance.md) tracks parcel redistribution, packaging and native shipment binding. Pilot acceptance depends on the final AP PACK 03 contract. |
+| AP DESKTOP 03 | [Installed Packtisch Beta](../desktop/desktop-distribution.md) and [isolated pilot acceptance](../desktop/packtisch-test-environment.md). Full trace capture, reviewed multi-parcel handover and physical device qualification have separate gates. |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
 | AP04-UX.00 | Architecture and integration plan approved. Independent shipping methods, customer shipping prices, tax allocation and internal costing are tracked as subsequent delivery steps. |
 | AP04-UX.01 | **Local acceptance passed.** The scoped worktree is ready for final merge and deployment approval. See [local acceptance below](#ap04-ux01--carrier-and-account-configuration). |

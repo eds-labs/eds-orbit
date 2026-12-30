@@ -313,6 +313,12 @@ export function PacktischAdministration() {
                 {de ? "Kopplungscode" : "Enrollment code"} {invite.code}
               </p>
               <p>
+                <label>
+                  {de ? "Aktivierungscode als Ganzes kopieren" : "Copy the complete activation code"}{" "}
+                  <input readOnly value={`ORBIT-PACK-1:${invite.deviceId}:${invite.code}`} onFocus={(event) => event.currentTarget.select()} />
+                </label>
+              </p>
+              <p>
                 {de ? "Gültig bis" : "Expires"}{" "}
                 {new Date(invite.expiresAt).toLocaleTimeString(locale)}
               </p>

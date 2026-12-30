@@ -39,6 +39,9 @@ import {
   packAction,
   packClaimInput,
   packContextView,
+  packCompatibilityView,
+  packProjectList,
+  packSetupView,
   packDeviceInput,
   packEnrollInput,
   packHeartBeatInput,
@@ -67,7 +70,10 @@ import {
   userFor,
   type Auth,
 } from "../../platform/tenancy/auth.ts";
+import { businessProjectsWhere } from "../../platform/tenancy/member-scope.ts";
+import { packtischActor } from "../../platform/packtisch/oauth.ts";
 import { PROJECT_OWN } from "../../platform/tenancy/permissions.ts";
+import { packPrintPort } from "../../platform/packtisch/print-port.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import { packMaterialOptions } from "./packaging.ts";
 import {
@@ -95,6 +101,10 @@ import {
   type StationBinding,
 } from "./stations.ts";
 
+const setupPrefix = "/api/desktop/v1/packtisch";
+const projectsPath = setupPrefix + "/projects";
+const compatibilityPath = setupPrefix + "/compatibility";
+const projectPage = z.strictObject({ cursor: packId.optional() });
 const stationPrefix = "/api/desktop/v1/projects/:projectId/packtisch";
 const adminPrefix = "/api/projects/:projectId/erp/packtisch";
 const releasePath = adminPrefix + "/tasks/:id/release";
@@ -151,13 +161,16 @@ const stationShipmentView = managedShipmentView.extend({
 
 export function desktopPacktischRequest(req: FastifyRequest) {
   // Desktop authorization never consumes browser cookies.
-  return req.routeOptions.url?.startsWith(stationPrefix) ?? false;
+  const route = req.routeOptions.url;
+  return route === projectsPath || route === compatibilityPath ||
+    (route?.startsWith(stationPrefix) ?? false);
 }
 
 export function packtischRouteUnavailable(config: Config, route: string) {
   return (
     config.ORBIT_PACKTISCH !== "true" &&
-    (route.startsWith(stationPrefix) ||
+    (route === projectsPath || route === compatibilityPath ||
+      route.startsWith(stationPrefix) ||
       (route.startsWith(adminPrefix) && route !== releasePath) ||
       route === pilotPath)
   );
@@ -331,6 +344,66 @@ export function registerPacktischRoutes(
     },
   );
 
+  app.get(compatibilityPath, {
+    config: { openApiResponse: "declared" },
+    schema: { response: { 200: json(packCompatibilityView) } },
+  }, async () => {
+    enabled();
+    return {
+      product: "Orbit ERP",
+      serverVersion: (process.env.ORBIT_VERSION || process.env.npm_package_version || "unknown").slice(0, 120),
+      protocol: { min: 1, max: 1 },
+      minDesktopVersion: "0.2.0-beta.1",
+    };
+  });
+
+  app.get(projectsPath, {
+    ...stationResponse(packProjectList, { device: false }),
+    schema: {
+      ...stationResponse(packProjectList, { device: false }).schema,
+      querystring: json(projectPage),
+    },
+  }, async (req) => {
+    enabled();
+    const userId = await packtischActor(req, config);
+    const { cursor } = projectPage.parse(req.query);
+    const projects = await authDb.project.findMany({
+      where: { ...businessProjectsWhere(userId), archivedAt: null, ...(cursor && { id: { gt: cursor } }) },
+      select: { id: true, name: true, workspace: { select: { name: true } } },
+      orderBy: { id: "asc" },
+      take: 51,
+    });
+    const page = projects.slice(0, 50);
+    return {
+      items: page.map(({ id, name, workspace }) => ({ id, name, workspaceName: workspace.name })),
+      cursor: projects.length > page.length ? page.at(-1)!.id : null,
+    };
+  });
+
+  app.get(stationPrefix + "/setup", stationResponse(packSetupView, { device: false }), (req) =>
+    desktop(req, true, async (tx, s) => {
+      const tenant = packTenant(s);
+      const grants = await tx.packStationGrant.findMany({
+        where: { ...tenant, userId: s.userId, role: { in: ["operator", "supervisor"] } },
+        select: { stationId: true },
+      });
+      const stations = await tx.packWorkstation.findMany({
+        where: { ...tenant, id: { in: grants.map(({ stationId }) => stationId) }, enabled: true },
+        select: { id: true, name: true, site: true, warehouseId: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: 100,
+      });
+      const warehouses = await tx.inventoryWarehouse.findMany({
+        where: { ...tenant, id: { in: stations.map(({ warehouseId }) => warehouseId) } },
+        select: { id: true, name: true },
+      });
+      const names = new Map(warehouses.map(({ id, name }) => [id, name]));
+      return { items: stations.map(({ id, name, site, warehouseId }) => ({
+        id, name, site, warehouseName: names.get(warehouseId) ?? site,
+      })) };
+    }),
+  );
+
   app.get(stationPrefix + "/context", stationResponse(packContextView), (req) =>
     station(req, false, async (tx, s, bound) => {
       const current = await tx.packSession.findFirst({
@@ -344,12 +417,25 @@ export function registerPacktischRoutes(
         orderBy: { updatedAt: "desc" },
         select: { id: true, taskId: true },
       });
+      const openWork = await tx.packSession.findFirst({
+        where: {
+          ...packTenant(s),
+          stationId: bound.station.id,
+          deviceId: bound.deviceId,
+          status: { in: ["active", "checked", "paused"] },
+        },
+        select: { id: true },
+      });
       return {
         projectId: s.projectId,
         stationId: bound.station.id,
         deviceId: bound.deviceId,
         warehouseId: bound.station.warehouseId,
         stationName: bound.station.name,
+        hasOpenWork: openWork !== null,
+        hasPendingPrint: await packPrintPort().hasStationPrintWork(tx, moduleScope(s, "sales"), {
+          site: bound.station.site, workplace: bound.station.id,
+        }),
         role: bound.role,
         ...(config.ORBIT_PACKTISCH_MULTI_PARCEL === "true" && { multiParcel: true }),
         current,
@@ -371,8 +457,8 @@ export function registerPacktischRoutes(
     ),
     (req) =>
       desktop(req, true, (tx, s) => {
-        const { deviceId, code } = packEnrollInput.parse(req.body);
-        return enrollPackDevice(tx, s, deviceId, code);
+        const { deviceId, code, expectedStationId } = packEnrollInput.parse(req.body);
+        return enrollPackDevice(tx, s, deviceId, code, expectedStationId);
       }),
   );
   app.post(

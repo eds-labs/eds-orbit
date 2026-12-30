@@ -16,6 +16,7 @@ export type PackPrintDevice = {
 
 export type PackPrintPort = {
   requireDocumentOutput(): void;
+  hasStationPrintWork(tx: DbTx, s: Scope, location: { site: string; workplace: string }): Promise<boolean>;
   listStationPrintStatus(
     tx: DbTx,
     s: Scope,
