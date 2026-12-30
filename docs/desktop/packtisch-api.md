@@ -73,6 +73,7 @@ Older untracked drafts continue to use the ordinary quantity path.
 
 This change starts `LAG-025` acceptance on the server. Station views,
 GS1 input and the read view for a booked shipment are subsequent work.
+See the [AP PACK 03 acceptance record](../erp/requirements/ap-pack-03-acceptance.md).
 
 ## AP PACK 04 development contract
 
