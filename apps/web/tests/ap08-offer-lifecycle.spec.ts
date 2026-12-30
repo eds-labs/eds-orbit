@@ -221,6 +221,9 @@ test("revises an offer from Quick and full, accepts only the current release and
   await page
     .getByRole("link", { name: "Open full editor", exact: true })
     .click();
+  await expect(
+    form(page).getByRole("link", { name: "Open quick editor", exact: true }),
+  ).toBeVisible();
   await openPositionDetails(positionLine(form(page)));
   await expect(
     form(page).getByRole("textbox", { name: "Service / description", exact: true }),
