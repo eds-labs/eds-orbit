@@ -108,6 +108,8 @@ stored formats and the approved environment's Desktop routes. Validate
 PDF and XML digests, correction context, shipment snapshots and profile
 availability before reopening access. Follow
 [the rollback rehearsal](evidence/AP04-UX.09.F4.md) for the application
-reader procedure. After the later Packtisch integration, the final
-operational artifact must also meet the then-current Packtisch contracts.
+reader procedure. For the Packtisch main baseline at `90259350`, use the verified local
+rollback artifact `177723e623fbe05328fd461528f2959851d87c8a`
+(`ap04-ux/rollback-pack-pilot`). Its route and same-data compatibility
+are recorded in [the final integration check](evidence/AP04-UX.09.F7.md).
 Re-enable affected jobs and project access after confirming a forward fix.

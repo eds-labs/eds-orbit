@@ -8,6 +8,16 @@ The original integration included AP PACK.04 at `c78969b4` through
 during the follow-up. The updated Packtisch baseline entered the local
 candidate at `e3d5441f`.
 
+## Release recommendation
+
+**NO-GO for main integration.** The three repository shards and their
+corrected reruns, the five-migration upgrade, and the expanded-schema
+Packtisch rollback artifact passed. The full browser, ODS and
+backup/restore gates are incomplete. macOS free space reached
+approximately 840 MiB during the guarded restart, and the dedicated
+test services were stopped and removed. The WebKit Studio overflow
+requires a baseline browser reproduction. The release work stays local.
+
 ## Packages and remaining gaps
 
 | Package | Result and implemented scope | Local commit |
@@ -66,23 +76,23 @@ Each row identifies its package-level evidence. The final candidate gates are re
 | 16 Single tax group | .05 native tax and .06 single-rate legacy regression. |
 | 17 Mixed tax groups | .09 native 7%/19% invoice plus correction accepted by official KoSIT. |
 | 18 Rounding | .05 cent distribution, exact gross and unsupported round-trip review. |
-| 19 Offer to order | .06 Sales contract and snapshot evidence. Complete browser replay pending. |
+| 19 Offer to order | .06 native agreement evidence and Chromium WF.09.1 Commerce-to-Sales journey. Dedicated offer lifecycle and PDF regressions await a rerun. |
 | 20 Order amendment | .06 native versioned amendment and .F2 live preview and save on Chromium and WebKit. |
 | 21 Split delivery | .06 native delivery grouping and replay. |
 | 22 Partial invoices | .06 native invoice drafts and open allocations. |
 | 23 Credits and corrections | .09 original-tax quantity correction on goods and both freight positions. |
-| 24 Commerce order import | .06 Commerce and WF.05 contract evidence; full combined browser replay pending. |
+| 24 Commerce order import | .06 and the three Chromium WF.09.1 scenarios. WebKit replay pending. |
 | 25 Packtisch | .06–.08 Pack contract and workflow tests including the AP PACK.04 upstream checkpoint. |
 | 26 Workflow retries | .06 supported workflow and native delivery/invoice replay coverage. |
 | 27 Concurrent invoicing | .06 native issue race returned one successful receipt and one conflict. |
 | 28 Internal-cost rights | .07 owner and restricted roles with cross-project and publication checks. |
 | 29 Tenant isolation | .01–.08 project tests; .09 classifies the three profile tables and checks immutable revision grants. |
-| 30 Orbit Studio | .08 profile editor, table configuration and publish/restore in Chromium. |
-| 31 Design system | .08 shipping surfaces in Chromium and WebKit with light/dark Axe. Full ODS release matrix pending. |
-| 32 MCP | Existing project-scoped Commerce/Logistics contract retained; AP04 MCP permission replay part of the unfinished full run. |
+| 30 Orbit Studio | Chromium manager, navigation and publication suite passed. WebKit route and permission cases passed; mobile profile width needs comparison. |
+| 31 Design system | Scoped shipping and freight Axe cases passed. Clean candidate and main inventory report the same six findings. Full ODS release matrix pending. |
+| 32 MCP | AP04 Commerce and Logistics MCP integration covered by the repository and focused PostgreSQL suites. |
 | 33 Historical documents | .F3 retained the legacy shipping, Commerce and accounting snapshots and original invoice PDF. |
 | 34 Database upgrade | .F3 passed forward migration, unchanged historical values, RLS, idempotence and 245 identical ledger entries on fresh and upgraded databases. |
-| 35 Rollback compatibility | .F4 proved the previous API on data saved by the new runtime. .F7 prepared an artifact for the updated Packtisch baseline. |
+| 35 Rollback compatibility | .F4 and .F7 replayed archived document bytes on compatible application versions. The Packtisch rollback artifact also passed 20 native regressions. |
 
 The native PostgreSQL test in `sales-shipping-readiness.integration.test.ts`
 issued a EUR 248.60 gross invoice for two goods groups and two freight
@@ -125,6 +135,8 @@ Commerce and Desktop v1 OpenAPI files were compared byte-for-byte against
 | .09.F2 | [Offer and revision controls and focused Sales acceptance](AP04-UX.09.F2.md). |
 | .09.F3 | [Fresh database and upgrade rehearsal](AP04-UX.09.F3.md). |
 | .09.F4 | [Paused freight writes, same-data compatibility and rollback procedure](AP04-UX.09.F4.md). |
+| .09.F5 | [Repository, native and browser test results with open gates](AP04-UX.09.F5.md). |
+| .09.F6 | [ODS inventory and Studio browser findings](AP04-UX.09.F6.md). |
 | .09.F7 | [Packtisch main integration and public contract comparison](AP04-UX.09.F7.md). |
 
 The first aggregate run on the original baseline stopped after the host

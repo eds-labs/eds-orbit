@@ -27,6 +27,20 @@ A local rollback artifact for the updated baseline was prepared at
 `177723e623fbe05328fd461528f2959851d87c8a`, tagged locally as
 `ap04-ux/rollback-pack-pilot`. Its parents are the previously accepted
 reader at `bd35397b` and the current Packtisch main at `90259350`.
-The original data rehearsal remains in [F4](AP04-UX.09.F4.md). The release
-decision depends on a same-data replay on the updated artifact and the
-final repository and browser matrix.
+The original data rehearsal remains in [F4](AP04-UX.09.F4.md).
+The updated artifact passed 20 native Desktop authorization, order
+revision, shipment and Commerce tests on the migrated test schema.
+The current production-built candidate also replayed its native mixed
+freight invoice and correction through the updated artifact. It returned
+identical PDF, XML and correction context hashes from the same data.
+
+
+## Release recommendation
+
+**NO-GO for main integration.** The current upstream is included in the
+local candidate. The migration and application rollback evidence is
+recorded. Final WebKit and ODS coverage, selected browser reruns and the
+backup/restore rehearsal still require an isolated test host with adequate
+storage. The remaining WebKit layout finding requires a baseline
+browser reproduction. Use the [release procedure](../architecture-and-release.md)
+after the open gates are resolved.

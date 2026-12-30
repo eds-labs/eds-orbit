@@ -11,7 +11,21 @@ findings. Three are in Desktop Packtisch station CSS, two in Analytics
 reports and one in the Logistics shipment label. These three source files
 are byte-identical to main at `90259350`. The design inventory on the
 clean main worktree reported the same six paths, lines and rule values.
-The browser visual and
-accessibility thresholds remain the repository defaults. The recorded
-installation, browser matrix and any differences belong in this
-checkpoint after execution.
+`pnpm design:delivery` passed on the clean integrated checkout at
+`45bdcc53`. Both inventories reported 5,555 total findings, six new
+according to the checker calibration and 574 resolved.
+Chromium passed the warehouse and shipping navigation, role restriction,
+and Studio profile publication and restoration cases. WebKit passed the
+warehouse and shipping navigation and role restriction. The WebKit
+layout-profile case reported a document scroll width of 893 px at a
+390 px viewport, against the existing 391 px limit. The affected Studio
+source and original assertion match main. A targeted baseline browser
+comparison remains necessary to determine the runtime cause. The proposed
+wait-only assertion change was reverted after its rerun was interrupted.
+
+The final shipping commercial cases verified the mobile native freight
+review with keyboard activation and scoped Axe. The WebKit technical
+account also passed the German dark-mode Axe check. The full ODS
+visual and accessibility release matrix remains open after the host
+storage interruption. The committed screenshot references and thresholds
+are unchanged.

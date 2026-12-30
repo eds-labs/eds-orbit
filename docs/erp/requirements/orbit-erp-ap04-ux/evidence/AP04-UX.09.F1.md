@@ -46,3 +46,21 @@ PostgreSQL used approximately 106 MiB after initialization. The existing
 shipping-master PostgreSQL suite passed both tests. Local logs are under
 `.runtime/ap04-ux/`. The overall release exercise and final cleanup are
 recorded separately in AP04-UX.09.F.
+
+
+## Final host capacity and teardown
+
+The initial acceptance used the dedicated AP04-UX PostgreSQL and Redis
+pair for all three repository shards and subsequent native regression
+checks. The PostgreSQL data filesystem stayed below 1 GiB of its 4 GiB
+allocation. No WAL-space failure occurred in either dedicated fixture.
+
+Later, macOS free space fell below 2 GiB and swap allocation grew from
+12 GiB to 14 GiB. The browser pipeline was stopped and its two labelled
+services removed. A sequential restart on a clean disposable database
+completed both shipping operation browser cases. The free-space guard
+then stopped the WebKit Studio rerun at approximately 840 MiB available.
+The guard shut down the owned browser processes and removed the labelled
+PostgreSQL and Redis containers and synthetic credentials. The earlier
+AP04.12 definitions, the running Paperless services, and the pre-existing
+Docker images and volumes were preserved.
