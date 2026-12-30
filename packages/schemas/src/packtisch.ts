@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stockTraceCode } from "./inventory-manual-movements.ts";
 import { salesPickListPreviewView } from "./sales-pick-list.ts";
 
 export const packId = z.uuid().toLowerCase();
@@ -91,7 +92,31 @@ export const packMutation = z.strictObject({
 });
 export const packPosition = z.strictObject({ lineId: packId, itemId: packId });
 const quantity = z.string().regex(/^\d{1,9}(?:\.\d{1,6})?$/);
+const packTraceIdentity = z.strictObject({
+  kind: z.enum(["serial", "lot"]),
+  code: stockTraceCode,
+});
+const packTraceCapture = z.discriminatedUnion("kind", [
+  packTraceIdentity.extend({ kind: z.literal("serial"), expiryDate: z.iso.date().optional() }),
+  packTraceIdentity.extend({
+    kind: z.literal("lot"),
+    quantity: z.int().positive().max(999_999_999),
+    expiryDate: z.iso.date().optional(),
+  }),
+]);
 export const packAction = z.discriminatedUnion("type", [
+  packMutation.extend({
+    type: z.literal("trace"),
+    pieceId: packId,
+    position: packPosition,
+    trace: packTraceCapture,
+  }),
+  packMutation.extend({
+    type: z.literal("remove-trace"),
+    pieceId: packId,
+    position: packPosition,
+    trace: packTraceIdentity,
+  }),
   packMutation.extend({
     type: z.literal("scan"),
     pieceId: packId,
@@ -127,7 +152,14 @@ export const packResolveInput = packMutation.extend({
   action: z.enum(["resume", "takeover", "release"]),
   reason: z.string().trim().min(3).max(400),
 });
-const receiptPosition = packPosition.extend({ quantity });
+const receiptPosition = packPosition.extend({
+  quantity,
+  traces: z.array(z.strictObject({
+    traceId: packId,
+    quantity,
+    confirmedExpiryDate: z.iso.date().optional(),
+  })).min(1).optional(),
+});
 export const packDraftSchema = z.strictObject({
   activePiece: packId,
   pieces: z

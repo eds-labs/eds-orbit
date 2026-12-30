@@ -13,12 +13,13 @@ import {
 } from "../../../../../packages/schemas/src/packtisch.ts";
 import { salesPickListPreviewView } from "../../../../../packages/schemas/src/sales-pick-list.ts";
 import {
+  activeOrderPickLock,
+  assertPickStockRetained,
   bookDispatchDelivery,
   previewDispatchDelivery,
   readDispatchDeliveryAssistant,
 } from "../sales/contract.ts";
-import { activeOrderPickLock } from "../sales/contract.ts";
-import { INVENTORY_WRITE } from "../inventory/contract.ts";
+import { INVENTORY_WRITE, readTrackingPolicy } from "../inventory/contract.ts";
 import { audit, DomainError, hash } from "../../platform/shared.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
@@ -27,19 +28,22 @@ import {
   withPackDelivery,
 } from "../../platform/packtisch/assignments.ts";
 import type { StationBinding } from "./stations.ts";
+import {
+  assertPackedTraces,
+  capturePackTrace,
+  positionKey as keyOf,
+  removePackTrace,
+  requiresTrace,
+  type PickPosition as Position,
+} from "./traces.ts";
 
 const leaseMs = 120_000;
 const leaseEnd = () => new Date(Date.now() + leaseMs);
 const open = ["active", "checked"];
 const snapshotSchema = z.object({ plan: salesPickListPreviewView });
-type Position = z.infer<
-  typeof salesPickListPreviewView
->["groups"][number]["positions"][number];
 type Session = NonNullable<
   Awaited<ReturnType<DbTx["packSession"]["findFirst"]>>
 >;
-const keyOf = ({ lineId, itemId }: { lineId: string; itemId: string }) =>
-  `${lineId}:${itemId}`;
 const decimal = (n: string) => new Prisma.Decimal(n);
 
 function sessionView(row: Session) {
@@ -534,15 +538,7 @@ function setQuantity(
   const piece = draft.pieces.find(({ id }) => id === pieceId);
   const relevant = positions.filter((position) => keyOf(position) === key);
   if (!piece || !relevant.length) throw new DomainError("NOT_FOUND", 404);
-  if (
-    relevant.some(
-      (position) =>
-        position.traceId ||
-        position.lotNumber ||
-        position.serialNumber ||
-        position.expiryDate,
-    )
-  )
+  if (relevant.some(requiresTrace))
     throw new DomainError("PACKTISCH_TRACE_REQUIRES_NATIVE_REVIEW", 409);
   const current = piece.positions.find((position) => keyOf(position) === key);
   const total = packed(draft, key)
@@ -696,25 +692,33 @@ export async function mutatePackSession(
         decimal(input.quantity),
       );
       break;
-    case "scan": {
+    case "scan":
+    case "trace": {
       try {
-        const position = await scanPosition(
-          tx,
-          s,
-          positions,
-          draft,
-          input.code,
-        );
-        const current = draft.pieces
-          .find((piece) => piece.id === input.pieceId)
-          ?.positions.find((item) => keyOf(item) === keyOf(position));
-        setQuantity(
-          draft,
-          positions,
-          input.pieceId,
-          keyOf(position),
-          decimal(current?.quantity ?? "0").plus(1),
-        );
+        if (input.type === "trace") {
+          const position = positions.find((entry) => keyOf(entry) === keyOf(input.position));
+          if (!position || !requiresTrace(position))
+            throw new DomainError("PACKTISCH_TRACE_NOT_RESERVED", 409);
+          const sales = moduleScope(s, "sales");
+          const active = await activeOrderPickLock(tx, sales, task.orderId);
+          if (active?.id !== task.pickId)
+            throw new DomainError("PACKTISCH_PICK_CHANGED", 409);
+          await assertPickStockRetained(tx, sales, task.orderId, [position.lineId]);
+          const policy = await readTrackingPolicy(tx, moduleScope(s, "inventory"), position.articleId);
+          capturePackTrace(draft, positions, input, policy);
+        } else {
+          const position = await scanPosition(tx, s, positions, draft, input.code);
+          const current = draft.pieces
+            .find((piece) => piece.id === input.pieceId)
+            ?.positions.find((item) => keyOf(item) === keyOf(position));
+          setQuantity(
+            draft,
+            positions,
+            input.pieceId,
+            keyOf(position),
+            decimal(current?.quantity ?? "0").plus(1),
+          );
+        }
       } catch (error) {
         if (
           !(error instanceof DomainError) ||
@@ -729,6 +733,9 @@ export async function mutatePackSession(
       }
       break;
     }
+    case "remove-trace":
+      removePackTrace(draft, positions, input);
+      break;
     case "check":
     case "book": {
       if (
@@ -745,6 +752,14 @@ export async function mutatePackSession(
       )
         throw new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409);
       const assistant = await taskAssistant(tx, s, task);
+      const tracedArticles = new Set(positions.filter(requiresTrace).map(({ articleId }) => articleId));
+      const inventory = moduleScope(s, "inventory");
+      const policies = new Map(await Promise.all(
+        [...tracedArticles].map(async (articleId) =>
+          [articleId, await readTrackingPolicy(tx, inventory, articleId)] as const,
+        ),
+      ));
+      assertPackedTraces(draft, positions, policies);
       const booking = {
         deliveredOn: assistant.deliveredOn,
         dispatchToken: assistant.dispatchToken,
@@ -813,7 +828,7 @@ export async function mutatePackSession(
     changed,
     input.requestId,
     requestHash,
-    input.type === "scan"
+    input.type === "scan" || input.type === "trace"
       ? { requestId: input.requestId, outcome: "accepted" }
       : undefined,
   );

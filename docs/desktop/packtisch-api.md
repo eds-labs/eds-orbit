@@ -50,6 +50,30 @@ This local implementation covers the desktop portions of ERP requirements
 the broader traced inventory and multi-parcel workflows have their own
 acceptance packages.
 
+## AP PACK 03 trace evidence
+
+The station submits a `trace` action on the existing session action route.
+The request identifies a piece and pick position with `lineId` and `itemId`.
+A serial capture supplies the printed serial code for one unit. A lot capture
+supplies the printed lot code and a positive whole number of units. For a
+required date, send the date observed on the label as `expiryDate`.
+
+The server checks the current Sales pick and Inventory allocations, assigns
+available confirmed trace slices to the piece in pick order, and saves the
+trace IDs and quantities in the existing draft. A `remove-trace` action clears
+the given serial or lot from that piece and position before booking. Both
+commands use the existing request ID, revision and lease generation. The
+session observation endpoint reports accepted or rejected trace captures by
+request ID, including after a lost response.
+
+Packing checks and booking require exact totals for each confirmed trace per
+position, including the date evidence required by Inventory. The existing
+Sales booking remains the owner of the delivery and its Inventory movements.
+Older untracked drafts continue to use the ordinary quantity path.
+
+This change starts `LAG-025` acceptance on the server. Station views,
+GS1 input and the read view for a booked shipment are subsequent work.
+
 ## Rollback and handoff
 
 Stop assigning new work before disabling the Packtisch feature. Revoke affected devices or pilot grants and follow the recorded verification flow for every open pack, shipment or print attempt. Keep the Sales owner guard deployed until protected orders have been resolved. If returning to an auth build without the MFA feature, first suspend affected pilot access and invalidate its active sessions and grants. Preserve native receipts and the AP02 journal during any application downgrade.

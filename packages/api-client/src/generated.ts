@@ -345507,6 +345507,13 @@ export interface operations {
                                         /** Format: uuid */
                                         itemId: string;
                                         quantity: string;
+                                        traces?: {
+                                            /** Format: uuid */
+                                            traceId: string;
+                                            quantity: string;
+                                            /** Format: date */
+                                            confirmedExpiryDate?: string;
+                                        }[];
                                     }[];
                                 }[];
                                 checkedToken: string | null;
@@ -345614,6 +345621,13 @@ export interface operations {
                                         /** Format: uuid */
                                         itemId: string;
                                         quantity: string;
+                                        traces?: {
+                                            /** Format: uuid */
+                                            traceId: string;
+                                            quantity: string;
+                                            /** Format: date */
+                                            confirmedExpiryDate?: string;
+                                        }[];
                                     }[];
                                 }[];
                                 checkedToken: string | null;
@@ -345776,6 +345790,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -345831,6 +345852,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -345986,6 +346014,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -346041,6 +346076,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -346155,6 +346197,55 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    requestId: string;
+                    generation: number;
+                    revision: number;
+                    /** @enum {string} */
+                    type: "trace";
+                    /** Format: uuid */
+                    pieceId: string;
+                    position: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** Format: uuid */
+                        itemId: string;
+                    };
+                    trace: {
+                        /** @enum {string} */
+                        kind: "serial";
+                        code: string;
+                        /** Format: date */
+                        expiryDate?: string;
+                    } | {
+                        /** @enum {string} */
+                        kind: "lot";
+                        code: string;
+                        quantity: number;
+                        /** Format: date */
+                        expiryDate?: string;
+                    };
+                } | {
+                    /** Format: uuid */
+                    requestId: string;
+                    generation: number;
+                    revision: number;
+                    /** @enum {string} */
+                    type: "remove-trace";
+                    /** Format: uuid */
+                    pieceId: string;
+                    position: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** Format: uuid */
+                        itemId: string;
+                    };
+                    trace: {
+                        /** @enum {string} */
+                        kind: "serial" | "lot";
+                        code: string;
+                    };
+                } | {
                     /** Format: uuid */
                     requestId: string;
                     generation: number;
@@ -346286,6 +346377,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -346341,6 +346439,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -346506,6 +346611,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;
@@ -346561,6 +346673,13 @@ export interface operations {
                                     /** Format: uuid */
                                     itemId: string;
                                     quantity: string;
+                                    traces?: {
+                                        /** Format: uuid */
+                                        traceId: string;
+                                        quantity: string;
+                                        /** Format: date */
+                                        confirmedExpiryDate?: string;
+                                    }[];
                                 }[];
                             }[];
                             checkedToken: null | string;

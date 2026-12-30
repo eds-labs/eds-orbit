@@ -1,3 +1,6 @@
+import type { PackAction } from "../../../packages/schemas/src/packtisch.ts";
+import { changeTrackingPolicy, readTrackingPolicy } from "../src/modules/inventory/tracking-policy.ts";
+import { postTrackedMovement } from "../src/modules/inventory/tracked-movements.ts";
 import { salesPickListPreviewView } from "../../../packages/schemas/src/sales-pick-list.ts";
 import { claimPackBarcode, mutatePackSession, packQueue, packRecoveries, readPackSession, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
 import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
@@ -1104,4 +1107,224 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     }
   });
 
+  it("binds two parcels to the exact reserved lot slices and posts each trace once", async () => {
+    vi.stubEnv("ORBIT_PACKTISCH", "true");
+    vi.stubEnv("ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID", fixture.workspaceId);
+    try {
+      const lot = "PACK-TRACE-LOT";
+      const expiryDate = "2099-01-15";
+      const item = await fixture.run(async (tx, scope) => {
+        const method = await tx.logisticsShippingMethod.update({
+          where: { id: shippingMethodId },
+          data: { active: true, labelFormat: "pdf" },
+        });
+        await tx.logisticsCarrierAccount.update({
+          where: { id: method.accountId! },
+          data: {
+            capabilities: { tracking: false, pdfLabel: true, insurance: false },
+          },
+        });
+        const item = await createStockItem(tx, scope, {
+          sku: `PACK-${randomUUID()}`,
+          variant: "Synthetic dated lot",
+          unit: "piece",
+          location: "Test warehouse",
+        });
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({
+          where: { id: item.id },
+          select: { articleId: true },
+        });
+        const tracking = await readTrackingPolicy(tx, scope, articleId);
+        await changeTrackingPolicy(tx, scope, articleId, {
+          ...tracking,
+          mode: "lot",
+          rotation: "fefo",
+          expiryRequired: true,
+        });
+        for (const quantity of [3, 3]) {
+          await postTrackedMovement(tx, scope, item.id, {
+            kind: "receipt",
+            externalKey: randomUUID(),
+            reason: "Synthetic lot intake",
+            quantity,
+            lotCode: lot,
+            expiresOn: expiryDate,
+          });
+        }
+        return item;
+      });
+      const { id: orderId } = await okay<{ id: string }>(
+        request("POST", "/order-drafts/save-and-release", {
+          requestId: randomUUID(),
+          draft: orderDraft(item.id),
+        }),
+      );
+      const path = `/orders/${orderId}/shipping-readiness`;
+      await okay(policy(path, 0, true));
+      const pick = salesPickListPreviewView.parse(
+        await okay(request("POST", `/orders/${orderId}/pick-list/preview`, {})),
+      );
+      const reserved = pick.groups.flatMap(({ positions }) => positions);
+      expect(reserved).toHaveLength(2);
+      expect(
+        reserved.every((row) => row.lotNumber === lot && row.traceId),
+      ).toBe(true);
+      const warehouseId = pick.groups[0]!.warehouseId;
+      const station = await fixture.run(
+        async (tx, scope): Promise<StationBinding> => {
+          const tenant = {
+            projectId: scope.projectId,
+            workspaceId: scope.workspaceId,
+          };
+          await tx.projectModule.upsert({
+            where: {
+              workspaceId_projectId_moduleId: {
+                ...tenant,
+                moduleId: "packtisch",
+              },
+            },
+            create: {
+              ...tenant,
+              moduleId: "packtisch",
+              moduleVersion: "1.0.0",
+              enabled: true,
+            },
+            update: { enabled: true },
+          });
+          const route = { ...tenant, warehouseId, methodId: shippingMethodId };
+          if (
+            !(await tx.packPilotRoute.findFirst({
+              where: { ...route, enabled: true },
+            }))
+          )
+            await tx.packPilotRoute.create({
+              data: { ...route, id: randomUUID(), enabled: true },
+            });
+          return {
+            station: await tx.packWorkstation.create({
+              data: {
+                ...tenant,
+                id: randomUUID(),
+                name: "Synthetic trace workstation",
+                site: "Test",
+                warehouseId,
+                enabled: true,
+              },
+            }),
+            deviceId: randomUUID(),
+            role: "supervisor",
+          };
+        },
+      );
+      const ready = await read(path);
+      await okay(claim(path, ready.readinessToken!));
+      const session = await fixture.run((tx, scope) =>
+        claimPackBarcode(tx, scope, station, `ORBIT:${orderId}`),
+      );
+      const submit = (action: PackAction) =>
+        fixture.run((tx, scope) =>
+          mutatePackSession(tx, scope, station, session.id, action),
+        );
+      const next = ({
+        generation,
+        revision,
+      }: Pick<typeof session, "generation" | "revision">) => ({
+        generation,
+        revision,
+        requestId: randomUUID(),
+      });
+      const position = { lineId: ready.lines[0]!.lineId, itemId: item.id };
+      const firstPiece = session.draft.activePiece;
+      await expect(
+        submit({
+          ...next(session),
+          type: "quantity",
+          pieceId: firstPiece,
+          position,
+          quantity: "6",
+        }),
+      ).rejects.toMatchObject({
+        code: "PACKTISCH_TRACE_REQUIRES_NATIVE_REVIEW",
+      });
+      const wrongDate = {
+        ...next(session),
+        type: "trace",
+        pieceId: firstPiece,
+        position,
+        trace: { kind: "lot", code: lot, quantity: 4, expiryDate: "2099-01-16" },
+      } as const;
+      const rejected = await submit(wrongDate);
+      expect(rejected).toMatchObject({
+        revision: session.revision,
+        observation: { outcome: "rejected", reason: "PACKTISCH_EXPIRY_MISMATCH" },
+      });
+      expect(await submit(wrongDate)).toEqual(rejected);
+      const capture = {
+        ...next(session),
+        type: "trace",
+        pieceId: firstPiece,
+        position,
+        trace: { kind: "lot", code: lot, quantity: 4, expiryDate },
+      } as const;
+      const first = await submit(capture);
+      expect(await submit(capture)).toEqual(first);
+      expect(first.draft.pieces[0]!.positions[0]).toMatchObject({
+        quantity: "4",
+        traces: [
+          { traceId: reserved[0]!.traceId, quantity: "3" },
+          { traceId: reserved[1]!.traceId, quantity: "1" },
+        ],
+      });
+      const measurements = {
+        dimensionsMm: [200, 150, 100] as [number, number, number],
+        weightG: 1000,
+        packagingId: null,
+      };
+      const measured = await submit({
+        ...next(first),
+        type: "piece",
+        pieceId: firstPiece,
+        ...measurements,
+      });
+      await expect(
+        submit({ ...next(measured), type: "check" }),
+      ).rejects.toMatchObject({ code: "PACKTISCH_QUANTITY_INCOMPLETE" });
+      const secondPiece = randomUUID();
+      const added = await submit({
+        ...next(measured),
+        type: "piece",
+        pieceId: secondPiece,
+        ...measurements,
+      });
+      const filled = await submit({
+        ...next(added),
+        type: "trace",
+        pieceId: secondPiece,
+        position,
+        trace: { kind: "lot", code: lot, quantity: 2, expiryDate },
+      });
+      const checked = await submit({ ...next(filled), type: "check" });
+      const book = { ...next(checked), type: "book" } as const;
+      const booked = await submit(book);
+      expect(booked.deliveryId).toBeTruthy();
+      expect(await submit(book)).toEqual(booked);
+      const movements = await fixture.run((tx) =>
+        tx.inventoryStockTraceMovement.findMany({
+          where: { itemId: item.id, delta: { lt: 0 } },
+          select: { traceId: true, delta: true },
+          orderBy: { traceId: "asc" },
+        }),
+      );
+      expect(movements).toEqual(
+        reserved
+          .map(({ traceId, quantity }) => ({
+            traceId,
+            delta: -Number(quantity),
+          }))
+          .sort((a, b) => a.traceId!.localeCompare(b.traceId!)),
+      );
+    } finally {
+      vi.stubEnv("ORBIT_PACKTISCH", "false");
+    }
+  });
 });

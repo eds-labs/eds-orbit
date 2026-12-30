@@ -640,4 +640,4 @@ export { displaySalesShippingCharge } from "./line-amounts.ts";
 export { releasedOrderSnapshot } from "./release-order.ts";
 export { SETTINGS as SALES_SETTINGS } from "./permissions.ts";
 export { bookDispatchDelivery, previewDispatchDelivery, readDispatchDeliveryAssistant } from "./delivery-assistant.ts";
-export { activeOrderPickLock } from "./pick-lock.ts";
+export { activeOrderPickLock, assertPickStockRetained } from "./pick-lock.ts";
