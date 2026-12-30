@@ -33,4 +33,10 @@ export { createPositionReturn, readReturnContext } from "./returns.ts";
 export { READ as LOGISTICS_READ } from "./permissions.ts";
 export { resolveShippingMethodForShipment } from "./shipping-master.ts";
 export { dispatchManagedShipment, managedShipmentView } from "./managed-shipment.ts";
-export { confirmShipmentPackaging, selectShipmentPackaging } from "./shipment-packaging.ts";
+export {
+  assertShipmentPackagingMeasures,
+  confirmShipmentPackaging,
+  selectShipmentPackaging,
+} from "./shipment-packaging.ts";
+export { activePackaging, viewPackaging } from "./packaging-catalog.ts";
+export { requireParcelPlanIsolation } from "./parcel-lines.ts";

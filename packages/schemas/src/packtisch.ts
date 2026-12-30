@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { stockTraceCode } from "./inventory-manual-movements.ts";
+import { storedParcelPositions } from "./logistics-parcel-lines.ts";
 import { salesPickListPreviewView } from "./sales-pick-list.ts";
 
 export const packId = z.uuid().toLowerCase();
@@ -89,9 +90,15 @@ export const packMutation = z.strictObject({
   requestId: packId,
   generation: z.int().positive(),
   revision: z.int().positive(),
+  contractVersion: z.literal(4).optional(),
 });
 export const packPosition = z.strictObject({ lineId: packId, itemId: packId });
 const quantity = z.string().regex(/^\d{1,9}(?:\.\d{1,6})?$/);
+const tracePortion = z.strictObject({ traceId: packId, quantity });
+const materialSelection = z.strictObject({
+  itemId: packId,
+  traceId: packId.optional(),
+});
 const packTraceIdentity = z.strictObject({
   kind: z.enum(["serial", "lot"]),
   code: stockTraceCode,
@@ -129,6 +136,19 @@ export const packAction = z.discriminatedUnion("type", [
     quantity,
   }),
   packMutation.extend({
+    type: z.literal("move"),
+    sourcePieceId: packId,
+    targetPieceId: packId,
+    position: packPosition,
+    contents: z.discriminatedUnion("kind", [
+      z.strictObject({ kind: z.literal("quantity"), quantity }),
+      z.strictObject({
+        kind: z.literal("trace"),
+        traces: z.array(tracePortion).min(1).max(100),
+      }),
+    ]),
+  }),
+  packMutation.extend({
     type: z.literal("piece"),
     pieceId: packId,
     packagingId: packId.nullable(),
@@ -140,6 +160,10 @@ export const packAction = z.discriminatedUnion("type", [
       ])
       .nullable(),
     weightG: z.int().positive().max(10000000).nullable(),
+    inspectionConfirmed: z.literal(true).optional(),
+    expectedPackagingVersion: z.int().positive().optional(),
+    material: materialSelection.optional(),
+    weightSource: z.enum(["scale", "manual"]).optional(),
   }),
   packMutation.extend({ type: z.literal("active-piece"), pieceId: packId }),
   packMutation.extend({ type: z.literal("remove-piece"), pieceId: packId }),
@@ -154,22 +178,30 @@ export const packResolveInput = packMutation.extend({
 });
 const receiptPosition = packPosition.extend({
   quantity,
-  traces: z.array(z.strictObject({
-    traceId: packId,
-    quantity,
+  traces: z.array(tracePortion.extend({
     confirmedExpiryDate: z.iso.date().optional(),
   })).min(1).optional(),
 });
 export const packDraftSchema = z.strictObject({
   activePiece: packId,
+  nextPieceNumber: z.int().positive().max(2_147_483_647).optional(),
   pieces: z
     .array(
       z.strictObject({
         id: packId,
+        number: z.int().positive().max(2_147_483_647).optional(),
         packagingId: packId.nullable(),
         dimensionsMm: z.tuple([z.int(), z.int(), z.int()]).nullable(),
         weightG: z.int().nullable(),
+        weightSource: z.enum(["scale", "manual"]).optional(),
+        material: materialSelection.optional(),
+        inspection: z.strictObject({
+          fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+          packagingVersion: z.int().positive().nullable(),
+        }).optional(),
+        inspectionCurrent: z.boolean().optional(),
         positions: z.array(receiptPosition).max(100),
+        shipmentLines: storedParcelPositions.optional(),
       }),
     )
     .min(1)
@@ -229,6 +261,7 @@ export const packContextView = z.strictObject({
   warehouseId: packId,
   stationName: z.string(),
   role: packRole,
+  multiParcel: z.boolean().optional(),
   current: z.strictObject({ id: packId, taskId: packId }).nullable(),
 });
 export const packPackagingView = z.strictObject({
@@ -241,9 +274,27 @@ export const packPackagingView = z.strictObject({
       outerWidthMm: z.number(),
       outerHeightMm: z.number(),
       tareGrams: z.number(),
+      version: z.number().int().positive().optional(),
+      maxPayloadGrams: z.number().int().positive().optional(),
       trackMaterial: z.boolean(),
     }),
   ),
+});
+export const packMaterialQuery = z.strictObject({ itemId: packId.optional() });
+export const packMaterialView = z.strictObject({
+  positions: z.array(z.strictObject({
+    itemId: packId,
+    available: z.int().positive(),
+    traceRequired: z.boolean(),
+    locationCode: z.string(),
+  })),
+  traces: z.array(z.strictObject({
+    traceId: packId,
+    serialNumber: z.string().nullable(),
+    lotCode: z.string().nullable(),
+    expiresOn: z.iso.date().nullable(),
+    available: z.int().positive(),
+  })),
 });
 export type PackDraft = z.infer<typeof packDraftSchema>;
 export type PackAction = z.infer<typeof packAction>;

@@ -149,6 +149,7 @@ const baseConfigSchema = z.object({
   // Nothing is registered and /api/auth behaves as before while "false".
   ORBIT_MCP_OAUTH: z.enum(["false", "true"]).default("false"),
   ORBIT_PACKTISCH: z.enum(["false", "true"]).default("false"),
+  ORBIT_PACKTISCH_MULTI_PARCEL: z.enum(["false", "true"]).default("false"),
   ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID: unset(z.uuid().optional()),
   // Dynamic client registration (RFC 7591) on top of CIMD; closed by default.
   ORBIT_MCP_DCR: z.enum(["false", "true"]).default("false"),

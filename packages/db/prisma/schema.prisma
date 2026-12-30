@@ -6122,6 +6122,7 @@ handedOverAt DateTime? @db.Timestamptz(3)
 workflowTrackingCheckedAt DateTime? @db.Timestamptz(3)
 workflowReplacesId String? @db.Uuid
 @@unique([projectId, id])
+@@unique([workspaceId, projectId, id, deliveryId], map: "FinanceShipment_delivery_scope_key")
 @@unique([projectId, externalKey])
 @@unique([projectId, providerReference])
 @@unique([projectId, labelFileId])
@@ -9295,7 +9296,23 @@ model PackSession {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
   @@unique([workspaceId, projectId, taskId])
+  @@unique([workspaceId, projectId, id, deliveryId], map: "PackSession_delivery_scope_key")
   @@index([workspaceId, projectId, stationId, status])
+}
+
+model PackPieceShipment {
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  sessionId   String   @db.Uuid
+  pieceId     String   @db.Uuid
+  generation  Int
+  deliveryId  String   @db.Uuid
+  shipmentId  String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([workspaceId, projectId, sessionId, pieceId, generation])
+  @@unique([workspaceId, projectId, shipmentId], map: "PackPieceShipment_scope_shipment_key")
+  @@index([workspaceId, projectId, sessionId, deliveryId], map: "PackPieceShipment_session_delivery_idx")
 }
 
 model PackReceipt {

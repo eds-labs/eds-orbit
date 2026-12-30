@@ -277,6 +277,22 @@ export async function regulatoryItems(
   return (await regulatoryItemsByPosition(tx, s, positions, stockQuantityUnit)).flat();
 }
 
+export function regulatoryLineArticles(
+  line: RegulatoryLine & { description: string },
+  articles: RegulatoryItem[],
+) {
+  const set = storedSetSnapshot({ ...line, itemId: line.itemId ?? null });
+  return {
+    lineId: line.id,
+    description: line.description,
+    unitCode: articles[0]?.unit ?? null,
+    articleIds: [...new Set(articles.map(({ articleId }) => articleId))],
+    physicalArticleIds: [...new Set(
+      (set ? articles.slice(1) : articles).map(({ articleId }) => articleId),
+    )],
+  };
+}
+
 export async function regulatoryItemsByPosition(
   tx: DbTx,
   s: Scope,

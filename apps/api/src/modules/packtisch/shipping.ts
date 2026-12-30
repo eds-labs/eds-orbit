@@ -23,6 +23,7 @@ import { authorize } from "../../platform/tenancy/permissions.ts";
 import { DomainError } from "../../platform/shared.ts";
 import { packTenant } from "../../platform/packtisch/assignments.ts";
 import { packPrintPort } from "../../platform/packtisch/print-port.ts";
+import { requireCurrentPackInspection, requirePackMaterial } from "./packaging.ts";
 import type { StationBinding } from "./stations.ts";
 
 export const packShipmentInput = z.strictObject({
@@ -60,22 +61,102 @@ async function bookedPack(
   return { row, task, deliveryId: row.deliveryId, tenant };
 }
 
+function initialShipmentKey(sessionId: string, pieceId: string) {
+  return `packtisch:${sessionId}:${pieceId}`;
+}
+
+export async function assertPackLabelSource(
+  tx: DbTx,
+  s: Scope,
+  station: StationBinding,
+  shipmentId: string,
+) {
+  const scope = packTenant(s);
+  const shipment = await tx.financeShipment.findFirst({
+    where: { ...scope, id: shipmentId, originShipmentId: null },
+    select: { deliveryId: true, cancellationState: true, externalKey: true },
+  });
+  const session = shipment && await tx.packSession.findFirst({
+    where: {
+      ...scope,
+      deliveryId: shipment.deliveryId,
+      stationId: station.station.id,
+      status: "booked",
+    },
+    select: { id: true, draft: true },
+  });
+  if (!shipment || !session) throw new DomainError("NOT_FOUND", 404);
+  const draft = packDraftSchema.parse(session.draft);
+  if (draft.nextPieceNumber !== undefined) {
+    await requirePackShipmentBinding(tx, s, session.id, shipmentId);
+    if (shipment.cancellationState !== "active")
+      throw new DomainError("PACKTISCH_SHIPMENT_NOT_ACTIVE", 409);
+    throw new DomainError("PACKTISCH_LABEL_REVIEW_REQUIRED", 409);
+  }
+  if (!draft.pieces.some((piece) => shipment.externalKey === initialShipmentKey(session.id, piece.id)))
+    throw new DomainError("NOT_FOUND", 404);
+  if (shipment.cancellationState !== "active")
+    throw new DomainError("PACKTISCH_SHIPMENT_NOT_ACTIVE", 409);
+}
+
+async function requirePackShipmentBinding(
+  tx: DbTx,
+  s: Scope,
+  sessionId: string,
+  shipmentId: string,
+) {
+  const scope = packTenant(s);
+  const bound = await tx.packPieceShipment.findFirst({
+    where: { ...scope, sessionId, shipmentId },
+  });
+  if (!bound) throw new DomainError("NOT_FOUND", 404);
+  const current = await tx.packPieceShipment.findFirst({
+    where: { ...scope, sessionId, pieceId: bound.pieceId },
+    orderBy: { generation: "desc" },
+  });
+  if (current?.shipmentId !== shipmentId)
+    throw new DomainError("PACKTISCH_SHIPMENT_NOT_ACTIVE", 409);
+  return bound;
+}
+
 export async function packShipmentStatus(
   tx: DbTx,
   s: Scope,
   station: StationBinding,
   id: string,
 ) {
-  const { deliveryId } = await bookedPack(tx, s, station, id);
+  const { row, deliveryId, tenant } = await bookedPack(tx, s, station, id);
   const logistics = moduleScope(s, "logistics");
+  const draft = packDraftSchema.parse(row.draft);
+  const bindings = draft.nextPieceNumber !== undefined
+    ? await tx.packPieceShipment.findMany({
+      where: { ...tenant, sessionId: id, deliveryId },
+      orderBy: { generation: "desc" },
+    })
+    : null;
+  const byPiece = new Map(
+    draft.pieces.flatMap((piece) => {
+      const current = bindings?.find(({ pieceId }) => pieceId === piece.id);
+      return current ? [[piece.id, current.shipmentId] as const] : [];
+    }),
+  );
   const existing = await tx.financeShipment.findMany({
-    where: { ...packTenant(s), deliveryId },
-    select: { id: true },
+    where: {
+      ...tenant,
+      deliveryId,
+      originShipmentId: null,
+      ...(bindings
+        ? { id: { in: [...byPiece.values()] } }
+        : { externalKey: { in: draft.pieces.map(({ id: pieceId }) => initialShipmentKey(id, pieceId)) } }),
+    },
+    select: { id: true, cancellationState: true },
     orderBy: { id: "asc" },
   });
+  const active = existing.filter(({ cancellationState }) => cancellationState === "active");
   const shipments = await Promise.all(
-    existing.map((shipment) => managedShipmentView(tx, logistics, shipment.id)),
+    active.map((shipment) => managedShipmentView(tx, logistics, shipment.id)),
   );
+  const stateByShipment = new Map(existing.map(({ id, cancellationState }) => [id, cancellationState]));
   const printJobs = await packPrintPort().listStationPrintStatus(
     tx,
     moduleScope(s, "sales"),
@@ -87,7 +168,15 @@ export async function packShipmentStatus(
         : []),
     ],
   );
-  return { deliveryId, shipments, printJobs };
+  return {
+    deliveryId, shipments, printJobs,
+    ...(bindings && {
+      pieces: draft.pieces.map(({ id: pieceId }) => {
+        const shipmentId = byPiece.get(pieceId) ?? null;
+        return { pieceId, shipmentId, cancellationState: shipmentId ? stateByShipment.get(shipmentId) ?? null : null };
+      }),
+    }),
+  };
 }
 
 export async function preparePackShipment(
@@ -96,8 +185,9 @@ export async function preparePackShipment(
   station: StationBinding,
   id: string,
   input: z.output<typeof packShipmentInput>,
+  multiParcel = false,
 ) {
-  const { pieceId, packagingReviewed } = input;
+  const { pieceId } = input;
   const { row, task, deliveryId, tenant } = await bookedPack(
     tx,
     s,
@@ -106,11 +196,34 @@ export async function preparePackShipment(
   );
   const logistics = moduleScope(s, "logistics");
   authorize(logistics, LOGISTICS_WRITE);
-  const piece = packDraftSchema
-    .parse(row.draft)
-    .pieces.find((piece) => piece.id === pieceId);
+  const draft = packDraftSchema.parse(row.draft);
+  const piece = draft.pieces.find((piece) => piece.id === pieceId);
   if (!piece?.dimensionsMm || !piece.weightG || !piece.positions.length)
     throw new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409);
+  const requireInspection = draft.nextPieceNumber !== undefined;
+  const existingLink = requireInspection
+    ? await tx.packPieceShipment.findFirst({
+      where: { ...tenant, sessionId: id, pieceId },
+      orderBy: { generation: "desc" },
+    })
+    : null;
+  if (existingLink) {
+    const shipment = await tx.financeShipment.findFirst({
+      where: { ...tenant, id: existingLink.shipmentId, deliveryId, originShipmentId: null },
+      select: { cancellationState: true },
+    });
+    if (shipment?.cancellationState !== "active")
+      throw new DomainError("PACKTISCH_SHIPMENT_NOT_ACTIVE", 409);
+    return managedShipmentView(tx, logistics, existingLink.shipmentId);
+  }
+  if (requireInspection && !multiParcel)
+    throw new DomainError("PACKTISCH_MULTI_PARCEL_DISABLED", 409);
+  if (requireInspection && !piece.shipmentLines?.length)
+    throw new DomainError("PACKTISCH_DELIVERY_PORTION_MISMATCH", 409);
+  const inspected = requireInspection
+    ? await requireCurrentPackInspection(tx, logistics, piece, task)
+    : null;
+  const packagingReviewed = requireInspection || input.packagingReviewed;
   const { defaultRecipient } = await fulfilmentReference(
     tx,
     logistics,
@@ -125,7 +238,7 @@ export async function preparePackShipment(
     );
   const parsed = createManagedShipmentInput.safeParse({
     deliveryId,
-    externalKey: `packtisch:${id}:${pieceId}`,
+    externalKey: initialShipmentKey(id, pieceId),
     methodId: task.methodId,
     methodVersion: task.methodRevision,
     parcel: {
@@ -135,7 +248,7 @@ export async function preparePackShipment(
       widthMm,
       heightMm,
     },
-    lines: [...portions].map(([lineId, quantity]) => ({
+    lines: piece.shipmentLines ?? [...portions].map(([lineId, quantity]) => ({
       lineId,
       quantity: quantity.toNumber(),
     })),
@@ -145,6 +258,9 @@ export async function preparePackShipment(
   const existing = await tx.financeShipment.findFirst({
     where: { ...tenant, deliveryId, externalKey: parsed.data.externalKey },
   });
+
+  if (requireInspection && existing)
+    throw new DomainError("PACKTISCH_SHIPMENT_UNBOUND", 409);
 
   const method = await tx.logisticsShippingMethod.findFirst({
     where: {
@@ -176,16 +292,23 @@ export async function preparePackShipment(
         manualReviewConfirmed: packagingReviewed,
       });
     }
-    if (
-      packagingReviewed &&
-      !packaging.trackMaterial &&
-      !previous?.confirmedAt
-    ) {
+    if (packagingReviewed && !previous?.confirmedAt && (requireInspection || !packaging.trackMaterial)) {
+      if (requireInspection)
+        await requirePackMaterial(tx, s, station.station.warehouseId, piece, inspected, new Map());
       await confirmShipmentPackaging(tx, logistics, shipment.shipmentId, {
         requestKey: piece.id,
         confirmed: true,
+        ...(requireInspection && piece.material && {
+          materialItemId: piece.material.itemId,
+          traceId: piece.material.traceId,
+        }),
       });
     }
+  }
+  if (requireInspection) {
+    await tx.packPieceShipment.create({
+      data: { ...tenant, sessionId: id, pieceId, deliveryId, shipmentId: shipment.shipmentId, generation: 1 },
+    });
   }
   return shipment;
 }
@@ -199,6 +322,7 @@ export async function handoverPackShipment(
 ) {
   const { deliveryId, tenant } = await bookedPack(tx, s, station, id);
   const { shipmentId, requestId, ...body } = input;
+  await assertPackLabelSource(tx, s, station, shipmentId);
   const shipment = await tx.financeShipment.findFirst({
     where: { ...tenant, deliveryId, id: shipmentId },
   });

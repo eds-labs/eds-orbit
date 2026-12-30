@@ -81,7 +81,7 @@ export {
   validatePackagingPreferenceUnit,
 } from "./packaging-material.ts";
 export { salesStockIndicators } from "./sales-stock-indicators.ts";
-export { readTrackingPolicy } from "./tracking-policy.ts";
+export { readTrackingPolicy, readTrackingSlices } from "./tracking-policy.ts";
 export {
   adoptReplenishmentToDraft,
   readAcceptedReplenishmentDraft,

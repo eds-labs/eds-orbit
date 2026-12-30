@@ -302,7 +302,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
               .replace(/\{[^}]+\}/g, () => randomUUID()),
           })),
         );
-      expect(endpoints).toHaveLength(21);
+      expect(endpoints).toHaveLength(22);
+      expect(endpoints).toContainEqual({
+        method: "GET",
+        path: expect.stringMatching(/^\/packaging\/[\da-f-]{36}\/material$/),
+      });
       for (const { method, path } of endpoints) {
         const payload = method === "POST" ? {} : undefined;
         expect(

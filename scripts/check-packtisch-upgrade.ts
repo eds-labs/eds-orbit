@@ -151,11 +151,16 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
     upgraded.filter(({ migration_name }) => baselineNames.has(migration_name)),
     baselineLedger,
   );
-  assert.equal(
-    upgraded.filter(({ migration_name }) =>
-      migration_name.includes("_packtisch_"),
-    ).length,
-    4,
+  assert.deepEqual(
+    upgraded.map(({ migration_name }) => migration_name)
+      .filter((name) => name.includes("_packtisch_")),
+    [
+      "202612280001_packtisch_pilot_mfa",
+      "202612280002_packtisch_stations",
+      "202612280003_packtisch_queue_priority",
+      "202612290006_packtisch_project_lifecycle",
+      "202612300002_packtisch_piece_shipment",
+    ],
   );
   deploy();
   assert.deepEqual(await ledger(database), upgraded);

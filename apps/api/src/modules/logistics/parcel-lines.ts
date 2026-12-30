@@ -55,11 +55,20 @@ export async function requireParcelIsolation(
     deliveryId,
     positions,
   );
-  const issue = parcelIsolationIssue(
-    lineArticles,
-    await flaggedArticles(tx, scope, lineArticles),
-  );
-  if (issue) throw new DomainError(issue.code, 409);
+  await requireParcelPlanIsolation(tx, scope, [{ articles: lineArticles }]);
+}
+
+export async function requireParcelPlanIsolation(
+  tx: DbTx,
+  scope: Scope,
+  pieces: readonly { pieceId?: string; articles: readonly Line[] }[],
+) {
+  const flagged = await flaggedArticles(tx, scope, pieces.flatMap(({ articles }) => articles));
+  for (const { pieceId, articles } of pieces) {
+    const issue = parcelIsolationIssue(articles, flagged);
+    if (issue)
+      throw Object.assign(new DomainError(issue.code, 409), { detail: { ...issue, pieceId } });
+  }
 }
 
 export async function assignedParcelQuantities(
