@@ -371,6 +371,29 @@ if (operation === "seed") {
         });
         const taxClassId = taxClasses.find(({ managedKind }) => managedKind === "standard")?.id;
         if (!taxClassId) throw new Error("Missing the managed standard tax class");
+        await tx.inventoryUnit.create({
+          data: {
+            ...positionTenant,
+            code: "hour",
+            label: "Hour",
+            dimension: "time",
+            factorNumerator: "3600",
+            factorDenominator: "1",
+          },
+        });
+        const service = await tx.inventoryArticle.create({
+          data: {
+            ...positionTenant,
+            id: randomUUID(),
+            sku: "AP08-SERVICE-TAX",
+            name: "Synthetic taxable service",
+            unit: "hour",
+            baseUnitCode: "hour",
+            articleType: "service",
+            stockMode: "none",
+            taxClassId,
+          },
+        });
         const sku = "AP08-GRID";
         const unit = "piece";
         const article = await tx.inventoryArticle.create({
@@ -491,6 +514,7 @@ if (operation === "seed") {
           itemId: variants[0]!.id,
           issuerId: issuer.id,
           cartonItemId: cartonPosition.id,
+          serviceArticleId: service.id,
           ...(representatives && {
             customerPartnerId: partner.id,
             representativePartners,

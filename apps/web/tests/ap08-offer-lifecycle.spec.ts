@@ -27,7 +27,7 @@ function fixture() {
   } = JSON.parse(readFileSync(SEED, "utf8")) as {
     positionProjectId: string;
     projectId: string;
-    positions: { customerId: string; issuerId: string };
+    positions: { customerId: string; issuerId: string; serviceArticleId: string };
   };
   return {
     offers: `/p/${id}/sales/offers`,
@@ -80,7 +80,7 @@ test("revises an offer from Quick and full, accepts only the current release and
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  const { offers, detail, api, other, customerId, issuerId } = fixture();
+  const { offers, detail, api, other, customerId, issuerId, serviceArticleId } = fixture();
   const base = `${api}/finance/sales/offers`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -112,26 +112,45 @@ test("revises an offer from Quick and full, accepts only the current release and
   }
   await delivery.selectOption("custom");
   await draft
+    .getByRole("combobox", { name: "Fulfilment method", exact: true })
+    .selectOption("service");
+  await draft
+    .getByLabel("Destination country (ISO code)", { exact: true })
+    .fill("DE");
+  await draft
     .getByLabel("Delivery terms text", { exact: true })
     .fill("Agreed local handover");
   await draft
     .getByRole("region", { name: "More conditions", exact: true })
     .getByRole("button", { name: "Close", exact: true })
     .click();
+  const firstLine = positionLine(draft);
+  await firstLine
+    .getByRole("combobox", { name: "Item or service", exact: true })
+    .fill("AP08-SERVICE-TAX");
+  await page
+    .locator(`[role="option"][data-choice-id="article:${serviceArticleId}"]`)
+    .click();
+  await openPositionDetails(firstLine);
   await draft
-    .getByLabel("Service / description", { exact: true })
+    .getByRole("textbox", { name: "Service / description", exact: true })
     .fill("Synthetic first revision");
   await draft.getByLabel("Quantity", { exact: true }).fill("1.5");
-  await draft.getByLabel("Unit", { exact: true }).fill("hour");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
   await openPositionDetails(positionLine(draft));
-  await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  const taxRate = draft.getByLabel("Tax rate (%)", { exact: true });
+  await expect(taxRate).toHaveValue("19");
+  await expect(taxRate).not.toBeEditable();
   await expect(draft.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const firstWrite = postResponse(page, base);
   await draft.getByRole("button", { name: "Save draft", exact: true }).click();
   const first = await firstWrite;
   expect(first.status(), await first.text()).toBe(200);
   const saved = (await first.json()) as OfferIdentity;
+  expect(saved.snapshot.lines[0]).toMatchObject({
+    unitSnapshot: { unitCode: "hour" },
+    taxBasisPoints: 1900,
+  });
   await page.getByRole("link", { name: "Review offer", exact: true }).click();
   await expect(
     full(page).getByText("Draft", { exact: true }).first(),
@@ -164,7 +183,9 @@ test("revises an offer from Quick and full, accepts only the current release and
     .getByRole("button", { name: "Create revision", exact: true })
     .click();
   const quickEditor = form(page);
-  const description = quickEditor.getByLabel("Service / description", {
+  await openPositionDetails(positionLine(quickEditor));
+  const description = positionLine(quickEditor).getByRole("textbox", {
+    name: "Service / description",
     exact: true,
   });
   await description.fill("Discard this quick revision");
@@ -191,16 +212,18 @@ test("revises an offer from Quick and full, accepts only the current release and
   await quickEditor
     .getByRole("button", { name: "Discard changes", exact: true })
     .click();
+  await openPositionDetails(positionLine(quickEditor));
   await expect(description).toHaveValue("Synthetic first revision");
   await expect(invalidPayment).toHaveCount(0);
   await form(page)
-    .getByLabel("Service / description", { exact: true })
+    .getByRole("textbox", { name: "Service / description", exact: true })
     .fill("Synthetic shared revision");
   await page
     .getByRole("link", { name: "Open full editor", exact: true })
     .click();
+  await openPositionDetails(positionLine(form(page)));
   await expect(
-    form(page).getByLabel("Service / description", { exact: true }),
+    form(page).getByRole("textbox", { name: "Service / description", exact: true }),
   ).toHaveValue("Synthetic shared revision");
   await expect(
     form(page).getByLabel("Valid through", { exact: true }),
@@ -592,7 +615,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
 }, testInfo) => {
   test.skip(mode !== "studio");
   test.setTimeout(150_000);
-  const { offers, api, customerId } = fixture();
+  const { offers, api, customerId, serviceArticleId } = fixture();
   const base = `${api}/finance/sales/offers`;
   await signIn(page);
   await page.goto(offers);
@@ -606,6 +629,7 @@ test("applies and restores a Quick publication with native lifecycle controls at
       snapshot: {
         businessType: "B2B",
         currency: "EUR",
+        destination: { kind: "service", country: "DE" },
         recipient: {
           name: "Synthetic Studio customer with a long label",
           address: "9 Offer Road",
@@ -613,8 +637,10 @@ test("applies and restores a Quick publication with native lifecycle controls at
         },
         lines: [
           {
+            articleId: serviceArticleId,
             description: "Synthetic local work",
             quantity: 1,
+            unit: "hour",
             unitNet: "20.00",
             taxBasisPoints: 1900,
           },
@@ -769,8 +795,8 @@ test("applies and restores a Quick publication with native lifecycle controls at
       .click();
     await expect(form(page)).toBeVisible();
     await form(page)
-      .getByLabel("Service / description", { exact: true })
-      .fill("Save before switching layout profile");
+      .getByLabel("Net unit price", { exact: true })
+      .fill("25.00");
     await form(page)
       .getByRole("button", { name: "More actions", exact: true })
       .click();
