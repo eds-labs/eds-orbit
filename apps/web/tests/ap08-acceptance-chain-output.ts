@@ -110,7 +110,7 @@ export async function inspectAndSend(
   } satisfies Record<SalesOutputKind, string>;
   const to = addresses[kind];
   await expect(recipient).toHaveValue(to);
-  const subject = `Acceptance ${kind} ${document.reference}`;
+  const subject = `Acceptance ${kind} ${document.reference} (${id})`;
   await composer
     .getByRole("textbox", { name: "Subject", exact: true })
     .fill(subject);
