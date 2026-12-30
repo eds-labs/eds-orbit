@@ -29,6 +29,7 @@ Object.assign(process.env, {
   ORBIT_ENTITLEMENT_MODE: "internal",
   ORBIT_MODULES: "true",
   ORBIT_MODULE_ROLES: "true",
+  ...(process.env.E2E_AP04_08C === "1" ? { ORBIT_CONNECTIONS: "true" } : {}),
   ORBIT_AGENTS: "true",
   ORBIT_ADMINISTRATION: "true",
   ORBIT_ACCOUNT: "true",
