@@ -1,3 +1,4 @@
+import { bindingFreightLines, validateFrozenShippingAgreement } from "./freight-agreement.ts";
 import type { CommerceStockHandoff } from "../../../../../packages/schemas/src/commerce-stock.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { assertAutomaticDocumentTaxRoute, assertDocumentTaxReady, resolveDocumentTaxes } from "./document-tax.ts";
@@ -67,7 +68,7 @@ import {
   orderShippingChargeLineId,
   resolveOrderShippingCharge,
 } from "./order-shipping-charge.ts";
-import { displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
+import { displayShippingAgreement, displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
 import { offerScope } from "./offer-lifecycle.ts";
 import { regulatoryItems, saleDestination } from "./operations-context.ts";
 import {
@@ -325,7 +326,8 @@ async function prepareOrderRelease(
       }, draft.lines)
     : draft.lines;
   assertDocumentTaxReady(draft.lines, verifiedLines);
-  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+  if (draft.shippingAgreement) validateFrozenShippingAgreement(draft.shippingAgreement, verifiedLines);
+  const shippingCharge = draft.shippingAgreement ? undefined : await resolveOrderShippingCharge(tx, s, {
     methodId: draft.terms?.deliveryDetails?.shippingMethod?.id,
     currency: draft.currency,
     taxContext: draft.taxContext,
@@ -356,7 +358,14 @@ async function prepareOrderRelease(
       unit: "C62",
     };
   })();
-  if (shippingLine) {
+  const freightLines = draft.shippingAgreement
+    ? bindingFreightLines(order.id, draft.shippingAgreement, contentLanguage)
+    : shippingLine ? [shippingLine] : [];
+  if (verifiedLines.length + freightLines.length > 100)
+    throw new DomainError("SALES_SHIPPING_LINE_LIMIT", 422);
+  if (freightLines.some(({ id }) => verifiedLines.some((line) => line.id === id)))
+    throw new DomainError("SALES_ORDER_DRAFT_INVALID", 409);
+  for (const shippingLine of freightLines) {
     quantityLines.push({
       ...scope,
       orderId: order.id,
@@ -375,10 +384,12 @@ async function prepareOrderRelease(
       setSnapshot: null,
     });
   }
-  const commercialLines = shippingLine ? [...verifiedLines, shippingLine] : verifiedLines;
+  const commercialLines = [...verifiedLines, ...freightLines];
+  const freightTotals = draft.shippingAgreement ? displayShippingAgreement(draft.currency, draft.shippingAgreement) : undefined;
   const amounts = {
     ...salesLineTotals({ currency: draft.currency, lines: commercialLines }),
     ...(shippingCharge && { shipping: displaySalesShippingCharge(draft.currency, shippingCharge) }),
+    ...(freightTotals && { shipping: freightTotals }),
   };
   const paymentConditions = draft.terms
     ? draft.terms.paymentConditions
@@ -434,6 +445,8 @@ async function prepareOrderRelease(
   );
   const snapshot = releasedOrderSnapshot.parse({
     schemaVersion: 1,
+    ...(draft.shippingAgreement && { shippingAgreement: draft.shippingAgreement }),
+    ...(draft.terms?.freight && { freightTerms: draft.terms.freight }),
     ...(priceProvenance.length && { priceProvenance }),
     customerId: draft.customerId,
     ...(draft.customerReferences && { customerReferences: draft.customerReferences }),

@@ -1,3 +1,4 @@
+import { freightGroupLineId } from "./freight-agreement.ts";
 import { positionArticleNumbers } from "./position-article-numbers.ts";
 import { salesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { z } from "zod";
@@ -598,6 +599,8 @@ export async function readSalesRecord(
       const freightLineId = !order.offerId && frozenOrder?.amounts?.shipping
         ? orderShippingChargeLineId(id)
         : undefined;
+      const freightGroups = new Set(frozenOrder?.shippingAgreement?.tax?.groups
+        .map(({ key }) => freightGroupLineId(id, key)) ?? []);
       const discountApproval = frozenOrder?.lines.some(({ discountBasisPoints }) => discountBasisPoints)
         ? await readSalesDiscountApprovalForSource(tx, s, order.offerId ? { kind: "offer_order", id: order.offerId }
           : { kind: order.immediateSale ? "immediate_sale" : "draft_release", id })
@@ -733,7 +736,7 @@ export async function readSalesRecord(
               ...(sourceDraftLineId && { sourceDraftLineId }),
               ...(itemId && { itemId }),
               ...(articleId && { articleId }),
-              ...(freightLineId && sourceDraftLineId === freightLineId && { shippingCharge: true as const }),
+              ...(sourceDraftLineId && (sourceDraftLineId === freightLineId || freightGroups.has(sourceDraftLineId)) && { shippingCharge: true as const }),
               quantity,
               reserved: normalizeSalesQuantity(line.reserved),
               delivered: normalizeSalesQuantity(line.delivered),

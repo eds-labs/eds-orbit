@@ -369,6 +369,23 @@ test("maintains two shipping accounts and records a managed handover with requir
   await expect(draftEditor.getByTestId("sales-total-gross")).toHaveText(
     "65.45 EUR",
   );
+  await draftEditor.getByLabel("Confirmed parcel count").fill("2");
+  await draftEditor.getByLabel("Agreed shipping charge").fill("12.00");
+  await draftEditor.getByLabel("Reason for the agreed charge").fill("Synthetic freight agreement");
+  const saveFreight = page.waitForResponse((response) =>
+    response.url().endsWith(`/order-drafts/${editableDraft.id}`) && response.request().method() === "PATCH",
+  );
+  await draftEditor.getByRole("button", { name: "Save draft", exact: true }).click();
+  const freightResponse = await saveFreight;
+  expect(freightResponse.ok(), await freightResponse.text()).toBe(true);
+  expect(await freightResponse.json()).toMatchObject({
+    shippingAgreement: { source: "manual", methodId: method.id, packageCount: 2 },
+    amounts: { shipping: { net: "12.00", tax: "2.28", gross: "14.28" } },
+  });
+  await page.reload();
+  await expect(draftEditor.getByLabel("Confirmed parcel count")).toHaveValue("2");
+  await expect(draftEditor.getByText("Saved shipping charge incl. tax 14.28 EUR")).toBeVisible();
+  await expect(draftEditor.getByTestId("sales-total-gross")).toHaveText("73.78 EUR");
   const draft = await book<{ id: string; version: number }>(
     sales + "/order-drafts",
     {

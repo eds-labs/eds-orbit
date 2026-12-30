@@ -35,6 +35,7 @@ export type DraftCustomerValues = {
   paymentMethod: DraftPaymentChoice | null;
   paymentTerm: DraftPaymentChoice | null;
   shippingMethodId?: string;
+  freight?: { packages: string; amount: string; basis: "net" | "gross"; reason: string };
   deliveryTerms: string;
   dispatchInstructions: string;
 };
@@ -86,6 +87,12 @@ export function draftCustomerValues(
     paymentMethod: paymentChoice(terms?.paymentConditions?.method),
     paymentTerm: paymentChoice(terms?.paymentConditions?.term),
     shippingMethodId: terms?.deliveryDetails?.shippingMethod?.id,
+    ...(terms?.freight && { freight: {
+      packages: String(terms.freight.packageCount ?? ""),
+      amount: terms.freight.manualPrice?.amount ?? "",
+      basis: terms.freight.manualPrice?.basis ?? "net",
+      reason: terms.freight.manualPrice?.reason ?? "",
+    } }),
     deliveryTerms: terms?.deliveryDetails?.deliveryTerms ?? "",
     dispatchInstructions: terms?.deliveryDetails?.dispatchInstructions ?? "",
   };
@@ -133,7 +140,18 @@ export function applyDraftCustomerDefaults<T extends DraftCustomerValues>(
 export function serializeDraftCustomerTerms(
   values: DraftCustomerValues,
 ): SalesOrderDraftTermsInput {
+  const freight = values.freight;
+  const amount = freight?.amount.trim();
   return {
+    ...(values.shippingMethodId && freight && (freight.packages || amount || freight.reason.trim()) && {
+      freight: {
+        ...(freight.packages && { packageCount: Number(freight.packages) }),
+        ...((amount || freight.reason.trim()) && { manualPrice: {
+          amount: (amount ?? "").replace(",", "."), currency: values.currency,
+          basis: freight.basis, reason: freight.reason.trim(),
+        } }),
+      },
+    }),
     ...(values.contentLanguage && { contentLanguage: values.contentLanguage }),
     ...(values.shippingAddress && {
       shippingAddress:
@@ -187,6 +205,9 @@ export function patchDraftCustomerTerms(
       paymentTermId: current?.paymentTermId ?? null,
     }),
     ...(current?.shippingMethodId !== prior?.shippingMethodId && { shippingMethodId: current?.shippingMethodId ?? null }),
+    ...(JSON.stringify(current?.freight) !== JSON.stringify(prior?.freight) && {
+      freight: current?.freight ?? null,
+    }),
     ...(refreshPayment && { refreshPaymentConditions: true }),
     ...(Object.keys(deliveryDetails).length > 0 && { deliveryDetails }),
   };

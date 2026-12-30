@@ -1,3 +1,4 @@
+export { quoteConfiguredShippingMethod } from "./shipping-simulator.ts";
 export { activeSalesShipmentPreparation } from './sales-shipment-status.ts';
 export { readShippingClassesForShipment } from "./shipping-classes.ts";
 export * from "./service.ts";

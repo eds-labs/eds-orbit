@@ -815,6 +815,109 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     }
   });
 
+  it("requires Sales price approval for a manual freight amount", async () => {
+    const draft = orderDraft(await stock(0));
+    const response = await request("POST", "/order-drafts", {
+      ...draft,
+      terms: {
+        ...draft.terms,
+        freight: { manualPrice: {
+          amount: "20.00", currency: "EUR", basis: "net", reason: "Synthetic agreement",
+        } },
+      },
+    }, "editor");
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: "ORDER_PRICE_OVERRIDE_FORBIDDEN" } });
+  });
+
+  it("binds mixed freight once per tax group across deliveries and concurrent issuance", async () => {
+    const itemIds = [await stock(2), await stock(2)];
+    await fixture.run(async (tx, scope) => {
+      const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
+      for (const [index, points] of [1900, 700].entries()) {
+        const { articleId } = await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemIds[index]! } });
+        const { id } = await tx.erpTaxClass.create({ data: {
+          ...tenant, id: randomUUID(), code: `FREIGHT-${points}`, name: `Synthetic ${points}`,
+        } });
+        await tx.erpTaxClassRate.create({ data: {
+          ...tenant, id: randomUUID(), taxClassId: id, countryCode: "DE",
+          basisPoints: points, effectiveFrom: new Date("2020-01-01"),
+        } });
+        await tx.inventoryArticle.update({ where: { id: articleId! }, data: { taxClassId: id } });
+      }
+    });
+    const first = orderDraft(itemIds[0]!);
+    const second = orderDraft(itemIds[1]!);
+    const draft = await okay<SalesOrderDraftView>(request("POST", "/order-drafts", {
+      ...first,
+      terms: {
+        ...first.terms,
+        freight: { packageCount: 2, manualPrice: {
+          amount: "20.00", currency: "EUR", basis: "net", reason: "Synthetic agreement",
+        } },
+      },
+      lines: [first.lines[0]!, second.lines[0]!].map((line) => ({ ...line, quantity: 2, unitNet: "50.00" })),
+    }));
+    expect(draft.amounts.shipping).toEqual({ net: "20.00", tax: "2.60", gross: "22.60" });
+    expect(draft.shippingAgreement?.packageCount).toBe(2);
+    const released = await okay<{ id: string }>(request("POST", "/order-drafts/save-and-release", {
+      draftId: draft.id, requestId: randomUUID(), patch: { expectedVersion: draft.version },
+    }));
+    const path = `/orders/${released.id}`;
+    const record = salesRecordView.parse(await okay(request("GET", `/records/order/${released.id}`)));
+    const [normal, reduced] = record.lines.filter(({ shippingCharge }) => !shippingCharge);
+    expect(record.lines.filter(({ shippingCharge }) => shippingCharge)).toHaveLength(2);
+    expect(record.lines.filter(({ shippingCharge }) => shippingCharge).map(({ reserved }) => reserved)).toEqual([0, 0]);
+    const deliveredOn = new Date().toISOString().slice(0, 10);
+    const deliver = (lineId: string, quantity: number, externalKey = randomUUID()) =>
+      okay<{ id: string; lines: { lineId: string; quantity: number }[] }>(request("POST", path + "/deliver", {
+        externalKey, deliveredOn, lines: [{ lineId, quantity }],
+      }));
+    const key = randomUUID();
+    const normalDelivery = await deliver(normal!.id!, 1, key);
+    expect(normalDelivery.lines).toHaveLength(2);
+    expect(await deliver(normal!.id!, 1, key)).toEqual(normalDelivery);
+    const remainder = await deliver(normal!.id!, 1);
+    expect(remainder.lines).toEqual([expect.objectContaining({ lineId: normal!.id, quantity: 1 })]);
+    const reducedDelivery = await deliver(reduced!.id!, 2);
+    expect(reducedDelivery.lines).toHaveLength(2);
+
+    async function prepareInvoice(delivery: typeof normalDelivery) {
+      const row = await okay<{ id: string; version: number }>(request("POST", "/invoice-drafts", {
+        deliveryId: delivery.id, requestId: randomUUID(), currency: "EUR", lines: delivery.lines.filter(({ lineId }) => lineId === normal!.id || lineId === reduced!.id).map(
+          ({ lineId, quantity }) => ({ lineId, quantity }),
+        ),
+      }));
+      const base = `/invoice-drafts/${row.id}`;
+      const input = { expectedVersion: row.version, issuerReleaseId, issueDate: deliveredOn, dueDate: deliveredOn };
+      const { approvalHash } = await okay<{ approvalHash: string }>(request("POST", base + "/issue-preview", input));
+      const body = { ...input, requestId: randomUUID(), approvalHash, confirmed: true };
+      return () => request("POST", base + "/issue", body);
+    }
+    const normalIssue = await prepareInvoice(normalDelivery);
+    const competingIssue = await prepareInvoice(normalDelivery);
+    const race = await Promise.all([normalIssue(), competingIssue()]);
+    expect(race.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
+    const winner = race[0]!.statusCode === 200 ? normalIssue : competingIssue;
+    const invoice = race.find(({ statusCode }) => statusCode === 200)!.json<{ id: string }>();
+    expect((await okay<{ id: string }>(winner())).id).toBe(invoice.id);
+    const snapshot = ({ id }: { id: string }) =>
+      okay<{ snapshot: unknown }>(request("GET", `/invoices/${id}`));
+    expect((await snapshot(invoice)).snapshot).toMatchObject({
+      lines: expect.arrayContaining([expect.objectContaining({ unitNet: "10.00", taxBasisPoints: 1900 })]),
+    });
+    expect((await snapshot(await okay<{ id: string }>((await prepareInvoice(reducedDelivery))()))).snapshot).toMatchObject({
+      lines: expect.arrayContaining([expect.objectContaining({ unitNet: "10.00", taxBasisPoints: 700 })]),
+    });
+    expect((await snapshot(await okay<{ id: string }>((await prepareInvoice(remainder))()))).snapshot).toMatchObject({ lines: [expect.objectContaining({ unitNet: "50.00" })] });
+    await fixture.run(async (tx) => {
+      const freightAllocations = await tx.salesInvoiceAllocation.findMany({
+        where: { orderId: released.id, orderLineId: { in: record.lines.filter(({ shippingCharge }) => shippingCharge).map(({ id }) => id!) } },
+      });
+      expect(freightAllocations).toHaveLength(2);
+    });
+  });
+
   it("reports missing shipping prerequisites and never offers unreserved stock", async () => {
     const missingMethod = await release(10, { withMethod: false });
     const withoutMethod = await read(missingMethod.path);

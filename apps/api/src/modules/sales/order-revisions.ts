@@ -43,7 +43,8 @@ import {
   selectOfferPaymentConditions,
 } from "./customer-conditions.ts";
 import { requireModule } from "./gate.ts";
-import { displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
+import { displayShippingAgreement, displaySalesShippingCharge, salesLineTotals } from "./line-amounts.ts";
+import { assertFreightOverrideAccess, bindingFreightLines, freightGroupLineId, isAgreementFreight, prepareShippingAgreement } from "./freight-agreement.ts";
 import { resolveOrderDraftTerms } from "./order-draft-terms.ts";
 import { pinOrderDraftPrices, refreshOrderRevisionBookPrice } from "./order-draft-prices.ts";
 import { readSalesDiscountRule } from "./discount-approvals.ts";
@@ -202,6 +203,8 @@ async function prepare(
   const candidates = input.lines.map((request) => {
     const line = byId.get(request.lineId);
     if (!line) throw new DomainError("NOT_FOUND", 404);
+    if (input.kind !== "cancellation" && isAgreementFreight(order, line))
+      throw new DomainError("ORDER_REVISION_SHIPPING_CHARGE_MANAGED", 409);
     const value =
       "quantity" in request
         ? projectOpenOrderLineAdjustment(line, {
@@ -327,6 +330,16 @@ async function prepare(
     original,
     source.lineIds,
   );
+  if (original.shippingAgreement?.tax?.status === "resolved") {
+    const groups = original.shippingAgreement.tax.groups;
+    const available = new Set(afterLines.flatMap(({ document }) => document.id ? [document.id] : []));
+    for (const { line, value } of changed) {
+      if (isAgreementFreight(order, line) && positive(value.outstanding))
+        throw new DomainError("ORDER_REVISION_SHIPPING_CHARGE_MANAGED", 409);
+    }
+    if (groups.some(({ key, sources }) => available.has(freightGroupLineId(order.offerId ?? orderId, key)) &&
+      !sources.some(({ lineId }) => available.has(lineId)))) throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+  }
   if (input.kind === "amendment") {
     await requireRevisionDiscountEligibility(tx, s, [], afterLines, byId);
     if (amendmentPartnerId) {
@@ -403,6 +416,8 @@ async function prepare(
     lines: afterLines.map(({ document }) => document),
     amounts: {
       ...afterAmounts,
+      ...(original.shippingAgreement && afterLines.some(({ lineId }) => isAgreementFreight(order, byId.get(lineId)!)) &&
+        { shipping: displayShippingAgreement(original.currency, original.shippingAgreement) }),
       ...(freightDocument && { shipping: displaySalesShippingCharge(original.currency, freightDocument) }),
     },
   };
@@ -835,7 +850,7 @@ export async function saveOrderRevision(
   for (const change of input.lines) {
     const line = linesById.get(change.lineId);
     if (!line) throw new DomainError("NOT_FOUND", 404);
-    if (line.id === freight?.id)
+    if (line.id === freight?.id || isAgreementFreight(order, line))
       throw new DomainError("ORDER_REVISION_SHIPPING_CHARGE_MANAGED", 409);
     if (invoiced.has(line.id) && !positive(addSalesQuantities(line.delivered, line.performed)))
       throw new DomainError("ORDER_REVISION_HISTORICAL_LINE", 409);
@@ -856,8 +871,11 @@ export async function saveOrderRevision(
     businessType: original.businessType,
     destination: destination ?? undefined,
   };
+  const groupedRows = new Map(order.lines.filter((line) => isAgreementFreight(order, line))
+    .map((line) => [line.sourceDraftLineId ?? line.sourceOfferLineId!, line]));
+  const groupedIds = new Set([...groupedRows.values()].map(({ id }) => id));
   const existing = documentLines(order.lines, changes, original, source.lineIds)
-    .filter(({ lineId }) => lineId !== freight?.id);
+    .filter(({ lineId }) => lineId !== freight?.id && !groupedIds.has(lineId));
   const hasOpenQuantity = (lineId: string) =>
     positive((changes.get(lineId) ?? linesById.get(lineId)!).outstanding);
   if (taxChanged) {
@@ -939,7 +957,7 @@ export async function saveOrderRevision(
   ];
   const shippingGoods = openGoods.length ? openGoods : goods;
   const oldFreight = freight && priorById.get(freight.id);
-  const shippingCharge = freightBound || !shipmentChange
+  const shippingCharge = original.shippingAgreement || input.freightTerms ? undefined : freightBound || !shipmentChange
     ? oldFreight && { unitNet: oldFreight.unitNet, taxBasisPoints: oldFreight.taxBasisPoints, taxEvidence: oldFreight.taxEvidence }
     : shippingGoods.length > 0 ? await resolveOrderShippingCharge(tx, s, {
         methodId: terms?.deliveryDetails?.shippingMethod?.id, currency: original.currency,
@@ -951,17 +969,47 @@ export async function saveOrderRevision(
         ...shippingCharge, id: freightSourceId, quantity: 1 as const, unit: "C62",
         description: original.contentLanguage?.startsWith("de") ? "Versandkosten" : "Shipping",
       };
+  let agreement = original.shippingAgreement;
+  if (input.freightTerms) {
+    assertFreightOverrideAccess(s, input.freightTerms, original.freightTerms);
+    if (locked || freightBound || [...groupedRows.values()].some((row) =>
+      positive(row.delivered) || positive(row.performed) || invoiced.has(row.id)))
+      throw new DomainError("SALES_SHIPPING_CHANGE_REQUIRES_CORRECTION", 409);
+    const methodId = terms?.deliveryDetails?.shippingMethod?.id;
+    const address = shipping ?? order.documentAddresses?.billing;
+    agreement = await prepareShippingAgreement(tx, s, {
+      methodId, currency: original.currency, partnerId: counterpartyId,
+      country: address?.countryCode ?? destination?.country,
+      postalCode: address?.postalCode,
+      lines: openGoods.map((line) => ({ ...line, id: line.id!, unit: line.unit ?? line.unitCode ?? "C62" })),
+      terms: input.freightTerms,
+    });
+    if (agreement?.tax?.status !== "resolved")
+      throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+  } else if (agreement) {
+    if (shippingChanged || methodChanged || taxChanged)
+      throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+    const openSources = new Set(openGoods.map(({ id }) => id));
+    if (agreement.tax?.groups?.some(({ key, sources }) => {
+      const row = groupedRows.get(freightGroupLineId(order.offerId ?? orderId, key));
+      return row && positive(row.outstanding) && !sources.some(({ lineId }) => openSources.has(lineId));
+    })) throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+  }
+  const groupedDocuments = agreement && input.freightTerms
+    ? bindingFreightLines(order.offerId ?? orderId, agreement, original.contentLanguage ?? "en")
+    : beforeEntries.filter(({ lineId }) => groupedIds.has(lineId)).map(({ document }) => document);
+  const addedFreightCount = groupedDocuments.filter(({ id }) => !id || !groupedRows.has(id)).length;
   const needsFreightRow = Boolean(freightDocument && !freight);
-  if (order.lines.length + nativeRows.length + Number(needsFreightRow) > 100)
+  if (order.lines.length + nativeRows.length + addedFreightCount + Number(needsFreightRow) > 100)
     throw new DomainError("ORDER_REVISION_LINE_LIMIT", 422);
 
   const totalsBefore = original.amounts ?? salesLineTotals({
     currency: original.currency, lines: beforeEntries.map(({ document }) => document),
   });
-  const newDocuments = [...goods, ...(freightDocument ? [freightDocument] : [])];
+  const newDocuments = [...goods, ...groupedDocuments, ...(freightDocument ? [freightDocument] : [])];
   const amounts = salesLineTotals({ currency: original.currency, lines: newDocuments });
   const amountChanged = !isDeepStrictEqual(amounts.totals, totalsBefore.totals);
-  if (!changes.size && !nativeRows.length && !amountChanged && !taxChanged &&
+  if (!changes.size && !nativeRows.length && !input.freightTerms && !amountChanged && !taxChanged &&
       isDeepStrictEqual(beforeConditions, afterConditions))
     throw new DomainError("ORDER_REVISION_NO_CHANGE", 409);
 
@@ -971,7 +1019,7 @@ export async function saveOrderRevision(
   const regulatory = [];
   const destinationChanged = destination?.country !== order.destination?.country;
   for (const line of order.lines) {
-    if (line.id === freight?.id) continue;
+    if (line.id === freight?.id || groupedIds.has(line.id)) continue;
     const commercial = byLine.get(line.id);
     let adjustment = changes.get(line.id);
     if (commercial) {
@@ -1021,6 +1069,39 @@ export async function saveOrderRevision(
     regulatory.push({ line: { ...row, id }, quantity: row.quantity });
   }
 
+  const newGroupedIds: string[] = [];
+  if (input.freightTerms) {
+    const retained = new Set(groupedDocuments.map(({ id }) => id));
+    for (const [id, row] of groupedRows) {
+      if (retained.has(id) || !positive(row.outstanding)) continue;
+      await tx.financeSaleLine.update({ where: { id: row.id }, data: { canceled: 1 } });
+      postedChanges.add(row.id);
+    }
+  }
+  for (const line of groupedDocuments) {
+    const row = groupedRows.get(line.id!);
+    if (!input.freightTerms) {
+      newGroupedIds.push(row!.id);
+      continue;
+    }
+    if (row) {
+      await tx.financeSaleLine.update({ where: { id: row.id }, data: { canceled: 0, unitNet: line.unitNet,
+        taxBasisPoints: line.taxBasisPoints } });
+      newGroupedIds.push(row.id);
+      postedChanges.add(row.id);
+    } else {
+      const id = randomUUID();
+      await tx.financeSaleLine.create({ data: {
+        ...scope, id, orderId, ...(order.offerId ? { sourceOfferLineId: line.id! } : { sourceDraftLineId: line.id! }),
+        position: nextPosition + nativeRows.length + newGroupedIds.length, quantity: 1, description: line.description,
+        taxBasisPoints: line.taxBasisPoints, unitNet: line.unitNet,
+        unitSnapshot: json(legacyDraftUnit({ ...line, unit: "C62", id: line.id! })),
+      } });
+      newGroupedIds.push(id);
+      postedChanges.add(id);
+    }
+  }
+  const excludedProcessLines = new Set([...groupedIds, ...newGroupedIds]);
   let freightId = freight?.id;
   if (!freightBound && shipmentChange && (freight || freightDocument)) {
     if (freight && freightDocument) {
@@ -1074,7 +1155,7 @@ export async function saveOrderRevision(
       currency: original.currency, businessType: original.businessType, destination,
       lines: current.lines.flatMap((line) => {
         const quantity = subtractSalesQuantities(line.quantity, line.canceled);
-        return line.id !== freightId && positive(quantity) ? [{ ...line, quantity }] : [];
+        return line.id !== freightId && !excludedProcessLines.has(line.id) && positive(quantity) ? [{ ...line, quantity }] : [];
       }),
     });
   }
@@ -1124,16 +1205,19 @@ export async function saveOrderRevision(
         destination: destination ?? undefined,
         taxContext: nextTax,
         priceProvenance,
+        ...(agreement && { shippingAgreement: agreement }),
+        ...(input.freightTerms && { freightTerms: input.freightTerms }),
         lines: newDocuments.map((line, index) => ({
           ...line, effectiveUnitNet: amounts.lines[index]!.effectiveUnitNet,
         })),
         amounts: {
           ...amounts,
+          ...(agreement && { shipping: displayShippingAgreement(original.currency, agreement) }),
           ...(shippingCharge && { shipping: displaySalesShippingCharge(original.currency, shippingCharge) }),
         },
       },
       deliveryDetails: terms?.deliveryDetails ?? null,
-      lineIds: [...existing.map(({ lineId }) => lineId), ...addedIds, ...(freightDocument && freightId ? [freightId] : [])],
+      lineIds: [...existing.map(({ lineId }) => lineId), ...addedIds, ...newGroupedIds, ...(freightDocument && freightId ? [freightId] : [])],
     },
   }, input.externalKey, requestHash);
 }

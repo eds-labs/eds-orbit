@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.06",
-  "next_task": "AP04-UX.07",
+  "current_task": "AP04-UX.07",
+  "next_task": "AP04-UX.08",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -112,7 +112,7 @@
       "title": "Currencies and freight tax",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/05",
+      "implementation_commit": "ae4cb29d",
       "dependencies": [
         "AP04-UX.04"
       ],
@@ -132,25 +132,36 @@
     {
       "id": "AP04-UX.06",
       "title": "Sales, workflows, Commerce and Packtisch",
-      "base_commit": null,
-      "status": "pending",
-      "implementation_commit": null,
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/06",
       "dependencies": [
         "AP04-UX.05"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.06.md",
+        "tests": {
+          "focused": 57,
+          "native_competing_issuance": "passed",
+          "official_kosit": "passed",
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed",
+          "browser": 4,
+          "manual_price_permission": "passed"
+        }
       },
-      "open_items": [],
+      "open_items": [
+        "AP04-UX.09 tracks the four reproducible AP08 browser baseline failures."
+      ],
       "blocker": null
     },
     {
       "id": "AP04-UX.07",
       "title": "Internal shipping costs",
-      "base_commit": null,
-      "status": "pending",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "in_progress",
       "implementation_commit": null,
       "dependencies": [
         "AP04-UX.06"
@@ -161,7 +172,8 @@
         "tests": {}
       },
       "open_items": [],
-      "blocker": null
+      "blocker": null,
+      "next_step": "Reuse actual shipment and packaging cost sources and persist isolated internal estimates."
     },
     {
       "id": "AP04-UX.08",

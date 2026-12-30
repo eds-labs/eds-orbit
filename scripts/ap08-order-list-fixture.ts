@@ -55,7 +55,7 @@ if (!["studio", "native", "unlicensed"].includes(mode))
   throw new Error("Use studio, native or unlicensed");
 Object.assign(process.env, {
   APP_ORIGIN: `http://localhost:${browserPort}`,
-  REDIS_URL: "redis://127.0.0.1:56379",
+  REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:56379",
   AUTH_SECRET: randomBytes(32).toString("base64url"),
   ORBIT_SETUP_TOKEN: randomBytes(32).toString("base64url"),
   CREDENTIAL_KEY: randomBytes(32).toString("hex"),

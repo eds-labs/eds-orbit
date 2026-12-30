@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { shippingAgreementTerms } from "./sales-shipping-agreement.ts";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import {
   salesCurrencies,
@@ -96,6 +97,7 @@ export const salesOrderRevisionSaveInput = z.strictObject({
   paymentTermId: identity.nullable().optional(),
   deliveryTerms: deliveryTerms.optional(),
   shippingMethodId: identity.nullable().optional(),
+  freightTerms: shippingAgreementTerms.optional(),
   shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]).optional(),
 });
 

@@ -1,3 +1,4 @@
+import { freightGroupLineId, lockFreightInvoiceOrders } from "./freight-agreement.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { DbTx, Prisma } from "../../../../../packages/db/src/index.ts";
@@ -387,6 +388,11 @@ async function resolveContext(
             : shipmentLineQuantity(sold, position.quantity),
       };
 
+      const sourceId = sold.sourceDraftLineId ?? sold.sourceOfferLineId;
+      const agreement = frozen.shippingAgreement?.tax;
+      const group = agreement?.status === "resolved" ? agreement.groups.find(({ key }) =>
+        freightGroupLineId(order.offerId ?? orderId, key) === sourceId,
+      ) : undefined;
       return {
         line: {
           lineId: sold.id,
@@ -412,6 +418,7 @@ async function resolveContext(
         },
         sold,
         evidence: frozenPosition?.taxEvidence,
+        freightGoods: group?.sources.map(({ lineId }) => lineId),
       };
     },
   );
@@ -468,6 +475,9 @@ async function resolveContext(
       deliveryReference: delivery.externalKey,
     },
     saleLines: byLine,
+    freightGoods: new Map(lines.flatMap(({ line, freightGoods }) => freightGoods
+      ? [[sourceKey(deliveryId, line), new Set(freightGoods)] as const] : [],
+    )),
     criteria,
     original: first.frozen,
     sourceDate: delivery.deliveredOn.toISOString().slice(0, 10),
@@ -509,6 +519,7 @@ function groupContext(anchor: DeliveryContext, deliveries: DeliveryContext[]) {
   return {
     ...anchor,
     taxDeliveries: deliveries.flatMap(({ taxDeliveries }) => taxDeliveries),
+    freightGoods: new Map(deliveries.flatMap(({ freightGoods }) => [...freightGoods])),
     sourceDate: deliverySources.reduce(
       (latest, source) =>
         source.deliveredOn > latest ? source.deliveredOn : latest,
@@ -1026,7 +1037,9 @@ function prepareSelection(
     context,
     saleLines,
     milestoneBilling,
+    freightGoods,
   }: {
+    freightGoods?: ReadonlyMap<string, ReadonlySet<string>>;
     context: SalesInvoiceDraftContext;
     milestoneBilling?: WorkMilestoneBillingAcceptance;
     saleLines: ReadonlyMap<
@@ -1085,6 +1098,26 @@ function prepareSelection(
       );
   }
 
+  if (freightGoods?.size) {
+    for (const charge of context.lines) {
+      const key = sourceKey(anchor, charge);
+      const goods = freightGoods.get(key);
+      if (!goods) continue;
+      const related = context.lines.filter((line) => {
+        if (line.orderId !== charge.orderId || line.deliveryId !== charge.deliveryId) return false;
+        const row = saleLines.get(line.lineId)!;
+        return goods.has(row.sourceDraftLineId ?? row.sourceOfferLineId ?? "");
+      });
+      const includesGoods = related.some((line) => requested.has(sourceKey(anchor, line)));
+      if (includesGoods && compareSalesQuantities(charge.available, 0) > 0) {
+        requested.set(key, charge.available);
+      } else if (requested.has(key) &&
+        !related.some((line) => line.invoiced !== null && compareSalesQuantities(line.invoiced, 0) > 0)) {
+        throw new DomainError("SALES_SHIPPING_INVOICE_GOODS_REQUIRED", 409);
+      }
+    }
+    if (requested.size > 100) throw new DomainError("SALES_SHIPPING_LINE_LIMIT", 422);
+  }
   let totalNet = 0n;
   let totalTax = 0n;
   const lines = context.lines.flatMap((source) => {
@@ -1203,6 +1236,8 @@ export async function readInvoiceDraftIssuanceSource(
     const deliveryIds = stored.data.deliverySources?.map(
       ({ deliveryId }) => deliveryId,
     );
+    if (options?.lock && draft.deliveryId)
+      await lockFreightInvoiceOrders(tx, s, deliveryIds ?? [draft.deliveryId]);
     const source = await resolveProposalSource(
       tx,
       s,

@@ -330,6 +330,13 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
           typeof index === "string" ? draftAddressInputId(index) : undefined,
       };
     case "terms":
+      if (index === "freight") return {
+        message: L(
+          "Prüfe die bestätigte Paketanzahl und gib für vereinbarte Versandkosten einen Betrag und einen Grund ein.",
+          "Check the confirmed package count and enter an amount and reason for agreed shipping charges.",
+        ),
+        controlId: "draft-freight-packages",
+      };
       if (index === "shippingAddress") {
         return {
           message: L("Prüfe die Lieferanschrift.", "Check the delivery address."),
@@ -760,7 +767,7 @@ function OrderDraftEditor({
       lines: terms,
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, totalsInput);
-  const shippingNeedsSave = Boolean(saved && calculation.quote &&
+  const shippingNeedsSave = Boolean(saved && !saved.shippingAgreement && calculation.quote &&
     !sameValues(calculation.quote.shipping, saved.amounts.shipping));
   const dirty = !sameValues(values, baseline) || shippingNeedsSave || (!saved && processKind !== "");
   const { owner: canOverridePrice } = useFinanceAccess();
@@ -1235,6 +1242,9 @@ function OrderDraftEditor({
     canReleaseDirectly && (releaseDestination === "pickup" || releaseDestination === "service")
       ? values.address.countryCode
       : shippingCountry;
+  const freight = values.freight ?? { packages: "", amount: "", basis: "net", reason: "" } as const;
+  const changeFreight = (field: Partial<NonNullable<DraftCustomerValues["freight"]>>) =>
+    changeCustomerField("freight", { ...freight, ...field });
   const customerTerms = (
     <>
     {!directSale && (
@@ -1278,6 +1288,48 @@ function OrderDraftEditor({
       disabled={saving}
       L={L}
     />
+    {values.shippingMethodId && (
+      <>
+        <label className={styles.field} htmlFor="draft-freight-packages">
+          {L("Bestätigte Paketanzahl", "Confirmed parcel count")}
+          <input className="input" id="draft-freight-packages" type="number" min={1} max={500}
+            disabled={saving} value={freight.packages}
+            onChange={(event) => changeFreight({ packages: event.currentTarget.value })} />
+        </label>
+        <label className={styles.field} htmlFor="draft-freight-amount">
+          {L("Vereinbarte Versandkosten", "Agreed shipping charge")} ({values.currency})
+          <input className="input" id="draft-freight-amount" inputMode="decimal" disabled={saving || !canOverridePrice} value={freight.amount}
+            onChange={(event) => changeFreight({ amount: event.currentTarget.value })} />
+        </label>
+        {freight.amount && (
+          <>
+            <label className={styles.field} htmlFor="draft-freight-basis">
+              {L("Preisbasis", "Price basis")}
+              <select className="input" id="draft-freight-basis" disabled={saving || !canOverridePrice} value={freight.basis}
+                onChange={(event) => changeFreight({ basis: event.currentTarget.value === "gross" ? "gross" : "net" })}>
+                <option value="net">{L("Netto", "Net")}</option>
+                <option value="gross">{L("Brutto", "Gross")}</option>
+              </select>
+            </label>
+            <label className={styles.field} htmlFor="draft-freight-reason">
+              {L("Grund für die Preisvereinbarung", "Reason for the agreed charge")}
+              <input className="input" id="draft-freight-reason" maxLength={500} disabled={saving || !canOverridePrice} value={freight.reason}
+                onChange={(event) => changeFreight({ reason: event.currentTarget.value })} />
+            </label>
+          </>
+        )}
+        {saved?.shippingAgreement && (
+          <p role="status">
+            {saved.amounts.shipping
+              ? L(
+                `Gespeicherte Versandkosten brutto ${saved.amounts.shipping.gross} ${saved.currency}`,
+                `Saved shipping charge incl. tax ${saved.amounts.shipping.gross} ${saved.currency}`,
+              )
+              : L("Die Versandkosten müssen geprüft werden.", "Shipping charges require review.")}
+          </p>
+        )}
+      </>
+    )}
     <OrderDraftCommercialTerms
       projectId={project.id}
       languages={project.contentLanguages ?? [project.language]}

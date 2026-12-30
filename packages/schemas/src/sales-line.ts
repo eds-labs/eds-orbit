@@ -161,7 +161,7 @@ export const salesLineTotalsView = z.strictObject({
     )
     .max(100),
   totals: amounts,
-  shipping: amounts.omit({ discount: true }).extend({ taxBasisPoints: salesLineTax }).optional(),
+  shipping: amounts.omit({ discount: true }).extend({ taxBasisPoints: salesLineTax.optional() }).optional(),
 });
 
 export type SalesCurrency = z.infer<typeof salesCurrencies>;

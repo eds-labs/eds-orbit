@@ -1,3 +1,5 @@
+import { assertFreightOverrideAccess, bindingFreightLines, freightForDelivery, isAgreementFreight, lockFreightInvoiceOrders, prepareShippingAgreement, usesShippingProfile, validateFrozenShippingAgreement } from "./freight-agreement.ts";
+import { salesShippingAgreement, shippingAgreementTerms } from "../../../../../packages/schemas/src/sales-shipping-agreement.ts";
 import { recordReservationBooking } from "./reservation-bindings.ts";
 import { assertPackDelivery } from "../../platform/packtisch/assignments.ts";
 import { queueReleasedStock, type ReservationMovement } from "./released-stock.ts";
@@ -259,6 +261,8 @@ const offerDraft = offerHeader.extend({
     .max(100),
 });
 export const offerSnapshot = offerHeader.extend({
+  shippingAgreement: salesShippingAgreement.optional(),
+  freightTerms: shippingAgreementTerms.optional(),
   customerReferences: salesOrderCustomerReferences.optional(),
   promisedDeliveryOn: z.iso.date().optional(),
   amounts: salesLineTotalsView.optional(),
@@ -436,6 +440,7 @@ const offerRequestFields = {
   expectedDefaultBusinessType: salesBusinessType.optional(),
   addressSelection: salesDocumentAddressSelection.optional(),
   deliverySelection: salesDeliverySelection.optional(),
+  freightTerms: shippingAgreementTerms.nullable().optional(),
   snapshot: offerDraft,
 };
 export const offerRequest = z.union([
@@ -731,22 +736,26 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     i.snapshot.destination,
     previousSnapshot,
   );
+  const requestedShippingMethod = i.deliverySelection?.shippingMethodId;
+  const offeredMethod = requestedShippingMethod === undefined && previousRevision
+    ? (await offerDeliveryDetails(tx, s, previousRevision.id))?.shippingMethod?.id
+    : requestedShippingMethod;
+  const freightTerms = i.freightTerms === undefined ? previousSnapshot?.freightTerms : i.freightTerms;
+  assertFreightOverrideAccess(s, i.freightTerms, previousSnapshot?.freightTerms);
   const requestedTax = i.snapshot.taxContext === undefined
     ? previousSnapshot?.taxContext
     : i.snapshot.taxContext ?? undefined;
-  const taxDestination = addresses.destination ?? (requestedTax?.automatic
+  const autoTax = requestedTax?.automatic || (!requestedTax && offeredMethod &&
+    (freightTerms?.manualPrice || await usesShippingProfile(tx, s, offeredMethod)));
+  const taxDestination = addresses.destination ?? (autoTax
     ? {
-        country: addresses.recipient.country,
+        country: addresses.documentAddresses?.shipping?.countryCode ?? addresses.recipient.country,
         kind: articleTypes.some((type) => type === "stock" || type === "bundle")
           ? "delivery" as const : "service" as const,
       }
     : undefined);
-  const requestedShippingMethod = i.deliverySelection?.shippingMethodId;
-  const taxContext = requestedTax?.automatic
-    ? await automaticDocumentTaxContext(tx, s, taxDestination, businessType,
-        requestedShippingMethod === undefined && previousRevision
-          ? (await offerDeliveryDetails(tx, s, previousRevision.id))?.shippingMethod?.id
-          : requestedShippingMethod)
+  const taxContext = autoTax
+    ? await automaticDocumentTaxContext(tx, s, taxDestination, businessType, offeredMethod)
     : requestedTax;
   const taxedLines = await resolveDocumentTaxes(tx, s, {
     taxContext,
@@ -891,7 +900,25 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       };
     }),
   });
-  if (managed) snapshot.amounts = salesLineTotals(snapshot);
+  if (freightTerms) snapshot.freightTerms = freightTerms;
+  if (offeredMethod) {
+    for (const [position, line] of snapshot.lines.entries()) {
+      line.id ??= pricedLines[position]?.id ?? randomUUID();
+    }
+    const shippingAgreement = await prepareShippingAgreement(tx, s, {
+      methodId: offeredMethod,
+      country: snapshot.documentAddresses?.shipping?.countryCode ?? snapshot.recipient.country,
+      postalCode: snapshot.documentAddresses?.shipping?.postalCode ?? null,
+      currency: snapshot.currency,
+      partnerId: company.counterpartyId,
+      terms: freightTerms,
+      lines: snapshot.lines.map((line) => ({
+        ...line, id: line.id!, unit: line.unit ?? line.unitCode ?? "C62",
+      })),
+    });
+    if (shippingAgreement) snapshot.shippingAgreement = shippingAgreement;
+  }
+  if (managed || snapshot.shippingAgreement) snapshot.amounts = salesLineTotals(snapshot);
   const validThrough =
     i.validThrough === undefined
       ? latest?.validThrough
@@ -934,7 +961,10 @@ async function assertOfferSourceEligibility(
   const profile = await customerSalesProfile(tx, s, counterpartyId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
   // Recheck the current customer and Sales eligibility without replacing any frozen terms.
-  const { lines, destination, recipient, taxContext, businessType } = offerSnapshot.parse(offer.snapshot);
+  const { lines, destination, recipient, taxContext, businessType, shippingAgreement } = offerSnapshot.parse(offer.snapshot);
+  if (shippingAgreement) validateFrozenShippingAgreement(shippingAgreement, lines.flatMap(({ id, taxEvidence }) =>
+    id ? [{ id, taxEvidence }] : [],
+  ));
   const articleTypes = await assertOfferReferences(
     tx,
     s,
@@ -1363,6 +1393,21 @@ export async function createOrder(
       },
     ),
   });
+  const acceptedSnapshot = offerSnapshot.parse(offer.snapshot);
+  const agreement = acceptedSnapshot.shippingAgreement;
+  if (agreement) {
+    const freight = bindingFreightLines(offer.id, agreement, acceptedSnapshot.contentLanguage ?? "en");
+    if (processLines.length + freight.length > 100)
+      throw new DomainError("SALES_SHIPPING_LINE_LIMIT", 422);
+    if (freight.length) await tx.financeSaleLine.createMany({
+      data: freight.map((line, index) => ({
+        ...ids(s), orderId: order.id, sourceOfferLineId: line.id,
+        position: processLines.length + index, quantity: line.quantity,
+        unitNet: line.unitNet, description: line.description, taxBasisPoints: line.taxBasisPoints,
+        unitSnapshot: json({ unitCode: "C62", baseUnitCode: "C62", baseQuantity: null, numerator: "1", denominator: "1" }),
+      })),
+    });
+  }
   await persistSalesOrderProcess(tx, s, order.id, process);
   if (process.kind === "prepayment")
     await createSalesOrderAdvanceRequest(tx, s, order.id, {
@@ -1894,7 +1939,9 @@ export function planReservedDeliveryOrder(
     order.documentAddresses?.shipping,
     destination,
   );
-  const selected = i.lines.map((p) => {
+  const allPositions = freightForDelivery(order, i.lines);
+  if (allPositions.length > 100) throw new DomainError("SALES_SHIPPING_LINE_LIMIT", 422);
+  const selected = allPositions.map((p) => {
     const line = found(
       order.lines.find(({ id }) => id === p.lineId.toLowerCase()) ?? null,
     );
@@ -2046,7 +2093,7 @@ export async function deliver(
     s,
     order,
     destination,
-    selected.every(({ isPhysical }) => isPhysical),
+    selected.every(({ isPhysical, line }) => isPhysical || isAgreementFreight(order, line)),
   );
   await assertDeliveryDispatch(
     tx,
@@ -2086,7 +2133,7 @@ export async function deliver(
       deliveredOn: new Date(i.deliveredOn),
       ...(destination ? { destination: json(destination) } : {}),
       lines: json(
-        i.lines.map(({ lineId, quantity }) => ({
+        selected.map(({ p: { lineId, quantity } }) => ({
           lineId: lineId.toLowerCase(),
           quantity,
         })),
@@ -2363,6 +2410,7 @@ export async function issueDelivery(
     .parse(raw);
   if (i.dueDate && i.dueDate < i.issueDate) fail("DUE_DATE_INVALID");
   const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  await lockFreightInvoiceOrders(tx, s, [deliveryId]);
   const previous = await tx.financeIssuedInvoice.findFirst({
     where: { ...tenant, deliveryId },
   });

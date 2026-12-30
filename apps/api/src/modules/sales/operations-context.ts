@@ -1,3 +1,5 @@
+import { bindingFreightLines } from "./freight-agreement.ts";
+import { salesShippingAgreement } from "../../../../../packages/schemas/src/sales-shipping-agreement.ts";
 import type { SalesQuantity } from "../../../../../packages/module-contracts/src/sales-quantities.ts";
 import { z } from "zod";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
@@ -48,6 +50,7 @@ export async function orderDestination(
 }
 
 const storedOrderContext = offeredDestination.extend({
+  shippingAgreement: salesShippingAgreement.optional(),
   recipient: z
     .object({ name: z.string(), address: z.string(), country: z.string() })
     .optional()
@@ -143,12 +146,24 @@ export async function orderSource(
     });
     if (!offer) throw new DomainError("NOT_FOUND", 404);
     const { companyId, snapshot, ...identity } = offer;
+    const commercial = z.object({
+      shippingAgreement: salesShippingAgreement.optional(),
+      contentLanguage: z.string().optional(),
+      lines: z.array(z.unknown()),
+    }).safeParse(snapshot).data;
+    const projected = commercial?.shippingAgreement && !revised ? {
+      ...(snapshot as Record<string, unknown>),
+      lines: [
+        ...commercial.lines,
+        ...bindingFreightLines(offer.id, commercial.shippingAgreement, commercial.contentLanguage ?? "en"),
+      ],
+    } : snapshot;
     return {
       companyId,
       offer: identity,
       ...(revised ?? {
         ...baseline,
-        snapshot,
+        snapshot: projected,
         deliveryDetails: await offerDeliveryDetails(tx, s, offer.id),
       }),
     };
@@ -205,6 +220,7 @@ export async function orderDocumentContext(
   const { promisedDeliveryOn } = original;
   return {
     orderRevision: source.orderRevision,
+    shippingAgreement: original.shippingAgreement,
     destination:
       order.destination == null
         ? (original.destination ?? null)
