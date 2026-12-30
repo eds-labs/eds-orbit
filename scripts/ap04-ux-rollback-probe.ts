@@ -16,8 +16,13 @@ for (const key of ["DATABASE_URL", "AUTH_DATABASE_URL"]) {
     !url.pathname.startsWith("/orbit_test_ap04_ux_shipping_"))
     throw new Error("Expected the dedicated AP04-UX PostgreSQL fixture");
 }
-const commit = execFileSync("git", ["-C", previous, "rev-parse", "--short=8", "HEAD"], { encoding: "utf8" }).trim();
-if (commit !== "bd35397b") throw new Error("The compatible rollback artifact is bd35397b");
+const commit = execFileSync("git", ["-C", previous, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const rollbackArtifacts = [
+  "bd35397bde94e61bc193738f21638aeadaeb2ee6",
+  "177723e623fbe05328fd461528f2959851d87c8a",
+];
+if (!rollbackArtifacts.includes(commit))
+  throw new Error("Expected an AP04-UX rollback artifact recorded in the release evidence");
 
 const input = JSON.parse(readFileSync(0, "utf8")) as {
   projectId: string; cookie: string; paths: string[];

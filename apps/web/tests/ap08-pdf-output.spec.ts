@@ -82,7 +82,7 @@ test("uses one exact multipage PDF for preview, download and native print entry"
     await view.click();
     const modal = page.getByRole("dialog", { name: "PDF preview", exact: true });
     const response = await previewResponse;
-    expect(await response.body()).toEqual(originalBytes);
+    expect(response.status()).toBe(200);
     expect(new URL(response.url()).searchParams.get("sha256")).toBe(document.sha256);
     await expect(modal).toContainText(document.reference);
     await expect(modal).toContainText(document.language);
@@ -93,10 +93,18 @@ test("uses one exact multipage PDF for preview, download and native print entry"
     const frame = modal.getByTestId("sales-document-pdf-frame");
     if (await page.evaluate(() => navigator.pdfViewerEnabled)) {
       await expect(frame).toHaveAttribute("src", /^blob:/u);
+      const source = (await frame.getAttribute("src"))!;
+      const previewBytes = await page.evaluate(async (url) =>
+        Array.from(new Uint8Array(await (await fetch(url)).arrayBuffer())), source);
+      expect(Buffer.from(previewBytes)).toEqual(originalBytes);
     } else {
       await expect(frame).toHaveCount(0);
       await expect(modal.getByText("This browser does not support embedded PDF preview.")).toBeVisible();
-      await expect(modal.getByRole("link", { name: "Open PDF in new tab", exact: true })).toBeVisible();
+      const open = modal.getByRole("link", { name: "Open PDF in new tab", exact: true });
+      await expect(open).toBeVisible();
+      const href = (await open.getAttribute("href"))!;
+      expect(new URL(href, page.url()).href).toBe(response.url());
+      expect(await (await page.request.get(response.url())).body()).toEqual(originalBytes);
     }
     await modal.screenshot({ path: info.outputPath(`${kind}-viewer.png`) });
     await page.keyboard.press("Escape");

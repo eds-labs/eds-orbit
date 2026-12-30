@@ -154,12 +154,8 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await expect(
     editor(page).getByRole("heading", { name: "New order draft", exact: true }),
   ).toBeVisible();
-  await editor(page)
-    .getByRole("button", { name: "Save draft", exact: true })
-    .click();
-  await expect(
-    editor(page).getByRole("combobox", { name: "Customer", exact: true }),
-  ).toBeFocused();
+  await expect(editor(page).getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
+  await expect(editor(page).getByText("Enter the delivery or recipient country.", { exact: true })).toBeVisible();
   await fillHeader(page);
   const promisedDeliveryOn = "2026-12-29";
   const promisedDate = editor(page).getByLabel("Promised delivery date", {
@@ -309,7 +305,8 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await form.getByRole("button", { name: "Save draft", exact: true }).click();
   const saved = await update;
   expect(saved.status()).toBe(200);
-  const { unitSnapshot, ...editableLine } = created.lines[0]!;
+  const { unitSnapshot, taxEvidence, ...editableLine } = created.lines[0]!;
+  expect(taxEvidence?.status).toBe("resolved");
   expect(saved.request().postDataJSON()).toEqual({
     expectedVersion: 1,
     lines: [{ ...editableLine, quantity: 4 }],
@@ -393,6 +390,7 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
   });
   const member = `${api}/members/${credentials.id}`;
   try {
+    await write(page, member, "PUT", { role: "editor", moduleRoles: { sales: "editor" } });
     const user = await other.newPage();
     await signIn(user, credentials);
     await user.goto(`${root}/record?kind=order&id=${initial.id}&mode=edit`);
@@ -401,6 +399,7 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
     await editor(user)
       .getByLabel("Description", { exact: true })
       .fill("Keep this local edit");
+    await expect(editor(user).getByRole("button", { name: "Save draft", exact: true })).toBeEnabled();
     await write(page, member, "PUT", {
       role: "editor",
       moduleRoles: { sales: "viewer" },
@@ -524,7 +523,8 @@ test("uses a compatible published Studio edit layout and restores required contr
   await expect(
     editor(page).getByRole("button", { name: "Discard changes", exact: true }),
   ).toBeVisible();
-  const persisted = await apiDraft(page, "Studio published draft reference");
+  const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
+  const persisted = await apiDraft(page, "Studio published draft reference", article.id);
   await page.goto(`${fixture().root}/record?kind=order&mode=edit&id=${persisted.id}`);
   await expect(editor(page).getByRole("heading", {
     name: persisted.draftReference,
