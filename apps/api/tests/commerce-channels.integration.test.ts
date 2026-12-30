@@ -2400,7 +2400,9 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
   });
 
   it("prunes bounded snapshot entries and only the expiry prefix of a journal stream", async () => {
-    const { workspaceId, projectId } = primary;
+    // Retention sweeps the entire project. Keep other scenarios out of its deletion budget.
+    const retentionScope = await setup();
+    const { workspaceId, projectId } = retentionScope;
     const tenant = { workspaceId, projectId };
     const fixture = await scoped(workspaceId, projectId, async tx => {
       const installation = await tx.commerceInstallation.create({ data: {
@@ -2440,9 +2442,9 @@ describe.skipIf(!enabled)("Commerce channel identity, authority and synchronizat
       })).map(row => row.revision),
     }));
 
-    await commerceSyncRetention.run(primary);
+    await commerceSyncRetention.run(retentionScope);
     expect(await read()).toEqual({ entries: 1, snapshots: 1, revisions: [2, 3] });
-    await commerceSyncRetention.run(primary);
+    await commerceSyncRetention.run(retentionScope);
     expect(await read()).toEqual({ entries: 0, snapshots: 0, revisions: [2, 3] });
   });
 });
