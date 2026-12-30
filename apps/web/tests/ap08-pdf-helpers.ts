@@ -10,8 +10,16 @@ export async function openPdfPreview(page: Page, scope: Locator) {
   );
   await view.click();
   const response = await bytes;
+  expect(response.status()).toBe(200);
   const dialog = page.getByRole("dialog", { name: "PDF preview", exact: true });
-  await expect(dialog.getByRole("link", { name: "Open PDF in new tab", exact: true })).toBeVisible();
+  const open = dialog.getByRole("link", { name: "Open PDF in new tab", exact: true });
+  await expect(open).toBeVisible();
+  const href = await open.getAttribute("href");
+  expect(href).toBeTruthy();
+  expect(new URL(href!, page.url()).href).toBe(response.url());
+  // Read the same pinned URL through the authenticated request context. The
+  // native viewer can consume the response body before Chromium exposes it.
+  const file = await page.request.get(response.url());
   await page.keyboard.press("Escape");
-  return response;
+  return file;
 }

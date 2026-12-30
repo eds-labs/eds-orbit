@@ -1,5 +1,6 @@
 import {
   closeDraftBillingAddress,
+  createTaxedDraftService,
   revealDraftBillingAddress,
   revealDraftPositions,
 } from "./ap08-order-workspace-helpers";
@@ -41,6 +42,14 @@ function fixture() {
   };
 }
 
+const draftAddress = {
+  street: "Synthetic Commerce Lane",
+  houseNumber: "7A",
+  postalCode: "10115",
+  city: "Berlin",
+  countryCode: "DE",
+};
+
 function editor(page: Page) {
   return page.getByTestId("sales-order-draft");
 }
@@ -61,28 +70,26 @@ async function fillHeader(page: Page) {
     form.getByRole("combobox", { name: "Customer", exact: true }),
     fixture().draftCustomer.id,
   );
-  await form
-    .getByRole("combobox", { name: "Currency", exact: true })
-    .selectOption("CHF");
   await revealDraftBillingAddress(form);
-  await form
-    .getByLabel("Street", { exact: true })
-    .fill("Synthetic Commerce Lane");
-  await form.getByLabel("House number", { exact: true }).fill("7A");
-  await form.getByLabel("Postal code", { exact: true }).fill("8001");
-  await form.getByLabel("City", { exact: true }).fill("Zurich");
-  await form.getByLabel("Country code", { exact: true }).fill("CH");
+  for (const [label, value] of [
+    ["Street", draftAddress.street],
+    ["House number", draftAddress.houseNumber],
+    ["Postal code", draftAddress.postalCode],
+    ["City", draftAddress.city],
+    ["Country code", draftAddress.countryCode],
+  ] as const) {
+    await form.getByLabel(label, { exact: true }).fill(value);
+  }
   await closeDraftBillingAddress(form);
 }
 
-async function fillLine(page: Page, description: string) {
+async function fillLine(page: Page, description: string, article: { id: string; sku: string }) {
   const form = editor(page);
+  await positionLine(form).getByRole("combobox", { name: "Item or service", exact: true }).fill(article.sku);
+  await page.locator(`[role="option"][data-choice-id="article:${article.id}"]`).click();
   await form.getByLabel("Description", { exact: true }).fill(description);
   await form.getByLabel("Quantity", { exact: true }).fill("3");
-  await form.getByLabel("Unit", { exact: true }).fill("h");
   await form.getByLabel("Net unit price", { exact: true }).fill("92.50");
-  await openPositionDetails(positionLine(form));
-  await form.getByLabel("Tax rate (%)", { exact: true }).fill("8.1");
 }
 
 async function write<T>(
@@ -114,26 +121,22 @@ function saveResponse(page: Page, url: string, method: "POST" | "PATCH") {
   );
 }
 
-async function apiDraft(page: Page, description: string) {
+async function apiDraft(page: Page, description: string, articleId: string) {
   const { drafts, draftCustomer } = fixture();
   return write<SalesOrderDraftView>(page, drafts, "POST", {
     id: randomUUID(),
     customerId: draftCustomer.id,
-    currency: "CHF",
-    address: {
-      street: "Synthetic Review Street",
-      postalCode: "8001",
-      city: "Zurich",
-      countryCode: "CH",
-    },
+    currency: "EUR",
+    address: draftAddress,
     lines: [
       {
         id: randomUUID(),
+        articleId,
         description,
         quantity: 3,
         unit: "h",
         unitNet: "92.50",
-        taxBasisPoints: 810,
+        taxBasisPoints: 1900,
       },
     ],
   });
@@ -146,6 +149,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   const { api, drafts, draftCustomer } = fixture();
   await page.setViewportSize({ width: 1536, height: 900 });
   await signIn(page);
+  const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
   await newDraft(page);
   await expect(
     editor(page).getByRole("heading", { name: "New order draft", exact: true }),
@@ -164,7 +168,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   await promisedDate.fill(promisedDeliveryOn);
   await revealDraftPositions(page);
   const description = "AP08 drafting service " + randomUUID().slice(0, 8);
-  await fillLine(page, description);
+  await fillLine(page, description, article);
   if (mode === "studio")
     await page.screenshot({
       path: testInfo.outputPath("direct-order-editor.png"),
@@ -185,21 +189,15 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     status: "draft",
     customerId: draftCustomer.id,
     promisedDeliveryOn,
-    address: {
-      street: "Synthetic Commerce Lane",
-      houseNumber: "7A",
-      postalCode: "8001",
-      city: "Zurich",
-      countryCode: "CH",
-    },
-    currency: "CHF",
+    address: draftAddress,
+    currency: "EUR",
     lines: [
       {
         description,
         quantity: 3,
         unit: "h",
         unitNet: "92.50",
-        taxBasisPoints: 810,
+        taxBasisPoints: 1900,
       },
     ],
   });
@@ -232,7 +230,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     draftAddress: created.address,
     promisedDeliveryOn,
     lines: [
-      { id: created.lines[0]?.id, description, unit: "h", taxBasisPoints: 810 },
+      { id: created.lines[0]?.id, description, unit: "h", taxBasisPoints: 1900 },
     ],
   });
 
@@ -296,7 +294,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   );
   await expect(
     form.getByRole("combobox", { name: "Currency", exact: true }),
-  ).toHaveValue("CHF");
+  ).toHaveValue("EUR");
   await expect(promisedDate).toHaveValue(promisedDeliveryOn);
   await revealDraftPositions(page);
   await expect(form.getByLabel("Net unit price", { exact: true })).toHaveValue(
@@ -304,7 +302,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   );
   await openPositionDetails(positionLine(form));
   await expect(form.getByLabel("Tax rate (%)", { exact: true })).toHaveValue(
-    "8.1",
+    "19",
   );
   await form.getByLabel("Quantity", { exact: true }).fill("4");
   const update = saveResponse(page, `${drafts}/${created.id}`, "PATCH");
@@ -339,7 +337,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
     "PATCH",
     {
       expectedVersion: 2,
-      address: { ...created.address, city: "Geneva" },
+      address: { ...created.address, city: "Potsdam" },
     },
   );
   const rejected = saveResponse(page, `${drafts}/${created.id}`, "PATCH");
@@ -387,7 +385,8 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
   } = fixture();
   await page.setViewportSize({ width: 1536, height: 900 });
   await signIn(page);
-  const initial = await apiDraft(page, "Original access-control fixture");
+  const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
+  const initial = await apiDraft(page, "Original access-control fixture", article.id);
   const other = await browser.newContext({
     baseURL: new URL(page.url()).origin,
     viewport: { width: 1536, height: 900 },
@@ -623,12 +622,13 @@ test("keeps the native draft controls usable at 320 and 390 pixels", async ({
 }, testInfo) => {
   test.setTimeout(100_000);
   await signIn(page);
+  const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await newDraft(page);
     await fillHeader(page);
     await revealDraftPositions(page);
-    await fillLine(page, "Synthetic mobile service");
+    await fillLine(page, "Synthetic mobile service", article);
     await expect(
       editor(page).getByRole("button", { name: "Save draft", exact: true }),
     ).toBeVisible();
