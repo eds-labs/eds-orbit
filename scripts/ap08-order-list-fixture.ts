@@ -122,12 +122,14 @@ const { authDb, scoped, closeDatabase } =
 
 if (operation === "seed") {
   const [
+    { listTaxClasses },
     { makeAuth },
     { applyFinanceTemplate },
     { setManualRate },
     { bookingInput, createInvoice },
     { recordPayment },
   ] = await Promise.all([
+    import("../apps/api/src/modules/inventory/article-master.ts"),
     import("../apps/api/src/auth.ts"),
     import("../apps/api/src/modules/finance/setup.ts"),
     import("../apps/api/src/modules/finance/fx.ts"),
@@ -362,6 +364,13 @@ if (operation === "seed") {
             },
           });
         }
+        const { items: taxClasses } = await listTaxClasses(tx, {
+          ...positionTenant,
+          userId: user.id,
+          role: "owner",
+        });
+        const taxClassId = taxClasses.find(({ managedKind }) => managedKind === "standard")?.id;
+        if (!taxClassId) throw new Error("Missing the managed standard tax class");
         const sku = "AP08-GRID";
         const unit = "piece";
         const article = await tx.inventoryArticle.create({
@@ -371,6 +380,7 @@ if (operation === "seed") {
             sku,
             unit,
             name: "Synthetic grid kit",
+            taxClassId,
             releasedAt: new Date(),
           },
         });
@@ -381,6 +391,7 @@ if (operation === "seed") {
             sku: "AP08-CARTON",
             unit,
             name: "Synthetic carton test stock",
+            taxClassId,
             releasedAt: new Date(),
           },
         });
