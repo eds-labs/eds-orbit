@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Input,
+  Loading,
+  Select,
+} from "@/components/ui/primitives";
 import { api, ApiError, patch, post, useResource } from "@/lib/api";
 import {
   ActionForm,
@@ -10,6 +16,10 @@ import {
 } from "@/platform/ui/action-form";
 import type { Packaging } from "../../../../../packages/schemas/src/logistics-packaging";
 
+import type { shippingAccountConnectionOptions } from "../../../../../packages/schemas/src/logistics-shipping-master";
+import type { z } from "zod";
+
+type ConnectionOptions = z.infer<typeof shippingAccountConnectionOptions>;
 type Localize = (de: string, en: string) => string;
 type Kind = "carriers" | "accounts" | "senders" | "methods";
 type BaseRecord = {
@@ -26,7 +36,7 @@ type MasterRecord = BaseRecord & {
   customerNumber?: string | null;
   contractReference?: string | null;
   connectionId?: string | null;
-  environment?: string;
+  environment?: keyof typeof environmentText;
   productCodes?: string[];
   capabilities?: { tracking: boolean; pdfLabel: boolean; insurance: boolean };
   address?: {
@@ -94,6 +104,10 @@ export function ShippingMaster({
   const [kind, setKind] = useState<Kind>(initialKind);
   const [editing, setEditing] = useState<MasterRecord | "new" | null>(null);
   const [methodAccount, setMethodAccount] = useState("");
+  const [accountCarrier, setAccountCarrier] = useState("");
+  const [accountEnvironment, setAccountEnvironment] =
+    useState<keyof typeof environmentText>("manual");
+  const [accountConnection, setAccountConnection] = useState("");
   const [logoError, setLogoError] = useState("");
   const [logoBusy, setLogoBusy] = useState(false);
   const path = base + "/master";
@@ -114,6 +128,34 @@ export function ShippingMaster({
   const rows = lists[kind];
   const manage = owner && rows.data?.canManage === true;
   const selected = editing && editing !== "new" ? editing : undefined;
+  const connectionPath =
+    open &&
+    kind === "accounts" &&
+    editing &&
+    manage &&
+    accountCarrier &&
+    accountEnvironment !== "manual"
+      ? `${path}/accounts/connection-options?${new URLSearchParams({
+          carrierId: accountCarrier,
+          environment: accountEnvironment,
+        })}`
+      : null;
+  const connections = useResource<ConnectionOptions>(connectionPath);
+  const connectionItems =
+    connections.path === connectionPath ? (connections.data?.items ?? []) : [];
+  const connectionError =
+    connectionPath && connections.errorPath === connectionPath;
+  const unavailableConnection =
+    accountConnection &&
+    !connectionItems.some(({ id }) => id === accountConnection);
+
+  function editRecord(record?: MasterRecord) {
+    setMethodAccount(record?.accountId ?? "");
+    setAccountCarrier(record?.carrierId ?? "");
+    setAccountEnvironment(record?.environment ?? "manual");
+    setAccountConnection(record?.connectionId ?? "");
+    setEditing(record ?? "new");
+  }
   const selectedAccount = accounts.data?.items.find(
     ({ id }) => id === methodAccount,
   );
@@ -172,7 +214,16 @@ export function ShippingMaster({
 
   const forms: Record<Kind, ActionField[]> = {
     carriers: [
-      value("logoFileId", L("Logo-Dateireferenz", "Logo file reference")),
+      ...(selected?.logoFileId
+        ? [
+            {
+              name: "removeLogo",
+              label: L("Logo entfernen", "Remove logo"),
+              type: "checkbox",
+              required: false,
+            },
+          ]
+        : []),
       value(
         "trackingUrlTemplate",
         L(
@@ -182,30 +233,32 @@ export function ShippingMaster({
       ),
     ],
     accounts: [
-      select(
-        "carrierId",
-        L("Versanddienstleister", "Shipping carrier"),
-        references(carriers.data?.items, selected?.carrierId),
-        selected?.carrierId,
-      ),
-      select(
-        "environment",
-        L("Umgebung", "Environment"),
-        options(environmentText),
-        selected?.environment ?? "manual",
-      ),
+      {
+        ...select(
+          "carrierId",
+          L("Versanddienstleister", "Shipping carrier"),
+          references(carriers.data?.items, selected?.carrierId),
+          accountCarrier,
+        ),
+        onValueChange: (carrierId) => {
+          setAccountCarrier(carrierId);
+          setAccountConnection("");
+        },
+      },
+      {
+        ...select(
+          "environment",
+          L("Umgebung", "Environment"),
+          options(environmentText),
+          accountEnvironment,
+        ),
+        onValueChange: (environment) => {
+          setAccountEnvironment(environment as keyof typeof environmentText);
+          setAccountConnection("");
+        },
+      },
       value("customerNumber", L("Kundennummer", "Customer number")),
       value("contractReference", L("Vertragsreferenz", "Contract reference")),
-      value("connectionId", L("Verbindungsreferenz", "Connection reference")),
-      {
-        name: "productCodes",
-        label: L(
-          "Produktcodes, durch Kommas getrennt",
-          "Product codes, comma separated",
-        ),
-        value: selected?.productCodes?.join(", "),
-        required: false,
-      },
       bool(
         "tracking",
         L("Tracking verfügbar", "Tracking available"),
@@ -311,7 +364,9 @@ export function ShippingMaster({
     const enabled = (key: string) => read(key) === "true";
     const details = {
       carriers: () => ({
-        logoFileId: optional("logoFileId"),
+        logoFileId: data.has("removeLogo")
+          ? null
+          : (selected?.logoFileId ?? null),
         trackingUrlTemplate: optional("trackingUrlTemplate"),
       }),
       accounts: () => ({
@@ -319,7 +374,8 @@ export function ShippingMaster({
         environment: read("environment"),
         customerNumber: optional("customerNumber"),
         contractReference: optional("contractReference"),
-        connectionId: optional("connectionId"),
+        connectionId:
+          accountEnvironment === "manual" ? null : accountConnection || null,
         productCodes: read("productCodes")
           .split(",")
           .map((part) => part.trim())
@@ -482,13 +538,7 @@ export function ShippingMaster({
               </label>
             )}
             {manage && (
-              <Button
-                type="button"
-                onClick={() => {
-                  setMethodAccount(record.accountId ?? "");
-                  setEditing(record);
-                }}
-              >
+              <Button type="button" onClick={() => editRecord(record)}>
                 {L("Bearbeiten", "Edit")} {record.name}
               </Button>
             )}
@@ -496,13 +546,7 @@ export function ShippingMaster({
         ))}
       </ul>
       {manage && (
-        <Button
-          type="button"
-          onClick={() => {
-            setMethodAccount("");
-            setEditing("new");
-          }}
-        >
+        <Button type="button" onClick={() => editRecord()}>
           {L("Eintrag anlegen", "Create record")}
         </Button>
       )}
@@ -531,7 +575,13 @@ export function ShippingMaster({
       {manage && editing && (
         <ActionForm
           key={`${kind}:${selected?.id ?? "new"}`}
-          title={L("Versandstammdaten bearbeiten", "Edit shipping settings")}
+          title={
+            kind === "accounts"
+              ? L("Versandkonto bearbeiten", "Edit shipping account")
+              : kind === "carriers"
+                ? L("Versanddienstleister bearbeiten", "Edit shipping carrier")
+                : L("Versandstammdaten bearbeiten", "Edit shipping settings")
+          }
           submit={L("Stammdaten speichern", "Save shipping settings")}
           fields={[
             ...(selected ? [] : [{ name: "code", label: L("Code", "Code") }]),
@@ -549,6 +599,18 @@ export function ShippingMaster({
             ) {
               throw new Error(methodAccountHelp);
             }
+            if (
+              kind === "accounts" &&
+              accountEnvironment !== "manual" &&
+              !formText(data, "productCodes").trim()
+            ) {
+              throw new Error(
+                L(
+                  "Gib mindestens einen Produktcode ein.",
+                  "Enter at least one product code.",
+                ),
+              );
+            }
             try {
               if (selected) {
                 await patch(`${path}/${kind}/${selected.id}`, {
@@ -565,6 +627,17 @@ export function ShippingMaster({
               rows.refresh();
               setEditing(null);
             } catch (error) {
+              if (
+                error instanceof ApiError &&
+                error.code === "SHIPPING_ACCOUNT_PRODUCT_IN_USE"
+              ) {
+                throw new Error(
+                  L(
+                    "Eine aktive Versandart verwendet einen entfernten Produktcode.",
+                    "An active shipping method uses a product code you removed.",
+                  ),
+                );
+              }
               if (error instanceof ApiError && error.status === 409) {
                 throw new Error(
                   L(
@@ -577,6 +650,87 @@ export function ShippingMaster({
             }
           }}
         >
+          {kind === "accounts" && (
+            <details
+              className="work-stack"
+              open={
+                accountEnvironment !== "manual" ||
+                Boolean(selected?.productCodes?.length)
+              }
+            >
+              <summary>
+                {L("Technische Konfiguration", "Technical configuration")}
+              </summary>
+              {accountEnvironment !== "manual" && (
+                <>
+                  <label>
+                    {L("Versandverbindung", "Shipping connection")}
+                    <Select
+                      value={accountConnection}
+                      onChange={(event) =>
+                        setAccountConnection(event.currentTarget.value)
+                      }
+                      aria-describedby="shipping-account-connection-help"
+                    >
+                      <option value="">
+                        {L("Keine Verbindung", "No connection")}
+                      </option>
+                      {unavailableConnection && (
+                        <option value={accountConnection} disabled>
+                          {L(
+                            "Gespeicherte Verbindung nicht verfügbar",
+                            "Saved connection unavailable",
+                          )}
+                        </option>
+                      )}
+                      {connectionItems.map(({ id, label }) => (
+                        <option key={id} value={id}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <p id="shipping-account-connection-help" role="status">
+                    {!accountCarrier
+                      ? L(
+                          "Wähle zuerst einen Versanddienstleister.",
+                          "Choose a shipping carrier first.",
+                        )
+                      : connectionError
+                        ? L(
+                            "Verbindungen konnten nicht geladen werden.",
+                            "Could not load connections.",
+                          )
+                        : connections.path !== connectionPath ||
+                            connections.loading
+                          ? L(
+                              "Verbindungen werden geladen …",
+                              "Loading connections …",
+                            )
+                          : connectionItems.length === 0
+                            ? L(
+                                "Für diesen Dienstleister und diese Umgebung ist keine Projektverbindung verfügbar.",
+                                "No project connection is available for this carrier and environment.",
+                              )
+                            : L(
+                                "Es werden freigegebene Verbindungen für die gewählte Umgebung angezeigt.",
+                                "Shows authorized connections for the selected environment.",
+                              )}
+                  </p>
+                </>
+              )}
+              <label>
+                {L(
+                  "Produktcodes, durch Kommas getrennt",
+                  "Product codes, comma separated",
+                )}
+                <Input
+                  name="productCodes"
+                  defaultValue={selected?.productCodes?.join(", ")}
+                />
+              </label>
+            </details>
+          )}
           <Button
             type="button"
             variant="outline"

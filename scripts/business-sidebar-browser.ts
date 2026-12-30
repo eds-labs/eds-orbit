@@ -132,6 +132,34 @@ const projectId = await project(
   "Synthetic long project for business navigation acceptance",
   modules.map((m) => m.id),
 );
+let shippingConnection: { id: string; label: string; carrierId: string } | undefined;
+if (process.env.E2E_AP04_08C === "1") {
+  const tenant = { workspaceId, projectId };
+  const carrier = await scoped(workspaceId, projectId, (tx) =>
+    tx.logisticsCarrier.create({
+      data: { ...tenant, id: randomUUID(), code: "AP04-UX-01-TEST", name: "Synthetic API carrier" },
+    }),
+  );
+  const { id, label } = await authDb.connection.create({
+    data: {
+      ...tenant,
+      scope: "project",
+      provider: "shipping:ap04-ux-01-test",
+      label: "Synthetic carrier sandbox",
+      config: { environment: "test" },
+      createdBy: owner.userId,
+      grants: {
+        create: {
+          ...tenant,
+          createdBy: owner.userId,
+          purposes: ["shipping"],
+          modules: ["logistics"],
+        },
+      },
+    },
+  });
+  shippingConnection = { id, label, carrierId: carrier.id };
+}
 const channelTariffFixture = process.env.E2E_AP04_12_COMMERCE === "1";
 if (channelTariffFixture) {
   await scoped(workspaceId, projectId, async (tx) => {
@@ -211,7 +239,7 @@ const legacySeed = odsFixture
   : isolatedParity ? ".runtime/ods02-parity-e2e-user.json" : ".runtime/business-sidebar-e2e-user.json";
 writeFileSync(
   legacySeed,
-  JSON.stringify({ ...owner, workspaceId, projectId }),
+  JSON.stringify({ ...owner, workspaceId, projectId, secondProjectId, shippingConnection }),
   { mode: 0o600 },
 );
 const favoritesFixture = process.env.E2E_ERP_FAVORITES === "1";

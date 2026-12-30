@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
@@ -44,12 +45,18 @@ test("maintains two shipping accounts and records a managed handover with requir
   await page
     .getByRole("button", { name: "Create record", exact: true })
     .click();
-  const editor = page.getByRole("form", { name: "Edit shipping settings" });
-  await editor.getByLabel("Code", { exact: true }).fill("TEST-CARRIER-" + id);
-  await editor
+  const carrierEditor = page.getByRole("form", {
+    name: "Edit shipping carrier",
+  });
+  await carrierEditor
+    .getByLabel("Code", { exact: true })
+    .fill("TEST-CARRIER-" + id);
+  await carrierEditor
     .getByLabel("Name", { exact: true })
     .fill("Synthetic carrier " + id);
-  await editor.getByRole("button", { name: "Save shipping settings" }).click();
+  await carrierEditor
+    .getByRole("button", { name: "Save shipping settings" })
+    .click();
   await expect(
     page.getByText(`TEST-CARRIER-${id} · Synthetic carrier ${id}`, {
       exact: true,
@@ -63,28 +70,82 @@ test("maintains two shipping accounts and records a managed handover with requir
   await page
     .getByRole("button", { name: "Shipping accounts", exact: true })
     .click();
+  const accountEditor = page.getByRole("form", {
+    name: "Edit shipping account",
+  });
   for (const index of [1, 2]) {
     const code = `ACCOUNT-${index}-${id}`;
     await page
       .getByRole("button", { name: "Create record", exact: true })
       .click();
-    await editor.getByLabel("Code", { exact: true }).fill(code);
-    await editor
+    await accountEditor.getByLabel("Code", { exact: true }).fill(code);
+    await accountEditor
       .getByLabel("Name", { exact: true })
       .fill("Synthetic account " + index);
-    await editor
+    await accountEditor
       .getByRole("combobox", { name: "Shipping carrier", exact: true })
       .selectOption(carrier.id);
-    await editor
+    await accountEditor
       .getByLabel("Customer number", { exact: true })
       .fill("LOCAL-" + index);
-    await editor
-      .getByLabel("Product codes, comma separated", { exact: true })
-      .fill(`SERVICE-${index}`);
-    await editor
+    await expect(
+      accountEditor.getByRole("combobox", { name: "Environment", exact: true }),
+    ).toHaveValue("manual");
+    await expect(
+      accountEditor.getByRole("combobox", {
+        name: "Shipping connection",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    if (index === 1) {
+      await accountEditor
+        .getByText("Technical configuration", { exact: true })
+        .click();
+      await accountEditor
+        .getByLabel("Product codes, comma separated", { exact: true })
+        .fill("SERVICE-1");
+    } else {
+      await expect(
+        accountEditor.getByLabel("Product codes, comma separated", {
+          exact: true,
+        }),
+      ).toBeHidden();
+      await accountEditor
+        .getByRole("combobox", { name: "Environment", exact: true })
+        .selectOption("test");
+      await expect(
+        accountEditor.getByRole("combobox", {
+          name: "Shipping connection",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(accountEditor.getByRole("status")).toContainText(
+        "no project connection",
+        { ignoreCase: true },
+      );
+      const connection = accountEditor.getByRole("combobox", {
+        name: "Shipping connection",
+        exact: true,
+      });
+      await connection.focus();
+      await expect(connection).toBeFocused();
+      const accessibility = await new AxeBuilder({ page })
+        .include('form[aria-label="Edit shipping account"]')
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze();
+      expect(accessibility.violations).toEqual([]);
+      await test.info().attach("shipping-account-technical-mobile", {
+        body: await accountEditor.screenshot(),
+        contentType: "image/png",
+      });
+      await accountEditor
+        .getByRole("combobox", { name: "Environment", exact: true })
+        .selectOption("manual");
+    }
+    await accountEditor
       .getByRole("combobox", { name: "Tracking available", exact: true })
       .selectOption("true");
-    await editor
+    await accountEditor
       .getByRole("button", { name: "Save shipping settings" })
       .click();
     await expect(
@@ -95,12 +156,29 @@ test("maintains two shipping accounts and records a managed handover with requir
     ).toBeVisible();
   }
   const { items: accounts } = await read<{
-    items: Array<{ id: string; code: string; customerNumber: string }>;
+    items: Array<{
+      id: string;
+      code: string;
+      customerNumber: string;
+      productCodes: string[];
+    }>;
   }>(master + "/accounts");
   const account = accounts.find(({ code }) => code === "ACCOUNT-1-" + id)!;
-  expect(
-    accounts.find(({ code }) => code === "ACCOUNT-2-" + id)?.customerNumber,
-  ).toBe("LOCAL-2");
+  expect(accounts.find(({ code }) => code === "ACCOUNT-2-" + id)).toMatchObject(
+    {
+      customerNumber: "LOCAL-2",
+      productCodes: [],
+    },
+  );
+  await page
+    .getByRole("button", { name: "Edit Synthetic account 1", exact: true })
+    .click();
+  await expect(
+    accountEditor.getByLabel("Product codes, comma separated", { exact: true }),
+  ).toHaveValue("SERVICE-1");
+  await accountEditor
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
 
   const sender = await book<{ id: string }>(master + "/senders", {
     code: "SENDER-" + id,
@@ -113,6 +191,7 @@ test("maintains two shipping accounts and records a managed handover with requir
     .click();
   const methodCode = "METHOD-" + id;
   const methodName = "Synthetic manual " + id;
+  const editor = page.getByRole("form", { name: "Edit shipping settings" });
   await editor.getByLabel("Code", { exact: true }).fill(methodCode);
   await editor.getByLabel("Name", { exact: true }).fill(methodName);
   await editor
@@ -347,7 +426,20 @@ test("maintains two shipping accounts and records a managed handover with requir
   ]) {
     await form.getByLabel(label, { exact: true }).fill(value!);
   }
+  const preparedResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/finance/shipping/managed") &&
+      response.request().method() === "POST",
+  );
   await form.getByRole("button", { name: "Save shipment" }).click();
+  const prepared = await preparedResponse;
+  expect(prepared.ok()).toBe(true);
+  const { shipmentId, method: savedMethod } = await prepared.json();
+  expect(savedMethod).toMatchObject({
+    accountId: account.id,
+    accountVersion: 1,
+    productCode: "SERVICE-1",
+  });
   await page
     .getByText("Shipping method and handover", { exact: true })
     .last()
@@ -367,4 +459,153 @@ test("maintains two shipping accounts and records a managed handover with requir
   await expect(
     page.getByText("Dispatched manually", { exact: false }),
   ).toBeVisible();
+  await page.goto(`/p/${projectId}/logistics?view=accounts`);
+  await page
+    .getByRole("button", { name: "Edit Synthetic account 1", exact: true })
+    .click();
+  const accountProducts = accountEditor.getByLabel(
+    "Product codes, comma separated",
+    { exact: true },
+  );
+  await accountProducts.fill("");
+  await accountEditor
+    .getByRole("button", { name: "Save shipping settings" })
+    .click();
+  await expect(accountEditor.getByRole("alert")).toContainText(
+    "An active shipping method uses a product code you removed.",
+  );
+  await accountProducts.fill("SERVICE-1");
+  await accountEditor
+    .getByLabel("Name", { exact: true })
+    .fill("Updated synthetic account");
+  await accountEditor
+    .getByRole("button", { name: "Save shipping settings" })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: "Edit Updated synthetic account",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const dispatched = await read<{ method: unknown }>(
+    `${shipping}/${shipmentId}/method`,
+  );
+  expect(dispatched.method).toEqual(savedMethod);
+});
+
+test("binds only the project sandbox connection in the technical account form", async ({
+  page,
+}) => {
+  const { projectId, secondProjectId, shippingConnection } = JSON.parse(
+    readFileSync(SEED, "utf8"),
+  ) as {
+    projectId: string;
+    secondProjectId: string;
+    shippingConnection: { id: string; label: string; carrierId: string };
+  };
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`/p/${projectId}/logistics?view=accounts`);
+  await page
+    .getByRole("button", { name: "Create record", exact: true })
+    .click();
+  const editor = page.getByRole("form", { name: "Edit shipping account" });
+  await editor
+    .getByLabel("Code", { exact: true })
+    .fill("SANDBOX-" + randomUUID().slice(0, 8));
+  await editor
+    .getByLabel("Name", { exact: true })
+    .fill("Synthetic API account");
+  await editor
+    .getByRole("combobox", { name: "Shipping carrier", exact: true })
+    .selectOption(shippingConnection.carrierId);
+  const environment = editor.getByRole("combobox", {
+    name: "Environment",
+    exact: true,
+  });
+  const connection = editor.getByRole("combobox", {
+    name: "Shipping connection",
+    exact: true,
+  });
+  await environment.selectOption("test");
+  await connection.selectOption({ label: shippingConnection.label });
+  await expect(connection).toHaveValue(shippingConnection.id);
+
+  const query = new URLSearchParams({
+    carrierId: shippingConnection.carrierId,
+    environment: "test",
+  });
+  const scopePath = (id: string) =>
+    `/api/projects/${id}/finance/shipping/master/accounts/connection-options?${query}`;
+  const authorized = await page.request.get(scopePath(projectId));
+  expect(authorized.status()).toBe(200);
+  expect(await authorized.json()).toEqual({
+    items: [{ id: shippingConnection.id, label: shippingConnection.label }],
+  });
+  expect((await page.request.get(scopePath(secondProjectId))).status()).toBe(
+    404,
+  );
+
+  await environment.selectOption("live");
+  await expect(connection).toHaveValue("");
+  await expect(editor.getByRole("status")).toContainText(
+    "no project connection",
+    { ignoreCase: true },
+  );
+  await environment.selectOption("test");
+  await connection.selectOption(shippingConnection.id);
+  await editor
+    .getByLabel("Product codes, comma separated", { exact: true })
+    .fill("SYNTHETIC-TEST");
+  const saveResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/finance/shipping/master/accounts") &&
+      response.request().method() === "POST",
+  );
+  await editor.getByRole("button", { name: "Save shipping settings" }).click();
+  const saved = await saveResponse;
+  expect(saved.status()).toBe(200);
+  expect(await saved.json()).toMatchObject({
+    environment: "test",
+    connectionId: shippingConnection.id,
+    productCodes: ["SYNTHETIC-TEST"],
+  });
+
+  await page.evaluate(() => {
+    localStorage.setItem("orbit.locale", "de");
+    localStorage.setItem("orbit.appearance", "dark");
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-appearance", "dark");
+  await page
+    .getByRole("button", {
+      name: "Bearbeiten Synthetic API account",
+      exact: true,
+    })
+    .click();
+  const germanEditor = page.getByRole("form", {
+    name: "Versandkonto bearbeiten",
+  });
+  await expect(
+    germanEditor.getByRole("combobox", {
+      name: "Versandverbindung",
+      exact: true,
+    }),
+  ).toHaveValue(shippingConnection.id);
+  const accessibility = await new AxeBuilder({ page })
+    .include('form[aria-label="Versandkonto bearbeiten"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  const screenshot = test
+    .info()
+    .outputPath("shipping-account-technical-de-dark.png");
+  await germanEditor.screenshot({ path: screenshot });
+  await test
+    .info()
+    .attach("shipping-account-technical-de-dark", {
+      path: screenshot,
+      contentType: "image/png",
+    });
 });

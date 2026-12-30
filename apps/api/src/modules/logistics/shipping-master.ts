@@ -10,6 +10,7 @@ import {
   createShippingSender,
   shippingAccountView,
   shippingCarrierView,
+  shippingConnectionEnvironment,
   shippingMethodSnapshot,
   shippingMethodView,
   shippingSenderView,
@@ -60,42 +61,83 @@ async function validateCarrier(
   }
 }
 
-async function validateAccount(
+async function activeAccountCarrier(tx: DbTx, scope: Scope, carrierId: string) {
+  return tx.logisticsCarrier.findFirst({
+    where: { ...scopeOf(scope), id: carrierId, active: true },
+    select: { code: true },
+  });
+}
+
+const connectionMetadata = z.object({
+  environment: shippingConnectionEnvironment,
+});
+
+async function accountConnections(
   tx: DbTx,
   scope: Scope,
-  input: Omit<Account, "code">,
+  carrierCode: string,
+  environment: z.infer<typeof shippingConnectionEnvironment>,
 ) {
-  const carrier = await tx.logisticsCarrier.findFirst({
-    where: { ...scopeOf(scope), id: input.carrierId, active: true },
-  });
-  if (!carrier) throw unavailable();
-  if (!input.connectionId) return;
-  if (input.environment === "manual") throw unavailable();
-  const provider = "shipping:" + carrier.code.toLowerCase();
+  const provider = "shipping:" + carrierCode.toLowerCase();
   const grants = await grantedConnections(tx, scope, {
     provider,
     purpose: "shipping",
     module: "logistics",
   });
-  if (!grants.some(({ connection }) => connection.id === input.connectionId))
-    throw unavailable();
-  // Only an already scoped, dedicated carrier Connection may be referenced.
-  // Read only metadata. A master record never reads vault or secret material.
-  const connection = await tx.connection.findFirst({
+  const ids = grants.map(({ connection }) => connection.id);
+  if (!ids.length) return [];
+
+  // Use only project-owned, active connection metadata. Account settings do
+  // not open a credential or contact a provider.
+  const connections = await tx.connection.findMany({
     where: {
       ...scopeOf(scope),
-      id: input.connectionId,
+      id: { in: ids },
       scope: "project",
       provider,
       disabledAt: null,
       revokedAt: null,
     },
-    select: { config: true },
+    select: { id: true, label: true, config: true },
+    orderBy: [{ label: "asc" }, { id: "asc" }],
   });
-  const metadata = z
-    .object({ environment: z.enum(["test", "live"]) })
-    .safeParse(connection?.config);
-  if (!metadata.success || metadata.data.environment !== input.environment)
+  return connections.flatMap(({ id, label, config }) => {
+    const metadata = connectionMetadata.safeParse(config);
+    return metadata.success && metadata.data.environment === environment
+      ? [{ id, label }]
+      : [];
+  });
+}
+
+export async function listShippingAccountConnections(
+  tx: DbTx,
+  scope: Scope,
+  carrierId: string,
+  environment: z.infer<typeof shippingConnectionEnvironment>,
+) {
+  const carrier = await activeAccountCarrier(tx, scope, carrierId);
+  if (!carrier) throw new DomainError("NOT_FOUND", 404);
+  return {
+    items: await accountConnections(tx, scope, carrier.code, environment),
+  };
+}
+
+async function validateAccount(
+  tx: DbTx,
+  scope: Scope,
+  input: Omit<Account, "code">,
+) {
+  const carrier = await activeAccountCarrier(tx, scope, input.carrierId);
+  if (!carrier) throw unavailable();
+  if (!input.connectionId) return;
+  if (input.environment === "manual") throw unavailable();
+  const connections = await accountConnections(
+    tx,
+    scope,
+    carrier.code,
+    input.environment,
+  );
+  if (!connections.some(({ id }) => id === input.connectionId))
     throw unavailable();
 }
 
@@ -307,6 +349,23 @@ export async function saveShippingAccount(
   ) {
     await validateAccount(tx, scope, data);
   }
+  const removedProductCodes = shippingAccountView.shape.productCodes
+    .parse(old?.productCodes ?? [])
+    .filter((code) => !data.productCodes.includes(code));
+  if (
+    removedProductCodes.length > 0 &&
+    (await tx.logisticsShippingMethod.findFirst({
+      where: {
+        ...scopeOf(scope),
+        accountId: savedId,
+        active: true,
+        productCode: { in: removedProductCodes },
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("SHIPPING_ACCOUNT_PRODUCT_IN_USE", 409);
+
   const row = await tx.logisticsCarrierAccount.update({
     where: { id: savedId, version },
     data: { ...data, version: { increment: 1 } },

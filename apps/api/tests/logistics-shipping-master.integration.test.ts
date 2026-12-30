@@ -193,6 +193,44 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           },
         },
       });
+      const optionsPath = (environment: string, carrierId = carrier.id) =>
+        `/accounts/connection-options?carrierId=${carrierId}&environment=${environment}`;
+      const testOptions = await call("owner", "GET", optionsPath("test"));
+      expect(testOptions.statusCode).toBe(200);
+      expect(testOptions.headers["cache-control"]).toBe("private, no-store");
+      expect(testOptions.json()).toEqual({
+        items: [{ id: connection.id, label: connection.label }],
+      });
+      expect(await result(call("owner", "GET", optionsPath("live")))).toEqual({
+        items: [],
+      });
+      expect(
+        (
+          await call(
+            "owner",
+            "GET",
+            optionsPath("test"),
+            undefined,
+            f.otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(404);
+      for (const who of ["editor", "viewer"]) {
+        expect((await call(who, "GET", optionsPath("test"))).statusCode).toBe(
+          403,
+        );
+      }
+      const wrongProvider = await result(
+        call("owner", "POST", "/carriers", {
+          ...carrierInput,
+          code: "OTHER",
+        }),
+      );
+      expect(
+        await result(
+          call("owner", "GET", optionsPath("test", wrongProvider.id)),
+        ),
+      ).toEqual({ items: [] });
       const sandbox = await result(
         call("owner", "POST", "/accounts", {
           ...accountInput,
@@ -231,6 +269,68 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         })),
       );
 
+      const emptyAccount = {
+        ...accountInput,
+        code: "MANUAL-EMPTY",
+        productCodes: [],
+      };
+      const empty = await result(
+        call("owner", "POST", "/accounts", emptyAccount),
+      );
+      expect(empty).toMatchObject({
+        productCodes: [],
+        connectionId: null,
+        version: 1,
+      });
+      expect(
+        await result(call("owner", "POST", "/accounts", emptyAccount)),
+      ).toEqual(empty);
+      const { code: _emptyCode, ...emptyPatch } = emptyAccount;
+      const edited = await result(
+        call("owner", "PATCH", `/accounts/${empty.id}`, {
+          ...emptyPatch,
+          name: "Manual account without product codes",
+          active: true,
+          version: 1,
+        }),
+      );
+      expect(edited).toMatchObject({ productCodes: [], version: 2 });
+      expect(
+        (
+          await call("owner", "PATCH", `/accounts/${empty.id}`, {
+            ...emptyPatch,
+            active: true,
+            version: 1,
+          })
+        ).json(),
+      ).toMatchObject({ error: { code: "SHIPPING_MASTER_VERSION_CONFLICT" } });
+      for (const invalid of [
+        {
+          ...emptyAccount,
+          code: "MANUAL-CONNECTION",
+          connectionId: connection.id,
+        },
+        { ...emptyAccount, code: "TEST-NO-PRODUCT", environment: "test" },
+      ]) {
+        expect(
+          (await call("owner", "POST", "/accounts", invalid)).statusCode,
+        ).toBe(400);
+      }
+      expect(
+        (
+          await call(
+            "owner",
+            "POST",
+            "/accounts",
+            {
+              ...emptyAccount,
+              code: "OTHER-PROJECT",
+            },
+            f.otherProjectId,
+          )
+        ).statusCode,
+      ).toBe(409);
+
       const sender = await result(
         call("owner", "POST", "/senders", {
           code: "MAIN",
@@ -266,6 +366,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       });
       for (const key of ["customerNumber", "contractReference", "connectionId"])
         expect(snapshot).not.toHaveProperty(key);
+      const { code: _manualCode, ...manualPatch } = accountInput;
+      expect(
+        (
+          await call("owner", "PATCH", `/accounts/${manual.id}`, {
+            ...manualPatch,
+            productCodes: [],
+            active: true,
+            version: 1,
+          })
+        ).json(),
+      ).toMatchObject({ error: { code: "SHIPPING_ACCOUNT_PRODUCT_IN_USE" } });
+      const updated = await result(
+        call("owner", "PATCH", `/accounts/${manual.id}`, {
+          ...manualPatch,
+          name: "Updated manual account",
+          active: true,
+          version: 1,
+        }),
+      );
+      expect(updated).toMatchObject({
+        productCodes: ["traceable"],
+        version: 2,
+      });
+      expect(
+        await f.run((tx, scope) =>
+          resolveShippingMethodForShipment(tx, scope, method.id, 1),
+        ),
+      ).toEqual({
+        ...snapshot,
+        accountVersion: 2,
+      });
+
       for (const [account, error] of [
         [sandbox, "SHIPPING_TEST_ACCOUNT_DISABLED"],
         [live, "SHIPPING_PROVIDER_APPROVAL_REQUIRED"],
@@ -306,6 +438,39 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         environment: null,
         trackingRequired: false,
       });
+
+      const { code: _testCode, ...testPatch } = accountInput;
+      const bindNewTestAccount = (code: string) =>
+        call("owner", "POST", "/accounts", {
+          ...testPatch,
+          code,
+          environment: "test",
+          connectionId: connection.id,
+        });
+      await authDb.connection.update({
+        where: { id: connection.id },
+        data: { disabledAt: new Date() },
+      });
+      expect(await result(call("owner", "GET", optionsPath("test")))).toEqual({
+        items: [],
+      });
+      expect((await bindNewTestAccount("DISABLED-REFERENCE")).statusCode).toBe(
+        409,
+      );
+      await authDb.connection.update({
+        where: { id: connection.id },
+        data: { disabledAt: null },
+      });
+      await authDb.connectionGrant.updateMany({
+        where: { connectionId: connection.id },
+        data: { revokedAt: new Date() },
+      });
+      expect(await result(call("owner", "GET", optionsPath("test")))).toEqual({
+        items: [],
+      });
+      expect((await bindNewTestAccount("REVOKED-REFERENCE")).statusCode).toBe(
+        409,
+      );
     }, 30_000);
 
     it("blocks master mutations when the Logistics entitlement is removed", async () => {
@@ -324,6 +489,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(denied.json()).toMatchObject({
           error: { code: "MODULE_ENTITLEMENT_REQUIRED" },
         });
+        expect(
+          (
+            await call(
+              "owner",
+              "GET",
+              `/accounts/connection-options?carrierId=${f.projectId}&environment=test`,
+            )
+          ).statusCode,
+        ).toBe(403);
       } finally {
         setEntitlementsResolver();
       }

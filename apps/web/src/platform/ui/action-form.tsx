@@ -7,6 +7,7 @@ export type ActionField = {
   type?: string;
   value?: string;
   options?: Array<{ value: string; label: string }>;
+  onValueChange?: (value: string) => void;
   required?: boolean;
   min?: number;
   max?: number;
@@ -112,7 +113,11 @@ export function ActionForm({
               {f.options ? (
                 <Select
                   name={f.name}
-                  defaultValue={f.value}
+                  value={f.onValueChange ? f.value : undefined}
+                  defaultValue={f.onValueChange ? undefined : f.value}
+                  onChange={f.onValueChange
+                    ? (event) => f.onValueChange?.(event.currentTarget.value)
+                    : undefined}
                   required={f.required !== false}
                 >
                   {f.options.map((o) => (

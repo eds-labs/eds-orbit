@@ -280159,7 +280159,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -280172,7 +280172,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -280457,7 +280457,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -280470,7 +280470,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281029,7 +281029,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281042,7 +281042,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281327,7 +281327,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281340,7 +281340,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281836,7 +281836,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -281849,7 +281849,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -282134,7 +282134,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -282147,7 +282147,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -282712,7 +282712,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -282725,7 +282725,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283010,7 +283010,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283023,7 +283023,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283390,7 +283390,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 0.000001
+                        "multipleOf": 1e-06
                       },
                       {
                         "type": "null"
@@ -283404,7 +283404,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 0.000001
+                        "multipleOf": 1e-06
                       },
                       {
                         "type": "null"
@@ -283634,7 +283634,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283647,7 +283647,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283932,7 +283932,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -283945,7 +283945,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -284309,7 +284309,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 0.000001
+                        "multipleOf": 1e-06
                       },
                       {
                         "type": "null"
@@ -284322,7 +284322,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 0.000001
+                        "multipleOf": 1e-06
                       },
                       {
                         "type": "null"
@@ -284548,7 +284548,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -284561,7 +284561,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -284846,7 +284846,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -284859,7 +284859,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -285385,7 +285385,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -285398,7 +285398,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -285683,7 +285683,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -285696,7 +285696,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 0.000001
+                                "multipleOf": 1e-06
                               },
                               {
                                 "type": "null"
@@ -504108,7 +504108,6 @@
                             ]
                           },
                           "productCodes": {
-                            "minItems": 1,
                             "maxItems": 100,
                             "type": "array",
                             "items": {
@@ -504251,7 +504250,6 @@
                             ]
                           },
                           "productCodes": {
-                            "minItems": 1,
                             "maxItems": 100,
                             "type": "array",
                             "items": {
@@ -504571,7 +504569,6 @@
                     ]
                   },
                   "productCodes": {
-                    "minItems": 1,
                     "maxItems": 100,
                     "type": "array",
                     "items": {
@@ -504694,7 +504691,6 @@
                       ]
                     },
                     "productCodes": {
-                      "minItems": 1,
                       "maxItems": 100,
                       "type": "array",
                       "items": {
@@ -504821,7 +504817,6 @@
                       ]
                     },
                     "productCodes": {
-                      "minItems": 1,
                       "maxItems": 100,
                       "type": "array",
                       "items": {
@@ -505131,7 +505126,6 @@
                     ]
                   },
                   "productCodes": {
-                    "minItems": 1,
                     "maxItems": 100,
                     "type": "array",
                     "items": {
@@ -505272,7 +505266,6 @@
                       ]
                     },
                     "productCodes": {
-                      "minItems": 1,
                       "maxItems": 100,
                       "type": "array",
                       "items": {
@@ -505399,7 +505392,6 @@
                       ]
                     },
                     "productCodes": {
-                      "minItems": 1,
                       "maxItems": 100,
                       "type": "array",
                       "items": {
@@ -505454,6 +505446,301 @@
                     "id",
                     "version",
                     "active"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/finance/shipping/master/accounts/connection-options": {
+      "get": {
+        "operationId": "GET__api_projects__projectId_finance_shipping_master_accounts_connection_options",
+        "summary": "/api/projects/:projectId/finance/shipping/master/accounts/connection-options",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "carrierId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "test",
+                "live"
+              ]
+            },
+            "in": "query",
+            "name": "environment",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }

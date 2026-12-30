@@ -15,6 +15,7 @@ const version = z.int().positive().max(2_147_483_646);
 const record = { id, version, active: z.boolean() };
 
 export const shippingEnvironment = z.enum(["manual", "test", "live"]);
+export const shippingConnectionEnvironment = z.enum(["test", "live"]);
 export const shippingMethodType = z.enum([
   "standard",
   "express",
@@ -50,7 +51,6 @@ const accountFields = {
   environment: shippingEnvironment,
   productCodes: z
     .array(product)
-    .min(1)
     .max(100)
     .refine((codes) => new Set(codes).size === codes.length),
   capabilities: shippingCapabilities,
@@ -83,17 +83,41 @@ export const patchShippingCarrier = z.strictObject({
   active: z.boolean(),
 });
 export const shippingCarrierView = createShippingCarrier.extend(record);
-export const createShippingAccount = z.strictObject({
+const shippingAccount = z.strictObject({
   ...fields,
   ...accountFields,
 });
-export const patchShippingAccount = z.strictObject({
-  name,
-  ...accountFields,
-  version,
-  active: z.boolean(),
+function validAccountEnvironment({
+  environment,
+  connectionId,
+  productCodes,
+}: Pick<
+  z.infer<typeof shippingAccount>,
+  "environment" | "connectionId" | "productCodes"
+>) {
+  return environment === "manual"
+    ? connectionId === null
+    : productCodes.length > 0;
+}
+export const createShippingAccount = shippingAccount.refine(
+  validAccountEnvironment,
+);
+export const patchShippingAccount = z
+  .strictObject({
+    name,
+    ...accountFields,
+    version,
+    active: z.boolean(),
+  })
+  .refine(validAccountEnvironment);
+export const shippingAccountView = shippingAccount.extend(record);
+export const shippingAccountConnectionQuery = z.strictObject({
+  carrierId: id,
+  environment: shippingConnectionEnvironment,
 });
-export const shippingAccountView = createShippingAccount.extend(record);
+export const shippingAccountConnectionOptions = z.strictObject({
+  items: z.array(z.strictObject({ id, label: z.string() })),
+});
 export const createShippingSender = z.strictObject({
   ...fields,
   ...senderFields,

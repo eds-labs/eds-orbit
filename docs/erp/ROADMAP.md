@@ -24,7 +24,58 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP PACK 01.G | [PR #238](https://github.com/eds-labs/eds-orbit/pull/238) reached main at `ac6b60c0` with `[skip cd]`. The [acceptance gate](requirements/ap-pack-01-g-acceptance.md) records the integration baseline and checks. |
 | AP PACK 02 | [Connected station acceptance](requirements/ap-pack-02-acceptance.md) tracks the touch workflow, ERP and native verification, and separate pilot gates. |
 | Desktop Packtisch and Print Agent | Device execution and physical printing follow the desktop roadmap. [ADR 0032](../adr/0032-warehouse-execution-boundary.md) |
+| AP04-UX.00 | Architecture and integration plan approved. Independent shipping methods, customer shipping prices, tax allocation and internal costing are tracked as subsequent delivery steps. |
+| AP04-UX.01 | **Local acceptance passed.** The scoped worktree is ready for final merge and deployment approval. See [local acceptance below](#ap04-ux01--carrier-and-account-configuration). |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
+
+## AP04-UX.01 — Carrier and account configuration
+
+The implementation starts from main commit `4064729d` (AP PACK 03). The
+existing carrier and account records, IDs, version guards and audit events
+remain in use. Manual accounts accept an empty product list and require a
+null connection. An active method protects the product code it references
+from removal. The account edit form defaults to manual, keeps legacy codes
+editable and displays technical connection choices only for test or live
+configuration. Carrier logos use the existing private upload control.
+
+The project route `GET …/finance/shipping/master/accounts/connection-options`
+requires `logistics.settings`. It returns only IDs and labels of active
+project-owned connections granted for the selected carrier, shipping purpose
+and Logistics module, filtered by environment. Writes recheck the same
+conditions. The account list continues to redact private references for
+read-only access. The existing database constraint accepts the new account
+value, and existing shipment snapshots use their current schema. A release
+rollback build needs the updated account readers before empty arrays occur
+in live records.
+
+### Local acceptance on December 30, 2026
+
+The approved AP04.12 test services hosted a disposable PostgreSQL 17 database
+created from `template0` for this worktree and a separate, initially empty
+Redis logical database with its own queue and publisher namespace. The
+database ran pgvector 0.8.6. All 239 baseline migration checksums and the
+least-privilege grant checks matched. The browser fixture used synthetic
+records and test execution mode with external writes disabled.
+
+| Verification | Local result |
+| --- | --- |
+| Account configuration and tenant isolation | The PostgreSQL cases verified a manual account with an empty product list, separation between manual and test/live data, the project-owned connection list, revoked and disabled connections, private reference redaction, the active-method product guard and version conflicts. The RLS suite verified project and workspace boundaries, scoped grants and module data protection. |
+| Shipping and snapshot regression | Existing carrier fixtures, manual and pickup operations, tracking, PDF-label handover, returns, Commerce scope and Packtisch shipping readiness passed. A real browser handover captured a shipment method snapshot, rejected removal of the product used by the active method and read the identical snapshot after the account was updated. Sales order and confirmation regression cases passed. |
+| PostgreSQL suites and route access | 145 distinct tests passed across 16 files, including all eight route matrix cases and 24 administration cases. The matrix and administration suites passed via the direct loopback connection to the same database. Two assertions in the earlier run through the local relay reported one Prisma `P1017` on the system-administration overview. The complete matrix passed on the direct rerun without application or expectation changes. |
+| Full ERP browser acceptance | Eight tests passed across Chromium and WebKit. Each engine covered both shipping master cases, the tariff and Commerce-channel regression, and shipment operations through partial dispatch, actual costs and PDF return. The routes read and wrote the isolated ERP database. |
+| ODS and accessibility | The real account forms passed the scoped axe checks at the English mobile and German dark desktop sizes in both browsers. Keyboard focus, the connection empty state and the German saved account were checked. The design inventory reported six existing findings in unchanged files and no finding attributable to this package. |
+| Build, types and API contracts | The optimized build and repository lint passed. The TypeScript check also passed with the browser fixture changes. All 27 focused implementation and regression tests passed across seven files. Commerce v1 and Desktop v1 remain byte-identical to the base revision. |
+
+The disposable PostgreSQL database was dropped and its Redis logical
+database was emptied. The pre-existing PostgreSQL catalog, database roles,
+Docker containers and Paperless services were verified after cleanup. The
+acceptance created no Docker containers, images or volumes. Local evidence is
+recorded in `.runtime/ap04-ux-01-real/`, including the integration run, the
+successful direct permissions rerun, browser logs and the ODS report.
+
+Merge and production rollout require separate approval. AP04-UX.02 owns the
+remaining account and product requirements on shipping methods. Live carrier
+booking has its own acceptance.
 
 ## AP06.07–08 rollout gates and pilot limits
 
