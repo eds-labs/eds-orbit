@@ -10,7 +10,6 @@ import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
 import * as sales from "../src/modules/sales/service.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
 import { buildServer } from "../src/server.ts";
-import { readFinanceSettings, writeFinanceSettings } from "../src/modules/finance/settings.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
 it("preserves exact shipping minor units for zero-, two- and three-decimal currencies", () => {
@@ -103,12 +102,6 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it("binds two manual accounts, retains sender and rate snapshots, and requires tracking and authorized PDF evidence", async () => {
-      await f.run(async (tx, scope) => {
-        const { version, settings } = await readFinanceSettings(tx, scope);
-        await writeFinanceSettings(tx, scope, version, {
-          currencies: [...new Set([...settings.currencies, "KWD", "JPY"])],
-        });
-      });
       const order = await f.replayShopMessage();
       const lineId = order.lines[0]!.id;
       const delivery = await f.run((tx, scope) =>

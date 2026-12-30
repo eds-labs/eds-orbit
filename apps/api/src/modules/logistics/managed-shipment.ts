@@ -28,7 +28,6 @@ import {
   executableShippingMethods,
   scopedSnapshot,
 } from "./shipping-method-options.ts";
-import { assertShippingCurrencies } from "./shipping-currencies.ts";
 import { recordShipmentTariff } from "./shipment-cost-estimate.ts";
 import { acceptShipmentTariff } from "./shipment-tariff.ts";
 import {
@@ -347,8 +346,6 @@ export async function dispatchManagedShipment(
   ) {
     throw new DomainError("SHIPPING_MANUAL_DISPATCH_UNAVAILABLE", 409);
   }
-  if (input.actualCost && !automatic && !pickup)
-    await assertShippingCurrencies(tx, scope, [input.actualCost.currency]);
   if (pickup && (input.trackingNumber || input.labelFileId || input.actualCost))
     throw new DomainError("SHIPPING_PICKUP_CARRIER_DATA_INVALID", 409);
   if (
