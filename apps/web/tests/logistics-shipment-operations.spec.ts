@@ -206,7 +206,7 @@ test("splits a delivery, tracks its actual fee and confirms a manual PDF return"
     .fill("1.234");
   await handover
     .getByLabel("Actual cost currency", { exact: true })
-    .fill("KWD");
+    .selectOption("KWD");
   await handover.getByRole("checkbox").check();
   await handover.getByRole("button", { name: "Confirm dispatch" }).click();
   await expect(
@@ -298,6 +298,8 @@ test("splits a delivery, tracks its actual fee and confirms a manual PDF return"
   const returnDispatch = returned.getByRole("form", {
     name: "Confirm return transport",
   });
+  await returnDispatch.getByLabel("Actual cost amount", { exact: true }).fill("1.50");
+  await returnDispatch.getByLabel("Actual cost currency", { exact: true }).selectOption("EUR");
   await returnDispatch.getByRole("checkbox").check();
   await returnDispatch
     .getByRole("button", { name: "Confirm return transport" })
@@ -305,4 +307,5 @@ test("splits a delivery, tracks its actual fee and confirms a manual PDF return"
   await expect(
     returned.getByText(/Dispatched manually.*In transit/),
   ).toBeVisible();
+  await expect(returned.getByText(/Actual shipping cost.*EUR.*1[.]50/)).toBeVisible();
 });

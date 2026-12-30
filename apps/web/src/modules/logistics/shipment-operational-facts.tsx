@@ -9,11 +9,13 @@ import {
   formText,
   type ActionField,
 } from "@/platform/ui/action-form";
-import { actualShippingCostExponent } from "../../../../../packages/schemas/src/logistics-actual-cost";
+import {
+  actualShippingCostExponent,
+  actualShippingCurrencyCodes,
+} from "../../../../../packages/schemas/src/logistics-actual-cost";
+import { shippingCurrencyOptions } from "./shipping-currencies";
 
 export type ShipmentCosts = z.infer<typeof shipmentCostView>;
-
-import { shippingCurrencyOptions } from "./shipping-currencies";
 
 type Localize = (de: string, en: string) => string;
 
@@ -63,6 +65,8 @@ export function ShipmentCostFacts({ cost, L }: { cost: ShipmentCosts; L: Localiz
 }
 
 export function actualCostFields(L: Localize, currencies?: readonly string[]): ActionField[] {
+  const preferred = (currencies ?? []).filter((code) => actualShippingCostExponent(code) !== null);
+  const supported = [...new Set([...preferred, ...actualShippingCurrencyCodes])];
   return [
     {
       name: "actualAmount",
@@ -73,7 +77,7 @@ export function actualCostFields(L: Localize, currencies?: readonly string[]): A
       name: "actualCurrency",
       label: L("Währung der tatsächlichen Kosten", "Actual cost currency"),
       required: false,
-      options: shippingCurrencyOptions(currencies, undefined, L),
+      options: shippingCurrencyOptions(supported, undefined, L),
     },
     {
       name: "actualCostBasis",

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const currencies = new Set(Intl.supportedValuesOf("currency"));
+export const actualShippingCurrencyCodes: readonly string[] = Intl.supportedValuesOf("currency");
+const currencies = new Set(actualShippingCurrencyCodes);
 
 export const actualShippingCurrency = z
   .string()
