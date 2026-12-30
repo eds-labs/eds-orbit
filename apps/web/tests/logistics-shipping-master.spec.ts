@@ -399,7 +399,7 @@ test("maintains two shipping accounts and records a managed handover with requir
   await page.getByLabel("Reason for the agreed charge", { exact: true }).fill("Synthetic complimentary delivery");
   const offerPreview = page.waitForResponse((response) =>
     new URL(response.url()).pathname === sales + "/offers/freight-preview");
-  await recalculate.click();
+  await recalculate.press("Enter");
   const offerEstimate = await offerPreview;
   expect(offerEstimate.ok(), await offerEstimate.text()).toBe(true);
   expect(await offerEstimate.json()).toMatchObject({
@@ -479,6 +479,12 @@ test("maintains two shipping accounts and records a managed handover with requir
     openFreight: [{ amount: "5.00", taxBasisPoints: 1900 }],
   });
   await expect(amendment.getByText("New shipping charges", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  const accessibility = await new AxeBuilder({ page })
+    .include('[data-testid="sales-order-revision-editor"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
   const amendmentSaved = page.waitForResponse((response) =>
     new URL(response.url()).pathname === orderPath + "/revisions/save");
   await amendment.getByRole("button", { name: "Save changes", exact: true }).click();
