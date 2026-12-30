@@ -1,5 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Button } from "@orbit/design-system";
+import { Button, IconButton } from "@orbit/design-system";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Barcode,
+  CalendarDays,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Minus,
+  MonitorCog,
+  Package,
+  Pencil,
+  Plus,
+  Printer,
+  RefreshCw,
+  Scale,
+  Search,
+  Settings,
+  Truck,
+  UserRound,
+  Wifi,
+} from "lucide-react";
 import type { HardwareSnapshot } from "@orbit/desktop-core";
 import {
   configuredDevice,
@@ -193,6 +215,21 @@ function native<T extends z.ZodType>(
 }
 
 const freshRequest = () => crypto.randomUUID();
+const quantityStep = quantityUnits("1");
+
+type PiecePosition = Session["draft"]["pieces"][number]["positions"][number];
+
+function packedPositionQuantity(
+  positions: readonly PiecePosition[] | undefined,
+  lineId: string,
+  itemId: string,
+) {
+  return quantityUnits(
+    positions?.find(
+      (position) => position.lineId === lineId && position.itemId === itemId,
+    )?.quantity ?? "0",
+  );
+}
 
 function section(heading: string, children: ReactNode) {
   return (
@@ -200,6 +237,37 @@ function section(heading: string, children: ReactNode) {
       <h2>{heading}</h2>
       {children}
     </section>
+  );
+}
+
+const stationMark = new URL("../src-tauri/icons/icon.png", import.meta.url)
+  .href;
+const dateLabel = new Intl.DateTimeFormat("de-DE", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+const kgLabel = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 3 });
+
+function formatDay(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dateLabel.format(date);
+}
+
+function formatUnit(value: string) {
+  return ["PCS", "PCE"].includes(value.toUpperCase()) ? "Stk." : value;
+}
+
+function StationBadge({
+  tone = "neutral",
+  children,
+}: {
+  tone?: "neutral" | "ready" | "notice" | "current";
+  children: ReactNode;
+}) {
+  return (
+    <span className="pack-badge" data-tone={tone}>
+      {children}
+    </span>
   );
 }
 
@@ -228,6 +296,12 @@ export function ConnectedStation({
   const [orderScan, setOrderScan] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<string>();
   const [selectedMethod, setSelectedMethod] = useState<string>();
+  const [selectedQueueRow, setSelectedQueueRow] =
+    useState<z.infer<typeof order>>();
+  const [manualOpen, setManualOpen] = useState(false);
+  const [pieceEditorOpen, setPieceEditorOpen] = useState(false);
+  const articleSelect = useRef<HTMLSelectElement>(null);
+  const pieceEditorToggle = useRef<HTMLButtonElement>(null);
   const [recoverable, setRecoverable] = useState<Recovery[]>([]);
   const [positions, setPositions] = useState<z.infer<typeof detail>["groups"]>(
     [],
@@ -258,7 +332,8 @@ export function ConnectedStation({
   const [packageTypes, setPackageTypes] = useState<
     z.infer<typeof packagingOptions>["items"]
   >([]);
-  const [image, setImage] = useState<{ data: string; articleId: string }>();
+  const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
+  const loadedThumbnails = useRef(new Set<string>());
   const [positionKey, setPositionKey] = useState("");
   const [manualQuantity, setManualQuantity] = useState("");
   const positionMap = new Map<
@@ -302,36 +377,21 @@ export function ConnectedStation({
     0n,
   );
   const progressLabel = homogeneousUnit
-    ? `${quantityText(confirmedUnits)} von ${quantityText(targetUnits)} ${items[0]!.unitCode} bestätigt`
+    ? `${quantityText(confirmedUnits)} von ${quantityText(targetUnits)} ${formatUnit(items[0]!.unitCode)} bestätigt`
     : `${completedPositions} von ${targets.size} Positionen vollständig bestätigt`;
   const confirmedProgress = homogeneousUnit
     ? Number(confirmedUnits)
     : completedPositions;
   const targetProgress = homogeneousUnit ? Number(targetUnits) : targets.size;
-  const selectedArticleId = items[Number(positionKey)]?.articleId;
   const taskId = pack?.taskId;
-  useEffect(() => {
-    if (!selectedArticleId || !taskId) return;
-    let cancelled = false;
-    void native(
-      "image",
-      z.object({ mime: z.literal("image/jpeg"), data: z.base64() }),
-      {
-        taskId,
-        articleId: selectedArticleId,
-      },
-    )
-      .then((result) => {
-        if (!cancelled)
-          setImage({ data: result.data, articleId: selectedArticleId });
-      })
-      .catch(() => {
-        if (!cancelled) setImage(undefined);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedArticleId, taskId]);
+  const thumbnailIds = [
+    ...new Set(
+      [
+        ...items.slice(0, 4).map(({ articleId }) => articleId),
+        items[Number(positionKey)]?.articleId,
+      ].filter((value): value is string => !!value),
+    ),
+  ].join(",");
   const piece = pack?.draft.pieces.find(
     (entry) => entry.id === pack.draft.activePiece,
   );
@@ -349,6 +409,39 @@ export function ConnectedStation({
     connection.current = value;
     renderOnline(value);
   }
+  useEffect(() => {
+    if (!taskId || !thumbnailIds || busy || !online) return;
+    let cancelled = false;
+    async function loadThumbnails() {
+      for (const articleId of thumbnailIds.split(",")) {
+        if (cancelled || working.current) return;
+        if (loadedThumbnails.current.has(articleId)) continue;
+        try {
+          const image = await native(
+            "image",
+            z.object({ mime: z.literal("image/jpeg"), data: z.base64() }),
+            {
+              taskId,
+              articleId,
+            },
+          );
+          if (cancelled) return;
+          setThumbnails((previous) => ({
+            ...previous,
+            [articleId]: image.data,
+          }));
+          loadedThumbnails.current.add(articleId);
+        } catch (error) {
+          if (cancelled || error === "PACKTISCH_CONNECTION_LOST") return;
+          loadedThumbnails.current.add(articleId);
+        }
+      }
+    }
+    void loadThumbnails();
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, thumbnailIds, online, busy]);
   const [message, setMessage] = useState("");
   const [documentPrints, setDocumentPrints] = useState<StationPrint[]>([]);
   const [reprintTarget, setReprintTarget] = useState<StationPrint>();
@@ -547,12 +640,16 @@ export function ConnectedStation({
         orders.items.find((row) => row.id === next.taskId)?.methodName ??
         undefined,
     );
+    setSelectedQueueRow(orders.items.find((row) => row.id === next.taskId));
+    setManualOpen(false);
+    setPieceEditorOpen(false);
     setPositions(info.groups);
     setPositionKey(
       info.groups.some((group) => group.positions.length) ? "0" : "",
     );
     setManualQuantity("");
-    setImage(undefined);
+    loadedThumbnails.current.clear();
+    setThumbnails({});
     await reconcileScan(next);
     if (next.deliveryId) await refreshShipment(next.id);
   }
@@ -655,6 +752,41 @@ export function ConnectedStation({
     const updated = await sendAction(current, input);
     setPack(updated);
     if (updated.deliveryId) await refreshShipment(updated.id);
+  }
+
+  async function adjustQuantity(
+    { lineId, itemId }: Pick<PiecePosition, "lineId" | "itemId">,
+    target: bigint,
+    direction: -1 | 1,
+  ) {
+    const current = currentPack.current;
+    if (!current || current.status !== "active" || !connection.current) return;
+    const pieceId = current.draft.activePiece;
+    const active = current.draft.pieces.find((piece) => piece.id === pieceId);
+    if (!active) return;
+
+    const activeQuantity = packedPositionQuantity(
+      active.positions,
+      lineId,
+      itemId,
+    );
+    const total = current.draft.pieces.reduce(
+      (sum, piece) =>
+        sum + packedPositionQuantity(piece.positions, lineId, itemId),
+      0n,
+    );
+    const available = direction > 0 ? target - total : activeQuantity;
+    if (available <= 0n) return;
+    const step = available < quantityStep ? available : quantityStep;
+    const next = activeQuantity + BigInt(direction) * step;
+
+    await action({
+      type: "quantity",
+      pieceId,
+      position: { lineId, itemId },
+      quantity: quantityText(next).replace(",", "."),
+    });
+    setMessage("Menge vom ERP bestätigt.");
   }
 
   function submitScan(event: FormEvent) {
@@ -945,77 +1077,138 @@ export function ConnectedStation({
 
   return (
     <main className="station-panel pack-workspace">
-      <header className="station-header">
-        <div>
-          <strong>Orbit Packtisch</strong>
-          <span className="station-context">
-            {station?.stationName ?? "ERP-Verbindung"}
-          </span>
+      <header className="pack-shellbar">
+        <div className="pack-brand">
+          <img src={stationMark} width={32} height={32} alt="" />
+          <div className="pack-brand-text">
+            <strong>
+              EDS Orbit <span>Packtisch</span>
+            </strong>
+            <small>{station?.stationName ?? "ERP-Verbindung"}</small>
+          </div>
         </div>
-        <label>
-          Darstellung
-          <select
-            value={appearance}
-            onChange={(event) =>
-              onAppearance(event.currentTarget.value as AppearanceMode)
-            }
-          >
-            <option value="system">System</option>
-            <option value="light">Hell</option>
-            <option value="dark">Dunkel</option>
-          </select>
-        </label>
-        <label className="pack-audio">
-          <input
-            type="checkbox"
-            checked={sound}
-            onChange={(event) => pickSound(event.currentTarget.checked)}
-          />{" "}
-          Scanton
-        </label>
-        <Button
-          variant="ghost"
-          ref={settingsButton}
-          disabled={busy}
-          onClick={() => setShowHardware(true)}
-        >
-          Geräteeinstellungen
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={onDemo}>
-          Demo öffnen
-        </Button>
-        {signedIn && (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await native("signOut", z.object({ signedIn: z.boolean() }));
-                setSignedIn(false);
-                setStation(undefined);
-                setPack(undefined);
-                pendingScan.current = undefined;
-                discardQueued();
-                setRecoveryNotice("");
-              })
-            }
-          >
-            Abmelden
-          </Button>
+        {station && (
+          <ul className="pack-device-bar" aria-label="Gerätestatus">
+            <li>
+              <StationBadge tone={online ? "ready" : "notice"}>
+                <Wifi aria-hidden="true" />
+                {online ? "ERP verbunden" : "ERP-Verbindung unterbrochen"}
+              </StationBadge>
+            </li>
+            <li>
+              <StationBadge
+                tone={
+                  scannerState?.connection === "connected" ||
+                  scannerState?.connection === "ready"
+                    ? "ready"
+                    : "neutral"
+                }
+              >
+                <Barcode aria-hidden="true" /> Scanner ·{" "}
+                {deviceStatusText(scannerState)}
+              </StationBadge>
+            </li>
+            <li>
+              <StationBadge
+                tone={
+                  scaleState?.connection === "connected" ||
+                  scaleState?.connection === "ready"
+                    ? "ready"
+                    : "neutral"
+                }
+              >
+                <Scale aria-hidden="true" /> Waage ·{" "}
+                {deviceStatusText(scaleState)}
+              </StationBadge>
+            </li>
+            <li>
+              <StationBadge
+                tone={
+                  printerState?.connection === "connected" ||
+                  printerState?.connection === "ready"
+                    ? "ready"
+                    : "neutral"
+                }
+              >
+                <Printer aria-hidden="true" /> Drucker ·{" "}
+                {deviceStatusText(printerState)}
+              </StationBadge>
+            </li>
+          </ul>
         )}
+        <div className="pack-shell-actions">
+          <Button
+            variant="outline"
+            size="icon"
+            className="pack-icon-button"
+            aria-label="Geräteeinstellungen"
+            title="Geräteeinstellungen"
+            ref={settingsButton}
+            disabled={busy}
+            onClick={() => setShowHardware(true)}
+          >
+            <Settings aria-hidden="true" />
+          </Button>
+          <details className="pack-preferences">
+            <summary
+              aria-label="Ansicht und Bedienung"
+              title="Ansicht und Bedienung"
+            >
+              <MonitorCog aria-hidden="true" />
+            </summary>
+            <div className="pack-preferences-content">
+              <label>
+                Darstellung
+                <select
+                  value={appearance}
+                  onChange={(event) =>
+                    onAppearance(event.currentTarget.value as AppearanceMode)
+                  }
+                >
+                  <option value="system">System</option>
+                  <option value="light">Hell</option>
+                  <option value="dark">Dunkel</option>
+                </select>
+              </label>
+              <label className="pack-audio">
+                <input
+                  type="checkbox"
+                  checked={sound}
+                  onChange={(event) => pickSound(event.currentTarget.checked)}
+                />
+                Scanton
+              </label>
+              <Button variant="ghost" disabled={busy} onClick={onDemo}>
+                Demo öffnen
+              </Button>
+              {signedIn && (
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await native(
+                        "signOut",
+                        z.object({ signedIn: z.boolean() }),
+                      );
+                      setSignedIn(false);
+                      setStation(undefined);
+                      setPack(undefined);
+                      pendingScan.current = undefined;
+                      discardQueued();
+                      setRecoveryNotice("");
+                    })
+                  }
+                >
+                  Abmelden
+                </Button>
+              )}
+            </div>
+          </details>
+        </div>
       </header>
-      {station && (
-        <ul className="station-status" aria-label="Gerätestatus">
-          <li data-ready={online}>
-            {online ? "ERP verbunden" : "ERP-Verbindung unterbrochen"}
-          </li>
-          <li>Scanner · {deviceStatusText(scannerState)}</li>
-          <li>Waage · {deviceStatusText(scaleState)}</li>
-          <li>Drucker · {deviceStatusText(printerState)}</li>
-        </ul>
-      )}
       {hardwareProblem && <p role="status">{hardwareProblem}</p>}
-      <p className="station-feedback" role="status">
+      <p className="pack-feedback" role="status">
         {message}
       </p>
       {recoveryNotice && (
@@ -1117,10 +1310,87 @@ export function ConnectedStation({
           </>,
         )}
       {station && !pack && (
-        <section className="station-panel" aria-labelledby="pack-queue-title">
-          <h1 id="pack-queue-title" ref={listHeading} tabIndex={-1}>
-            Versandbereite Aufträge
-          </h1>
+        <section
+          className="station-panel pack-queue-panel"
+          aria-labelledby="pack-queue-title"
+        >
+          <div className="pack-queue-heading">
+            <div className="pack-section-heading">
+              <span className="pack-heading-mark">
+                <Package aria-hidden="true" />
+              </span>
+              <h1 id="pack-queue-title" ref={listHeading} tabIndex={-1}>
+                Versandbereite Aufträge
+              </h1>
+            </div>
+            <div className="pack-queue-tools">
+              <form
+                className="pack-tool-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void captureOrder(orderScan);
+                  setOrderScan("");
+                }}
+              >
+                <label className="pack-tool-field">
+                  <Barcode aria-hidden="true" />
+                  <span className="pack-sr-only">Auftragsbarcode</span>
+                  <input
+                    autoComplete="off"
+                    maxLength={48}
+                    value={orderScan}
+                    placeholder="Auftragsbarcode scannen"
+                    onChange={(event) =>
+                      setOrderScan(event.currentTarget.value)
+                    }
+                  />
+                </label>
+                {orderScan && (
+                  <Button
+                    variant="outline"
+                    type="submit"
+                    disabled={!online || !!station.current}
+                  >
+                    Übernehmen
+                  </Button>
+                )}
+              </form>
+              <form
+                className="pack-tool-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run(async () => {
+                    appliedSearch.current = search.trim();
+                    pageCursors.current = [undefined];
+                    await loadQueue(0);
+                  });
+                }}
+              >
+                <label className="pack-tool-field">
+                  <Search aria-hidden="true" />
+                  <span className="pack-sr-only">Aufträge suchen</span>
+                  <input
+                    type="search"
+                    value={search}
+                    maxLength={120}
+                    placeholder="Auftrag, Kunde oder Versandart"
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                  />
+                </label>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  type="submit"
+                  className="pack-icon-button"
+                  aria-label="Suchen"
+                  title="Suchen"
+                  disabled={busy || !online}
+                >
+                  <ArrowRight aria-hidden="true" />
+                </Button>
+              </form>
+            </div>
+          </div>
           {station.current && (
             <div className="pack-notice">
               <span>Ein Packvorgang ist an diesem Arbeitsplatz offen.</span>
@@ -1132,59 +1402,6 @@ export function ConnectedStation({
               </Button>
             </div>
           )}
-          <div className="queue-controls">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void run(async () => {
-                  appliedSearch.current = search.trim();
-                  pageCursors.current = [undefined];
-                  await loadQueue(0);
-                });
-              }}
-            >
-              <label>
-                Aufträge suchen
-                <input
-                  type="search"
-                  value={search}
-                  maxLength={120}
-                  placeholder="Auftragsnummer, Kunde oder Versandart"
-                  onChange={(event) => setSearch(event.currentTarget.value)}
-                />
-              </label>
-              <Button
-                variant="outline"
-                type="submit"
-                disabled={busy || !online}
-              >
-                Suchen
-              </Button>
-            </form>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void captureOrder(orderScan);
-                setOrderScan("");
-              }}
-            >
-              <label>
-                Auftragsbarcode
-                <input
-                  autoComplete="off"
-                  maxLength={48}
-                  value={orderScan}
-                  onChange={(event) => setOrderScan(event.currentTarget.value)}
-                />
-              </label>
-              <Button
-                type="submit"
-                disabled={!online || !orderScan || !!station.current}
-              >
-                Übernehmen
-              </Button>
-            </form>
-          </div>
           {online &&
             scanner?.profile.transport === "keyboardWedge" &&
             scanner.profile.frame &&
@@ -1213,39 +1430,70 @@ export function ConnectedStation({
                     <th scope="col">Auftrag</th>
                     <th scope="col">Kunde</th>
                     <th scope="col">Versandart</th>
-                    <th scope="col">Positionen</th>
+                    <th scope="col">Artikel</th>
                     <th scope="col" aria-sort="ascending">
                       Liefertermin
                     </th>
-                    <th scope="col">Priorität</th>
-                    <th scope="col">Aktion</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">
+                      <span className="pack-sr-only">Aktion</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {orders.items.map((row) => (
                     <tr key={row.id}>
-                      <th scope="row">{row.orderReference}</th>
-                      <td>{row.customer ?? "–"}</td>
-                      <td>{row.methodName ?? "–"}</td>
-                      <td>{row.positionCount ?? "–"}</td>
-                      <td>{row.promisedDeliveryOn ?? "–"}</td>
+                      <th scope="row">
+                        <span className="pack-table-icon">
+                          <Package aria-hidden="true" /> {row.orderReference}
+                        </span>
+                      </th>
                       <td>
-                        {row.promisedDeliveryOn &&
-                        row.promisedDeliveryOn <=
-                          new Date().toLocaleDateString("sv-SE")
-                          ? "Fällig"
-                          : "–"}
+                        <span className="pack-table-icon">
+                          {row.customer && <UserRound aria-hidden="true" />}
+                          {row.customer ?? "–"}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="pack-table-icon">
+                          {row.methodName && <Truck aria-hidden="true" />}
+                          {row.methodName ?? "–"}
+                        </span>
+                      </td>
+                      <td>
+                        {row.positionCount === undefined
+                          ? "–"
+                          : `${row.positionCount} ${row.positionCount === 1 ? "Position" : "Positionen"}`}
+                      </td>
+                      <td>
+                        {row.promisedDeliveryOn ? (
+                          <span className="pack-due">
+                            <time dateTime={row.promisedDeliveryOn}>
+                              {formatDay(row.promisedDeliveryOn)}
+                            </time>
+                            {row.promisedDeliveryOn <=
+                              new Date().toLocaleDateString("sv-SE") && (
+                              <StationBadge tone="notice">Fällig</StationBadge>
+                            )}
+                          </span>
+                        ) : (
+                          "–"
+                        )}
+                      </td>
+                      <td>
+                        <StationBadge tone="ready">
+                          <CircleCheck aria-hidden="true" /> Bereit zum Packen
+                        </StationBadge>
                       </td>
                       <td>
                         <Button
-                          variant="outline"
-                          aria-label={`Auftrag ${row.orderReference} übernehmen`}
+                          aria-label={`Auftrag öffnen · ${row.orderReference}`}
                           disabled={busy || !online || !!station.current}
                           onClick={() =>
                             void run(() => claim("claim", { taskId: row.id }))
                           }
                         >
-                          Übernehmen
+                          <ArrowRight aria-hidden="true" /> Auftrag öffnen
                         </Button>
                       </td>
                     </tr>
@@ -1266,7 +1514,7 @@ export function ConnectedStation({
               disabled={busy || !online}
               onClick={() => void run(refreshLists)}
             >
-              Aktualisieren
+              <RefreshCw aria-hidden="true" /> Aktualisieren
             </Button>
             <Button
               variant="outline"
@@ -1330,33 +1578,75 @@ export function ConnectedStation({
         )}
       {pack && (
         <section className="pack-work" aria-labelledby="pack-work-title">
-          <div className="pack-heading">
-            <h1 id="pack-work-title" ref={packHeading} tabIndex={-1}>
-              {selectedOrder
-                ? `Auftrag ${selectedOrder}`
-                : "Übernommener Auftrag"}
-            </h1>
-            <span>
-              {(
-                {
-                  active: "In Bearbeitung",
-                  checked: "Geprüft",
-                  paused: "Pausiert",
-                  booked: "Lieferung gebucht",
-                } as Record<string, string>
-              )[pack.status] ?? pack.status}
-            </span>
+          <div className="pack-record-bar">
+            <Button
+              variant="ghost"
+              disabled={busy || !online}
+              onClick={() =>
+                void run(async () => {
+                  setPack(undefined);
+                  setShipments([]);
+                  setDocumentPrints([]);
+                  setReprintTarget(undefined);
+                  setReprintReason("");
+                  setRecoveryNotice("");
+                  await loadContext();
+                })
+              }
+            >
+              <ArrowLeft aria-hidden="true" /> Zur Auftragsliste
+            </Button>
+            <div className="pack-section-heading">
+              <Package aria-hidden="true" />
+              <h1 id="pack-work-title" ref={packHeading} tabIndex={-1}>
+                {selectedOrder
+                  ? `Auftrag ${selectedOrder}`
+                  : "Übernommener Auftrag"}
+              </h1>
+              <StationBadge
+                tone={
+                  pack.status === "booked"
+                    ? "ready"
+                    : pack.status === "paused"
+                      ? "notice"
+                      : "current"
+                }
+              >
+                {(
+                  {
+                    active: "In Bearbeitung",
+                    checked: "Geprüft",
+                    paused: "Pausiert",
+                    booked: "Lieferung gebucht",
+                  } as Record<string, string>
+                )[pack.status] ?? pack.status}
+              </StationBadge>
+            </div>
+            <div className="pack-record-meta">
+              {selectedQueueRow?.customer && (
+                <span>
+                  <UserRound aria-hidden="true" />
+                  {selectedQueueRow.customer}
+                </span>
+              )}
+              {selectedQueueRow?.promisedDeliveryOn && (
+                <span>
+                  <CalendarDays aria-hidden="true" />
+                  Liefertermin {formatDay(selectedQueueRow.promisedDeliveryOn)}
+                </span>
+              )}
+              <span>
+                <Package aria-hidden="true" />
+                {targets.size} {targets.size === 1 ? "Position" : "Positionen"}
+              </span>
+            </div>
           </div>
           <div className="packing-grid pack-erp-grid">
             <section className="station-panel" aria-label="Artikelerfassung">
-              <h2>Artikel erfassen</h2>
-              <label>
-                {progressLabel}
-                <progress
-                  value={confirmedProgress}
-                  max={Math.max(1, targetProgress)}
-                />
-              </label>
+              <div className="pack-section-heading">
+                <Barcode aria-hidden="true" />
+                <h2>Artikel erfassen</h2>
+              </div>
               {pack.status === "active" && (
                 <>
                   {online &&
@@ -1374,104 +1664,59 @@ export function ConnectedStation({
                         onError={setRecoveryNotice}
                       />
                     )}
-                  <form
-                    className="scan-form"
-                    onSubmit={(event) => void submitScan(event)}
-                  >
-                    <label>
-                      Artikelbarcode
-                      <input
-                        ref={manualScanInput}
-                        autoComplete="off"
-                        maxLength={256}
-                        value={scan}
-                        onChange={(event) => setScan(event.target.value)}
-                        disabled={!online}
-                      />
-                    </label>
-                    <Button type="submit" disabled={!scan || !online}>
-                      Erfassen
-                    </Button>
-                  </form>
-                </>
-              )}
-              <ul className="pack-articles">
-                {items.map((item, index) => {
-                  const key = `${item.lineId}:${item.itemId}`;
-                  const target = targets.get(key) ?? 0n;
-                  const done = totals.get(key) ?? 0n;
-                  return (
-                    <li key={key}>
-                      {image?.articleId === item.articleId && (
-                        <img
-                          width={48}
-                          height={48}
-                          src={`data:image/jpeg;base64,${image.data}`}
-                          alt=""
+                  <div className="pack-scan-tools">
+                    <form
+                      className="pack-tool-form"
+                      onSubmit={(event) => void submitScan(event)}
+                    >
+                      <label className="pack-tool-field pack-scan-field">
+                        <Barcode aria-hidden="true" />
+                        <span className="pack-sr-only">Artikelbarcode</span>
+                        <input
+                          ref={manualScanInput}
+                          autoComplete="off"
+                          maxLength={256}
+                          placeholder="Artikelbarcode scannen"
+                          value={scan}
+                          onChange={(event) => setScan(event.target.value)}
+                          disabled={!online}
                         />
+                      </label>
+                      {scan && (
+                        <Button
+                          variant="outline"
+                          type="submit"
+                          disabled={!online}
+                        >
+                          Erfassen
+                        </Button>
                       )}
-                      <button
-                        className="pack-item-button"
-                        type="button"
-                        onClick={() => {
-                          setPositionKey(String(index));
-                          const stored = piece?.positions.find(
-                            (entry) =>
-                              `${entry.lineId}:${entry.itemId}` === key,
+                    </form>
+                    <Button
+                      variant="outline"
+                      disabled={!online}
+                      aria-expanded={manualOpen}
+                      aria-controls="pack-manual-entry"
+                      onClick={() => {
+                        setManualOpen(!manualOpen);
+                        if (!manualOpen)
+                          requestAnimationFrame(() =>
+                            articleSelect.current?.focus(),
                           );
-                          setManualQuantity(stored?.quantity ?? "");
-                        }}
-                      >
-                        <strong>{item.itemTitle}</strong>
-                        <span>
-                          {item.sku} · {item.unitCode}
-                        </span>
-                        {(item.traceId ||
-                          item.lotNumber ||
-                          item.serialNumber ||
-                          item.expiryDate) && (
-                          <span>
-                            ERP-Prüfung ·{" "}
-                            {[
-                              item.lotNumber && "Charge",
-                              item.serialNumber && "Seriennummer",
-                              item.expiryDate && "Mindesthaltbarkeit",
-                            ]
-                              .filter(Boolean)
-                              .join(", ") || "Rückverfolgung"}
-                          </span>
-                        )}
-                      </button>
-                      <div className="pack-quantities">
-                        <span>
-                          Soll <strong>{quantityText(target)}</strong>
-                        </span>
-                        <span>
-                          Erfasst <strong>{quantityText(done)}</strong>
-                        </span>
-                        <span>
-                          Rest{" "}
-                          <strong>
-                            {quantityText(target > done ? target - done : 0n)}
-                          </strong>
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-              {outstanding > 0 && (
-                <p role="status">
-                  {outstanding} Scans warten auf ERP-Bestätigung.
-                </p>
-              )}
-              {pack.status === "active" && (
-                <details className="pack-manual">
-                  <summary>Menge manuell erfassen oder korrigieren</summary>
-                  <div className="station-actions">
+                      }}
+                    >
+                      <Plus aria-hidden="true" /> Artikel manuell
+                    </Button>
+                  </div>
+                  <div
+                    id="pack-manual-entry"
+                    className="station-actions pack-inline-editor"
+                    hidden={!manualOpen}
+                  >
                     <label>
                       Artikelposition{" "}
                       <select
+                        ref={articleSelect}
                         value={positionKey}
                         onChange={(event) => {
                           const value = event.target.value;
@@ -1534,6 +1779,7 @@ export function ConnectedStation({
                             },
                             quantity: manualQuantity.replace(",", "."),
                           });
+                          setManualOpen(false);
                           manualScanInput.current?.focus();
                         })
                       }
@@ -1541,94 +1787,338 @@ export function ConnectedStation({
                       Menge speichern
                     </Button>
                   </div>
-                </details>
+                </>
               )}
+              <div
+                className="pack-table-scroll pack-article-table"
+                role="region"
+                aria-label="Artikelpositionen"
+                tabIndex={0}
+              >
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Artikel</th>
+                      <th scope="col" className="pack-number">
+                        Soll
+                      </th>
+                      <th scope="col" className="pack-number">
+                        Ist
+                      </th>
+                      <th scope="col" className="pack-number">
+                        Rest
+                      </th>
+                      <th scope="col">Details / Prüfung</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item, index) => {
+                      const key = `${item.lineId}:${item.itemId}`;
+                      const target = targets.get(key) ?? 0n;
+                      const done = totals.get(key) ?? 0n;
+                      const rest = quantityText(
+                        target > done ? target - done : 0n,
+                      );
+                      const checked = target === done;
+                      const required = [
+                        item.lotNumber && "Charge",
+                        item.serialNumber && "Seriennummer",
+                        item.expiryDate && "Mindesthaltbarkeit",
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
+                      const trace = Boolean(required || item.traceId);
+                      const activeQuantity = packedPositionQuantity(
+                        piece?.positions,
+                        item.lineId,
+                        item.itemId,
+                      );
+                      const manualUnavailable =
+                        busy || !online || trace || !piece;
+                      const article = (
+                        <>
+                          <span className="pack-thumbnail">
+                            {thumbnails[item.articleId] ? (
+                              <img
+                                src={`data:image/jpeg;base64,${thumbnails[item.articleId]}`}
+                                alt=""
+                              />
+                            ) : (
+                              <Package aria-hidden="true" />
+                            )}
+                          </span>
+                          <span className="pack-article-identity">
+                            <strong>{item.itemTitle}</strong>
+                            <small>
+                              {item.sku} · {formatUnit(item.unitCode)}
+                            </small>
+                          </span>
+                        </>
+                      );
+                      return (
+                        <tr
+                          key={key}
+                          data-selected={
+                            manualOpen && positionKey === String(index)
+                          }
+                        >
+                          <th scope="row">
+                            {pack.status === "active" ? (
+                              <Button
+                                variant="ghost"
+                                className="pack-item-button"
+                                onClick={() => {
+                                  setPositionKey(String(index));
+                                  const stored = piece?.positions.find(
+                                    (entry) =>
+                                      `${entry.lineId}:${entry.itemId}` === key,
+                                  );
+                                  setManualQuantity(stored?.quantity ?? "");
+                                  setManualOpen(true);
+                                  requestAnimationFrame(() =>
+                                    articleSelect.current?.focus(),
+                                  );
+                                }}
+                              >
+                                {article}
+                              </Button>
+                            ) : (
+                              <span className="pack-article-label">
+                                {article}
+                              </span>
+                            )}
+                          </th>
+                          <td className="pack-number">
+                            {quantityText(target)}
+                          </td>
+                          <td className="pack-number pack-quantity-cell">
+                            {pack.status === "active" ? (
+                              <div
+                                className="pack-quantity-controls"
+                                role="group"
+                                aria-label={`Ist-Menge für ${item.itemTitle}`}
+                              >
+                                <IconButton
+                                  variant="outline"
+                                  aria-label={`Menge für ${item.itemTitle} verringern`}
+                                  aria-disabled={
+                                    manualUnavailable || activeQuantity <= 0n
+                                  }
+                                  onClick={() =>
+                                    void run(() =>
+                                      adjustQuantity(item, target, -1),
+                                    )
+                                  }
+                                >
+                                  <Minus aria-hidden="true" />
+                                </IconButton>
+                                <StationBadge
+                                  tone={checked ? "ready" : "neutral"}
+                                >
+                                  {quantityText(done)}
+                                </StationBadge>
+                                <IconButton
+                                  aria-label={`Menge für ${item.itemTitle} erhöhen`}
+                                  aria-disabled={
+                                    manualUnavailable || done >= target
+                                  }
+                                  onClick={() =>
+                                    void run(() =>
+                                      adjustQuantity(item, target, 1),
+                                    )
+                                  }
+                                >
+                                  <Plus aria-hidden="true" />
+                                </IconButton>
+                              </div>
+                            ) : (
+                              <StationBadge
+                                tone={checked ? "ready" : "neutral"}
+                              >
+                                {quantityText(done)}
+                              </StationBadge>
+                            )}
+                          </td>
+                          <td
+                            className="pack-number"
+                            aria-label={`Rest ${rest}`}
+                          >
+                            {rest}
+                          </td>
+                          <td>
+                            {trace ? (
+                              <span className="pack-trace">
+                                <CircleAlert aria-hidden="true" />
+                                <span>
+                                  {required || "Rückverfolgung"}
+                                  <small>Im ERP prüfen</small>
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="pack-quiet">–</span>
+                            )}
+                          </td>
+                          <td>
+                            <StationBadge
+                              tone={
+                                checked
+                                  ? "ready"
+                                  : done > 0n
+                                    ? "current"
+                                    : "neutral"
+                              }
+                            >
+                              {checked && <Check aria-hidden="true" />}
+                              {checked
+                                ? "Erfasst"
+                                : done > 0n
+                                  ? "Teilweise"
+                                  : "Offen"}
+                            </StationBadge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {outstanding > 0 && (
+                <p role="status">
+                  {outstanding} Scans warten auf ERP-Bestätigung.
+                </p>
+              )}
+              <label className="pack-progress">
+                <span>
+                  <strong>Packfortschritt</strong>
+                  <small>{progressLabel}</small>
+                </span>
+                <progress
+                  value={confirmedProgress}
+                  max={Math.max(1, targetProgress)}
+                />
+              </label>
             </section>
             <section
               className="station-panel"
               aria-label="Packstücke und Versand"
             >
-              <h2>Packstücke und Versand</h2>
-              {selectedMethod && <p>Versandart · {selectedMethod}</p>}
-              {pack.status === "active" && (
-                <>
-                  <label>
-                    Aktives Packstück{" "}
-                    <select
-                      value={pack.draft.activePiece}
-                      disabled={busy || !online}
-                      onChange={(event) =>
-                        void run(() =>
-                          action({
-                            type: "active-piece",
-                            pieceId: event.target.value,
-                          }),
-                        )
-                      }
-                    >
-                      {pack.draft.pieces.map((piece, index) => (
-                        <option value={piece.id} key={piece.id}>
-                          {index + 1}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <details className="pack-manual">
-                    <summary>Packstückübersicht und Verwaltung</summary>
-                    <ul
-                      className="pack-piece-list"
-                      aria-label="Packstückübersicht"
-                    >
-                      {pack.draft.pieces.map((entry, index) => (
-                        <li key={entry.id}>
-                          <strong>
-                            Packstück {index + 1}
-                            {entry.id === pack.draft.activePiece
-                              ? " · aktiv"
-                              : ""}
-                          </strong>
-                          <span>
-                            {entry.positions.length} Positionen
-                            {entry.weightG ? ` · ${entry.weightG} g` : ""}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Button
-                      variant="outline"
-                      disabled={busy || !online}
-                      onClick={() =>
-                        void run(() =>
-                          action({
-                            type: "piece",
-                            pieceId: freshRequest(),
-                            packagingId: null,
-                            dimensionsMm: null,
-                            weightG: null,
-                          }),
-                        )
-                      }
-                    >
-                      Packstück hinzufügen
-                    </Button>
-                    {pack.draft.pieces.length > 1 &&
-                      piece?.positions.length === 0 && (
+              <div className="pack-section-heading">
+                <Package aria-hidden="true" />
+                <h2>Packstücke und Versand</h2>
+              </div>
+              <div className="pack-piece-heading">
+                <h3>Packstücke ({pack.draft.pieces.length})</h3>
+                {pack.status === "active" && (
+                  <Button
+                    variant="outline"
+                    disabled={busy || !online}
+                    onClick={() =>
+                      void run(() =>
+                        action({
+                          type: "piece",
+                          pieceId: freshRequest(),
+                          packagingId: null,
+                          dimensionsMm: null,
+                          weightG: null,
+                        }),
+                      )
+                    }
+                  >
+                    <Plus aria-hidden="true" /> Packstück hinzufügen
+                  </Button>
+                )}
+              </div>
+              <ul className="pack-piece-list" aria-label="Packstückübersicht">
+                {pack.draft.pieces.map((entry, index) => {
+                  const active = entry.id === pack.draft.activePiece;
+                  const packageName = packageTypes.find(
+                    (option) => option.id === entry.packagingId,
+                  )?.name;
+                  const label = `Packstück ${index + 1}`;
+                  const pieceName = (
+                    <>
+                      <Package aria-hidden="true" />
+                      <span>
+                        <strong>
+                          {label}
+                          {packageName ? ` · ${packageName}` : ""}
+                        </strong>
+                        <small>
+                          {entry.dimensionsMm
+                            ? `${entry.dimensionsMm.join(" × ")} mm`
+                            : "Maße offen"}
+                        </small>
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={entry.id} data-active={active}>
+                      {pack.status === "active" ? (
                         <Button
                           variant="ghost"
+                          className="pack-piece-label"
+                          aria-pressed={active}
                           disabled={busy || !online}
-                          onClick={() =>
-                            void run(() =>
-                              action({
-                                type: "remove-piece",
-                                pieceId: piece.id,
-                              }),
-                            )
-                          }
+                          onClick={() => {
+                            if (active) return;
+                            void run(async () => {
+                              await action({
+                                type: "active-piece",
+                                pieceId: entry.id,
+                              });
+                              setPieceEditorOpen(false);
+                            });
+                          }}
                         >
-                          Leeres Packstück entfernen
+                          {pieceName}
+                        </Button>
+                      ) : (
+                        <span className="pack-piece-label">{pieceName}</span>
+                      )}
+                      <StationBadge
+                        tone={entry.weightG ? "current" : "neutral"}
+                      >
+                        <Scale aria-hidden="true" />{" "}
+                        {entry.weightG
+                          ? `${kgLabel.format(entry.weightG / 1_000)} kg`
+                          : "Gewicht offen"}
+                      </StationBadge>
+                      {pack.status === "active" && (
+                        <Button
+                          ref={active ? pieceEditorToggle : undefined}
+                          variant="outline"
+                          size="icon"
+                          className="pack-icon-button"
+                          aria-label={`${label} bearbeiten`}
+                          aria-expanded={active && pieceEditorOpen}
+                          aria-controls="pack-piece-editor"
+                          disabled={busy || !online}
+                          onClick={() => {
+                            if (active) setPieceEditorOpen(!pieceEditorOpen);
+                            else
+                              void run(async () => {
+                                await action({
+                                  type: "active-piece",
+                                  pieceId: entry.id,
+                                });
+                                setPieceEditorOpen(true);
+                              });
+                          }}
+                        >
+                          <Pencil aria-hidden="true" />
                         </Button>
                       )}
-                  </details>
+                    </li>
+                  );
+                })}
+              </ul>
+              {pack.status === "active" && (
+                <div
+                  className="pack-inline-editor pack-piece-editor"
+                  id="pack-piece-editor"
+                  hidden={!pieceEditorOpen}
+                >
                   <label>
                     Verpackung
                     <select
@@ -1676,11 +2166,84 @@ export function ConnectedStation({
                       </label>
                     ))}
                   </div>
-                  <p>Waage · {weightText(reading)}</p>
-                  {reading && (
+                  <label>
+                    Gewicht in g{" "}
+                    <input
+                      type="number"
+                      min={1}
+                      value={weight}
+                      onChange={(event) => setWeight(event.target.value)}
+                    />
+                  </label>
+                  <Button
+                    disabled={busy || !online}
+                    onClick={() =>
+                      void run(async () => {
+                        await action({
+                          type: "piece",
+                          pieceId: pack.draft.activePiece,
+                          packagingId: packaging || null,
+                          dimensionsMm: pieceSize.every(Boolean)
+                            ? pieceSize.map(Number)
+                            : null,
+                          weightG: weight ? Number(weight) : null,
+                        });
+                        setPieceEditorOpen(false);
+                        requestAnimationFrame(() =>
+                          pieceEditorToggle.current?.focus(),
+                        );
+                      })
+                    }
+                  >
+                    Packstück speichern
+                  </Button>
+
+                  {pack.draft.pieces.length > 1 &&
+                    piece?.positions.length === 0 && (
+                      <Button
+                        variant="ghost"
+                        disabled={busy || !online}
+                        onClick={() =>
+                          void run(async () => {
+                            await action({
+                              type: "remove-piece",
+                              pieceId: piece.id,
+                            });
+                            setPieceEditorOpen(false);
+                          })
+                        }
+                      >
+                        Leeres Packstück entfernen
+                      </Button>
+                    )}
+                </div>
+              )}
+              <div className="pack-weight-summary">
+                <div>
+                  <span className="pack-quiet">Gesamtgewicht</span>
+                  <strong className="pack-weight-value">
+                    <Scale aria-hidden="true" />
+                    {pack.draft.pieces.some((entry) => entry.weightG)
+                      ? `${kgLabel.format(pack.draft.pieces.reduce((sum, entry) => sum + (entry.weightG ?? 0), 0) / 1_000)} kg`
+                      : "–"}
+                  </strong>
+                  {pack.draft.pieces.some((entry) => !entry.weightG) && (
+                    <small>
+                      {
+                        pack.draft.pieces.filter((entry) => entry.weightG)
+                          .length
+                      }{" "}
+                      von {pack.draft.pieces.length} gewogen
+                    </small>
+                  )}
+                </div>
+                <div>
+                  <span className="pack-quiet">Waage</span>
+                  <strong>{weightText(reading)}</strong>
+                  {pack.status === "active" && reading && (
                     <Button
+                      variant="outline"
                       type="button"
-                      variant="ghost"
                       disabled={!online || busy || !freshWeight}
                       onClick={() => {
                         if (
@@ -1697,78 +2260,47 @@ export function ConnectedStation({
                             Math.max(1, Math.round(reading.milligrams / 1000)),
                           ),
                         );
+                        setPieceEditorOpen(true);
                       }}
                     >
-                      Stabiles Waagengewicht übernehmen
+                      Waagengewicht übernehmen
                     </Button>
                   )}
-                  <label>
-                    Gewicht in g{" "}
-                    <input
-                      type="number"
-                      min={1}
-                      value={weight}
-                      onChange={(event) => setWeight(event.target.value)}
-                    />
-                  </label>
-                  <Button
-                    disabled={busy || !online}
-                    onClick={() =>
-                      void run(() =>
-                        action({
-                          type: "piece",
-                          pieceId: pack.draft.activePiece,
-                          packagingId: packaging || null,
-                          dimensionsMm: pieceSize.every(Boolean)
-                            ? pieceSize.map(Number)
-                            : null,
-                          weightG: weight ? Number(weight) : null,
-                        }),
-                      )
-                    }
-                  >
-                    Packstück speichern
-                  </Button>
-                  <Button
-                    disabled={busy || !online}
-                    onClick={() => void run(() => action({ type: "check" }))}
-                  >
-                    Packabschluss prüfen
-                  </Button>
-                </>
-              )}
-              {pack.status !== "active" && (
-                <ul className="pack-piece-list" aria-label="Packstückübersicht">
-                  {pack.draft.pieces.map((entry, index) => (
-                    <li key={entry.id}>
-                      <strong>
-                        Packstück {index + 1}
-                        {entry.id === pack.draft.activePiece ? " · aktiv" : ""}
-                      </strong>
-                      <span>
-                        {entry.positions.length} Positionen
-                        {entry.weightG ? ` · ${entry.weightG} g` : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                </div>
+              </div>
+              {selectedMethod && (
+                <div className="pack-method">
+                  <span className="pack-quiet">Versandart</span>
+                  <strong>
+                    <Truck aria-hidden="true" /> {selectedMethod}
+                  </strong>
+                </div>
               )}
               {["active", "checked"].includes(pack.status) && (
-                <Button
-                  variant="ghost"
-                  disabled={busy || !online}
-                  onClick={() => void run(() => action({ type: "pause" }))}
-                >
-                  Pausieren
-                </Button>
-              )}
-              {pack.status === "checked" && (
-                <Button
-                  disabled={busy || !online}
-                  onClick={() => void run(() => action({ type: "book" }))}
-                >
-                  Lieferung buchen
-                </Button>
+                <div className="pack-shipping-actions">
+                  <Button
+                    variant="ghost"
+                    disabled={busy || !online}
+                    onClick={() => void run(() => action({ type: "pause" }))}
+                  >
+                    Pausieren
+                  </Button>
+                  {pack.status === "active" ? (
+                    <Button
+                      disabled={busy || !online}
+                      onClick={() => void run(() => action({ type: "check" }))}
+                    >
+                      <CircleCheck aria-hidden="true" /> Packabschluss prüfen
+                    </Button>
+                  ) : (
+                    <Button
+                      disabled={busy || !online}
+                      onClick={() => void run(() => action({ type: "book" }))}
+                    >
+                      <Check aria-hidden="true" /> Lieferung buchen
+                    </Button>
+                  )}
+                </div>
               )}
               {pack.status === "paused" && (
                 <>
@@ -1964,23 +2496,6 @@ export function ConnectedStation({
               )}
             </section>
           </div>
-          <Button
-            variant="ghost"
-            disabled={busy || !online}
-            onClick={() =>
-              void run(async () => {
-                setPack(undefined);
-                setShipments([]);
-                setDocumentPrints([]);
-                setReprintTarget(undefined);
-                setReprintReason("");
-                setRecoveryNotice("");
-                await loadContext();
-              })
-            }
-          >
-            Zur Auftragsliste
-          </Button>
         </section>
       )}
     </main>

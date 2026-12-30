@@ -25,6 +25,35 @@ test("connected station claims by barcode and reconciles ambiguous scans without
         quantity: "5",
         unitCode: "pcs",
       };
+      const packedArticles = [
+        {
+          ...item,
+          lineId: uuid("22"),
+          itemId: uuid("23"),
+          articleId: uuid("24"),
+          itemTitle: "USB-C-Ladekabel, 2 m",
+          sku: "USB-C-200",
+          quantity: "2",
+        },
+        {
+          ...item,
+          lineId: uuid("25"),
+          itemId: uuid("26"),
+          articleId: uuid("27"),
+          itemTitle: "Kabelhalter",
+          sku: "KH-140",
+          quantity: "1",
+        },
+        {
+          ...item,
+          lineId: uuid("28"),
+          itemId: uuid("29"),
+          articleId: uuid("30"),
+          itemTitle: "Netzadapter 30 W",
+          sku: "NA-030",
+          quantity: "1",
+        },
+      ];
       const station = {
         projectId,
         stationId: uuid("09"),
@@ -37,18 +66,83 @@ test("connected station claims by barcode and reconciles ambiguous scans without
         id: taskId,
         orderReference: "SO-10512",
         customer: "Werkstatt Linden",
-        methodName: "Paket",
-        positionCount: 1,
+        methodName: "DHL Paket",
+        positionCount: 4,
         promisedDeliveryOn: "2026-12-29",
       };
+      const rows = [
+        row,
+        {
+          ...row,
+          id: uuid("31"),
+          orderReference: "SO-10518",
+          customer: "Montage Nord",
+          methodName: "UPS Standard",
+        },
+        {
+          ...row,
+          id: uuid("32"),
+          orderReference: "SO-10521",
+          customer: "Metallbau Hain",
+          methodName: "DPD Classic",
+          promisedDeliveryOn: "2026-12-30",
+        },
+        {
+          ...row,
+          id: uuid("33"),
+          orderReference: "SO-10523",
+          customer: "Technik Sonnberg",
+          methodName: "DHL Paket",
+          promisedDeliveryOn: "2026-12-30",
+        },
+        {
+          ...row,
+          id: uuid("34"),
+          orderReference: "SO-10527",
+          customer: "Werkservice Klee",
+          methodName: "GLS Paket",
+          promisedDeliveryOn: "2027-01-04",
+        },
+      ];
+      let selectedRow = row;
+      const secondPieceId = uuid("35");
+      const articles = [item, ...packedArticles];
+      const positionKey = ({
+        lineId,
+        itemId,
+      }: {
+        lineId: string;
+        itemId: string;
+      }) => `${lineId}:${itemId}`;
+      const quantities = new Map([
+        [pieceId, new Map<string, number>()],
+        [
+          secondPieceId,
+          new Map(
+            packedArticles.map((article) => [
+              positionKey(article),
+              Number(article.quantity),
+            ]),
+          ),
+        ],
+      ]);
+      function piecePositions(id: string) {
+        return articles.flatMap(({ lineId, itemId }) => {
+          const quantity =
+            quantities.get(id)?.get(positionKey({ lineId, itemId })) ?? 0;
+          return quantity
+            ? [{ lineId, itemId, quantity: String(quantity) }]
+            : [];
+        });
+      }
       let revision = 1;
-      let booked = 0;
       let claimCount = 0;
       let failure = "";
       let status = "active";
       let deliveryId: string | null = null;
-      let dimensionsMm: number[] | null = null;
-      let weightG: number | null = null;
+      let dimensionsMm: number[] | null = [400, 300, 200];
+      let weightG: number | null = 5200;
+      let activePiece = pieceId;
       let shipmentReady = false;
       const shipmentId = uuid("12");
       const deliveryJob = uuid("13");
@@ -76,7 +170,7 @@ test("connected station claims by barcode and reconciles ambiguous scans without
             if (command === "hardware_request") return hardwareSnapshot;
             const view = (observation?: object) => ({
               id: sessionId,
-              taskId,
+              taskId: selectedRow.id,
               status,
               generation: 1,
               revision,
@@ -84,22 +178,21 @@ test("connected station claims by barcode and reconciles ambiguous scans without
               deliveryId,
               observation,
               draft: {
-                activePiece: pieceId,
+                activePiece,
                 pieces: [
                   {
                     id: pieceId,
                     packagingId: null,
                     weightG,
                     dimensionsMm,
-                    positions: booked
-                      ? [
-                          {
-                            lineId: item.lineId,
-                            itemId: item.itemId,
-                            quantity: String(booked),
-                          },
-                        ]
-                      : [],
+                    positions: piecePositions(pieceId),
+                  },
+                  {
+                    id: secondPieceId,
+                    packagingId: null,
+                    dimensionsMm: [300, 200, 150],
+                    weightG: 1300,
+                    positions: piecePositions(secondPieceId),
                   },
                 ],
               },
@@ -110,26 +203,49 @@ test("connected station claims by barcode and reconciles ambiguous scans without
               case "context":
                 return {
                   ...station,
-                  current: claimCount ? { id: sessionId, taskId } : null,
+                  current: claimCount
+                    ? { id: sessionId, taskId: selectedRow.id }
+                    : null,
                 };
               case "packaging":
               case "recoveries":
                 return { items: [] };
-              case "orders":
+              case "orders": {
+                const query =
+                  typeof request.query === "string"
+                    ? request.query.toLowerCase()
+                    : "";
                 return {
-                  items: request.query === "unbekannt" ? [] : [row],
+                  items: rows.filter((entry) =>
+                    [
+                      entry.orderReference,
+                      entry.customer,
+                      entry.methodName,
+                    ].some((value) => value.toLowerCase().includes(query)),
+                  ),
                   cursor: null,
                 };
+              }
+              case "heartbeat":
+                return { serverTime: new Date().toISOString() };
+              case "claim": {
+                const match = rows.find((entry) => entry.id === request.taskId);
+                if (!match) throw "PACKTISCH_ORDER_NOT_READY";
+                selectedRow = match;
+                claimCount++;
+                return view();
+              }
               case "claimBarcode":
                 if (request.barcode !== `ORBIT:${orderId}`)
                   throw "PACKTISCH_ORDER_NOT_READY";
+                selectedRow = row;
                 claimCount++;
                 return view();
               case "order":
                 return {
-                  reference: row.orderReference,
-                  methodName: row.methodName,
-                  groups: [{ positions: [item] }],
+                  reference: selectedRow.orderReference,
+                  methodName: selectedRow.methodName,
+                  groups: [{ positions: [item, ...packedArticles] }],
                 };
               case "image":
                 throw "NOT_FOUND";
@@ -183,8 +299,25 @@ test("connected station claims by barcode and reconciles ambiguous scans without
                   if (input.type === "piece") {
                     dimensionsMm = input.dimensionsMm as number[];
                     weightG = input.weightG as number;
+                  } else if (input.type === "active-piece") {
+                    activePiece = String(input.pieceId);
+                  } else if (input.type === "quantity") {
+                    const key = positionKey(
+                      input.position as { lineId: string; itemId: string },
+                    );
+                    quantities
+                      .get(String(input.pieceId))!
+                      .set(key, Number(input.quantity));
                   } else if (input.type === "check") {
-                    if (booked !== 5 || !dimensionsMm || !weightG)
+                    const allPacked = articles.every((article) => {
+                      const key = positionKey(article);
+                      const total = [...quantities.values()].reduce(
+                        (sum, map) => sum + (map.get(key) ?? 0),
+                        0,
+                      );
+                      return total === Number(article.quantity);
+                    });
+                    if (!allPacked || !dimensionsMm || !weightG)
                       throw "PACKTISCH_PARCEL_INPUT_REQUIRED";
                     status = "checked";
                   } else if (input.type === "book") {
@@ -203,7 +336,9 @@ test("connected station claims by barcode and reconciles ambiguous scans without
                   outcome: "accepted",
                 };
                 if (failureMode !== "missing") {
-                  booked++;
+                  const piece = quantities.get(String(input.pieceId))!;
+                  const key = positionKey(item);
+                  piece.set(key, (piece.get(key) ?? 0) + 1);
                   revision++;
                   observations.set(observation.requestId, observation);
                 }
@@ -235,7 +370,7 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   expect(
     (
       await page
-        .getByRole("button", { name: "Auftrag SO-10512 übernehmen" })
+        .getByRole("button", { name: "Auftrag öffnen · SO-10512" })
         .boundingBox()
     )?.height,
   ).toBeGreaterThanOrEqual(48);
@@ -245,6 +380,11 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await page.getByRole("button", { name: "Suchen", exact: true }).click();
   await expect(
     page.getByText("Keine Aufträge zur Suche gefunden."),
+  ).toBeVisible();
+  await page.getByLabel("Aufträge suchen").clear();
+  await page.getByRole("button", { name: "Suchen", exact: true }).click();
+  await expect(
+    page.getByRole("cell", { name: "Werkstatt Linden" }),
   ).toBeVisible();
   await page.getByLabel("Auftragsbarcode").fill(`ORBIT:${orderId}`);
   await page.getByLabel("Auftragsbarcode").press("Enter");
@@ -259,6 +399,43 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   ]);
   expect((await axe.analyze()).violations).toEqual([]);
 
+  const manual = page.getByRole("button", { name: "Artikel manuell" });
+  await manual.click();
+  await expect(
+    page.getByRole("combobox", { name: "Artikelposition" }),
+  ).toBeFocused();
+  await manual.click();
+  await expect(
+    page.getByRole("combobox", { name: "Artikelposition" }),
+  ).toBeHidden();
+
+  const montage = page.getByRole("row", { name: /Montagewinkel/ });
+  const increment = montage.getByRole("button", {
+    name: "Menge für Montagewinkel erhöhen",
+  });
+  const decrement = montage.getByRole("button", {
+    name: "Menge für Montagewinkel verringern",
+  });
+  await expect(decrement).toBeDisabled();
+  await increment.focus();
+  await increment.press("Enter");
+  await expect(montage.getByRole("cell", { name: "Rest 4" })).toBeVisible();
+  await expect(increment).toBeFocused();
+  await decrement.click();
+  await expect(montage.getByRole("cell", { name: "Rest 5" })).toBeVisible();
+
+  const cable = page.getByRole("row", { name: /USB-C-Ladekabel/ });
+  const removeCable = cable.getByRole("button", { name: /verringern/ });
+  const addCable = cable.getByRole("button", { name: /erhöhen/ });
+  await expect(removeCable).toBeDisabled();
+  await expect(addCable).toBeDisabled();
+  await page.getByRole("button", { name: /Packstück 2.*mm/ }).click();
+  await removeCable.click();
+  await expect(cable.getByRole("cell", { name: "Rest 1" })).toBeVisible();
+  await addCable.click();
+  await expect(addCable).toBeDisabled();
+  await page.getByRole("button", { name: /Packstück 1.*mm/ }).click();
+
   const scanner = page.getByLabel("Artikelbarcode", { exact: true });
   const scan = async () => {
     await scanner.fill("0040101");
@@ -266,7 +443,9 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   };
   await scan();
   await scan();
-  await expect(page.getByText("Rest 3", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Rest 3", exact: true }),
+  ).toBeVisible();
   expect((await scanner.boundingBox())!.y).toBeLessThan(600);
   await page.screenshot({
     path: testInfo.outputPath("packansicht.png"),
@@ -292,7 +471,9 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await expect(
     page.getByText("Der letzte Scan ist im ERP bestätigt."),
   ).toBeVisible();
-  await expect(page.getByText("Rest 2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Rest 2", exact: true }),
+  ).toBeVisible();
 
   await setFailure("missing");
   await scan();
@@ -308,18 +489,38 @@ test("connected station claims by barcode and reconciles ambiguous scans without
       "Kein ERP-Beleg für den letzten Scan. Bitte den Artikel erneut scannen.",
     ),
   ).toBeVisible();
-  await expect(page.getByText("Rest 2", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Rest 2", exact: true }),
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () =>
         (window as unknown as { packtischTest: { calls: string[] } })
           .packtischTest.calls,
     ),
-  ).toEqual(["scan", "scan", "scan", "scan", "renew"]);
+  ).toEqual([
+    "quantity",
+    "quantity",
+    "active-piece",
+    "quantity",
+    "quantity",
+    "active-piece",
+    "scan",
+    "scan",
+    "scan",
+    "scan",
+    "renew",
+  ]);
 
   await scan();
   await scan();
-  await expect(page.getByText("Rest 0", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("row", { name: /Montagewinkel/ })
+      .getByRole("cell", { name: "Rest 0", exact: true }),
+  ).toBeVisible();
+  await expect(increment).toBeDisabled();
+  await page.getByRole("button", { name: "Packstück 1 bearbeiten" }).click();
   for (const [label, value] of [
     ["Länge", "400"],
     ["Breite", "300"],
@@ -352,10 +553,20 @@ test("connected station claims by barcode and reconciles ambiguous scans without
     page.getByRole("button", { name: "Etikett drucken" }),
   ).toHaveCount(0);
   await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.getByLabel("Ansicht und Bedienung").click();
   await page.getByLabel("Darstellung").selectOption("dark");
+  await page.getByLabel("Ansicht und Bedienung").click();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  expect((await axe.analyze()).violations).toEqual([]);
   await page.screenshot({
     path: testInfo.outputPath("druckstatus.png"),
     fullPage: true,
   });
+  await page.setViewportSize({ width: 640, height: 780 });
+  await expect(
+    page.getByRole("region", { name: "Packstücke und Versand" }),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    640,
+  );
 });
