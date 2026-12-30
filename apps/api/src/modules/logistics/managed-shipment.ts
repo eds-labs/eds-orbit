@@ -153,7 +153,7 @@ export async function prepareManagedShipment(
     {
       externalKey: input.externalKey,
       deliveryId: input.deliveryId,
-      carrier: method.carrierCode?.toLowerCase() ?? "",
+      carrier: method.carrierCode?.toLowerCase() ?? (pickup ? "" : "manual"),
       service: method.productCode ?? method.type,
       parcel: { ...input.parcel, sender: method.sender },
       lines: input.lines,

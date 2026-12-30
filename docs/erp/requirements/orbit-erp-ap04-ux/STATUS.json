@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "package": "orbit-erp-ap04-ux",
+  "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+  "current_task": "AP04-UX.03",
+  "next_task": "AP04-UX.04",
+  "tasks": [
+    {
+      "id": "AP04-UX.00",
+      "title": "Architecture and integration plan",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "approved_plan",
+      "implementation_commit": null,
+      "dependencies": [],
+      "verification": {
+        "acceptance": "planning_approved",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.01",
+      "title": "Carriers and accounts",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "221bef62",
+      "dependencies": [
+        "AP04-UX.00"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "../../ROADMAP.md#ap04-ux01--carrier-and-account-configuration",
+        "tests": {
+          "postgresql_and_integration": 145,
+          "focused": 27,
+          "browser": 8
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.02",
+      "title": "Independent shipping methods",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/02",
+      "dependencies": [
+        "AP04-UX.01"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.02.md",
+        "tests": {
+          "affected_api_and_postgresql": 72,
+          "browser": 4,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.03",
+      "title": "Shipping price profiles",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.02"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.04",
+      "title": "Tariff evaluation and simulator",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.03"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.05",
+      "title": "Currencies and freight tax",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.04"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.06",
+      "title": "Sales, workflows, Commerce and Packtisch",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.05"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.07",
+      "title": "Internal shipping costs",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.06"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.08",
+      "title": "ODS and Orbit Studio",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.07"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09",
+      "title": "Full integration and acceptance",
+      "base_commit": null,
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.08"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    }
+  ]
+}

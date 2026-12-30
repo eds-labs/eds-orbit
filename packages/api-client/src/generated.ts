@@ -194537,6 +194537,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -194588,6 +194592,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -194788,6 +194796,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -194852,6 +194864,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -195014,6 +195030,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -195078,6 +195098,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -195255,6 +195279,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -195319,6 +195347,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -195651,6 +195683,10 @@ export interface operations {
                                 methodName: string;
                                 /** @enum {string} */
                                 type: "standard" | "express" | "freight" | "pickup";
+                                /** @enum {string} */
+                                dispatchMode?: "manual" | "external" | "api" | "pickup";
+                                warehouseId?: string | null;
+                                customerInformation?: string | null;
                                 carrierId: string | null;
                                 carrierCode: string | null;
                                 carrierName: string | null;
@@ -195737,6 +195773,10 @@ export interface operations {
                                 methodName: string;
                                 /** @enum {string} */
                                 type: "standard" | "express" | "freight" | "pickup";
+                                /** @enum {string} */
+                                dispatchMode?: "manual" | "external" | "api" | "pickup";
+                                warehouseId?: string | null;
+                                customerInformation?: string | null;
                                 carrierId: string | null;
                                 carrierCode: string | null;
                                 carrierName: string | null;
@@ -196217,6 +196257,10 @@ export interface operations {
                                 methodName: string;
                                 /** @enum {string} */
                                 type: "standard" | "express" | "freight" | "pickup";
+                                /** @enum {string} */
+                                dispatchMode?: "manual" | "external" | "api" | "pickup";
+                                warehouseId?: string | null;
+                                customerInformation?: string | null;
                                 carrierId: string | null;
                                 carrierCode: string | null;
                                 carrierName: string | null;
@@ -196342,6 +196386,10 @@ export interface operations {
                                 methodName: string;
                                 /** @enum {string} */
                                 type: "standard" | "express" | "freight" | "pickup";
+                                /** @enum {string} */
+                                dispatchMode?: "manual" | "external" | "api" | "pickup";
+                                warehouseId?: string | null;
+                                customerInformation?: string | null;
                                 carrierId: string | null;
                                 carrierCode: string | null;
                                 carrierName: string | null;
@@ -196572,6 +196620,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -196672,6 +196724,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -196886,6 +196942,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -196986,6 +197046,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197190,6 +197254,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197290,6 +197358,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197498,6 +197570,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197598,6 +197674,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197796,6 +197876,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -197896,6 +197980,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -198094,6 +198182,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -198194,6 +198286,10 @@ export interface operations {
                             methodName: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            /** @enum {string} */
+                            dispatchMode?: "manual" | "external" | "api" | "pickup";
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             carrierId: string | null;
                             carrierCode: string | null;
                             carrierName: string | null;
@@ -206835,6 +206931,10 @@ export interface operations {
                             name: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                            carrierId?: string | null;
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             accountId: string | null;
                             /** Format: uuid */
                             senderProfileId: string;
@@ -206869,6 +206969,10 @@ export interface operations {
                             name: string;
                             /** @enum {string} */
                             type: "standard" | "express" | "freight" | "pickup";
+                            dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                            carrierId?: string | null;
+                            warehouseId?: string | null;
+                            customerInformation?: string | null;
                             accountId: string | null;
                             /** Format: uuid */
                             senderProfileId: string;
@@ -206992,6 +207096,10 @@ export interface operations {
                     name: string;
                     /** @enum {string} */
                     type: "standard" | "express" | "freight" | "pickup";
+                    dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                    carrierId?: string | null;
+                    warehouseId?: string | null;
+                    customerInformation?: string | null;
                     accountId: string | null;
                     /** Format: uuid */
                     senderProfileId: string;
@@ -207020,6 +207128,10 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         type: "standard" | "express" | "freight" | "pickup";
+                        dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                        carrierId?: string | null;
+                        warehouseId?: string | null;
+                        customerInformation?: string | null;
                         accountId: string | null;
                         /** Format: uuid */
                         senderProfileId: string;
@@ -207051,6 +207163,10 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         type: "standard" | "express" | "freight" | "pickup";
+                        dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                        carrierId?: string | null;
+                        warehouseId?: string | null;
+                        customerInformation?: string | null;
                         accountId: string | null;
                         /** Format: uuid */
                         senderProfileId: string;
@@ -207173,6 +207289,10 @@ export interface operations {
                     name: string;
                     /** @enum {string} */
                     type: "standard" | "express" | "freight" | "pickup";
+                    dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                    carrierId?: string | null;
+                    warehouseId?: string | null;
+                    customerInformation?: string | null;
                     accountId: string | null;
                     /** Format: uuid */
                     senderProfileId: string;
@@ -207203,6 +207323,10 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         type: "standard" | "express" | "freight" | "pickup";
+                        dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                        carrierId?: string | null;
+                        warehouseId?: string | null;
+                        customerInformation?: string | null;
                         accountId: string | null;
                         /** Format: uuid */
                         senderProfileId: string;
@@ -207234,6 +207358,10 @@ export interface operations {
                         name: string;
                         /** @enum {string} */
                         type: "standard" | "express" | "freight" | "pickup";
+                        dispatchMode?: ("manual" | "external" | "api" | "pickup") | null;
+                        carrierId?: string | null;
+                        warehouseId?: string | null;
+                        customerInformation?: string | null;
                         accountId: string | null;
                         /** Format: uuid */
                         senderProfileId: string;

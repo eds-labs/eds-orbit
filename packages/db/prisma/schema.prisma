@@ -5923,6 +5923,10 @@ model LogisticsShippingMethod {
   active              Boolean @default(true)
   version             Int @default(1)
   type                String
+  dispatchMode        String?
+  carrierId           String? @db.Uuid
+  warehouseId         String? @db.Uuid
+  customerInformation String?
   accountId           String? @db.Uuid
   senderProfileId     String @db.Uuid
   productCode         String?

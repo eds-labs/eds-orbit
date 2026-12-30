@@ -22,6 +22,12 @@ export const shippingMethodType = z.enum([
   "freight",
   "pickup",
 ]);
+export const shippingDispatchMode = z.enum([
+  "manual",
+  "external",
+  "api",
+  "pickup",
+]);
 export const shippingCapabilities = z.strictObject({
   tracking: z.boolean(),
   pdfLabel: z.boolean(),
@@ -58,6 +64,10 @@ const accountFields = {
 const senderFields = { address: shippingAddress };
 const methodFields = {
   type: shippingMethodType,
+  dispatchMode: shippingDispatchMode.nullish(),
+  carrierId: nullableId.optional(),
+  warehouseId: nullableId.optional(),
+  customerInformation: template.optional(),
   accountId: nullableId,
   senderProfileId: id,
   productCode: product.nullable(),
@@ -147,6 +157,9 @@ export const shippingMethodSnapshot = z.strictObject({
   methodCode: code,
   methodName: name,
   type: shippingMethodType,
+  dispatchMode: shippingDispatchMode.optional(),
+  warehouseId: nullableId.optional(),
+  customerInformation: template.optional(),
   carrierId: nullableId,
   carrierCode: code.nullable(),
   carrierName: name.nullable(),

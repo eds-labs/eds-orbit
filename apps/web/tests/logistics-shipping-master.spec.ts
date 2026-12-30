@@ -203,10 +203,16 @@ test("maintains two shipping accounts and records a managed handover with requir
     .getByLabel("Estimated transit (days)", { exact: true })
     .fill("5");
   const save = editor.getByRole("button", { name: "Save shipping settings" });
+  const dispatch = page.getByRole("combobox", {
+    name: "Fulfilment",
+    exact: true,
+  });
+  await dispatch.selectOption("api");
   await save.click();
   await expect(editor.getByRole("alert")).toContainText(
-    "require a shipping account and one of its product codes",
+    "For carrier API shipping, choose a technical account",
   );
+  await dispatch.selectOption("external");
   await expect(editor.getByLabel("Code", { exact: true })).toHaveValue(
     methodCode,
   );
@@ -248,6 +254,29 @@ test("maintains two shipping accounts and records a managed handover with requir
     items: Array<{ id: string; code: string }>;
   }>(master + "/methods");
   const method = methods.find(({ code }) => code === methodCode)!;
+  await page
+    .getByRole("button", { name: "Create record", exact: true })
+    .click();
+  await editor.getByLabel("Code", { exact: true }).fill("OWN-" + id);
+  await editor.getByLabel("Name", { exact: true }).fill("Own delivery " + id);
+  await editor
+    .getByRole("combobox", { name: "Sender profile", exact: true })
+    .selectOption(sender.id);
+  await expect(product).toHaveCount(0);
+  await save.click();
+  await expect(
+    page.getByText(`OWN-${id} · Own delivery ${id} · Standard`),
+  ).toBeVisible();
+  expect(
+    (
+      await read<{ items: Array<{ code: string }> }>(master + "/methods")
+    ).items.find(({ code }) => code === "OWN-" + id),
+  ).toMatchObject({
+    dispatchMode: "manual",
+    accountId: null,
+    productCode: null,
+  });
+
   const item = await book<{ id: string }>(sales + "/items", {
     sku: "METHOD-" + id,
     variant: "Standard",
@@ -602,10 +631,8 @@ test("binds only the project sandbox connection in the technical account form", 
     .info()
     .outputPath("shipping-account-technical-de-dark.png");
   await germanEditor.screenshot({ path: screenshot });
-  await test
-    .info()
-    .attach("shipping-account-technical-de-dark", {
-      path: screenshot,
-      contentType: "image/png",
-    });
+  await test.info().attach("shipping-account-technical-de-dark", {
+    path: screenshot,
+    contentType: "image/png",
+  });
 });

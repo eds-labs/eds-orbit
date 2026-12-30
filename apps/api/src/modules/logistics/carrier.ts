@@ -26,6 +26,8 @@ export type CarrierVoidResult = { status: "confirmed" | "absent" | "unknown" };
 export interface ShippingCarrier {
   id: string;
   idempotentBooking: true;
+  /** Existing integrations require a product unless the adapter says otherwise. */
+  requiresProductCode?: false;
   lookup(reference: string): Promise<CarrierLookup>;
   book(
     reference: string,

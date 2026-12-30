@@ -32,7 +32,7 @@ type BaseRecord = {
 type MasterRecord = BaseRecord & {
   logoFileId?: string | null;
   trackingUrlTemplate?: string | null;
-  carrierId?: string;
+  carrierId?: string | null;
   customerNumber?: string | null;
   contractReference?: string | null;
   connectionId?: string | null;
@@ -47,6 +47,9 @@ type MasterRecord = BaseRecord & {
     country: string;
   };
   type?: string;
+  dispatchMode?: keyof typeof dispatchText | null;
+  warehouseId?: string | null;
+  customerInformation?: string | null;
   accountId?: string | null;
   senderProfileId?: string;
   productCode?: string | null;
@@ -74,6 +77,11 @@ const typeText = {
   express: ["Express", "Express"],
   freight: ["Spedition", "Freight"],
   pickup: ["Abholung", "Pickup"],
+} as const;
+const dispatchText = {
+  manual: ["Manuell / eigene Auslieferung", "Manual / own delivery"],
+  external: ["Extern abgewickelt", "Handled externally"],
+  api: ["Carrier-API", "Carrier API"],
 } as const;
 const environmentText = {
   manual: ["Manuell / extern", "Manual / external"],
@@ -104,6 +112,8 @@ export function ShippingMaster({
   const [kind, setKind] = useState<Kind>(initialKind);
   const [editing, setEditing] = useState<MasterRecord | "new" | null>(null);
   const [methodAccount, setMethodAccount] = useState("");
+  const [methodType, setMethodType] = useState("standard");
+  const [dispatch, setDispatch] = useState<keyof typeof dispatchText>("manual");
   const [accountCarrier, setAccountCarrier] = useState("");
   const [accountEnvironment, setAccountEnvironment] =
     useState<keyof typeof environmentText>("manual");
@@ -123,6 +133,11 @@ export function ShippingMaster({
   );
   const packages = useResource<MasterList<Packaging>>(
     open && kind === "methods" && owner ? base + "/packaging" : null,
+  );
+  const warehouses = useResource<{ warehouses: BaseRecord[] }>(
+    open && kind === "methods" && owner
+      ? base.replace(/\/finance\/shipping$/u, "/inventory/warehouses")
+      : null,
   );
   const lists = { carriers, accounts, senders, methods };
   const rows = lists[kind];
@@ -151,6 +166,19 @@ export function ShippingMaster({
 
   function editRecord(record?: MasterRecord) {
     setMethodAccount(record?.accountId ?? "");
+    setMethodType(record?.type ?? "standard");
+    const account = accounts.data?.items.find(
+      ({ id }) => id === record?.accountId,
+    );
+    setDispatch(
+      record?.dispatchMode && record.type !== "pickup"
+        ? record.dispatchMode
+        : account?.environment && account.environment !== "manual"
+          ? "api"
+          : account
+            ? "external"
+            : "manual",
+    );
     setAccountCarrier(record?.carrierId ?? "");
     setAccountEnvironment(record?.environment ?? "manual");
     setAccountConnection(record?.connectionId ?? "");
@@ -282,10 +310,15 @@ export function ShippingMaster({
     })),
     methods: [
       select(
-        "type",
-        L("Versandtyp", "Method type"),
-        options(typeText),
-        selected?.type ?? "standard",
+        "warehouseId",
+        L("Versandlager", "Dispatch warehouse"),
+        references(warehouses.data?.warehouses, selected?.warehouseId),
+        selected?.warehouseId ?? "",
+        false,
+      ),
+      value(
+        "customerInformation",
+        L("Versandhinweis für Kunden", "Customer shipping information"),
       ),
       select(
         "senderProfileId",
@@ -293,21 +326,25 @@ export function ShippingMaster({
         references(senders.data?.items, selected?.senderProfileId),
         selected?.senderProfileId,
       ),
-      select(
-        "productCode",
-        L("Produktcode des Kontos", "Account product code"),
-        [
-          { value: "", label: L("Kein Produktcode", "No product code") },
-          ...(selectedAccount?.productCodes ?? []).map((code) => ({
-            value: code,
-            label: code,
-          })),
-        ],
-        selected?.accountId === methodAccount
-          ? (selected?.productCode ?? "")
-          : "",
-        false,
-      ),
+      ...(methodType !== "pickup" && selectedAccount?.productCodes?.length
+        ? [
+            select(
+              "productCode",
+              L("Produktcode des Kontos", "Account product code"),
+              [
+                { value: "", label: L("Kein Produktcode", "No product code") },
+                ...(selectedAccount?.productCodes ?? []).map((code) => ({
+                  value: code,
+                  label: code,
+                })),
+              ],
+              selected?.accountId === methodAccount
+                ? (selected?.productCode ?? "")
+                : "",
+              false,
+            ),
+          ]
+        : []),
       value("baseAmount", L("Grundpreis", "Base amount")),
       value("baseCurrency", L("Währung", "Currency")),
       value("taxClassId", L("Steuerklassenreferenz", "Tax class reference")),
@@ -354,8 +391,8 @@ export function ShippingMaster({
   };
 
   const methodAccountHelp = L(
-    "Für Standard, Express und Spedition sind ein Versandkonto und ein Produktcode aus diesem Konto erforderlich. Für extern abgewickelten Versand kannst du ein Konto vom Typ „Manuell / extern“ verwenden.",
-    "Standard, express and freight require a shipping account and one of its product codes. For shipments handled externally, you can use a Manual / external account.",
+    "Wähle für eine Carrier-API ein technisches Konto und das zugehörige Produkt.",
+    "For carrier API shipping, choose a technical account and its product.",
   );
 
   function payload(data: FormData) {
@@ -397,19 +434,28 @@ export function ShippingMaster({
         ),
       }),
       methods: () => ({
-        type: read("type"),
-        accountId: methodAccount || null,
+        type: methodType,
+        dispatchMode: methodType === "pickup" ? "pickup" : dispatch,
+        accountId: methodType === "pickup" ? null : methodAccount || null,
+        carrierId:
+          methodType === "pickup" || methodAccount
+            ? null
+            : optional("carrierId"),
+        warehouseId: optional("warehouseId"),
+        customerInformation: optional("customerInformation"),
         senderProfileId: read("senderProfileId"),
-        productCode: optional("productCode"),
+        productCode: methodType === "pickup" ? null : optional("productCode"),
         baseAmount: optional("baseAmount")?.replace(",", ".") ?? null,
         baseCurrency: optional("baseCurrency")?.toUpperCase() ?? null,
         taxClassId: optional("taxClassId"),
         transitDays:
           optional("transitDays") === null ? null : Number(read("transitDays")),
-        insuranceText: optional("insuranceText"),
-        trackingRequired: enabled("trackingRequired"),
+        insuranceText:
+          methodType === "pickup" ? null : optional("insuranceText"),
+        trackingRequired:
+          methodType !== "pickup" && enabled("trackingRequired"),
         mailEnabled: enabled("mailEnabled"),
-        labelFormat: optional("labelFormat"),
+        labelFormat: methodType === "pickup" ? null : optional("labelFormat"),
         defaultPackagingId: optional("defaultPackagingId"),
       }),
     };
@@ -551,25 +597,69 @@ export function ShippingMaster({
         </Button>
       )}
       {manage && editing && kind === "methods" && (
-        <div>
-          <p id="shipping-method-account-help">{methodAccountHelp}</p>
+        <div className="work-stack">
           <label>
-            {L("Versandkonto", "Shipping account")}
-            <select
-              className="input"
-              aria-describedby="shipping-method-account-help"
-              value={methodAccount}
-              onChange={(event) => setMethodAccount(event.currentTarget.value)}
+            {L("Versandtyp", "Method type")}
+            <Select
+              value={methodType}
+              onChange={(event) => setMethodType(event.currentTarget.value)}
             >
-              {references(accounts.data?.items, selected?.accountId).map(
-                (option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ),
-              )}
-            </select>
+              {options(typeText)?.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
           </label>
+          {methodType !== "pickup" && (
+            <>
+              <label>
+                {L("Abwicklung", "Fulfilment")}
+                <Select
+                  value={dispatch}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    if (
+                      value === "manual" ||
+                      value === "external" ||
+                      value === "api"
+                    ) {
+                      setDispatch(value);
+                      setMethodAccount("");
+                    }
+                  }}
+                >
+                  {options(dispatchText)?.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label>
+                {L("Versandkonto", "Shipping account")}
+                <Select
+                  value={methodAccount}
+                  onChange={(event) =>
+                    setMethodAccount(event.currentTarget.value)
+                  }
+                >
+                  {references(
+                    accounts.data?.items.filter(({ environment }) =>
+                      dispatch === "api"
+                        ? environment !== "manual"
+                        : environment === "manual",
+                    ),
+                    selected?.accountId,
+                  ).map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            </>
+          )}
         </div>
       )}
       {manage && editing && (
@@ -586,6 +676,17 @@ export function ShippingMaster({
           fields={[
             ...(selected ? [] : [{ name: "code", label: L("Code", "Code") }]),
             value("name", L("Name", "Name"), true),
+            ...(kind === "methods" && methodType !== "pickup" && !methodAccount
+              ? [
+                  select(
+                    "carrierId",
+                    L("Versanddienstleister", "Shipping carrier"),
+                    references(carriers.data?.items, selected?.carrierId),
+                    selected?.carrierId ?? "",
+                    false,
+                  ),
+                ]
+              : []),
             ...forms[kind],
             ...(selected
               ? [bool("active", L("Aktiv", "Active"), selected.active)]
@@ -594,8 +695,9 @@ export function ShippingMaster({
           onSubmit={async (data) => {
             if (
               kind === "methods" &&
-              formText(data, "type") !== "pickup" &&
-              (!methodAccount || !formText(data, "productCode"))
+              methodType !== "pickup" &&
+              dispatch === "api" &&
+              !methodAccount
             ) {
               throw new Error(methodAccountHelp);
             }

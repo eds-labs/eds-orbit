@@ -280159,7 +280159,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280172,7 +280172,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280457,7 +280457,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280470,7 +280470,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281029,7 +281029,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281042,7 +281042,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281327,7 +281327,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281340,7 +281340,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281836,7 +281836,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281849,7 +281849,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282134,7 +282134,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282147,7 +282147,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282712,7 +282712,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282725,7 +282725,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283010,7 +283010,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283023,7 +283023,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283390,7 +283390,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -283404,7 +283404,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -283634,7 +283634,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283647,7 +283647,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283932,7 +283932,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283945,7 +283945,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284309,7 +284309,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -284322,7 +284322,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -284548,7 +284548,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284561,7 +284561,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284846,7 +284846,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284859,7 +284859,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285385,7 +285385,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285398,7 +285398,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285683,7 +285683,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285696,7 +285696,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -463779,6 +463779,39 @@
                               "pickup"
                             ]
                           },
+                          "dispatchMode": {
+                            "type": "string",
+                            "enum": [
+                              "manual",
+                              "external",
+                              "api",
+                              "pickup"
+                            ]
+                          },
+                          "warehouseId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerInformation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "carrierId": {
                             "anyOf": [
                               {
@@ -464111,6 +464144,39 @@
                               "express",
                               "freight",
                               "pickup"
+                            ]
+                          },
+                          "dispatchMode": {
+                            "type": "string",
+                            "enum": [
+                              "manual",
+                              "external",
+                              "api",
+                              "pickup"
+                            ]
+                          },
+                          "warehouseId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerInformation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "carrierId": {
@@ -464907,6 +464973,39 @@
                             "pickup"
                           ]
                         },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "carrierId": {
                           "anyOf": [
                             {
@@ -465328,6 +465427,39 @@
                             "express",
                             "freight",
                             "pickup"
+                          ]
+                        },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "carrierId": {
@@ -465961,6 +466093,39 @@
                             "pickup"
                           ]
                         },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "carrierId": {
                           "anyOf": [
                             {
@@ -466382,6 +466547,39 @@
                             "express",
                             "freight",
                             "pickup"
+                          ]
+                        },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "carrierId": {
@@ -467073,6 +467271,39 @@
                             "pickup"
                           ]
                         },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "carrierId": {
                           "anyOf": [
                             {
@@ -467494,6 +467725,39 @@
                             "express",
                             "freight",
                             "pickup"
+                          ]
+                        },
+                        "dispatchMode": {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        "warehouseId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "customerInformation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         },
                         "carrierId": {
@@ -468547,6 +468811,39 @@
                                   "pickup"
                                 ]
                               },
+                              "dispatchMode": {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "external",
+                                  "api",
+                                  "pickup"
+                                ]
+                              },
+                              "warehouseId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "customerInformation": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "carrierId": {
                                 "anyOf": [
                                   {
@@ -469123,6 +469420,39 @@
                                   "express",
                                   "freight",
                                   "pickup"
+                                ]
+                              },
+                              "dispatchMode": {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "external",
+                                  "api",
+                                  "pickup"
+                                ]
+                              },
+                              "warehouseId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "customerInformation": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 1000
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
                                 ]
                               },
                               "carrierId": {
@@ -471368,6 +471698,39 @@
                                       "pickup"
                                     ]
                                   },
+                                  "dispatchMode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "manual",
+                                      "external",
+                                      "api",
+                                      "pickup"
+                                    ]
+                                  },
+                                  "warehouseId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "customerInformation": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
                                   "carrierId": {
                                     "anyOf": [
                                       {
@@ -472123,6 +472486,39 @@
                                       "express",
                                       "freight",
                                       "pickup"
+                                    ]
+                                  },
+                                  "dispatchMode": {
+                                    "type": "string",
+                                    "enum": [
+                                      "manual",
+                                      "external",
+                                      "api",
+                                      "pickup"
+                                    ]
+                                  },
+                                  "warehouseId": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "uuid",
+                                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "customerInformation": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 1000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "carrierId": {
@@ -473112,6 +473508,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -473727,6 +474156,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -474618,6 +475080,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -475233,6 +475728,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -476081,6 +476609,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -476696,6 +477257,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -477561,6 +478155,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -478176,6 +478803,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -479003,6 +479663,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -479618,6 +480311,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -480445,6 +481171,39 @@
                                 "pickup"
                               ]
                             },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
                             "carrierId": {
                               "anyOf": [
                                 {
@@ -481060,6 +481819,39 @@
                                 "express",
                                 "freight",
                                 "pickup"
+                              ]
+                            },
+                            "dispatchMode": {
+                              "type": "string",
+                              "enum": [
+                                "manual",
+                                "external",
+                                "api",
+                                "pickup"
+                              ]
+                            },
+                            "warehouseId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "customerInformation": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                },
+                                {
+                                  "type": "null"
+                                }
                               ]
                             },
                             "carrierId": {
@@ -507228,6 +508020,58 @@
                               "pickup"
                             ]
                           },
+                          "dispatchMode": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "external",
+                                  "api",
+                                  "pickup"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "carrierId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "warehouseId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerInformation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "accountId": {
                             "anyOf": [
                               {
@@ -507423,6 +508267,58 @@
                               "express",
                               "freight",
                               "pickup"
+                            ]
+                          },
+                          "dispatchMode": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "manual",
+                                  "external",
+                                  "api",
+                                  "pickup"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "carrierId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "warehouseId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "customerInformation": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
                             ]
                           },
                           "accountId": {
@@ -507799,6 +508695,58 @@
                       "pickup"
                     ]
                   },
+                  "dispatchMode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "manual",
+                          "external",
+                          "api",
+                          "pickup"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "carrierId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "warehouseId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerInformation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "accountId": {
                     "anyOf": [
                       {
@@ -507974,6 +508922,58 @@
                         "express",
                         "freight",
                         "pickup"
+                      ]
+                    },
+                    "dispatchMode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrierId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warehouseId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerInformation": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "accountId": {
@@ -508155,6 +509155,58 @@
                         "express",
                         "freight",
                         "pickup"
+                      ]
+                    },
+                    "dispatchMode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrierId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warehouseId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerInformation": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "accountId": {
@@ -508521,6 +509573,58 @@
                       "pickup"
                     ]
                   },
+                  "dispatchMode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "manual",
+                          "external",
+                          "api",
+                          "pickup"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "carrierId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "warehouseId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "customerInformation": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "accountId": {
                     "anyOf": [
                       {
@@ -508716,6 +509820,58 @@
                         "pickup"
                       ]
                     },
+                    "dispatchMode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrierId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warehouseId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerInformation": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "accountId": {
                       "anyOf": [
                         {
@@ -508895,6 +510051,58 @@
                         "express",
                         "freight",
                         "pickup"
+                      ]
+                    },
+                    "dispatchMode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "manual",
+                            "external",
+                            "api",
+                            "pickup"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "carrierId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "warehouseId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "customerInformation": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "accountId": {
