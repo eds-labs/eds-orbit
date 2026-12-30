@@ -40,6 +40,16 @@ native shipment handover and the seven Sales correction unit cases.
 The initial shard result remains part of the evidence. Both remaining
 shards use the neutral installation environment.
 
+| Repository shard | Initial result | Follow-up |
+| --- | --- | --- |
+| 1 of 3 | 3,967 passed, 5 failed, 15 skipped | All five cases passed in the targeted neutral-environment and corrected-code run. |
+| 2 of 3 | 3,532 passed, 28 skipped | Neutral installation flags. |
+| 3 of 3 | 3,110 passed, 6 skipped | Neutral installation flags. |
+
+The five-shipping-migration upgrade passed again on the current SQL tree.
+The upgraded and fresh installations both produced the same 245 checksums
+and the legacy shipping, Commerce and accounting values were retained.
+
 ## Recorded focused evidence
 
 The earlier dedicated [Sales test](AP04-UX.09.F2.md) ran 29 native cases.

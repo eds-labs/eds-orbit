@@ -329,7 +329,7 @@
       "title": "Complete Orbit Acceptance",
       "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
       "status": "in_progress",
-      "implementation_commit": "9633183a",
+      "implementation_commit": "998b1c65",
       "dependencies": [
         "AP04-UX.09.F4"
       ],
@@ -340,11 +340,19 @@
           "first_shard_passed": 3967,
           "first_shard_failed": 5,
           "first_shard_skipped": 15,
-          "targeted_failed_cases_after_correction": "passed"
+          "targeted_failed_cases_after_correction": "passed",
+          "second_shard_passed": 3532,
+          "second_shard_skipped": 28,
+          "third_shard_passed": 3110,
+          "third_shard_skipped": 6,
+          "production_build": "passed",
+          "typecheck": "passed",
+          "lint": "passed",
+          "migration_replay": "passed"
         }
       },
       "open_items": [
-        "Remaining shards and final browser verification."
+        "Final browser verification and integrated rollback replay."
       ],
       "blocker": null
     },
