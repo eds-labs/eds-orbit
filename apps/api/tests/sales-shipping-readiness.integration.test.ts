@@ -5,7 +5,7 @@ import { salesPickListPreviewView } from "../../../packages/schemas/src/sales-pi
 import { claimPackBarcode, mutatePackSession, packQueue, packRecoveries, readPackSession, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
 import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
 import { handoverPackShipment, packShipmentStatus, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
 import type { OrderReviewPolicy } from "../../../packages/schemas/src/sales-order-review.ts";
@@ -83,7 +83,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         data: {
           ...tenant, id: randomUUID(), profileVersion: 1, approvedBy: scope.userId,
           snapshot: {
-            legalName: "Synthetic dispatch issuer",
+            legalName: "Synthetic dispatch issuer", vatId: "DE123456789",
             address: { street: "1 Test Lane", postalCode: "10115", city: "Berlin", country: "DE" },
           },
         },
@@ -830,14 +830,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     expect(response.json()).toMatchObject({ error: { code: "ORDER_PRICE_OVERRIDE_FORBIDDEN" } });
   });
 
-  it("binds mixed freight once per tax group across deliveries and concurrent issuance", async () => {
+  async function releaseMixedFreightOrder() {
     const itemIds = [await stock(2), await stock(2)];
     await fixture.run(async (tx, scope) => {
       const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
       for (const [index, points] of [1900, 700].entries()) {
         const { articleId } = await tx.financeStockItem.findUniqueOrThrow({ where: { id: itemIds[index]! } });
         const { id } = await tx.erpTaxClass.create({ data: {
-          ...tenant, id: randomUUID(), code: `FREIGHT-${points}`, name: `Synthetic ${points}`,
+          ...tenant, id: randomUUID(), code: `FRT-${points}-${randomUUID().slice(0, 8).toUpperCase()}`, name: `Synthetic ${points}`,
         } });
         await tx.erpTaxClassRate.create({ data: {
           ...tenant, id: randomUUID(), taxClassId: id, countryCode: "DE",
@@ -863,8 +863,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     const released = await okay<{ id: string }>(request("POST", "/order-drafts/save-and-release", {
       draftId: draft.id, requestId: randomUUID(), patch: { expectedVersion: draft.version },
     }));
-    const path = `/orders/${released.id}`;
     const record = salesRecordView.parse(await okay(request("GET", `/records/order/${released.id}`)));
+    return { released, record };
+  }
+
+  it("binds mixed freight once per tax group across deliveries and concurrent issuance", async () => {
+    const { released, record } = await releaseMixedFreightOrder();
+    const path = `/orders/${released.id}`;
     const [normal, reduced] = record.lines.filter(({ shippingCharge }) => !shippingCharge);
     expect(record.lines.filter(({ shippingCharge }) => shippingCharge)).toHaveLength(2);
     expect(record.lines.filter(({ shippingCharge }) => shippingCharge).map(({ reserved }) => reserved)).toEqual([0, 0]);
@@ -917,6 +922,87 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       expect(freightAllocations).toHaveLength(2);
     });
   });
+
+  it.skipIf(!process.env.ORBIT_XRECHNUNG_JAVA || !process.env.ORBIT_XRECHNUNG_VALIDATOR_JAR || !process.env.ORBIT_XRECHNUNG_RULES_DIR)(
+    "issues, corrects and archives the mixed German freight invoice through native Sales and KoSIT",
+    async () => {
+      const previousPilot = process.env.ORBIT_XRECHNUNG_PILOT_PROJECT_ID;
+      vi.stubEnv("ORBIT_XRECHNUNG_PILOT_PROJECT_ID", fixture.projectId);
+      try {
+        const { released, record } = await releaseMixedFreightOrder();
+        const lines = record.lines.filter(({ shippingCharge }) => !shippingCharge)
+          .map(({ id }) => ({ lineId: id!, quantity: 2 }));
+        const on = new Date().toISOString().slice(0, 10);
+        const delivery = await okay<{ id: string }>(request("POST", `/orders/${released.id}/deliver`, {
+          externalKey: randomUUID(), deliveredOn: on, lines,
+        }));
+        const draft = await okay<{ id: string; version: number }>(request("POST", "/invoice-drafts", {
+          deliveryId: delivery.id, requestId: randomUUID(), currency: "EUR", lines,
+        }));
+        const issue = `/invoice-drafts/${draft.id}`;
+        const fields = {
+          expectedVersion: draft.version, issuerReleaseId, issueDate: on, dueDate: on,
+          xrechnung: {
+            buyerReference: "SYNTHETIC-MIXED-FREIGHT", issuerEmail: "issuer@example.invalid",
+            buyerEmail: "buyer@example.invalid", issuerContactName: "Test desk",
+            issuerContactPhone: "+49 30 555 0100", paymentIban: "DE79000000001234567890",
+          },
+        };
+        const preview = await okay<{ approvalHash: string; totals: unknown }>(request("POST", issue + "/issue-preview", fields));
+        expect(preview.totals).toMatchObject({ net: "220.00", tax: "28.60", gross: "248.60" });
+        const invoice = await okay<{ id: string; number: string; sha256: string }>(request("POST", issue + "/issue", {
+          ...fields, approvalHash: preview.approvalHash, confirmed: true, requestId: randomUUID(),
+        }));
+        const base = `/invoices/${invoice.id}`;
+        const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+        const pdf = await request("GET", base + "/pdf");
+        expect(pdf.statusCode, pdf.body).toBe(200);
+        expect(pdf.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+        expect(sha256(pdf.rawPayload)).toBe(invoice.sha256);
+
+        const revenue = await fixture.run((tx, scope) => tx.financeCategory.findFirstOrThrow({
+          where: { workspaceId: scope.workspaceId, projectId: scope.projectId, kind: "income", name: "Revenue" },
+          select: { id: true },
+        }));
+        const handoff = await okay<{ invoiceFinanceCategoryNeeds: { id: string }[] }>(
+          request("GET", `/records/invoice/${invoice.id}`),
+        );
+        await okay(request("POST", base + "/accounting", {
+          categories: Object.fromEntries(handoff.invoiceFinanceCategoryNeeds.map(({ id }) => [id, revenue.id])),
+        }));
+        const corrections = base + "/corrections";
+        const context = await okay<{ lines: { positionId: string }[] }>(request("GET", corrections));
+        expect(context.lines).toHaveLength(4);
+        const proposal = {
+          kind: "quantity", taxTreatment: "original_tax", issueDate: on,
+          reason: "Synthetic partial goods and full freight correction",
+          lines: context.lines.map(({ positionId }) => ({ positionId, quantity: "1" })),
+        };
+        const reviewed = await okay<{ approvalHash: string }>(request("POST", corrections + "/preview", proposal));
+        expect(reviewed).toMatchObject({ netMicros: "120000000", taxMicros: "15600000", totalMicros: "135600000" });
+        const correction = await okay<{ id: string }>(request("POST", corrections, {
+          ...proposal, approvalHash: reviewed.approvalHash, confirmed: true, requestId: randomUUID(),
+        }));
+
+        for (const [kind, id, total] of [["invoice", invoice.id, "248.60"], ["correction", correction.id, "135.60"]]) {
+          const document = `${base}/xrechnung/${kind}/${id}`;
+          const archive = await okay<{ sha256: string }>(request("POST", document, {}));
+          expect(archive).toMatchObject({ status: "valid", issues: [] });
+          const xml = await request("GET", document + "/xml");
+          expect(xml.statusCode, xml.body).toBe(200);
+          expect(sha256(xml.rawPayload)).toBe(archive.sha256);
+          expect(xml.body).toContain(`<cbc:PayableAmount currencyID="EUR">${total}</cbc:PayableAmount>`);
+          expect(xml.body).toContain("<cbc:Percent>7</cbc:Percent>");
+          expect(xml.body).toContain("<cbc:Percent>19</cbc:Percent>");
+          if (kind === "correction") expect(xml.body).toContain(`<cbc:ID>${invoice.number}</cbc:ID>`);
+        }
+        expect((await request("GET", base + "/pdf")).rawPayload).toEqual(pdf.rawPayload);
+      } finally {
+        vi.stubEnv("ORBIT_XRECHNUNG_PILOT_PROJECT_ID", previousPilot);
+      }
+    },
+    60_000,
+  );
 
   it("reports missing shipping prerequisites and never offers unreserved stock", async () => {
     const missingMethod = await release(10, { withMethod: false });

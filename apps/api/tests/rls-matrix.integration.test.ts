@@ -58,6 +58,11 @@ const AP02_TABLES = [
   "PurchasingStockPolicy", "PurchasingStockObservationBatch", "PurchasingStockObservation",
   "PurchasingSupplierFeedProfile",
 ];
+const SHIPPING_PROFILE_TABLES = [
+  "LogisticsShippingProfile",
+  "LogisticsShippingProfileRevision",
+  "LogisticsShippingProfileBinding",
+];
 const STUDIO_TABLES = [
   "StudioLayout",
   "StudioLayoutRevision",
@@ -3382,6 +3387,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...SHIPPING_PROFILE_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...AUTH_ONLY_TABLES,
@@ -3397,6 +3403,7 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       ...SCOPED_TABLES,
       ...OPERATIONS_TABLES,
       ...AP02_TABLES,
+      ...SHIPPING_PROFILE_TABLES,
       ...STUDIO_TABLES,
       ...TENANCY_TABLES,
       ...GRANTED_READ_TABLES,
@@ -3523,6 +3530,35 @@ describe.skipIf(!enabled)("Row-level security matrix (business role)", () => {
       expect({ name, grants: [t.select, t.insert, t.update, t.delete] })
         .toEqual({ name, grants: [true, true, false, false] });
     }
+  });
+
+  it("limits shipping profile grants and protects published revisions from edits", async () => {
+    for (const name of SHIPPING_PROFILE_TABLES) {
+      const table = tables.find((row) => row.relname === name)!;
+      expect([table.select, table.insert, table.update, table.delete], name).toEqual([
+        true, true, false, name === "LogisticsShippingProfileBinding",
+      ]);
+      const [auth] = await authDb.$queryRaw<{ access: boolean }[]>`
+        SELECT has_table_privilege(current_user, ${'"' + name + '"'}::regclass, 'SELECT,INSERT,UPDATE,DELETE') AS access
+      `;
+      expect(auth?.access, name).toBe(false);
+    }
+    const [columns] = await db.$queryRaw<{
+      draft: boolean; version: boolean; profileScope: boolean;
+      bindingProfile: boolean; bindingScope: boolean; revision: boolean;
+    }[]>`
+      SELECT
+        has_column_privilege(current_user, '"LogisticsShippingProfile"', 'draft', 'UPDATE') AS draft,
+        has_column_privilege(current_user, '"LogisticsShippingProfile"', 'version', 'UPDATE') AS version,
+        has_column_privilege(current_user, '"LogisticsShippingProfile"', 'projectId', 'UPDATE') AS "profileScope",
+        has_column_privilege(current_user, '"LogisticsShippingProfileBinding"', 'profileId', 'UPDATE') AS "bindingProfile",
+        has_column_privilege(current_user, '"LogisticsShippingProfileBinding"', 'projectId', 'UPDATE') AS "bindingScope",
+        has_any_column_privilege(current_user, '"LogisticsShippingProfileRevision"', 'UPDATE') AS revision
+    `;
+    expect(columns).toEqual({
+      draft: true, version: true, profileScope: false,
+      bindingProfile: true, bindingScope: false, revision: false,
+    });
   });
 
   it("grants the business role read and append access to retained Sales documents", () => {

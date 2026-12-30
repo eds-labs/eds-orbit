@@ -186,7 +186,7 @@
       "title": "ODS and Orbit Studio",
       "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/08",
+      "implementation_commit": "799f3471",
       "dependencies": [
         "AP04-UX.07"
       ],
@@ -209,19 +209,40 @@
     {
       "id": "AP04-UX.09",
       "title": "Full integration and acceptance",
-      "base_commit": null,
-      "status": "pending",
-      "implementation_commit": null,
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "blocked",
+      "implementation_commit": "refs/tags/ap04-ux/09",
       "dependencies": [
         "AP04-UX.08"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "incomplete",
+        "evidence": "evidence/AP04-UX.09.md",
+        "tests": {
+          "native_mixed_invoice_pdf_and_kosit_correction": "passed",
+          "rls_profile_schema_and_grants": "passed",
+          "fresh_postgresql_schema": "passed",
+          "legacy_data_snapshot_comparison": "passed",
+          "upgrade_idempotence_and_rollback": "pending",
+          "public_v1_openapi_byte_comparison": "passed",
+          "focused_units": 35,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build_ap04_ux_08": "passed",
+          "compose_and_secret_scan": "passed",
+          "orbit_acceptance_and_ods_release": "interrupted",
+          "full_browser_matrix": "incomplete"
+        }
       },
-      "open_items": [],
-      "blocker": null
+      "open_items": [
+        "Complete the aggregate repository, ODS, Chromium and WebKit runs.",
+        "Finish upgrade idempotence and compatible rollback on the retained schema.",
+        "Resolve the pre-existing AP08 manual VAT fixture and Chromium PDF capture regression.",
+        "Verify that all three labelled disposable containers were removed.",
+        "Offer and released-order forms still need dedicated freight override controls."
+      ],
+      "blocker": "Docker Desktop is stopped after a host storage exhaustion error. Its engine socket is unavailable and the standard restart did not recover it.",
+      "next_step": "Recover the isolated test environment, verify labelled cleanup, and repeat the integration, ODS, browser and migration gates."
     }
   ]
 }
