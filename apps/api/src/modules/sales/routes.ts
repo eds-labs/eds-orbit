@@ -1,3 +1,4 @@
+import { salesFreightReview } from "../../../../../packages/schemas/src/sales-shipping-agreement.ts";
 import {
   reservationAutomationInput, reservationAutomationView, reservationBindingView, reservationLifecycleActionInput,
   reservationPolicyInput, reservationPolicyResult, reservationPolicySimulation, reservationPolicyView,
@@ -259,6 +260,7 @@ import {
   salesOrderRevisionListView,
   salesOrderRevisionPreviewView,
   salesOrderRevisionSaveInput,
+  salesOrderFreightRevisionPreview,
   salesOrderRevisionView,
 } from "../../../../../packages/schemas/src/sales-order-revision.ts";
 import {
@@ -267,6 +269,7 @@ import {
   listOrderRevisions,
   previewOrderRevision,
   saveOrderRevision,
+  previewOrderFreight,
 } from "./order-revisions.ts";
 import {
   salesOrderReservationInput,
@@ -696,6 +699,19 @@ export const routes: RoutesContribution = ({ app, auth }) => {
       inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
         sales.createOffer(tx, s, req.body),
       ),
+  );
+  app.post(
+    b + "/sales/offers/freight-preview",
+    {
+      config: { openApiResponse: "declared", rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: { body: offerBody, response: { 200: salesContract(salesFreightReview, "output") } },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s) =>
+        sales.previewOfferFreight(tx, s, req.body), { readOnly: true });
+    },
   );
   const { $schema: _offerPhase, ...offerPhase } = z.toJSONSchema(
     offerPhaseConfirmation,
@@ -1179,6 +1195,23 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     },
   );
   const declaredRevision = { openApiResponse: "declared" } as const;
+  app.post(
+    revisionPath + "/freight-preview",
+    {
+      config: { ...declaredRevision, rateLimit: { max: 30, timeWindow: "1 minute" } },
+      schema: {
+        params: salesContract(z.object({ id: z.uuid() }), "input"),
+        body: salesContract(salesOrderRevisionSaveInput, "input"),
+        response: { 200: salesContract(salesOrderFreightRevisionPreview, "output") },
+      },
+      validatorCompiler: () => (value) => ({ value }),
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inFinance(auth, req, FINANCE_WRITE, (tx, s, p) =>
+        previewOrderFreight(tx, s, z.uuid().toLowerCase().parse(id(p)), req.body), { readOnly: true });
+    },
+  );
   app.post(
     revisionPath + "/save",
     {

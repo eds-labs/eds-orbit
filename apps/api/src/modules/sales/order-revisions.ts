@@ -16,6 +16,7 @@ import {
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesOrderRevisionApproval,
+  type SalesOrderFreightRevisionPreview,
   salesOrderRevisionChange,
   salesOrderRevisionInput,
   salesOrderRevisionListQuery,
@@ -778,11 +779,23 @@ async function requireRevisionDiscountEligibility(
  * transaction. The original release snapshot and every previously issued
  * document remain the source of their historical versions.
  */
-export async function saveOrderRevision(
-  tx: DbTx, s: Scope, orderId: string, raw: unknown,
-): Promise<SalesOrderRevision> {
+export function saveOrderRevision(tx: DbTx, s: Scope, orderId: string, raw: unknown) {
+  return reviseOrder(tx, s, orderId, raw, "save");
+}
+
+export function previewOrderFreight(tx: DbTx, s: Scope, orderId: string, raw: unknown) {
+  return reviseOrder(tx, s, orderId, raw, "preview");
+}
+
+function reviseOrder(tx: DbTx, s: Scope, orderId: string, raw: unknown, mode: "save"): Promise<SalesOrderRevision>;
+function reviseOrder(tx: DbTx, s: Scope, orderId: string, raw: unknown, mode: "preview"): Promise<SalesOrderFreightRevisionPreview>;
+async function reviseOrder(
+  tx: DbTx, s: Scope, orderId: string, raw: unknown, mode: "save" | "preview",
+): Promise<SalesOrderRevision | SalesOrderFreightRevisionPreview> {
   await requireModule(tx, s);
   const input = salesOrderRevisionSaveInput.parse(raw);
+  if ((mode === "preview" || input.freightApprovalHash) && !input.freightTerms)
+    throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 422);
   const scope = tenant(s);
   const requestHash = hash({ ...scope, actorId: s.userId, orderId, input });
   const previous = await tx.salesOrderRevision.findUnique({
@@ -790,6 +803,7 @@ export async function saveOrderRevision(
     select: { ...revisionSelect, requestHash: true, orderId: true },
   });
   if (previous) {
+    if (mode === "preview") throw new DomainError("ORDER_VERSION_CONFLICT", 409);
     if (previous.orderId !== orderId || previous.requestHash !== requestHash)
       throw new DomainError("RETRY_CONFLICT", 409);
     return result(previous);
@@ -957,35 +971,33 @@ export async function saveOrderRevision(
   ];
   const shippingGoods = openGoods.length ? openGoods : goods;
   const oldFreight = freight && priorById.get(freight.id);
-  const shippingCharge = original.shippingAgreement || input.freightTerms ? undefined : freightBound || !shipmentChange
+  const requestedMethod = terms?.deliveryDetails?.shippingMethod?.id;
+  let shippingCharge = original.shippingAgreement || input.freightTerms ? undefined : freightBound || !shipmentChange
     ? oldFreight && { unitNet: oldFreight.unitNet, taxBasisPoints: oldFreight.taxBasisPoints, taxEvidence: oldFreight.taxEvidence }
     : shippingGoods.length > 0 ? await resolveOrderShippingCharge(tx, s, {
         methodId: terms?.deliveryDetails?.shippingMethod?.id, currency: original.currency,
         taxContext: nextTax, lines: shippingGoods,
       }) : undefined;
-  const freightDocument = shippingCharge && (freightBound || !shipmentChange) && oldFreight
-    ? oldFreight
-    : shippingCharge && {
-        ...shippingCharge, id: freightSourceId, quantity: 1 as const, unit: "C62",
-        description: original.contentLanguage?.startsWith("de") ? "Versandkosten" : "Shipping",
-      };
   let agreement = original.shippingAgreement;
   if (input.freightTerms) {
+    if (!input.reason) throw new DomainError("ORDER_REVISION_FREIGHT_REASON_REQUIRED", 422);
     assertFreightOverrideAccess(s, input.freightTerms, original.freightTerms);
     if (locked || freightBound || [...groupedRows.values()].some((row) =>
       positive(row.delivered) || positive(row.performed) || invoiced.has(row.id)))
       throw new DomainError("SALES_SHIPPING_CHANGE_REQUIRES_CORRECTION", 409);
-    const methodId = terms?.deliveryDetails?.shippingMethod?.id;
     const address = shipping ?? order.documentAddresses?.billing;
     agreement = await prepareShippingAgreement(tx, s, {
-      methodId, currency: original.currency, partnerId: counterpartyId,
+      methodId: requestedMethod, currency: original.currency, partnerId: counterpartyId,
       country: address?.countryCode ?? destination?.country,
       postalCode: address?.postalCode,
       lines: openGoods.map((line) => ({ ...line, id: line.id!, unit: line.unit ?? line.unitCode ?? "C62" })),
       terms: input.freightTerms,
     });
-    if (agreement?.tax?.status !== "resolved")
+    if (agreement ? agreement.tax?.status !== "resolved" : original.shippingAgreement)
       throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+    if (!agreement) shippingCharge = await resolveOrderShippingCharge(tx, s, {
+      methodId: requestedMethod, currency: original.currency, taxContext: nextTax, lines: openGoods,
+    });
   } else if (agreement) {
     if (shippingChanged || methodChanged || taxChanged)
       throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
@@ -995,6 +1007,12 @@ export async function saveOrderRevision(
       return row && positive(row.outstanding) && !sources.some(({ lineId }) => openSources.has(lineId));
     })) throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
   }
+  const freightDocument = shippingCharge && (freightBound || (!shipmentChange && !input.freightTerms)) && oldFreight
+    ? oldFreight
+    : shippingCharge && {
+        ...shippingCharge, id: freightSourceId, quantity: 1 as const, unit: "C62",
+        description: original.contentLanguage?.startsWith("de") ? "Versandkosten" : "Shipping",
+      };
   const groupedDocuments = agreement && input.freightTerms
     ? bindingFreightLines(order.offerId ?? orderId, agreement, original.contentLanguage ?? "en")
     : beforeEntries.filter(({ lineId }) => groupedIds.has(lineId)).map(({ document }) => document);
@@ -1012,6 +1030,32 @@ export async function saveOrderRevision(
   if (!changes.size && !nativeRows.length && !input.freightTerms && !amountChanged && !taxChanged &&
       isDeepStrictEqual(beforeConditions, afterConditions))
     throw new DomainError("ORDER_REVISION_NO_CHANGE", 409);
+
+  if (input.freightTerms) {
+    const freight = {
+      currency: original.currency,
+      amounts: (agreement ? displayShippingAgreement(original.currency, agreement)
+        : shippingCharge ? displaySalesShippingCharge(original.currency, shippingCharge) : undefined) ?? null,
+      agreement: agreement ?? null,
+    };
+    const result = {
+      freight,
+      beforeFreight: totalsBefore.shipping ?? (oldFreight
+        ? displaySalesShippingCharge(original.currency, oldFreight) : null),
+      beforeTotals: pickDocumentTotals(totalsBefore.totals),
+      afterTotals: pickDocumentTotals(amounts.totals),
+      openFreight: [...groupedDocuments, ...(freightDocument ? [freightDocument] : [])].map(({ unitNet, taxBasisPoints }) => ({ amount: unitNet, taxBasisPoints })),
+    };
+    const { freightApprovalHash, externalKey: _externalKey, ...intent } = input;
+    const facts = agreement && { ...agreement, evaluatedAt: undefined };
+    const approvalHash = hash({
+      scope, actorId: s.userId, orderId, intent,
+      result: { ...result, freight: { ...freight, agreement: facts } },
+    });
+    if (mode === "preview") return { ...result, approvalHash };
+    if (freightApprovalHash && freightApprovalHash !== approvalHash)
+      throw new DomainError("SALES_SHIPPING_REVIEW_REQUIRED", 409);
+  }
 
   const movements: ReservationMovement[] = [];
   const reservable = new Set<string>();
@@ -1103,7 +1147,7 @@ export async function saveOrderRevision(
   }
   const excludedProcessLines = new Set([...groupedIds, ...newGroupedIds]);
   let freightId = freight?.id;
-  if (!freightBound && shipmentChange && (freight || freightDocument)) {
+  if (!freightBound && (shipmentChange || input.freightTerms) && (freight || freightDocument)) {
     if (freight && freightDocument) {
       if (!oldFreight || freight.unitNet !== freightDocument.unitNet || freight.taxBasisPoints !== freightDocument.taxBasisPoints) {
         await tx.financeSaleLine.update({ where: { id: freight.id }, data: {

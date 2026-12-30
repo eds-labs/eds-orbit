@@ -1,3 +1,4 @@
+import { freightTerms, freightValues, type FreightValues } from "./freight-values";
 import type {
   SalesOrderDraftAddress,
   SalesOrderDraftCustomerDefaults,
@@ -35,7 +36,7 @@ export type DraftCustomerValues = {
   paymentMethod: DraftPaymentChoice | null;
   paymentTerm: DraftPaymentChoice | null;
   shippingMethodId?: string;
-  freight?: { packages: string; amount: string; basis: "net" | "gross"; reason: string };
+  freight?: FreightValues;
   deliveryTerms: string;
   dispatchInstructions: string;
 };
@@ -87,12 +88,7 @@ export function draftCustomerValues(
     paymentMethod: paymentChoice(terms?.paymentConditions?.method),
     paymentTerm: paymentChoice(terms?.paymentConditions?.term),
     shippingMethodId: terms?.deliveryDetails?.shippingMethod?.id,
-    ...(terms?.freight && { freight: {
-      packages: String(terms.freight.packageCount ?? ""),
-      amount: terms.freight.manualPrice?.amount ?? "",
-      basis: terms.freight.manualPrice?.basis ?? "net",
-      reason: terms.freight.manualPrice?.reason ?? "",
-    } }),
+    ...(terms?.freight && { freight: freightValues(terms.freight) }),
     deliveryTerms: terms?.deliveryDetails?.deliveryTerms ?? "",
     dispatchInstructions: terms?.deliveryDetails?.dispatchInstructions ?? "",
   };
@@ -144,13 +140,7 @@ export function serializeDraftCustomerTerms(
   const amount = freight?.amount.trim();
   return {
     ...(values.shippingMethodId && freight && (freight.packages || amount || freight.reason.trim()) && {
-      freight: {
-        ...(freight.packages && { packageCount: Number(freight.packages) }),
-        ...((amount || freight.reason.trim()) && { manualPrice: {
-          amount: (amount ?? "").replace(",", "."), currency: values.currency,
-          basis: freight.basis, reason: freight.reason.trim(),
-        } }),
-      },
+      freight: freightTerms(freight, values.currency),
     }),
     ...(values.contentLanguage && { contentLanguage: values.contentLanguage }),
     ...(values.shippingAddress && {

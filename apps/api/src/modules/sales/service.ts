@@ -32,6 +32,7 @@ import {
 } from "./offer-lifecycle.ts";
 import {
   companyReference,
+  findOfferCompanyForPartner,
   offerCompanyForPartner,
   requireCommercialPartner,
 } from "../crm/contract.ts";
@@ -448,7 +449,7 @@ export const offerRequest = z.union([
   nativeOfferCustomer.extend(offerRequestFields),
 ]);
 
-export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
+async function prepareOffer(tx: DbTx, s: Scope, raw: unknown) {
   await requireModule(tx, s);
   const parsed = offerRequest.parse(raw);
   const i = {
@@ -468,14 +469,13 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   )
     throw new DomainError("OFFER_WORKFLOW_REQUIRED", 422);
   const scope = offerScope(s);
-  const company =
-    "customerId" in i
-      ? await offerCompanyForPartner(
-          tx,
-          s,
-          await nativeOfferPartnerId(tx, s, i.customerId),
-        )
-      : await companyReference(tx, s, i.companyId);
+  const nativePartner = "customerId" in i
+    ? await nativeOfferPartnerId(tx, s, i.customerId)
+    : undefined;
+  const company = "companyId" in i
+    ? await companyReference(tx, s, i.companyId)
+    : await findOfferCompanyForPartner(tx, s, nativePartner!);
+  const partnerId = nativePartner ?? company!.counterpartyId;
   const revisionScope = {
     ...scope,
     externalKey: i.externalKey,
@@ -500,7 +500,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
             ? {}
             : { deliverySelection: i.deliverySelection }),
         };
-  const requestHash = hash(
+  const legacyRequestHash = hash(
     managed
       ? {
           content: legacyHashPayload,
@@ -510,13 +510,19 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
         }
       : legacyHashPayload,
   );
+  const requestHash = i.freightTerms === undefined
+    ? legacyRequestHash
+    : hash({ legacyRequestHash, freightTerms: i.freightTerms });
   if (previous) {
     if (
-      previous.companyId !== company.id ||
+      previous.companyId !== company?.id ||
       previous.managedLifecycle !== managed
     )
       fail("RETRY_CONFLICT");
-    if (previous.requestHash !== requestHash) {
+    const matchingLegacyFreight = i.freightTerms !== undefined &&
+      previous.requestHash === legacyRequestHash &&
+      JSON.stringify(offerSnapshot.parse(previous.snapshot).freightTerms ?? null) === JSON.stringify(i.freightTerms);
+    if (previous.requestHash !== requestHash && !matchingLegacyFreight) {
       const previousInput = offerDraft.safeParse(previous.snapshot);
       if (
         managed ||
@@ -530,7 +536,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       setSnapshots: _setSnapshots,
       ...view
     } = previous;
-    return view;
+    return { previous: view } as const;
   }
   const latest = await tx.financeSaleOffer.findFirst({
     where: revisionScope,
@@ -556,24 +562,22 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     if (
       i.revision !== (latest?.revision ?? 0) + 1 ||
       i.previousOfferId !== latest?.id ||
-      (latest && latest.companyId !== company.id)
+      (latest && latest.companyId !== company?.id)
     )
       fail("OFFER_REVISION_CONFLICT");
   } else if (latest?.managedLifecycle) {
     fail("OFFER_WORKFLOW_REQUIRED");
   }
-  await requireCommercialPartner(tx, s, company.counterpartyId);
-  const profile = await customerSalesProfile(tx, s, company.counterpartyId);
+  await requireCommercialPartner(tx, s, partnerId);
+  const profile = await customerSalesProfile(tx, s, partnerId);
   if (profile?.active === false) fail("CUSTOMER_PROFILE_ARCHIVED");
-  const references = offerReferences(i.snapshot.lines);
-  const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const previousRevision = managed
     ? latest
     : i.revision > 1
       ? await tx.financeSaleOffer.findFirst({
           where: {
             ...revisionScope,
-            companyId: company.id,
+            companyId: company?.id,
             revision: { lt: i.revision },
           },
           orderBy: { revision: "desc" },
@@ -583,6 +587,10 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const previousSnapshot = previousRevision
     ? offerSnapshot.parse(previousRevision.snapshot)
     : null;
+  const freightTerms = i.freightTerms === undefined ? previousSnapshot?.freightTerms : i.freightTerms;
+  assertFreightOverrideAccess(s, i.freightTerms, previousSnapshot?.freightTerms);
+  const references = offerReferences(i.snapshot.lines);
+  const articleTypes = await assertOfferReferences(tx, s, references, "new");
   const customer = previousRevision ? null : profile;
   const inheritedBusinessType =
     previousSnapshot?.businessType ?? customer?.defaultBusinessType;
@@ -730,7 +738,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const addresses = await resolveSalesDocumentAddresses(
     tx,
     s,
-    company.id,
+    partnerId,
     i.addressSelection,
     i.snapshot.recipient,
     i.snapshot.destination,
@@ -740,8 +748,6 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   const offeredMethod = requestedShippingMethod === undefined && previousRevision
     ? (await offerDeliveryDetails(tx, s, previousRevision.id))?.shippingMethod?.id
     : requestedShippingMethod;
-  const freightTerms = i.freightTerms === undefined ? previousSnapshot?.freightTerms : i.freightTerms;
-  assertFreightOverrideAccess(s, i.freightTerms, previousSnapshot?.freightTerms);
   const requestedTax = i.snapshot.taxContext === undefined
     ? previousSnapshot?.taxContext
     : i.snapshot.taxContext ?? undefined;
@@ -759,7 +765,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
     : requestedTax;
   const taxedLines = await resolveDocumentTaxes(tx, s, {
     taxContext,
-    partnerId: company.counterpartyId,
+    partnerId,
     businessType,
     destination: taxDestination,
   }, i.snapshot.lines);
@@ -770,7 +776,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
   // Legacy clients retain unpriced and unchanged lines. New commercial changes
   // use the same review gate as order drafts regardless of the offer lifecycle.
   const pricedLines = await pinOrderDraftPrices(tx, s, {
-        partnerId: company.counterpartyId,
+        partnerId,
         currency: offerCurrency,
         keepPrior: previousSnapshot?.currency === offerCurrency,
       }, taxedLines.map((line, position) => {
@@ -910,7 +916,7 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       country: snapshot.documentAddresses?.shipping?.countryCode ?? snapshot.recipient.country,
       postalCode: snapshot.documentAddresses?.shipping?.postalCode ?? null,
       currency: snapshot.currency,
-      partnerId: company.counterpartyId,
+      partnerId,
       terms: freightTerms,
       lines: snapshot.lines.map((line) => ({
         ...line, id: line.id!, unit: line.unit ?? line.unitCode ?? "C62",
@@ -925,10 +931,28 @@ export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
       : i.validThrough
         ? new Date(`${i.validThrough}T00:00:00.000Z`)
         : null;
+  return { company, partnerId, i, managed, requestHash, validThrough, snapshot, sets, pricedLines, previousRevision, customer } as const;
+}
+
+export async function previewOfferFreight(tx: DbTx, s: Scope, raw: unknown) {
+  const offer = await prepareOffer(tx, s, raw);
+  const snapshot = offer.previous ? offerSnapshot.parse(offer.previous.snapshot) : offer.snapshot;
+  return {
+    currency: snapshot.currency,
+    amounts: snapshot.amounts?.shipping ?? null,
+    agreement: snapshot.shippingAgreement ?? null,
+  };
+}
+
+export async function createOffer(tx: DbTx, s: Scope, raw: unknown) {
+  const prepared = await prepareOffer(tx, s, raw);
+  if (prepared.previous) return prepared.previous;
+  const { company, partnerId, i, managed, requestHash, validThrough, snapshot, sets, pricedLines, previousRevision, customer } = prepared;
+  const linkedCompany = company ?? await offerCompanyForPartner(tx, s, partnerId);
   const row = await tx.financeSaleOffer.create({
     data: {
       ...ids(s),
-      companyId: company.id,
+      companyId: linkedCompany.id,
       externalKey: i.externalKey,
       revision: i.revision,
       requestHash,

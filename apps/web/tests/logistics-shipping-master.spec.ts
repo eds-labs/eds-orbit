@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "./fixtures";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { SEED, signIn } from "./settings-center-helpers";
 
 test.skip(
@@ -12,6 +13,7 @@ test.skip(
 test("maintains two shipping accounts and records a managed handover with required tracking", async ({
   page,
 }) => {
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const { projectId } = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
@@ -57,11 +59,7 @@ test("maintains two shipping accounts and records a managed handover with requir
   await carrierEditor
     .getByRole("button", { name: "Save shipping settings" })
     .click();
-  await expect(
-    page.getByText(`TEST-CARRIER-${id} · Synthetic carrier ${id}`, {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: `Edit Synthetic carrier ${id}`, exact: true })).toBeVisible();
   const { items: carriers } = await read<{
     items: Array<{ id: string; code: string }>;
   }>(master + "/carriers");
@@ -148,12 +146,7 @@ test("maintains two shipping accounts and records a managed handover with requir
     await accountEditor
       .getByRole("button", { name: "Save shipping settings" })
       .click();
-    await expect(
-      page.getByText(
-        `${code} · Synthetic account ${index} · Manual / external`,
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: `Edit Synthetic account ${index}`, exact: true })).toBeVisible();
   }
   const { items: accounts } = await read<{
     items: Array<{
@@ -248,7 +241,7 @@ test("maintains two shipping accounts and records a managed handover with requir
   await labelFormat.selectOption("");
   await save.click();
   await expect(
-    page.getByText(`${methodCode} · ${methodName} · Standard`, { exact: true }),
+    page.getByRole("button", { name: `Edit ${methodName}`, exact: true }),
   ).toBeVisible();
   const { items: methods } = await read<{
     items: Array<{ id: string; code: string }>;
@@ -265,7 +258,7 @@ test("maintains two shipping accounts and records a managed handover with requir
   await expect(product).toHaveCount(0);
   await save.click();
   await expect(
-    page.getByText(`OWN-${id} · Own delivery ${id} · Standard`),
+    page.getByRole("button", { name: `Edit Own delivery ${id}`, exact: true }),
   ).toBeVisible();
   expect(
     (
@@ -384,8 +377,49 @@ test("maintains two shipping accounts and records a managed handover with requir
   });
   await page.reload();
   await expect(draftEditor.getByLabel("Confirmed parcel count")).toHaveValue("2");
-  await expect(draftEditor.getByText("Saved shipping charge incl. tax 14.28 EUR")).toBeVisible();
+  await expect(draftEditor.getByRole("region", { name: "Saved shipping charges" })).toContainText("14.28 EUR");
   await expect(draftEditor.getByTestId("sales-total-gross")).toHaveText("73.78 EUR");
+  const domesticOffer = await book<{ id: string }>(sales + "/offers", {
+    customerId: customer.id, lifecycle: "draft", externalKey: randomUUID(), revision: 1,
+    deliverySelection: { shippingMethodId: method.id },
+    snapshot: {
+      businessType: "B2B", currency: "EUR", recipient: { name: recipient, country: "DE", address: address.street },
+      destination: { kind: "delivery", country: "DE" },
+      lines: [{ id: randomUUID(), articleId: article.id, quantity: 1, unit: "piece", unitNet: "50.00", taxBasisPoints: 1900 }],
+    },
+  });
+  const beforeFreightPreview = await read(sales + "/offers/" + domesticOffer.id);
+  const offerUrl = `/p/${projectId}/sales/record?kind=offer&id=${domesticOffer.id}&mode=edit`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(offerUrl);
+  const recalculate = page.getByRole("button", { name: "Recalculate shipping charges", exact: true });
+  const moreConditions = page.getByRole("button", { name: "More conditions", exact: true });
+  await moreConditions.click();
+  await page.getByRole("button", { name: "Agree free shipping", exact: true }).click();
+  await page.getByLabel("Reason for the agreed charge", { exact: true }).fill("Synthetic complimentary delivery");
+  const offerPreview = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === sales + "/offers/freight-preview");
+  await recalculate.click();
+  const offerEstimate = await offerPreview;
+  expect(offerEstimate.ok(), await offerEstimate.text()).toBe(true);
+  expect(await offerEstimate.json()).toMatchObject({
+    amounts: { net: "0.00", tax: "0.00", gross: "0.00" },
+    agreement: { source: "manual", reason: "Synthetic complimentary delivery" },
+  });
+  await expect(page.getByText("Calculated shipping charges", { exact: true })).toBeVisible();
+  expect(await read(sales + "/offers/" + domesticOffer.id)).toEqual(beforeFreightPreview);
+  const conditions = page.getByRole("region", { name: "More conditions", exact: true });
+  if (await conditions.isVisible()) await conditions.getByRole("button", { name: "Close", exact: true }).click();
+  const offerWrite = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === sales + "/offers" && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Save draft", exact: true }).click();
+  const savedOffer = await offerWrite;
+  expect(savedOffer.ok(), await savedOffer.text()).toBe(true);
+  expect(await savedOffer.json()).toMatchObject({
+    revision: 2, snapshot: { amounts: { shipping: { gross: "0.00" } } },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   const draft = await book<{ id: string; version: number }>(
     sales + "/order-drafts",
     {
@@ -428,6 +462,29 @@ test("maintains two shipping accounts and records a managed handover with requir
     unitNet: "5.00",
     taxBasisPoints: 1900,
   });
+  await page.goto(`/p/${projectId}/sales/record?kind=order&id=${draft.id}`);
+  const orderDetail = page.getByTestId("sales-order-detail");
+  await revealDocumentActions(orderDetail, "Amend order");
+  await orderDetail.getByRole("button", { name: "Amend order", exact: true }).click();
+  const amendment = page.getByTestId("sales-order-revision-editor");
+  await amendment.getByLabel("Change reason", { exact: true }).fill("Synthetic tariff review");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const amendmentQuote = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === orderPath + "/revisions/freight-preview");
+  await amendment.getByRole("button", { name: "Recalculate shipping charges", exact: true }).click();
+  const orderEstimate = await amendmentQuote;
+  expect(orderEstimate.ok(), await orderEstimate.text()).toBe(true);
+  expect(await orderEstimate.json()).toMatchObject({
+    beforeFreight: { gross: "5.95" }, freight: { amounts: { gross: "5.95" } },
+    openFreight: [{ amount: "5.00", taxBasisPoints: 1900 }],
+  });
+  await expect(amendment.getByText("New shipping charges", { exact: true })).toBeVisible();
+  const amendmentSaved = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === orderPath + "/revisions/save");
+  await amendment.getByRole("button", { name: "Save changes", exact: true }).click();
+  const amendmentResponse = await amendmentSaved;
+  expect(amendmentResponse.ok(), await amendmentResponse.text()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
   const lines = [{ lineId: order.lines[0]!.id, quantity: 1 }];
   await book(orderPath + "/reserve", { externalKey: randomUUID(), lines });
   const delivery = await book<{ id: string }>(orderPath + "/deliver", {

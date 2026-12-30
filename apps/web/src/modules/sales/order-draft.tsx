@@ -3,6 +3,8 @@
 import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
 import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
+import { FreightFields, FreightReadout } from "./freight-fields";
+import { freightValues } from "./freight-values";
 import { ShippingMethodChoice } from "./delivery-details";
 import { WorkflowStartAction } from "./erp-workflows/start";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -1242,9 +1244,6 @@ function OrderDraftEditor({
     canReleaseDirectly && (releaseDestination === "pickup" || releaseDestination === "service")
       ? values.address.countryCode
       : shippingCountry;
-  const freight = values.freight ?? { packages: "", amount: "", basis: "net", reason: "" } as const;
-  const changeFreight = (field: Partial<NonNullable<DraftCustomerValues["freight"]>>) =>
-    changeCustomerField("freight", { ...freight, ...field });
   const customerTerms = (
     <>
     {!directSale && (
@@ -1290,43 +1289,15 @@ function OrderDraftEditor({
     />
     {values.shippingMethodId && (
       <>
-        <label className={styles.field} htmlFor="draft-freight-packages">
-          {L("Bestätigte Paketanzahl", "Confirmed parcel count")}
-          <input className="input" id="draft-freight-packages" type="number" min={1} max={500}
-            disabled={saving} value={freight.packages}
-            onChange={(event) => changeFreight({ packages: event.currentTarget.value })} />
-        </label>
-        <label className={styles.field} htmlFor="draft-freight-amount">
-          {L("Vereinbarte Versandkosten", "Agreed shipping charge")} ({values.currency})
-          <input className="input" id="draft-freight-amount" inputMode="decimal" disabled={saving || !canOverridePrice} value={freight.amount}
-            onChange={(event) => changeFreight({ amount: event.currentTarget.value })} />
-        </label>
-        {freight.amount && (
-          <>
-            <label className={styles.field} htmlFor="draft-freight-basis">
-              {L("Preisbasis", "Price basis")}
-              <select className="input" id="draft-freight-basis" disabled={saving || !canOverridePrice} value={freight.basis}
-                onChange={(event) => changeFreight({ basis: event.currentTarget.value === "gross" ? "gross" : "net" })}>
-                <option value="net">{L("Netto", "Net")}</option>
-                <option value="gross">{L("Brutto", "Gross")}</option>
-              </select>
-            </label>
-            <label className={styles.field} htmlFor="draft-freight-reason">
-              {L("Grund für die Preisvereinbarung", "Reason for the agreed charge")}
-              <input className="input" id="draft-freight-reason" maxLength={500} disabled={saving || !canOverridePrice} value={freight.reason}
-                onChange={(event) => changeFreight({ reason: event.currentTarget.value })} />
-            </label>
-          </>
-        )}
-        {saved?.shippingAgreement && (
-          <p role="status">
-            {saved.amounts.shipping
-              ? L(
-                `Gespeicherte Versandkosten brutto ${saved.amounts.shipping.gross} ${saved.currency}`,
-                `Saved shipping charge incl. tax ${saved.amounts.shipping.gross} ${saved.currency}`,
-              )
-              : L("Die Versandkosten müssen geprüft werden.", "Shipping charges require review.")}
-          </p>
+        <FreightFields id="draft-freight" value={values.freight ?? freightValues()} currency={values.currency}
+          disabled={saving} override={canOverridePrice} change={(value) => changeCustomerField("freight", value)} L={L} />
+        {(saved?.amounts.shipping || saved?.shippingAgreement) && (
+          <section aria-label={L("Gespeicherte Versandkosten", "Saved shipping charges")}>
+            <FreightReadout freight={{
+              currency: saved.currency, amounts: saved.amounts.shipping ?? null,
+              agreement: saved.shippingAgreement ?? null,
+            }} L={L} />
+          </section>
         )}
       </>
     )}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { shippingAgreementTerms } from "./sales-shipping-agreement.ts";
+import { salesFreightReview, shippingAgreementTerms } from "./sales-shipping-agreement.ts";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
 import {
   salesCurrencies,
@@ -98,6 +98,7 @@ export const salesOrderRevisionSaveInput = z.strictObject({
   deliveryTerms: deliveryTerms.optional(),
   shippingMethodId: identity.nullable().optional(),
   freightTerms: shippingAgreementTerms.optional(),
+  freightApprovalHash: salesOrderReleaseApprovalHash.optional(),
   shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]).optional(),
 });
 
@@ -122,6 +123,19 @@ const totals = z.strictObject({
   tax: canonicalAmount,
   gross: canonicalAmount,
 });
+export const salesOrderFreightRevisionPreview = z.strictObject({
+  freight: salesFreightReview,
+  beforeFreight: salesFreightReview.shape.amounts,
+  beforeTotals: totals,
+  afterTotals: totals,
+  openFreight: z.array(z.strictObject({
+    amount: canonicalAmount,
+    taxBasisPoints: z.int().min(0).max(10_000),
+  })).max(100),
+  approvalHash: salesOrderReleaseApprovalHash,
+});
+export type SalesOrderFreightRevisionPreview = z.output<typeof salesOrderFreightRevisionPreview>;
+
 export const salesOrderRevisionChange = z.strictObject({
   expectedVersion: revision,
   previousRevision: revision,

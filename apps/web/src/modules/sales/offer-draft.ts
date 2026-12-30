@@ -1,3 +1,5 @@
+import type { SalesShippingAgreement, ShippingAgreementTerms } from "../../../../../packages/schemas/src/sales-shipping-agreement";
+import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
 import type { SalesLineTaxEvidence, SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
 import type {
   SalesPositionUnitOption,
@@ -74,6 +76,9 @@ export type Offer = {
     paymentConditions?: z.infer<typeof selectedPaymentConditions>;
     documentAddresses?: SalesDocumentAddresses;
     contentLanguage?: string;
+    freightTerms?: ShippingAgreementTerms;
+    shippingAgreement?: SalesShippingAgreement;
+    amounts?: SalesLineTotalsView;
     lines: StoredLine[];
   };
 };

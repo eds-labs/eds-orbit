@@ -6,7 +6,7 @@ import { claimPackBarcode, mutatePackSession, packQueue, packRecoveries, readPac
 import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
 import { handoverPackShipment, packShipmentStatus, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { authDb, scopedRead } from "../../../packages/db/src/index.ts";
 import type { OrderReviewPolicy } from "../../../packages/schemas/src/sales-order-review.ts";
 import { emptyTechnicalData } from "../../../packages/schemas/src/inventory-regulatory-technical.ts";
@@ -28,6 +28,7 @@ import { evaluateOrderReview } from "../src/modules/sales/order-review-evaluatio
 import * as contributions from "../src/platform/modules/contributions.ts";
 import { createStockItem, moveStock } from "../src/modules/inventory/contract.ts";
 import { saveTechnicalSafety } from "../src/modules/inventory/regulatory-technical-data.ts";
+import { assignShippingProfile, createShippingProfile, publishShippingProfile } from "../src/modules/logistics/shipping-profiles.ts";
 import { buildServer } from "../src/server.ts";
 import { shippingFixture } from "./fixtures/customer-shipping.ts";
 
@@ -40,6 +41,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
   let issuerReleaseId: string;
   const actors = ["owner", "editor", "viewer", "outsider"] as const;
   const cookies = new Map<(typeof actors)[number], string>();
+  let clientOctet = 30;
+  beforeEach(() => {
+    clientOctet += 1;
+  });
+
 
   beforeAll(async () => {
     for (const [key, value] of Object.entries({
@@ -158,6 +164,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     return app.inject({
       method,
       url: `/api/projects/${projectId}/finance/sales${path}`,
+      remoteAddress: `198.18.96.${clientOctet}`,
       headers: { origin: process.env.APP_ORIGIN!, cookie: cookies.get(actor)! },
       payload,
     });
@@ -830,7 +837,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     expect(response.json()).toMatchObject({ error: { code: "ORDER_PRICE_OVERRIDE_FORBIDDEN" } });
   });
 
-  async function releaseMixedFreightOrder() {
+  async function mixedFreightStock() {
     const itemIds = [await stock(2), await stock(2)];
     await fixture.run(async (tx, scope) => {
       const tenant = { workspaceId: scope.workspaceId, projectId: scope.projectId };
@@ -846,6 +853,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
         await tx.inventoryArticle.update({ where: { id: articleId! }, data: { taxClassId: id } });
       }
     });
+    return itemIds;
+  }
+
+  async function releaseMixedFreightOrder() {
+    const itemIds = await mixedFreightStock();
     const first = orderDraft(itemIds[0]!);
     const second = orderDraft(itemIds[1]!);
     const draft = await okay<SalesOrderDraftView>(request("POST", "/order-drafts", {
@@ -867,6 +879,85 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     return { released, record };
   }
 
+  it("previews automatic and free offer freight without creating an offer or replacing the saved agreement", async () => {
+    const items = await mixedFreightStock();
+    const revision = await fixture.run(async (tx, scope) => {
+      const profile = await createShippingProfile(tx, scope, {
+        code: "OFFER-FREIGHT", purpose: "customer",
+        draft: { name: "Synthetic customer tariff", basis: "net", rules: [
+          { code: "BASE", name: "Parcel tariff", zoneId: null, enabled: true, priority: 1,
+            conditions: {}, effect: { kind: "base", amount: "20.00", currency: "EUR" } },
+        ] },
+      });
+      const published = await publishShippingProfile(tx, scope, profile.id, {
+        version: profile.version, validUntil: null, enabled: true,
+      });
+      await assignShippingProfile(tx, scope, { methodId: pricedShippingMethodId, profileId: profile.id, purpose: "customer", channelId: null });
+      return published.id;
+    });
+    try {
+      const offer = {
+        customerId, lifecycle: "draft", externalKey: randomUUID(), revision: 1,
+        deliverySelection: { shippingMethodId: pricedShippingMethodId },
+        snapshot: {
+          ...fixture.offerInput.snapshot,
+          lines: items.map((itemId) => ({
+            ...orderDraft(itemId).lines[0], quantity: 2, unitNet: "50.00",
+          })),
+        },
+      };
+      const count = () => fixture.run((tx) => tx.financeSaleOffer.count({ where: { externalKey: offer.externalKey } }));
+      expect(await okay(request("POST", "/offers/freight-preview", offer))).toMatchObject({
+        amounts: { net: "20.00", tax: "2.60", gross: "22.60" },
+        agreement: { revisionId: revision, calculation: { quote: { parts: [{ name: "Parcel tariff", amount: "20.00" }] } } },
+      });
+      const free = { ...offer, freightTerms: { manualPrice: {
+        amount: "0", currency: "EUR", basis: "net", reason: "Synthetic free freight",
+      } } };
+      expect((await request("POST", "/offers/freight-preview", free, "editor")).statusCode).toBe(403);
+      expect(await okay(request("POST", "/offers/freight-preview", free))).toMatchObject({
+        amounts: { net: "0.00", tax: "0.00", gross: "0.00" },
+        agreement: { source: "manual", reason: "Synthetic free freight" },
+      });
+      expect(await count()).toBe(0);
+      const saved = await okay<{ id: string }>(request("POST", "/offers", free));
+      expect((await request("POST", "/offers", offer)).statusCode).toBe(409);
+      expect(await okay(request("GET", "/offers/" + saved.id))).toMatchObject({
+        snapshot: { shippingAgreement: { source: "manual", reason: "Synthetic free freight" } },
+      });
+    } finally {
+      await fixture.run((tx, scope) =>
+        assignShippingProfile(tx, scope, { methodId: pricedShippingMethodId, profileId: null, purpose: "customer", channelId: null }));
+    }
+  });
+
+  it("previews and approves revised mixed freight against the exact terms", async () => {
+    const { released, record } = await releaseMixedFreightOrder();
+    const orderPath = `/orders/${released.id}/revisions`;
+    const draft = {
+      expectedVersion: record.orderVersion, externalKey: randomUUID(), lines: [],
+      reason: "Synthetic change after customer approval",
+      freightTerms: { manualPrice: { amount: "10.00", currency: "EUR", basis: "net", reason: "Synthetic agreed concession" } },
+    };
+    const approved = await okay<{ approvalHash: string }>(request("POST", orderPath + "/freight-preview", draft));
+    expect(approved).toMatchObject({
+      beforeFreight: { net: "20.00", gross: "22.60" },
+      freight: { amounts: { net: "10.00", gross: "11.30" } },
+      openFreight: expect.arrayContaining([
+        { taxBasisPoints: 1900, amount: "5.00" }, { taxBasisPoints: 700, amount: "5.00" },
+      ]),
+    });
+    const readOrder = () => okay(request("GET", `/records/order/${released.id}`));
+    expect(await readOrder()).toEqual(record);
+    const changed = { ...draft, reason: "Changed after review", freightApprovalHash: approved.approvalHash };
+    expect((await request("POST", orderPath + "/save", changed)).statusCode).toBe(409);
+    expect(await readOrder()).toEqual(record);
+    const command = { ...draft, freightApprovalHash: approved.approvalHash };
+    const saved = await okay(request("POST", orderPath + "/save", command));
+    expect(await okay(request("POST", orderPath + "/save", command))).toEqual(saved);
+    expect(await readOrder()).toMatchObject({ customerFreight: { amounts: { net: "10.00", gross: "11.30" } } });
+  });
+
   it("binds mixed freight once per tax group across deliveries and concurrent issuance", async () => {
     const { released, record } = await releaseMixedFreightOrder();
     const path = `/orders/${released.id}`;
@@ -884,7 +975,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
     expect(await deliver(normal!.id!, 1, key)).toEqual(normalDelivery);
     const remainder = await deliver(normal!.id!, 1);
     expect(remainder.lines).toEqual([expect.objectContaining({ lineId: normal!.id, quantity: 1 })]);
-    const reducedDelivery = await deliver(reduced!.id!, 2);
+    const reducedDelivery = await deliver(reduced!.id!, 1);
     expect(reducedDelivery.lines).toHaveLength(2);
 
     async function prepareInvoice(delivery: typeof normalDelivery) {
@@ -915,6 +1006,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       lines: expect.arrayContaining([expect.objectContaining({ unitNet: "10.00", taxBasisPoints: 700 })]),
     });
     expect((await snapshot(await okay<{ id: string }>((await prepareInvoice(remainder))()))).snapshot).toMatchObject({ lines: [expect.objectContaining({ unitNet: "50.00" })] });
+    const current = salesRecordView.parse(await okay(request("GET", `/records/order/${released.id}`)));
+    const prohibited = await request("POST", path + "/revisions/freight-preview", {
+      expectedVersion: current.orderVersion, externalKey: randomUUID(), lines: [], reason: "Synthetic late amendment",
+      freightTerms: { manualPrice: { amount: "0", currency: "EUR", basis: "net", reason: "Synthetic free freight" } },
+    });
+    expect(prohibited.statusCode).toBe(409);
+    expect(prohibited.json()).toMatchObject({ error: { code: "SALES_SHIPPING_CHANGE_REQUIRES_CORRECTION" } });
     await fixture.run(async (tx) => {
       const freightAllocations = await tx.salesInvoiceAllocation.findMany({
         where: { orderId: released.id, orderLineId: { in: record.lines.filter(({ shippingCharge }) => shippingCharge).map(({ id }) => id!) } },

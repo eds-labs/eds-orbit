@@ -3,6 +3,7 @@ import {
   shippingProfileQuote,
   shippingQuoteContext,
 } from "./logistics-shipping-profiles.ts";
+import { salesCurrencies, salesLineTotalsView } from "./sales-line.ts";
 import { salesFreightPrice, salesFreightTax } from "./sales-shipping-tax.ts";
 
 export const shippingAgreementTerms = z.strictObject({
@@ -42,3 +43,10 @@ export const salesShippingAgreement = z.strictObject({
 
 export type SalesShippingAgreement = z.infer<typeof salesShippingAgreement>;
 export type ShippingAgreementTerms = z.infer<typeof shippingAgreementTerms>;
+
+export const salesFreightReview = z.strictObject({
+  currency: salesCurrencies,
+  amounts: salesLineTotalsView.shape.shipping.unwrap().nullable(),
+  agreement: salesShippingAgreement.nullable(),
+});
+export type SalesFreightReview = z.output<typeof salesFreightReview>;
