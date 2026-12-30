@@ -10,6 +10,7 @@ import type {
   ShipmentWorkflowParcel,
 } from "../../../packages/schemas/src/logistics-shipment-workflow.ts";
 import { CLIENT_IP_HEADER } from "../src/client-ip.ts";
+import { readFinanceSettings } from "../src/modules/finance/contract.ts";
 import { setShippingCarrierForTests } from "../src/modules/logistics/carrier.ts";
 import * as sales from "../src/modules/sales/service.ts";
 import { buildServer } from "../src/server.ts";
@@ -171,6 +172,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       setShippingCarrierForTests(fixture);
       const manual = await method("manual", "workflow-manual");
       const automatic = await method("test", fixture.id);
+      const costCurrency = await f.run(async (tx, scope) => (await readFinanceSettings(tx, scope)).settings.baseCurrency);
+      const profile = await result<{ id: string; version: number }>(call("POST", "/tariffs/profiles", {
+        code: "INTERNAL-TRANSPORT", purpose: "internal",
+        draft: { name: "Synthetic internal transport", basis: "net", rules: [
+          { code: "BASE", name: "Transport", zoneId: null, enabled: true, priority: 1,
+            conditions: {}, effect: { kind: "base", amount: "10.00", currency: costCurrency } },
+        ] },
+      }));
+      const revision = await result<{ id: string }>(call("POST", `/tariffs/profiles/${profile.id}/publish`, {
+        version: profile.version, validUntil: null, enabled: true,
+      }));
+      await result(call("PUT", "/tariffs/profile-bindings", {
+        methodId: manual.id, profileId: profile.id, purpose: "internal", channelId: null,
+      }));
       const order = await f.replayShopMessage();
       const lineId = order.lines[0]!.id;
       const delivery = await f.run((tx, scope) =>
@@ -208,6 +223,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         (await result<ManagedShipmentView>(call("POST", "/managed", input)))
           .shipmentId;
       const first = await prepare(prepareInput(manual));
+      const costPath = `/${first}/costs`;
+      expect(await result(call("GET", costPath))).toMatchObject({
+        shipmentId: first, orderIds: [order.id], methodId: manual.id, actual: null, packaging: null,
+        estimate: { profileId: profile.id, revisionId: revision.id, status: "priced", basis: "net", currency: costCurrency, total: "10.00" },
+        transportVariance: null,
+      });
+      const publicParcel = await panel(delivery.id);
+      expect(JSON.stringify(publicParcel)).not.toContain("internalEstimate");
+      expect(JSON.stringify(publicParcel)).not.toContain(revision.id);
+      await failure(call("GET", `/api/projects/${f.otherProjectId}/finance/shipping${costPath}`), "NOT_FOUND", 404);
       const ownCapacity = {
         expectedVersion: 1,
         parcel: { ...parcel, weightGrams: parcel.weightGrams + 10 },
@@ -267,6 +292,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         confirmed: true,
         trackingNumber: "MANUAL-001",
         labelFileId: upload.id,
+        actualCost: { minorAmount: 1200, currency: costCurrency },
+        actualCostBasis: "net",
       };
       const dispatched = await result<ShipmentWorkflowParcel>(
         call("POST", action(first, "/handover"), handoff),
@@ -279,6 +306,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         await result(call("POST", action(first, "/handover"), handoff)),
       ).toEqual(dispatched);
+      expect((await result<{ items: unknown[] }>(call("GET", `/costs?methodId=${manual.id}`))).items).toHaveLength(1);
+      expect((await result<{ items: unknown[] }>(call("GET", `/costs?orderId=${order.id}`))).items).toHaveLength(1);
+      const { email, password } = f.people.editor!;
+      const session = await app.inject({
+        method: "POST", url: "/api/auth/sign-in/email",
+        headers: { origin: process.env.APP_ORIGIN!, [CLIENT_IP_HEADER]: "198.18.39.201" },
+        payload: { email, password },
+      });
+      expect(session.statusCode).toBe(200);
+      const setCookies = session.headers["set-cookie"];
+      const header = (Array.isArray(setCookies) ? setCookies : [setCookies])
+        .map((value) => value!.split(";")[0]).join("; ");
+      const editorRoutes = (suffix: string) => app.inject({
+        method: "GET", url: `/api/projects/${f.projectId}/finance/shipping/${first}/${suffix}`,
+        headers: { origin: process.env.APP_ORIGIN!, cookie: header },
+      });
+      expect((await editorRoutes("costs")).statusCode).toBe(403);
+      const managed = await editorRoutes("method");
+      expect(managed.statusCode, managed.body).toBe(200);
+      expect(managed.json()).toMatchObject({ actualCost: null });
+      expect(managed.body).not.toContain(revision.id);
+      const costs = await result<{ items: unknown[] }>(call("GET", `/costs?orderId=${order.id}&methodId=${manual.id}`));
+      expect(costs.items).toMatchObject([{
+        shipmentId: first,
+        actual: { amount: "12.00", currency: costCurrency, basis: "net", source: "manual_handover" },
+        estimate: { total: "10.00", currency: costCurrency },
+        transportVariance: { amount: "2.00", currency: costCurrency },
+      }]);
       await failure(
         call("POST", action(first, "/cancel"), {
           expectedVersion: dispatched.version,

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.07",
-  "next_task": "AP04-UX.08",
+  "current_task": "AP04-UX.08",
+  "next_task": "AP04-UX.09",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -134,7 +134,7 @@
       "title": "Sales, workflows, Commerce and Packtisch",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/06",
+      "implementation_commit": "7df398d7",
       "dependencies": [
         "AP04-UX.05"
       ],
@@ -161,25 +161,33 @@
       "id": "AP04-UX.07",
       "title": "Internal shipping costs",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-      "status": "in_progress",
-      "implementation_commit": null,
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/07",
       "dependencies": [
         "AP04-UX.06"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.07.md",
+        "tests": {
+          "postgresql": 21,
+          "browser": 4,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed",
+          "upgrade_isolated": "passed"
+        }
       },
-      "open_items": [],
-      "blocker": null,
-      "next_step": "Reuse actual shipment and packaging cost sources and persist isolated internal estimates."
+      "open_items": [
+        "AP04-UX.08 integrates origin/main c78969b4 before editing the shipping settings."
+      ],
+      "blocker": null
     },
     {
       "id": "AP04-UX.08",
       "title": "ODS and Orbit Studio",
-      "base_commit": null,
-      "status": "pending",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "in_progress",
       "implementation_commit": null,
       "dependencies": [
         "AP04-UX.07"
@@ -190,7 +198,8 @@
         "tests": {}
       },
       "open_items": [],
-      "blocker": null
+      "blocker": null,
+      "next_step": "Integrate the AP PACK.04 checkpoint from origin/main into the feature branch and rerun scoped tests."
     },
     {
       "id": "AP04-UX.09",

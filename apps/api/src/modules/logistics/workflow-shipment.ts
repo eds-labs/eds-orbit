@@ -37,6 +37,7 @@ import {
   shipmentPositions,
 } from "./service.ts";
 import { managedPending, pickupPending } from "./shipment-modes.ts";
+import { recordShipmentTariff } from "./shipment-cost-estimate.ts";
 import { acceptShipmentTariff } from "./shipment-tariff.ts";
 import { formatShippingTrackingUrl } from "./shipping-master.ts";
 import { scopedSnapshot } from "./shipping-method-options.ts";
@@ -313,12 +314,7 @@ export async function editWorkflowShipment(
       workflowVersion: { increment: 1 },
     },
   });
-  if (assessment.evidence.channelRevision) {
-    await tx.logisticsShipmentTariff.create({ data: {
-      ...ids(scope), shipmentId: id, methodId: method.methodId, workflowVersion: updated.workflowVersion,
-      snapshot: json(assessment), recordedAt: new Date(assessment.evaluatedAt), recordedBy: scope.userId,
-    } });
-  }
+  await recordShipmentTariff(tx, scope, updated, assessment, lines, true);
   await audit(tx, scope, "logistics.shipment.parcel_edited", id, {
     version: updated.workflowVersion,
     evaluatedAt: assessment.evaluatedAt,

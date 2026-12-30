@@ -175,7 +175,7 @@ export async function dispatchExternalReturn(
     shipmentId: inbound.id,
     hasLabel: Boolean(inbound.labelFileId),
     hasTracking: Boolean(input.trackingNumber),
-    actualCost: input.actualCost ?? null,
+    actualCostRecorded: input.actualCost !== undefined,
   });
   return dispatchView(await shipment(tx, scope, inbound.id));
 }

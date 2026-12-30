@@ -2,6 +2,7 @@
 
 import { ShipmentCommerceDecision } from "./shipment-commerce-decision";
 
+import { useShippingCurrencies } from "./shipping-currencies";
 import { useFinanceAccess } from "./access";
 
 import { useState } from "react";
@@ -23,6 +24,8 @@ import {
 import {
   actualCostFields,
   actualCostFromForm,
+  ShipmentCostFacts,
+  type ShipmentCosts,
 } from "./shipment-operational-facts";
 import type { ShipmentInput } from "../../../../../packages/schemas/src/customer-shipping";
 import type { ShipmentWorkflowParcel } from "../../../../../packages/schemas/src/logistics-shipment-workflow";
@@ -490,6 +493,8 @@ export function ManagedShipmentDetails({
   const tariff = useResource<ShippingTariffSnapshot>(
     open ? path + "/tariff" : null,
   );
+  const cost = useResource<ShipmentCosts>(open && owner ? path + "/costs" : null);
+  const currencies = useShippingCurrencies(open && owner ? path.slice(0, path.lastIndexOf("/")) : null);
   const data = record.data;
   const pickup = data?.method.type === "pickup";
   const pending =
@@ -503,7 +508,7 @@ export function ManagedShipmentDetails({
             label: L("Sendungsnummer", "Tracking number"),
             required: data?.method.trackingRequired,
           },
-          ...(owner ? actualCostFields(L) : []),
+          ...(owner ? actualCostFields(L, currencies.data?.currencies) : []),
         ]
       : []),
     {
@@ -627,6 +632,7 @@ export function ManagedShipmentDetails({
               />
             </label>
           )}
+          {owner && cost.data && <ShipmentCostFacts cost={cost.data} L={L} />}
           {uploadError && <Alert kind="error">{uploadError}</Alert>}
           {write && pending && (
             <ActionForm
@@ -644,12 +650,10 @@ export function ManagedShipmentDetails({
                     externalKey: key,
                     confirmed: form.has("confirmed"),
                     trackingNumber: t(form, "trackingNumber") || undefined,
-                    actualCost:
-                      pickup || !owner
-                        ? undefined
-                        : actualCostFromForm(form, L),
+                    ...(!pickup && owner && actualCostFromForm(form, L)),
                   });
                   record.refresh();
+                  cost.refresh();
                   onChanged();
                 } catch (error) {
                   dispatchError(error, L);

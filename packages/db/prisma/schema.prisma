@@ -6051,6 +6051,8 @@ model LogisticsShipmentTariff {
   methodId    String   @db.Uuid
   snapshot    Json
   workflowVersion Int @default(0)
+  internalEstimate Json?
+  costChannelId String? @db.Uuid
   recordedAt  DateTime @default(now()) @db.Timestamptz(3)
   recordedBy  String
 
@@ -6110,6 +6112,7 @@ bookingId String?
 trackingNumber String?
 costMinor Int?
 currency String?
+costBasis String?
 status String @default("pending")
 lastEventAt DateTime? @db.Timestamptz(3)
 workflowVersion Int @default(1)

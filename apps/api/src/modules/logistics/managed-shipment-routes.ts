@@ -32,7 +32,9 @@ import {
   recordManagedTracking,
   stageManagedShipmentLabel,
 } from "./managed-shipment.ts";
-import { READ, WRITE } from "./permissions.ts";
+import { shipmentCostList, shipmentCostQuery, shipmentCostView } from "../../../../../packages/schemas/src/logistics-shipment-costs.ts";
+import { listShipmentCosts, readShipmentCosts } from "./shipment-cost-report.ts";
+import { READ, SETTINGS, WRITE } from "./permissions.ts";
 import { requireShipmentWorkflow } from "./workflow-access.ts";
 
 const uuid = z.uuid().toLowerCase();
@@ -61,6 +63,17 @@ function options(view: z.ZodType, body?: z.ZodType) {
 
 export const managedShipmentRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/finance/shipping";
+  const costListOptions = options(shipmentCostList);
+  const { $schema: _draft, ...costQuery } = z.toJSONSchema(shipmentCostQuery, { target: "draft-7", io: "input" });
+  app.get(base + "/costs", { ...costListOptions, schema: { ...costListOptions.schema, querystring: costQuery } }, (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, SETTINGS, (tx, scope) => listShipmentCosts(tx, scope, req.query));
+  });
+  app.get(base + "/:id/costs", options(shipmentCostView), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, SETTINGS, (tx, scope, params) => readShipmentCosts(tx, scope, uuid.parse(params.id)));
+  });
+
   app.get(
     base + "/methods/options",
     options(shippingMethodOptions),

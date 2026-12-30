@@ -3,9 +3,9 @@ import { projectActualShippingCost } from "../../../../../packages/schemas/src/l
 import { authorize, can } from "../../platform/tenancy/permissions.ts";
 import { SETTINGS } from "./permissions.ts";
 
-type CostFields = { costMinor: number | null; currency: string | null };
+type CostFields = { costMinor: number | null; currency: string | null; costBasis?: string | null };
 
-export function shipmentViewForOperator<T extends CostFields>(scope: Scope, row: T) {
+export function shipmentViewForOperator<T extends CostFields>(scope: Scope, { costBasis: _basis, ...row }: T) {
   return can(scope, SETTINGS) ? row : { ...row, costMinor: null, currency: null };
 }
 

@@ -412,6 +412,21 @@ function frozenTariffOrderValue(raw: unknown) {
   }
 }
 
+export async function readAgreedOrderFreight(tx: DbTx, scope: Scope, orderId: string) {
+  await readReference(tx, scope);
+  const target = await tx.financeSaleOrder.findFirst({
+    where: { workspaceId: scope.workspaceId, projectId: scope.projectId, id: orderId },
+    select: { id: true, offerId: true, releaseSnapshot: true, releaseCompanyId: true, releaseVersion: true },
+  });
+  if (!target || (!target.offerId && !target.releaseSnapshot)) return null;
+  const { snapshot } = await readOrderSource(tx, scope, orderId);
+  const parsed = tariffOrder.safeParse(snapshot);
+  const frozen = salesLineTotalsView.safeParse(parsed.data?.amounts).data;
+  if (!frozen?.shipping || frozen.currency !== parsed.data?.currency) return null;
+  return { orderId, currency: frozen.currency,
+    net: frozen.shipping.net, tax: frozen.shipping.tax, gross: frozen.shipping.gross };
+}
+
 export async function shippingCustomerGroupExists(tx: DbTx, scope: Scope, id: string) {
   await readReference(tx, scope);
   return Boolean(await tx.salesCustomerGroup.findFirst({

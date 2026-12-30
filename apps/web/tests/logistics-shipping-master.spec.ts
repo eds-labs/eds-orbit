@@ -448,6 +448,22 @@ test("maintains two shipping accounts and records a managed handover with requir
     }),
   );
 
+  const { settings: financeSettings } = await read<{ settings: { baseCurrency: string } }>(api + "/finance/settings");
+  const costCurrency = financeSettings.baseCurrency;
+  const price = await book<{ id: string; version: number }>(shipping + "/tariffs/profiles", {
+    code: "INTERNAL-" + id, purpose: "internal",
+    draft: { name: "Synthetic carrier cost", basis: "net", rules: [
+      { code: "FREIGHT", name: "Transport", zoneId: null, priority: 1, enabled: true,
+        conditions: {}, effect: { kind: "base", amount: "10.00", currency: costCurrency } },
+    ] },
+  });
+  await book(shipping + `/tariffs/profiles/${price.id}/publish`, {
+    version: price.version, validUntil: null, enabled: true,
+  });
+  const bind = await page.request.put(shipping + "/tariffs/profile-bindings", {
+    headers, data: { methodId: method.id, purpose: "internal", profileId: price.id, channelId: null },
+  });
+  expect(bind.ok(), await bind.text()).toBe(true);
   await page.goto(`/p/${projectId}/logistics`);
   await page
     .getByText("Prepare shipment with a shipping method", { exact: true })
@@ -497,6 +513,9 @@ test("maintains two shipping accounts and records a managed handover with requir
   await handover
     .getByLabel("Tracking number", { exact: true })
     .fill("TRACK-" + id);
+  await handover.getByLabel("Actual cost amount", { exact: true }).fill("12.00");
+  await handover.getByRole("combobox", { name: /^Actual cost currency/ }).selectOption(costCurrency);
+  await handover.getByRole("combobox", { name: /^Actual cost price basis/ }).selectOption("net");
   await handover.getByRole("checkbox").check();
   await handover.getByRole("button", { name: "Confirm dispatch" }).click();
   await expect(
@@ -505,6 +524,15 @@ test("maintains two shipping accounts and records a managed handover with requir
   await expect(
     page.getByText("Dispatched manually", { exact: false }),
   ).toBeVisible();
+  expect(await read(`${shipping}/${shipmentId}/costs`)).toMatchObject({
+    actual: { amount: "12.00", currency: costCurrency },
+    transportVariance: { amount: "2.00", currency: costCurrency },
+    packaging: null,
+  });
+  await page.reload();
+  await page.getByText("Shipping method and handover", { exact: true }).last().click();
+  await expect(page.getByText("Estimated transport cost", { exact: true })).toBeVisible();
+  await expect(page.getByText(`2.00 ${costCurrency}`, { exact: true })).toBeVisible();
   await page.goto(`/p/${projectId}/logistics?view=accounts`);
   await page
     .getByRole("button", { name: "Edit Synthetic account 1", exact: true })
