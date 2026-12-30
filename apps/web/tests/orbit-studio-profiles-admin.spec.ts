@@ -231,13 +231,17 @@ test("system profile manager publishes and restores an independently authored pr
     .getByRole("link", { name: "Layout profiles", exact: true })
     .click();
 
-  await page.setViewportSize({ width: 390, height: 800 });
   await expect(
     page.getByRole("heading", { name: "Layout profiles", exact: true }),
   ).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(391);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const projectPicker = page.getByRole("combobox", { name: "Project", exact: true });
+    await expect(projectPicker).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width + 1);
+  }
   await page.getByRole("link", { name: profileName, exact: true }).click();
   await expect(
     page.getByRole("heading", { name: profileName, exact: true }),
