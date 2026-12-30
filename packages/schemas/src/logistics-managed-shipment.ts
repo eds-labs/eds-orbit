@@ -50,6 +50,7 @@ export const dispatchManagedShipmentInput = z.strictObject({
   trackingNumber: manualTrackingNumber.optional(),
   labelFileId: uuid.optional(),
   actualCost: actualShippingCostInput.optional(),
+  actualCostBasis: z.enum(["net", "gross"]).optional(),
 });
 
 export const managedTrackingEventInput = trackingInput.extend({

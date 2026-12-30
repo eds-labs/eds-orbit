@@ -1,5 +1,6 @@
 "use client";
 
+import { useShippingCurrencies } from "./shipping-currencies";
 import { useId, useState } from "react";
 import { Alert, Badge, Button, Input } from "@/components/ui/primitives";
 import { api, ApiError, patch, post } from "@/lib/api";
@@ -218,6 +219,7 @@ export function ShipmentWorkflowParcelCard({
   L: LocalizeShipment;
 }) {
   const [action, setAction] = useState<ParcelAction>();
+  const currencies = useShippingCurrencies(owner && action === "handover" ? shippingBase : null);
   const [labelIntent, setLabelIntent] = useState<LabelIntent>();
   const [notice, setNotice] = useState("");
   const headingId = useId();
@@ -302,7 +304,7 @@ export function ShipmentWorkflowParcelCard({
               !parcel.trackingNumber,
           },
           ...(owner && parcel.method?.environment !== "test"
-            ? actualCostFields(L)
+            ? actualCostFields(L, currencies.data?.currencies)
             : []),
         ]
       : []),
@@ -633,10 +635,7 @@ export function ShipmentWorkflowParcelCard({
                 confirmed: true,
                 trackingNumber:
                   formText(form, "trackingNumber").trim() || undefined,
-                actualCost:
-                  owner && !pickup && parcel.method?.environment !== "test"
-                    ? actualCostFromForm(form, L)
-                    : undefined,
+                ...(owner && !pickup && parcel.method?.environment !== "test" && actualCostFromForm(form, L)),
               },
               pickup
                 ? L("Abholung erfasst.", "Pickup recorded.")

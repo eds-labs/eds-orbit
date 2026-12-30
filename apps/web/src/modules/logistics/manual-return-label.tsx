@@ -85,7 +85,7 @@ export function ManualReturnLabel({
             label: L("Retouren-Sendungsnummer", "Return tracking number"),
             required: false,
           },
-          ...(owner ? actualCostFields(L) : []),
+          ...(owner ? actualCostFields(L).filter(({ name }) => name !== "actualCostBasis") : []),
           {
             name: "confirmed",
             label: L(
@@ -100,7 +100,7 @@ export function ManualReturnLabel({
             externalKey: key,
             confirmed: form.has("confirmed"),
             trackingNumber: formText(form, "trackingNumber") || undefined,
-            actualCost: owner ? actualCostFromForm(form, L) : undefined,
+            actualCost: owner ? actualCostFromForm(form, L).actualCost : undefined,
           });
           onChanged();
         }}

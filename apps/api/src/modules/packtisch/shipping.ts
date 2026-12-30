@@ -31,7 +31,7 @@ export const packShipmentInput = z.strictObject({
   packagingReviewed: z.boolean().default(false),
 });
 export const packHandoverInput = dispatchManagedShipmentInput
-  .omit({ externalKey: true })
+  .omit({ externalKey: true, actualCostBasis: true })
   .extend({
     shipmentId: packId,
     requestId: packId,

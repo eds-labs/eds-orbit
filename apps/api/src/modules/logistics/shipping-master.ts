@@ -10,6 +10,7 @@ import {
   createShippingSender,
   shippingAccountView,
   shippingCarrierView,
+  shippingConnectionEnvironment,
   shippingMethodSnapshot,
   shippingMethodView,
   shippingSenderView,
@@ -21,6 +22,7 @@ import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { shippingTaxClassExists } from "../inventory/contract.ts";
 import { shippingCarrier } from "./carrier.ts";
+import { assertShippingCurrencies } from "./shipping-currencies.ts";
 import { SETTINGS } from "./permissions.ts";
 import { validShippingTrackingTemplate } from "./shipping-tracking-url.ts";
 
@@ -60,42 +62,83 @@ async function validateCarrier(
   }
 }
 
-async function validateAccount(
+async function activeAccountCarrier(tx: DbTx, scope: Scope, carrierId: string) {
+  return tx.logisticsCarrier.findFirst({
+    where: { ...scopeOf(scope), id: carrierId, active: true },
+    select: { code: true },
+  });
+}
+
+const connectionMetadata = z.object({
+  environment: shippingConnectionEnvironment,
+});
+
+async function accountConnections(
   tx: DbTx,
   scope: Scope,
-  input: Omit<Account, "code">,
+  carrierCode: string,
+  environment: z.infer<typeof shippingConnectionEnvironment>,
 ) {
-  const carrier = await tx.logisticsCarrier.findFirst({
-    where: { ...scopeOf(scope), id: input.carrierId, active: true },
-  });
-  if (!carrier) throw unavailable();
-  if (!input.connectionId) return;
-  if (input.environment === "manual") throw unavailable();
-  const provider = "shipping:" + carrier.code.toLowerCase();
+  const provider = "shipping:" + carrierCode.toLowerCase();
   const grants = await grantedConnections(tx, scope, {
     provider,
     purpose: "shipping",
     module: "logistics",
   });
-  if (!grants.some(({ connection }) => connection.id === input.connectionId))
-    throw unavailable();
-  // Only an already scoped, dedicated carrier Connection may be referenced.
-  // Read only metadata. A master record never reads vault or secret material.
-  const connection = await tx.connection.findFirst({
+  const ids = grants.map(({ connection }) => connection.id);
+  if (!ids.length) return [];
+
+  // Use only project-owned, active connection metadata. Account settings do
+  // not open a credential or contact a provider.
+  const connections = await tx.connection.findMany({
     where: {
       ...scopeOf(scope),
-      id: input.connectionId,
+      id: { in: ids },
       scope: "project",
       provider,
       disabledAt: null,
       revokedAt: null,
     },
-    select: { config: true },
+    select: { id: true, label: true, config: true },
+    orderBy: [{ label: "asc" }, { id: "asc" }],
   });
-  const metadata = z
-    .object({ environment: z.enum(["test", "live"]) })
-    .safeParse(connection?.config);
-  if (!metadata.success || metadata.data.environment !== input.environment)
+  return connections.flatMap(({ id, label, config }) => {
+    const metadata = connectionMetadata.safeParse(config);
+    return metadata.success && metadata.data.environment === environment
+      ? [{ id, label }]
+      : [];
+  });
+}
+
+export async function listShippingAccountConnections(
+  tx: DbTx,
+  scope: Scope,
+  carrierId: string,
+  environment: z.infer<typeof shippingConnectionEnvironment>,
+) {
+  const carrier = await activeAccountCarrier(tx, scope, carrierId);
+  if (!carrier) throw new DomainError("NOT_FOUND", 404);
+  return {
+    items: await accountConnections(tx, scope, carrier.code, environment),
+  };
+}
+
+async function validateAccount(
+  tx: DbTx,
+  scope: Scope,
+  input: Omit<Account, "code">,
+) {
+  const carrier = await activeAccountCarrier(tx, scope, input.carrierId);
+  if (!carrier) throw unavailable();
+  if (!input.connectionId) return;
+  if (input.environment === "manual") throw unavailable();
+  const connections = await accountConnections(
+    tx,
+    scope,
+    carrier.code,
+    input.environment,
+  );
+  if (!connections.some(({ id }) => id === input.connectionId))
     throw unavailable();
 }
 
@@ -116,43 +159,85 @@ async function methodReferences(
   )
     throw unavailable();
 
-  if (
-    input.type === "pickup" &&
-    (input.accountId ||
-      input.productCode ||
-      input.trackingRequired ||
-      input.labelFormat ||
-      input.insuranceText)
-  )
-    throw unavailable();
-  if (input.type !== "pickup" && (!input.accountId || !input.productCode))
-    throw unavailable();
-
   const account = input.accountId
     ? await tx.logisticsCarrierAccount.findFirst({
         where: { ...where, id: input.accountId },
       })
     : null;
-  const carrier = account
-    ? await tx.logisticsCarrier.findFirst({
-        where: { ...where, id: account.carrierId },
-      })
-    : null;
-  const capabilities = account
-    ? shippingAccountView.shape.capabilities.parse(account.capabilities)
-    : noCapabilities;
+  if (input.accountId && !account) throw unavailable();
+
+  const dispatchMode =
+    input.dispatchMode ??
+    (input.type === "pickup"
+      ? "pickup"
+      : account && account.environment !== "manual"
+        ? "api"
+        : account
+          ? "external"
+          : "manual");
+  const carrierId = input.carrierId ?? account?.carrierId;
   if (
-    input.accountId &&
-    (!account ||
-      !carrier ||
-      !shippingAccountView.shape.productCodes
-        .parse(account.productCodes)
-        .includes(input.productCode!) ||
-      (input.trackingRequired && !capabilities.tracking) ||
-      (input.labelFormat && !capabilities.pdfLabel) ||
-      (input.insuranceText && !capabilities.insurance))
+    (input.type === "pickup") !== (dispatchMode === "pickup") ||
+    (account && carrierId !== account.carrierId) ||
+    (dispatchMode === "pickup" &&
+      (account ||
+        carrierId ||
+        input.productCode ||
+        input.trackingRequired ||
+        input.labelFormat ||
+        input.insuranceText)) ||
+    (dispatchMode === "api" &&
+      (!account || account.environment === "manual")) ||
+    (dispatchMode !== "api" && account && account.environment !== "manual")
   )
     throw unavailable();
+
+  const carrier = carrierId
+    ? await tx.logisticsCarrier.findFirst({
+        where: { ...where, id: carrierId },
+      })
+    : null;
+  if (carrierId && !carrier) throw unavailable();
+  const adapter =
+    dispatchMode === "api" && carrier && account?.environment === "test"
+      ? shippingCarrier(carrier.code.toLowerCase())
+      : null;
+  if (
+    (dispatchMode === "api" &&
+      !input.productCode &&
+      adapter?.requiresProductCode !== false) ||
+    (input.productCode &&
+      (!account ||
+        !shippingAccountView.shape.productCodes
+          .parse(account.productCodes)
+          .includes(input.productCode)))
+  )
+    throw unavailable();
+
+  const capabilities = account
+    ? shippingAccountView.shape.capabilities.parse(account.capabilities)
+    : dispatchMode === "pickup"
+      ? noCapabilities
+      : {
+          tracking: input.trackingRequired,
+          pdfLabel: input.labelFormat === "pdf",
+          insurance: Boolean(input.insuranceText),
+        };
+  if (
+    (input.trackingRequired && !capabilities.tracking) ||
+    (input.labelFormat && !capabilities.pdfLabel) ||
+    (input.insuranceText && !capabilities.insurance)
+  )
+    throw unavailable();
+
+  if (input.warehouseId) {
+    const warehouse = await tx.inventoryWarehouse.findFirst({
+      where: { ...where, id: input.warehouseId },
+      select: { id: true },
+    });
+    if (!warehouse) throw unavailable();
+  }
+
   if (input.defaultPackagingId) {
     const packaging = await tx.logisticsPackaging.findFirst({
       where: { ...where, id: input.defaultPackagingId },
@@ -163,7 +248,7 @@ async function methodReferences(
     if (services.length && !services.includes(input.productCode ?? input.type))
       throw unavailable();
   }
-  return { sender, account, carrier, capabilities };
+  return { sender, account, carrier, capabilities, dispatchMode };
 }
 
 type RecordVersion = { id: string; version: number; active: boolean };
@@ -307,6 +392,23 @@ export async function saveShippingAccount(
   ) {
     await validateAccount(tx, scope, data);
   }
+  const removedProductCodes = shippingAccountView.shape.productCodes
+    .parse(old?.productCodes ?? [])
+    .filter((code) => !data.productCodes.includes(code));
+  if (
+    removedProductCodes.length > 0 &&
+    (await tx.logisticsShippingMethod.findFirst({
+      where: {
+        ...scopeOf(scope),
+        accountId: savedId,
+        active: true,
+        productCode: { in: removedProductCodes },
+      },
+      select: { id: true },
+    }))
+  )
+    throw new DomainError("SHIPPING_ACCOUNT_PRODUCT_IN_USE", 409);
+
   const row = await tx.logisticsCarrierAccount.update({
     where: { id: savedId, version },
     data: { ...data, version: { increment: 1 } },
@@ -395,37 +497,76 @@ export async function saveShippingMethod(
       where: { ...scopeOf(scope), code: input.code },
     });
     if (old) {
+      const current = createShippingMethod.strip().parse(methodView(old));
       verifyReplay(
         old,
-        input,
-        createShippingMethod.strip().parse(methodView(old)),
+        {
+          ...input,
+          dispatchMode: input.dispatchMode ?? current.dispatchMode,
+          carrierId: input.carrierId ?? null,
+          warehouseId: input.warehouseId ?? null,
+          customerInformation: input.customerInformation ?? null,
+        },
+        current,
       );
       return methodView(old);
     }
-    await methodReferences(tx, scope, input);
+    await assertShippingCurrencies(tx, scope, [input.baseCurrency]);
+    const { dispatchMode } = await methodReferences(tx, scope, input);
     const row = await tx.logisticsShippingMethod.create({
-      data: { ...ids(scope), ...input },
+      data: { ...ids(scope), ...input, dispatchMode },
     });
     await auditVersion(tx, scope, "method", row);
     return methodView(row);
   }
+
   const { version, ...data } = input;
   const old = await tx.logisticsShippingMethod.findFirst({
     where: { ...scopeOf(scope), id },
   });
   const savedId = updateVersion(old, version);
+  if (data.baseCurrency !== old?.baseCurrency || data.baseAmount !== (old?.baseAmount?.toFixed() ?? null))
+    await assertShippingCurrencies(tx, scope, [data.baseCurrency]);
+  const sameRoute =
+    old?.accountId === data.accountId && old?.type === data.type;
+  const settings = {
+    ...data,
+    dispatchMode:
+      data.dispatchMode ??
+      (sameRoute
+        ? (shippingMethodView.shape.dispatchMode.parse(old?.dispatchMode) ??
+          null)
+        : null),
+    carrierId:
+      data.carrierId === undefined ? (old?.carrierId ?? null) : data.carrierId,
+    warehouseId:
+      data.warehouseId === undefined
+        ? (old?.warehouseId ?? null)
+        : data.warehouseId,
+    customerInformation:
+      data.customerInformation === undefined
+        ? (old?.customerInformation ?? null)
+        : data.customerInformation,
+  };
   if (
-    data.active ||
-    old?.accountId !== data.accountId ||
-    old?.senderProfileId !== data.senderProfileId ||
-    old?.defaultPackagingId !== data.defaultPackagingId ||
-    old?.taxClassId !== data.taxClassId
+    settings.active ||
+    old?.accountId !== settings.accountId ||
+    old?.dispatchMode !== settings.dispatchMode ||
+    old?.type !== settings.type ||
+    old?.productCode !== settings.productCode ||
+    old?.carrierId !== settings.carrierId ||
+    old?.warehouseId !== settings.warehouseId ||
+    old?.senderProfileId !== settings.senderProfileId ||
+    old?.defaultPackagingId !== settings.defaultPackagingId ||
+    old?.taxClassId !== settings.taxClassId
   ) {
-    await methodReferences(tx, scope, data);
+    settings.dispatchMode = (
+      await methodReferences(tx, scope, settings)
+    ).dispatchMode;
   }
   const row = await tx.logisticsShippingMethod.update({
     where: { id: savedId, version },
-    data: { ...data, version: { increment: 1 } },
+    data: { ...settings, version: { increment: 1 } },
   });
   await auditVersion(tx, scope, "method", row);
   return methodView(row);
@@ -446,11 +587,8 @@ export async function resolveShippingMethodForShipment(
   if (raw.version !== expectedVersion)
     throw new DomainError("SHIPPING_METHOD_VERSION_CONFLICT", 409);
   const method = methodView(raw);
-  const { sender, account, carrier, capabilities } = await methodReferences(
-    tx,
-    scope,
-    method,
-  );
+  const { sender, account, carrier, capabilities, dispatchMode } =
+    await methodReferences(tx, scope, method);
   if (account?.environment === "live")
     throw new DomainError("SHIPPING_PROVIDER_APPROVAL_REQUIRED", 409);
   if (
@@ -472,6 +610,18 @@ export async function resolveShippingMethodForShipment(
     methodCode: method.code,
     methodName: method.name,
     type: method.type,
+    // Preserve the serialized legacy shape when its existing fields suffice.
+    ...(account &&
+    !method.carrierId &&
+    !method.warehouseId &&
+    !method.customerInformation &&
+    dispatchMode !== "manual"
+      ? {}
+      : { dispatchMode }),
+    ...(method.warehouseId && { warehouseId: method.warehouseId }),
+    ...(method.customerInformation && {
+      customerInformation: method.customerInformation,
+    }),
     carrierId: carrier?.id ?? null,
     carrierCode: carrier?.code ?? null,
     carrierName: carrier?.name ?? null,

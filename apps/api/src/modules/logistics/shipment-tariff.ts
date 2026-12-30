@@ -29,6 +29,7 @@ import {
   shipmentTariffHazard,
 } from "../inventory/contract.ts";
 import {
+  committedShipmentStockComponents,
   SALES_READ,
   saleDestination,
   shipmentTariffSource,
@@ -39,7 +40,11 @@ import {
   executableShippingMethods,
   scopedSnapshot,
 } from "./shipping-method-options.ts";
-import { shipment, shipmentPositions, validateOutboundShipment } from "./service.ts";
+import {
+  shipment,
+  shipmentPositions,
+  validateOutboundShipment,
+} from "./service.ts";
 import { evaluateConfiguredShippingTariffs } from "./tariff-catalog.ts";
 
 type Source = Awaited<ReturnType<typeof shipmentTariffSource>>;
@@ -75,6 +80,53 @@ function methodMatches(
   return !destination || destination.kind === "delivery";
 }
 
+async function committedWarehouse(
+  tx: DbTx,
+  { workspaceId, projectId, ...scope }: Scope,
+  deliveryId: string,
+  lines: ManagedShipmentDraftInput["lines"],
+) {
+  const tenant = { workspaceId, projectId };
+  const components = await committedShipmentStockComponents(
+    tx,
+    { ...scope, ...tenant },
+    deliveryId,
+    lines,
+  );
+  const itemIds = [
+    ...new Set(
+      [...components.values()].flatMap((items) =>
+        items.map(({ itemId }) => itemId),
+      ),
+    ),
+  ];
+  const items = await tx.financeStockItem.findMany({
+    where: { ...tenant, id: { in: itemIds } },
+    select: { stockLocationId: true },
+  });
+  const locationIds = [
+    ...new Set(
+      items.flatMap(({ stockLocationId }) =>
+        stockLocationId ? [stockLocationId] : [],
+      ),
+    ),
+  ];
+  if (
+    !itemIds.length ||
+    items.length !== itemIds.length ||
+    items.some(({ stockLocationId }) => !stockLocationId)
+  )
+    return null;
+  const locations = await tx.inventoryStockLocation.findMany({
+    where: { ...tenant, id: { in: locationIds } },
+    select: { warehouseId: true },
+  });
+  const warehouses = new Set(locations.map(({ warehouseId }) => warehouseId));
+  return locations.length === locationIds.length && warehouses.size === 1
+    ? locations[0]!.warehouseId
+    : null;
+}
+
 async function tariffInput(
   tx: DbTx,
   scope: Scope,
@@ -96,7 +148,7 @@ async function tariffInput(
       !pickup && transport
         ? {
             ...transport,
-            carrier: method.carrierCode?.toLowerCase() ?? "",
+            carrier: method.carrierCode?.toLowerCase() ?? "manual",
             service: method.productCode ?? method.type,
             weightGrams,
             lengthMm,
@@ -173,12 +225,21 @@ export async function evaluateShipmentTariffs(
   const input = { deliveryId: draft.deliveryId, lines, parcel: draft.parcel };
   const evaluatedAt = new Date();
   const source = await shipmentTariffSource(tx, scope, input.deliveryId, lines);
-  const channel = verifiedChannel ?? await resolveShipmentChannel(tx, scope, input.deliveryId, lines);
-  if (channel.status === "blocked") throw new DomainError(channel.reasonCode, 409);
-  const candidates = methods.filter((method) =>
-    (channel.status !== "mapped" ||
-      (channel.methodId === method.methodId && channel.methodVersion === method.methodVersion)) &&
-    methodMatches(source, input, method),
+  const channel =
+    verifiedChannel ??
+    (await resolveShipmentChannel(tx, scope, input.deliveryId, lines));
+  if (channel.status === "blocked")
+    throw new DomainError(channel.reasonCode, 409);
+  const warehouseId = methods.some((method) => method.warehouseId)
+    ? await committedWarehouse(tx, scope, input.deliveryId, lines)
+    : null;
+  const candidates = methods.filter(
+    (method) =>
+      (channel.status !== "mapped" ||
+        (channel.methodId === method.methodId &&
+          channel.methodVersion === method.methodVersion)) &&
+      (!method.warehouseId || method.warehouseId === warehouseId) &&
+      methodMatches(source, input, method),
   );
   if (channel.status === "mapped" && !candidates.length)
     throw new DomainError("COMMERCE_SHIPMENT_METHOD_CHANGED", 409);

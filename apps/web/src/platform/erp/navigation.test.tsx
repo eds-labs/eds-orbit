@@ -214,17 +214,19 @@ describe("ERP targets on the project route table", () => {
     expect(active("commerce-channels")?.id).toBe("commerce-channels");
   });
 
-  it("places makers and shipping configuration under ERP administration", () => {
+  it("groups shipping configuration in Shipping and keeps manufacturers in administration", () => {
     const ids = [
-      "manufacturers", "brands",
-      "shipping-methods", "shipping-rules", "shipping-carriers",
-      "shipping-accounts", "shipping-packaging",
+      "shipping-methods", "shipping-prices", "shipping-rules", "shipping-classes",
+      "shipping-carriers", "shipping-accounts", "shipping-senders", "shipping-packaging",
     ];
-    expect(
-      erpTargets.filter(({ area }) => area === "administration").map(({ id }) => id),
-    ).toEqual(expect.arrayContaining(ids));
-    expect(erpTargets.filter(({ area }) => area === "shipping").map(({ id }) => id))
-      .toEqual(["dispatch-workspace", "shipments", "supplier-dispatch"]);
+    expect(erpTargets.filter(({ group }) => group === "shippingSettings").map(({ id }) => id))
+      .toEqual(ids);
+    expect(erpTargets.filter(({ group }) => group === "shippingSettings").every(({ area }) => area === "shipping"))
+      .toBe(true);
+    expect(erpTargets.filter(({ area }) => area === "administration").map(({ id }) => id))
+      .toEqual(expect.arrayContaining(["manufacturers", "brands"]));
+    expect(erpTargets.filter(({ area, group }) => area === "shipping" && !group).map(({ id }) => id))
+      .toEqual(["shipping-dashboard", "dispatch-workspace", "shipments", "supplier-dispatch"]);
   });
 
   it("exposes dispatch only with the pilot flag and both owning modules", () => {
@@ -247,8 +249,8 @@ describe("ERP targets on the project route table", () => {
     const ids = [
       "warehouse-overview", "stock-movements", "replenishment",
       "goods-receipts", "pick-lists", "stock-transfers", "stock-counts",
-      "shipping-methods", "shipping-rules", "shipping-carriers",
-      "shipping-accounts", "shipping-packaging",
+      "shipping-dashboard", "shipping-methods", "shipping-prices", "shipping-rules", "shipping-classes",
+      "shipping-carriers", "shipping-accounts", "shipping-senders", "shipping-packaging",
     ];
     for (const id of ids) {
       const target = erpTargets.find((entry) => entry.id === id);

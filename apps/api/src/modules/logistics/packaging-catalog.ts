@@ -1,3 +1,4 @@
+import { assertShippingCurrencies } from "./shipping-currencies.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import { ids } from "../../../../../packages/module-contracts/src/domain-values.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
@@ -87,6 +88,7 @@ export async function createPackaging(
     }
     throw new DomainError("PACKAGING_CODE_CONFLICT", 409);
   }
+  await assertShippingCurrencies(tx, scope, [data.costCurrency]);
   await validatePackagingMaterial(
     tx,
     scope,
@@ -114,6 +116,8 @@ export async function updatePackaging(
   if (!row) throw new DomainError("NOT_FOUND", 404);
   if (row.version !== version)
     throw new DomainError("PACKAGING_VERSION_CONFLICT", 409);
+  if (data.costCurrency !== row.costCurrency || data.costAmount !== (row.costAmount?.toFixed() ?? null))
+    await assertShippingCurrencies(tx, scope, [data.costCurrency]);
   if (
     data.active ||
     data.materialArticleId !== row.materialArticleId ||

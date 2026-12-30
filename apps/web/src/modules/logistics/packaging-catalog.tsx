@@ -1,7 +1,8 @@
 "use client";
+import { shippingCurrencyOptions, useShippingCurrencies } from "./shipping-currencies";
 
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import { Alert, Button, Input, Loading, Select } from "@/components/ui/primitives";
 import { api, ApiError, patch, post, useResource } from "@/lib/api";
 import type { Packaging } from "../../../../../packages/schemas/src/logistics-packaging.ts";
 
@@ -186,6 +187,7 @@ function PackagingForm({
   cancel: () => void;
   saved: () => void;
 }) {
+  const currencies = useShippingCurrencies(path.replace(/\/packaging$/u, ""));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [article, setArticle] = useState<{
@@ -332,12 +334,11 @@ function PackagingForm({
           </label>
           <label>
             {L("Währung", "Currency")}{" "}
-            <Input
-              name="costCurrency"
-              maxLength={3}
-              pattern="[A-Za-z]{3}"
-              defaultValue={row?.costCurrency ?? ""}
-            />
+            <Select name="costCurrency" defaultValue={row?.costCurrency ?? ""}>
+              {shippingCurrencyOptions(currencies.data?.currencies, row?.costCurrency, L).map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </Select>
           </label>
         </div>
         <label>

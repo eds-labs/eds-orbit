@@ -22,6 +22,9 @@ export type TaxPosition = PreviewInput["lines"][number] & {
 
 export function taxDocumentMessage(code: string, L: Localize) {
   switch (code) {
+    case "SALES_SHIPPING_CHANGES_PAUSED":
+      return L("Änderungen an Frachtvereinbarungen sind vorübergehend pausiert.", "Changes to freight agreements are temporarily paused.");
+
     case "SALES_SHIPPING_CURRENCY_MISMATCH":
       return L("Die Währung der Versandart muss zur Auftragswährung passen.", "The shipping method currency must match the order currency.");
     case "SALES_SHIPPING_TAX_UNRESOLVED":

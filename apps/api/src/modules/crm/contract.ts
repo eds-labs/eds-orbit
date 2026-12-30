@@ -21,6 +21,7 @@ export {
   salesPartnerDocumentAddressProjection,
 } from "./sales-document-addresses.ts";
 export {
+  findOfferCompanyForPartner,
   offerCompanyForPartner,
   offerCompanyLinkProjection,
 } from "./offer-company.ts";

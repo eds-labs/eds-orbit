@@ -14,6 +14,7 @@ import {
   recordedDeliveryPositions,
 } from "./delivery-sources.ts";
 import { requireModule } from "./gate.ts";
+import { bindingFreightLines } from "./freight-agreement.ts";
 import { salesLineTotals } from "./line-amounts.ts";
 import { orderSource } from "./operations-context.ts";
 import {
@@ -114,8 +115,12 @@ async function offerOutput(tx: DbTx, scope: Scope, id: string) {
 
   const snapshot = retainedSnapshot(row.snapshot);
   const language = snapshot.contentLanguage ?? "en";
-  const amounts = snapshot.amounts ?? salesLineTotals(snapshot);
-  if (amounts.lines.length !== snapshot.lines.length)
+  const lines = snapshot.shippingAgreement?.tax?.status === "resolved"
+    ? [...snapshot.lines, ...bindingFreightLines(id, snapshot.shippingAgreement, language)]
+    : snapshot.lines;
+  const amounts = snapshot.shippingAgreement?.tax?.status === "resolved"
+    ? salesLineTotals({ currency: snapshot.currency, lines }) : snapshot.amounts ?? salesLineTotals(snapshot);
+  if (amounts.lines.length !== lines.length)
     return sourceUnavailable();
   const details = await offerDeliveryDetails(tx, scope, id);
   const releasedOn = (row.releasedAt ?? row.createdAt).toISOString().slice(0, 10);
@@ -133,7 +138,7 @@ async function offerOutput(tx: DbTx, scope: Scope, id: string) {
       shippingMethod: details?.shippingMethod?.name,
       currency: snapshot.currency,
       amounts,
-      lines: snapshot.lines,
+      lines,
     }),
   );
   return output(

@@ -31,13 +31,17 @@ const destinations = {
     ["stock-counts", "Stock counts", stock + "&stockOperation=counts"],
   ],
   Shipping: [
+    ["shipping-dashboard", "Dashboard", "/logistics?view=dashboard"],
     ["shipments", "Shipments", shipping],
   ],
-  "Shipping settings": [
+  Settings: [
     ["shipping-methods", "Shipping methods", "/logistics?view=methods"],
-    ["shipping-rules", "Shipping rules", "/logistics?view=rules"],
+    ["shipping-prices", "Shipping costs", "/logistics?view=prices"],
+    ["shipping-rules", "Shipping rules and zones", "/logistics?view=rules"],
+    ["shipping-classes", "Shipping classes", "/logistics?view=classes"],
     ["shipping-carriers", "Carriers", "/logistics?view=carriers"],
     ["shipping-accounts", "Carrier accounts", "/logistics?view=accounts"],
+    ["shipping-senders", "Sender profiles", "/logistics?view=senders"],
     ["shipping-packaging", "Packaging", "/logistics?view=packaging"],
   ],
 } as const;
@@ -67,11 +71,12 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
   await page.goto(erp);
 
   for (const [label, items] of Object.entries(destinations)) {
-    if (label === "Shipping settings") await expand(tree(page), "Administration");
+    if (label === "Settings") await expand(tree(page), "Shipping");
     await expand(tree(page), label);
     for (const [id, caption, route] of items) {
-      await expect(tree(page).getByRole("link", { name: caption, exact: true }))
-        .toHaveAttribute("href", deepLink(project, route, id));
+      const href = deepLink(project, route, id);
+      await expect(tree(page).locator(`a[href="${href}"]`))
+        .toHaveAccessibleName(caption);
     }
   }
 
@@ -101,13 +106,16 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
     ["Inventory", "Stock counts"],
     ["Inventory", "Goods receipts"],
     ["Inventory", "Pick lists"],
-    ["Shipping settings", "Shipping methods"],
-    ["Shipping settings", "Shipping rules"],
-    ["Shipping settings", "Carriers"],
-    ["Shipping settings", "Carrier accounts"],
-    ["Shipping settings", "Packaging"],
+    ["Settings", "Shipping methods"],
+    ["Settings", "Shipping costs"],
+    ["Settings", "Shipping rules and zones"],
+    ["Settings", "Shipping classes"],
+    ["Settings", "Carriers"],
+    ["Settings", "Carrier accounts"],
+    ["Settings", "Sender profiles"],
+    ["Settings", "Packaging"],
   ] as const) {
-    if (area === "Shipping settings") await expand(tree(page), "Administration");
+    if (area === "Settings") await expand(tree(page), "Shipping");
     await expand(tree(page), area);
     await tree(page).getByRole("link", { name: label, exact: true }).click();
     await expect(page.getByRole("heading", { name: label, exact: true, level: 1 }))
@@ -146,8 +154,8 @@ test("owner uses scoped warehouse and shipping workspaces in English and German"
   await expect(dialog).toBeVisible();
   await expand(dialog, "Lager");
   await expect(dialog.getByRole("link", { name: "Wareneingang", exact: true })).toBeVisible();
-  await expand(dialog, "Verwaltung");
-  await expand(dialog, "Versandeinstellungen");
+  await expand(dialog, "Versand");
+  await expand(dialog, "Einstellungen");
   await expect(dialog.getByRole("link", { name: "Versandkonten", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(mobile).toBeFocused();

@@ -8,18 +8,18 @@ import { DomainError } from "../../shared.ts";
 export const provisionalOfferCompanyKey = (partnerId: string) =>
   `\tSales partner ${partnerId}`;
 
-/** Sales calls this inside its locked project transaction, after resolving a
- * scoped customer profile. Existing documents keep their company reference. */
-export async function offerCompanyForPartner(
-  tx: DbTx,
-  s: Scope,
-  partnerId: string,
-) {
-  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
-  const existing = await tx.crmCompany.findFirst({
-    where: { ...tenant, counterpartyId: partnerId },
+export function findOfferCompanyForPartner(tx: DbTx, s: Scope, partnerId: string) {
+  return tx.crmCompany.findFirst({
+    where: { workspaceId: s.workspaceId, projectId: s.projectId, counterpartyId: partnerId },
     select: { id: true, counterpartyId: true },
   });
+}
+
+/** Sales calls this inside its locked project transaction, after resolving a
+ * scoped customer profile. Existing documents keep their company reference. */
+export async function offerCompanyForPartner(tx: DbTx, s: Scope, partnerId: string) {
+  const tenant = { workspaceId: s.workspaceId, projectId: s.projectId };
+  const existing = await findOfferCompanyForPartner(tx, s, partnerId);
   if (existing) return existing;
   const partner = await tx.financeCounterparty.findFirst({
     where: { ...tenant, id: partnerId },

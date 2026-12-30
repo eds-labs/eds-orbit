@@ -1,3 +1,4 @@
+import type { SalesShippingAgreement } from "../../../../../packages/schemas/src/sales-shipping-agreement.ts";
 import {
   salesQuantityDecimal,
   type SalesQuantity,
@@ -83,7 +84,11 @@ export function salesLineTotals({
   currency,
   lines,
   shippingCharge,
-}: SalesLineTotalsInput & { shippingCharge?: SalesOrderShippingCharge | undefined }): SalesLineTotalsView {
+  shippingAgreement,
+}: SalesLineTotalsInput & {
+  shippingCharge?: SalesOrderShippingCharge | undefined;
+  shippingAgreement?: SalesShippingAgreement | undefined;
+}): SalesLineTotalsView {
   const totals = { net: 0n, tax: 0n, gross: 0n, discount: 0n };
   const display = ({ net, tax, gross, discount }: typeof totals) => ({
     net: formatMicros(net, currency),
@@ -102,7 +107,8 @@ export function salesLineTotals({
       effectiveUnitNet: formatMicros(line.effectiveUnit, currency),
     };
   });
-  const shipping = shippingCharge && displaySalesShippingCharge(currency, shippingCharge);
+  const shipping = shippingAgreement ? displayShippingAgreement(currency, shippingAgreement)
+    : shippingCharge && displaySalesShippingCharge(currency, shippingCharge);
   if (shipping) {
     totals.net += parseAmount(shipping.net, currency);
     totals.tax += parseAmount(shipping.tax, currency);
@@ -122,5 +128,17 @@ export function displaySalesShippingCharge(
     tax: formatMicros(tax, currency),
     gross: formatMicros(net + tax, currency),
     taxBasisPoints: charge.taxBasisPoints,
+  };
+}
+
+export function displayShippingAgreement(currency: SalesCurrency, agreement: SalesShippingAgreement) {
+  if (agreement.tax?.status !== "resolved") return undefined;
+  const { groups } = agreement.tax;
+  const total = (key: "net" | "tax" | "gross") => formatMicros(
+    groups.reduce((sum, group) => sum + parseAmount(group[key], currency), 0n), currency,
+  );
+  return {
+    net: total("net"), tax: total("tax"), gross: total("gross"),
+    ...(groups.length === 1 && { taxBasisPoints: groups[0]!.basisPoints }),
   };
 }

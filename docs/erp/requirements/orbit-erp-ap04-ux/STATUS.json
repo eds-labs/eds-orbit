@@ -1,0 +1,436 @@
+{
+  "schema_version": 1,
+  "package": "orbit-erp-ap04-ux",
+  "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+  "current_task": null,
+  "next_task": null,
+  "tasks": [
+    {
+      "id": "AP04-UX.00",
+      "title": "Architecture and integration plan",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "approved_plan",
+      "implementation_commit": null,
+      "dependencies": [],
+      "verification": {
+        "acceptance": "planning_approved",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.01",
+      "title": "Carriers and accounts",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "221bef62",
+      "dependencies": [
+        "AP04-UX.00"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "../../ROADMAP.md#ap04-ux01--carrier-and-account-configuration",
+        "tests": {
+          "postgresql_and_integration": 145,
+          "focused": 27,
+          "browser": 8
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.02",
+      "title": "Independent shipping methods",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "71c73443",
+      "dependencies": [
+        "AP04-UX.01"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.02.md",
+        "tests": {
+          "affected_api_and_postgresql": 72,
+          "browser": 4,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.03",
+      "title": "Shipping price profiles",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "d7a8c677",
+      "dependencies": [
+        "AP04-UX.02"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.03.md",
+        "tests": {
+          "focused": 12,
+          "postgresql_migration_and_grants": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.04",
+      "title": "Tariff evaluation and simulator",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "ca6a9469",
+      "dependencies": [
+        "AP04-UX.03"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.04.md",
+        "tests": {
+          "focused": 13,
+          "browser": 2,
+          "typecheck": "passed",
+          "web_build": "passed",
+          "route_matrix": 8
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.05",
+      "title": "Currencies and freight tax",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "ae4cb29d",
+      "dependencies": [
+        "AP04-UX.04"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.05.md",
+        "tests": {
+          "focused": 21,
+          "browser": 2,
+          "lint": "passed",
+          "web_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.06",
+      "title": "Sales, workflows, Commerce and Packtisch",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "7df398d7",
+      "dependencies": [
+        "AP04-UX.05"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.06.md",
+        "tests": {
+          "focused": 57,
+          "native_competing_issuance": "passed",
+          "official_kosit": "passed",
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed",
+          "browser": 4,
+          "manual_price_permission": "passed",
+          "ap08_browser_followup": "passed_in_ap04_ux_09_f5"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.07",
+      "title": "Internal shipping costs",
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "14f5e1ba",
+      "dependencies": [
+        "AP04-UX.06"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.07.md",
+        "tests": {
+          "postgresql": 21,
+          "browser": 4,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed",
+          "upgrade_isolated": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.08",
+      "title": "ODS and Orbit Studio",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "799f3471",
+      "dependencies": [
+        "AP04-UX.07"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.08.md",
+        "tests": {
+          "focused": 21,
+          "post_merge": 28,
+          "browser": 5,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build": "passed",
+          "ods_scoped_axe": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09",
+      "title": "Full integration and acceptance",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/09",
+      "dependencies": [
+        "AP04-UX.08"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.md",
+        "tests": {
+          "native_mixed_invoice_pdf_and_kosit_correction": "passed",
+          "rls_profile_schema_and_grants": "passed",
+          "fresh_postgresql_schema": "passed",
+          "legacy_data_snapshot_comparison": "passed",
+          "upgrade_idempotence_and_rollback": "passed",
+          "public_v1_openapi_byte_comparison": "passed",
+          "focused_units": 35,
+          "typecheck": "passed",
+          "lint": "passed",
+          "web_build_ap04_ux_08": "passed",
+          "compose_and_secret_scan": "passed",
+          "orbit_acceptance_and_ods_release": "repository_shards_and_ods_verified",
+          "full_browser_matrix": "passed",
+          "backup_restore": "passed",
+          "fixed_studio_candidate": "68630a34",
+          "production_web_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null,
+      "next_step": "Await explicit approval before integration on main or deployment."
+    },
+    {
+      "id": "AP04-UX.09.F1",
+      "title": "Test infrastructure",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "2407f926",
+      "dependencies": [
+        "AP04-UX.09"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F1.md",
+        "tests": {
+          "dedicated_postgresql_redis_and_role_smoke": "passed",
+          "guarded_restart_and_labelled_teardown": "passed",
+          "host_capacity_followup_and_teardown": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F2",
+      "title": "Sales freight controls",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "52fb4182",
+      "dependencies": [
+        "AP04-UX.09.F1"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F2.md",
+        "tests": {
+          "native_sales_integration": 29,
+          "chromium_and_webkit": 4,
+          "production_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F3",
+      "title": "Data upgrade",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "c309f79f",
+      "dependencies": [
+        "AP04-UX.09.F2"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F3.md",
+        "tests": {
+          "migration_ledger": 245,
+          "historical_data_and_idempotence": "passed",
+          "repeated_upgrade": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F4",
+      "title": "Compatible rollback",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "d320a8e1",
+      "dependencies": [
+        "AP04-UX.09.F3"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F4.md",
+        "tests": {
+          "same_record_document_bytes_and_kosit": "passed",
+          "previous_runtime_regressions": 19,
+          "paused_write_restored_preview": "passed",
+          "updated_packtisch_rollback_runtime": 20,
+          "archived_bytes_on_updated_artifact": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F5",
+      "title": "Complete Orbit Acceptance",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "locally_accepted",
+      "implementation_commit": "998b1c65",
+      "dependencies": [
+        "AP04-UX.09.F4"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F5.md",
+        "tests": {
+          "first_shard_passed": 3967,
+          "first_shard_failed": 5,
+          "first_shard_skipped": 15,
+          "targeted_failed_cases_after_correction": "passed",
+          "second_shard_passed": 3532,
+          "second_shard_skipped": 28,
+          "third_shard_passed": 3110,
+          "third_shard_skipped": 6,
+          "production_build": "passed",
+          "typecheck": "passed",
+          "lint": "passed",
+          "migration_replay": "passed",
+          "failures_rerun": 47,
+          "corrected_native": 33,
+          "native_repository_cases_passed": 10614,
+          "native_repository_cases_skipped": 49,
+          "browser_xrechnung": 4,
+          "chromium_workflow": 14,
+          "chromium_commerce": 3,
+          "browser_shipping_operations": 2,
+          "webkit_workflow": 14,
+          "webkit_commerce": 3,
+          "offer_lifecycle_and_pdf_browser": 8,
+          "offer_to_invoice_with_synthetic_mail_browser": 2,
+          "packtisch_browser": 10,
+          "backup_restore": "passed",
+          "chromium_shipping_master_replay": 2,
+          "packtisch_build": "passed",
+          "packtisch_unit": 4,
+          "default_sidebar_browser": 17,
+          "pricing_browser": 1,
+          "warehouse_browser": 3,
+          "standard_browser_chromium_passed": 144,
+          "standard_browser_chromium_skipped": 501,
+          "standard_browser_chromium_failed": 0
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F6",
+      "title": "ODS and Studio matrix",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "locally_accepted",
+      "implementation_commit": "bf732aa5",
+      "dependencies": [
+        "AP04-UX.09.F5"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F6.md",
+        "tests": {
+          "unchanged_main_literal_size_findings": 6,
+          "design_delivery": "passed",
+          "scoped_shipping_axe": "passed",
+          "webkit_studio_overflow": "reproduced_on_main_and_fixed_locally",
+          "ods_release_studio_on": 62,
+          "ods_release_studio_off": 3,
+          "studio_and_warehouse_chromium": 3,
+          "studio_and_warehouse_webkit": 3,
+          "verified_candidate": "68630a34"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F7",
+      "title": "Local main integration assessment",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "integrated_locally_pending_approval",
+      "implementation_commit": "e3d5441f",
+      "dependencies": [
+        "AP04-UX.09.F6"
+      ],
+      "verification": {
+        "acceptance": "go",
+        "evidence": "evidence/AP04-UX.09.F7.md",
+        "tests": {
+          "main_ancestor": "integrated_locally",
+          "public_v1_runtime_and_tracked_baseline": "passed",
+          "migration_replay_sql_unchanged": "passed",
+          "updated_rollback_replay": "passed",
+          "origin_main_rechecked": "90259350eab8c19bc9e03962a6f44564d49e477f",
+          "verified_candidate": "68630a34"
+        }
+      },
+      "open_items": [],
+      "blocker": null,
+      "next_step": "Await explicit approval before integration on main or deployment."
+    }
+  ],
+  "release_recommendation": "go"
+}

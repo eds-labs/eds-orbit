@@ -1,11 +1,11 @@
 import {
   closeDraftBillingAddress,
+  createTaxedDraftService,
   revealDraftBillingAddress,
   saveAndCloseOrderDraft,
 } from "./ap08-order-workspace-helpers";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { emptyCompanyProfile } from "../../../packages/schemas/src/project-company-data";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import type { SalesRecord } from "../../../packages/schemas/src/sales-record";
 import {
@@ -248,52 +248,6 @@ async function newDraft(page: Page) {
   return editor;
 }
 
-async function createTaxedService(page: Page) {
-  const { draftProjectId } = fixture();
-  const project = `/api/projects/${draftProjectId}`;
-  await body(await mutate(page, `${project}/modules/inventory`, { enabled: true }, "PUT"));
-
-  const sales = `${project}/finance/sales`;
-  const issuers = await body<{ items: { id: string }[] }>(
-    await page.request.get(`${sales}/confirmation-issuers`),
-  );
-  if (!issuers.items.length) {
-    const companyData = `/api/management/projects/${draftProjectId}/company-data`;
-    const { version } = await body<{ version: number }>(await page.request.get(companyData));
-    await body(await mutate(page, companyData, {
-      version,
-      profile: {
-        ...emptyCompanyProfile,
-        legalName: "Synthetic workspace seller",
-        address: {
-          ...emptyCompanyProfile.address,
-          street: address.street,
-          postalCode: address.postalCode,
-          city: address.city,
-          country: address.countryCode,
-        },
-      },
-    }, "PUT"));
-    await body(await mutate(page, `${sales}/issuer-releases`, {
-      profileVersion: version + 1,
-      confirmed: true,
-      fields: ["legalName", "address"],
-    }));
-  }
-
-  const { items } = await body<{ items: { id: string; managedKind?: string | null }[] }>(
-    await page.request.get(`${project}/inventory/tax-classes`),
-  );
-  const taxClassId = items.find(({ managedKind }) => managedKind === "standard")?.id;
-  expect(taxClassId).toBeTruthy();
-  const sku = `UX12-SERVICE-${randomUUID().slice(0, 8).toUpperCase()}`;
-  const { id } = await body<{ id: string }>(await mutate(page, `${project}/inventory/articles`, {
-    sku, name: "Synthetic installation service", baseUnitCode: "h", activate: true,
-    master: { articleType: "service", stockMode: "none", taxClassId },
-  }));
-  return { id, sku };
-}
-
 async function fillNewDraft(editor: Locator, description: string, article: { id: string; sku: string }) {
   await chooseSalesCustomer(
     editor.getByRole("combobox", { name: "Customer", exact: true }),
@@ -364,7 +318,7 @@ test.describe("live order workspace", () => {
     await contextToggle.press("Enter");
     await expect(orderSections).toBeHidden();
 
-    const article = await createTaxedService(page);
+    const article = await createTaxedDraftService(page, fixture().draftProjectId, address);
     await fillNewDraft(editor, "New integrated service", article);
     const save = responseAt(page, drafts, "POST");
     await editor

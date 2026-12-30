@@ -1,3 +1,4 @@
+import { freightForDelivery, isAgreementFreight } from "./freight-agreement.ts";
 import { assertPackDelivery } from "../../platform/packtisch/assignments.ts";
 import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import {
@@ -366,6 +367,11 @@ async function verifyDispatchSelection(
   const proposed = new Map(
     input.lines.map(({ lineId, quantity }) => [lineId, quantity]),
   );
+  const nativeFreight = freightForDelivery(order, input.lines);
+  const included = new Set(nativeFreight.map(({ lineId }) => lineId));
+  for (const line of order.lines) {
+    if (included.has(line.id) && isAgreementFreight(order, line)) proposed.delete(line.id);
+  }
   if (selection.freight) {
     const { id, outstanding } = selection.freight;
     if (compareSalesQuantities(proposed.get(id) ?? 0, outstanding) !== 0)
@@ -468,7 +474,9 @@ export async function prepareDeliveryPlan(
   const free = balancesFor(stock);
   const remaining = new Map(free);
   const byId = new Map(order.lines.map((line) => [line.id, line]));
-  const selected = input.lines.map(({ lineId, quantity }) => {
+  const planned = freightForDelivery(order, input.lines);
+  if (planned.length > 100) throw new DomainError("SALES_SHIPPING_LINE_LIMIT", 422);
+  const selected = planned.map(({ lineId, quantity }) => {
     const line = byId.get(lineId);
     if (!line) throw new DomainError("NOT_FOUND", 404);
     if (
@@ -538,7 +546,7 @@ export async function prepareDeliveryPlan(
   await assertDeliveryMatchesPick(tx, s, order, {
     destination,
     shippingMethodId: shippingMethod?.id,
-    lines: input.lines,
+    lines: planned,
   });
   await assertDeliveryShippingMethodTax(
     tx,
@@ -713,7 +721,7 @@ export async function bookDelivery(
     s,
     plan.order,
     plan.destination,
-    plan.selected.every(({ line }) => physicalLine(line)),
+    plan.selected.every(({ line }) => physicalLine(line) || isAgreementFreight(plan.order, line)),
   );
 
   await bookOrderReservations(
@@ -738,7 +746,7 @@ export async function bookDelivery(
     },
     { requestHash },
   );
-  await completeDeliveryOrder(tx, s, plan.order, input.lines);
+  await completeDeliveryOrder(tx, s, plan.order, plan.preview.lines);
   return bookingView(delivery);
 }
 

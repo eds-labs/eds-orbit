@@ -326,7 +326,7 @@ try {
   await migrator.query('GRANT SELECT,INSERT ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT UPDATE ("deliveryId","shipmentId","releaseHash","dispatchHash","cancelHash",state,version,quote) ON "LogisticsDirectFulfillment" TO orbit_app');
   await migrator.query('GRANT SELECT,INSERT ON "FinanceTrackingEvent","FinanceShipment","FinanceReturnCase","CustomerPortalMember","CustomerPortalGrant" TO orbit_app');
-  await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency",status,"lastEventAt",parcel,lines,"workflowVersion","cancellationState",cancellation,"handedOverAt","workflowTrackingCheckedAt") ON "FinanceShipment" TO orbit_app');
+  await migrator.query('GRANT UPDATE ("bookingState","leaseToken","leaseUntil","labelFileId","bookingId","trackingNumber","costMinor","currency","costBasis",status,"lastEventAt",parcel,lines,"workflowVersion","cancellationState",cancellation,"handedOverAt","workflowTrackingCheckedAt") ON "FinanceShipment" TO orbit_app');
   await migrator.query('GRANT UPDATE (state,"receivedAt") ON "FinanceReturnCase" TO orbit_app');
   await migrator.query(
     'GRANT SELECT,INSERT ON "LogisticsReturnLine","LogisticsReturnReceipt","LogisticsReturnReceiptLine","LogisticsReturnDisposition","LogisticsReturnDispositionLine","LogisticsReturnReplacement" TO orbit_app',
@@ -466,6 +466,10 @@ try {
     END IF;
     IF to_regclass('public."LogisticsShipmentTariff"') IS NOT NULL THEN
       GRANT SELECT, INSERT ON "LogisticsShippingZone", "LogisticsShippingRule", "LogisticsShippingRuleRevision", "LogisticsShipmentTariff" TO orbit_app;
+      GRANT SELECT, INSERT ON "LogisticsShippingProfile", "LogisticsShippingProfileRevision", "LogisticsShippingProfileBinding" TO orbit_app;
+      GRANT UPDATE ("draft", "version") ON "LogisticsShippingProfile" TO orbit_app;
+      GRANT UPDATE ("profileId") ON "LogisticsShippingProfileBinding" TO orbit_app;
+      GRANT DELETE ON "LogisticsShippingProfileBinding" TO orbit_app;
       GRANT UPDATE (name, countries, active, version) ON "LogisticsShippingZone" TO orbit_app;
     END IF;
     IF to_regclass('public."InventoryCountSession"') IS NOT NULL THEN

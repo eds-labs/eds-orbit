@@ -104,9 +104,8 @@ jobs:
             # Retain metadata in host proc-macro dylibs with newer Apple linkers.
             export CARGO_PROFILE_RELEASE_STRIP=none
           fi
-          pnpm --filter @orbit/desktop-packtisch tauri build --ci \
-            --config src-tauri/tauri.beta.conf.json --bundles "$ORBIT_BUILD_BUNDLE" \
-            --features distribution --target "$ORBIT_BUILD_TARGET" -- --locked
+          pnpm --filter @orbit/desktop-packtisch tauri build --ci --config src-tauri/tauri.beta.conf.json --bundles \
+            "$ORBIT_BUILD_BUNDLE" --features distribution --target "$ORBIT_BUILD_TARGET" -- --locked
           git diff --exit-code -- Cargo.lock pnpm-lock.yaml
       - run: node scripts/desktop-release.mjs collect "$ORBIT_BUILD_PLATFORM"
       - name: Launch the macOS app from the DMG

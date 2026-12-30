@@ -148,6 +148,7 @@ export async function resolveOrderDraftTerms(
   if (!input) return previous;
   const {
     contentLanguage,
+    freight,
     shippingAddress,
     paymentMethodId,
     paymentTermId,
@@ -202,6 +203,7 @@ export async function resolveOrderDraftTerms(
     shippingAddress === undefined ? previous?.shippingAddress : shippingAddress;
   return {
     ...(language && { contentLanguage: language }),
+    ...(freight !== undefined ? { freight } : previous?.freight !== undefined ? { freight: previous.freight } : {}),
     ...(shipping !== undefined && { shippingAddress: shipping }),
     ...(paymentConditions && { paymentConditions }),
     ...(delivery && { deliveryDetails: delivery }),

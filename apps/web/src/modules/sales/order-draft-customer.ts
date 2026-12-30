@@ -1,3 +1,4 @@
+import { freightTerms, freightValues, type FreightValues } from "./freight-values";
 import type {
   SalesOrderDraftAddress,
   SalesOrderDraftCustomerDefaults,
@@ -35,6 +36,7 @@ export type DraftCustomerValues = {
   paymentMethod: DraftPaymentChoice | null;
   paymentTerm: DraftPaymentChoice | null;
   shippingMethodId?: string;
+  freight?: FreightValues;
   deliveryTerms: string;
   dispatchInstructions: string;
 };
@@ -86,6 +88,7 @@ export function draftCustomerValues(
     paymentMethod: paymentChoice(terms?.paymentConditions?.method),
     paymentTerm: paymentChoice(terms?.paymentConditions?.term),
     shippingMethodId: terms?.deliveryDetails?.shippingMethod?.id,
+    ...(terms?.freight && { freight: freightValues(terms.freight) }),
     deliveryTerms: terms?.deliveryDetails?.deliveryTerms ?? "",
     dispatchInstructions: terms?.deliveryDetails?.dispatchInstructions ?? "",
   };
@@ -133,7 +136,12 @@ export function applyDraftCustomerDefaults<T extends DraftCustomerValues>(
 export function serializeDraftCustomerTerms(
   values: DraftCustomerValues,
 ): SalesOrderDraftTermsInput {
+  const freight = values.freight;
+  const amount = freight?.amount.trim();
   return {
+    ...(values.shippingMethodId && freight && (freight.packages || amount || freight.reason.trim()) && {
+      freight: freightTerms(freight, values.currency),
+    }),
     ...(values.contentLanguage && { contentLanguage: values.contentLanguage }),
     ...(values.shippingAddress && {
       shippingAddress:
@@ -187,6 +195,9 @@ export function patchDraftCustomerTerms(
       paymentTermId: current?.paymentTermId ?? null,
     }),
     ...(current?.shippingMethodId !== prior?.shippingMethodId && { shippingMethodId: current?.shippingMethodId ?? null }),
+    ...(JSON.stringify(current?.freight) !== JSON.stringify(prior?.freight) && {
+      freight: current?.freight ?? null,
+    }),
     ...(refreshPayment && { refreshPaymentConditions: true }),
     ...(Object.keys(deliveryDetails).length > 0 && { deliveryDetails }),
   };

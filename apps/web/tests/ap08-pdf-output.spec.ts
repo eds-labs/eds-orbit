@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type * as PdfJs from "pdfjs-dist";
 import type { SalesOutput, SalesOutputKind } from "../../../packages/schemas/src/sales-document-output";
+import { expectNativePrint, expectPdfPreviewBytes } from "./ap08-pdf-helpers";
 import { body, fixture } from "./ap08-invoice-helpers";
 import { expect, test } from "./fixtures";
 import { createPdfChain, lineLabel } from "./ap08-pdf-chain";
@@ -32,7 +33,7 @@ async function parsedPdf(bytes: Buffer) {
 
 test.skip(!ready, "needs the isolated AP08 fixture");
 
-test("uses one exact multipage PDF for preview, download and native print entry", async ({ page, context, browserName }, info) => {
+test("uses one exact multipage PDF for preview, download and native print entry", async ({ page }, info) => {
   test.setTimeout(180_000);
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -82,7 +83,7 @@ test("uses one exact multipage PDF for preview, download and native print entry"
     await view.click();
     const modal = page.getByRole("dialog", { name: "PDF preview", exact: true });
     const response = await previewResponse;
-    expect(await response.body()).toEqual(originalBytes);
+    expect(response.status()).toBe(200);
     expect(new URL(response.url()).searchParams.get("sha256")).toBe(document.sha256);
     await expect(modal).toContainText(document.reference);
     await expect(modal).toContainText(document.language);
@@ -90,14 +91,7 @@ test("uses one exact multipage PDF for preview, download and native print entry"
       await expect(modal).toContainText(`Revision ${document.revision}`);
     if (document.documentDate)
       await expect(modal.locator("time")).toHaveAttribute("datetime", document.documentDate);
-    const frame = modal.getByTestId("sales-document-pdf-frame");
-    if (await page.evaluate(() => navigator.pdfViewerEnabled)) {
-      await expect(frame).toHaveAttribute("src", /^blob:/u);
-    } else {
-      await expect(frame).toHaveCount(0);
-      await expect(modal.getByText("This browser does not support embedded PDF preview.")).toBeVisible();
-      await expect(modal.getByRole("link", { name: "Open PDF in new tab", exact: true })).toBeVisible();
-    }
+    await expectPdfPreviewBytes(page, modal, response.url(), originalBytes);
     await modal.screenshot({ path: info.outputPath(`${kind}-viewer.png`) });
     await page.keyboard.press("Escape");
 
@@ -118,22 +112,7 @@ test("uses one exact multipage PDF for preview, download and native print entry"
     const target = new URL((await printLink.getAttribute("href"))!, page.url());
     expect(target.pathname).toBe(path + "/pdf");
     expect(target.searchParams.get("sha256")).toBe(document.sha256);
-    const opened = context.waitForEvent("page");
-    if (browserName === "webkit") {
-      // Playwright's WebKit port hands the top-level inline PDF to its download
-      // fallback. The registered browser download must contain the same PDF.
-      const fallback = page.waitForEvent("download", (item) => item.url() === target.href);
-      await printLink.click();
-      const received = await fallback;
-      expect(received.suggestedFilename()).toBe(document.filename);
-      expect(readFileSync((await received.path())!)).toEqual(originalBytes);
-      await (await opened).close();
-    } else {
-      await printLink.click();
-      const pdfTab = await opened;
-      await expect(pdfTab).toHaveURL(target.href);
-      await pdfTab.close();
-    }
+    await expectNativePrint(page, printLink, target, document, originalBytes);
     await page.keyboard.press("Escape");
 
     const after = await page.request.get(path + "/pdf");

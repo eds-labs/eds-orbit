@@ -1,3 +1,4 @@
+import { isAgreementFreight } from "./freight-agreement.ts";
 import { z } from "zod";
 import {
   scoped,
@@ -142,7 +143,7 @@ async function eligibleSource(tx: DbTx, s: Scope, order: Order) {
     ? orderShippingChargeLineId(order.id)
     : null;
   const outstanding = order.lines.filter((line) =>
-    positive(line.outstanding) &&
+    positive(line.outstanding) && !isAgreementFreight(order, line) &&
     (!freightLineId || line.sourceDraftLineId !== freightLineId),
   );
   return Boolean(outstanding.length) &&

@@ -1,3 +1,4 @@
+import { salesFreightReview } from "./sales-shipping-agreement.ts";
 import { salesOrderListItem } from "./sales-order-list.ts";
 import { salesOrderDraftReference } from "./sales-order-reference.ts";
 import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
@@ -113,6 +114,7 @@ export const salesRecordView = z.object({
     .pick({ net: true, tax: true, gross: true })
     .extend({ currency: salesCurrencies })
     .optional(),
+  customerFreight: salesFreightReview.optional(),
   availability: salesOrderListItem.shape.availability.optional(),
   shippingStatus: salesOrderListItem.shape.shippingStatus.optional(),
   stockReviewRequired: z.literal(true).optional(),

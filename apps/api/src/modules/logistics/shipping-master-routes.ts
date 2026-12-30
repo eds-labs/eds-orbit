@@ -11,6 +11,8 @@ import {
   patchShippingCarrier,
   patchShippingMethod,
   patchShippingSender,
+  shippingAccountConnectionOptions,
+  shippingAccountConnectionQuery,
   shippingAccountView,
   shippingCarrierView,
   shippingMethodView,
@@ -29,6 +31,7 @@ import { inModule } from "./http.ts";
 import { READ, SETTINGS } from "./permissions.ts";
 import {
   attachShippingCarrierLogo,
+  listShippingAccountConnections,
   listShippingAccounts,
   listShippingCarriers,
   listShippingMethods,
@@ -54,11 +57,12 @@ function contract(schema: z.ZodType, io: "input" | "output") {
   return definition;
 }
 
-function routeOptions(view: z.ZodType, body?: z.ZodType) {
+function routeOptions(view: z.ZodType, body?: z.ZodType, query?: z.ZodType) {
   return {
     config: { openApiResponse: "declared" as const },
     schema: {
       ...(body && { body: contract(body, "input") }),
+      ...(query && { querystring: contract(query, "input") }),
       response: { 200: contract(view, "output") },
     },
     validatorCompiler: () => (value: unknown) => ({ value }),
@@ -111,6 +115,28 @@ export const shippingMasterRoutes: RoutesContribution = ({ app, auth }) => {
     patchShippingAccount,
     listShippingAccounts,
     saveShippingAccount,
+  );
+  app.get(
+    `${base}/accounts/connection-options`,
+    routeOptions(
+      shippingAccountConnectionOptions,
+      undefined,
+      shippingAccountConnectionQuery,
+    ),
+    (req, reply) => {
+      reply.header("Cache-Control", "private, no-store");
+      return inModule(auth, req, SETTINGS, (tx, scope) => {
+        const { carrierId, environment } = shippingAccountConnectionQuery.parse(
+          req.query,
+        );
+        return listShippingAccountConnections(
+          tx,
+          scope,
+          carrierId,
+          environment,
+        );
+      });
+    },
   );
   collection(
     "senders",

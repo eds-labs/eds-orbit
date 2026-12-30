@@ -1,4 +1,5 @@
 import { salesLineTaxEvidence, salesTaxContext } from "./sales-tax.ts";
+import { salesShippingAgreement, shippingAgreementTerms } from "./sales-shipping-agreement.ts";
 import { salesOrderCustomerReferences } from "./sales-order-customer-references.ts";
 import { z } from "zod";
 import { selectedPaymentConditions } from "./payment-conditions.ts";
@@ -53,6 +54,7 @@ export const salesOrderDraftAddress = z.strictObject({
 });
 
 const draftTermFields = {
+  freight: shippingAgreementTerms.nullable().optional(),
   contentLanguage: languageCode.optional(),
   shippingAddress: z.union([salesOrderDraftAddress, z.literal("billing")]).nullable().optional(),
 };
@@ -235,6 +237,7 @@ export const salesOrderDraftPatch = draftFields.partial().extend({
 
 export const salesOrderDraftSnapshot = draftFields.extend({
   schemaVersion: z.literal(1),
+  shippingAgreement: salesShippingAgreement.optional(),
   shippingCharge: salesOrderShippingCharge.optional(),
   terms: salesOrderDraftTerms.optional(),
   lines: draftLines(storedLine),
@@ -242,6 +245,7 @@ export const salesOrderDraftSnapshot = draftFields.extend({
 });
 
 export const salesOrderDraftView = draftFields.extend({
+  shippingAgreement: salesShippingAgreement.optional(),
   terms: salesOrderDraftTerms.optional(),
   processProfile: salesOrderProcessProfile.optional(),
   discountApproval: salesDiscountApprovalView.optional(),

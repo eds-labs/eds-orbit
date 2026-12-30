@@ -13,6 +13,8 @@ type XRechnungLine = {
   unitCode: string;
   unitNet: string;
   net: string;
+  tax?: string;
+  taxBasisPoints?: 700 | 1900;
 };
 
 /** The normalized, frozen source of the approved domestic EUR pilot. */
@@ -98,11 +100,11 @@ function party(p: XRechnungParty, supplier?: XRechnungDocument["issuer"]) {
     </cac:${role}>`;
 }
 
-function vat(category: "TaxCategory" | "ClassifiedTaxCategory") {
+function vat(category: "TaxCategory" | "ClassifiedTaxCategory", rate: number) {
   return `
     <cac:${category}>
       <cbc:ID>S</cbc:ID>
-      <cbc:Percent>19</cbc:Percent>
+      <cbc:Percent>${rate / 100}</cbc:Percent>
       <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
     </cac:${category}>`;
 }
@@ -116,7 +118,7 @@ function line(item: XRechnungLine, root: "Invoice" | "CreditNote") {
       ${eur("LineExtensionAmount", item.net)}
       <cac:Item>
         ${basic("Name", item.description)}
-        ${vat("ClassifiedTaxCategory")}
+        ${vat("ClassifiedTaxCategory", item.taxBasisPoints ?? 1900)}
       </cac:Item>
       <cac:Price>${eur("PriceAmount", item.unitNet)}</cac:Price>
     </cac:${root}Line>`;
@@ -126,6 +128,17 @@ export function renderXRechnung(document: XRechnungDocument): string {
   const { totals, original } = document;
   const invoice = document.kind === "invoice";
   const root = invoice ? "Invoice" : "CreditNote";
+  const subtotals = new Map<number, { net: bigint; tax: bigint }>();
+  const cents = (value: string) => BigInt(value.replace(".", ""));
+  const money = (value: bigint) => `${value / 100n}.${String(value % 100n).padStart(2, "0")}`;
+  if (document.lines.every(({ tax }) => tax !== undefined)) {
+    for (const { net, tax, taxBasisPoints = 1900 } of document.lines) {
+      const current = subtotals.get(taxBasisPoints) ?? { net: 0n, tax: 0n };
+      subtotals.set(taxBasisPoints, { net: current.net + cents(net), tax: current.tax + cents(tax!) });
+    }
+  } else {
+    subtotals.set(1900, { net: cents(totals.net), tax: cents(totals.tax) });
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>
 <ubl:${root} xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:${root}-2"
   xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -166,11 +179,11 @@ export function renderXRechnung(document: XRechnungDocument): string {
     }
     <cac:TaxTotal>
       ${eur("TaxAmount", totals.tax)}
-      <cac:TaxSubtotal>
-        ${eur("TaxableAmount", totals.net)}
-        ${eur("TaxAmount", totals.tax)}
-        ${vat("TaxCategory")}
-      </cac:TaxSubtotal>
+      ${[...subtotals].sort(([left], [right]) => left - right).map(([rate, subtotal]) => `<cac:TaxSubtotal>
+        ${eur("TaxableAmount", money(subtotal.net))}
+        ${eur("TaxAmount", money(subtotal.tax))}
+        ${vat("TaxCategory", rate)}
+      </cac:TaxSubtotal>`).join("")}
     </cac:TaxTotal>
     <cac:LegalMonetaryTotal>
       ${eur("LineExtensionAmount", totals.net)}

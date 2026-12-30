@@ -360,7 +360,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ).statusCode,
       ).toBe(400);
       expect(
-        (await call("editor", "POST", path + "/dispatch", withTracking)).statusCode,
+        (await call("editor", "POST", path + "/dispatch", withTracking))
+          .statusCode,
       ).toBe(403);
       const [dispatched, replay] = await Promise.all([
         result<ManagedShipmentView>(
@@ -371,7 +372,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         ),
       ]);
       expect(dispatched).toEqual(replay);
-      expect(await result(call("editor", "GET", path + "/method"))).toMatchObject({
+      expect(
+        await result(call("editor", "GET", path + "/method")),
+      ).toMatchObject({
         shipmentId: view.shipmentId,
         status: "in_transit",
         actualCost: null,
@@ -379,7 +382,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const overview = await result<{ shipments: Array<{ id: string }> }>(
         call("editor", "GET", `/api/projects/${f.projectId}/finance/shipping`),
       );
-      expect(overview.shipments.find(({ id }) => id === view.shipmentId)).toMatchObject({
+      expect(
+        overview.shipments.find(({ id }) => id === view.shipmentId),
+      ).toMatchObject({
         costMinor: null,
         currency: null,
         actualCost: null,
@@ -572,19 +577,21 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           })
         ).statusCode,
       ).toBe(409);
-      expect(await result(call("editor", "POST", path, command))).toMatchObject({
-        status: "delivered",
-        bookingState: "pickup_completed",
-        trackingNumber: null,
-        trackingUrl: null,
-        labelFileId: null,
-        method: {
-          type: "pickup",
-          carrierId: null,
-          accountId: null,
-          environment: null,
+      expect(await result(call("editor", "POST", path, command))).toMatchObject(
+        {
+          status: "delivered",
+          bookingState: "pickup_completed",
+          trackingNumber: null,
+          trackingUrl: null,
+          labelFileId: null,
+          method: {
+            type: "pickup",
+            carrierId: null,
+            accountId: null,
+            environment: null,
+          },
         },
-      });
+      );
       await f.run(async (tx) =>
         expect(
           await tx.financeShipment.findUniqueOrThrow({
@@ -716,5 +723,115 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         setShippingCarrierForTests(null);
       }
     }, 30_000);
+    it("hands over a manual shipment without a carrier account or product", async () => {
+      const sender = await result<{ id: string }>(
+        call("owner", "POST", "/master/senders", {
+          code: "OWN-DISPATCH",
+          name: "Own dispatch site",
+          address: f.parcel.sender,
+        }),
+      );
+      const order = await f.run(async (tx, scope) => {
+        const offer = await sales.createOffer(tx, scope, {
+          ...f.offerInput,
+          externalKey: "own-delivery-test",
+        });
+        await sales.acceptOffer(tx, scope, offer.id);
+        const row = await sales.createOrder(tx, scope, offer.id);
+        await sales.reserve(tx, scope, row.id, {
+          externalKey: "own-delivery-reservation",
+          lines: [{ lineId: row.lines[0]!.id, quantity: 1 }],
+        });
+        return row;
+      });
+      const lineId = order.lines[0]!.id;
+      const warehouseId = await f.run(async (tx) => {
+        const { stockLocationId } = await tx.financeStockItem.findUniqueOrThrow(
+          {
+            where: { id: f.itemId },
+          },
+        );
+        expect(stockLocationId).toBeTruthy();
+        const location = await tx.inventoryStockLocation.findUniqueOrThrow({
+          where: { id: stockLocationId! },
+        });
+        return location.warehouseId;
+      });
+      const fields = {
+        code: "OWN-DELIVERY",
+        name: "Own delivery",
+        type: "standard",
+        dispatchMode: "manual",
+        carrierId: null,
+        accountId: null,
+        productCode: null,
+        warehouseId,
+        senderProfileId: sender.id,
+        customerInformation: "Call before arrival.",
+        baseAmount: null,
+        baseCurrency: null,
+        taxClassId: null,
+        transitDays: 1,
+        insuranceText: null,
+        trackingRequired: false,
+        mailEnabled: false,
+        labelFormat: null,
+        defaultPackagingId: null,
+      };
+      expect(
+        (await call("editor", "POST", "/master/methods", fields)).statusCode,
+      ).toBe(403);
+      expect(
+        (
+          await call("owner", "POST", "/master/methods", {
+            ...fields,
+            dispatchMode: "api",
+          })
+        ).statusCode,
+      ).toBe(409);
+      const method = await result<{ id: string; version: number }>(
+        call("owner", "POST", "/master/methods", fields),
+      );
+      expect(
+        await result(call("owner", "POST", "/master/methods", fields)),
+      ).toEqual(method);
+      const delivery = await f.run((tx, scope) =>
+        sales.deliver(tx, scope, order.id, {
+          externalKey: randomUUID(),
+          deliveredOn: "2026-11-29",
+          lines: [{ lineId, quantity: 1 }],
+        }),
+      );
+      const { sender: _sender, ...parcel } = f.parcel;
+      const draft = {
+        methodId: method.id,
+        methodVersion: method.version,
+        externalKey: randomUUID(),
+        deliveryId: delivery.id,
+        parcel,
+        lines: [{ lineId, quantity: 1 }],
+      };
+      const view = await result<ManagedShipmentView>(
+        call("owner", "POST", "/managed", draft),
+      );
+      expect(view.method).toMatchObject({
+        dispatchMode: "manual",
+        accountId: null,
+        productCode: null,
+        warehouseId,
+        customerInformation: "Call before arrival.",
+      });
+      expect(await result(call("owner", "POST", "/managed", draft))).toEqual(
+        view,
+      );
+      expect(
+        await result(
+          call("owner", "POST", `/${view.shipmentId}/dispatch`, {
+            externalKey: randomUUID(),
+            confirmed: true,
+          }),
+        ),
+      ).toMatchObject({ bookingState: "managed_dispatched" });
+    });
   },
 );

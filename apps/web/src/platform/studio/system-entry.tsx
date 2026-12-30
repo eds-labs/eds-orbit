@@ -95,7 +95,7 @@ export function StudioSystemEntry({ caps, locale }: SectionProps) {
             </FieldLabel>
             <select
               id="system-studio-project"
-              className="input"
+              className="input overflow-hidden"
               value={selected.id}
               onChange={(event) => {
                 const value = event.target.value;

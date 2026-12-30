@@ -491,13 +491,13 @@ export async function bookConsolidatedDelivery(
       deliveredOn: new Date(input.deliveredOn),
       destination: json(destination),
       lines: json(
-        plans.flatMap(({ order, preview }) =>
-          preview.lines.map(({ lineId, quantity, unit }) => ({
-            lineId,
+        reserved.flatMap(({ order, selected }, index) =>
+          selected.map(({ line, quantity }) => ({
+            lineId: line.id,
             quantity,
             orderId: order.id,
             orderRevision: order.orderRevision,
-            unit,
+            unit: plans[index]?.preview.lines.find(({ lineId }) => lineId === line.id)?.unit ?? line.unitSnapshot?.unitCode ?? "C62",
           })),
         ),
       ),

@@ -26,6 +26,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { printJobView, printState } from "../../../../../packages/schemas/src/erp-document-output.ts";
+import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import { managedShipmentView } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import type { Config } from "../../../../../packages/config/src/index.ts";
 import {
@@ -147,6 +148,16 @@ const signedPrintClaim = z.strictObject({
 function idOf(req: FastifyRequest) {
   return packId.parse((req.params as { id?: unknown }).id);
 }
+
+// Desktop v1 stations use the existing shipment fields. New catalog details
+// are consumed inside Logistics and must not change this device projection.
+const stationShipmentView = managedShipmentView.extend({
+  method: shippingMethodSnapshot.omit({
+    dispatchMode: true,
+    warehouseId: true,
+    customerInformation: true,
+  }),
+});
 
 export function desktopPacktischRequest(req: FastifyRequest) {
   // Desktop authorization never consumes browser cookies.
@@ -592,7 +603,7 @@ export function registerPacktischRoutes(
     stationResponse(
       z.strictObject({
         deliveryId: packId,
-        shipments: z.array(managedShipmentView),
+        shipments: z.array(stationShipmentView),
         pieces: z.array(z.strictObject({
           pieceId: packId,
           shipmentId: packId.nullable(),
@@ -610,7 +621,7 @@ export function registerPacktischRoutes(
   );
   app.post(
     stationPrefix + "/sessions/:id/shipments",
-    stationResponse(managedShipmentView, { body: packShipmentInput }),
+    stationResponse(stationShipmentView, { body: packShipmentInput }),
     (req) =>
       station(req, true, (tx, s, bound) => {
         authorize(moduleScope(s, "logistics"), LOGISTICS_WRITE);
@@ -626,7 +637,7 @@ export function registerPacktischRoutes(
   );
   app.post(
     stationPrefix + "/sessions/:id/handover",
-    stationResponse(managedShipmentView, { body: packHandoverInput }),
+    stationResponse(stationShipmentView, { body: packHandoverInput }),
     (req) =>
       station(req, true, (tx, s, bound) => {
         authorize(moduleScope(s, "logistics"), LOGISTICS_WRITE);

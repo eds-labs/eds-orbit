@@ -1,3 +1,4 @@
+import { assertFreightOverrideAccess, prepareShippingAgreement, usesShippingProfile, type ImportedFreight } from "./freight-agreement.ts";
 import { publishErpWorkflowEvent } from "../../platform/events/erp-workflow-events.ts";
 import { resolveOrderShippingCharge } from "./order-shipping-charge.ts";
 import { automaticDocumentTaxContext, resolveDocumentTaxes } from "./document-tax.ts";
@@ -120,6 +121,7 @@ async function draftView(
   const {
     schemaVersion: _schemaVersion,
     shippingCharge,
+    shippingAgreement,
     lines,
     ...snapshot
   } = salesOrderDraftSnapshot.parse(row.draftSnapshot);
@@ -127,11 +129,12 @@ async function draftView(
   const discountApproval = await projectDraftDiscountDemand(tx, s, row, lines);
   return {
     ...snapshot,
+    ...(shippingAgreement && { shippingAgreement }),
     ...(processProfile && { processProfile }),
     ...(discountApproval && { discountApproval }),
     ...(row.immediateSale && { immediateSale: true as const }),
     lines: lines.map((line) => visibleLine(line, can(s, CONDITIONS_READ))),
-    amounts: salesLineTotals({ ...snapshot, lines, shippingCharge }),
+    amounts: salesLineTotals({ ...snapshot, lines, shippingCharge, shippingAgreement }),
     id: row.id,
     reference: row.externalKey,
     ...(row.draftReference && { draftReference: row.draftReference }),
@@ -368,8 +371,15 @@ async function draftTaxInput(
   terms?: SalesOrderDraftTerms,
   immediateSale?: boolean,
   destinationKind?: SaleDestination["kind"],
+  externalFreight?: ImportedFreight,
 ): Promise<Parameters<typeof resolveDocumentTaxes>[2] | undefined> {
-  if (!content.taxContext) return;
+  const method = terms?.deliveryDetails?.shippingMethod?.id;
+  const automatic = !content.taxContext && method && (
+    terms?.freight?.manualPrice || (externalFreight &&
+      parseAmount(externalFreight.price.amount, externalFreight.price.currency) > 0n) ||
+    await usesShippingProfile(tx, s, method)
+  );
+  if (!content.taxContext && !automatic) return;
   const profile = await tx.salesCustomerProfile.findFirst({
     where: { workspaceId: s.workspaceId, projectId: s.projectId, id: content.customerId, partnerId },
     select: { defaultBusinessType: true },
@@ -383,10 +393,10 @@ async function draftTaxInput(
   const addressCountry = destinationKind && destinationKind !== "delivery"
     ? content.address.countryCode
     : deliveryCountry;
-  const country = taxContext.automatic
+  const country = automatic || taxContext?.automatic
     ? addressCountry ?? content.address.countryCode
     : addressCountry;
-  if (taxContext.automatic) {
+  if (automatic || taxContext?.automatic) {
     if (!destinationKind) {
       const references = content.lines.flatMap<{ itemId: string } | { articleId: string }>(({ itemId, articleId }) =>
         itemId ? [{ itemId }] : articleId ? [{ articleId }] : [],
@@ -410,20 +420,34 @@ async function prepareNewDraft(
   choice: DraftProcessChoice,
   requestedTerms?: SalesOrderDraftTermsInput,
   destinationKind?: SaleDestination["kind"],
+  externalFreight?: ImportedFreight,
 ) {
   const partner = await draftCustomer(tx, s, content.customerId);
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms);
+  assertFreightOverrideAccess(s, requestedTerms?.freight);
   const tax = await draftTaxInput(
     tx, s, content, partner.id, terms,
     choice.immediateSale || choice.processProfileKind === "direct_sale",
-    destinationKind,
+    destinationKind, externalFreight,
   );
   const lines = await resolveNativeOrderDraftLines(
     tx, s, content, [], undefined, terms?.contentLanguage,
     { partnerId: partner.id, keepPrior: false },
     tax,
   );
-  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+  const shippingAddress = typeof terms?.shippingAddress === "object" && terms.shippingAddress
+    ? terms.shippingAddress : content.address;
+  const shippingAgreement = await prepareShippingAgreement(tx, s, {
+    methodId: terms?.deliveryDetails?.shippingMethod?.id,
+    country: shippingAddress.countryCode,
+    postalCode: shippingAddress.postalCode,
+    currency: content.currency,
+    customerId: content.customerId,
+    lines,
+    terms: terms?.freight,
+    external: externalFreight,
+  });
+  const shippingCharge = shippingAgreement ? undefined : await resolveOrderShippingCharge(tx, s, {
     methodId: terms?.deliveryDetails?.shippingMethod?.id,
     currency: content.currency,
     taxContext: tax?.taxContext,
@@ -432,6 +456,7 @@ async function prepareNewDraft(
   const snapshot = {
     ...content,
     ...(shippingCharge && { shippingCharge }),
+    ...(shippingAgreement && { shippingAgreement }),
     ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),
@@ -451,7 +476,11 @@ function draftProposalHash(
   { workspaceId, projectId, userId }: Scope,
   prepared: Awaited<ReturnType<typeof prepareNewDraft>>,
 ) {
-  return hash({ workspaceId, projectId, userId, ...prepared });
+  const { shippingAgreement, ...snapshot } = prepared.snapshot;
+  return hash({ workspaceId, projectId, userId, ...prepared, snapshot: {
+    ...snapshot,
+    ...(shippingAgreement && { shippingAgreement: { ...shippingAgreement, evaluatedAt: undefined } }),
+  } });
 }
 
 /** Resolve the same customer, catalog defaults, units and prices used by create. */
@@ -538,6 +567,7 @@ export async function createOrderDraft(
   raw: unknown,
   expectedProposalHash?: string,
   destinationKind?: SaleDestination["kind"],
+  externalFreight?: ImportedFreight,
 ) {
   await requireModule(tx, s);
   const {
@@ -554,6 +584,7 @@ export async function createOrderDraft(
     ...(processProfileKind && { processProfileKind }),
     ...(terms && { terms }),
     ...(destinationKind && { destinationKind }),
+    ...(externalFreight && { externalFreight }),
   });
   const where = { ...draftScope(s), draftRequestId };
   const existing = await tx.financeSaleOrder.findFirst({
@@ -568,7 +599,7 @@ export async function createOrderDraft(
   const prepared = await prepareNewDraft(tx, s, content, {
     immediateSale,
     processProfileKind,
-  }, terms, destinationKind);
+  }, terms, destinationKind, externalFreight);
   if (
     expectedProposalHash &&
     draftProposalHash(s, prepared) !== expectedProposalHash
@@ -700,6 +731,7 @@ export async function patchOrderDraft(
   id: string,
   raw: unknown,
   destinationKind?: SaleDestination["kind"],
+  externalFreight?: ImportedFreight,
 ) {
   await requireModule(tx, s);
   const {
@@ -739,15 +771,34 @@ export async function patchOrderDraft(
   // A sparse patch replaces only selected draft values, even when the customer changes.
   // The client can clear or replace the old customer suggestions explicitly.
   const terms = await resolveOrderDraftTerms(tx, s, requestedTerms, snapshot.terms);
+  assertFreightOverrideAccess(s, requestedTerms?.freight, snapshot.terms?.freight);
   const tax = await draftTaxInput(
-    tx, s, content, selected.id, terms, row.immediateSale, destinationKind,
+    tx, s, content, selected.id, terms, row.immediateSale, destinationKind, externalFreight,
   );
   const lines = await resolveNativeOrderDraftLines(
     tx, s, content, snapshot.lines, echoedUnits, terms?.contentLanguage,
     { partnerId: selected.id, keepPrior: sameCustomer && content.currency === snapshot.currency },
     tax,
   );
-  const shippingCharge = await resolveOrderShippingCharge(tx, s, {
+  const shippingAddress = typeof terms?.shippingAddress === "object" && terms.shippingAddress
+    ? terms.shippingAddress : content.address;
+  const shippingAgreement = await prepareShippingAgreement(tx, s, {
+    methodId: terms?.deliveryDetails?.shippingMethod?.id,
+    country: shippingAddress.countryCode,
+    postalCode: shippingAddress.postalCode,
+    currency: content.currency,
+    customerId: content.customerId,
+    lines,
+    terms: terms?.freight,
+    external: externalFreight ?? (snapshot.shippingAgreement?.source === "external" &&
+      snapshot.shippingAgreement.external && snapshot.shippingAgreement.channelId
+      ? { source: "external", channelId: snapshot.shippingAgreement.channelId,
+          ...snapshot.shippingAgreement.external,
+          reason: snapshot.shippingAgreement.reason ?? "External freight agreement" }
+      : undefined),
+    at: snapshot.shippingAgreement ? new Date(snapshot.shippingAgreement.evaluatedAt) : undefined,
+  });
+  const shippingCharge = shippingAgreement ? undefined : await resolveOrderShippingCharge(tx, s, {
     methodId: terms?.deliveryDetails?.shippingMethod?.id,
     currency: content.currency,
     taxContext: tax?.taxContext,
@@ -756,6 +807,7 @@ export async function patchOrderDraft(
   const next = {
     ...content,
     ...(shippingCharge && { shippingCharge }),
+    ...(shippingAgreement && { shippingAgreement }),
     ...(tax?.taxContext && { taxContext: tax.taxContext }),
     lines,
     ...(terms && { terms }),

@@ -28,6 +28,7 @@ import {
   executableShippingMethods,
   scopedSnapshot,
 } from "./shipping-method-options.ts";
+import { recordShipmentTariff } from "./shipment-cost-estimate.ts";
 import { acceptShipmentTariff } from "./shipment-tariff.ts";
 import {
   appendTrackingEvent,
@@ -153,7 +154,7 @@ export async function prepareManagedShipment(
     {
       externalKey: input.externalKey,
       deliveryId: input.deliveryId,
-      carrier: method.carrierCode?.toLowerCase() ?? "",
+      carrier: method.carrierCode?.toLowerCase() ?? (pickup ? "" : "manual"),
       service: method.productCode ?? method.type,
       parcel: { ...input.parcel, sender: method.sender },
       lines: input.lines,
@@ -177,16 +178,7 @@ export async function prepareManagedShipment(
       snapshot: json(method),
     },
   });
-  await tx.logisticsShipmentTariff.create({
-    data: {
-      ...ids(scope),
-      shipmentId: row.id,
-      methodId: method.methodId,
-      snapshot: json(acceptedTariff),
-      recordedAt: new Date(acceptedTariff.evaluatedAt),
-      recordedBy: scope.userId,
-    },
-  });
+  await recordShipmentTariff(tx, scope, row, acceptedTariff, input.lines);
   await audit(tx, scope, "logistics.shipment.method_selected", row.id, {
     methodId: method.methodId,
     methodVersion: method.methodVersion,
@@ -324,6 +316,8 @@ export async function dispatchManagedShipment(
   expectedVersion?: number,
 ) {
   authorizeActualShippingCost(scope, input);
+  if (input.actualCostBasis && !input.actualCost)
+    throw new DomainError("SHIPPING_ACTUAL_COST_REQUIRED", 422);
   const row = await shipment(tx, scope, id);
   const binding = await readBinding(tx, scope, id);
   if (!binding) throw new DomainError("SHIPPING_METHOD_NOT_ASSIGNED", 404);
@@ -396,6 +390,7 @@ export async function dispatchManagedShipment(
             trackingNumber,
             costMinor: input.actualCost?.minorAmount ?? null,
             currency: input.actualCost?.currency ?? null,
+            costBasis: input.actualCostBasis ?? null,
           }),
       handedOverAt: dispatchedAt,
     },
@@ -428,7 +423,7 @@ export async function dispatchManagedShipment(
       methodId: snapshot.methodId,
       hasTracking: Boolean(trackingNumber),
       hasLabel: Boolean(row.labelFileId),
-      actualCost: input.actualCost ?? null,
+      actualCostRecorded: input.actualCost !== undefined,
     },
   );
   return managedShipmentView(tx, scope, id);

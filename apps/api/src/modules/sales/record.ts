@@ -1,3 +1,4 @@
+import { freightGroupLineId } from "./freight-agreement.ts";
 import { positionArticleNumbers } from "./position-article-numbers.ts";
 import { salesOrderCustomerReferences } from "../../../../../packages/schemas/src/sales-order-customer-references.ts";
 import { z } from "zod";
@@ -598,6 +599,8 @@ export async function readSalesRecord(
       const freightLineId = !order.offerId && frozenOrder?.amounts?.shipping
         ? orderShippingChargeLineId(id)
         : undefined;
+      const freightGroups = new Set(frozenOrder?.shippingAgreement?.tax?.groups
+        .map(({ key }) => freightGroupLineId(order.offerId ?? id, key)) ?? []);
       const discountApproval = frozenOrder?.lines.some(({ discountBasisPoints }) => discountBasisPoints)
         ? await readSalesDiscountApprovalForSource(tx, s, order.offerId ? { kind: "offer_order", id: order.offerId }
           : { kind: order.immediateSale ? "immediate_sale" : "draft_release", id })
@@ -639,10 +642,26 @@ export async function readSalesRecord(
       const orderTotals = projectedLines.length <= 100
         ? releasedRecordTotals(netValue, effectiveLines)
         : undefined;
+      const historicalFreight = frozenOrder?.amounts?.shipping;
+      const freightLines = effectiveLines.filter((_, index) => {
+        const line = positions[index]!;
+        return Boolean(freightLineId && line.sourceDraftLineId === freightLineId) ||
+          freightGroups.has(line.sourceDraftLineId ?? line.sourceOfferLineId ?? "");
+      });
+      const fallbackFreight = freightLines.length > 0
+        ? releasedRecordTotals(orderNet({ currency: currency ?? null, draft: null, effectiveLines: freightLines }) ?? undefined, freightLines)
+        : undefined;
+      const freightCurrency = historicalFreight ? frozenOrder?.currency : fallbackFreight?.currency ?? frozenOrder?.currency;
+      const freightAmounts = historicalFreight ?? (fallbackFreight && {
+        net: fallbackFreight.net, tax: fallbackFreight.tax, gross: fallbackFreight.gross,
+      });
       return {
         kind,
         id,
         reference: order.externalKey,
+        ...(freightCurrency && (freightAmounts || frozenOrder?.shippingAgreement) && {
+          customerFreight: { currency: freightCurrency, amounts: freightAmounts ?? null, agreement: frozenOrder?.shippingAgreement ?? null },
+        }),
         ...(commerce && { commerce }),
         customerName: recipient?.name,
         createdAt: order.createdAt.toISOString(),
@@ -733,7 +752,7 @@ export async function readSalesRecord(
               ...(sourceDraftLineId && { sourceDraftLineId }),
               ...(itemId && { itemId }),
               ...(articleId && { articleId }),
-              ...(freightLineId && sourceDraftLineId === freightLineId && { shippingCharge: true as const }),
+              ...((freightLineId && sourceDraftLineId === freightLineId) || freightGroups.has(sourceDraftLineId ?? sourceOfferLineId ?? "") ? { shippingCharge: true as const } : {}),
               quantity,
               reserved: normalizeSalesQuantity(line.reserved),
               delivered: normalizeSalesQuantity(line.delivered),

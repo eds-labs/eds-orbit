@@ -1,6 +1,10 @@
 "use client";
 
 import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
+import { FreightFields, FreightReadout } from "./freight-fields";
+import { freightTerms, freightValues, type FreightValues } from "./freight-values";
+import { salesCurrencies } from "../../../../../packages/schemas/src/sales-line";
+import type { SalesFreightReview } from "../../../../../packages/schemas/src/sales-shipping-agreement";
 import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { parsePositionBasisPoints } from "./sales-position-values";
 import { Ellipsis } from "lucide-react";
@@ -31,7 +35,7 @@ import {
   Input,
   Loading,
 } from "@/components/ui/primitives";
-import { ApiError, useResource } from "@/lib/api";
+import { ApiError, post, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
 import { PaymentConditionChoice } from "./payment-condition-choice";
 import { DocumentHeader } from "./document-header";
@@ -182,6 +186,7 @@ function OfferEditorForm({
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const owner = useRef<HTMLDivElement>(null);
+  const freightId = useId();
   const customerControl = useRef<HTMLInputElement>(null);
   const deliveryDisclosure = useRef<HTMLDetailsElement>(null);
   const commercialPopover = useRef<HTMLDivElement>(null);
@@ -251,6 +256,7 @@ function OfferEditorForm({
     setLineDrafts(update);
   }
 
+  const freightChanges = features?.salesFreightChanges === true;
   const workTitle = offer?.externalKey ?? L("Neues Angebot", "New offer");
   const isDirty = dirty || Boolean(replacement);
   const modern = Boolean(managed && !managed.legacySurface);
@@ -410,6 +416,15 @@ function OfferEditorForm({
   const shippingMethodId = pickedShippingMethod === undefined
     ? inheritedDeliveryDetails?.shippingMethod?.id
     : pickedShippingMethod;
+  const [pickedFreight, setPickedFreight] = useWorkDraft<FreightValues | undefined>(workKey, "freight", undefined);
+  const [freightPreview, setFreightPreview] = useState<SalesFreightReview>();
+  const storedCurrency = salesCurrencies.safeParse(offer?.snapshot.currency).data;
+  const storedFreight = storedCurrency && (offer?.snapshot.shippingAgreement || offer?.snapshot.amounts?.shipping)
+    ? { currency: storedCurrency,
+        amounts: offer.snapshot.amounts?.shipping ?? null,
+        agreement: offer.snapshot.shippingAgreement ?? null }
+    : undefined;
+  const visibleFreight = freightPreview ?? storedFreight;
 
   const addressPath = reference
     ? `${base}/offer-addresses?${referenceQuery}`
@@ -581,9 +596,29 @@ function OfferEditorForm({
         projectId={project.id}
         method={inheritedDeliveryDetails?.shippingMethod}
         value={shippingMethodId ?? ""}
-        onChange={(id) => setPickedShippingMethod(id || null)}
+        onChange={(id) => {
+          setPickedShippingMethod(id || null);
+          setFreightPreview(undefined);
+        }}
+        disabled={saving || Boolean(stale)}
         L={L}
       />
+      {shippingMethodId && <>
+        {freightChanges && <>
+        <FreightFields id={freightId} value={pickedFreight ?? freightValues(offer?.snapshot.freightTerms)}
+          currency={currency} disabled={saving || Boolean(stale)} override={canOverridePrice}
+          change={(value) => { setPickedFreight(value); setFreightPreview(undefined); setDirty(true); }} L={L} />
+        <Button type="submit" value="freight-preview" size="sm" variant="outline"
+          disabled={saving || Boolean(stale) || !taxReady}>
+          {L("Versandkosten neu berechnen", "Recalculate shipping charges")}
+        </Button>
+        </>}
+        {visibleFreight && <div aria-live="polite" className="work-stack">
+          <strong>{freightPreview ? L("Berechnete Versandkosten", "Calculated shipping charges")
+            : L("Gespeicherte Versandkosten", "Saved shipping charges")}</strong>
+          <FreightReadout freight={visibleFreight} L={L} />
+        </div>}
+      </>}
       {modern && manualDestination}
     </fieldset>
   );
@@ -1092,7 +1127,8 @@ function OfferEditorForm({
               )
       }
       onSubmit={async (form, _requestKey, _requestedAt, submitter) => {
-        if (cleanDraft) return;
+        const reviewingFreight = submitter instanceof HTMLButtonElement && submitter.value === "freight-preview";
+        if (cleanDraft && !reviewingFreight) return;
         const close =
           submitter instanceof HTMLButtonElement && submitter.value === "close";
         if (staleReason) throw new Error(staleReason);
@@ -1216,8 +1252,12 @@ function OfferEditorForm({
               currentDefaults.deliveryDefaults?.version ?? null;
           }
           try {
-            await save({
+            const requestedFreight = !shippingMethodId
+              ? (offer?.snapshot.freightTerms ? null : undefined)
+              : pickedFreight && freightTerms(pickedFreight, salesCurrencies.parse(currency));
+            const body = {
               ...reference,
+              ...(requestedFreight !== undefined && { freightTerms: requestedFreight }),
               ...(paymentMode === "default" ? {} : { paymentConditions }),
               ...(Object.keys(addressSelection).length
                 ? { addressSelection }
@@ -1259,10 +1299,16 @@ function OfferEditorForm({
                   };
                 }),
               },
-            });
+            };
+            if (reviewingFreight) {
+              setFreightPreview(await post<SalesFreightReview>(base + "/offers/freight-preview", body));
+              return;
+            }
+            await save(body);
           } catch (error) {
             const quantityError =
-              error instanceof ApiError && (taxDocumentMessage(error.code, L) ?? salesUnitError(error.code, locale));
+              error instanceof ApiError && (taxDocumentMessage(error.code, L) ?? salesUnitError(error.code, locale) ??
+                (error.code === "ORDER_PRICE_OVERRIDE_FORBIDDEN" ? L("Die Frachtvereinbarung erfordert die Sales-Preisfreigabe.", "Agreeing a freight price requires Sales pricing approval.") : undefined));
             if (quantityError) throw new Error(quantityError);
             if (
               error instanceof ApiError &&
@@ -1721,8 +1767,10 @@ function OfferEditorForm({
           !event.target.matches(
             "input[type=search], input[aria-autocomplete=list]",
           )
-        )
+        ) {
           setDirty(true);
+          setFreightPreview(undefined);
+        }
       }}
     >
       {staleReason && (

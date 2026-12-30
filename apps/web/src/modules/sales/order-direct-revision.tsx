@@ -11,6 +11,7 @@ import {
 import { useWorkspace } from "@/components/workspace-context";
 import { Alert, Badge, Button, Input } from "@/components/ui/primitives";
 import { ApiError, api, post, useResource } from "@/lib/api";
+import { useShell } from "@/platform/shell/shell-context";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { useRecordTransition } from "@/platform/ui/record-transition";
 import { compareSalesQuantities } from "../../../../../packages/module-contracts/src/sales-quantities";
@@ -20,10 +21,13 @@ import { salesCurrencies } from "../../../../../packages/schemas/src/sales-line"
 import {
   salesOrderRevisionSaveInput,
   type SalesOrderRevisionSaveInput,
+  type SalesOrderFreightRevisionPreview,
 } from "../../../../../packages/schemas/src/sales-order-revision";
 import type { SalesPickLockView } from "../../../../../packages/schemas/src/sales-pick-list";
 import type { SalesRecord } from "../../../../../packages/schemas/src/sales-record";
 import { financePath } from "./api";
+import { FreightFields, FreightReadout } from "./freight-fields";
+import { freightTerms, freightValues, type FreightValues } from "./freight-values";
 import { ShippingMethodChoice } from "./delivery-details";
 import { taxDocumentMessage } from "./document-tax-fields";
 import {
@@ -107,6 +111,11 @@ function saveError(failure: unknown, L: Localize) {
   const taxError = taxDocumentMessage(code, L);
   if (taxError) return taxError;
   switch (code) {
+    case "ORDER_REVISION_FREIGHT_REASON_REQUIRED":
+      return L("Begründe die Änderung der Versandkosten.", "Enter a reason for changing shipping charges.");
+    case "SALES_SHIPPING_CHANGE_REQUIRES_CORRECTION":
+      return L("Gebundene Versandkosten bleiben erhalten. Öffne den Belegverlauf für eine Korrektur.", "Bound shipping charges are preserved. Open document history to make a correction.");
+
     case "ORDER_PICK_HEADER_LOCKED":
       return L(
         "Die bestätigte Kommissionierung schützt Lieferanschrift und Versandart.",
@@ -199,6 +208,7 @@ export function OrderDirectRevision({
 }) {
   const { project, locale } = useWorkspace();
   const sales = useModuleAccess("sales");
+  const freightChanges = useShell().features?.salesFreightChanges === true;
   const L: Localize = (de, en) => (locale === "de" ? de : en);
   const base = `${financePath(project.id)}/sales`;
   const orderPath = `${base}/orders/${record.id}`;
@@ -214,6 +224,22 @@ export function OrderDirectRevision({
   const [paymentTerm, setPaymentTerm] = useState<string>();
   const [deliveryTerms, setDeliveryTerms] = useState<string>();
   const [reason, setReason] = useState("");
+  const [freightEdit, setFreightEdit] = useState<FreightValues>();
+  const [freightReview, setFreightReview] = useState<{ key: string; data: SalesOrderFreightRevisionPreview }>();
+  const freightControlId = useId();
+  const priorFreight = record.customerFreight?.agreement;
+  const retainedFreight = freightValues({
+    packageCount: priorFreight?.packageCount,
+    ...(priorFreight?.source === "manual" && priorFreight.tax && {
+      manualPrice: { ...priorFreight.tax.price, reason: priorFreight.reason ?? "" },
+    }),
+  });
+  const freightBound = record.lines.some((line) => line.shippingCharge && (
+    hasSalesQuantity(line.delivered) || hasSalesQuantity(line.performed)
+  ));
+  const selectedMethod = shippingMethod ?? record.deliveryDetails?.shippingMethod?.id;
+  const freightInputs = JSON.stringify({ edits, added, shipping, shippingMethod, paymentMethod, paymentTerm, deliveryTerms, reason, freightEdit, expectedVersion });
+  const reviewedFreight = freightReview?.key === freightInputs ? freightReview.data : undefined;
   const [saving, setSaving] = useState(false);
   const [canceling, setCanceling] = useState(false);
   const [error, setError] = useState("");
@@ -224,6 +250,7 @@ export function OrderDirectRevision({
   const inFlight = useRef(false);
   const previousAttempt = useRef<{ key: string; id: string } | null>(null);
   const hasChanges = Boolean(
+    freightEdit || reviewedFreight ||
     Object.keys(edits).length ||
     added.length ||
     shipping !== undefined ||
@@ -269,7 +296,7 @@ export function OrderDirectRevision({
     setEdits((current) => ({ ...current, [id]: { ...current[id], ...patch } }));
   }
 
-  async function save() {
+  async function save(mode: "save" | "freight-preview" = "save") {
     if (inFlight.current || !canWrite || stale || prices.pending) return false;
     const lines: SalesOrderRevisionSaveInput["lines"] = [];
     for (const [lineId, change] of Object.entries(edits)) {
@@ -323,8 +350,24 @@ export function OrderDirectRevision({
       );
       return false;
     }
+    const wantsFreight = Boolean(mode === "freight-preview" || freightEdit || freightReview ||
+      (priorFreight && (shippingMethod !== undefined || shipping !== undefined)));
+    if (wantsFreight && !reason.trim()) {
+      report(L("Begründe die Änderung der Versandkosten.", "Enter a reason for changing shipping charges."));
+      return false;
+    }
+    if (wantsFreight && mode === "save" && !reviewedFreight) {
+      report(L("Berechne die Versandkosten mit den aktuellen Angaben erneut.", "Recalculate shipping charges using the current inputs."));
+      return false;
+    }
+    if (wantsFreight && !selectedMethod && priorFreight) {
+      report(L("Wähle für die bestehende Frachtvereinbarung eine Versandart.", "Select a shipping method for the existing freight agreement."));
+      return false;
+    }
     const input = {
       expectedVersion,
+      ...(wantsFreight && { freightTerms: freightTerms(freightEdit ?? retainedFreight, pricingHeader.currency) }),
+      ...(mode === "save" && reviewedFreight && { freightApprovalHash: reviewedFreight.approvalHash }),
       lines,
       ...(parsedNew.length && {
         addedLines: parsedNew.map(({ data }) => data),
@@ -366,6 +409,11 @@ export function OrderDirectRevision({
     setSaving(true);
     setError("");
     try {
+      if (mode === "freight-preview") {
+        const data = await post<SalesOrderFreightRevisionPreview>(orderPath + "/revisions/freight-preview", request.data);
+        setFreightReview({ key: freightInputs, data });
+        return true;
+      }
       await post(`${orderPath}/revisions/save`, request.data);
       onUpdated();
       return true;
@@ -430,7 +478,7 @@ export function OrderDirectRevision({
   const transition = useRecordTransition({
     dirty: hasChanges,
     saving: saving || canceling,
-    save,
+    save: () => save(),
     discard: onClose,
     locale,
   });
@@ -474,6 +522,11 @@ export function OrderDirectRevision({
     deliveryTerms: deliveryTerms ?? record.deliveryDetails?.deliveryTerms ?? "",
     dispatchInstructions: record.deliveryDetails?.dispatchInstructions ?? "",
   };
+  const reasonField = <label>
+    {L("Änderungsgrund", "Change reason")}
+    <Input value={reason} maxLength={500} disabled={disabled}
+      onChange={(event) => setReason(event.currentTarget.value)} />
+  </label>;
   const paymentAndDelivery = (
     <>
       <OrderEntryReferences
@@ -487,10 +540,41 @@ export function OrderDirectRevision({
         projectId={project.id}
         method={record.deliveryDetails?.shippingMethod}
         value={values.shippingMethodId ?? ""}
-        disabled={disabled || shippingLocked}
+        disabled={disabled || shippingLocked || freightBound}
         onChange={setShippingMethod}
         L={L}
       />
+      {record.customerFreight && <div className="work-stack">
+        <strong>{L("Bestehende Versandkosten", "Current shipping charges")}</strong>
+        <FreightReadout freight={record.customerFreight} L={L} />
+      </div>}
+      {freightChanges && selectedMethod && !freightBound && <>
+        <FreightFields id={freightControlId} value={freightEdit ?? retainedFreight}
+          currency={pricingHeader.currency} disabled={disabled || shippingLocked}
+          override={sales.owner} change={setFreightEdit} L={L} />
+        {reasonField}
+        <Button type="button" size="sm" variant="outline" disabled={disabled || shippingLocked || prices.pending}
+          onClick={() => void save("freight-preview")}>
+          {L("Versandkosten neu berechnen", "Recalculate shipping charges")}
+        </Button>
+        {reviewedFreight && <div aria-live="polite" className="work-stack">
+          <strong>{L("Neue Versandkosten", "New shipping charges")}</strong>
+          <FreightReadout freight={reviewedFreight.freight} L={L} />
+          <section aria-label={L("Offene Frachtpositionen", "Open freight lines")}>
+            {reviewedFreight.openFreight.length
+              ? <ul>{reviewedFreight.openFreight.map(({ amount, taxBasisPoints }, index) => (
+                  <li key={index}>
+                    {amount} {pricingHeader.currency} {L("netto bei", "net at")} {taxBasisPoints / 100} % {L("USt.", "VAT")}
+                  </li>
+                ))}</ul>
+              : <p>{L("Keine offene Frachtposition", "No open freight line")}</p>}
+          </section>
+          <p>{L("Auftragssumme brutto vorher und nachher", "Order gross total before and after")}: {reviewedFreight.beforeTotals.gross} → {reviewedFreight.afterTotals.gross} {pricingHeader.currency}</p>
+        </div>}
+      </>}
+      {freightBound && <Alert kind="warning">
+        {L("Gebundene Versandkosten können im Belegverlauf korrigiert werden.", "Use document history to correct bound shipping charges.")}
+      </Alert>}
       <OrderDraftCommercialTerms
         projectId={project.id}
         languages={project.contentLanguages ?? [project.language]}
@@ -519,16 +603,7 @@ export function OrderDirectRevision({
           if (key === "deliveryTerms" && typeof value === "string")
             setDeliveryTerms(value);
         }}
-        extraTerms={
-          <label>
-            {L("Änderungsgrund", "Change reason")}
-            <Input
-              value={reason}
-              maxLength={500}
-              onChange={(event) => setReason(event.currentTarget.value)}
-            />
-          </label>
-        }
+        extraTerms={!freightChanges || !selectedMethod || freightBound ? reasonField : undefined}
         L={L}
       />
     </>

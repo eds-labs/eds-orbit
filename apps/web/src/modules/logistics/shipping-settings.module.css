@@ -1,0 +1,11 @@
+.workspace :global(table) th {
+  color: var(--ods-color-text);
+}
+
+.filterGroup {
+  gap: var(--ods-space-12);
+}
+
+.paging {
+  gap: var(--ods-space-8);
+}

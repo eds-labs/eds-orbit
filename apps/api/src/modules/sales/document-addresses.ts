@@ -9,7 +9,7 @@ import {
   type salesDocumentAddressSelection,
 } from "../../../../../packages/schemas/src/sales-document-addresses.ts";
 import { DomainError } from "../../shared.ts";
-import { salesDocumentAddressProjection } from "../crm/contract.ts";
+import { salesPartnerDocumentAddressProjection } from "../crm/contract.ts";
 import { saleDestination, type SaleDestination } from "./operations-context.ts";
 
 export type Recipient = { name: string; address: string; country: string };
@@ -30,7 +30,7 @@ export function assertDocumentShippingDestination(
 export async function resolveSalesDocumentAddresses(
   tx: DbTx,
   s: Scope,
-  companyId: string,
+  partnerId: string,
   selection: z.infer<typeof salesDocumentAddressSelection> | undefined,
   suppliedRecipient: Recipient | undefined,
   suppliedDestination: SaleDestination | undefined,
@@ -44,10 +44,10 @@ export async function resolveSalesDocumentAddresses(
     (value): value is string => typeof value === "string",
   );
   const directory = selectedIds.length
-    ? await salesDocumentAddressProjection(
+    ? await salesPartnerDocumentAddressProjection(
         tx,
         s,
-        companyId,
+        partnerId,
         selectedIds.filter((value) => value !== "default"),
       )
     : null;

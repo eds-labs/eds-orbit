@@ -100,9 +100,17 @@ export const commerceOrderJob: JobDef = {
             const mapped = await resolveOrderDraft(tx, principal.scope, order, input);
             if (!mapped.draft) return { issues: mapped.issues };
             const draft = mapped.draft;
+            const freight = {
+              source: "external" as const,
+              channelId: order.channelId,
+              price: { amount: input.shipping.gross, basis: "gross" as const, currency: input.currency },
+              reportedTax: input.shipping.tax,
+              reportedNet: input.shipping.net,
+              reason: "Commercial shipping amount supplied by the sales channel",
+            };
             const materialized = native
-              ? await patchOrderDraft(tx, principal.scope, native.id, { ...draft, expectedVersion: native.version }, "delivery")
-              : await createOrderDraft(tx, principal.scope, { ...draft, id: order.id }, undefined, "delivery");
+              ? await patchOrderDraft(tx, principal.scope, native.id, { ...draft, expectedVersion: native.version }, "delivery", freight)
+              : await createOrderDraft(tx, principal.scope, { ...draft, id: order.id }, undefined, "delivery", freight);
             return { ...mapped, materialized };
           }, (error) => {
             if (!(error instanceof DomainError) && !(error instanceof ZodError)) throw error;

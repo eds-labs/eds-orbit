@@ -3,6 +3,8 @@
 import type { SalesTaxContext } from "../../../../../packages/schemas/src/sales-tax";
 import { DocumentTaxFields, previewTaxPosition, taxDocumentMessage } from "./document-tax-fields";
 import { Ellipsis, ExternalLink, Save } from "lucide-react";
+import { FreightFields, FreightReadout } from "./freight-fields";
+import { freightValues } from "./freight-values";
 import { ShippingMethodChoice } from "./delivery-details";
 import { WorkflowStartAction } from "./erp-workflows/start";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -330,6 +332,13 @@ function draftValidationIssue(path: PropertyKey[], L: Localize): Issue {
           typeof index === "string" ? draftAddressInputId(index) : undefined,
       };
     case "terms":
+      if (index === "freight") return {
+        message: L(
+          "Prüfe die bestätigte Paketanzahl und gib für vereinbarte Versandkosten einen Betrag und einen Grund ein.",
+          "Check the confirmed package count and enter an amount and reason for agreed shipping charges.",
+        ),
+        controlId: "draft-freight-packages",
+      };
       if (index === "shippingAddress") {
         return {
           message: L("Prüfe die Lieferanschrift.", "Check the delivery address."),
@@ -760,7 +769,7 @@ function OrderDraftEditor({
       lines: terms,
     }).data ?? null;
   const calculation = useSalesPositionQuote(base, totalsInput);
-  const shippingNeedsSave = Boolean(saved && calculation.quote &&
+  const shippingNeedsSave = Boolean(saved && !saved.shippingAgreement && calculation.quote &&
     !sameValues(calculation.quote.shipping, saved.amounts.shipping));
   const dirty = !sameValues(values, baseline) || shippingNeedsSave || (!saved && processKind !== "");
   const { owner: canOverridePrice } = useFinanceAccess();
@@ -1278,6 +1287,20 @@ function OrderDraftEditor({
       disabled={saving}
       L={L}
     />
+    {values.shippingMethodId && (
+      <>
+        <FreightFields id="draft-freight" value={values.freight ?? freightValues()} currency={values.currency}
+          disabled={saving} override={canOverridePrice} change={(value) => changeCustomerField("freight", value)} L={L} />
+        {(saved?.amounts.shipping || saved?.shippingAgreement) && (
+          <section aria-label={L("Gespeicherte Versandkosten", "Saved shipping charges")}>
+            <FreightReadout freight={{
+              currency: saved.currency, amounts: saved.amounts.shipping ?? null,
+              agreement: saved.shippingAgreement ?? null,
+            }} L={L} />
+          </section>
+        )}
+      </>
+    )}
     <OrderDraftCommercialTerms
       projectId={project.id}
       languages={project.contentLanguages ?? [project.language]}

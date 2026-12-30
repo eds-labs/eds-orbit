@@ -21,11 +21,15 @@ import {
   type ActionField,
 } from "@/platform/ui/action-form";
 import styles from "@/platform/ui/operations.module.css";
+import settingsStyles from "./shipping-settings.module.css";
 import { financePath } from "./api";
 import { useFinanceAccess } from "./access";
 import { PackagingCatalog } from "./packaging-catalog";
 import { ShipmentPackaging } from "./shipment-packaging";
+import { ShippingDashboard } from "./shipping-dashboard";
+import { ShippingPriceProfiles } from "./shipping-price-profiles";
 import { ShippingClasses } from "./shipping-classes";
+import { ShippingSimulator } from "./shipping-simulator";
 import { TariffSettings } from "./tariff-settings";
 import { ShippingMaster } from "./shipping-master";
 import {
@@ -129,6 +133,7 @@ export function ShippingView() {
       </div>
     );
   }
+  if (view === "dashboard") return <ShippingDashboard key={scope} />;
   if (view === "returns") return <LogisticsReturnsWorkspace />;
   if (isShippingSettingsView(view)) {
     return <ShippingSettingsWorkspace key={`${scope}:${view}`} view={view} />;
@@ -169,22 +174,29 @@ function ShippingSettingsWorkspace({ view }: { view: ShippingSettingsView }) {
   const L = (de: string, en: string) => locale === "de" ? de : en;
   const base = financePath(project.id) + "/shipping";
   return (
-    <div className={`support-page work-stack ${styles.root}`}>
+    <div className={`support-page work-stack ${styles.root} ${settingsStyles.workspace}`}>
       <PageHead title={shippingSettingsTargets[view].label[locale]} description="">
         <ErpPageStar />
       </PageHead>
-      {view === "rules" ? (
+      {view === "prices" ? (
+        owner ? <ShippingPriceProfiles base={base} L={L} /> :
+          <Alert>{L("Versandkostenprofile sind für deine Rolle nicht verfügbar.", "Shipping cost profiles are unavailable to your role.")}</Alert>
+      ) : view === "rules" ? (
         owner ? (
-          <TariffSettings base={base} owner={owner} L={L} initiallyOpen initialTab="rules" />
+          <>
+            <TariffSettings base={base} owner={owner} L={L} initiallyOpen initialTab="rules" />
+            <ShippingSimulator base={base} L={L} />
+          </>
         ) : (
           <Alert>{L("Versandregeln sind für deine Rolle nicht verfügbar.", "Shipping rules are unavailable to your role.")}</Alert>
         )
+      ) : view === "classes" ? (
+        <ShippingClasses path={base + "/classes"} owner={owner} L={L} />
       ) : view === "packaging" ? (
         <PackagingCatalog path={base + "/packaging"} projectId={project.id} owner={owner} L={L} initiallyOpen />
       ) : (
         <>
           <ShippingMaster base={base} owner={owner} L={L} initiallyOpen initialKind={view} />
-          {view === "methods" && <ShippingClasses path={base + "/classes"} owner={owner} L={L} />}
         </>
       )}
     </div>

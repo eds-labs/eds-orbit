@@ -23,6 +23,7 @@ export function xrechnungPilotEnabled(scope: Pick<Scope, "projectId">) {
 const text = z.string().trim().min(1);
 const money = z.string().regex(/^[0-9]{1,14}\.[0-9]{2}$/u);
 const approvedUnit = z.enum(["piece", "C62"]);
+const pilotTaxBasisPoints = z.literal([700, 1900]);
 const address = z.object({
   street: text,
   houseNumber: text.nullish(),
@@ -72,7 +73,7 @@ export const frozenXRechnungSource = z.object({
         unitNet: money,
         amount: money,
         tax: money,
-        taxBasisPoints: z.literal(1900),
+        taxBasisPoints: pilotTaxBasisPoints,
         discountBasisPoints: z.union([z.literal(0), z.null()]).optional(),
       }),
     )
@@ -87,7 +88,8 @@ const correctionLine = z.object({
   quantity: salesLineQuantity,
   unitCode: approvedUnit,
   netMicros: z.string().regex(/^[0-9]{1,20}$/u),
-  taxBasisPoints: z.literal(1900),
+  taxMicros: z.string().regex(/^[0-9]{1,20}$/u),
+  taxBasisPoints: pilotTaxBasisPoints,
 });
 export const xrechnungCorrectionLines = z.array(correctionLine).min(1).max(100);
 
@@ -114,6 +116,7 @@ export function xrechnungDocument(
 ): XRechnungDocument {
   const { xrechnung, issuer, documentAddresses, totals } = invoice;
   const billing = documentAddresses.billing;
+  const usesReducedRate = invoice.lines.some(({ taxBasisPoints }) => taxBasisPoints === 700);
   const invoiceLines = invoice.lines.map((line) => ({
     id: line.positionId,
     description: line.description,
@@ -121,6 +124,7 @@ export function xrechnungDocument(
     unitCode: "C62",
     unitNet: line.unitNet,
     net: line.amount,
+    ...(usesReducedRate && { tax: line.tax, taxBasisPoints: line.taxBasisPoints }),
   }));
   const common = {
     buyerReference: xrechnung.buyerReference,
@@ -156,13 +160,14 @@ export function xrechnungDocument(
     };
   const lines = correction.lines.map((line) => {
     const original = invoiceLines.find(({ id }) => id === line.positionId);
-    if (!original)
+    if (!original || (original.taxBasisPoints ?? 1900) !== line.taxBasisPoints)
       throw new DomainError("SALES_XRECHNUNG_SOURCE_INELIGIBLE", 409);
     return {
       ...original,
       description: line.description,
       quantity: salesQuantityDecimal(line.quantity),
       net: formatMicros(BigInt(line.netMicros), "EUR"),
+      ...(usesReducedRate && { tax: formatMicros(BigInt(line.taxMicros), "EUR") }),
     };
   });
   return {

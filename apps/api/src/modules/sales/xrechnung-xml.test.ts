@@ -113,6 +113,34 @@ describe("XRechnung UBL pilot", () => {
 });
 
 describe.skipIf(!kositConfigured)("pinned official KoSIT validator", () => {
+  it("accepts mixed domestic VAT freight and the frozen quantity correction", async () => {
+    const mixedInvoice: XRechnungDocument = {
+      ...invoice,
+      lines: [
+        { ...invoice.lines[0]!, tax: "190.00", taxBasisPoints: 1900 },
+        { id: "2", description: "Reduced-rate goods", unitCode: "C62", quantity: "2",
+          unitNet: "50.00", net: "100.00", tax: "7.00", taxBasisPoints: 700 },
+        { id: "3", description: "Shipping", unitCode: "C62", quantity: "1",
+          unitNet: "10.00", net: "10.00", tax: "1.90", taxBasisPoints: 1900 },
+        { id: "4", description: "Shipping", unitCode: "C62", quantity: "1",
+          unitNet: "5.00", net: "5.00", tax: "0.35", taxBasisPoints: 700 },
+      ],
+      totals: { net: "1115.00", tax: "199.25", gross: "1314.25" },
+    };
+    const mixedCredit: XRechnungDocument = {
+      ...correction,
+      lines: [mixedInvoice.lines[2]!, mixedInvoice.lines[3]!],
+      totals: { net: "15.00", tax: "2.25", gross: "17.25" },
+    };
+    for (const document of [mixedInvoice, mixedCredit]) {
+      const xml = renderXRechnung(document);
+      expect(xml.match(/<cac:TaxSubtotal>/gu)).toHaveLength(2);
+      expect(xml).toContain("<cbc:Percent>7</cbc:Percent>");
+      expect(xml).toContain("<cbc:Percent>19</cbc:Percent>");
+      expect(await validateXRechnung(xml)).toEqual({ accepted: true, issues: [] });
+    }
+  }, 50_000);
+
   it.each([invoice, correction])(
     "accepts the minted $kind",
     async (document) => {

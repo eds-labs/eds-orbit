@@ -1,5 +1,6 @@
 "use client";
 
+import { FreightReadout } from "./freight-fields";
 import { taxDocumentMessage } from "./document-tax-fields";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -738,8 +739,10 @@ function OfferPositions({
 }
 
 function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
-  const { totals } = offer.amounts;
+  const { currency, shipping, totals } = offer.amounts;
+  const agreement = offer.snapshot.shippingAgreement;
   return (
+    <div className="work-stack">
     <dl
       className="record-detail flex flex-wrap gap-4"
       aria-label={L("Angebotssummen", "Offer totals")}
@@ -759,6 +762,10 @@ function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
         </div>
       ))}
     </dl>
+    {(shipping || agreement) && <section className="work-stack" aria-label={L("Versandkosten", "Shipping charges")}>
+      <FreightReadout freight={{ currency, amounts: shipping ?? null, agreement: agreement ?? null }} L={L} />
+    </section>}
+    </div>
   );
 }
 

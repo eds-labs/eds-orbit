@@ -1045,6 +1045,44 @@ const warehouseName = () =>
 const warehouseStatus = () =>
   nativeColumn("active", text("Aktiv", "Active"), stock, "boolean", true);
 
+const shippingTable = (key: string, label: StudioText, columns: ReturnType<typeof nativeColumn>[],
+  settingsOnly = false) => registeredView({
+  id: `logistics.shipping.${key}`,
+  viewKey: `logistics.shipping.${key}`,
+  module: "logistics",
+  entity: key,
+  label,
+  adapterId: `logistics.shipping.${key}`,
+  permission: settingsOnly ? "logistics.settings" : "logistics.read",
+  writePermission: "logistics.settings",
+  rowSelection: "none",
+  actions: [],
+  pagination: { mode: "embedded", pageSize: 0, maxPageSize: 0 },
+  features: tableFeatures,
+  filters: [],
+}, columns.map((entry) => ({ ...entry, defaultVisible: true, sortable: false })));
+
+const shippingIdentity = () => [
+  nativeColumn("code", text("Kennung", "Code"), identity, "text", "STANDARD", { protected: true }),
+  nativeColumn("name", text("Name", "Name"), identity, "text", "Standard"),
+];
+export const shippingSettingsTables = {
+  prices: shippingTable("profiles", text("Versandkostenprofile", "Shipping cost profiles"), [
+    ...shippingIdentity(),
+    nativeColumn("purpose", text("Kostenart", "Cost category"), classification, "text", "Customer shipping"),
+    nativeColumn("basis", text("Preisbasis", "Price basis"), classification, "text", "Net"),
+  ], true),
+  methods: shippingTable("methods", text("Versandarten", "Shipping methods"), [
+    ...shippingIdentity(), nativeColumn("detail", text("Versandart", "Method"), classification, "text", "Standard"),
+  ]),
+  carriers: shippingTable("carriers", text("Versanddienstleister", "Carriers"), shippingIdentity()),
+  accounts: shippingTable("accounts", text("Versandkonten", "Carrier accounts"), [
+    ...shippingIdentity(), nativeColumn("detail", text("Abwicklung", "Operation"), classification, "text", "Manual"),
+  ]),
+  senders: shippingTable("senders", text("Absenderprofile", "Sender profiles"), [
+    ...shippingIdentity(), nativeColumn("detail", text("Ort", "City"), classification, "text", "Berlin"),
+  ]),
+};
 export const warehousesTable = warehouseTable("warehouse", text("Lager", "Warehouses"), [
   warehouseCode(),
   warehouseName(),
@@ -1667,6 +1705,7 @@ export const studioTableDefinitions = [
   articleStockTable,
   warehousesTable,
   warehouseLocationsTable,
+  ...Object.values(shippingSettingsTables),
   seoKeywordTable,
   analyticsReportTable,
   analyticsConversionsTable,

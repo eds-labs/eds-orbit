@@ -13,7 +13,7 @@ import type { SalesOrderConfirmation } from "../../../packages/schemas/src/sales
 import { inspectAndSend } from "./ap08-acceptance-chain-output";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { body, fixture, mutate, responseFor } from "./ap08-invoice-helpers";
-import { positionLine } from "./ap08-position-helpers";
+import { openPositionDetails, positionLine } from "./ap08-position-helpers";
 import {
   chooseSalesCustomer,
   chooseSalesStockPosition,
@@ -106,6 +106,10 @@ test("E2E-01–03 follows a stock sale from a new offer to invoice with four exa
       .click();
   await terms.selectOption("custom");
   await editor
+    .getByRole("combobox", { name: "Fulfilment method", exact: true })
+    .selectOption("delivery");
+  await editor.getByLabel("Destination country (ISO code)", { exact: true }).fill("DE");
+  await editor
     .getByLabel("Delivery terms text", { exact: true })
     .fill(handover);
   await editor
@@ -120,7 +124,10 @@ test("E2E-01–03 follows a stock sale from a new offer to invoice with four exa
     .fill(description);
   await line.getByLabel("Quantity", { exact: true }).fill("3");
   await line.getByLabel("Net unit price", { exact: true }).fill("30.00");
-  await line.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  await openPositionDetails(line);
+  const taxRate = line.getByLabel("Tax rate (%)", { exact: true });
+  await expect(taxRate).toHaveValue("19");
+  await expect(taxRate).not.toBeEditable();
   await expect(editor.getByTestId("sales-total-gross")).toHaveText(
     "107.10 EUR",
   );
@@ -314,10 +321,10 @@ test("E2E-01–03 follows a stock sale from a new offer to invoice with four exa
   await invoiceDialog
     .getByRole("combobox", { name: /issuer/i })
     .selectOption(issuerId);
-  await invoiceDialog
-    .getByLabel("Issue date", { exact: true })
-    .fill("2026-12-21");
-  await invoiceDialog.getByLabel(/^Due date/).fill("2027-01-21");
+  const due = new Date(delivery.deliveredOn);
+  due.setUTCDate(due.getUTCDate() + 30);
+  await invoiceDialog.getByLabel("Issue date", { exact: true }).fill(delivery.deliveredOn);
+  await invoiceDialog.getByLabel(/^Due date/).fill(due.toISOString().slice(0, 10));
   const draftPath = `${api}/invoice-drafts/${draft.id}`;
   const issuePreview = responseFor(page, `${draftPath}/issue-preview`, "POST");
   await invoiceDialog

@@ -5923,6 +5923,10 @@ model LogisticsShippingMethod {
   active              Boolean @default(true)
   version             Int @default(1)
   type                String
+  dispatchMode        String?
+  carrierId           String? @db.Uuid
+  warehouseId         String? @db.Uuid
+  customerInformation String?
   accountId           String? @db.Uuid
   senderProfileId     String @db.Uuid
   productCode         String?
@@ -5972,7 +5976,9 @@ model LogisticsShippingRuleRevision {
   code        String
   version     Int
   name        String
-  methodId    String   @db.Uuid
+  methodId    String?  @db.Uuid
+  profileId   String?  @db.Uuid
+  profileRevisionId String? @db.Uuid
   zoneId      String?  @db.Uuid
   channelId   String?  @db.Uuid
   priority    Int
@@ -5985,7 +5991,56 @@ model LogisticsShippingRuleRevision {
   createdBy   String
 
   @@unique([workspaceId, projectId, ruleId, version], map: "logistics_shipping_rule_revision_version_key")
+  @@index([workspaceId, projectId, profileId, profileRevisionId], map: "logistics_shipping_rule_profile_idx")
   @@index([workspaceId, projectId, methodId], map: "logistics_shipping_rule_revision_method_idx")
+}
+
+model LogisticsShippingProfile {
+  id          String @id @db.Uuid
+  workspaceId String @db.Uuid
+  projectId   String @db.Uuid
+  code        String
+  purpose     String
+  version     Int    @default(1)
+  draft       Json
+
+  @@unique([workspaceId, projectId, id])
+  @@unique([workspaceId, projectId, id, purpose])
+  @@unique([workspaceId, projectId, code])
+}
+
+model LogisticsShippingProfileRevision {
+  id               String   @id @db.Uuid
+  workspaceId      String   @db.Uuid
+  projectId        String   @db.Uuid
+  profileId        String   @db.Uuid
+  version          Int
+  validFrom        DateTime @db.Timestamptz(3)
+  validUntil       DateTime? @db.Timestamptz(3)
+  name             String
+  basis            String
+  enabled          Boolean
+  zones            Json
+  evaluatorVersion Int      @default(1)
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+  createdBy        String
+
+  @@unique([workspaceId, projectId, profileId, id], map: "logistics_shipping_profile_revision_scope_key")
+  @@unique([workspaceId, projectId, profileId, version], map: "logistics_shipping_profile_revision_version_key")
+  @@unique([workspaceId, projectId, profileId, validFrom], map: "logistics_shipping_profile_revision_effective_key")
+}
+
+model LogisticsShippingProfileBinding {
+  id          String  @id @db.Uuid
+  workspaceId String  @db.Uuid
+  projectId   String  @db.Uuid
+  methodId    String  @db.Uuid
+  channelId   String? @db.Uuid
+  profileId   String  @db.Uuid
+  purpose     String
+
+  // PostgreSQL uses NULLS NOT DISTINCT to enforce one project-wide assignment.
+  @@unique([workspaceId, projectId, methodId, purpose, channelId], map: "logistics_shipping_profile_binding_key")
 }
 
 model LogisticsShipmentTariff {
@@ -5996,6 +6051,8 @@ model LogisticsShipmentTariff {
   methodId    String   @db.Uuid
   snapshot    Json
   workflowVersion Int @default(0)
+  internalEstimate Json?
+  costChannelId String? @db.Uuid
   recordedAt  DateTime @default(now()) @db.Timestamptz(3)
   recordedBy  String
 
@@ -6055,6 +6112,7 @@ bookingId String?
 trackingNumber String?
 costMinor Int?
 currency String?
+costBasis String?
 status String @default("pending")
 lastEventAt DateTime? @db.Timestamptz(3)
 workflowVersion Int @default(1)
