@@ -6,6 +6,7 @@ import type {
   SalesOutputKind,
 } from "../../../packages/schemas/src/sales-document-output";
 import { revealDocumentActions } from "./ap08-header-helpers";
+import { expectNativePrint, expectPdfPreviewBytes } from "./ap08-pdf-helpers";
 import { body, fixture, responseFor } from "./ap08-invoice-helpers";
 import { expect, type Page } from "./fixtures";
 
@@ -62,10 +63,11 @@ export async function inspectAndSend(
   if (!(await view.isVisible())) await outputMenu.click();
   const preview = responseFor(page, pdfPath, "GET");
   await view.click();
-  expect(await (await preview).body()).toEqual(bytes);
-  await expect(
-    page.getByRole("dialog", { name: "PDF preview", exact: true }),
-  ).toContainText(document.reference);
+  const shown = await preview;
+  expect(shown.status()).toBe(200);
+  const previewDialog = page.getByRole("dialog", { name: "PDF preview", exact: true });
+  await expect(previewDialog).toContainText(document.reference);
+  await expectPdfPreviewBytes(page, previewDialog, shown.url(), bytes);
   await screenshot(`${kind}-viewer`);
   await page.keyboard.press("Escape");
 
@@ -87,11 +89,7 @@ export async function inspectAndSend(
   const target = new URL((await printLink.getAttribute("href"))!, page.url());
   expect(target.pathname).toBe(pdfPath);
   expect(target.searchParams.get("sha256")).toBe(document.sha256);
-  const opened = page.context().waitForEvent("page");
-  await printLink.click();
-  const viewer = await opened;
-  await expect(viewer).toHaveURL(target.href);
-  await viewer.close();
+  await expectNativePrint(page, printLink, target, document, bytes);
   await page.keyboard.press("Escape");
 
   await revealDocumentActions(page, "Send by email");
