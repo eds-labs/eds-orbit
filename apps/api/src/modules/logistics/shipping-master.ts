@@ -22,6 +22,7 @@ import { can } from "../../platform/tenancy/permissions.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { shippingTaxClassExists } from "../inventory/contract.ts";
 import { shippingCarrier } from "./carrier.ts";
+import { assertShippingCurrencies } from "./shipping-currencies.ts";
 import { SETTINGS } from "./permissions.ts";
 import { validShippingTrackingTemplate } from "./shipping-tracking-url.ts";
 
@@ -510,6 +511,7 @@ export async function saveShippingMethod(
       );
       return methodView(old);
     }
+    await assertShippingCurrencies(tx, scope, [input.baseCurrency]);
     const { dispatchMode } = await methodReferences(tx, scope, input);
     const row = await tx.logisticsShippingMethod.create({
       data: { ...ids(scope), ...input, dispatchMode },
@@ -523,6 +525,8 @@ export async function saveShippingMethod(
     where: { ...scopeOf(scope), id },
   });
   const savedId = updateVersion(old, version);
+  if (data.baseCurrency !== old?.baseCurrency || data.baseAmount !== (old?.baseAmount?.toFixed() ?? null))
+    await assertShippingCurrencies(tx, scope, [data.baseCurrency]);
   const sameRoute =
     old?.accountId === data.accountId && old?.type === data.type;
   const settings = {

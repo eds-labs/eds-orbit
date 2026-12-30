@@ -38,6 +38,7 @@ function readInput(data: FormData): ShippingSimulatorInput {
   const shippingClass = text("classId");
   return {
     at: new Date(text("date")!).toISOString(),
+    taxDraftId: text("taxDraftId") ?? undefined,
     methodId: text("methodId"),
     preferredMethodId: text("preferredMethodId"),
     channelId: text("channelId"),
@@ -163,6 +164,11 @@ export function ShippingSimulator({ base, L }: { base: string; L: Localize }) {
     open ? root + "/sales/customers?pageSize=100&active=true" : null,
   );
   const classes = useResource<List>(open ? base + "/classes" : null);
+  const drafts = useResource<
+    List<{ id: string; orderNumber: string; customerName: string | null }>
+  >(
+    open ? root + "/finance/sales/orders?orderStatus=draft&pageSize=100" : null,
+  );
   const channels = useResource<List>(
     open ? base + "/tariffs/rules/channels" : null,
   );
@@ -175,6 +181,24 @@ export function ShippingSimulator({ base, L }: { base: string; L: Localize }) {
     ];
   }
   const fields: ActionField[] = [
+    ...(drafts.data?.items.length
+      ? [
+          {
+            name: "taxDraftId",
+            label: L(
+              "Auftragsentwurf für die Steuervorschau",
+              "Order draft for the tax preview",
+            ),
+            required: false,
+            options: options(
+              drafts.data.items.map(({ id, orderNumber, customerName }) => ({
+                id,
+                name: [orderNumber, customerName].filter(Boolean).join(" · "),
+              })),
+            ),
+          },
+        ]
+      : []),
     {
       name: "methodId",
       label: L("Versandart", "Shipping method"),
@@ -405,6 +429,31 @@ export function ShippingSimulator({ base, L }: { base: string; L: Localize }) {
                   )}
                   <h4>{L("Kundenpreis", "Customer price")}</h4>
                   <QuoteDetails quote={option.customer} L={L} />
+                  {option.freightTax && (
+                    <section aria-label={L("Versandsteuer", "Freight tax")}>
+                      <h4>{L("Versandsteuer", "Freight tax")}</h4>
+                      {option.freightTax.status === "review" ? (
+                        <Alert>
+                          {L(
+                            "Die Versandsteuer muss geprüft werden.",
+                            "Freight tax requires review.",
+                          )}
+                        </Alert>
+                      ) : (
+                        <ul>
+                          {option.freightTax.groups.map((group) => (
+                            <li key={group.key}>
+                              {group.basisPoints / 100} % · {L("Netto", "Net")}{" "}
+                              {group.net} · {L("Steuer", "Tax")} {group.tax}
+                              {" · "}
+                              {L("Brutto", "Gross")} {group.gross}{" "}
+                              {option.freightTax!.price.currency}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  )}
                   {option.internal && (
                     <>
                       <h4>{L("Interne Kalkulation", "Internal estimate")}</h4>

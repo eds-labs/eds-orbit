@@ -2,10 +2,12 @@ import type { DbTx } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   salesTaxContext,
-  salesTaxPreviewInput,
   type SalesLineTaxEvidence,
   type SalesTaxContext,
 } from "../../../../../packages/schemas/src/sales-tax.ts";
+import { salesTaxAndFreightPreviewInput } from "../../../../../packages/schemas/src/sales-shipping-tax.ts";
+import { salesLineAmounts } from "./line-amounts.ts";
+import { allocateShippingTax } from "./shipping-tax.ts";
 import { isErpCountryCode } from "../../../../../packages/module-contracts/src/countries.ts";
 import { salesOrderConfirmationIssuer } from "../../../../../packages/schemas/src/sales-order-confirmation.ts";
 import { DomainError } from "../../shared.ts";
@@ -256,8 +258,8 @@ export function assertDocumentTaxReady(
 }
 
 export async function previewDocumentTax(tx: DbTx, s: Scope, raw: unknown) {
-  const { taxContext, reference, businessType, destination: requestedDestination, shippingMethodId, lines } =
-    salesTaxPreviewInput.parse(raw);
+  const { taxContext, reference, businessType, destination: requestedDestination, shippingMethodId, lines, freight } =
+    salesTaxAndFreightPreviewInput.parse(raw);
   const partnerId = await offerCustomerPartnerId(tx, s, reference);
   const profile = businessType
     ? null
@@ -285,24 +287,37 @@ export async function previewDocumentTax(tx: DbTx, s: Scope, raw: unknown) {
   const context = taxContext ?? await automaticDocumentTaxContext(
     tx, s, destination, effectiveBusinessType, shippingMethodId,
   );
+  const resolved = await resolveDocumentTaxes(
+    tx, s,
+    { taxContext: context, partnerId, businessType: effectiveBusinessType, destination },
+    lines,
+  );
+  let freightTax;
+  if (freight) {
+    const { goods, ...price } = freight;
+    const sources = new Map(resolved.map((line) => [line.id, line]));
+    const references = goods.flatMap<{ itemId: string } | { articleId: string }>(
+      ({ lineId }) => {
+        const source = sources.get(lineId);
+        return source?.itemId ? [{ itemId: source.itemId }]
+          : source?.articleId ? [{ articleId: source.articleId }] : [];
+      },
+    );
+    const physical = shippingMethodId && destination?.kind === "delivery" && sources.size === resolved.length &&
+      references.length === goods.length && (await assertOfferReferences(tx, s, references, "accept"))
+        .every((type) => type === "stock" || type === "bundle");
+    freightTax = allocateShippingTax(price, physical ? goods.map((line) => {
+      const source = sources.get(line.lineId)!;
+      return {
+        lineId: line.lineId,
+        net: salesLineAmounts(price.currency, { ...line, taxBasisPoints: source.taxBasisPoints }).net,
+        evidence: source.taxEvidence,
+      };
+    }) : []);
+  }
   return {
     ...(!taxContext && { taxContext: context }),
-    lines: (
-      await resolveDocumentTaxes(
-        tx,
-        s,
-        {
-          taxContext: context,
-          partnerId,
-          businessType: effectiveBusinessType,
-          destination,
-        },
-        lines,
-      )
-    ).map(({ id, taxBasisPoints, taxEvidence }) => ({
-      id,
-      taxBasisPoints,
-      taxEvidence,
-    })),
+    lines: resolved.map(({ id, taxBasisPoints, taxEvidence }) => ({ id, taxBasisPoints, taxEvidence })),
+    ...(freightTax && { freight: freightTax }),
   };
 }

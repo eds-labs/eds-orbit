@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { salesFreightTax } from "./sales-shipping-tax.ts";
 import {
   tariffConditions,
   tariffContext,
@@ -167,6 +168,7 @@ export const shippingQuoteContext = tariffContext.extend({
 });
 
 export const shippingSimulatorInput = z.strictObject({
+  taxDraftId: id.optional(),
   context: shippingQuoteContext,
   at: dateTime,
   methodId: id.nullable(),
@@ -212,6 +214,7 @@ export const shippingSimulatorResult = z.strictObject({
       transitDays: z.int().nonnegative().nullable(),
       customer: shippingProfileQuote,
       internal: shippingProfileQuote.nullable(),
+      freightTax: salesFreightTax.optional(),
     }),
   ),
   recommended: z.strictObject({

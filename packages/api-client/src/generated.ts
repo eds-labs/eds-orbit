@@ -27956,6 +27956,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/finance/shipping/tariffs/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** /api/projects/:projectId/finance/shipping/tariffs/currencies */
+        get: operations["GET__api_projects__projectId_finance_shipping_tariffs_currencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -237074,6 +237091,20 @@ export interface operations {
                         itemId?: string;
                         taxBasisPoints: number;
                     }[];
+                    freight?: {
+                        amount: string;
+                        /** @enum {string} */
+                        currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                        /** @enum {string} */
+                        basis: "net" | "gross";
+                        goods: {
+                            /** Format: uuid */
+                            lineId: string;
+                            unitNet: string;
+                            quantity: number | string;
+                            discountBasisPoints?: number;
+                        }[];
+                    };
                 };
             };
         };
@@ -237114,6 +237145,44 @@ export interface operations {
                                 rateId?: string;
                             };
                         }[];
+                        freight?: {
+                            price: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                            };
+                            /** @enum {string} */
+                            status: "resolved" | "review";
+                            reason: ("TAX_EVIDENCE_REQUIRED" | "GOODS_VALUE_REQUIRED" | "GROSS_NOT_REPRESENTABLE") | null;
+                            groups: {
+                                key: string;
+                                goodsNet: string;
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                basisPoints: number;
+                                sources: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    tax: {
+                                        countryCode: string;
+                                        /** Format: date */
+                                        on: string;
+                                        /** @enum {string} */
+                                        treatment: "taxable" | "intra_community" | "export";
+                                        basisPoints: number;
+                                        /** @enum {string} */
+                                        status: "resolved" | "missing" | "pending";
+                                        /** Format: uuid */
+                                        classId?: string;
+                                        /** Format: uuid */
+                                        rateId?: string;
+                                    };
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };
@@ -237153,6 +237222,44 @@ export interface operations {
                                 rateId?: string;
                             };
                         }[];
+                        freight?: {
+                            price: {
+                                amount: string;
+                                /** @enum {string} */
+                                currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                /** @enum {string} */
+                                basis: "net" | "gross";
+                            };
+                            /** @enum {string} */
+                            status: "resolved" | "review";
+                            reason: ("TAX_EVIDENCE_REQUIRED" | "GOODS_VALUE_REQUIRED" | "GROSS_NOT_REPRESENTABLE") | null;
+                            groups: {
+                                key: string;
+                                goodsNet: string;
+                                net: string;
+                                tax: string;
+                                gross: string;
+                                basisPoints: number;
+                                sources: {
+                                    /** Format: uuid */
+                                    lineId: string;
+                                    tax: {
+                                        countryCode: string;
+                                        /** Format: date */
+                                        on: string;
+                                        /** @enum {string} */
+                                        treatment: "taxable" | "intra_community" | "export";
+                                        basisPoints: number;
+                                        /** @enum {string} */
+                                        status: "resolved" | "missing" | "pending";
+                                        /** Format: uuid */
+                                        classId?: string;
+                                        /** Format: uuid */
+                                        rateId?: string;
+                                    };
+                                }[];
+                            }[];
+                        };
                     };
                 };
             };
@@ -351402,6 +351509,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: uuid */
+                    taxDraftId?: string;
                     context: {
                         country: string | null;
                         postalCode: string | null;
@@ -351501,6 +351610,44 @@ export interface operations {
                                 conflictingRevisionIds: string[];
                                 requiresPackageConfirmation: boolean;
                             } | null;
+                            freightTax?: {
+                                price: {
+                                    amount: string;
+                                    /** @enum {string} */
+                                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                };
+                                /** @enum {string} */
+                                status: "resolved" | "review";
+                                reason: ("TAX_EVIDENCE_REQUIRED" | "GOODS_VALUE_REQUIRED" | "GROSS_NOT_REPRESENTABLE") | null;
+                                groups: {
+                                    key: string;
+                                    goodsNet: string;
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                    basisPoints: number;
+                                    sources: {
+                                        /** Format: uuid */
+                                        lineId: string;
+                                        tax: {
+                                            countryCode: string;
+                                            /** Format: date */
+                                            on: string;
+                                            /** @enum {string} */
+                                            treatment: "taxable" | "intra_community" | "export";
+                                            basisPoints: number;
+                                            /** @enum {string} */
+                                            status: "resolved" | "missing" | "pending";
+                                            /** Format: uuid */
+                                            classId?: string;
+                                            /** Format: uuid */
+                                            rateId?: string;
+                                        };
+                                    }[];
+                                }[];
+                            };
                         }[];
                         recommended: {
                             cheapest: string | null;
@@ -351569,6 +351716,44 @@ export interface operations {
                                 conflictingRevisionIds: string[];
                                 requiresPackageConfirmation: boolean;
                             } | null;
+                            freightTax?: {
+                                price: {
+                                    amount: string;
+                                    /** @enum {string} */
+                                    currency: "EUR" | "USD" | "GBP" | "CHF" | "USDC";
+                                    /** @enum {string} */
+                                    basis: "net" | "gross";
+                                };
+                                /** @enum {string} */
+                                status: "resolved" | "review";
+                                reason: ("TAX_EVIDENCE_REQUIRED" | "GOODS_VALUE_REQUIRED" | "GROSS_NOT_REPRESENTABLE") | null;
+                                groups: {
+                                    key: string;
+                                    goodsNet: string;
+                                    net: string;
+                                    tax: string;
+                                    gross: string;
+                                    basisPoints: number;
+                                    sources: {
+                                        /** Format: uuid */
+                                        lineId: string;
+                                        tax: {
+                                            countryCode: string;
+                                            /** Format: date */
+                                            on: string;
+                                            /** @enum {string} */
+                                            treatment: "taxable" | "intra_community" | "export";
+                                            basisPoints: number;
+                                            /** @enum {string} */
+                                            status: "resolved" | "missing" | "pending";
+                                            /** Format: uuid */
+                                            classId?: string;
+                                            /** Format: uuid */
+                                            rateId?: string;
+                                        };
+                                    }[];
+                                }[];
+                            };
                         }[];
                         recommended: {
                             cheapest: string | null;
@@ -351576,6 +351761,125 @@ export interface operations {
                             fastest: string | null;
                             preferred: string | null;
                         };
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    GET__api_projects__projectId_finance_shipping_tariffs_currencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currencies: string[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        currencies: string[];
                     };
                 };
             };

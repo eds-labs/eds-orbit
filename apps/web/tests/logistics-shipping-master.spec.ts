@@ -198,7 +198,7 @@ test("maintains two shipping accounts and records a managed handover with requir
     .getByRole("combobox", { name: "Sender profile", exact: true })
     .selectOption(sender.id);
   await editor.getByLabel("Base amount", { exact: true }).fill("5");
-  await editor.getByLabel("Currency", { exact: true }).fill("EUR");
+  await editor.getByRole("combobox", { name: "Currency", exact: true }).selectOption("EUR");
   await editor
     .getByLabel("Estimated transit (days)", { exact: true })
     .fill("5");

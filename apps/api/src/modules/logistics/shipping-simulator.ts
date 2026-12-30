@@ -10,6 +10,8 @@ import type {
 import type { TariffCandidate } from "../../../../../packages/schemas/src/logistics-tariffs.ts";
 import { canSetShippingRuleChannel } from "../commerce/contract.ts";
 import { parseAmount, readFinanceSettings } from "../finance/contract.ts";
+import { previewDraftShippingTax } from "../sales/contract.ts";
+import { salesCurrencies } from "../../../../../packages/schemas/src/sales-line.ts";
 import { DomainError } from "../../shared.ts";
 import { executableShippingMethods } from "./shipping-method-options.ts";
 import {
@@ -212,12 +214,21 @@ export async function simulateShipping(
       input.channelId,
       at,
     );
+    const freightTax = input.taxDraftId && customer.status === "priced" && customer.total !== null &&
+      method.type !== "pickup"
+      ? await previewDraftShippingTax(tx, scope, {
+          orderId: input.taxDraftId,
+          methodId: method.methodId,
+          country: context.country,
+          price: { amount: customer.total, currency: salesCurrencies.parse(customer.currency), basis: customer.basis },
+        }) : undefined;
     options.push({
       methodId: method.methodId,
       name: method.methodName,
       transitDays: method.transitDays,
       customer,
       internal,
+      ...(freightTax && { freightTax }),
     });
   }
   const available = options.filter(

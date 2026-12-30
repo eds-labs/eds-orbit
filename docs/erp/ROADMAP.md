@@ -29,6 +29,7 @@ milestones for the Sales, Inventory, Dispatch, Finance and Commerce workflows.
 | AP04-UX.02 | Independent shipping methods passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.02.md) and [implementation status](requirements/orbit-erp-ap04-ux/STATUS.json). |
 | AP04-UX.03 | Versioned customer and internal shipping price profiles passed local API and PostgreSQL acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.03.md). |
 | AP04-UX.04 | Composable tariff rules and the read-only simulator passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.04.md). |
+| AP04-UX.05 | Finance currencies and the native freight tax preview passed local acceptance. See the [package evidence](requirements/orbit-erp-ap04-ux/evidence/AP04-UX.05.md). |
 | Live carrier services | Each live carrier requires its own provider and billing acceptance. |
 
 ## AP04-UX.01 — Carrier and account configuration

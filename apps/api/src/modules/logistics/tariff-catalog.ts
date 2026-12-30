@@ -15,6 +15,7 @@ import {
 } from "../../../../../packages/schemas/src/logistics-tariffs.ts";
 import { audit, DomainError, hash } from "../../shared.ts";
 import { shippingCustomerGroupExists } from "../sales/contract.ts";
+import { assertShippingCurrencies } from "./shipping-currencies.ts";
 import { evaluateShippingTariff } from "./tariff-evaluator.ts";
 
 const tenant = ({ workspaceId, projectId }: Scope) => ({
@@ -192,6 +193,11 @@ async function saveRevision(
   input: ShippingRuleInput,
 ) {
   await validateReferences(tx, scope, input);
+  await assertShippingCurrencies(tx, scope, [
+    input.conditions.orderValue?.currency,
+    input.effect.price.kind === "fixed" ? input.effect.price.currency : null,
+  ]);
+
   const row = await tx.logisticsShippingRuleRevision.create({
     data: {
       ...ids(scope),

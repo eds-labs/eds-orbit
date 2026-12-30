@@ -11,7 +11,7 @@ import { readStockRedistributionSettings, saveStockRedistributionSettings } from
 import { salesShippingMethodOptionsView } from "../../../../../packages/schemas/src/sales-delivery-details.ts";
 import { salesShippingMethodOptions } from "./delivery-details.ts";
 import { previewDocumentTax } from "./document-tax.ts";
-import { salesTaxPreviewInput, salesTaxPreviewView } from "../../../../../packages/schemas/src/sales-tax.ts";
+import { salesTaxAndFreightPreviewInput, salesTaxAndFreightPreviewView } from "../../../../../packages/schemas/src/sales-shipping-tax.ts";
 import { offerPricePreviewInput, previewOfferPrices } from "./offer-prices.ts";
 import {
   companyDirectory,
@@ -655,8 +655,8 @@ export const routes: RoutesContribution = ({ app, auth }) => {
     {
       config: { openApiResponse: "declared", rateLimit: { max: 30, timeWindow: "1 minute" } },
       schema: {
-        body: salesContract(salesTaxPreviewInput, "input"),
-        response: { 200: salesContract(salesTaxPreviewView, "output") },
+        body: salesContract(salesTaxAndFreightPreviewInput, "input"),
+        response: { 200: salesContract(salesTaxAndFreightPreviewView, "output") },
       },
       validatorCompiler: () => (value) => ({ value }),
     },

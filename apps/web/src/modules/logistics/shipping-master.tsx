@@ -14,6 +14,7 @@ import {
   formText,
   type ActionField,
 } from "@/platform/ui/action-form";
+import { shippingCurrencyOptions, useShippingCurrencies } from "./shipping-currencies";
 import type { Packaging } from "../../../../../packages/schemas/src/logistics-packaging";
 
 import type { shippingAccountConnectionOptions } from "../../../../../packages/schemas/src/logistics-shipping-master";
@@ -139,6 +140,7 @@ export function ShippingMaster({
       ? base.replace(/\/finance\/shipping$/u, "/inventory/warehouses")
       : null,
   );
+  const currencies = useShippingCurrencies(open && kind === "methods" && owner ? base : null);
   const lists = { carriers, accounts, senders, methods };
   const rows = lists[kind];
   const manage = owner && rows.data?.canManage === true;
@@ -346,7 +348,7 @@ export function ShippingMaster({
           ]
         : []),
       value("baseAmount", L("Grundpreis", "Base amount")),
-      value("baseCurrency", L("Währung", "Currency")),
+      select("baseCurrency", L("Währung", "Currency"), shippingCurrencyOptions(currencies.data?.currencies, selected?.baseCurrency, L), selected?.baseCurrency ?? "", false),
       value("taxClassId", L("Steuerklassenreferenz", "Tax class reference")),
       {
         ...value(

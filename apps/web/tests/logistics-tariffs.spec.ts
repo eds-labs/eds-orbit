@@ -170,7 +170,7 @@ test("applies a scoped tariff and retains the accepted decision on a shipment", 
     .getByRole("combobox", { name: "Rate", exact: true })
     .selectOption("fixed");
   await rule.getByLabel("Fixed price amount", { exact: true }).fill("2.50");
-  await rule.getByLabel("Rate currency", { exact: true }).fill("EUR");
+  await rule.getByRole("combobox", { name: "Rate currency", exact: true }).selectOption("EUR");
   await rule.getByText("Optional rule conditions", { exact: true }).click();
   await rule.getByLabel("Postal code country", { exact: true }).fill("DE");
   await rule

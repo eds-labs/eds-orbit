@@ -29,7 +29,8 @@ import {
 } from "./shipping-profiles.ts";
 import type { RoutesContribution } from "../../platform/http/routes.ts";
 import { inModule } from "./http.ts";
-import { SETTINGS } from "./permissions.ts";
+import { listShippingCurrencies } from "./shipping-currencies.ts";
+import { READ, SETTINGS } from "./permissions.ts";
 import {
   createTariffRule,
   createTariffZone,
@@ -61,6 +62,10 @@ const id = z.uuid().toLowerCase();
 
 export const tariffAdminRoutes: RoutesContribution = ({ app, auth }) => {
   const base = "/api/projects/:projectId/finance/shipping/tariffs";
+  app.get(base + "/currencies", options(z.strictObject({ currencies: z.array(z.string()) })), (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return inModule(auth, req, READ, listShippingCurrencies);
+  });
   app.post(base + "/simulate", options(shippingSimulatorResult, shippingSimulatorInput), (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
     return inModule(auth, req, SETTINGS, (tx, scope) =>

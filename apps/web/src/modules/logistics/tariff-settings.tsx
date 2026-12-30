@@ -1,5 +1,6 @@
 "use client";
 
+import { shippingCurrencyOptions, useShippingCurrencies } from "./shipping-currencies";
 import { useState } from "react";
 import { Alert, Button, Loading } from "@/components/ui/primitives";
 import { patch, post, useResource } from "@/lib/api";
@@ -107,12 +108,14 @@ function readConditions(data: FormData): Condition {
 
 function ConditionFields({
   condition,
+  currencies,
   groups,
   classes,
   groupsUnavailable,
   L,
 }: {
   condition?: Condition;
+  currencies?: string[];
   groups: Ref[];
   classes: Ref[];
   groupsUnavailable: boolean;
@@ -227,11 +230,13 @@ function ConditionFields({
           <option value="gross">{L("Brutto", "Gross")}</option>
         </select>
       </label>
-      {input(
-        "orderCurrency",
-        L("Währung des Bestellwerts", "Order value currency"),
-        condition?.orderValue?.currency,
-      )}
+      <label>
+        {L("Währung des Bestellwerts", "Order value currency")}
+        <select className="input" name="orderCurrency" defaultValue={condition?.orderValue?.currency ?? ""}>
+          {shippingCurrencyOptions(currencies, condition?.orderValue?.currency, L)
+            .map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
       {bounds(
         "quantity",
         L("Physische Menge", "Physical quantity"),
@@ -300,6 +305,7 @@ export function TariffSettings({
     ShippingZone | ShippingRule | "new" | null
   >(null);
   const path = base + "/tariffs";
+  const currencies = useShippingCurrencies(open && owner ? base : null);
   const zones = useResource<{ items: ShippingZone[] }>(
     open ? path + "/zones" : null,
   );
@@ -434,13 +440,14 @@ export function TariffSettings({
               ? rule.effect.price.amount
               : undefined,
           ),
-          textField(
-            "priceCurrency",
-            L("Tarifwährung", "Rate currency"),
-            rule?.effect.price.kind === "fixed"
-              ? rule.effect.price.currency
-              : undefined,
-          ),
+          {
+            name: "priceCurrency",
+            label: L("Tarifwährung", "Rate currency"),
+            value: rule?.effect.price.kind === "fixed" ? rule.effect.price.currency : "",
+            options: shippingCurrencyOptions(currencies.data?.currencies,
+              rule?.effect.price.kind === "fixed" ? rule.effect.price.currency : null, L),
+            required: false,
+          },
         ]),
   ];
   return (
@@ -562,6 +569,7 @@ export function TariffSettings({
               {!isZone && (
                 <ConditionFields
                   condition={rule?.conditions}
+                  currencies={currencies.data?.currencies ?? []}
                   groups={groups.data?.items ?? []}
                   classes={classes.data?.items ?? []}
                   groupsUnavailable={Boolean(groups.error)}

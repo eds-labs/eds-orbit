@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.05",
-  "next_task": "AP04-UX.06",
+  "current_task": "AP04-UX.06",
+  "next_task": "AP04-UX.07",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -89,7 +89,7 @@
       "title": "Tariff evaluation and simulator",
       "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
       "status": "locally_accepted",
-      "implementation_commit": "refs/tags/ap04-ux/04",
+      "implementation_commit": "ca6a9469",
       "dependencies": [
         "AP04-UX.03"
       ],
@@ -100,7 +100,8 @@
           "focused": 13,
           "browser": 2,
           "typecheck": "passed",
-          "web_build": "passed"
+          "web_build": "passed",
+          "route_matrix": 8
         }
       },
       "open_items": [],
@@ -109,16 +110,21 @@
     {
       "id": "AP04-UX.05",
       "title": "Currencies and freight tax",
-      "base_commit": null,
-      "status": "pending",
-      "implementation_commit": null,
+      "base_commit": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
+      "status": "locally_accepted",
+      "implementation_commit": "refs/tags/ap04-ux/05",
       "dependencies": [
         "AP04-UX.04"
       ],
       "verification": {
-        "acceptance": "pending",
-        "evidence": null,
-        "tests": {}
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.05.md",
+        "tests": {
+          "focused": 21,
+          "browser": 2,
+          "lint": "passed",
+          "web_build": "passed"
+        }
       },
       "open_items": [],
       "blocker": null
