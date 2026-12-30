@@ -1,0 +1,48 @@
+# AP04-UX.09.F1 — Local test service recovery
+
+The AP04-UX worktree started clean at `bd35397b`. The remote `main` was
+`c78969b474df839c78250dce86e33e4c1fb0ff2e`, which is already included by
+`a92424ac`. The existing AP04-UX.01 acceptance in the roadmap documents
+145 distinct PostgreSQL and API tests, 27 focused checks and eight browser
+checks. Its accepted source is `221bef62`.
+
+## Incident evidence and containment
+
+- The existing AP04.12 PostgreSQL process exited with status 1 and no OOM
+  indication. Its data mount was a 1,250 MiB tmpfs. Startup redo completed
+  before PostgreSQL reported `No space left on device` when creating
+  `pg_wal/xlogtemp`. The original service and its Redis container were
+  preserved in their stopped states.
+- Separately, Docker Desktop had logged a host storage write failure. The
+  engine socket and VM were absent while stale app processes held loopback
+  ports. By this run the host had 13 GiB available and 24 GiB physical RAM.
+  A graceful termination was attempted under the host-wide lock. The lone
+  remaining stale Desktop process was terminated after verifying that its
+  VM was stopped, and Docker Desktop was relaunched. Engine 29.1.3 became
+  reachable. Docker reported a VM memory allocation of approximately 8 GiB.
+- After startup, the earlier AP04-UX disposable containers and their
+  labels were absent. Five pre-existing containers and eight volumes were
+  inventoried. Paperless services restarted with Docker and were preserved.
+  The shared AP04.12 containers, shared volumes and pre-existing images
+  were kept. Docker reported 9.826 GB in images, 11.54 GB in local volumes
+  and 874.5 MB in build cache. Cleanup was scoped to the AP04-UX fixture.
+
+## New isolated fixture
+
+PostgreSQL 17 with pgvector 0.8.6 and Redis 7.4.7 run in disposable labelled
+containers `orbit-ap04-ux-09-postgres` and `orbit-ap04-ux-09-redis`. The
+worktree owns the host-wide Docker lock during setup, execution and teardown.
+It uses loopback ports 55432 and 56379 after checking that those ports and
+all Orbit services are idle. The AP04.12 port mappings are separate.
+PostgreSQL uses a 4 GiB tmpfs with 192 MB max WAL and a 90-second checkpoint
+interval. Redis uses a separate 128 MiB memory-backed mount without disk
+persistence. The app uses the derived worktree test database and queue scope,
+synthetic credentials and external writes disabled. All test images were
+already present. Broad checks run sequentially.
+
+`node scripts/test-db-for-worktree.ts` applied the full local migration and
+least-privilege grants and verified isolation with actual database roles.
+PostgreSQL used approximately 106 MiB after initialization. The existing
+shipping-master PostgreSQL suite passed both tests. Local logs are under
+`.runtime/ap04-ux/`. The overall release exercise and final cleanup are
+recorded separately in AP04-UX.09.F.
