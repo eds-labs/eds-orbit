@@ -2,8 +2,8 @@
   "schema_version": 1,
   "package": "orbit-erp-ap04-ux",
   "baseline_sha": "4064729dec68a64bb04ae7b36d14272a4c517e9e",
-  "current_task": "AP04-UX.09",
-  "next_task": null,
+  "current_task": "AP04-UX.09.F5",
+  "next_task": "AP04-UX.09.F6",
   "tasks": [
     {
       "id": "AP04-UX.00",
@@ -210,7 +210,7 @@
       "id": "AP04-UX.09",
       "title": "Full integration and acceptance",
       "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
-      "status": "blocked",
+      "status": "acceptance_in_progress",
       "implementation_commit": "refs/tags/ap04-ux/09",
       "dependencies": [
         "AP04-UX.08"
@@ -223,26 +223,161 @@
           "rls_profile_schema_and_grants": "passed",
           "fresh_postgresql_schema": "passed",
           "legacy_data_snapshot_comparison": "passed",
-          "upgrade_idempotence_and_rollback": "pending",
+          "upgrade_idempotence_and_rollback": "passed_on_c78969b4_baseline",
           "public_v1_openapi_byte_comparison": "passed",
           "focused_units": 35,
           "typecheck": "passed",
           "lint": "passed",
           "web_build_ap04_ux_08": "passed",
           "compose_and_secret_scan": "passed",
-          "orbit_acceptance_and_ods_release": "interrupted",
+          "orbit_acceptance_and_ods_release": "rerun_required_after_packtisch_integration",
           "full_browser_matrix": "incomplete"
         }
       },
       "open_items": [
-        "Complete the aggregate repository, ODS, Chromium and WebKit runs.",
-        "Finish upgrade idempotence and compatible rollback on the retained schema.",
-        "Resolve the pre-existing AP08 manual VAT fixture and Chromium PDF capture regression.",
-        "Verify that all three labelled disposable containers were removed.",
-        "Offer and released-order forms still need dedicated freight override controls."
+        "Complete Orbit Acceptance, Chromium, WebKit and the ODS release matrix on the final candidate.",
+        "Verify the latest Packtisch pilot contract and compatible recovery before integration."
       ],
-      "blocker": "Docker Desktop is stopped after a host storage exhaustion error. Its engine socket is unavailable and the standard restart did not recover it.",
-      "next_step": "Recover the isolated test environment, verify labelled cleanup, and repeat the integration, ODS, browser and migration gates."
+      "blocker": null,
+      "next_step": "Run the complete matrix on the local candidate updated to origin/main 90259350."
+    },
+    {
+      "id": "AP04-UX.09.F1",
+      "title": "Test infrastructure",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "2407f926",
+      "dependencies": [
+        "AP04-UX.09"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F1.md",
+        "tests": {
+          "dedicated_postgresql_redis_and_role_smoke": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F2",
+      "title": "Sales freight controls",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "52fb4182",
+      "dependencies": [
+        "AP04-UX.09.F1"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F2.md",
+        "tests": {
+          "native_sales_integration": 29,
+          "chromium_and_webkit": 4,
+          "production_build": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F3",
+      "title": "Data upgrade",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "c309f79f",
+      "dependencies": [
+        "AP04-UX.09.F2"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F3.md",
+        "tests": {
+          "migration_ledger": 245,
+          "historical_data_and_idempotence": "passed"
+        }
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F4",
+      "title": "Compatible rollback",
+      "base_commit": "c78969b474df839c78250dce86e33e4c1fb0ff2e",
+      "status": "locally_accepted",
+      "implementation_commit": "d320a8e1",
+      "dependencies": [
+        "AP04-UX.09.F3"
+      ],
+      "verification": {
+        "acceptance": "passed",
+        "evidence": "evidence/AP04-UX.09.F4.md",
+        "tests": {
+          "same_record_document_bytes_and_kosit": "passed",
+          "previous_runtime_regressions": 19,
+          "paused_write_restored_preview": "passed"
+        }
+      },
+      "open_items": [
+        "Repeat operational compatibility against the Packtisch baseline included by .F7."
+      ],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F5",
+      "title": "Complete Orbit Acceptance",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "in_progress",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.09.F4"
+      ],
+      "verification": {
+        "acceptance": "in_progress",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F6",
+      "title": "ODS and Studio matrix",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "pending",
+      "implementation_commit": null,
+      "dependencies": [
+        "AP04-UX.09.F5"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {}
+      },
+      "open_items": [],
+      "blocker": null
+    },
+    {
+      "id": "AP04-UX.09.F7",
+      "title": "Local main integration assessment",
+      "base_commit": "90259350eab8c19bc9e03962a6f44564d49e477f",
+      "status": "pending",
+      "implementation_commit": "e3d5441f",
+      "dependencies": [
+        "AP04-UX.09.F6"
+      ],
+      "verification": {
+        "acceptance": "pending",
+        "evidence": null,
+        "tests": {
+          "main_ancestor": "integrated_locally"
+        }
+      },
+      "open_items": [
+        "Exact-candidate matrix and recommendation."
+      ],
+      "blocker": null
     }
   ]
 }
