@@ -15,6 +15,7 @@ export const packtischModule: ServerModule = {
     "PackPilotRoute",
     "PackTask",
     "PackSession",
+    "PackPieceShipment",
     "PackReceipt",
   ],
 };
