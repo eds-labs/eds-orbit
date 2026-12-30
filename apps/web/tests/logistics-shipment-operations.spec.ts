@@ -205,7 +205,7 @@ test("splits a delivery, tracks its actual fee and confirms a manual PDF return"
     .getByLabel("Actual cost amount", { exact: true })
     .fill("1.234");
   await handover
-    .getByLabel("Actual cost currency", { exact: true })
+    .getByRole("combobox", { name: /^Actual cost currency/ })
     .selectOption("KWD");
   await handover.getByRole("checkbox").check();
   await handover.getByRole("button", { name: "Confirm dispatch" }).click();
@@ -299,7 +299,7 @@ test("splits a delivery, tracks its actual fee and confirms a manual PDF return"
     name: "Confirm return transport",
   });
   await returnDispatch.getByLabel("Actual cost amount", { exact: true }).fill("1.50");
-  await returnDispatch.getByLabel("Actual cost currency", { exact: true }).selectOption("EUR");
+  await returnDispatch.getByRole("combobox", { name: /^Actual cost currency/ }).selectOption("EUR");
   await returnDispatch.getByRole("checkbox").check();
   await returnDispatch
     .getByRole("button", { name: "Confirm return transport" })
