@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   partnerContactFieldId,
@@ -9,6 +10,8 @@ import {
 } from "../../../../../packages/studio/src/layout.ts";
 import {
   newPartnerDraft,
+  PartnerDraftField,
+  PartnerEditor,
   partnerChange,
   partnerContactDraftIssues,
   type Partner,
@@ -100,5 +103,48 @@ describe("CRM Studio contact adapter", () => {
     expect(validateStudioLayout(partnerContactStudioView, layout).ok).toBe(
       false,
     );
+  });
+});
+
+
+describe("CRM partner form", () => {
+  it("associates the address field with its label, hint and error", () => {
+    const html = renderToStaticMarkup(
+      <PartnerDraftField
+        binding="kind"
+        draft={newPartnerDraft(partner, "addresses")}
+        locale="en"
+        onChange={() => {}}
+        helpText="Select the address purpose."
+        issue="Choose an address purpose."
+      />,
+    );
+
+    const id = html.match(/<select[^>]* id="([^"]+)"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain(`for="${id}"`);
+    expect(html).toContain(`aria-describedby="${id}-help ${id}-issue"`);
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain(`id="${id}-help"`);
+    expect(html).toContain(`id="${id}-issue"`);
+  });
+
+  it("keeps the existing checkbox value and prevents editing while saving", () => {
+    const draft = newPartnerDraft({ ...partner, blockedAt: partner.updatedAt }, "identity");
+    const html = renderToStaticMarkup(
+      <PartnerEditor
+        draft={draft}
+        locale="en"
+        saving
+        onChange={() => {}}
+        onSubmit={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+
+    expect(html).toMatch(/<fieldset[^>]* disabled=""/);
+    expect(html).toMatch(/<input[^>]* type="checkbox"[^>]* checked=""/);
+    expect(html).toMatch(/<button[^>]* type="submit"[^>]* disabled=""/);
+    expect(html.indexOf("Cancel")).toBeLessThan(html.indexOf("Save"));
   });
 });

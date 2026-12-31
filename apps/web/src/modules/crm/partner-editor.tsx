@@ -1,7 +1,18 @@
 "use client";
 
 import { useId, type FormEvent } from "react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Field as FormField,
+  FieldError,
+  FieldHint,
+  FieldLabel,
+  Input,
+  Select,
+} from "@/components/ui/primitives";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import type { Locale } from "@/lib/i18n";
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import type { StudioNavigationState } from "@/platform/studio/layout-navigation";
@@ -351,62 +362,49 @@ export function PartnerDraftField({
   };
 
   return (
-    <div key={field.key}>
-      <label
-        htmlFor={id}
-        className={
-          field.type === "checkbox"
-            ? "flex min-h-11 items-center gap-2"
-            : "grid gap-1"
-        }
-      >
-        {field.type === "checkbox" && (
-          <input
+    <FormField>
+      {field.type === "checkbox" ? (
+        <FieldLabel htmlFor={id} className="flex items-center gap-ods-8">
+          <Checkbox
             {...constraints}
-            type="checkbox"
             checked={Boolean(val)}
             onChange={(event) => update(event.target.checked)}
           />
-        )}
-        <span>{label}</span>
-        {field.options ? (
-          <select
-            {...constraints}
-            value={String(val)}
-            required={field.required}
-            onChange={(event) => update(event.target.value)}
-            className="min-h-11 rounded border border-border bg-background px-2"
-          >
-            <option value="">
-              {textFor(locale, ["Auswählen", "Choose"])}
-            </option>
-            {Object.entries(field.options).map(([key, option]) => (
-              <option key={key} value={key}>
-                {textFor(locale, option)}
+          {label}
+        </FieldLabel>
+      ) : (
+        <>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          {field.options ? (
+            <Select
+              {...constraints}
+              value={String(val)}
+              required={field.required}
+              onChange={(event) => update(event.target.value)}
+            >
+              <option value="">
+                {textFor(locale, ["Auswählen", "Choose"])}
               </option>
-            ))}
-          </select>
-        ) : field.type !== "checkbox" ? (
-          <Input
-            {...constraints}
-            type={field.type ?? "text"}
-            value={String(val)}
-            required={field.required}
-            onChange={(event) => update(event.target.value)}
-          />
-        ) : null}
-      </label>
-      {helpText && (
-        <p className="field-hint" id={helpId}>
-          {helpText}
-        </p>
+              {Object.entries(field.options).map(([key, option]) => (
+                <option key={key} value={key}>
+                  {textFor(locale, option)}
+                </option>
+              ))}
+            </Select>
+          ) : (
+            <Input
+              {...constraints}
+              type={field.type ?? "text"}
+              value={String(val)}
+              required={field.required}
+              onChange={(event) => update(event.target.value)}
+            />
+          )}
+        </>
       )}
-      {issue && (
-        <p className="text-sm text-destructive" id={issueId}>
-          {issue}
-        </p>
-      )}
-    </div>
+      {helpText && <FieldHint id={helpId}>{helpText}</FieldHint>}
+      {issue && <FieldError id={issueId}>{issue}</FieldError>}
+    </FormField>
   );
 }
 
@@ -453,7 +451,7 @@ export function PartnerEditor({
   }
   return (
     <form
-      className="space-y-4"
+      className="work-stack"
       onSubmit={submit}
       noValidate={Boolean(studio)}
       data-crm-studio-editor={studio ? "" : undefined}
@@ -522,10 +520,7 @@ export function PartnerEditor({
           forms[draft.section].map((field) => renderField(field))
         )}
       </fieldset>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={saving}>
-          {textFor(locale, ["Speichern", "Save"])}
-        </Button>
+      <FormActions>
         <Button
           type="button"
           variant="outline"
@@ -534,7 +529,10 @@ export function PartnerEditor({
         >
           {textFor(locale, ["Abbrechen", "Cancel"])}
         </Button>
-      </div>
+        <Button type="submit" loading={saving}>
+          {textFor(locale, ["Speichern", "Save"])}
+        </Button>
+      </FormActions>
     </form>
   );
 }
