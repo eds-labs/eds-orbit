@@ -232,8 +232,8 @@ Playwright's engine.
 
 ## Original local decision and rollback
 
-**Local acceptance only. NO-GO for delivery.** Main remains in ODS 06.G
-report mode. Report-mode `pnpm design:delivery` passes. The local
+**Original decision: local acceptance with delivery held.** Main was still in
+ODS 06.G report mode. Report-mode `pnpm design:delivery` passes. The local
 `--preview-block` run exits with the three inherited Analytics and
 Logistics findings. No policy, baseline or exception edits were used
 for this preview. The exact delivery revision still requires the
@@ -260,3 +260,27 @@ The active ratchet reports 4,263 known occurrences and zero new findings
 or exceptions. The trusted prune command removes 1,286 resolved occurrences
 from the baseline. The original package results above are historical.
 Delivery requires the results for the integrated candidate.
+
+### Integrated acceptance and delivery
+
+The approved application tree is `18fb28a0`, including the upstream
+agent accessibility change at `6304dd17`. The current main image references
+at `3547e669` were subsequently integrated without changing the tested
+application or test sources. The final candidate excludes deployment.
+
+| Check | Result |
+| --- | --- |
+| [Orbit acceptance](https://github.com/eds-labs/eds-orbit/actions/runs/52962746650) | All three repository test shards and the build and compatibility job passed. The scheduled inventory job was outside the pull request event. |
+| [Framework Check](https://github.com/eds-labs/eds-orbit/actions/runs/52962746570) | Passed. |
+| Local Sales browser acceptance | 27 passed across Chromium and WebKit. One Studio-only case was skipped in native mode. The suites covered order drafts, offers, the order-to-invoice chain with PDF and synthetic email, native partial shipments and invoices, workflow preflight, batch history without a selection, label handling, and pricing into Sales and Purchasing documents. |
+| Pinned ODS browser release | 65 passed, including three checks with Studio disabled. Visual references passed without edits. |
+| Current main integration | Blocking preflight passed. The upstream agent component's 26 tests and web typecheck passed. The newer release metadata passed the Compose and release guard checks. |
+
+The browser suites exercised Sales application changes at `1efd9abb`.
+The later application changes were confined to the independently verified
+agent accessibility component and its test. Both isolated Docker browser
+fixtures were removed. The test-only pinned browser image was removed
+after verification.
+
+The GitHub delivery uses `[skip cd]` on every outgoing commit. A production
+deployment and its smoke checks require a separate release decision.
