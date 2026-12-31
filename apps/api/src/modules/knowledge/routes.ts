@@ -243,7 +243,10 @@ export const knowledgeRoutes: RoutesContribution = ({ app, auth }) => {
         where: refreshRunWhere(scope),
         select: { data: true },
       });
-      const managedIds = new Set(managed.map((run) => data(run).indexId));
+      const managedIds = new Set(managed
+        .filter((run) => ["running", "waiting_retry"].includes(data(run).status))
+        .map((run) => data(run).indexId),
+      );
       // The release gate's verdict on the active generation (LIVE_RAG_EVAL_REQUIRED).
       const live = await validateActiveIndexEvaluation(tx, scope);
       const items = [];

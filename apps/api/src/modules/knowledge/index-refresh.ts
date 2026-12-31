@@ -4,6 +4,7 @@ import {
   activateIndexGeneration,
   beginIndexBuild,
   currentIndexCorpus,
+  failedIndexForReevaluation,
   getActiveIndex,
   KnowledgeError,
   validateActiveIndexEvaluation,
@@ -19,6 +20,8 @@ import {
   refreshRunWhere,
   requireRefreshOwner,
 } from "../../platform/knowledge/index-refresh-authority.ts";
+import { queueIndexEvaluation } from "../../platform/knowledge/index-evaluation.ts";
+import { evaluationEligibilityFingerprint } from "../../platform/knowledge/evaluation-dataset.ts";
 import type { SchedulerContribution } from "../../platform/jobs/types.ts";
 import { create, data, DomainError, entity, update } from "../../shared.ts";
 import { queueIndexBuild } from "./evaluation-tools.ts";
@@ -128,22 +131,101 @@ export async function setIndexRefreshAutomation(
   return { enabled: input.enabled };
 }
 
-async function beginRefresh(tx: DbTx, s: Scope, at: Date, attempt = 1) {
+async function beginRefresh(
+  tx: DbTx,
+  s: Scope,
+  at: Date,
+  attempt = 1,
+  reuseFailed = false,
+) {
   await assertPaidRefresh(tx, s, at);
   // With at most three questions per passage, fewer than 16 cannot pass.
   if ((await currentIndexCorpus(tx, s)).chunks < 16)
     throw new DomainError("EVALUATION_SET_TOO_SMALL", 409);
   const active = await getActiveIndex(tx, s);
-  const index = await beginIndexBuild(tx, s, active.profile);
-  await queueIndexBuild(tx, s, index.id);
+  const current = reuseFailed
+    ? await failedIndexForReevaluation(tx, s, active.profile)
+    : null;
+  let evaluationId: string | null = null;
+  const index = current ?? (await beginIndexBuild(tx, s, active.profile));
+  if (current) {
+    const pending = await tx.entity.findFirst({
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        kind: "index_evaluations",
+        AND: [
+          { data: { path: ["indexId"], equals: current.id } },
+          {
+            OR: ["generating", "review", "queued", "running", "unknown"].map(
+              (status) => ({ data: { path: ["status"], equals: status } }),
+            ),
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    if (
+      pending ||
+      (await hasUnreconciledIndexSpend(tx, s, { indexId: current.id }))
+    )
+      throw new DomainError("INDEX_REFRESH_RECONCILIATION_REQUIRED", 409);
+    const datasetVersion = (
+      current.evaluation as { datasetVersion?: unknown } | null
+    )?.datasetVersion;
+    if (typeof datasetVersion !== "string")
+      throw new DomainError("INDEX_REEVALUATION_DATASET_UNAVAILABLE", 409);
+    const archived = await tx.entity.findFirst({
+      where: {
+        workspaceId: s.workspaceId,
+        projectId: s.projectId,
+        kind: "index_evaluations",
+        AND: [
+          { data: { path: ["indexId"], equals: current.id } },
+          { data: { path: ["datasetVersion"], equals: datasetVersion } },
+          { data: { path: ["status"], equals: "completed" } },
+        ],
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    const saved = data(archived);
+    if (!Array.isArray(saved.cases) || saved.datasetRole === "development")
+      throw new DomainError("INDEX_REEVALUATION_DATASET_UNAVAILABLE", 409);
+    if (
+      typeof saved.evaluationAt !== "string" ||
+      typeof saved.eligibilityFingerprint !== "string"
+    )
+      throw new DomainError("INDEX_REEVALUATION_DATASET_UNAVAILABLE", 409);
+    if (
+      (await evaluationEligibilityFingerprint(
+        tx,
+        s,
+        saved.evaluationAt,
+        saved.cases,
+        true,
+      )) !== saved.eligibilityFingerprint
+    )
+      throw new DomainError("INDEX_EVALUATION_ELIGIBILITY_CHANGED", 409);
+    const job = await queueIndexEvaluation(tx, s, {
+      indexId: index.id,
+      datasetVersion,
+      datasetRole: "acceptance",
+      cases: saved.cases,
+      expectedCorpusFingerprint: index.manifestHash,
+      confirmQueriesMayBeSentToOpenAI: true,
+    });
+    evaluationId = String(data(job).resourceId);
+  } else {
+    await queueIndexBuild(tx, s, index.id);
+  }
   return create(tx, s, INDEX_REFRESH_RUNS, {
     ownerId: s.userId,
     previousIndexId: active.id,
     indexId: index.id,
     corpusHash: index.manifestHash,
     status: "running",
-    stage: "embedding",
-    evaluationId: null,
+    stage: evaluationId ? "evaluation" : "embedding",
+    evaluationId,
     attempt,
   });
 }
@@ -159,7 +241,7 @@ export async function startIndexRefresh(tx: DbTx, s: Scope, raw: unknown) {
   if (previous && (await hasUnreconciledIndexSpend(tx, s, data(previous)))) {
     throw new DomainError("INDEX_REFRESH_RECONCILIATION_REQUIRED", 409);
   }
-  const run = await beginRefresh(tx, s, new Date());
+  const run = await beginRefresh(tx, s, new Date(), 1, true);
   return { indexId: data(run).indexId, status: "running" };
 }
 
@@ -368,7 +450,10 @@ async function sweepIndex(tx: DbTx, s: Scope, at: Date) {
   try {
     live = await validateActiveIndexEvaluation(tx, s, at);
   } catch (error) {
-    if (!(error instanceof KnowledgeError) || error.code !== "NO_ACTIVE_EMBEDDING_INDEX")
+    if (
+      !(error instanceof KnowledgeError) ||
+      error.code !== "NO_ACTIVE_EMBEDDING_INDEX"
+    )
       throw error;
     await recordKnowledgeIssue(tx, s, "index", s.projectId, error.code, at);
     return;

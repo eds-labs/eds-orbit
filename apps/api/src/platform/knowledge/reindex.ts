@@ -3,6 +3,7 @@ import { scoped } from "../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   attachIndexBatch,
+  reuseIndexEmbeddings,
   sourceData,
   assertIndexCorpusCurrent,
 } from "../../../../../packages/knowledge/src/index.ts";
@@ -84,6 +85,27 @@ async function buildIndexBatchTraced(
       });
       if (next) return { checkpointed: true } as const;
 
+      const reused = await reuseIndexEmbeddings(
+        tx,
+        scope,
+        indexId,
+        batch.map((item) => item.chunkId),
+      );
+      if (reused) {
+        const total = manifest.length;
+        const count = stored.size + reused;
+        if (count < total)
+          await enqueue(
+            tx,
+            scope,
+            "reindex",
+            indexId,
+            "reindex:" + indexId + ":" + count,
+            new Date(),
+            { previousBatchJobId: jobId },
+          );
+        return { reused, stored: count, total } as const;
+      }
       const texts: string[] = [];
       for (const item of batch) {
         const source = await entity(tx, scope, "sources", item.sourceId),
@@ -136,7 +158,7 @@ async function buildIndexBatchTraced(
     },
   );
   if (!prepared) return { complete: true };
-  if ("checkpointed" in prepared) return { checkpointed: true };
+  if ("checkpointed" in prepared || "reused" in prepared) return prepared;
   await scoped(scope.workspaceId, scope.projectId, async (tx) => {
     const project = await tx.project.findUniqueOrThrow({
         where: { id: scope.projectId },
@@ -234,6 +256,7 @@ async function buildIndexBatchTraced(
         chunkId: c.chunkId,
         vector: output.vectors[i]!,
       })),
+      prepared.reservationId,
     );
     if (result.stored < result.total)
       await enqueue(

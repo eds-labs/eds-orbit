@@ -2,11 +2,9 @@ import { Prisma, type DbTx } from "@orbit/db";
 import { randomUUID } from "node:crypto";
 import {
   chunkText,
-  diverseContext,
   hash,
   normalizeText,
   overlap,
-  rrf,
   servesConsumer,
   tokenEstimate,
   validAt,
@@ -37,10 +35,14 @@ export * from "./credentials.js";
 export * from "./extract.js";
 export * from "./indexes.js";
 export * from "./freshness.js";
+export { eligiblePassage, eligiblePassages, safeCitation, traceLexicalCandidates } from "./passages.js";
+export type { EligiblePassage, PassageRules } from "./passages.js";
+import { eligiblePassage, rankPassages, safeCitation } from "./passages.js";
 import {
   getActiveIndex,
   assertActiveEmbeddingProfile,
   evidenceOriginEvaluated,
+  currentIndexCorpus,
 } from "./indexes.js";
 const json = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
@@ -194,21 +196,21 @@ export async function ingest(
     : null;
   if (input.profile && input.profile !== EMBEDDING_PROFILE && !input.embeddings)
     throw new KnowledgeError("UNSUPPORTED_EMBEDDING_PROFILE");
-  const text = normalizeText(input.text),
-    chunks = chunkText(text),
-    contentHash = hash(
-      JSON.stringify({
-        text,
-        title: input.title,
-        language: input.language,
-        mimeType: input.mimeType,
-        validFrom: input.validFrom ?? null,
-        validUntil: input.validUntil ?? null,
-        canonicalUrl: input.canonicalUrl ?? null,
-        sourceUpdatedAt: input.sourceUpdatedAt ?? null,
-        chunkingVersion: "structure-v1",
-      }),
-    );
+  const text = normalizeText(input.text);
+  const chunks = chunkText(text);
+  // A provider timestamp describes the import, not the searchable content.
+  const hashContent = (sourceUpdatedAt: string | null) => hash(JSON.stringify({
+    text,
+    title: input.title,
+    language: input.language,
+    mimeType: input.mimeType,
+    validFrom: input.validFrom ?? null,
+    validUntil: input.validUntil ?? null,
+    canonicalUrl: input.canonicalUrl ?? null,
+    sourceUpdatedAt,
+    chunkingVersion: "structure-v1",
+  }));
+  const contentHash = hashContent(null);
   const now = new Date();
   const tombstones = await tx.entity.findMany({
     where: { ...where(s), kind: "revocations" },
@@ -253,8 +255,10 @@ export async function ingest(
       where: { ...where(s), id: doc.activeVersionId },
     });
     if (
-      active?.contentHash === contentHash &&
-      active.sourceGeneration === expected
+      active?.sourceGeneration === expected &&
+      (active.contentHash === contentHash ||
+        active.contentHash === hashContent(active.sourceUpdatedAt?.toISOString() ?? null) ||
+        active.contentHash === hashContent(input.sourceUpdatedAt ?? null))
     ) {
       await tx.documentVersion.update({
         where: { id: active.id },
@@ -542,168 +546,6 @@ export async function setFact(
   });
   return fact;
 }
-/**
- * What a passage must satisfy to be retrieved: the moment, the content
- * language, the purpose, whether it goes to an external model, the
- * consumer module (WP3.5) and an optional mandatory source set.
- */
-export type PassageRules = {
-  at: Date;
-  language: string;
-  purpose: RetrieveInput["purpose"];
-  forModel: boolean;
-  consumer?: string;
-  sourceIds?: readonly string[];
-};
-/**
- * The one eligibility rule for passages, as the `FROM … WHERE …` of a query
- * over chunks `c`, versions `v`, documents `d` and sources `s`: an active
- * source of an allowed authority whose rights fit the purpose and the model
- * use, open to the consumer, the document's active version of the source's
- * current generation, valid and fresh at `at`, in the language. `retrieve`
- * and `eligiblePassage` both use it, so a fetch by id can never return what
- * retrieval could not.
- */
-export function eligiblePassages(s: Scope, rules: PassageRules) {
-  const { at, language, purpose, forModel, consumer, sourceIds } = rules;
-  const sourceFilter = sourceIds?.length
-    ? Prisma.sql`AND s.id IN (${Prisma.join(sourceIds.map((id) => Prisma.sql`${id}::uuid`))})`
-    : Prisma.empty;
-  // Mirrors servesConsumer: absent (or null) audiences serve every caller.
-  const audienceFilter = Prisma.sql`AND (COALESCE(s.data->'audiences','null'::jsonb)='null'::jsonb OR (jsonb_typeof(s.data->'audiences')='array' AND (s.data->'audiences' @> '["all"]'::jsonb OR (${consumer !== undefined} AND s.data->'audiences' @> jsonb_build_array(${consumer ?? ""}::text)))))`;
-  return Prisma.sql`FROM "KnowledgeChunk" c JOIN "DocumentVersion" v ON v.id=c."documentVersionId" AND v."workspaceId"=c."workspaceId" AND v."projectId"=c."projectId" JOIN "KnowledgeDocument" d ON d.id=v."documentId" AND d."workspaceId"=v."workspaceId" AND d."projectId"=v."projectId" JOIN "Entity" s ON s.id=d."sourceId" AND s."workspaceId"=d."workspaceId" AND s."projectId"=d."projectId" WHERE c."workspaceId"=${s.workspaceId}::uuid AND c."projectId"=${s.projectId}::uuid ${sourceFilter} AND s.kind='sources' AND s.data->>'status'='active' AND s.data->>'authority' IN ('official','website','research') AND v.state='active' AND d."activeVersionId"=v.id AND v."sourceGeneration"=(s.data->>'generation')::int AND v."validFrom"<=${at} AND (v."validUntil" IS NULL OR v."validUntil">${at}) AND v."fetchedAt"+((s.data->>'maxAgeHours')::double precision*interval '1 hour')>${at} AND c.language=${language} AND (${purpose !== "public"} OR (s.data->>'publicUse'='true' AND (s.data->>'embargoUntil' IS NULL OR (s.data->>'embargoUntil')::timestamptz<=${at}))) AND (${!forModel} OR s.data->>'modelUse'='true') ${audienceFilter}`;
-}
-export type EligiblePassage = {
-  chunkId: string;
-  documentVersionId: string;
-  sourceId: string;
-  title: string;
-  /** The start of the document version's text, at most `maxTextChars` characters. */
-  text: string;
-  /** The UTF-8 length of the whole version text. */
-  textBytes: number;
-  canonicalUrl: string | null;
-  fetchedAt: Date;
-};
-const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-/**
- * One chunk by id with its document version, only when it passes
- * `eligiblePassages` under `rules` (exactly what `retrieve` could return);
- * null for an unknown, malformed or ineligible id alike.
- */
-export async function eligiblePassage(
-  tx: DbTx,
-  s: Scope,
-  chunkId: string,
-  rules: PassageRules,
-  maxTextChars: number,
-): Promise<EligiblePassage | null> {
-  if (!UUID.test(chunkId)) return null;
-  if (!Number.isSafeInteger(maxTextChars) || maxTextChars < 1)
-    throw new KnowledgeError("INVALID_TEXT_LIMIT");
-  const rows = await tx.$queryRaw<
-    Array<Omit<EligiblePassage, "textBytes"> & { textBytes: number | bigint }>
-  >(
-    Prisma.sql`SELECT c.id AS "chunkId",c."documentVersionId",d."sourceId",v.title,left(v.text,${maxTextChars}::int) AS text,octet_length(v.text) AS "textBytes",d."canonicalUrl",v."fetchedAt" ${eligiblePassages(s, rules)} AND c.id=${chunkId}::uuid LIMIT 1`,
-  );
-  const row = rows[0];
-  if (!row) return null;
-  return {
-    ...row,
-    textBytes: Number(row.textBytes),
-    canonicalUrl: safeCitation(row.canonicalUrl),
-  };
-}
-type Candidate = {
-  id: string;
-  documentVersionId: string;
-  sourceId: string;
-  sourceGeneration: number;
-  authority: string;
-  title: string;
-  text: string;
-  heading: string;
-  anchor: string;
-  canonicalUrl: string | null;
-  chunkHash: string;
-  fetchedAt: Date;
-  validUntil: Date | null;
-  publicUse: boolean;
-  modelUse: boolean;
-  rank: number;
-};
-const passageCandidateColumns = Prisma.sql`c.id,c."documentVersionId",d."sourceId",v."sourceGeneration",s.data->>'authority' AS authority,v.title,c.text,c.heading,c.anchor,d."canonicalUrl",c."chunkHash",v."fetchedAt",v."validUntil",(s.data->>'publicUse'='true') AS "publicUse",(s.data->>'modelUse'='true') AS "modelUse"`;
-
-async function lexicalCandidates(
-  tx: DbTx,
-  s: Scope,
-  query: string,
-  language: string,
-  eligible: Prisma.Sql,
-) {
-  const config = language === "de" ? "german" : "english";
-  // Passages with every query term rank first (the strict query, as
-  // before); passages with only some of them follow by cover density (the
-  // loose query: the same terms and phrases joined by OR), so a question in
-  // natural language still finds the passages that answer it. A query with
-  // an excluded term ("-word") stays strict: OR would turn the exclusion
-  // into a match of nearly everything.
-  const strict = Prisma.sql`websearch_to_tsquery(${config}::regconfig,${query})`;
-  const loose = Prisma.sql`(CASE WHEN strpos(${strict}::text,'!')>0 THEN ${strict} ELSE replace(${strict}::text,' & ',' | ')::tsquery END)`;
-  // Partial matches rank by how much of the query they cover, each term
-  // weighted by its rarity among the project's chunks (inverse document
-  // frequency): a passage with the rare words of a question outranks an
-  // overview that repeats a word found in nearly every passage, such as the
-  // product name.
-  const terms = Prisma.sql`WITH ql AS (SELECT DISTINCT l FROM unnest(tsvector_to_array(to_tsvector(${config}::regconfig,${query}))) AS l), qn AS (SELECT count(*)::float AS n FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid), qw AS (SELECT ql.l, ln(1+(SELECT n FROM qn)/(1+(SELECT count(*) FROM "KnowledgeChunk" k WHERE k."workspaceId"=${s.workspaceId}::uuid AND k."projectId"=${s.projectId}::uuid AND k."searchVector" @@ quote_literal(ql.l)::tsquery))) AS w FROM ql), qt AS (SELECT sum(w) AS w FROM qw)`;
-  const coverage = Prisma.sql`COALESCE((SELECT sum(qw.w) FROM qw WHERE c."searchVector" @@ quote_literal(qw.l)::tsquery)/NULLIF((SELECT w FROM qt),0),0)`;
-  return tx.$queryRaw<Candidate[]>(
-    Prisma.sql`${terms} SELECT ${passageCandidateColumns},(CASE WHEN c."searchVector" @@ ${strict} THEN 1 ELSE 0 END)+${coverage}+0.1*ts_rank_cd(c."searchVector",${loose})+ts_rank_cd(c."identifierVector",websearch_to_tsquery('simple',${query})) AS rank ${eligible} AND (c."searchVector" @@ ${strict} OR c."searchVector" @@ ${loose} OR c."identifierVector" @@ websearch_to_tsquery('simple',${query}) OR position(lower(${query}) in lower(c.text))>0) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
-  );
-}
-
-/** Inspect the current lexical candidate branch without persisting an evidence pack. */
-export async function traceLexicalCandidates(
-  tx: DbTx,
-  s: Scope,
-  input: Pick<RetrieveInput, "query" | "language" | "purpose"> & { limit?: number },
-) {
-  if (!input.query.trim() || input.query.length > 2000)
-    throw new KnowledgeError("INVALID_QUERY");
-  if (input.purpose !== "public" && input.purpose !== "internal")
-    throw new KnowledgeError("INVALID_RETRIEVAL_PURPOSE");
-  const limit = input.limit ?? LIMITS.topK;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 10)
-    throw new KnowledgeError("INVALID_RESULT_LIMIT");
-  const language = input.language ?? "en";
-  const eligible = eligiblePassages(s, {
-    at: new Date(),
-    language,
-    purpose: input.purpose,
-    forModel: true,
-  });
-  const candidates = await lexicalCandidates(
-    tx,
-    s,
-    input.query,
-    language,
-    eligible,
-  );
-  // Raw scores depend on inverse-document frequency across the whole project,
-  // including candidates that source rights and audiences prevented us from exposing.
-  return {
-    mode: "lexical" as const,
-    language,
-    purpose: input.purpose,
-    candidates: candidates.slice(0, limit).map((candidate, position) => ({
-      chunkId: candidate.id,
-      documentVersionId: candidate.documentVersionId,
-      sourceId: candidate.sourceId,
-      authority: candidate.authority,
-      lexicalPosition: position + 1,
-    })),
-  };
-}
 export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
   const start = performance.now(),
     at = new Date(input.at ?? Date.now());
@@ -844,38 +686,18 @@ export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
         reason: "document_outside_validity:" + v.id,
       });
   }
-  const eligible = eligiblePassages(s, {
+  const { selected } = await rankPassages(tx, s, activeIndex, {
+    query: input.query,
+    queryVector: input.queryVector,
     at,
     language,
     purpose: input.purpose,
     forModel,
     consumer: input.consumer,
     sourceIds: input.sourceIds,
+    topK: input.topK,
+    contextTokens: LIMITS.contextTokens - tokenEstimate(JSON.stringify(facts)),
   });
-  const lexical = await lexicalCandidates(tx, s, input.query, language, eligible);
-  let semantic: Candidate[] = [];
-  if (input.queryVector) {
-    const vector = validateVector(input.queryVector, activeIndex.dimensions);
-    semantic = await tx.$queryRaw<Candidate[]>(
-      Prisma.sql`WITH compatible AS MATERIALIZED (SELECT "chunkId",vector FROM "ChunkEmbedding" WHERE "workspaceId"=${s.workspaceId}::uuid AND "projectId"=${s.projectId}::uuid AND profile=${profile} AND dimensions=${activeIndex.dimensions} AND "indexGeneration"=${activeIndex.generation}) SELECT ${passageCandidateColumns},(SELECT 1-(e.vector <=> ${vector}::vector) FROM compatible e WHERE e."chunkId"=c.id LIMIT 1) AS rank ${eligible} AND EXISTS(SELECT 1 FROM compatible e WHERE e."chunkId"=c.id) ORDER BY CASE s.data->>'authority' WHEN 'official' THEN 0 WHEN 'website' THEN 1 ELSE 2 END,rank DESC,c.id LIMIT ${LIMITS.candidates}`,
-    );
-  }
-  const priority: Record<string, number> = {
-    official: 0,
-    website: 1,
-    research: 2,
-  };
-  const fused = rrf(lexical, semantic, LIMITS.candidates * 2).sort(
-    (a, b) =>
-      (priority[a.authority] ?? 9) - (priority[b.authority] ?? 9) ||
-      b.score - a.score ||
-      a.id.localeCompare(b.id),
-  );
-  const selected = diverseContext(
-    fused,
-    Math.min(input.topK ?? LIMITS.topK, 10),
-    LIMITS.contextTokens - tokenEstimate(JSON.stringify(facts)),
-  );
   const items: EvidenceItem[] = selected.map((c) => ({
     chunkId: c.id,
     documentVersionId: c.documentVersionId,
@@ -941,18 +763,6 @@ export async function retrieve(tx: DbTx, s: Scope, input: RetrieveInput) {
   return tx.entity.create({
     data: { ...where(s), kind: "evidence", data: json(data) },
   });
-}
-export function safeCitation(value: string | null) {
-  if (!value) return null;
-  try {
-    const u = new URL(value);
-    if (u.protocol !== "https:" || u.username || u.password) return null;
-    u.search = "";
-    u.hash = "";
-    return u.toString();
-  } catch {
-    return null;
-  }
 }
 export const EDITORIAL_EVIDENCE_CHANGES = [
   "fact_changed",
@@ -1346,7 +1156,7 @@ export async function restampSource(tx: DbTx, s: Scope, sourceId: string) {
 
 /** The states of a source's search index (plans/knowledge-indexing-repair.md). */
 export type SourceIndexState =
-  "pending" | "indexing" | "ready" | "failed" | "stale";
+  "pending" | "indexing" | "ready" | "failed" | "stale" | "empty";
 export type SourceIndexStatus = {
   sourceId: string;
   name: string;
@@ -1356,6 +1166,8 @@ export type SourceIndexStatus = {
   documents: number;
   chunks: number;
   embeddedChunks: number;
+  activeIndexGeneration: number | null;
+  candidateCoverage: { generation: number; chunks: number; embeddedChunks: number } | null;
   /** "hybrid" once every current chunk has an embedding, else "lexical". */
   searchMode: "hybrid" | "lexical" | "none";
   /** Active versions left on an older source generation (need a reindex). */
@@ -1401,6 +1213,27 @@ export async function sourceIndexStatus(
   const activeIndex = await tx.knowledgeIndex.findFirst({
     where: { ...where(s), state: "active" },
   });
+  const corpus = await currentIndexCorpus(tx, s);
+  const candidate = await tx.knowledgeIndex.findFirst({
+    where: {
+      ...where(s), manifestHash: corpus.hash,
+      state: { in: ["building", "evaluated"] },
+    },
+    orderBy: { generation: "desc" },
+    select: { id: true, generation: true },
+  });
+  const candidateCounts = candidate ? await tx.$queryRaw<{
+    sourceId: string; chunks: number; embeddedChunks: number;
+  }[]>`
+    SELECT m->>'sourceId' AS "sourceId",count(*)::int AS chunks,count(e.id)::int AS "embeddedChunks"
+    FROM "KnowledgeIndex" i CROSS JOIN LATERAL jsonb_array_elements(i.manifest) m
+    LEFT JOIN "ChunkEmbedding" e ON e."chunkId"=(m->>'chunkId')::uuid
+      AND e."workspaceId"=i."workspaceId" AND e."projectId"=i."projectId"
+      AND e.profile=i.profile AND e.dimensions=i.dimensions AND e."indexGeneration"=i.generation
+    WHERE i."workspaceId"=${s.workspaceId}::uuid AND i."projectId"=${s.projectId}::uuid AND i.id=${candidate.id}::uuid
+    GROUP BY m->>'sourceId'
+  ` : [];
+  const coverageBySource = new Map(candidateCounts.map(({ sourceId, ...counts }) => [sourceId, counts]));
   const jobs = options.jobs ?? [];
   const result: SourceIndexStatus[] = [];
   for (const row of sources) {
@@ -1415,6 +1248,7 @@ export async function sourceIndexStatus(
       select: {
         id: true,
         documentId: true,
+        document: { select: { activeVersionId: true } },
         sourceGeneration: true,
         fetchedAt: true,
         validFrom: true,
@@ -1422,7 +1256,7 @@ export async function sourceIndexStatus(
         _count: { select: { chunks: true } },
       },
     });
-    const current = versions.filter((v) => v.sourceGeneration === d.generation);
+    const current = versions.filter((v) => v.sourceGeneration === d.generation && v.document.activeVersionId === v.id);
     const chunks = current.reduce((n, v) => n + v._count.chunks, 0);
     const embeddedChunks =
       activeIndex && current.length
@@ -1430,6 +1264,7 @@ export async function sourceIndexStatus(
             where: {
               ...where(s),
               profile: activeIndex.profile,
+              dimensions: activeIndex.dimensions,
               indexGeneration: activeIndex.generation,
               chunk: { documentVersionId: { in: current.map((v) => v.id) } },
             },
@@ -1476,7 +1311,8 @@ export async function sourceIndexStatus(
               ? "ready"
               : versions.length
                 ? "pending"
-                : "ready";
+                : "empty";
+    const coverage = coverageBySource.get(row.id);
     result.push({
       sourceId: row.id,
       name: String(d.name ?? ""),
@@ -1485,6 +1321,8 @@ export async function sourceIndexStatus(
       documents: versions.length,
       chunks,
       embeddedChunks,
+      activeIndexGeneration: activeIndex?.generation ?? null,
+      candidateCoverage: candidate && coverage ? { generation: candidate.generation, ...coverage } : null,
       searchMode: !searchable
         ? "none"
         : chunks && embeddedChunks >= chunks

@@ -34,7 +34,7 @@ describe("generated evaluation sets", () => {
     expect(selectPassages(few).selected).toHaveLength(20);
   });
 
-  it("builds internal positives, public-leak negatives for internal passages, and language negatives to reach 12", () => {
+  it("builds public and internal positives, public-leak negatives for internal passages, and language negatives to reach 12", () => {
     const passages = [
       ...Array.from({ length: 50 }, (_, i) => passage(i)),
       ...Array.from({ length: 4 }, (_, i) => passage(100 + i, false)),
@@ -54,8 +54,9 @@ describe("generated evaluation sets", () => {
       expectedChunkIds: ["c0"],
       forbiddenChunkIds: [],
       language: "de",
-      purpose: "internal",
+      purpose: "public",
     });
+    expect(positives.at(-1)?.purpose).toBe("internal");
     // An internal passage must not be found by a public question.
     expect(leaks).toHaveLength(4);
     expect(leaks[0]).toMatchObject({

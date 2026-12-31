@@ -225,6 +225,7 @@ export async function readiness(tx: DbTx, scope: Scope) {
     executionMode: process.env.EXECUTION_MODE,
     externalWritesEnabled: process.env.ENABLE_EXTERNAL_WRITES === "true",
     currentPublicKnowledge: knowledge,
+    liveKnowledgeEvaluation: evals,
     activePolicy: policy,
     paidMandate: budget,
     policyHasChannelsAndTypes: Boolean(

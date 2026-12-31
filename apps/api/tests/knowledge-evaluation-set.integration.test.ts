@@ -331,6 +331,16 @@ describe.skipIf(!enabled)("generated index evaluation sets", () => {
       evaluationAt: undefined,
       cases: development.cases.map((test) => ({ ...test, id: `renamed-${test.id}` })),
     }))).rejects.toThrow("EVALUATION_DATASET_ROLE_CONFLICT");
+    await expect(run((tx) => queueIndexEvaluation(tx, scope(), {
+      ...development,
+      datasetRole: "acceptance",
+      datasetVersion: "synthetic-partial-overlap",
+      evaluationAt: undefined,
+      cases: development.cases.map((test, i) => ({
+        ...test,
+        query: i === 0 ? test.query.toUpperCase() : test.query + " (holdout fixture)",
+      })),
+    }))).rejects.toThrow("EVALUATION_DATASET_ROLE_CONFLICT");
     const nextJob = await runIndexEvaluation(
       scope(),
       developmentId,

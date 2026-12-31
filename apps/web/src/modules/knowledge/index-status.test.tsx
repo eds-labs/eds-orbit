@@ -50,9 +50,28 @@ describe("knowledge source index status", () => {
     expect(html).toContain(">12<");
     expect(html).toContain(">84<");
     expect(html).toContain("0 / 84");
-    expect(html).toContain("Full-text search (no embeddings)");
+    expect(html).toContain(
+      "Full-text search with incomplete embedding coverage",
+    );
     expect(html).toContain("Reindex");
     expect(html).toContain("Source settings");
+  });
+
+  it("distinguishes candidate coverage from the live index and labels empty sources", () => {
+    const html = render(
+      status({
+        embeddedChunks: 74,
+        activeIndexGeneration: 17,
+        candidateCoverage: { generation: 27, chunks: 84, embeddedChunks: 84 },
+      }),
+    );
+    expect(html).toContain("74 / 84 · Generation 17");
+    expect(html).toContain("84 / 84 · Generation 27");
+    expect(
+      render(
+        status({ state: "empty", documents: 0, chunks: 0, searchMode: "none" }),
+      ),
+    ).toContain("No documents");
   });
 
   it("explains every blocker and the last error, in German too", () => {

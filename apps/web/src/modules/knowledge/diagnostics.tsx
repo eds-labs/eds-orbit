@@ -19,6 +19,9 @@ const labels = {
     model: "Embedding model",
     mode: "Search configuration",
     cosine: "Exact vector cosine search",
+    lexical: "Full-text search",
+    hybrid: "Hybrid search (RRF)",
+    benchmark: "Retrieval comparison on the same cases",
     status: "Status",
     completed: "Completed",
     recall5: "Recall@5",
@@ -50,7 +53,7 @@ const labels = {
     },
     kind: { positive: "Positive case", negative: "Negative control" },
     rank: (n: number) => `Rank ${n}`,
-    score: "Cosine similarity",
+    score: "Ranking score",
     noTrace: "This run did not record the ranked passages.",
     unavailable: "Some references are no longer available for diagnostics.",
     expected: "Expected passages",
@@ -98,6 +101,9 @@ const labels = {
     model: "Embedding-Modell",
     mode: "Suchkonfiguration",
     cosine: "Exakte Kosinus-Vektorsuche",
+    lexical: "Volltextsuche",
+    hybrid: "Hybride Suche (RRF)",
+    benchmark: "Suchverfahren im Vergleich für dieselben Fälle",
     status: "Status",
     completed: "Abgeschlossen",
     recall5: "Recall@5",
@@ -129,7 +135,7 @@ const labels = {
     },
     kind: { positive: "Positiver Fall", negative: "Negativkontrolle" },
     rank: (n: number) => `Rang ${n}`,
-    score: "Kosinus-Ähnlichkeit",
+    score: "Ranking-Score",
     noTrace: "Für diesen Lauf wurden keine Ranglisten gespeichert.",
     unavailable:
       "Einige Referenzen sind für die Diagnose nicht mehr verfügbar.",
@@ -189,6 +195,18 @@ type Metrics = {
   latencyMs?: { p50: number; p95: number };
   storedVectorBytes?: string;
   datasetFingerprint?: string;
+  rankingMode?: string;
+  benchmark?: Record<
+    "cosine" | "lexical" | "hybrid",
+    {
+      recallAt5: number;
+      recallAt10: number;
+      mrr: number;
+      negativeCases: number;
+      negativePassed: number;
+      forbiddenHits: number;
+    }
+  >;
 };
 type Run = {
   id: string;
@@ -215,6 +233,7 @@ type Reference = {
   eligibleForCaseNow: boolean;
   rank?: number;
   vectorScore?: number;
+  rankingScore?: number;
 };
 type CaseDetail = {
   query: string | null;
@@ -285,7 +304,7 @@ function DiagnosticsMetrics({ run, text }: { run: Run; text: Text }) {
   const fields = [
     [text.dataset, run.datasetVersion],
     [text.model, e?.model ?? "—"],
-    [text.mode, text.cosine],
+    [text.mode, e?.rankingMode === "hybrid_rrf_v2" ? text.hybrid : text.cosine],
     [
       text.status,
       e
@@ -340,6 +359,46 @@ function DiagnosticsMetrics({ run, text }: { run: Run; text: Text }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function RetrievalBenchmark({
+  metrics,
+  text,
+  locale,
+}: {
+  metrics: NonNullable<Metrics["benchmark"]>;
+  text: Text;
+  locale: string;
+}) {
+  const ratio = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 2,
+  });
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
+  return (
+    <section>
+      <h3>{text.benchmark}</h3>
+      <ul className="diagnostic-list">
+        {(["cosine", "lexical", "hybrid"] as const).map((mode) => {
+          const values = metrics[mode];
+          return (
+            <li key={mode}>
+              <strong>{text[mode]}</strong>
+              <p>
+                {text.recall5} {ratio.format(values.recallAt5)} ·{" "}
+                {text.recall10} {ratio.format(values.recallAt10)} · MRR{" "}
+                {number.format(values.mrr)}
+              </p>
+              <small>
+                {text.negatives} {values.negativePassed} /{" "}
+                {values.negativeCases} · {text.forbidden} {values.forbiddenHits}
+              </small>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -437,6 +496,13 @@ export function EvaluationDiagnostics({
         {run.data?.id === chosen && run.data && (
           <>
             <DiagnosticsMetrics run={run.data} text={text} />
+            {run.data.evaluation?.benchmark && (
+              <RetrievalBenchmark
+                metrics={run.data.evaluation.benchmark}
+                text={text}
+                locale={locale}
+              />
+            )}
             <label className="field">
               {text.filter}
               <select
@@ -593,9 +659,12 @@ function ReferenceList({
               {item.rank && (
                 <small>
                   {text.rank(item.rank)} · {text.score}{" "}
-                  {item.vectorScore?.toLocaleString(locale, {
-                    maximumFractionDigits: 4,
-                  })}
+                  {(item.rankingScore ?? item.vectorScore)?.toLocaleString(
+                    locale,
+                    {
+                      maximumFractionDigits: 4,
+                    },
+                  )}
                 </small>
               )}
               {!item.eligibleForCaseNow && <small>{text.filterNow}</small>}

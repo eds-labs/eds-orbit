@@ -563,7 +563,7 @@ describe.skipIf(!enabled)("marketing publishing through Social", () => {
       // Observed on the code before the backend split: the same values.
       expect(r.state).toBe("test_ready");
       expect(r.blockers).toEqual(["LIVE_RAG_EVAL_REQUIRED", "PUBLISHER_WRITE_VERIFICATION_REQUIRED", "EXTERNAL_WRITES_DISABLED"]);
-      const write = ["PUBLISHER_WRITE_VERIFICATION_REQUIRED", "CHANNEL_WRITE_VERIFICATION_REQUIRED", "EXECUTION_MODE_TEST", "EXTERNAL_WRITES_DISABLED"];
+      const write = ["PUBLISHER_WRITE_VERIFICATION_REQUIRED", "CHANNEL_WRITE_VERIFICATION_REQUIRED", "EXECUTION_MODE_TEST", "EXTERNAL_WRITES_DISABLED", "LIVE_RAG_EVAL_REQUIRED"];
       expect(r.actions.postiz_draft).toEqual({ state: "not_configured", effect: "external", blockers: ["POSTIZ_DRAFTS_DISABLED"] });
       expect(r.actions.postiz_schedule).toEqual({ state: "blocked", effect: "external", blockers: write });
       expect(r.actions.postiz_live).toEqual({ state: "blocked", effect: "external", blockers: write });
@@ -586,13 +586,17 @@ describe.skipIf(!enabled)("marketing publishing through Social", () => {
         expect(postiz(r.blockers)).toEqual([]);
         expect(social(r.blockers)).toEqual([]);
         expect(r.publishing).toEqual({ backend: "social", postizBacklog: 0 });
-        for (const action of ["publish_draft", "publish_schedule", "publish_live"] as const)
-          expect(r.actions[action]).toMatchObject({ state: "ready", blockers: [] });
+        expect(r.actions.publish_draft).toMatchObject({ state: "ready", blockers: [] });
+        for (const action of ["publish_schedule", "publish_live"] as const)
+          expect(r.actions[action]).toMatchObject({ state: "blocked", blockers: ["LIVE_RAG_EVAL_REQUIRED"] });
         for (const action of ["postiz_draft", "postiz_schedule", "postiz_live"] as const)
           expect(r.actions[action]).toEqual({ state: "not_configured", effect: "external", blockers: ["PUBLISHING_BACKEND_SOCIAL"] });
         for (const value of Object.values(r.actions)) expect(postiz(value.blockers)).toEqual([]);
         const admin = await run((tx) => readReadiness(tx, project.owner));
         expect(admin.publishingBackend).toBe("social");
+        expect(admin.blockers.find((b) => b.code === "LIVE_RAG_EVAL_REQUIRED")).toMatchObject({
+          affects: ["publish_schedule", "publish_live"],
+        });
         expect(postiz(admin.blockers.map((b) => b.code))).toEqual([]);
         expect(admin.blockers.find((b) => b.code === "PUBLISHING_BACKEND_SOCIAL")).toMatchObject({
           resolution: "orbit",
@@ -613,14 +617,14 @@ describe.skipIf(!enabled)("marketing publishing through Social", () => {
         await run((tx) => tx.socialAccount.update({ where: { id: telegramId }, data: { capability: "read_verified" } }));
         let r = await state();
         expect(social(r.blockers)).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED"]);
-        expect(r.actions.publish_live.blockers).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED"]);
+        expect(r.actions.publish_live.blockers).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED", "LIVE_RAG_EVAL_REQUIRED"]);
         // A Social draft needs no verified posting.
         expect(r.actions.publish_draft).toMatchObject({ state: "ready", blockers: [] });
         // Test mode: still a blocker, as the Postiz write verification always is.
         process.env.EXECUTION_MODE = "test";
         r = await state();
         expect(social(r.blockers)).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED"]);
-        expect(r.actions.publish_schedule.blockers).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED", "EXECUTION_MODE_TEST"]);
+        expect(r.actions.publish_schedule.blockers).toEqual(["SOCIAL_ACCOUNT_NOT_WRITE_VERIFIED", "EXECUTION_MODE_TEST", "LIVE_RAG_EVAL_REQUIRED"]);
         process.env.EXECUTION_MODE = "live";
         await run((tx) => tx.socialAccount.update({ where: { id: telegramId }, data: { capability: "write_verified", status: "reconnect_required" } }));
         expect(social((await state()).blockers)).toEqual(["SOCIAL_ACCOUNT_NOT_ACTIVE"]);
@@ -635,7 +639,7 @@ describe.skipIf(!enabled)("marketing publishing through Social", () => {
         delete process.env.ORBIT_SOCIAL;
         r = await state();
         expect(social(r.blockers)).toEqual(["SOCIAL_DISABLED"]);
-        expect(r.actions.publish_live).toMatchObject({ state: "not_configured", blockers: ["SOCIAL_DISABLED"] });
+        expect(r.actions.publish_live).toMatchObject({ state: "not_configured", blockers: ["SOCIAL_DISABLED", "LIVE_RAG_EVAL_REQUIRED"] });
         process.env.ORBIT_SOCIAL = "true";
         await run((tx) => tx.entity.update({ where: { id: policyRow.id }, data: { data: { ...data(policyRow), channels: [] } } }));
         r = await state();
