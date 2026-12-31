@@ -177,7 +177,7 @@ function ConfirmationTable({
       <>
         {row.number}
         {currentRevision !== undefined && (
-          <span className="block text-xs text-muted-foreground">
+          <span className="block text-ods-metadata text-muted-foreground">
             {row.orderRevision === currentRevision
               ? de ? "Aktuelle Revision" : "Current revision"
               : de ? "Historische Revision" : "Historical revision"}
@@ -221,7 +221,7 @@ function ConfirmationTable({
       aria-label={label}
       data-testid="sales-order-confirmations"
     >
-      <h3 className="font-semibold">{label}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{label}</h3>
       <StudioNativeFilters
         filters={model ? layout.filters : undefined}
         locale={locale}
@@ -231,7 +231,7 @@ function ConfirmationTable({
             onSubmit={search}
             role="search"
             key="q"
-            className="flex flex-wrap items-end gap-2"
+            className="flex flex-wrap items-end gap-ods-8"
           >
             <label>
               <span className="sr-only">
@@ -249,7 +249,7 @@ function ConfirmationTable({
               size="sm"
               type="submit"
               variant="outline"
-              className="min-h-11 sm:min-h-9"
+              className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
             >
               <Search size={16} aria-hidden="true" />
               {de ? "Suchen" : "Search"}
@@ -329,7 +329,7 @@ function ConfirmationTable({
         />
       )}
       {pageData && (pageData.total > pageData.pageSize || page > 1) && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-ods-8">
           <Button
             type="button"
             size="sm"

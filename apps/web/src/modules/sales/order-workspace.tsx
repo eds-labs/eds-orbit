@@ -11,6 +11,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
@@ -28,6 +29,7 @@ import { studioVisibleColumns } from "@/platform/studio/table-columns";
 import { AppLink } from "@/platform/ui/app-link";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import { PageHead } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { ErpPageStar } from "@/platform/erp/workspace";
 import { useModuleAccess } from "@/platform/ui/module-access";
 import { SalesQuickWorkspace } from "./quick-workspace";
@@ -292,7 +294,7 @@ function OrderFacet<Id extends string>({
   return (
     <div className={styles.facets}>
       <div className={styles.desktopFacets} role="group" aria-label={label}>
-        <span className={styles.facetHeading}>{heading}</span>
+        <span className={styles.facetHeading} aria-hidden="true">{heading}</span>
         {items
           .filter((item) => !item.secondary)
           .map(({ id, label, count, disabled }) => (
@@ -315,8 +317,9 @@ function OrderFacet<Id extends string>({
             </Button>
           ))}
         {moreLabel && secondary.length > 0 && (
-          <select
-            className={`input ${styles.moreFacets}`}
+          <Select
+            density="compact"
+            className={styles.moreFacets}
             aria-label={moreLabel}
             value={secondary.some(({ id }) => id === value) ? value : ""}
             onChange={(event) => select(event.currentTarget.value)}
@@ -330,13 +333,13 @@ function OrderFacet<Id extends string>({
                 {count === undefined ? "" : ` (${count})`}
               </option>
             ))}
-          </select>
+          </Select>
         )}
       </div>
       <label className={styles.mobileFacets}>
         {mobileLabel}
-        <select
-          className="input"
+        <Select
+          density="compact"
           value={value}
           onChange={(event) => select(event.currentTarget.value)}
         >
@@ -346,7 +349,7 @@ function OrderFacet<Id extends string>({
               {count === undefined ? "" : ` (${count})`}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -603,6 +606,7 @@ function OrderWorklist({
   );
   const [missing, setMissing] = useState(false);
   const tableRegion = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const masterRef = useRef<HTMLDivElement>(null);
   const returning = useRef(Boolean(visit));
   const quickCloseFocus = useRef<Pick<OrderVisit, "orderId" | "scroll"> | null>(
@@ -772,6 +776,15 @@ function OrderWorklist({
     requestRecordNavigation(() => applyQuery(changes), "in-place");
   }
 
+  function clearFilters() {
+    requestRecordNavigation(() => {
+      applyQuery({ q: "", status: "all", workGroup: "all" });
+      const search = searchInput.current;
+      if (search?.getClientRects().length) search.focus();
+      else tableRegion.current?.focus();
+    }, "in-place");
+  }
+
   function runSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const q = draftQuery.trim();
@@ -790,9 +803,11 @@ function OrderWorklist({
       (id === sort.id && direction === sort.direction)
     )
       return;
-    if (studio?.canSavePreferences)
-      void studio.setSort([{ id, direction }]).catch(() => undefined);
-    else setLocalSort({ id, direction });
+    requestRecordNavigation(() => {
+      if (studio?.canSavePreferences)
+        void studio.setSort([{ id, direction }]).catch(() => undefined);
+      else setLocalSort({ id, direction });
+    }, "in-place");
   }
 
   const canResetPersonalTable = Boolean(
@@ -1176,6 +1191,7 @@ function OrderWorklist({
         ) : (
           <ConfigurableTable
             label={title}
+            density="compact"
             rows={items}
             columns={columns}
             view={view}
@@ -1247,8 +1263,8 @@ function OrderWorklist({
           </span>
           <label className={styles.pageSize}>
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={list.pageSize}
               onChange={(event) =>
                 changeQuery({ pageSize: Number(event.currentTarget.value) })
@@ -1257,7 +1273,7 @@ function OrderWorklist({
               {pageSizes.map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {lastPage > 1 && (
             <nav
@@ -1308,100 +1324,104 @@ function OrderWorklist({
         showNewOrder={false}
         onCloseActive={() => setQuickEditId(null)}
       />
-      <section
-        className={styles.toolbar}
-        aria-label={L("Auftragsfilter", "Order filters")}
-      >
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-          groupClassName={styles.additionalFilters}
-        >
-          <form
-            key="q"
-            onSubmit={runSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Aufträge suchen", "Search orders")}
-              </span>
-              <Input
-                type="search"
-                maxLength={160}
-                value={draftQuery}
-                placeholder={L(
-                  "Auftrag, Kunde, Position",
-                  "Order, customer, item",
-                )}
-                onChange={(event) => setDraftQuery(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" />
-              <span className="sr-only">{L("Suchen", "Search")}</span>
-            </Button>
-          </form>
-          {groupFacet}
-          {facet}
-        </StudioNativeFilters>
-        {(context.q ||
-          context.workGroup !== "all" ||
-          context.status !== "all") && (
-          <div className={styles.filterState}>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                changeQuery({ q: "", status: "all", workGroup: "all" })
-              }
-            >
-              <X size={14} aria-hidden="true" />
-              {L("Filter zurücksetzen", "Clear filters")}
-            </Button>
-            <span>
-              {[
-                context.q,
-                context.workGroup !== "all" &&
-                  workGroupNames[context.workGroup][locale],
-                context.status !== "all" && statusNames[context.status][locale],
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-            {hint && !unavailableGroup && <span>{hint}</span>}
-          </div>
-        )}
-      </section>
-      {studio && (
-        <div className={styles.tools}>
-          <StudioTableTools
-            compact
-            model={studio}
-            locale={locale}
-            returnTo={orderHref}
-            workingLayout={workingLayout}
-            guardViewChange={requestRecordNavigation}
-          />
-          {canResetPersonalTable && (
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              disabled={studio.pending}
-              onClick={resetPersonalTable}
-            >
-              {L(
-                "Persönliche Tabelle zurücksetzen",
-                "Reset personal table",
+      <section aria-label={L("Auftragsfilter", "Order filters")}>
+        <Toolbar
+          className={styles.orderToolbar}
+          filters={
+            <>
+              <StudioNativeFilters
+                filters={studio ? layout.filters : undefined}
+                locale={locale}
+                groupClassName={styles.additionalFilters}
+              >
+                <form
+                  key="q"
+                  onSubmit={runSearch}
+                  role="search"
+                  className={styles.search}
+                >
+                  <label>
+                    <span className="sr-only">
+                      {L("Aufträge suchen", "Search orders")}
+                    </span>
+                    <Input
+                      ref={searchInput}
+                      density="compact"
+                      type="search"
+                      maxLength={160}
+                      value={draftQuery}
+                      placeholder={L(
+                        "Auftrag, Kunde, Position",
+                        "Order, customer, item",
+                      )}
+                      onChange={(event) => setDraftQuery(event.currentTarget.value)}
+                    />
+                  </label>
+                  <Button type="submit" variant="outline" size="icon">
+                    <Search size={16} aria-hidden="true" />
+                    <span className="sr-only">{L("Suchen", "Search")}</span>
+                  </Button>
+                </form>
+                {groupFacet}
+                {facet}
+              </StudioNativeFilters>
+              {(context.q ||
+                context.workGroup !== "all" ||
+                context.status !== "all") && (
+                <div className={styles.filterState}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={clearFilters}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    {L("Filter zurücksetzen", "Clear filters")}
+                  </Button>
+                  <span>
+                    {[
+                      context.q,
+                      context.workGroup !== "all" &&
+                        workGroupNames[context.workGroup][locale],
+                      context.status !== "all" && statusNames[context.status][locale],
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  {hint && !unavailableGroup && <span>{hint}</span>}
+                </div>
               )}
-            </Button>
+            </>
+          }
+          actions={studio && (
+            <>
+              <StudioTableTools
+                compact
+                model={studio}
+                locale={locale}
+                returnTo={orderHref}
+                workingLayout={workingLayout}
+                guardViewChange={(next) => requestRecordNavigation(next, "in-place")}
+              />
+              {canResetPersonalTable && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={studio.pending}
+                  onClick={resetPersonalTable}
+                >
+                  {L(
+                    "Persönliche Tabelle zurücksetzen",
+                    "Reset personal table",
+                  )}
+                </Button>
+              )}
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            </>
           )}
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        </div>
-      )}
+        />
+      </section>
       {missing && (
         <Alert>
           {L(

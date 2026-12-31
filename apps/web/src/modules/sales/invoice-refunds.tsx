@@ -48,11 +48,11 @@ export function InvoiceRefundsPanel({
       className="work-stack min-w-0"
       data-testid="sales-invoice-refunds"
     >
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{title}</h3>
       <ul className="m-0 list-none space-y-3 p-0">
         {credits.map(({ id, creditId, reference, currency, refunds }) => (
-          <li key={id} className="work-stack min-w-0 rounded-lg border p-3">
-            <h4 className="font-medium [overflow-wrap:anywhere]">
+          <li key={id} className="work-stack min-w-0 rounded-ods-panel border p-ods-12">
+            <h4 className="[font-weight:var(--ods-weight-medium)] [overflow-wrap:anywhere]">
               {reference}
             </h4>
             <dl className="record-detail">
@@ -74,7 +74,7 @@ export function InvoiceRefundsPanel({
                   return (
                     <li
                       key={intent.id}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1"
+                      className="flex flex-wrap items-center gap-x-ods-12 gap-y-ods-4"
                     >
                       <FinanceRefundStatus
                         status={intent.status}
@@ -88,7 +88,7 @@ export function InvoiceRefundsPanel({
                         )}
                       </span>
                       <time
-                        className="text-sm text-muted-foreground"
+                        className="text-ods-label text-ods-muted-text"
                         dateTime={time}
                       >
                         {date.format(new Date(time))}
@@ -98,10 +98,10 @@ export function InvoiceRefundsPanel({
                 })}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">{empty}</p>
+              <p className="text-ods-label text-ods-muted-text">{empty}</p>
             )}
             <AppLink
-              className="text-link inline-flex min-h-11 items-center self-start sm:min-h-9"
+              className="text-link inline-flex min-h-[var(--ods-mobile-touch-target)] items-center self-start orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
               href={`${hrefOf("finance-invoices")}?invoice=${encodeURIComponent(creditId)}`}
             >
               {open}

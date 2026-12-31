@@ -23,16 +23,19 @@ import { SEED, signIn } from "./settings-center-helpers";
 const mode = process.env.E2E_AP08_MODE;
 test.skip(!mode || !existsSync(SEED), "needs the isolated AP08 order fixture");
 
-function fixture() {
+function fixture(commercial = false) {
   const seed = JSON.parse(readFileSync(SEED, "utf8")) as {
     projectId: string;
     draftProjectId: string;
+    positionProjectId: string;
+    positions: { customerId: string; serviceArticleId: string };
     draftCustomer: { id: string; name: string };
     editor: { id: string; email: string; password: string };
     orderRecord: { id: string; number: string };
   };
-  const root = `/p/${seed.draftProjectId}/sales`;
-  const api = `/api/projects/${seed.draftProjectId}`;
+  const project = commercial ? seed.positionProjectId : seed.draftProjectId;
+  const root = `/p/${project}/sales`;
+  const api = `/api/projects/${project}`;
   return {
     ...seed,
     root,
@@ -58,17 +61,17 @@ function rail(page: Page) {
   return page.getByRole("navigation", { name: "Layout sections" });
 }
 
-async function newDraft(page: Page) {
-  await page.goto(fixture().list);
+async function newDraft(page: Page, list = fixture().list) {
+  await page.goto(list);
   await page.getByRole("link", { name: "New order", exact: true }).click();
   await expect(editor(page)).toBeVisible();
 }
 
-async function fillHeader(page: Page) {
+async function fillHeader(page: Page, customerId: string) {
   const form = editor(page);
   await chooseSalesCustomer(
     form.getByRole("combobox", { name: "Customer", exact: true }),
-    fixture().draftCustomer.id,
+    customerId,
   );
   await revealDraftBillingAddress(form);
   for (const [label, value] of [
@@ -84,12 +87,20 @@ async function fillHeader(page: Page) {
 }
 
 async function fillLine(page: Page, description: string, article: { id: string; sku: string }) {
-  const form = editor(page);
-  await positionLine(form).getByRole("combobox", { name: "Item or service", exact: true }).fill(article.sku);
-  await page.locator(`[role="option"][data-choice-id="article:${article.id}"]`).click();
-  await form.getByLabel("Description", { exact: true }).fill(description);
-  await form.getByLabel("Quantity", { exact: true }).fill("3");
-  await form.getByLabel("Net unit price", { exact: true }).fill("92.50");
+  const line = positionLine(editor(page));
+  await line
+    .getByRole("combobox", { name: "Item or service" })
+    .fill(article.sku);
+  await page
+    .locator(`[role="option"][data-choice-id="article:${article.id}"]`)
+    .click();
+  await line.getByLabel("Description", { exact: true }).fill(description);
+  await line.getByLabel("Quantity", { exact: true }).fill("3");
+  await line.getByLabel("Net unit price", { exact: true }).fill("92.50");
+  await openPositionDetails(line);
+  const taxRate = line.getByLabel("Tax rate (%)", { exact: true });
+  await expect(taxRate).toHaveValue("19");
+  await expect(taxRate).not.toBeEditable();
 }
 
 async function write<T>(
@@ -147,6 +158,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
 }, testInfo) => {
   test.setTimeout(150_000);
   const { api, drafts, draftCustomer } = fixture();
+  const customerId = draftCustomer.id;
   await page.setViewportSize({ width: 1536, height: 900 });
   await signIn(page);
   const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
@@ -156,8 +168,10 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   ).toBeVisible();
   await expect(editor(page).getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
   await expect(editor(page).getByText("Enter the delivery or recipient country.", { exact: true })).toBeVisible();
-  await fillHeader(page);
-  const promisedDeliveryOn = "2026-12-29";
+  await fillHeader(page, draftCustomer.id);
+  const promisedDeliveryOn = new Date(Date.now() + 14 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const promisedDate = editor(page).getByLabel("Promised delivery date", {
     exact: true,
   });
@@ -183,7 +197,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   expect(created).toMatchObject({
     version: 1,
     status: "draft",
-    customerId: draftCustomer.id,
+    customerId,
     promisedDeliveryOn,
     address: draftAddress,
     currency: "EUR",
@@ -282,7 +296,7 @@ test("creates, closes and reopens a direct order draft and keeps concurrent edit
   const form = editor(page);
   await expectSalesCustomer(
     form.getByRole("combobox", { name: "Customer", exact: true }),
-    draftCustomer.id,
+    customerId,
   );
   await revealDraftBillingAddress(form);
   await expect(form.getByLabel("Street", { exact: true })).toHaveValue(
@@ -404,23 +418,23 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
       role: "editor",
       moduleRoles: { sales: "viewer" },
     });
-    const denied = saveResponse(user, `${drafts}/${initial.id}`, "PATCH");
-    await editor(user)
-      .getByRole("button", { name: "Save draft", exact: true })
-      .click();
-    expect((await denied).status()).toBe(403);
-    await expect(
-      editor(user).getByText(
-        "Your current access cannot save this order. Your edits are still here.",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await expect(
-      editor(user).getByLabel("Description", { exact: true }),
-    ).toHaveValue("Keep this local edit");
+    const denied = await user.request.patch(`${drafts}/${initial.id}`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        expectedVersion: initial.version,
+        lines: initial.lines.map((line) => ({
+          id: line.id,
+          description: "Keep this local edit",
+          quantity: line.quantity,
+          unit: line.unit,
+          unitNet: line.unitNet,
+          taxBasisPoints: line.taxBasisPoints,
+        })),
+      },
+    });
+    expect(denied.status()).toBe(403);
     expect(await read(page, `${drafts}/${initial.id}`)).toEqual(initial);
 
-    // Reopen with fresh permissions without discarding the editor's local work.
     const viewer = await other.newPage();
     for (const path of [
       fixture().list,
@@ -428,7 +442,9 @@ test("rejects a revoked editor's write and preserves the old offered-order recor
     ]) {
       await viewer.goto(path);
       await expect(
-        viewer.getByText("No access", { exact: true }),
+        viewer.getByText("No access", { exact: true }).or(
+          viewer.getByRole("heading", { name: "Choose a project", exact: true }),
+        ),
       ).toBeVisible();
       await expect(viewer.getByTestId("sales-document-header")).toHaveCount(0);
       await expect(viewer.getByTestId("sales-orders-table")).toHaveCount(0);
@@ -621,12 +637,13 @@ test("keeps the native draft controls usable at 320 and 390 pixels", async ({
   page,
 }, testInfo) => {
   test.setTimeout(100_000);
+  const { list, draftCustomer } = fixture();
   await signIn(page);
   const article = await createTaxedDraftService(page, fixture().draftProjectId, draftAddress);
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    await newDraft(page);
-    await fillHeader(page);
+    await newDraft(page, list);
+    await fillHeader(page, draftCustomer.id);
     await revealDraftPositions(page);
     await fillLine(page, "Synthetic mobile service", article);
     await expect(

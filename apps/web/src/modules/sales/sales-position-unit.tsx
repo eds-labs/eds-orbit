@@ -1,5 +1,6 @@
 "use client";
 
+import { Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { SalesLineTotalsView } from "../../../../../packages/schemas/src/sales-line";
 import { displaySalesQuantity } from "./sales-position-values";
@@ -47,8 +48,8 @@ export function SalesPositionUnitPicker({
   return (
     <label className="work-stack min-w-0">
       {locale === "de" ? "Verkaufseinheit" : "Sales unit"}
-      <select
-        className="input w-full min-w-0"
+      <Select
+        className="w-full min-w-0"
         data-position-cell="unit"
         id={id}
         aria-invalid={invalid || undefined}
@@ -73,7 +74,7 @@ export function SalesPositionUnitPicker({
               {option.unitCode}
             </option>
           ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -87,9 +88,9 @@ export function SalesQuantityBasis({
 }) {
   if (!snapshot || snapshot.baseQuantity === null) return null;
   return (
-    <dl className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm">
+    <dl className="flex min-w-0 flex-wrap gap-x-ods-12 gap-y-ods-4 text-ods-label">
       <div>
-        <dt className="text-muted-foreground">
+        <dt className="text-ods-muted-text">
           {locale === "de" ? "Basismenge" : "Base quantity"}
         </dt>
         <dd data-testid="sales-base-quantity">
@@ -98,7 +99,7 @@ export function SalesQuantityBasis({
         </dd>
       </div>
       <div>
-        <dt className="text-muted-foreground">
+        <dt className="text-ods-muted-text">
           {locale === "de" ? "Umrechnungsfaktor" : "Conversion factor"}
         </dt>
         <dd data-testid="sales-unit-factor">

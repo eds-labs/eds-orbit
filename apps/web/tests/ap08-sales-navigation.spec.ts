@@ -83,6 +83,7 @@ test("switches from one fixed ERP sidebar to an overlay at 900 px", async ({
   await expect(
     filterToolbar.getByRole("searchbox", { name: "Search orders" }),
   ).toBeVisible();
+  await expect(table.getByRole("row").nth(1)).toBeVisible();
   const narrowTable = await table.boundingBox();
   expect(narrowTable!.x).toBeLessThan(desktopTable!.x);
   expect(narrowTable!.width).toBeGreaterThan(desktopTable!.width);

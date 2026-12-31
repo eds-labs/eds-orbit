@@ -1238,7 +1238,7 @@ function InvoiceDraftEditor({
         !groupUnavailable &&
         fallbackContext &&
         !allSourcesSelected && (
-          <p className="muted text-sm">
+          <p className="muted text-ods-label">
             {L(
               "Wähle mindestens eine Rechnungsmenge je Lieferung.",
               "Set at least one invoice quantity for each delivery.",
@@ -1387,7 +1387,7 @@ function DraftSources({
       aria-label={L("Quelllieferungen", "Source deliveries")}
       data-testid="sales-invoice-draft-sources"
     >
-      <h3 className="font-semibold">
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">
         {L("Quelllieferungen", "Source deliveries")}
       </h3>
       <ul className="work-stack min-w-0">
@@ -1403,7 +1403,7 @@ function DraftSources({
             >
               {deliveryReference}
             </AppLink>
-            <time className="muted text-sm" dateTime={deliveredOn}>
+            <time className="muted text-ods-label" dateTime={deliveredOn}>
               {deliveredOn}
             </time>
           </li>
@@ -1428,7 +1428,7 @@ function DraftImmediateSale({
       aria-label={L("Direktverkauf", "Direct sale")}
       data-testid="sales-invoice-draft-immediate-sale"
     >
-      <h3 className="font-semibold">{L("Direktverkauf", "Direct sale")}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{L("Direktverkauf", "Direct sale")}</h3>
       <dl className="record-detail min-w-0">
         <div>
           <dt>{L("Auftrag", "Order")}</dt>
@@ -1471,7 +1471,7 @@ function DraftServiceProof({
       aria-label={L("Leistungsnachweis", "Service proof")}
       data-testid="sales-invoice-draft-service-proof"
     >
-      <h3 className="font-semibold">
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">
         {L("Leistungsnachweis", "Service proof")}
       </h3>
       <dl className="record-detail min-w-0">
@@ -1566,7 +1566,7 @@ function DraftPositions({
       aria-label={L("Abrechenbare Positionen", "Billable positions")}
     >
       {(!saved || saved.status === "draft") && (
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {directSale
             ? L(
                 "Die Mengen stammen aus dem gebuchten Direktverkauf.",
@@ -1709,7 +1709,7 @@ function DraftPositions({
                       ) : (
                         <>
                           <Input
-                            className="min-h-11 w-24 sm:min-h-9"
+                            className="min-h-[var(--ods-mobile-touch-target)] w-24 orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                             inputMode="decimal"
                             disabled={saving}
                             aria-label={quantityLabel}
@@ -1722,7 +1722,7 @@ function DraftPositions({
                             }
                           />
                           {rowError && (
-                            <p id={errorId} className="text-xs">
+                            <p id={errorId} className="text-ods-metadata">
                               {rowError}
                             </p>
                           )}

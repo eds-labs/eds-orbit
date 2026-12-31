@@ -1,10 +1,10 @@
 "use client";
 
-import { ChevronDown, CircleAlert, Ellipsis } from "lucide-react";
+import { ChevronDown, Ellipsis } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import { MasterDetailControls } from "@/platform/ui/master-detail-workspace";
-import { Button } from "@/components/ui/primitives";
+import { Alert, Button } from "@/components/ui/primitives";
 import styles from "./document-header.module.css";
 
 const kinds = {
@@ -170,14 +170,13 @@ export function DocumentHeader({
         {!links && <div className={styles.studio}>{studio}</div>}
       </div>
       {blocker && (
-        <div
-          role="status"
+        <Alert
+          kind="warning"
           data-testid="sales-document-blocker"
           className={styles.blocker}
         >
-          <CircleAlert size={16} aria-hidden="true" />
-          <div>{blocker}</div>
-        </div>
+          {blocker}
+        </Alert>
       )}
       {/* Keep native dialogs, in-flight operations and retry controls mounted. */}
       <div id={controls} hidden={!expanded} className={styles.groups}>

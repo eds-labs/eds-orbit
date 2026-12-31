@@ -627,7 +627,7 @@ export function StudioTableTools({
             href={studioTableHref(model.projectId, model.tableId, returnTo)}
           >
             <LayoutTemplate aria-hidden="true" />
-            {compact ? "Layout" : editLabel}
+            {compact ? (de ? "Tabellenlayout" : "Layout") : editLabel}
           </Link>
         </Button>
       )}

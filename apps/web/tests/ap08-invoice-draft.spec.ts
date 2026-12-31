@@ -105,6 +105,17 @@ test("edits a six-unit delivery as a four-unit draft then discards it without bi
     .getByRole("button", { name: registered.items[0]!.reference, exact: true })
     .click();
   await expect(quantity(page, article)).toHaveValue("4");
+  await quantity(page, article).fill("5");
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Unsaved changes", exact: true })
+    .getByRole("button", { name: "Keep editing", exact: true })
+    .click();
+  await expect(quantity(page, article)).toHaveValue("5");
+  await expect(
+    page.getByRole("searchbox", { name: "Search invoices" }),
+  ).toHaveValue(delivery.externalKey);
+  await quantity(page, article).fill("4");
   await editor
     .getByRole("link", { name: "Open full editor", exact: true })
     .click();

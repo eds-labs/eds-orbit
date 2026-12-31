@@ -226,7 +226,13 @@ test("records and reverses the linked payment in native Finance and refreshes al
     /79[.,]00/u,
   );
   await customerInvoices(page);
-  await expect(settlement(page).getByTestId("sales-open-amount")).toContainText(
+  const customerInvoice = page
+    .getByTestId("partner-sales-history-table")
+    .getByRole("row")
+    .filter({
+      has: page.getByRole("rowheader", { name: invoice.number, exact: true }),
+    });
+  await expect(customerInvoice.getByTestId("sales-open-amount")).toContainText(
     /79[.,]00/u,
   );
 

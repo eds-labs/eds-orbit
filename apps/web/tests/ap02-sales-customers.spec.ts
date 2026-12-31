@@ -178,9 +178,9 @@ test("registers a Sales customer using a CRM partner and retains archived group 
     await expect(
       page.getByRole("button", { name: "Full record", exact: true }),
     ).toBeVisible();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+    await expect.poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
     await page.screenshot({
       path: testInfo.outputPath(`sales-customer-list-${width}.png`),
     });
@@ -250,9 +250,9 @@ test("edits optional international customer registry fields", async ({
     await page.setViewportSize({ width, height: 900 });
     await savedAuthority.scrollIntoViewIfNeeded();
     await expect(savedAuthority).toBeInViewport();
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+    await expect.poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    ).toBeLessThanOrEqual(0);
   }
   await page.screenshot({
     path: testInfo.outputPath("ap02-customer-register-390.png"),

@@ -260,8 +260,10 @@ test("edits draft Sales formulas, memberships and matrix with preview, conflicts
   await button(history, "Close").click();
   await capture(page, "matrix-list-1440-en-light");
 
-  await page.evaluate(() => localStorage.setItem("orbit.locale", "de"));
   await page.goto(url);
+  const germanLocale = page.getByRole("button", { name: "DE", exact: true });
+  await germanLocale.click();
+  await expect(germanLocale).toHaveAttribute("aria-pressed", "true");
   await button(page, "Rabattgruppen und Matrix").click();
   await choice(page, "Regelbereich").selectOption("matrix");
   await button(row, "Entwurf bearbeiten").click();

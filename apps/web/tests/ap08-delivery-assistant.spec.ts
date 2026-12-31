@@ -353,6 +353,11 @@ test("previews, books and replays a partial delivery, then rechecks and books th
     ).toHaveCount(0);
   }
 
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect(deliverySearch).toBeFocused();
+  await expect(deliverySearch).toHaveValue("");
+  await expect(page.getByTestId("sales-delivery-quick")).toHaveCount(0);
+
   await stockIn(4);
   await page.goto(`${root}/record?kind=order&id=${order.id}`);
   await revealDocumentActions(page, "Prepare delivery");

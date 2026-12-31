@@ -241,7 +241,7 @@ export function DeliveryAssistantAction({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
         disabled={disabled}
         onClick={() => setOpen({})}
       >
@@ -252,14 +252,14 @@ export function DeliveryAssistantAction({
           : title}
       </Button>
       {disabled && (
-        <p className="text-sm text-muted-foreground">{blockedReason}</p>
+        <p className="text-ods-label text-ods-muted-text">{blockedReason}</p>
       )}
       {preparedDraft && !attempt && !disabled && (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           onClick={() => setOpen({ draft: preparedDraft })}
         >
           {preparedTitle}
@@ -616,7 +616,7 @@ function DeliveryAssistant({
                     />
                   </label>
                   {!preparedDraft && (
-                    <label className="flex items-center gap-2">
+                    <label className="flex items-center gap-ods-8">
                       <input
                         type="checkbox"
                         checked={advanced}
@@ -786,7 +786,7 @@ export function DeliveryBookingResult({
       data-testid="sales-delivery-booking-result"
     >
       <Alert kind="success">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline gap-x-ods-12 gap-y-ods-4">
           <strong>{L("Lieferung gebucht", "Delivery booked")}</strong>
           <span className="[overflow-wrap:anywhere]">{booking.reference}</span>
           <AppLink href={`${hrefOf("sales-record")}?${query}`}>
@@ -843,7 +843,7 @@ function BookedDeliveryQuantities({
         return (
           <li
             key={line.id}
-            className="work-stack min-w-0 rounded-lg border border-border bg-[var(--panel)] p-3"
+            className="work-stack min-w-0 rounded-ods-panel border border-ods-border-default bg-ods-panel p-ods-12"
           >
             <strong>{line.description}</strong>
             <FollowupMetrics
@@ -974,13 +974,13 @@ function DeliveryQuantities({
         return (
           <li
             key={line.lineId}
-            className="work-stack min-w-0 rounded-lg border border-border bg-[var(--panel)] p-3"
+            className="work-stack min-w-0 rounded-ods-panel border border-ods-border-default bg-ods-panel p-ods-12"
             data-testid="sales-delivery-line"
           >
             <strong className="[overflow-wrap:anywhere]">
               {line.description}
             </strong>
-            <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm sm:grid-cols-3 [&>div]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-muted-foreground">
+            <dl className="grid min-w-0 grid-cols-2 gap-ods-12 text-ods-label orbit-shipment-parcel-wide:grid-cols-3 [&>div]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_dt]:text-ods-muted-text">
               <div>
                 <dt>{L("Offen", "Outstanding")}</dt>
                 <dd>{display(line.outstanding)}</dd>

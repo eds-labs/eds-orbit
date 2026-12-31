@@ -109,8 +109,8 @@ export function MilestoneBillingProjection({
     >
       {items.map(({ acceptance, status }) => (
         <div key={acceptance.id} className="work-stack min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="font-medium [overflow-wrap:anywhere]">
+          <div className="flex flex-wrap items-center gap-ods-8">
+            <h4 className="[font-weight:var(--ods-weight-medium)] [overflow-wrap:anywhere]">
               {acceptance.title}
             </h4>
             <Badge tone={status === "unavailable" ? "warning" : "neutral"}>

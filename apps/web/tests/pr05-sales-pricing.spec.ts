@@ -246,8 +246,10 @@ test("filters and freezes a central Sales selection before approving and publish
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.evaluate(() => localStorage.setItem("orbit.locale", "de"));
   await page.reload();
+  const germanLocale = page.getByRole("button", { name: "DE", exact: true });
+  await germanLocale.click();
+  await expect(germanLocale).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.getByText("Preise und Konditionen", { exact: true }).first(),
   ).toBeVisible();

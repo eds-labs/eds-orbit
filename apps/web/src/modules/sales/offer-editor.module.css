@@ -2,7 +2,7 @@
 .suggestionsList,
 .replacement {
   display: grid;
-  gap: 12px;
+  gap: var(--ods-space-12);
   min-width: 0;
 }
 
@@ -14,7 +14,7 @@
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  gap: 12px;
+  gap: var(--ods-space-12);
 }
 
 .lineBody p,
@@ -30,16 +30,16 @@
 
 .suggestion {
   display: grid;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-block: 10px 0;
+  gap: var(--ods-space-8);
+  border-top: 1px solid var(--ods-color-border-default);
+  padding-block: var(--ods-length-10) 0;
 }
 
 .actions {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ods-space-8);
   min-width: 0;
 }
 
@@ -50,19 +50,19 @@
 
 .replacement {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  border-top: 1px solid var(--border);
-  padding-block: 14px 0;
+  border-top: 1px solid var(--ods-color-border-default);
+  padding-block: var(--ods-length-14) 0;
 }
 
 .replacement > div {
   display: grid;
   align-content: start;
   min-width: 0;
-  gap: 12px;
+  gap: var(--ods-space-12);
 }
 
 .replacement dt {
-  margin-block-start: 10px;
+  margin-block-start: var(--ods-length-10);
   font-weight: 600;
 }
 
@@ -71,13 +71,13 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .lineBody :global(.input) {
-    min-height: 44px;
-    font-size: 16px;
+    min-block-size: var(--ods-mobile-touch-target);
+    font-size: var(--ods-font-size-mobile-field);
   }
   .actions > button {
-    min-height: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
     white-space: normal;
   }
 }
@@ -87,7 +87,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   align-items: start;
-  gap: var(--gap-2, 0.625rem);
+  gap: var(--ods-length-9);
   min-inline-size: 0;
   border: 0;
   margin: 0;
@@ -96,7 +96,7 @@
 
 .documentFields label {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--ods-space-4);
   min-inline-size: 0;
 }
 
@@ -116,16 +116,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-1, 0.375rem);
+  gap: var(--ods-length-5);
   min-inline-size: 0;
 }
 
 .draftActions {
   position: sticky;
-  inset-block-start: 4.25rem;
+  inset-block-start: calc(var(--ods-topbar-height) - var(--ods-space-4));
   z-index: 3;
-  padding-block: 0.25rem;
-  background: var(--background);
+  padding-block: var(--ods-space-4);
+  background: var(--ods-color-canvas);
 }
 
 :global([data-mode="split"]) .draftActions,
@@ -133,26 +133,26 @@
   inset-block-start: 0;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .draftActions,
   :global([data-mode="maximized"]) .draftActions {
-    inset-block-start: 4rem;
+    inset-block-start: calc(var(--ods-erp-topbar-height-mobile) - var(--ods-length-7));
   }
 
   .documentFields :is(input, select),
   .draftActions button {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 
   .documentFields :is(input, select) {
-    font-size: 1rem;
+    font-size: var(--ods-font-size-mobile-field);
   }
 }
 
 .deliveryDisclosure {
   min-inline-size: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
 }
 
 .deliveryDisclosure[open] {
@@ -161,28 +161,28 @@
 
 .deliveryDisclosure > summary {
   cursor: pointer;
-  padding: 0.45rem 0.65rem;
+  padding: var(--ods-length-6) var(--ods-length-9);
 }
 
 .deliveryDisclosure > .deliveryFields {
-  padding: 0 0.65rem 0.65rem;
+  padding: 0 var(--ods-length-9) var(--ods-length-9);
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .deliveryDisclosure > summary {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 }
 
 .offerContext {
   display: grid;
-  gap: 8px;
+  gap: var(--ods-space-8);
   min-inline-size: 0;
 }
 
 :global([data-offer-layout="detail"]) > :global(.support-form) {
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--ods-space-8);
   padding-inline: 0;
 }
 
@@ -192,12 +192,12 @@
   align-items: center;
   justify-content: space-between;
   min-inline-size: 0;
-  gap: 6px 12px;
+  gap: var(--ods-length-6) var(--ods-space-12);
   position: sticky;
-  inset-block-start: 4.25rem;
+  inset-block-start: calc(var(--ods-topbar-height) - var(--ods-space-4));
   z-index: 4;
-  padding-block: 4px;
-  background: var(--background);
+  padding-block: var(--ods-space-4);
+  background: var(--ods-color-canvas);
 }
 
 .documentIdentity,
@@ -206,7 +206,7 @@
   flex-wrap: wrap;
   align-items: center;
   min-inline-size: 0;
-  gap: 4px 8px;
+  gap: var(--ods-space-4) var(--ods-space-8);
 }
 
 .documentIdentity {
@@ -217,14 +217,14 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   margin: 0;
-  font-size: clamp(1.125rem, 1.65vw, 1.5rem);
-  line-height: 1.2;
+  font-size: clamp(var(--ods-font-size-16), 1.65vw, var(--ods-font-size-20));
+  line-height: var(--ods-heading-line-height);
   overflow-wrap: anywhere;
 }
 
 .documentMeta {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-metadata);
   overflow-wrap: anywhere;
 }
 
@@ -235,7 +235,7 @@
   flex-wrap: wrap;
   align-items: flex-start;
   min-inline-size: 0;
-  gap: 6px;
+  gap: var(--ods-length-6);
 }
 
 .mainTerms > :is(div, label),
@@ -251,7 +251,7 @@
 }
 
 .customerField > :global(.work-stack) {
-  gap: 4px;
+  gap: var(--ods-space-4);
 }
 
 .compactFields > .mainTerms > .paymentFields {
@@ -261,17 +261,17 @@
 .shippingSummary {
   display: grid;
   align-content: start;
-  gap: 4px;
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
+  gap: var(--ods-space-4);
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-metadata);
 }
 
 .shippingSummary > span:first-child {
-  color: var(--foreground);
+  color: var(--ods-color-text);
 }
 
 .shippingSummary > span:last-child {
-  padding-block: 4px;
+  padding-block: var(--ods-space-4);
 }
 
 .mainTerms > button {
@@ -298,22 +298,22 @@
 .editorMenuPanel,
 .commercialPopover {
   --panel-width: 24rem;
-  width: min(var(--panel-width), calc(100vw - 2 * var(--page-gutter, 1rem)));
+  inline-size: min(var(--panel-width), calc(100vi - 2 * var(--page-gutter)));
   max-block-size: calc(100dvh - 8rem);
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
-  background: var(--surface);
-  color: var(--foreground);
-  box-shadow: var(--shadow-overlay, 0 8px 24px rgb(0 0 0 / 24%));
+  padding: var(--ods-space-12);
+  border: 1px solid var(--ods-overlay-border);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-overlay-surface);
+  color: var(--ods-color-text);
+  box-shadow: var(--ods-shadow-panel);
   overflow: auto;
 }
 
 .commercialPopover {
-  --panel-width: 34rem;
-  inset-block: 7rem auto;
-  inset-inline: auto var(--page-gutter, 1rem);
+  --panel-width: var(--ods-modal-width);
+  inset-block: calc(var(--ods-topbar-height) + var(--ods-space-32)) auto;
+  inset-inline: auto var(--page-gutter);
 }
 
 .editorMenu {
@@ -323,12 +323,12 @@
 .editorMenu > summary {
   display: grid;
   place-items: center;
-  inline-size: 32px;
-  min-block-size: 32px;
+  inline-size: var(--ods-space-32);
+  min-block-size: var(--ods-space-32);
   list-style: none;
   cursor: pointer;
-  border: 1px solid var(--border);
-  border-radius: var(--radius, 0.75rem);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
 }
 
 .editorMenu > summary::-webkit-details-marker {
@@ -337,56 +337,82 @@
 
 .editorMenuPanel {
   position: absolute;
-  inset-block-start: calc(100% + 4px);
+  inset-block-start: calc(100% + var(--ods-space-4));
   inset-inline-end: 0;
   display: grid;
   justify-items: start;
-  gap: 6px;
+  gap: var(--ods-length-6);
 }
 
 .popoverHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-block-end: 8px;
+  gap: var(--ods-space-8);
+  margin-block-end: var(--ods-space-8);
 }
 
-@media (min-width: 761px) {
+@media (--orbit-shell-desktop) {
   .editorActions :is(button, a),
   .compactFields :is(input, select, button) {
-    min-block-size: 32px;
+    min-block-size: var(--ods-space-32);
     block-size: auto;
-    padding-block: 4px;
+    padding-block: var(--ods-space-4);
   }
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .editorHeader {
-    inset-block-start: 4rem;
+    inset-block-start: calc(var(--ods-erp-topbar-height-mobile) - var(--ods-length-7));
   }
 
   .editorActions :is(button, a),
   .compactFields :is(input, select, button),
   .editorMenu > summary {
-    min-block-size: 44px;
+    min-block-size: var(--ods-mobile-touch-target);
   }
 
   .editorMenu > summary {
-    inline-size: 44px;
+    inline-size: var(--ods-mobile-touch-target);
   }
 
   .editorMenuPanel {
-    inset-inline: auto var(--page-gutter, 1rem);
-    inset-block: 9rem auto;
+    inset-inline: auto var(--page-gutter);
+    inset-block: calc(var(--ods-topbar-height) + var(--ods-space-64)) auto;
     position: fixed;
   }
 
   .compactFields :is(input, select) {
-    font-size: 1rem;
+    font-size: var(--ods-font-size-mobile-field);
   }
 
   .mainTerms > .customerField {
     flex-basis: 100%;
   }
+}
+
+.editorActions:global(.form-actions) {
+  margin-block: 0;
+}
+
+.editorActions:global(.form-actions) > :global(.button) {
+  flex: 0 1 auto;
+}
+
+.offerFacts {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ods-space-8);
+}
+
+.offerTotals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ods-space-16);
+  font-variant-numeric: tabular-nums;
+}
+
+.offerPositionTable td {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }

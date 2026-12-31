@@ -7,6 +7,8 @@ import {
   Input,
   Loading,
   Modal,
+  Checkbox,
+  Select,
 } from "@/components/ui/primitives";
 import { patch, post, useResource } from "@/lib/api";
 import type {
@@ -41,8 +43,8 @@ export function TerritoryChoice({
   const items = data?.items ?? [];
   const fallback = picked?.id === value ? picked.name : currentName;
   return (
-    <div className="grid min-w-0 gap-1">
-      <label className="grid gap-1">
+    <div className="grid min-w-0 gap-ods-4">
+      <label className="grid gap-ods-4">
         {L("Vertriebsgebiet suchen", "Find sales territory")}
         <Input
           type="search"
@@ -51,10 +53,11 @@ export function TerritoryChoice({
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>
-      <label className="grid gap-1">
+      <label className="grid gap-ods-4">
         {label ?? L("Vertriebsgebiet", "Sales territory")}
-        <select
-          className="min-h-11 w-full min-w-0 rounded border border-border bg-background px-2"
+        <Select
+          density="compact"
+          className="w-full min-w-0"
           value={value}
           name="territoryId"
           onChange={(event) => {
@@ -77,7 +80,7 @@ export function TerritoryChoice({
               {name} ({code})
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {error && (
         <span>
@@ -149,8 +152,8 @@ export function TerritoriesDialog({
       title={L("Vertriebsgebiete verwalten", "Manage sales territories")}
       onClose={close}
     >
-      <div className="grid min-w-0 gap-3">
-        <label className="grid gap-1">
+      <div className="grid min-w-0 gap-ods-12">
+        <label className="grid gap-ods-4">
           {L("Vertriebsgebiete filtern", "Filter sales territories")}
           <Input
             type="search"
@@ -172,7 +175,7 @@ export function TerritoriesDialog({
           </Alert>
         )}
         {!!resource.data?.items.length && (
-          <ul className="grid max-h-48 gap-1 overflow-y-auto">
+          <ul className="grid max-h-48 gap-ods-4 overflow-y-auto">
             {resource.data.items.map((row) => (
               <li key={row.id}>
                 <Button
@@ -191,7 +194,7 @@ export function TerritoriesDialog({
             ))}
           </ul>
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-ods-8">
           {cursor && (
             <Button
               variant="outline"
@@ -213,16 +216,16 @@ export function TerritoriesDialog({
         </div>
         <form
           key={editing?.id ?? "new"}
-          className="grid gap-3"
+          className="grid gap-ods-12"
           onSubmit={(event) => void save(event)}
         >
           {!editing && (
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Gebietscode", "Territory code")}
               <Input required name="code" maxLength={32} />
             </label>
           )}
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Gebietsname", "Territory name")}
             <Input
               required
@@ -232,7 +235,7 @@ export function TerritoriesDialog({
             />
           </label>
           {editing && (
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-ods-8">
               <input
                 name="active"
                 type="checkbox"
@@ -249,7 +252,7 @@ export function TerritoriesDialog({
               )}
             </Alert>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button type="submit" disabled={saving}>
               {editing
                 ? L("Gebiet speichern", "Save territory")

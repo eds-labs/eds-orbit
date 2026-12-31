@@ -5,7 +5,9 @@ import {
   PricingReferenceChooser,
   RecordChooser,
 } from "@/components/erp/sales-pricing-editors";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Select } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import type { SalesPricingDraftRevision } from "../../../../../packages/schemas/src/sales-pricing-drafts";
@@ -56,30 +58,37 @@ export function PricingFilters({
     setValues((current) => ({ ...current, [key]: value }));
     setError(false);
   };
-  const selectClass =
-    "min-h-11 w-full min-w-0 truncate rounded border border-border bg-background px-2";
-  const text = (key: string, label: string, type = "text", maxLength = 120) => (
-    <label className="grid min-w-0 gap-1">
-      {label}
-      <Input
-        type={type}
-        maxLength={maxLength}
+  const text = (key: string, label: string, type = "text", maxLength = 120) =>
+    type === "date" ? (
+      <DateField
+        label={label}
+        density="compact"
+        locale={locale}
         value={values[key] ?? ""}
-        onChange={(event) => change(key, event.target.value)}
+        onChange={(event) => change(key, event.currentTarget.value)}
       />
-    </label>
-  );
+    ) : (
+      <label className="grid min-w-0 gap-ods-4">
+        {label}
+        <Input
+          type={type}
+          maxLength={maxLength}
+          value={values[key] ?? ""}
+          onChange={(event) => change(key, event.target.value)}
+        />
+      </label>
+    );
   return (
     <details
-      className="my-4 min-w-0 rounded border border-border p-3"
+      className="my-[var(--ods-space-16)] min-w-0 rounded-ods-control border border-border p-[var(--ods-space-12)]"
       onToggle={(event) => setOpened(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-medium">
+      <summary className="cursor-pointer [font-weight:var(--ods-weight-medium)]">
         {L("Weitere Preisfilter", "More price filters")}
       </summary>
       {opened && (
         <form
-          className="mt-3 grid gap-3"
+          className="mt-[var(--ods-space-12)] grid gap-ods-12"
           onSubmit={(event) => {
             event.preventDefault();
             const fields = Object.fromEntries(
@@ -99,13 +108,14 @@ export function PricingFilters({
             onApply(fields);
           }}
         >
-          <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-w-0 gap-ods-12 md:grid-cols-2 xl:grid-cols-3">
             {inventory &&
               text("q", L("Artikelname oder SKU", "Article name or SKU"))}
-            <label className="grid min-w-0 gap-1">
+            <label className="grid min-w-0 gap-ods-4">
               {L("Preisstatus", "Price status")}
-              <select
-                className={selectClass}
+              <Select
+                density="compact"
+                className="w-full min-w-0 truncate"
                 value={values.status ?? ""}
                 onChange={(event) => change("status", event.target.value)}
               >
@@ -114,7 +124,7 @@ export function PricingFilters({
                 <option value="future">{L("Zukünftig", "Future")}</option>
                 <option value="historical">{L("Abgelaufen", "Expired")}</option>
                 <option value="archived">{L("Archiviert", "Archived")}</option>
-              </select>
+              </Select>
             </label>
             {text("unitCode", L("Einheitencode", "Unit code"), "text", 32)}
             {text(
@@ -138,13 +148,14 @@ export function PricingFilters({
             )}
             {inventory && (
               <>
-                <label className="grid min-w-0 gap-1">
+                <label className="grid min-w-0 gap-ods-4">
                   {L(
                     "Artikelkategorie und Unterkategorien",
                     "Article category and descendants",
                   )}
-                  <select
-                    className={selectClass}
+                  <Select
+                    density="compact"
+                    className="w-full min-w-0 truncate"
                     value={values.categoryId ?? ""}
                     onChange={(event) =>
                       change("categoryId", event.target.value)
@@ -160,7 +171,7 @@ export function PricingFilters({
                         {name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <RecordChooser
                   L={L}
@@ -227,10 +238,7 @@ export function PricingFilters({
               )}
             </Alert>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit">
-              {L("Preisfilter anwenden", "Apply price filters")}
-            </Button>
+          <FormActions>
             <Button
               variant="ghost"
               type="button"
@@ -242,7 +250,10 @@ export function PricingFilters({
             >
               {L("Preisfilter zurücksetzen", "Reset price filters")}
             </Button>
-          </div>
+            <Button type="submit">
+              {L("Preisfilter anwenden", "Apply price filters")}
+            </Button>
+          </FormActions>
         </form>
       )}
     </details>

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { RecordChooser } from "@/components/erp/sales-pricing-editors";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
+import { Alert, Button, Input, Select } from "@/components/ui/primitives";
 import { post } from "@/lib/api";
 import {
   salesPriceCurrency,
@@ -29,9 +30,9 @@ type Operation =
   | "restore";
 type Values = Record<string, string>;
 
-const fieldClass = "grid min-w-0 gap-1";
+const fieldClass = "grid min-w-0 gap-ods-4";
 const control =
-  "min-h-11 w-full min-w-0 truncate rounded border border-border bg-background px-2";
+  "min-h-[var(--ods-mobile-touch-target)] w-full min-w-0 truncate rounded-ods-control border border-border bg-ods-surface px-[var(--ods-space-8)]";
 const decimal = (value: string) => value.trim().replace(",", ".");
 const signedAmount = /^-?\d{1,10}(?:\.\d{1,6})?$/;
 
@@ -166,7 +167,7 @@ function Download({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 gap-ods-8">
       <Button
         variant="outline"
         type="button"
@@ -289,17 +290,21 @@ export function PricingBulkTools({
       other?: string;
       inputMode?: "decimal" | "numeric";
     } = {},
-  ) => (
-    <label className={fieldClass}>
-      {label}
-      <Input
-        type={options.type ?? "text"}
-        inputMode={options.inputMode}
-        value={fields[name] ?? options.other ?? ""}
-        onChange={(event) => setField(name, event.target.value)}
-      />
-    </label>
-  );
+  ) => {
+    const input = {
+      value: fields[name] ?? options.other ?? "",
+      onChange: (event: ChangeEvent<HTMLInputElement>) =>
+        setField(name, event.currentTarget.value),
+    };
+    return options.type === "date" ? (
+      <DateField label={label} locale={L("de", "en") === "de" ? "de" : "en"} density="compact" {...input} />
+    ) : (
+      <label className={fieldClass}>
+        {label}
+        <Input type={options.type ?? "text"} inputMode={options.inputMode} {...input} />
+      </label>
+    );
+  };
   const current = operationInput(effectiveKind, fields);
   const overrideList = fields.overrideList || selectedList?.listId || "";
   const overrideCurrency =
@@ -323,11 +328,11 @@ export function PricingBulkTools({
         ? validOverride && Boolean(current)
         : Boolean(current && selection));
   return (
-    <details className="my-4 min-w-0 rounded border border-border p-3">
-      <summary className="cursor-pointer font-medium">
+    <details className="my-[var(--ods-space-16)] min-w-0 rounded-ods-control border border-border p-[var(--ods-space-12)]">
+      <summary className="cursor-pointer [font-weight:var(--ods-weight-medium)]">
         {L("Massenpflege und CSV", "Bulk changes and CSV")}
       </summary>
-      <div className="mt-3 grid gap-3">
+      <div className="mt-[var(--ods-space-12)] grid gap-ods-12">
         <Download
           path={pricing + "/price-change-export"}
           enabled={exportAvailable && (selectedCount > 0 || !selection)}
@@ -356,7 +361,7 @@ export function PricingBulkTools({
         )}
         {canPrepare && (
           <form
-            className="grid gap-3"
+            className="grid gap-ods-12"
             onSubmit={(event) => {
               event.preventDefault();
               if (!canSubmit) return;
@@ -378,7 +383,8 @@ export function PricingBulkTools({
           >
             <label className={fieldClass}>
               {L("Verfahren", "Method")}
-              <select
+              <Select
+                density="compact"
                 className={control}
                 value={mode}
                 onChange={(event) => {
@@ -403,10 +409,10 @@ export function PricingBulkTools({
                 <option value="csv">
                   {L("CSV importieren", "Import CSV")}
                 </option>
-              </select>
+              </Select>
             </label>
             {mode === "csv" ? (
-              <div className="grid gap-3">
+              <div className="grid gap-ods-12">
                 <label className={fieldClass}>
                   {L("UTF-8-CSV", "UTF-8 CSV")}
                   <Input
@@ -455,7 +461,7 @@ export function PricingBulkTools({
                     {fileName}
                   </p>
                 )}
-                <p className="text-sm text-muted-foreground">
+                <p className="text-ods-label text-ods-muted-text">
                   {L(
                     "Verwende einen Export als Vorlage. Datumsformat JJJJ-MM-TT, Dezimalpunkt und Komma als Feldtrenner.",
                     "Use an export as the template. Use YYYY-MM-DD dates, decimal points, and comma field separators.",
@@ -478,7 +484,7 @@ export function PricingBulkTools({
                   </p>
                 )}
                 {mode === "override" && (
-                  <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid min-w-0 gap-ods-12 md:grid-cols-2 xl:grid-cols-3">
                     <RecordChooser
                       L={L}
                       name={L("Artikel", "Article")}
@@ -504,7 +510,8 @@ export function PricingBulkTools({
                     })}
                     <label className={fieldClass}>
                       {L("Währung", "Currency")}
-                      <select
+                      <Select
+                        density="compact"
                         className={control}
                         value={overrideCurrency}
                         onChange={(event) =>
@@ -514,13 +521,14 @@ export function PricingBulkTools({
                         {salesPriceCurrency.options.map((currency) => (
                           <option key={currency}>{currency}</option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                   </div>
                 )}
                 <label className={fieldClass}>
                   {L("Preisoperation", "Price operation")}
-                  <select
+                  <Select
+                    density="compact"
                     className={control}
                     value={effectiveKind}
                     onChange={(event) =>
@@ -532,9 +540,9 @@ export function PricingBulkTools({
                         {labels[option]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
-                <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid min-w-0 gap-ods-12 md:grid-cols-2 xl:grid-cols-3">
                   {effectiveKind === "percent" &&
                     field(
                       "basisPoints",
@@ -569,7 +577,8 @@ export function PricingBulkTools({
                     <>
                       <label className={fieldClass}>
                         {L("Berechnung", "Calculation")}
-                        <select
+                        <Select
+                          density="compact"
                           className={control}
                           value={fields.strategy ?? "targetMargin"}
                           onChange={(event) =>
@@ -582,7 +591,7 @@ export function PricingBulkTools({
                           <option value="markup">
                             {L("Aufschlag", "Markup")}
                           </option>
-                        </select>
+                        </Select>
                       </label>
                       {field(
                         "basisPoints",
@@ -593,7 +602,8 @@ export function PricingBulkTools({
                       )}
                       <label className={fieldClass}>
                         {L("Kostenbasis", "Cost basis")}
-                        <select
+                        <Select
+                          density="compact"
                           className={control}
                           value={fields.costBasis ?? "preferred"}
                           onChange={(event) =>
@@ -621,7 +631,7 @@ export function PricingBulkTools({
                               "Manual calculation cost",
                             )}
                           </option>
-                        </select>
+                        </Select>
                       </label>
                       {field(
                         "quantity",
@@ -650,7 +660,8 @@ export function PricingBulkTools({
                     effectiveKind === "target") && (
                     <label className={fieldClass}>
                       {L("Preisrundung", "Price rounding")}
-                      <select
+                      <Select
+                        density="compact"
                         className={control}
                         value={fields.rounding ?? "none"}
                         onChange={(event) =>
@@ -662,7 +673,7 @@ export function PricingBulkTools({
                         </option>
                         <option value="90">.90</option>
                         <option value="99">.99</option>
-                      </select>
+                      </Select>
                     </label>
                   )}
                   {effectiveKind === "terms" && (
@@ -726,7 +737,8 @@ export function PricingBulkTools({
                           />
                           <label className={fieldClass}>
                             {L("Exklusive Zuweisung", "Exclusive assignment")}
-                            <select
+                            <Select
+                              density="compact"
                               className={control}
                               value={fields.exclusive ?? ""}
                               onChange={(event) =>
@@ -742,7 +754,7 @@ export function PricingBulkTools({
                               <option value="false">
                                 {L("Nicht exklusiv", "Non-exclusive")}
                               </option>
-                            </select>
+                            </Select>
                           </label>
                         </>
                       )}

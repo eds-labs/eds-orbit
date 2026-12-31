@@ -12,6 +12,10 @@ const sizes = [
   { width: 390, height: 844 },
 ];
 
+const reflowWidths = [
+  320, 390, 760, 761, 900, 901, 1020, 1021, 1280, 1366, 1440, 1920, 2560,
+];
+
 test("captures Sales lists, documents and output controls across desktop and mobile themes", async ({
   page,
 }, info) => {
@@ -49,6 +53,24 @@ test("captures Sales lists, documents and output controls across desktop and mob
   const header = page.getByTestId("sales-document-header");
 
   const actions: Record<string, string[]> = {};
+  const reflow: Record<string, number[]> = {};
+
+  async function checkReflow(scene: string) {
+    reflow[scene] = [];
+    for (const width of reflowWidths) {
+      const height = width <= 390 ? 844 : width <= 1366 ? 768 : width <= 1440 ? 900 : 1080;
+      await page.setViewportSize({ width, height });
+      await expect.poll(
+        () => page.evaluate(() => {
+          const { scrollWidth, clientWidth } = document.documentElement;
+          return scrollWidth - clientWidth;
+        }),
+        { message: `${scene} at ${width} CSS pixels` },
+      ).toBeLessThanOrEqual(0);
+      reflow[scene].push(width);
+    }
+    await page.setViewportSize(sizes[1]!);
+  }
 
   async function capture(scene: string, anchor?: Locator) {
     for (const size of sizes) {
@@ -71,6 +93,19 @@ test("captures Sales lists, documents and output controls across desktop and mob
           animations: "disabled",
         });
       }
+      if ([390, 1440].includes(size.width) && !(await page.getByRole("dialog").isVisible())) {
+        const root = page.locator("html");
+        await page.getByRole("button", { name: "DE", exact: true }).click();
+        await expect(root).toHaveAttribute("lang", "de");
+        expect(await root.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth), scene)
+          .toBeLessThanOrEqual(0);
+        await page.screenshot({
+          path: info.outputPath(`${scene}-${size.width}x${size.height}-dark-de.png`),
+          animations: "disabled",
+        });
+        await page.getByRole("button", { name: "EN", exact: true }).click();
+        await expect(root).toHaveAttribute("lang", "en");
+      }
     }
     await page.setViewportSize(sizes[1]!);
     await page.emulateMedia({ colorScheme: "light" });
@@ -88,6 +123,7 @@ test("captures Sales lists, documents and output controls across desktop and mob
     await page.goto(`${sales}/${list}`);
     const table = page.getByTestId(`sales-${list}-table`);
     await expect(table.getByRole("row").nth(1)).toBeVisible();
+    await checkReflow(`${kind}-list`);
     await capture(`${kind}-list`);
 
     async function openQuick() {
@@ -107,6 +143,7 @@ test("captures Sales lists, documents and output controls across desktop and mob
       "Activate matching row",
       `Open ${kind === "delivery" ? "delivery note" : kind}`,
     ];
+    await checkReflow(`${kind}-quick`);
     await capture(`${kind}-quick`, header);
 
     await page
@@ -123,6 +160,7 @@ test("captures Sales lists, documents and output controls across desktop and mob
       await expect(
         page.getByTestId("sales-document-dispatch-status"),
       ).toBeVisible();
+    await checkReflow(`${kind}-full`);
     await capture(`${kind}-full`, header);
 
     if (kind === "order") {
@@ -202,6 +240,7 @@ test("captures Sales lists, documents and output controls across desktop and mob
   await expect(
     composer.getByRole("textbox", { name: "Subject", exact: true }),
   ).not.toHaveValue("");
+  await checkReflow("confirmation-email");
   await capture("confirmation-email");
   await composer
     .getByRole("button", { name: "Review email", exact: true })
@@ -219,6 +258,10 @@ test("captures Sales lists, documents and output controls across desktop and mob
 
   await openOutput("Email dispatch history");
   await capture("confirmation-email-history");
+  writeFileSync(
+    info.outputPath("reflow-widths.json"),
+    JSON.stringify(reflow, null, 2) + "\n",
+  );
   writeFileSync(
     info.outputPath("navigation-actions.json"),
     JSON.stringify(actions, null, 2) + "\n",

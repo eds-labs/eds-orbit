@@ -1,5 +1,7 @@
 "use client";
 
+import { Toolbar } from "@/platform/ui/layout-patterns";
+
 import { RefreshCw, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -10,6 +12,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, onApiEvent, useResource } from "@/lib/api";
@@ -593,6 +596,7 @@ function BacklogWorklist({
         ) : (
           <ConfigurableTable
             label={title}
+            density="compact"
             rows={rows}
             columns={columns}
             view={view}
@@ -651,8 +655,8 @@ function BacklogWorklist({
           </span>
           <label className={styles.pageSize}>
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={query.pageSize}
               onChange={(event) =>
                 changeQuery({ pageSize: Number(event.currentTarget.value) })
@@ -661,7 +665,7 @@ function BacklogWorklist({
               {pageSizes.map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {lastPage > 1 && (
             <nav
@@ -731,8 +735,8 @@ function BacklogWorklist({
             </nav>
             <label className={styles.mobileFacets}>
               {causeFilterLabel}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 value={query.cause ?? ""}
                 onChange={(event) =>
                   changeQuery({ cause: causeValue(event.currentTarget.value) })
@@ -744,7 +748,7 @@ function BacklogWorklist({
                     {causeLabel(cause, L)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </div>
         </StudioNativeFilters>
@@ -753,97 +757,107 @@ function BacklogWorklist({
       <div className="support-page min-w-0">
         <PageHead title={title} description="" />
         <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-        >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Rückstände suchen", "Search backlog")}
-              </span>
-              <Input
-                type="search"
-                maxLength={160}
-                value={searchText}
-                placeholder={L("Auftrag oder Artikel", "Order or item")}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" /> {L("Suchen", "Search")}
-            </Button>
-          </form>
-          <div key="groupBy" className={styles.actions}>
-            <label className={styles.pageSize}>
-              {L("Rückstände gruppieren nach", "Group backlog by")}
-              <select
-                className="input"
-                value={query.groupBy}
-                onChange={(event) =>
-                  changeQuery({
-                    groupBy: groupValue(event.currentTarget.value),
-                  })
-                }
-              >
-                <option value="order">{L("Auftrag", "Order")}</option>
-                <option value="article">{L("Artikel", "Article")}</option>
-              </select>
-            </label>
-          </div>
-        </StudioNativeFilters>
-        <div className={styles.actions}>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={resource.refresh}
-            disabled={loading}
-          >
-            <RefreshCw size={16} aria-hidden="true" />{" "}
-            {L("Rückstände aktualisieren", "Refresh backlog")}
-          </Button>
-          {canWrite && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={!chosen.length}
-              onClick={() =>
-                setDraft({
-                  lines: chosen.map(({ orderId, lineId }) => ({
-                    orderId,
-                    lineId,
-                  })),
-                })
-              }
+        <Toolbar
+          label={L("Rückstandsfilter", "Backlog filters")}
+          className={styles.orderToolbar}
+          filters={
+            <StudioNativeFilters
+              filters={studio ? layout.filters : undefined}
+              locale={locale}
             >
-              {L("Zuteilung prüfen", "Preview allocation")}
-            </Button>
-          )}
-          {chosen.length > 0 && (
-            <span role="status">
-              {L(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}
-            </span>
-          )}
-          {studio && (
+              <form
+                key="q"
+                onSubmit={submitSearch}
+                role="search"
+                className={styles.search}
+              >
+                <label>
+                  <span className="sr-only">
+                    {L("Rückstände suchen", "Search backlog")}
+                  </span>
+                  <Input
+                    density="compact"
+                    type="search"
+                    maxLength={160}
+                    value={searchText}
+                    placeholder={L("Auftrag oder Artikel", "Order or item")}
+                    onChange={(event) => setSearchText(event.currentTarget.value)}
+                  />
+                </label>
+                <Button type="submit" variant="outline" size="sm">
+                  <Search size={16} aria-hidden="true" /> {L("Suchen", "Search")}
+                </Button>
+              </form>
+              <div key="groupBy" className={styles.actions}>
+                <label className={styles.pageSize}>
+                  {L("Rückstände gruppieren nach", "Group backlog by")}
+                  <Select
+                    density="compact"
+                    value={query.groupBy}
+                    onChange={(event) =>
+                      changeQuery({
+                        groupBy: groupValue(event.currentTarget.value),
+                      })
+                    }
+                  >
+                    <option value="order">{L("Auftrag", "Order")}</option>
+                    <option value="article">{L("Artikel", "Article")}</option>
+                  </Select>
+                </label>
+              </div>
+            </StudioNativeFilters>
+          }
+          actions={
             <>
-              <StudioTableTools
-                model={studio}
-                locale={locale}
-                returnTo={returnTo}
-                workingLayout={workingLayout}
-              />
-              <StudioProfilePicker projectId={project.id} locale={locale} />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={resource.refresh}
+                disabled={loading}
+              >
+                <RefreshCw size={16} aria-hidden="true" />{" "}
+                {L("Rückstände aktualisieren", "Refresh backlog")}
+              </Button>
+              {canWrite && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!chosen.length}
+                  onClick={() =>
+                    setDraft({
+                      lines: chosen.map(({ orderId, lineId }) => ({
+                        orderId,
+                        lineId,
+                      })),
+                    })
+                  }
+                >
+                  {L("Zuteilung prüfen", "Preview allocation")}
+                </Button>
+              )}
+              {chosen.length > 0 && (
+                <span role="status">
+                  {L(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}
+                </span>
+              )}
+              {studio && (
+                <>
+                  <StudioTableTools
+                    compact
+                    model={studio}
+                    locale={locale}
+                    returnTo={returnTo}
+                    workingLayout={workingLayout}
+                  />
+                  <StudioProfilePicker projectId={project.id} locale={locale} />
+                </>
+              )}
             </>
-          )}
-        </div>
+          }
+        />
         {canWrite && (
-          <p className="muted text-sm">
+          <p className="muted text-ods-label">
             {L(
               "Zuteilungspriorität: ältester Auftrag zuerst.",
               "Allocation priority: oldest order first.",
@@ -865,7 +879,7 @@ function BacklogWorklist({
           detailActive={Boolean(selected)}
           detail={
             selected && (
-              <div className="work-stack p-4">
+              <div className="work-stack p-ods-16">
                 <h2>{selected.article}</h2>
                 <p>
                   {L("Klärgrund", "Reason")}: {causeLabel(selected.cause, L)}
@@ -1064,7 +1078,7 @@ export function SalesBacklogAllocationDialog({
         {preview && (
           <>
             {state === "preview" && (
-              <p className="muted text-sm">
+              <p className="muted text-ods-label">
                 {L(
                   "Vorschau nach Auftragsalter. Die Bestätigung reserviert die angezeigten Mengen.",
                   "Preview in order of age. Confirmation reserves the quantities shown.",

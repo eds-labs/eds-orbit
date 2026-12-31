@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { z } from "zod";
+import { DateField } from "@/components/ui/date-field";
 import {
   Alert,
   Badge,
@@ -19,6 +20,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { onApiEvent, post, useResource } from "@/lib/api";
@@ -36,6 +38,7 @@ import {
   useStudioTable,
 } from "@/platform/studio/table-runtime";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { MasterDetailWorkspace } from "@/platform/ui/master-detail-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
@@ -347,7 +350,7 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
     orderReference: (row) => row.orderReference,
     customerName: (row) => row.customerName,
     status: (row) => (
-      <div className="grid gap-1">
+      <div className="grid gap-ods-4">
         <div>
           <DispatchStatus row={row} locale={locale} />
         </div>
@@ -380,10 +383,10 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
                 value: ReactNode,
                 opener: ReactNode,
               ) => (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-ods-8">
                   {canSelect && (
                     <label
-                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center sm:min-h-8 sm:min-w-8"
+                      className="inline-flex min-h-[var(--ods-mobile-touch-target)] min-w-11 shrink-0 items-center justify-center orbit-shipment-parcel-wide:min-h-8 orbit-shipment-parcel-wide:min-w-8"
                       onClick={(event) => event.stopPropagation()}
                     >
                       <input
@@ -432,103 +435,101 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
 
   const queue = (
     <div className="work-stack min-w-0" data-testid="dispatch-list">
-      <div className="flex flex-wrap items-end gap-3">
-        <StudioNativeFilters
-          filters={studio.definition ? layout.filters : undefined}
-          locale={locale}
-          groupClassName="flex flex-wrap items-end gap-3"
-        >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className="flex min-w-0 flex-wrap items-end gap-2"
+      <Toolbar
+        label={L("Versandfilter", "Dispatch filters")}
+        filters={
+          <StudioNativeFilters
+            filters={studio.definition ? layout.filters : undefined}
+            locale={locale}
+            groupClassName="flex flex-wrap items-end gap-ods-12"
           >
-            <label className="grid gap-1">
-              {L("Auftrag oder Kunde", "Order or customer")}
-              <Input
-                type="search"
-                name="q"
-                maxLength={100}
-                disabled={!canFilter}
-                value={search?.query === q ? search.input : q}
-                onChange={(event) =>
-                  setSearch({ query: q, input: event.currentTarget.value })
-                }
-              />
-            </label>
-            <Button type="submit" variant="outline" disabled={!canFilter}>
-              {L("Suchen", "Search")}
-            </Button>
-          </form>
-          <label key="status" className="grid gap-1">
-            {L("Versandstatus", "Dispatch status")}
-            <select
-              className="input"
-              value={status}
-              disabled={!canFilter}
-              onChange={(event) =>
-                changeFilters({ status: event.currentTarget.value })
-              }
+            <form
+              key="q"
+              onSubmit={submitSearch}
+              role="search"
+              className="flex min-w-0 flex-wrap items-end gap-ods-8"
             >
-              {dispatchFilterStatuses.map((id) => (
-                <option key={id} value={id}>
-                  {L(...filterLabels[id])}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label key="from" className="grid gap-1">
-            {L("Liefertermin ab", "Delivery date from")}
-            <Input
-              type="date"
+              <label className="grid gap-ods-4">
+                {L("Auftrag oder Kunde", "Order or customer")}
+                <Input
+                  type="search"
+                  density="compact"
+                  name="q"
+                  maxLength={100}
+                  disabled={!canFilter}
+                  value={search?.query === q ? search.input : q}
+                  onChange={(event) =>
+                    setSearch({ query: q, input: event.currentTarget.value })
+                  }
+                />
+              </label>
+              <Button type="submit" variant="outline" size="sm" disabled={!canFilter}>
+                {L("Suchen", "Search")}
+              </Button>
+            </form>
+            <label key="status" className="grid gap-ods-4">
+              {L("Versandstatus", "Dispatch status")}
+              <Select
+                density="compact"
+                value={status}
+                disabled={!canFilter}
+                onChange={(event) =>
+                  changeFilters({ status: event.currentTarget.value })
+                }
+              >
+                {dispatchFilterStatuses.map((id) => (
+                  <option key={id} value={id}>
+                    {L(...filterLabels[id])}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <DateField
+              key="from"
+              label={L("Liefertermin ab", "Delivery date from")}
+              locale={locale}
+              density="compact"
+              fieldClassName="min-w-0"
               disabled={!canFilter}
               value={from ?? ""}
-              onChange={(event) =>
-                changeFilters({ from: event.currentTarget.value })
-              }
+              onChange={(event) => changeFilters({ from: event.currentTarget.value })}
             />
-          </label>
-          <label key="to" className="grid gap-1">
-            {L("Liefertermin bis", "Delivery date through")}
-            <Input
-              type="date"
+            <DateField
+              key="to"
+              label={L("Liefertermin bis", "Delivery date through")}
+              locale={locale}
+              density="compact"
+              fieldClassName="min-w-0"
               disabled={!canFilter}
               value={to ?? ""}
-              onChange={(event) =>
-                changeFilters({ to: event.currentTarget.value })
-              }
+              onChange={(event) => changeFilters({ to: event.currentTarget.value })}
             />
-          </label>
-          <label key="shippingMethodId" className="grid gap-1">
-            {L("Versandart", "Shipping method")}
-            <select
-              className="input"
-              disabled={!canFilter}
-              value={shippingMethodId ?? ""}
-              onChange={(event) =>
-                changeFilters({ shippingMethodId: event.currentTarget.value })
-              }
-            >
-              <option value="">
-                {L("Alle Versandarten", "All shipping methods")}
-              </option>
-              {Array.from(methodOptions).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+            <label key="shippingMethodId" className="grid gap-ods-4">
+              {L("Versandart", "Shipping method")}
+              <Select
+                density="compact"
+                disabled={!canFilter}
+                value={shippingMethodId ?? ""}
+                onChange={(event) =>
+                  changeFilters({ shippingMethodId: event.currentTarget.value })
+                }
+              >
+                <option value="">
+                  {L("Alle Versandarten", "All shipping methods")}
                 </option>
-              ))}
-            </select>
-          </label>
-        </StudioNativeFilters>
-      </div>
-      {canSelect && write && <div className="flex flex-wrap items-center gap-ods-8">
-            {write && <DeliveryBatchAction orderIds={[...selected]} dispatch onChange={resource.refresh} />}
-            <OrderBatchActions orders={[...selected].map((id) => ({ id, label: list?.items.find((row) => row.orderId === id)?.orderReference }))} canWrite={write} onChange={resource.refresh} />
-      </div>}
+                {Array.from(methodOptions).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </StudioNativeFilters>
+        }
+      />
       {canSelect && selected.size > 0 && (
         <div className="work-stack">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-ods-8">
             <span role="status">
               {L(
                 `${selected.size} von ${selectionLimit} ausgewählt`,
@@ -546,6 +547,19 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
                 ? L("Auswahl wird geprüft …", "Checking selection…")
                 : L("Auswahl prüfen", "Check selection")}
             </Button>
+            {write && (
+              <>
+                <DeliveryBatchAction orderIds={[...selected]} dispatch onChange={resource.refresh} />
+                <OrderBatchActions
+                  orders={[...selected].map((id) => ({
+                    id,
+                    label: list?.items.find((row) => row.orderId === id)?.orderReference,
+                  }))}
+                  canWrite={write}
+                  onChange={resource.refresh}
+                />
+              </>
+            )}
             <WorkflowStartAction
               canWrite={write}
               orders={[...selected].map((id) => ({
@@ -582,11 +596,11 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
               aria-label={L("Stapelprüfung", "Batch review")}
             >
               <h2>{L("Stapelprüfung", "Batch review")}</h2>
-              <ul className="grid gap-2">
+              <ul className="grid gap-ods-8">
                 {checkResult.items.map((item) => (
                   <li
                     key={item.orderId}
-                    className="flex flex-wrap items-start gap-2"
+                    className="flex flex-wrap items-start gap-ods-8"
                   >
                     <strong>
                       {item.reference ??
@@ -622,6 +636,7 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
           <ResourceError error={error} retry={resource.refresh} />
         ) : (
           <ConfigurableTable
+            density="compact"
             label={title}
             rows={list?.items ?? []}
             columns={columns}
@@ -669,7 +684,7 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
       </div>
       {list && (cursor || list.nextCursor) && (
         <nav
-          className="flex flex-wrap items-center gap-2"
+          className="flex flex-wrap items-center gap-ods-8"
           aria-label={L("Versandseiten", "Dispatch pages")}
         >
           <Button
@@ -716,7 +731,7 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
         <ErpPageStar />
       </PageHead>
       {studio.definition && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-ods-8">
           <StudioTableTools
             model={studio}
             locale={locale}

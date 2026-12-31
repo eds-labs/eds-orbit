@@ -80,7 +80,7 @@ export function DiscountApprovalLines({
   locale: Locale;
 }) {
   return (
-    <ul className="list-disc space-y-1 ps-5" aria-label={copy[locale].lines}>
+    <ul className="list-disc space-y-ods-4 ps-ods-20" aria-label={copy[locale].lines}>
       {lines.map(({ position, lineId, description, discountBasisPoints }) => (
         <li key={lineId ?? position} className="[overflow-wrap:anywhere]">
           {description} · {discountPercent(discountBasisPoints, locale)}
@@ -130,7 +130,7 @@ export function DiscountApprovalStatus({
         )}
       </dl>
       <details className="min-w-0">
-        <summary className="min-h-11 cursor-pointer py-2">
+        <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
           {labels.lines}
         </summary>
         <DiscountApprovalLines lines={approval.lines} locale={locale} />

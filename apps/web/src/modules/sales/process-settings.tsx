@@ -7,6 +7,7 @@ import {
   Button,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, put, useMutation, useResource } from "@/lib/api";
@@ -204,13 +205,13 @@ function ProcessProfileSettingsForm({
       data-testid="sales-process-settings"
       onSubmit={submit}
     >
-      <p className="muted text-sm">
+      <p className="muted text-ods-label">
         {labels.validFrom} {resource.version}
       </p>
       <label>
         <span>{labels.default}</span>
-        <select
-          className="input"
+        <Select
+          density="compact"
           value={defaultKind}
           disabled={saving.pending}
           onChange={(event) => {
@@ -231,16 +232,16 @@ function ProcessProfileSettingsForm({
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 gap-ods-16 orbit-shell-desktop:grid-cols-2">
         {profiles.map(({ kind, label, enabled, available }) => (
           <fieldset
             className="work-stack min-w-0"
             key={kind}
             disabled={saving.pending}
           >
-            <legend className="font-medium">{labels.kinds[kind]}</legend>
+            <legend className="[font-weight:var(--ods-weight-medium)]">{labels.kinds[kind]}</legend>
             {!available && (
               <div>
                 <Badge tone="neutral">{labels.unavailable}</Badge>
@@ -257,7 +258,7 @@ function ProcessProfileSettingsForm({
                 }
               />
             </label>
-            <label className="flex min-h-11 items-center gap-2">
+            <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
               <input
                 type="checkbox"
                 checked={enabled}
@@ -272,7 +273,7 @@ function ProcessProfileSettingsForm({
         ))}
       </div>
       {saving.error && <Alert kind="error">{saving.error}</Alert>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <Button type="submit" disabled={!canSave || saving.pending}>
           {labels.save}
         </Button>

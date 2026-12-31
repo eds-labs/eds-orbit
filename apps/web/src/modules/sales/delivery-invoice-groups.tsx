@@ -146,8 +146,8 @@ export function DeliveryInvoiceGroups({
               const href = draftHref?.(group.deliveryId, group.deliveryIds)
                 ?? `${newInvoiceDraftHref(recordHref, group.deliveryId, group.deliveryIds)}&${resumeDeliveries}=1`;
               return (
-                <section key={group.id} className="panel work-stack min-w-0 p-3 sm:p-4">
-                  <h3 className="font-semibold">
+                <section key={group.id} className="panel work-stack min-w-0 p-ods-12 orbit-shipment-parcel-wide:p-ods-16">
+                  <h3 className="[font-weight:var(--ods-weight-semibold)]">
                     {L(`Gruppe ${index + 1}`, `Group ${index + 1}`)}
                   </h3>
                   <p className="min-w-0 [overflow-wrap:anywhere]">
@@ -155,11 +155,11 @@ export function DeliveryInvoiceGroups({
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  <ul className="list-disc space-y-1 pl-5">
+                  <ul className="list-disc space-y-ods-4 ps-ods-20">
                     {group.deliveryIds.map((id) => (
                       <li key={id} className="[overflow-wrap:anywhere]">
                         <span>{refs.get(id) ?? id}</span>
-                        <ul className="list-none pl-3 text-sm" aria-label={L("Offene Rechnungsmengen", "Open invoice quantities")}>
+                        <ul className="list-none pl-3 text-ods-label" aria-label={L("Offene Rechnungsmengen", "Open invoice quantities")}>
                           {group.context.lines
                             .filter((line) => (line.deliveryId ?? group.context.deliveryId) === id && hasSalesQuantity(line.available))
                             .map((line) => (
@@ -172,7 +172,7 @@ export function DeliveryInvoiceGroups({
                     ))}
                   </ul>
                   {group.reasons.length > 0 && (
-                    <p className="text-sm">
+                    <p className="text-ods-label">
                       {L(
                         "Abweichende Abrechnungsdaten",
                         "Differences in billing details",
@@ -186,7 +186,7 @@ export function DeliveryInvoiceGroups({
                     </p>
                   )}
                   <div>
-                    <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+                    <Button asChild size="sm" className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]">
                       <AppLink
                         href={href}
                         onNavigate={onOpenDraft}
@@ -206,7 +206,7 @@ export function DeliveryInvoiceGroups({
                 <p>
                   {L("Ausgeschlossene Lieferbelege", "Excluded delivery notes")}
                 </p>
-                <ul className="list-disc space-y-1 pl-5">
+                <ul className="list-disc space-y-ods-4 ps-ods-20">
                   {data.unavailable.map(({ deliveryId, reason }) => (
                     <li key={deliveryId} className="[overflow-wrap:anywhere]">
                       {refs.get(deliveryId) ?? deliveryId} ·{" "}

@@ -251,9 +251,11 @@ test("reads exact invoice sources and retained PDF through native and Studio wor
     .getByRole("link", { name: "Back to invoices", exact: true })
     .click();
   await expect(row).toBeFocused();
-  await expect(
-    page.getByRole("searchbox", { name: "Search invoices" }),
-  ).toHaveValue(order.externalKey);
+  const invoiceSearch = page.getByRole("searchbox", { name: "Search invoices" });
+  await expect(invoiceSearch).toHaveValue(order.externalKey);
+  await page.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect(invoiceSearch).toBeFocused();
+  await expect(invoiceSearch).toHaveValue("");
 
   const historicList = await body<SalesInvoiceList>(
     await page.request.get(`${other}/finance/sales/invoices`, {

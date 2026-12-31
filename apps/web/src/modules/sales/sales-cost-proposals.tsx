@@ -2,16 +2,23 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Alert, Button, Input, Loading } from "@/components/ui/primitives";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Loading,
+  Select,
+} from "@/components/ui/primitives";
 import {
   PricingCurrencySelect,
   PricingField as Field,
   PricingReferenceChooser,
   RecordChooser,
-  pricingControl,
 } from "@/components/erp/sales-pricing-editors";
 import { ApiError, post, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import {
   salesCostWatchInput,
   type SalesCostProposalView,
@@ -196,9 +203,9 @@ const defaultSettings = {
   strategy: { kind: "targetMargin", basisPoints: 2000 },
   rounding: "none",
 } satisfies Settings;
-const rowClass = "grid gap-3 sm:grid-cols-2";
+const rowClass = "grid gap-ods-12 sm:grid-cols-2";
 const sectionClass =
-  "grid min-w-0 gap-4 rounded-lg border border-border p-3 sm:p-4";
+  "grid min-w-0 gap-ods-16 rounded-ods-control border border-border p-[var(--ods-space-12)] sm:p-[var(--ods-space-16)]";
 
 function WatchEditor({
   projectId,
@@ -340,8 +347,8 @@ function WatchEditor({
             />
           </Field>
           <Field name={L("Verkaufseinheit", "Sales unit")}>
-            <select
-              className={pricingControl}
+            <Select
+              className="w-full min-w-0"
               value={values.unit || baseUnit || ""}
               onChange={(event) => patch({ unit: event.target.value })}
               required
@@ -354,7 +361,7 @@ function WatchEditor({
               {units.map((unit) => (
                 <option key={unit}>{unit}</option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
       )}
@@ -370,8 +377,8 @@ function WatchEditor({
           />
         </Field>
         <Field name={L("Einkaufskostenbasis", "Purchase cost basis")}>
-          <select
-            className={pricingControl}
+          <Select
+            className="w-full min-w-0"
             value={settings.costBasis}
             onChange={(event) =>
               changeSettings({
@@ -392,11 +399,11 @@ function WatchEditor({
                 {basisLabel(basis, L)}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field name={L("Kalkulationsverfahren", "Calculation method")}>
-          <select
-            className={pricingControl}
+          <Select
+            className="w-full min-w-0"
             value={settings.strategy.kind}
             onChange={(event) =>
               changeSettings({
@@ -411,7 +418,7 @@ function WatchEditor({
               {L("Zielmarge", "Target margin")}
             </option>
             <option value="markup">{L("Aufschlag", "Markup")}</option>
-          </select>
+          </Select>
         </Field>
         <Field name={L("Prozent", "Percentage")}>
           <Input
@@ -425,8 +432,8 @@ function WatchEditor({
           />
         </Field>
         <Field name={L("Preisrundung", "Price rounding")}>
-          <select
-            className={pricingControl}
+          <Select
+            className="w-full min-w-0"
             value={settings.rounding}
             onChange={(event) =>
               changeSettings({
@@ -439,7 +446,7 @@ function WatchEditor({
             </option>
             <option value="90">{L("Endung .90", "Ending .90")}</option>
             <option value="99">{L("Endung .99", "Ending .99")}</option>
-          </select>
+          </Select>
         </Field>
         <Field
           name={L(
@@ -468,9 +475,9 @@ function WatchEditor({
         />
       </Field>
       {existing && (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+        <label className="flex items-center gap-ods-8">
+          <Checkbox
+            density="compact"
             checked={values.enabled}
             onChange={(event) => patch({ enabled: event.target.checked })}
           />
@@ -493,14 +500,14 @@ function WatchEditor({
           )}
         </Alert>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={state === "saving"}>
-          {L("Beobachtung speichern", "Save watch")}
-        </Button>
+      <FormActions>
         <Button type="button" variant="outline" onClick={onClose}>
           {L("Schließen", "Close")}
         </Button>
-      </div>
+        <Button type="submit" disabled={state === "saving"}>
+          {L("Beobachtung speichern", "Save watch")}
+        </Button>
+      </FormActions>
     </form>
   );
 }
@@ -578,12 +585,12 @@ export function SalesCostProposals({
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="grid min-w-0 gap-ods-16">
       <section
         className={sectionClass}
         aria-label={L("Kostenbeobachtungen", "Cost watches")}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-ods-12">
           <h2 className="font-semibold">
             {L(
               "Preisvorschläge bei EK-Änderung",
@@ -619,12 +626,12 @@ export function SalesCostProposals({
             )}
           </p>
         )}
-        <ul className="grid min-w-0 gap-2">
+        <ul className="grid min-w-0 gap-ods-8">
           {watches.path === watchesPath &&
             watches.data?.items.map((watch) => (
               <li
                 key={watch.id}
-                className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-border p-2"
+                className="flex min-w-0 flex-wrap items-center gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-8)]"
               >
                 <Link
                   className="min-w-0 break-all underline"
@@ -657,7 +664,7 @@ export function SalesCostProposals({
               </li>
             ))}
         </ul>
-        <div className="flex gap-2">
+        <div className="flex gap-ods-8">
           {watchPage > 1 && (
             <Button
               variant="outline"
@@ -697,7 +704,7 @@ export function SalesCostProposals({
           className={sectionClass}
           aria-label={L("Vorschlagsverlauf", "Proposal history")}
         >
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               type="button"
               variant="outline"
@@ -748,7 +755,7 @@ export function SalesCostProposals({
               )}
             </p>
           )}
-          <ul className="grid min-w-0 gap-3">
+          <ul className="grid min-w-0 gap-ods-12">
             {proposals.path === proposalsPath &&
               proposals.data?.items.map((proposal) => (
                 <li key={proposal.id} className={sectionClass}>
@@ -802,7 +809,7 @@ export function SalesCostProposals({
                         {L("Stücklistenrevision", "Bill of materials revision")}{" "}
                         {proposal.set.version}
                       </summary>
-                      <ul className="mt-2 grid gap-2">
+                      <ul className="mt-[var(--ods-space-8)] grid gap-ods-8">
                         {proposal.set.components.map((component) => (
                           <li key={component.articleId} className="break-words">
                             {component.sku} · {component.quantityPerSet}{" "}
@@ -874,7 +881,7 @@ export function SalesCostProposals({
                 </li>
               ))}
           </ul>
-          <div className="flex gap-2">
+          <div className="flex gap-ods-8">
             {proposalPage > 1 && (
               <Button
                 variant="outline"

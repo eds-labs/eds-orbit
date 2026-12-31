@@ -14,7 +14,7 @@ import {
   SalesPositionUnitPicker,
   SalesQuantityBasis,
 } from "./sales-position-unit";
-import { Button, Input } from "@/components/ui/primitives";
+import { Button, Input, Select } from "@/components/ui/primitives";
 import type { SalesOrderDraftView } from "../../../../../packages/schemas/src/sales-order-draft";
 import { catalogChoices, getChoice, type Choice } from "./offer-draft";
 import type { Localize } from "./offer-suggestions";
@@ -657,7 +657,7 @@ function OrderDraftLine({
         <>
           {!directSale && (
             <>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-ods-8">
                 {!revision && (
                   <SalesArticleCreateAction
                     selectionRef={articleInput}
@@ -709,8 +709,8 @@ function OrderDraftLine({
             ((choice?.locations?.length ?? 0) > 0 || line.location) && (
               <label>
                 {L("Standort", "Location")}
-                <select
-                  className="input"
+                <Select
+                  density="compact"
                   id={fieldId("setLocation")}
                   value={line.location}
                   required={directSale}
@@ -737,11 +737,11 @@ function OrderDraftLine({
                   ].map((location) => (
                     <option key={location}>{location}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
           {line.source && !revision && (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-ods-12 orbit-shell-desktop:grid-cols-2">
               <SalesPositionText
                 field="articleName"
                 id={fieldId("articleName")}

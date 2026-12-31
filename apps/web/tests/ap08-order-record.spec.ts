@@ -330,9 +330,10 @@ for (const width of [320, 390]) {
       orderRecord.deliveryId,
       /^Delivery note AP08-SYNTHETIC-DELIVERY/,
     );
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-      .toBe(width);
+    await expect.poll(() => page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    })).toBeLessThanOrEqual(0);
     if (width === 390) await page.emulateMedia({ colorScheme: "dark" });
     await pane.screenshot({
       path: testInfo.outputPath(`order-quick-${width}.png`),
@@ -356,9 +357,10 @@ for (const width of [320, 390]) {
     await expect(
       page.getByRole("table", { name: "Related documents" }),
     ).toBeVisible();
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-      .toBe(width);
+    await expect.poll(() => page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    })).toBeLessThanOrEqual(0);
   });
 }
 

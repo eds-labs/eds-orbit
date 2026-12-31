@@ -7,6 +7,8 @@ import {
   Input,
   Loading,
   Modal,
+  Checkbox,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import type { z } from "zod";
@@ -156,7 +158,7 @@ export function CustomerCreateDialog({
       }}
     >
       <form
-        className="space-y-4"
+        className="space-y-[var(--ods-space-16)]"
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -170,7 +172,7 @@ export function CustomerCreateDialog({
         }}
       >
         {!preselectedPartner && (
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {L("Name", "Name")}
             <Input
               ref={nameInput}
@@ -188,7 +190,7 @@ export function CustomerCreateDialog({
         )}
         {failure && <Alert kind="error">{failureMessage()}</Alert>}
         <section
-          className="space-y-2"
+          className="space-y-[var(--ods-space-8)]"
           aria-label={L(
             "Vorhandene Geschäftspartner",
             "Existing business partners",
@@ -220,7 +222,7 @@ export function CustomerCreateDialog({
             </Alert>
           )}
           {matches?.length ? (
-            <ul className="divide-y divide-border rounded border border-border">
+            <ul className="divide-y divide-border rounded-ods-control border border-border">
               {matches.map((row) => {
                 const action = row.profile
                   ? contextual
@@ -248,7 +250,7 @@ export function CustomerCreateDialog({
                 return (
                   <li
                     key={row.id}
-                    className="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3"
+                    className="flex min-w-0 flex-wrap items-center justify-between gap-ods-8 p-[var(--ods-space-12)]"
                   >
                     <div className="min-w-0">
                       <strong className="wrap-anywhere">{row.name}</strong>
@@ -301,10 +303,10 @@ export function CustomerCreateDialog({
         </section>
         {!preselectedPartner && (
           <>
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Typ für neue Identität", "New identity type")}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 value={kind}
                 disabled={pending}
                 onChange={(event) =>
@@ -317,12 +319,12 @@ export function CustomerCreateDialog({
               >
                 <option value="business">{L("Firma", "Company")}</option>
                 <option value="person">{L("Person", "Person")}</option>
-              </select>
+              </Select>
             </label>
             {needsConfirmation && (
-              <label className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
+              <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
+                <Checkbox
+                  density="compact"
                   checked={distinct}
                   disabled={pending}
                   onChange={(event) => setDistinct(event.currentTarget.checked)}

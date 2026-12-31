@@ -119,7 +119,7 @@ export function DeliveryFollowupStatus({
       className="work-stack min-w-0"
       data-testid="sales-delivery-followup-status"
     >
-      <h3 className="font-semibold">{labels.title}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{labels.title}</h3>
       <div>
         <Badge tone={tones[followup.status]}>
           {labels.states[followup.status]}
@@ -203,7 +203,7 @@ export function DeliveryFollowupActions({
           variant="outline"
           size="sm"
           disabled={pending || Boolean(error)}
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           onClick={() => void retry()}
         >
           {pending ? labels.retrying : labels.retry}
@@ -215,7 +215,7 @@ export function DeliveryFollowupActions({
           variant="outline"
           size="sm"
           disabled={pending}
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           onClick={onChanged}
         >
           {labels.refresh}

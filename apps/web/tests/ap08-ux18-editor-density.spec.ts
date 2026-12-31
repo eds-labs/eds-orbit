@@ -1,22 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { body, mutate } from "./ap08-invoice-helpers";
 import { expect, test, type Locator, type Page } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
-type Specimen = {
-  kind: "order" | "offer";
-  count: 20 | 50;
-  id: string;
-};
-
-const file =
-  process.env.E2E_AP08_UX18_SPECIMENS ?? ".runtime/ap08-ux18/specimens.json";
 const matrix = [
   { width: 1366, height: 768 },
   { width: 1440, height: 900 },
 ] as const;
 
 test.skip(
-  !process.env.E2E_AP08_MODE || !existsSync(SEED) || !existsSync(file),
+  !process.env.E2E_AP08_MODE || !existsSync(SEED),
   "requires isolated AP08 order and offer specimens",
 );
 
@@ -46,14 +40,10 @@ for (const kind of ["order", "offer"] as const) {
   test(`keeps ${kind} payment, save, totals and the position grid in the same viewport`, async ({
     page,
   }, testInfo) => {
-    const seed = JSON.parse(readFileSync(SEED, "utf8")) as {
-      draftProjectId: string;
+    const { positionProjectId: project, positions } = JSON.parse(readFileSync(SEED, "utf8")) as {
       positionProjectId: string;
+      positions: { customerId: string; serviceArticleId: string };
     };
-    const specimens = (JSON.parse(readFileSync(file, "utf8")) as Specimen[])
-      .filter((specimen) => specimen.kind === kind);
-    expect(specimens.map(({ count }) => count).sort()).toEqual([20, 50]);
-    const project = kind === "order" ? seed.draftProjectId : seed.positionProjectId;
     const mode = kind === "order" ? "edit" : "open";
     const main = page.getByRole("main");
     const grid = main.getByTestId("sales-position-editor");
@@ -62,12 +52,60 @@ for (const kind of ["order", "offer"] as const) {
     const errors: string[] = [];
     page.on("pageerror", ({ message }) => errors.push(message));
     await signIn(page);
+    const date = "2027-01-31";
+    const base = `/api/projects/${project}/finance/sales`;
+    const specimens = [];
+    for (const count of [20, 50]) {
+      const lines = Array.from({ length: count }, (_, index) => ({
+        id: randomUUID(),
+        articleId: positions.serviceArticleId,
+        description: `Synthetic service ${index + 1}`,
+        quantity: 1,
+        unit: "hour",
+        unitNet: "20.00",
+        discountBasisPoints: 1000,
+        taxBasisPoints: 1900,
+      }));
+      const { id } = await body<{ id: string }>(await mutate(
+        page,
+        kind === "order" ? `${base}/order-drafts` : `${base}/offers`,
+        kind === "order" ? {
+          id: randomUUID(),
+          customerId: positions.customerId,
+          currency: "EUR",
+          promisedDeliveryOn: date,
+          address: { street: "1 Synthetic Street", postalCode: "10115", city: "Berlin", countryCode: "DE" },
+          lines,
+        } : {
+          customerId: positions.customerId,
+          externalKey: `DENSITY-${randomUUID()}`,
+          lifecycle: "draft",
+          revision: 1,
+          validThrough: date,
+          snapshot: {
+            businessType: "B2B",
+            currency: "EUR",
+            contentLanguage: "en",
+            destination: { kind: "service", country: "DE" },
+            recipient: { name: "Synthetic Density Customer", address: "1 Synthetic Street, Berlin", country: "DE" },
+            lines,
+          },
+        },
+      ));
+      specimens.push({ id, count });
+    }
     for (const size of matrix) {
       await page.setViewportSize(size);
       for (const { id, count } of specimens) {
         await page.goto(`/p/${project}/sales/record?kind=${kind}&id=${id}&mode=${mode}`);
         await expect(main.getByRole("heading", { level: 1 })).toHaveCount(1);
         await expect(rows).toHaveCount(count);
+        const dateField = main.getByLabel(
+          kind === "order" ? /promised delivery/i : "Valid through",
+          { exact: kind === "offer" },
+        );
+        await expect(dateField).toHaveValue(date);
+        await expect(dateField).toHaveAccessibleDescription("Date in Orbit: Jan 31, 2027");
         await expect(main.getByRole("button", {
           name: kind === "order" ? "Save & release" : "Save & close",
           exact: true,
@@ -85,15 +123,18 @@ for (const kind of ["order", "offer"] as const) {
           size.width === 1366 ? 2 : kind === "offer" ? 5 : 4,
         );
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        await expect(main.getByRole("group", { name: "VAT", exact: true }))
+          .toContainText("Domestic VAT");
         const scrollport = grid.locator("[data-position-scroll]");
-        const before = await scrollport.evaluate((element) => ({
-          top: element.getBoundingClientRect().top,
-          offset: element.scrollTop,
-        }));
         const details = main.getByRole("button", {
           name: kind === "order" ? "More terms" : "More conditions",
           exact: true,
         });
+        await details.focus();
+        const before = await scrollport.evaluate((element) => ({
+          top: element.getBoundingClientRect().top,
+          offset: element.scrollTop,
+        }));
         await details.press("Enter");
         const panel = main.getByRole(kind === "order" ? "dialog" : "region", {
           name: kind === "order" ? "More terms" : "More conditions",

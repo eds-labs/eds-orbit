@@ -132,7 +132,7 @@ function DocumentStatus({
         <Badge tone={tone}>{locale === "de" ? de : en}</Badge>
       </div>
       {showIssues && artifact.issues.length > 0 && (
-        <ul className="work-stack min-w-0 pl-5">
+        <ul className="work-stack min-w-0 ps-ods-20">
           {artifact.issues.map(({ code, message, severity }, index) => (
             <li
               key={`${code}-${index}`}
@@ -172,7 +172,7 @@ export function SalesXRechnungStatus({
       className="work-stack min-w-0"
       data-testid="sales-xrechnung-studio-status"
     >
-      <h3 className="font-semibold">{profile}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{profile}</h3>
       <dl className="record-detail min-w-0">
         <div>
           <dt>{locale === "de" ? "Rechnung" : "Invoice"}</dt>
@@ -259,7 +259,7 @@ export function SalesXRechnungAction({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
         data-testid={`sales-xrechnung-open-${artifact.kind}`}
         onClick={() => setOpen(true)}
       >
@@ -268,7 +268,7 @@ export function SalesXRechnungAction({
       {open && (
         <Modal title={profile} onClose={close}>
           <div className="work-stack min-w-0" aria-busy={busy || undefined}>
-            <p className="font-semibold [overflow-wrap:anywhere]">
+            <p className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
               {reference}
             </p>
             <DocumentStatus artifact={artifact} showIssues />

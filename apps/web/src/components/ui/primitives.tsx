@@ -158,13 +158,16 @@ export function FieldError({ className, ...props }: ComponentProps<"p">) {
 export function Alert({
   children,
   kind = "info",
-}: {
+  className,
+  ...props
+}: Omit<ComponentProps<"div">, "role"> & {
   children: ReactNode;
   kind?: "error" | "success" | "info" | "warning";
 }) {
   return (
     <div
-      className={cn("alert", `alert-${kind}`)}
+      {...props}
+      className={cn("alert", `alert-${kind}`, className)}
       role={kind === "error" ? "alert" : "status"}
     >
       {kind === "success" ? (

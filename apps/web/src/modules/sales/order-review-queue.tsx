@@ -1,5 +1,7 @@
 "use client";
 
+import { Toolbar } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
 import {
@@ -9,6 +11,7 @@ import {
   Empty,
   Loading,
   Textarea,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, post, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
@@ -324,34 +327,38 @@ export function SalesOrderReviewQueue({ selected }: { selected?: string }) {
       aria-label={L("Auftragsprüfung", "Order review")}
       data-testid="sales-order-review-queue"
     >
-      <div className="flex flex-wrap items-end gap-ods-12">
-        <label className="grid gap-ods-4">
-          {L("Prüfstatus", "Review status")}
-          <select
-            className="input"
-            value={status}
-            onChange={(event) => {
-              setStatus(
-                reviewStatusSchema.safeParse(event.currentTarget.value).data ??
-                  "",
-              );
-              setCursors([]);
-            }}
-          >
-            <option value="">
-              {L("Alle Prüfstatus", "All review statuses")}
-            </option>
-            {reviewStatusSchema.options.map((value) => (
-              <option key={value} value={value}>
-                {orderReviewStatus(value, L)}
+      <Toolbar
+        filters={
+          <label className="grid gap-ods-4">
+            {L("Prüfstatus", "Review status")}
+            <Select
+              density="compact"
+              value={status}
+              onChange={(event) => {
+                setStatus(
+                  reviewStatusSchema.safeParse(event.currentTarget.value).data ??
+                    "",
+                );
+                setCursors([]);
+              }}
+            >
+              <option value="">
+                {L("Alle Prüfstatus", "All review statuses")}
               </option>
-            ))}
-          </select>
-        </label>
-        <Button type="button" variant="outline" onClick={refresh}>
-          {L("Aktualisieren", "Refresh")}
-        </Button>
-      </div>
+              {reviewStatusSchema.options.map((value) => (
+                <option key={value} value={value}>
+                  {orderReviewStatus(value, L)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        }
+        actions={
+          <Button type="button" variant="outline" onClick={refresh}>
+            {L("Aktualisieren", "Refresh")}
+          </Button>
+        }
+      />
       {failed ? (
         <Alert kind="error">{orderReviewError(resource.error, L)}</Alert>
       ) : !list ? (

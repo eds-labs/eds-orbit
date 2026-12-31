@@ -1,7 +1,7 @@
 import { chooseSalesCustomerByName } from "./ap08-search-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { openPositionDetails, positionLine } from "./ap08-position-helpers";
+import { fillDomesticOfferService } from "./ap08-position-helpers";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
 
@@ -101,11 +101,12 @@ test("edits customer currency and payment defaults and freezes them in the Sales
   await paymentMethod.selectOption(methodId);
   await paymentTerm.selectOption(termId);
   await page.getByRole("button", { name: "Full record", exact: true }).click();
-  await page.getByRole("button", { name: "Sales", exact: true }).click();
+  const sections = page.getByRole("complementary", { name: "Customer sections", exact: true });
+  await sections.getByRole("button", { name: "Sales", exact: true }).click();
   await expect(employee.locator("option:checked")).toHaveText(
     "Synthetic AP02 owner",
   );
-  await page.getByRole("button", { name: "Terms", exact: true }).click();
+  await sections.getByRole("button", { name: "Terms", exact: true }).click();
   await expect(currency).toHaveValue("CHF");
   await expect(businessType).toHaveValue("B2C");
   await expect(paymentMethod).toHaveValue(methodId);
@@ -119,7 +120,7 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     path: testInfo.outputPath("sales-customer-defaults-1280.png"),
   });
 
-  await page.getByRole("button", { name: "Sales", exact: true }).click();
+  await sections.getByRole("button", { name: "Sales", exact: true }).click();
   await expect(
     page.getByRole("definition").filter({ hasText: "Synthetic AP02 owner" }),
   ).toBeVisible();
@@ -142,13 +143,7 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     .getByLabel("Billing address", { exact: true })
     .fill("1 Synthetic Lane");
   await form.getByLabel("Country code", { exact: true }).fill("CH");
-  await form
-    .getByLabel("Service / description", { exact: true })
-    .fill("Synthetic Sales service");
-  await form.getByLabel("Quantity", { exact: true }).fill("1");
-  await form.getByLabel("Net unit price", { exact: true }).fill("100.00");
-  await openPositionDetails(positionLine(form));
-  await form.getByLabel("Tax rate (%)", { exact: true }).fill("0");
+  await fillDomesticOfferService(page, api, form, "Synthetic Sales service");
   const save = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -192,8 +187,11 @@ test("edits customer currency and payment defaults and freezes them in the Sales
     await discount.scrollIntoViewIfNeeded();
     await expect(discount).toBeInViewport();
     expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBe(width);
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
   }
   await page.screenshot({
     path: testInfo.outputPath("ap02-sales-skonto-390.png"),

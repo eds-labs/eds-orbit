@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Modal, Textarea } from "@/components/ui/primitives";
+import { Button, Modal, Textarea, Select } from "@/components/ui/primitives";
 import { SALES_DELIVERY_TEXT_LIMIT } from "../../../../../packages/schemas/src/sales-delivery-details";
 import {
   draftAddressValues,
@@ -87,8 +87,8 @@ export function OrderDraftCustomerAddresses({
     <>
       <label className={styles.field}>
         {L("Adresse für die Lieferung", "Address for delivery")}
-        <select
-          className="input"
+        <Select
+          density="compact"
           disabled={disabled || shippingDisabled}
           value={shipping === "billing" ? "billing" : shipping ? "separate" : "none"}
           onChange={(event) => {
@@ -101,7 +101,7 @@ export function OrderDraftCustomerAddresses({
           {(canClearShipping || !shipping) && <option value="none" disabled={!canClearShipping}>{absent}</option>}
           <option value="billing">{same}</option>
           <option value="separate">{L("Separate Anschrift", "Separate address")}</option>
-        </select>
+        </Select>
       </label>
       {shipping && shipping !== "billing" && (
         <OrderDraftAddress
@@ -274,9 +274,9 @@ export function OrderDraftCommercialTerms({
     <>
       <label>
         {L("Belegsprache", "Document language")}
-        <select
+        <Select
           id={draftTermsInputId("contentLanguage")}
-          className="input"
+          density="compact"
           disabled={readOnlyDocumentFields}
           value={values.contentLanguage}
           onChange={(event) => change("contentLanguage", event.currentTarget.value)}
@@ -285,7 +285,7 @@ export function OrderDraftCommercialTerms({
           {currentLanguages.map((tag) => (
             <option key={tag} value={tag}>{tag.toUpperCase()}</option>
           ))}
-        </select>
+        </Select>
       </label>
       {!inlinePayment && payment}
       <label>

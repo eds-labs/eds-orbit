@@ -108,7 +108,7 @@ export function SalesCustomerPicker({
           {help}
         </small>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <ContextualCustomerCreate
           selectionRef={control}
           disabled={disabled}

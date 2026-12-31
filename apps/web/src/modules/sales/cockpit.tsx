@@ -24,6 +24,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { onApiEvent, useResource } from "@/lib/api";
@@ -41,6 +42,7 @@ import {
   type StudioTableModel,
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { ResourceError } from "@/platform/ui/collection";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
@@ -737,100 +739,112 @@ function CockpitWorklist({
             <span>{L("Aktualisieren", "Refresh tasks")}</span>
           </Button>
         </header>
-        <div className={styles.filters}>
-          <StudioNativeFilters
-            filters={layout.filters}
-            locale={locale}
-            groupClassName={styles.filters}
-          >
-            <form key="q" onSubmit={submitSearch} className={styles.search}>
-              <label className="field">
-                <span className="field-label">
-                  {L("Aufgaben suchen", "Search tasks")}
-                </span>
-                <Input
-                  type="search"
-                  value={searchText}
-                  maxLength={160}
-                  disabled={!canFilter}
-                  onChange={(event) => setSearchText(event.currentTarget.value)}
-                />
-              </label>
-              <Button
-                type="submit"
-                variant="outline"
-                size="sm"
-                disabled={!canFilter}
+        <Toolbar
+          label={L("Aufgabenfilter", "Task filters")}
+          className={styles.filters}
+          filters={
+            <>
+              <StudioNativeFilters
+                filters={layout.filters}
+                locale={locale}
+                groupClassName={styles.filters}
               >
-                <Search size={16} aria-hidden="true" />
-                {L("Suchen", "Search")}
-              </Button>
-            </form>
-            <label key="kind" className="field">
-              <span className="field-label">
-                {L("Aufgabentyp", "Task type")}
-              </span>
-              <select
-                className="input"
-                value={query.kind ?? ""}
-                disabled={!canFilter}
-                onChange={(event) =>
-                  changeQuery({ kind: kindValue(event.currentTarget.value) })
-                }
-              >
-                <option value="">
-                  {L("Alle Aufgabentypen", "All task types")}
-                </option>
-                {salesCockpitKinds.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind, L)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label key="team" className="field">
-              <span className="field-label">
-                {L("Zuständiges Team", "Responsible team")}
-              </span>
-              <select
-                className="input"
-                value={query.team ?? ""}
-                disabled={!canFilter}
-                onChange={(event) =>
-                  changeQuery({ team: teamValue(event.currentTarget.value) })
-                }
-              >
-                <option value="">{L("Alle Teams", "All teams")}</option>
-                {salesCockpitTeams.map((team) => (
-                  <option key={team} value={team}>
-                    {teamLabel(team, L)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </StudioNativeFilters>
-          {studio && (
-            <details className={styles.layoutSettings}>
-              <summary>{L("Tabellenansicht", "Table settings")}</summary>
-              <div className={styles.layoutTools}>
-                <StudioTableTools
-                  model={studio}
-                  locale={locale}
-                  returnTo={hrefOf("sales")}
-                  workingLayout={workingLayout}
-                  compact
-                />
-                <StudioProfilePicker projectId={project.id} locale={locale} />
-              </div>
-            </details>
-          )}
-        </div>
+                <form
+                  key="q"
+                  role="search"
+                  onSubmit={submitSearch}
+                  className={styles.search}
+                >
+                  <label className="field">
+                    <span className="field-label">
+                      {L("Aufgaben suchen", "Search tasks")}
+                    </span>
+                    <Input
+                      type="search"
+                      value={searchText}
+                      maxLength={160}
+                      disabled={!canFilter}
+                      onChange={(event) => setSearchText(event.currentTarget.value)}
+                    />
+                  </label>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canFilter}
+                  >
+                    <Search size={16} aria-hidden="true" />
+                    {L("Suchen", "Search")}
+                  </Button>
+                </form>
+                <label key="kind" className="field">
+                  <span className="field-label">
+                    {L("Aufgabentyp", "Task type")}
+                  </span>
+                  <Select
+                    density="compact"
+                    value={query.kind ?? ""}
+                    disabled={!canFilter}
+                    onChange={(event) =>
+                      changeQuery({ kind: kindValue(event.currentTarget.value) })
+                    }
+                  >
+                    <option value="">
+                      {L("Alle Aufgabentypen", "All task types")}
+                    </option>
+                    {salesCockpitKinds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {kindLabel(kind, L)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <label key="team" className="field">
+                  <span className="field-label">
+                    {L("Zuständiges Team", "Responsible team")}
+                  </span>
+                  <Select
+                    density="compact"
+                    value={query.team ?? ""}
+                    disabled={!canFilter}
+                    onChange={(event) =>
+                      changeQuery({ team: teamValue(event.currentTarget.value) })
+                    }
+                  >
+                    <option value="">{L("Alle Teams", "All teams")}</option>
+                    {salesCockpitTeams.map((team) => (
+                      <option key={team} value={team}>
+                        {teamLabel(team, L)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+              </StudioNativeFilters>
+              {studio && (
+                <details className={styles.layoutSettings}>
+                  <summary>{L("Tabellenansicht", "Table settings")}</summary>
+                  <div className={styles.layoutTools}>
+                    <StudioTableTools
+                      model={studio}
+                      locale={locale}
+                      returnTo={hrefOf("sales")}
+                      workingLayout={workingLayout}
+                      compact
+                    />
+                    <StudioProfilePicker projectId={project.id} locale={locale} />
+                  </div>
+                </details>
+              )}
+            </>
+          }
+        />
         {error ? (
           <ResourceError error={error} retry={resource.refresh} />
         ) : (
           <>
             <div className={tableStyles.table}>
               <ConfigurableTable
+                density="compact"
                 label={tableLabel}
                 rows={loading ? [] : (result?.items ?? [])}
                 columns={columns}
@@ -879,8 +893,8 @@ function CockpitWorklist({
               <div className={tableStyles.pager}>
                 <label className={tableStyles.pageSize}>
                   {L("Zeilen pro Seite", "Rows per page")}
-                  <select
-                    className="input"
+                  <Select
+                    density="compact"
                     value={query.pageSize}
                     onChange={(event) =>
                       changeQuery({
@@ -891,7 +905,7 @@ function CockpitWorklist({
                     {pageSizes.map((size) => (
                       <option key={size}>{size}</option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 {lastPage > 1 && (
                   <nav

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Checkbox } from "@/components/ui/primitives";
 import { api, ApiError, post, useResource } from "@/lib/api";
 import type {
   PriceChangeDetail, PriceChangePreview, PriceChangeSummary,
@@ -63,19 +63,19 @@ function ReviewRows({ rows, L, results = [] }: {
   const start = Math.min(offset, Math.max(0, Math.ceil(rows.length / 20) - 1) * 20);
   const published = new Map(results.map((result) => [result.key, result]));
   return (
-    <div className="space-y-2">
-      <ul className="space-y-1">
+    <div className="space-y-[var(--ods-space-8)]">
+      <ul className="space-y-[var(--ods-space-4)]">
         {rows.slice(start, start + 20).map((row, index) => {
           const values = row.lines?.length ? row.lines : [row];
           const revision = published.get(row.key);
           return (
-            <li className="min-w-0 rounded-lg border p-3" key={row.key + index}>
-              <div className="flex flex-wrap justify-between gap-1">
+            <li className="min-w-0 rounded-lg border p-[var(--ods-space-12)]" key={row.key + index}>
+              <div className="flex flex-wrap justify-between gap-ods-4">
                 <strong className="min-w-0 break-all">{row.label}</strong>
                 <span>{revision ? `${L("Veröffentlicht · Revision", "Published · Revision")} ${revision.version}` : labelStatus(row.status, L)}</span>
               </div>
               {values.filter(({ before, after }) => before !== null || after !== null).map((line, position) => (
-                <div className="mt-1 flex flex-wrap gap-x-3 text-sm" key={position}>
+                <div className="mt-[var(--ods-space-4)] flex flex-wrap gap-x-ods-12 text-ods-label" key={position}>
                   {row.lines?.length ? <span>{line.label}</span> : null}
                   <span>{L("Bisher", "Before")} {line.before ?? "–"}</span>
                   <span aria-hidden="true">→</span>
@@ -83,9 +83,9 @@ function ReviewRows({ rows, L, results = [] }: {
                   <span>{[line.currency, line.unit].filter(Boolean).join(" / ")}</span>
                 </div>
               ))}
-              {row.reason ? <p className="mt-1 break-words text-sm">{businessError(row.reason, L)}</p> : null}
+              {row.reason ? <p className="mt-[var(--ods-space-4)] break-words text-ods-label">{businessError(row.reason, L)}</p> : null}
               {row.evidence !== null && row.evidence !== undefined ? (
-                <details className="mt-2 text-sm"><summary>{L("Revision und Herkunft", "Revision and source")}</summary>
+                <details className="mt-[var(--ods-space-8)] text-ods-label"><summary>{L("Revision und Herkunft", "Revision and source")}</summary>
                   <pre className="max-h-48 whitespace-pre-wrap break-all overflow-auto">{JSON.stringify(row.evidence, null, 2)}</pre>
                 </details>
               ) : null}
@@ -93,7 +93,7 @@ function ReviewRows({ rows, L, results = [] }: {
           );
         })}
       </ul>
-      {rows.length > 20 ? <div className="flex flex-wrap items-center gap-2">
+      {rows.length > 20 ? <div className="flex flex-wrap items-center gap-ods-8">
         <Button type="button" variant="outline" disabled={!start} onClick={() => setOffset(start - 20)}>{L("Zurück", "Previous")}</Button>
         <span>{start + 1}–{Math.min(start + 20, rows.length)} / {rows.length}</span>
         <Button type="button" variant="outline" disabled={start + 20 >= rows.length} onClick={() => setOffset(start + 20)}>{L("Weiter", "Next")}</Button>
@@ -194,52 +194,52 @@ export function PriceChangeWorkflow({ projectId, base, input, locale, canPrepare
   );
 
   return (
-    <section className="min-w-0 space-y-3 rounded-xl border p-3 sm:p-4" aria-labelledby={heading} aria-busy={pending}>
-      <h3 id={heading} tabIndex={-1} ref={focus} className="font-semibold">{L("Preisänderungen", "Price changes")}</h3>
+    <section className="min-w-0 space-y-[var(--ods-space-12)] rounded-ods-panel border p-[var(--ods-space-12)] sm:p-[var(--ods-space-16)]" aria-labelledby={heading} aria-busy={pending}>
+      <h3 id={heading} tabIndex={-1} ref={focus} className="[font-weight:var(--ods-weight-semibold)]">{L("Preisänderungen", "Price changes")}</h3>
       {canPrepare && button(L("Änderungen prüfen", "Preview changes"), preview, input === null)}
       {pending ? <p role="status">{L("Preisänderung wird geladen …", "Loading price change…")}</p> : null}
       {error ? <Alert kind="error">{error}</Alert> : null}
-      {active ? <div className="space-y-3">
-        <h4 className="font-medium">{L("Preisvorschau", "Price change preview")} · {active.view.rows.length}</h4>
+      {active ? <div className="space-y-[var(--ods-space-12)]">
+        <h4 className="[font-weight:var(--ods-weight-medium)]">{L("Preisvorschau", "Price change preview")} · {active.view.rows.length}</h4>
         <ReviewRows rows={active.view.rows} L={L} />
-        {active.view.errors.length ? <ul role="alert" className="space-y-1">
+        {active.view.errors.length ? <ul role="alert" className="space-y-[var(--ods-space-4)]">
           {active.view.errors.map(({ row, code }, index) => <li className="break-words" key={row + code + index}>{L("Zeile", "Row")} {row} · {businessError(code, L)}</li>)}
         </ul> : null}
-        {active.view.stageable && canPrepare ? <div className="flex flex-wrap items-end gap-2">
-          <label className="grid grow gap-1 text-sm">{L("Änderungsgrund", "Reason for change")}
+        {active.view.stageable && canPrepare ? <div className="flex flex-wrap items-end gap-ods-8">
+          <label className="grid grow gap-ods-4 text-ods-label">{L("Änderungsgrund", "Reason for change")}
             <Input required maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
           {button(L("Änderung zur Freigabe vorlegen", "Stage change"), stage, !reason.trim())}
         </div> : null}
       </div> : null}
-      {detail ? <div className="space-y-3">
-        <h4 className="font-medium">{labelStatus(detail.phase, L)} · {detail.cursor} / {detail.total}</h4>
+      {detail ? <div className="space-y-[var(--ods-space-12)]">
+        <h4 className="[font-weight:var(--ods-weight-medium)]">{labelStatus(detail.phase, L)} · {detail.cursor} / {detail.total}</h4>
         <p className="break-words">{detail.reason}</p>
-        {detail.decision ? <p className="break-words text-sm">{detail.decision.reason} · {new Date(detail.decision.at).toLocaleString(locale)}</p> : null}
+        {detail.decision ? <p className="break-words text-ods-label">{detail.decision.reason} · {new Date(detail.decision.at).toLocaleString(locale)}</p> : null}
         {detail.error ? <Alert kind="error">{businessError(detail.error, L)}</Alert> : null}
         <ReviewRows key={detail.id} rows={detail.rows} results={detail.results} L={L} />
         {((canApprove && detail.phase === "pending") || (canPublish && detail.phase === "partial")) ?
-          <label className="grid gap-1 text-sm">{L("Entscheidungsgrund", "Decision reason")}
+          <label className="grid gap-ods-4 text-ods-label">{L("Entscheidungsgrund", "Decision reason")}
             <Input maxLength={300} value={decisionReason} onChange={(event) => setDecisionReason(event.target.value)} />
           </label> : null}
-        {canApprove && detail.phase === "pending" ? <div className="flex flex-wrap gap-2">
+        {canApprove && detail.phase === "pending" ? <div className="flex flex-wrap gap-ods-8">
           {button(L("Änderung freigeben", "Approve change"), decide("approve"), !decisionReason.trim())}
           {button(L("Änderung ablehnen", "Reject change"), decide("reject"), !decisionReason.trim(), true)}
         </div> : null}
-        {canPublish && writablePhase ? <div className="space-y-2">
-          {warnings ? <label className="flex items-start gap-2"><input className="mt-1" type="checkbox" checked={acceptWarnings} onChange={(event) => setAcceptWarnings(event.target.checked)} />
+        {canPublish && writablePhase ? <div className="space-y-[var(--ods-space-8)]">
+          {warnings ? <label className="flex items-start gap-ods-8"><Checkbox className="mt-[var(--ods-space-4)]" density="compact" checked={acceptWarnings} onChange={(event) => setAcceptWarnings(event.target.checked)} />
             {L("Ich bestätige die angezeigten Warnungen.", "I acknowledge the displayed warnings.")}
           </label> : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             {button(detail.phase === "paused" ? L("Veröffentlichung fortsetzen", "Resume publication") : L("Nächsten Stapel veröffentlichen", "Publish next batch"), publish, Boolean(warnings && !acceptWarnings))}
             {detail.phase === "partial" ? button(L("Veröffentlichung pausieren", "Pause publication"), pause, !decisionReason.trim(), true) : null}
           </div>
         </div> : null}
       </div> : null}
       {batches.error ? <Alert kind="error">{businessError(batches.error.code, L)}</Alert> : null}
-      {batches.data?.items.length ? <div className="space-y-2">
-        <h4 className="font-medium">{L("Freigabe- und Änderungshistorie", "Approval and change history")}</h4>
-        <ul className="space-y-1">
+      {batches.data?.items.length ? <div className="space-y-[var(--ods-space-8)]">
+        <h4 className="[font-weight:var(--ods-weight-medium)]">{L("Freigabe- und Änderungshistorie", "Approval and change history")}</h4>
+        <ul className="space-y-[var(--ods-space-4)]">
           {batches.data.items.map((row) => <li key={row.id} className="min-w-0">
             <Button
               className="max-w-full text-left"
@@ -254,7 +254,7 @@ export function PriceChangeWorkflow({ projectId, base, input, locale, canPrepare
             </Button>
           </li>)}
         </ul>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-ods-8">
           {page > 1 ? button(L("Vorherige Seite", "Previous page"), () => setPage(page - 1), false, true) : null}
           {batches.data.total > page * 10 ? button(L("Nächste Seite", "Next page"), () => setPage(page + 1), false, true) : null}
         </div>

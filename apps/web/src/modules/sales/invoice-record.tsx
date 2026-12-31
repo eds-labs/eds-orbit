@@ -504,10 +504,10 @@ function InvoiceLayout({
           data-testid="sales-invoice-delivery-sources"
           className="work-stack min-w-0"
         >
-          <h3 className="font-semibold">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Quelllieferungen", "Source deliveries")}
           </h3>
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-ods-4 ps-ods-20">
             {deliverySources.map(
               ({ deliveryId, deliveryReference, deliveredOn }) => (
                 <li key={deliveryId} className="[overflow-wrap:anywhere]">
@@ -531,10 +531,10 @@ function InvoiceLayout({
           data-testid="sales-invoice-service-proofs"
           className="work-stack min-w-0"
         >
-          <h3 className="font-semibold">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Leistungsnachweise", "Service proofs")}
           </h3>
-          <ul className="list-disc space-y-1 pl-5">
+          <ul className="list-disc space-y-ods-4 ps-ods-20">
             {[...serviceProofs].map(
               ([id, { orderId, performedOn, reference }]) => (
                 <li key={id} className="[overflow-wrap:anywhere]">
@@ -652,7 +652,7 @@ function InvoiceLayout({
             asChild
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           >
             <InvoiceBackLink
               href={orderHref ?? deliveryHref ?? deliveryListHref ?? invoicesHref}
@@ -796,7 +796,7 @@ function InvoiceLayout({
               asChild
               variant="outline"
               size="sm"
-              className="min-h-11 sm:min-h-9"
+              className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
             >
               <AppLink
                 href={invoiceRecordHref(recordHref, record.id, true)}
@@ -987,7 +987,7 @@ function InvoiceLayout({
             refundsPanel}
           {hideAllocations && (!quick || hasAllocations) && (
             <details className="work-stack min-w-0">
-              <summary className="min-h-11 cursor-pointer py-2">
+              <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
                 {L("Zuordnungen", "Source allocations")}
               </summary>
               {allocations}
@@ -1268,11 +1268,11 @@ function InvoiceAllocations({
                   {allocation.orderReference}
                 </CustomerSalesDocumentLink>
                 {allocation.orderRevision !== null && (
-                  <span className="muted block text-sm">
+                  <span className="muted block text-ods-label">
                     {L("Revision", "Revision")} {allocation.orderRevision}
                   </span>
                 )}
-                <span className="muted block text-sm">
+                <span className="muted block text-ods-label">
                   {L("Positions-ID", "Line ID")} {allocation.orderLineId}
                 </span>
               </td>

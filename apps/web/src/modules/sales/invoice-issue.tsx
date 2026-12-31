@@ -1,5 +1,7 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { taxDocumentMessage } from "./document-tax-fields";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -8,6 +10,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, ApiError, post, useResource } from "@/lib/api";
@@ -510,12 +513,12 @@ export function InvoiceIssueDialog({
                     )}
               </Alert>
             )}
-            <div className="work-inline">
+            <FormActions>
+              {cancel}
               <Button type="button" onClick={onReload}>
                 {L("Aktuelle Fassung laden", "Load latest version")}
               </Button>
-              {cancel}
-            </div>
+            </FormActions>
           </>
         ) : attempt ? (
           <>
@@ -527,16 +530,16 @@ export function InvoiceIssueDialog({
                     "An issuance request for this draft is awaiting confirmation.",
                   )}
             </p>
-            <div className="work-inline">
+            <FormActions>
+              {cancel}
               <Button type="button" disabled={busy} onClick={issue}>
                 {L("Ausgabe erneut prüfen", "Retry issuance")}
               </Button>
-              {cancel}
-            </div>
+            </FormActions>
           </>
         ) : review ? (
           <>
-            <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold">
+            <h3 ref={reviewHeading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
               {L("Rechnungsdaten prüfen", "Review invoice details")}
             </h3>
             <InvoiceIssueReview review={review} locale={locale} L={L} />
@@ -546,14 +549,7 @@ export function InvoiceIssueDialog({
                 "Confirming assigns an invoice number and creates an immutable PDF.",
               )}
             </p>
-            <div className="work-inline">
-              <Button
-                type="button"
-                disabled={busy || review.draftVersion !== version}
-                onClick={issue}
-              >
-                {L("Ausgabe bestätigen", "Confirm issue")}
-              </Button>
+            <FormActions>
               <Button
                 type="button"
                 variant="outline"
@@ -566,7 +562,14 @@ export function InvoiceIssueDialog({
                 {L("Ausgabedaten ändern", "Edit issuance details")}
               </Button>
               {cancel}
-            </div>
+              <Button
+                type="button"
+                disabled={busy || review.draftVersion !== version}
+                onClick={issue}
+              >
+                {L("Ausgabe bestätigen", "Confirm issue")}
+              </Button>
+            </FormActions>
           </>
         ) : optionsError ? (
           <Alert kind="error">
@@ -595,8 +598,8 @@ export function InvoiceIssueDialog({
           <form onSubmit={preview} className="work-stack">
             <label>
               {L("Freigegebener Aussteller", "Approved issuer")}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 name="issuerReleaseId"
                 ref={issuerSelect}
                 defaultValue={
@@ -624,9 +627,9 @@ export function InvoiceIssueDialog({
                     }).format(new Date(releasedAt))}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-ods-12 orbit-shipment-parcel-wide:grid-cols-2">
               <label>
                 {L("Rechnungsdatum", "Issue date")}
                 <Input
@@ -652,7 +655,7 @@ export function InvoiceIssueDialog({
               </label>
             </div>
             {options.dueDate && (
-              <p id={dateHint} className="muted text-sm">
+              <p id={dateHint} className="muted text-ods-label">
                 {L(
                   "Ohne Eingabe gilt die Fälligkeit aus den vereinbarten Zahlungsbedingungen.",
                   "If left blank, the agreed payment terms determine the due date.",
@@ -672,7 +675,7 @@ export function InvoiceIssueDialog({
             )}
             {options.xrechnungPilot && (
               <>
-                <label className="flex min-h-11 items-center gap-2">
+                <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
                   <input
                     type="checkbox"
                     checked={useXRechnung}
@@ -689,10 +692,10 @@ export function InvoiceIssueDialog({
                     className="work-stack min-w-0"
                     data-testid="sales-xrechnung-inputs"
                   >
-                    <legend className="font-semibold">
+                    <legend className="[font-weight:var(--ods-weight-semibold)]">
                       XRechnung UBL 3.0.2
                     </legend>
-                    <p className="muted text-sm">
+                    <p className="muted text-ods-label">
                       {L(
                         "Verwende fiktive Testdaten und elektronische Adressen unter .invalid.",
                         "Use fictional test data and electronic addresses under .invalid.",
@@ -715,12 +718,12 @@ export function InvoiceIssueDialog({
                 )}
               </>
             )}
-            <div className="work-inline">
+            <FormActions>
+              {cancel}
               <Button type="submit" disabled={busy}>
                 {L("Ausgabevorschau prüfen", "Preview issuance")}
               </Button>
-              {cancel}
-            </div>
+            </FormActions>
           </form>
         )}
       </div>
@@ -804,7 +807,7 @@ function InvoiceIssueReview({
           className="work-stack min-w-0"
           data-testid="sales-xrechnung-issue-preview"
         >
-          <h4 className="font-semibold">
+          <h4 className="[font-weight:var(--ods-weight-semibold)]">
             {L(
               "XRechnung UBL 3.0.2 · Testdaten",
               "XRechnung UBL 3.0.2 · Test data",

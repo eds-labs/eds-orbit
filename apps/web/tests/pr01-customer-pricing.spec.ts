@@ -177,10 +177,12 @@ test("keeps customer group, price list override, and discount group independent"
     animations: "disabled",
   });
 
-  await page.evaluate(() => localStorage.setItem("orbit.locale", "de"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(url);
+  const germanLocale = page.getByRole("button", { name: "DE", exact: true });
+  await germanLocale.click();
+  await expect(germanLocale).toHaveAttribute("aria-pressed", "true");
   const mobilePanel = page.getByRole("button", {
     name: "Kundenpreise und Rabattgruppe",
     exact: true,

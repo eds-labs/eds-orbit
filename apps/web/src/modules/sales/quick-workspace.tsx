@@ -41,7 +41,7 @@ export function SalesQuickWorkspace({
       detailLabel={locale === "de" ? labelDe : labelEn}
       detailTitle={
         selection && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-ods-8">
             <span>
               {selection.reference}
               {selection.customerName && <> · {selection.customerName}</>}

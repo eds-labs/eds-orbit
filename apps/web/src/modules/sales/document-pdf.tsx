@@ -1,5 +1,7 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWorkspace } from "@/components/workspace-context";
@@ -61,7 +63,7 @@ export function SalesDocumentPdfAction({
       type="button"
       variant={variant}
       size="sm"
-      className="min-h-11 sm:min-h-9"
+      className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
       data-testid={`sales-document-pdf-${intent}`}
       disabled={!pdf.file}
       onClick={() => pdf.open(intent)}
@@ -179,7 +181,7 @@ function PdfDownloadLink({
 
   return (
     <>
-      <Button asChild size="sm" variant="outline" className="min-h-11 sm:min-h-9">
+      <Button asChild size="sm" variant="outline" className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]">
         <a
           download
           href={href}
@@ -266,7 +268,7 @@ function PdfViewer({
   return (
     <Modal title={print ? L("PDF drucken", "Print PDF") : L("PDF-Vorschau", "PDF preview")} wide onClose={close}>
       <div className="work-stack min-w-0" data-testid="sales-document-pdf-dialog">
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-ods-12 text-ods-label orbit-shipment-parcel-wide:grid-cols-3">
           <div className="min-w-0">
             <dt>{L("Belegfassung", "Document version")}</dt>
             <dd className="[overflow-wrap:anywhere]">
@@ -299,7 +301,7 @@ function PdfViewer({
             {embedded && (
               <iframe
                 src={loaded.url}
-                className="h-[50vh] min-h-40 w-full rounded-md border"
+                className="h-[50vh] min-h-40 w-full rounded-ods-control border"
                 title={L("Beleg-PDF", "Document PDF")}
                 data-testid="sales-document-pdf-frame"
               />
@@ -320,14 +322,14 @@ function PdfViewer({
                 "This browser does not support embedded PDF preview.",
               )}</p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <FormActions>
               <Button asChild size="sm" variant={print ? "default" : "outline"}>
                 <a href={href} target="_blank" rel="noopener noreferrer">
                   {print ? L("Im PDF-Viewer drucken", "Print in PDF viewer") : L("PDF in neuem Tab öffnen", "Open PDF in new tab")}
                 </a>
               </Button>
               {(!print || !embedded) && <SalesDocumentPdfDownload file={file} refresh={reload} />}
-            </div>
+            </FormActions>
           </>
         )}
       </div>

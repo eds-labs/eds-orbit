@@ -49,11 +49,11 @@ function ScopedMetrics({
     testId: string,
   ) {
     return rows.length ? (
-      <ul className="grid gap-1">
+      <ul className="grid gap-ods-4">
         {rows.map(({ currency, micros }) => (
           <li
             key={currency}
-            className="font-semibold tabular-nums"
+            className="[font-weight:var(--ods-weight-semibold)] tabular-nums"
             data-testid={testId}
           >
             {micros === undefined
@@ -73,8 +73,8 @@ function ScopedMetrics({
       aria-label={title}
       data-testid="sales-customer-metrics"
     >
-      <div className="flex flex-wrap items-baseline gap-2">
-        <h3 className="font-semibold">{title}</h3>
+      <div className="flex flex-wrap items-baseline gap-ods-8">
+        <h3 className="[font-weight:var(--ods-weight-semibold)]">{title}</h3>
         <span className="muted">{L("Gesamtzeitraum", "All time")}</span>
       </div>
       {error ? (
@@ -90,8 +90,8 @@ function ScopedMetrics({
         )
       ) : data ? (
         <>
-          <dl className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
-            <div className="rounded-lg border border-border p-3">
+          <dl className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-ods-12">
+            <div className="rounded-lg border border-border p-[var(--ods-space-12)]">
               <dt>{L("Auftragsvolumen (brutto)", "Order volume (gross)")}</dt>
               <dd>
                 {amounts(
@@ -105,7 +105,7 @@ function ScopedMetrics({
             </div>
             {finance && (
               <>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-[var(--ods-space-12)]">
                   <dt>
                     {L("Gebuchter Umsatz (netto)", "Booked revenue (net)")}
                   </dt>
@@ -119,7 +119,7 @@ function ScopedMetrics({
                     )}
                   </dd>
                 </div>
-                <div className="rounded-lg border border-border p-3">
+                <div className="rounded-lg border border-border p-[var(--ods-space-12)]">
                   <dt>{L("Offene Posten", "Open receivables")}</dt>
                   <dd>
                     {amounts(

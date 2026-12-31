@@ -1,48 +1,48 @@
 .review {
   display: grid;
   min-inline-size: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 1px solid var(--ods-color-border-default);
+  border-radius: var(--ods-radius-panel);
+  background: var(--ods-color-surface);
   overflow-wrap: anywhere;
 }
 
 .summary {
   display: grid;
-  gap: var(--space-2, 8px);
+  gap: var(--ods-space-8);
   min-inline-size: 0;
-  padding: var(--space-3, 12px);
+  padding: var(--ods-space-12);
 }
 
 .details {
   min-inline-size: 0;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--ods-color-border-default);
 }
 
 .details > summary {
-  min-block-size: 44px;
-  padding: 12px var(--space-3, 12px);
+  min-block-size: var(--ods-mobile-touch-target);
+  padding: var(--ods-space-12) var(--ods-space-12);
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--ods-weight-semibold);
 }
 
 .details > summary:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -2px;
+  outline: var(--ods-focus-outline-width) solid var(--ods-color-focus);
+  outline-offset: calc(0px - var(--ods-space-2));
 }
 
 .content {
   display: grid;
   min-inline-size: 0;
-  gap: var(--space-3, 12px);
-  padding: 0 var(--space-3, 12px) var(--space-3, 12px);
+  gap: var(--ods-space-12);
+  padding: 0 var(--ods-space-12) var(--ods-space-12);
 }
 
 .metrics {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px 20px;
+  gap: var(--ods-space-8) var(--ods-space-20);
   min-inline-size: 0;
   margin: 0;
 }
@@ -52,19 +52,19 @@
 }
 
 .metrics dt {
-  color: var(--muted-foreground);
-  font-size: 0.8125rem;
+  color: var(--ods-color-muted-text);
+  font-size: var(--ods-font-size-metadata);
 }
 
 .metrics dd {
-  margin: 2px 0 0;
-  font-weight: 600;
+  margin: var(--ods-space-2) 0 0;
+  font-weight: var(--ods-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .positions th,
 .positions td {
-  padding: 8px;
+  padding: var(--ods-space-8);
 }
 
 .positions th[scope="row"] {
@@ -80,7 +80,7 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (--orbit-shell-mobile) {
   .positions,
   .positions tbody {
     display: block;
@@ -88,8 +88,8 @@
 
   .positions thead {
     position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
+    inline-size: var(--ods-space-2);
+    block-size: var(--ods-space-2);
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
@@ -98,9 +98,9 @@
   .positions tbody > tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 12px;
-    padding: 10px 0;
-    border-block-end: 1px solid var(--border);
+    gap: var(--ods-space-8) var(--ods-space-12);
+    padding: calc(var(--ods-space-8) + var(--ods-space-2)) 0;
+    border-block-end: 1px solid var(--ods-color-border-default);
   }
 
   .positions tbody > tr:last-child {
@@ -110,7 +110,7 @@
   .positions th[scope="row"] {
     grid-column: 1 / -1;
     color: var(--foreground);
-    font-size: 0.875rem;
+    font-size: var(--ods-font-size-metadata);
   }
 
   .positions th[scope="row"],
@@ -128,7 +128,7 @@
 
   .cellLabel {
     display: block;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
+    color: var(--ods-color-muted-text);
+    font-size: var(--ods-font-size-11);
   }
 }

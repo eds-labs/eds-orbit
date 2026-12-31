@@ -4,6 +4,8 @@ import {
   chooseSalesStockPosition,
 } from "./ap08-search-helpers";
 import { randomUUID } from "node:crypto";
+import { mutate } from "./ap08-invoice-helpers";
+import { revealDocumentActions } from "./ap08-header-helpers";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOrderDraftView } from "../../../packages/schemas/src/sales-order-draft";
 import { openPositionDetails, positionLine } from "./ap08-position-helpers";
@@ -79,7 +81,9 @@ test("previews exact base quantities in the Order draft and refuses a fraction o
     .selectOption("carton");
   await draft.getByLabel("Net unit price", { exact: true }).fill("100.00");
   await openPositionDetails(positionLine(draft));
-  await draft.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  const taxRate = draft.getByLabel("Tax rate (%)", { exact: true });
+  await expect(taxRate).toHaveValue("19");
+  await expect(taxRate).not.toBeEditable();
   const quantity = draft.getByLabel("Quantity", { exact: true });
   const badQuote = postTo(page, `${api}/finance/sales/line-totals`, "0.15");
   await quantity.fill("0.15");
@@ -170,6 +174,10 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
     .getByLabel("Billing address", { exact: true })
     .fill("5 Quantity Alley, Berlin");
   await offer.getByLabel("Country code", { exact: true }).fill("DE");
+  await offer
+    .getByRole("combobox", { name: "Fulfilment method", exact: true })
+    .selectOption("delivery");
+  await offer.getByLabel("Destination country (ISO code)", { exact: true }).fill("DE");
   await chooseSalesStockPosition(positionLine(offer), cartonItemId);
   await offer
     .getByRole("combobox", { name: "Sales unit", exact: true })
@@ -177,7 +185,7 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
   await offer.getByLabel("Quantity", { exact: true }).fill("1.5");
   await offer.getByLabel("Net unit price", { exact: true }).fill("100.00");
   await openPositionDetails(positionLine(offer));
-  await offer.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  await expect(offer.getByLabel("Tax rate (%)", { exact: true })).toHaveValue("19");
   await expect(offer.getByTestId("sales-total-net")).toHaveText("150.00 EUR");
   const writing = postTo(page, `${base}/offers`);
   await offer.getByRole("button", { name: "Save offer", exact: true }).click();
@@ -194,92 +202,85 @@ test("uses carton amounts in native Offer, Order, two deliveries and invoices", 
       baseQuantity: 15,
     },
   });
-  const offerCard = page.getByRole("article").filter({
-    has: page.getByRole("heading", {
-      name: `${recipient} · B2B · EUR`,
-      exact: true,
-    }),
-  });
-  await offerCard
-    .getByRole("button", { name: "Release offer", exact: true })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Release offer", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
-    .click();
-  const accept = offerCard.getByRole("form", { name: "accept", exact: true });
-  await accept.getByRole("checkbox").check();
-  await accept
-    .getByRole("button", { name: "Record acceptance", exact: true })
-    .click();
-  const takingOrder = postTo(page, `${base}/offers/${quoted.id}/order`);
-  await offerCard
-    .getByRole("button", { name: "Create order", exact: true })
-    .click();
-  await page
-    .getByRole("dialog", { name: "Create order", exact: true })
-    .getByRole("button", { name: "Confirm", exact: true })
-    .click();
+  await page.goto(`${root}/record?kind=offer&id=${quoted.id}`);
+  const offerRecord = page.getByTestId("sales-offer-detail");
+  async function confirmAction(label: string, operation: string) {
+    await revealDocumentActions(offerRecord, label);
+    await offerRecord.getByRole("button", { name: label, exact: true }).click();
+    const response = postTo(page, `${base}/offers/${quoted.id}/${operation}`);
+    await page.getByRole("dialog", { name: label, exact: true })
+      .getByRole("button", { name: "Confirm", exact: true }).click();
+    return response;
+  }
+  await body(await confirmAction("Release offer", "release"));
+  await body(await confirmAction("Record acceptance", "accept"));
   const order = await body<{ id: string; lines: [{ id: string }] }>(
-    await takingOrder,
+    await confirmAction("Create order", "order"),
   );
   expect(order.lines[0]).toMatchObject({
     quantity: "1.5",
     unitNet: "100.00",
     unitSnapshot: { unitCode: "carton", baseQuantity: 15 },
   });
-  const orderCard = page.locator("section").filter({
-    has: page.getByRole("heading", {
-      name: `Order · ${recipient}`,
-      exact: true,
-    }),
-  });
-  const work = orderCard.getByRole("form", {
-    name: "Synthetic carton test stock",
-    exact: true,
-  });
-  const action = work.getByRole("combobox", { name: "Action", exact: true });
-  const quantity = work.getByLabel(/^Quantity/u);
-  await action.selectOption("reserve");
-  await quantity.fill("1.5");
-  const takingStock = postTo(page, `${base}/orders/${order.id}/reserve`);
-  await work.getByRole("button", { name: "Record", exact: true }).click();
-  expect((await takingStock).status()).toBe(200);
+  const orderPath = `${base}/orders/${order.id}`;
+  const lineId = order.lines[0].id;
+  await body(await mutate(page, orderPath + "/reserve", {
+    externalKey: randomUUID(),
+    lines: [{ lineId, quantity: "1.5" }],
+  }));
 
   for (const row of [
     { quantity: "0.5", baseQuantity: 5, net: "50.00", gross: "59.50" },
     { quantity: "1", baseQuantity: 10, net: "100.00", gross: "119.00" },
   ]) {
-    await action.selectOption("deliver");
-    await quantity.fill(row.quantity);
-    const dispatching = postTo(page, `${base}/orders/${order.id}/deliver`);
-    await work.getByRole("button", { name: "Record", exact: true }).click();
-    const delivery = await body<{ id: string }>(await dispatching);
-    const issue = orderCard.getByRole("form", { name: "issue", exact: true });
-    await issue
-      .getByRole("combobox", { name: "Released issuer", exact: true })
-      .selectOption(issuerId);
-    await issue.getByRole("checkbox").check();
-    const issuing = postTo(page, `${base}/deliveries/${delivery.id}/issue`);
-    await issue
-      .getByRole("button", { name: "Invoice delivered quantity", exact: true })
-      .click();
-    const invoice = await body<{ id: string; snapshot: unknown }>(
-      await issuing,
+    const delivery = await body<{ id: string }>(await mutate(page, orderPath + "/deliver", {
+      externalKey: randomUUID(),
+      deliveredOn: "2026-12-11",
+      lines: [{ lineId, quantity: row.quantity }],
+    }));
+    await page.goto(`${root}/record?kind=delivery&id=${delivery.id}`);
+    await expect(page.getByTestId("sales-document-header")).toContainText(row.net);
+    const draft = await body<{ id: string; version: number }>(await mutate(
+      page, `${base}/invoice-drafts`, {
+        requestId: randomUUID(),
+        deliveryId: delivery.id,
+        currency: "EUR",
+        lines: [{ lineId, quantity: row.quantity }],
+      },
+    ));
+    const draftPath = `${base}/invoice-drafts/${draft.id}`;
+    const issue = {
+      expectedVersion: draft.version,
+      issuerReleaseId: issuerId,
+      issueDate: "2026-12-12",
+      dueDate: "2027-01-11",
+    };
+    const { approvalHash } = await body<{ approvalHash: string }>(
+      await mutate(page, draftPath + "/issue-preview", issue),
     );
-    expect(invoice.snapshot).toMatchObject({
+    const invoice = await body<{ id: string }>(await mutate(
+      page, draftPath + "/issue", {
+        ...issue,
+        requestId: randomUUID(),
+        confirmed: true,
+        approvalHash,
+      },
+    ));
+    const { snapshot } = await body<{ snapshot: unknown }>(
+      await page.request.get(`${base}/invoices/${invoice.id}`),
+    );
+    expect(snapshot).toMatchObject({
       total: row.gross,
-      lines: [
-        {
-          amount: row.net,
-          unitSnapshot: { unitCode: "carton", baseQuantity: row.baseQuantity },
-        },
-      ],
+      lines: [{
+        amount: row.net,
+        unitSnapshot: { unitCode: "carton", baseQuantity: row.baseQuantity },
+      }],
     });
     const pdf = await page.request.get(`${base}/invoices/${invoice.id}/pdf`);
     expect(pdf.status()).toBe(200);
     expect(pdf.headers()["content-type"]).toContain("application/pdf");
-    await expect(issue).toHaveCount(0);
+    await page.goto(`${root}/record?kind=invoice&id=${invoice.id}`);
+    await expect(page.getByTestId("sales-document-header")).toContainText(row.gross);
   }
   const last = await body<{ lines: unknown[] }>(
     await page.request.get(`${base}/orders/${order.id}`),

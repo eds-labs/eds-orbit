@@ -70,9 +70,9 @@ export function DispatchHistory({
           <li
             key={send.id}
             data-testid={`sales-document-send-${send.status}`}
-            className="min-w-0 rounded-lg border p-3"
+            className="min-w-0 rounded-ods-panel border p-ods-12"
           >
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-ods-8">
               <Badge tone={tone}>{locale === "de" ? de : en}</Badge>
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {send.recipient}
@@ -119,7 +119,7 @@ export function DispatchHistory({
                   size="sm"
                   variant="outline"
                   disabled={pending}
-                  className="min-h-11 sm:min-h-9"
+                  className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                   onClick={() => onReconcile(send.id)}
                 >
                   {locale === "de"

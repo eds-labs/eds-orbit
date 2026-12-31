@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, type ReactNode, type RefObject } from "react";
-import { Input } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
+import { Input, Select } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import { useErpStudioLayout } from "@/platform/studio/erp-layout";
@@ -135,7 +136,7 @@ export function OrderEntryHeader({
           id={headingId}
           ref={heading}
           tabIndex={-1}
-          className="font-semibold"
+          className={styles.draftHeading}
           title={title}
         >
           {title}
@@ -252,19 +253,18 @@ export function OrderEntryFields({
         if (field.id === salesOrderStudioFieldIds.promisedDeliveryOn) {
           const id = draftFieldInputId("promisedDeliveryOn");
           return (
-            <label className={styles.field} htmlFor={id}>
-              {label}
-              <Input
-                id={id}
-                type="date"
-                disabled={disabled || !editable || !onPromisedDeliveryChange}
-                value={promisedDeliveryOn}
-                aria-invalid={invalidId === id || undefined}
-                onChange={(event) =>
-                  onPromisedDeliveryChange?.(event.currentTarget.value)
-                }
-              />
-            </label>
+            <DateField
+              id={id}
+              label={label}
+              locale={locale}
+              fieldClassName={styles.field}
+              disabled={disabled || !editable || !onPromisedDeliveryChange}
+              value={promisedDeliveryOn}
+              aria-invalid={invalidId === id || undefined}
+              onChange={(event) =>
+                onPromisedDeliveryChange?.(event.currentTarget.value)
+              }
+            />
           );
         }
         if (field.id !== salesOrderDraftStudioFieldIds.currency) return null;
@@ -272,8 +272,8 @@ export function OrderEntryFields({
         return (
           <label className={styles.field} htmlFor={id}>
             {label}
-            <select
-              className="input"
+            <Select
+              density="compact"
               id={id}
               required
               disabled={disabled || !editable || !onCurrencyChange}
@@ -292,7 +292,7 @@ export function OrderEntryFields({
               {salesOrderDraftCurrency.options.map((option) => (
                 <option key={option}>{option}</option>
               ))}
-            </select>
+            </Select>
             {node.helpText && (
               <small className="field-hint">{node.helpText}</small>
             )}

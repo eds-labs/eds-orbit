@@ -24,7 +24,7 @@ async function checked<T>(
 
 test("simulates an ordered draft and publishes it for a dispatch selection", async ({
   page,
-}) => {
+}, info) => {
   const { positionProjectId: projectId } = JSON.parse(
     readFileSync(SEED, "utf8"),
   ) as { positionProjectId: string };
@@ -213,19 +213,36 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
     const row = list.getByRole("row").filter({ hasText: reference });
     await row.getByRole("checkbox").check();
   }
-  await list
-    .getByRole("button", { name: "Start workflow", exact: true })
-    .click();
+  const launch = list.getByRole("button", { name: "Start workflow", exact: true });
+  await launch.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Start workflow" });
-  await dialog
-    .getByRole("combobox", { name: "Workflow", exact: true })
-    .selectOption({ label: name });
+  const workflow = dialog.getByRole("combobox", { name: "Workflow", exact: true });
+  const run = dialog.getByRole("button", { name: "Run", exact: true });
+  await expect(workflow).toBeVisible();
+  await expect(run).toBeDisabled();
+  const desktop = page.viewportSize()!;
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(workflow).toBeInViewport();
+    await expect(run).toBeInViewport();
+  }
+  await dialog.screenshot({
+    path: info.outputPath("workflow-start-mobile-light-en.png"),
+    animations: "disabled",
+  });
+  await page.setViewportSize(desktop);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(launch).toBeFocused();
+  await launch.press("Enter");
+  await workflow.selectOption({ label: name });
+  await expect(run).toBeEnabled();
   const response = page.waitForResponse(
     (value) =>
       value.url().endsWith(`/erp/workflow-runs`) &&
       value.request().method() === "POST",
   );
-  await dialog.getByRole("button", { name: "Run", exact: true }).click();
+  await run.press("Enter");
   const { items } = await checked<ErpWorkflowStartView>(await response);
   expect(items).toEqual(
     expect.arrayContaining([

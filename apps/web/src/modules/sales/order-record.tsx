@@ -291,7 +291,7 @@ export function OrderRecordContent({
 
   return (
     <div
-      className={mode === "quick" ? "min-w-0 p-3" : "min-w-0"}
+      className={mode === "quick" ? "min-w-0 p-ods-12" : "min-w-0"}
       data-testid={`sales-order-${mode}`}
     >
       {canRead ? (
@@ -348,7 +348,7 @@ function LoadedOrderRecord({
   if (pickLists) {
     return inventory.write ? (
       <div className="work-stack min-w-0">
-        {mode === "detail" && <h2 className="font-semibold">{orderRecordReference(result.data)}</h2>}
+        {mode === "detail" && <h2 className="[font-weight:var(--ods-weight-semibold)]">{orderRecordReference(result.data)}</h2>}
         {actions.openFull}
         <OrderReservationPanel
           orderId={id}
@@ -826,7 +826,7 @@ function OrderLayout({
       aria-label={L("Ersatzlieferungen", "Replacements")}
       data-testid="sales-order-replacements"
     >
-      <h3 className="font-semibold">
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">
         {L("Ersatzlieferungen", "Replacements")}
       </h3>
       <CustomerReplacementList
@@ -1662,7 +1662,7 @@ function OrderLayout({
                   />
                 )}
                 {write && !directSale && !noChargeReplacement && !showInvoiceSources && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-ods-label text-muted-foreground">
                     {!releasedOrder
                       ? L("Zur Abrechnung zuerst den Auftrag freigeben.", "Release the order before invoicing.")
                       : goodsFulfillment
@@ -1792,7 +1792,7 @@ function OrderLayout({
       {!hasHistoryPlacement && history}
       {replacementContent && !replacementPlacement && (
         <details className="work-stack min-w-0">
-          <summary className="min-h-11 cursor-pointer py-2">
+          <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
             {L("Ersatzlieferungen", "Replacements")}
           </summary>
           {replacementContent}
@@ -1815,7 +1815,7 @@ function OrderLayout({
           className="work-stack min-w-0"
           open={params.get("studioSection") === "serviceProofs" || undefined}
         >
-          <summary className="min-h-11 cursor-pointer py-2">
+          <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
             {L("Leistungsnachweise", "Service proofs")}
           </summary>
           {serviceProofContent}
@@ -1890,10 +1890,13 @@ function OrderPositions({
         <tbody>
           {lines.map((line, index) => {
             const unit = line.unitSnapshot?.unitCode ?? line.unit;
+            const unitNet = line.unitNet !== undefined && currency
+              ? formatExactMoney(parseAmount(line.unitNet, 6).toString(), currency, locale)
+              : line.unitNet;
             return (
               <tr key={line.id ?? index}>
                 <th scope="row">{line.position ?? index + 1}</th>
-                <td className="min-w-40 [overflow-wrap:anywhere]">
+                <td className="min-w-[calc(var(--ods-space-64)+var(--ods-space-64))] [overflow-wrap:anywhere]">
                   {line.articleNumber && (
                     <small className="block">
                       {locale === "de" ? "Art.-Nr." : "Item no."} {line.articleNumber}
@@ -1901,7 +1904,7 @@ function OrderPositions({
                   )}
                   {line.articleName &&
                     line.articleName.trim() !== line.description.trim() && (
-                      <div className="font-medium">{line.articleName}</div>
+                      <div className="[font-weight:var(--ods-weight-medium)]">{line.articleName}</div>
                     )}
                   <div>{line.description}</div>
                   <SalesQuantityBasis
@@ -1909,31 +1912,27 @@ function OrderPositions({
                     locale={locale}
                   />
                 </td>
-                {visibleColumns.map((column) => (
-                  <td
-                    key={column}
-                    className="whitespace-nowrap text-right tabular-nums"
-                  >
-                    {line[column] === undefined ||
+                {visibleColumns.map((column) => {
+                  const value = line[column];
+                  const hidden =
+                    value === undefined ||
                     (line.requiresServiceProof &&
-                      (column === "reserved" || column === "delivered"))
-                      ? "—"
-                      : column === "unitNet"
-                        ? line[column]
-                        : displaySalesQuantity(line[column], locale)}
-                    {(column === "quantity" ||
-                      (column === "performed" &&
-                        line.performed !== undefined)) &&
-                    unit
-                      ? ` ${unit}`
-                      : null}
-                    {column === "unitNet" &&
-                    line.unitNet !== undefined &&
-                    currency
-                      ? ` ${currency}`
-                      : null}
-                  </td>
-                ))}
+                      (column === "reserved" || column === "delivered"));
+                  const quantityUnit =
+                    !hidden && (column === "quantity" || column === "performed")
+                      ? unit
+                      : null;
+                  const display = hidden
+                    ? "—"
+                    : column === "unitNet"
+                      ? unitNet
+                      : displaySalesQuantity(value, locale);
+                  return (
+                    <td key={column} className="whitespace-nowrap text-right tabular-nums">
+                      {display}{quantityUnit && ` ${quantityUnit}`}
+                    </td>
+                  );
+                })}
                 {showTaxRate && (
                   <td className="whitespace-nowrap text-right tabular-nums">
                     {line.taxBasisPoints === undefined
@@ -2000,7 +1999,7 @@ function OrderDocuments({
               <tr key={`${document.kind}:${document.id}`}>
                 <th
                   scope="row"
-                  className="min-w-28 whitespace-normal [overflow-wrap:anywhere]"
+                  className="min-w-[calc(var(--ods-space-64)+var(--ods-space-32))] whitespace-normal [overflow-wrap:anywhere]"
                 >
                   <DocumentLink className="text-link" href={href}>
                     {labels.kinds[document.kind]} {document.reference}
@@ -2014,7 +2013,7 @@ function OrderDocuments({
                   )}
                 </td>
                 {payment && (
-                  <td className="min-w-40 align-top">
+                  <td className="min-w-[calc(var(--ods-space-64)+var(--ods-space-64))] align-top">
                     {document.settlement ? (
                       <SalesInvoiceSettlementPanel
                         settlement={document.settlement}

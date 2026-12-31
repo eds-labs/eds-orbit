@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { DateField } from "@/components/ui/date-field";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
+import { Alert, Button, Input, Modal, Checkbox, Select } from "@/components/ui/primitives";
 import { GovernedPriceActions } from "./sales-price-review";
 import { ApiError, post, useResource } from "@/lib/api";
 import {
@@ -28,7 +28,6 @@ type Article = {
 
 export const pricingControl =
   "min-h-11 w-full rounded border border-border bg-background px-2";
-const control = pricingControl;
 const dateNow = () => new Date().toISOString().slice(0, 10);
 const decimal = (value: string) => value.trim().replace(",", ".");
 const errorText = (error: unknown) =>
@@ -42,7 +41,7 @@ export function PricingField({
   children: ReactNode;
 }) {
   return (
-    <label className="grid min-w-0 gap-1">
+    <label className="grid min-w-0 gap-ods-4">
       <span>{name}</span>
       {children}
     </label>
@@ -58,8 +57,9 @@ export function PricingCurrencySelect({
   onChange: (value: Currency) => void;
 }) {
   return (
-    <select
-      className={control}
+    <Select
+      density="compact"
+      className="w-full min-w-0"
       value={value}
       onChange={(event) =>
         onChange(salesPriceCurrency.parse(event.target.value))
@@ -68,7 +68,7 @@ export function PricingCurrencySelect({
       {salesPriceCurrency.options.map((code) => (
         <option key={code}>{code}</option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -129,7 +129,7 @@ export function PricingReferenceChooser<T>({
         })
       : [];
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-ods-8">
       <Field name={L(`${name} suchen`, `Search ${name.toLowerCase()}`)}>
         <Input
           maxLength={120}
@@ -138,8 +138,9 @@ export function PricingReferenceChooser<T>({
         />
       </Field>
       <Field name={name}>
-        <select
-          className={`${control} min-w-0`}
+        <Select
+          density="compact"
+          className="w-full min-w-0"
           required={required}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -159,7 +160,7 @@ export function PricingReferenceChooser<T>({
               {[sku ?? code, name].filter(Boolean).join(" · ")}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       {result.errorPath === endpoint && (
         <Alert kind="error">{result.error?.message}</Alert>
@@ -186,7 +187,7 @@ function RevisionActions({
   publish: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-ods-8">
       <Button
         type="submit"
         variant={reviewed ? "outline" : "default"}
@@ -285,7 +286,7 @@ export function PriceListEditor({
         if (!busy) onClose();
       }}
     >
-      <form className="grid gap-3" onSubmit={(event) => void review(event)}>
+      <form className="grid gap-ods-12" onSubmit={(event) => void review(event)}>
         <Field name={L("Listencode", "List code")}>
           <Input
             required
@@ -316,9 +317,9 @@ export function PriceListEditor({
           </Field>
         )}
         {!current && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               checked={draft.standard}
               onChange={(event) => update({ standard: event.target.checked })}
             />
@@ -330,9 +331,9 @@ export function PriceListEditor({
         )}
         <DateFields L={L} draft={draft} update={update} />
         {current && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               checked={draft.archived}
               onChange={(event) => update({ archived: event.target.checked })}
             />
@@ -371,7 +372,7 @@ export function PricingDateFields({
 }) {
   const locale = L("de", "en") === "de" ? "de" : "en";
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-ods-12 sm:grid-cols-2">
       <DateField
         label={L("Gültig ab (UTC)", "Effective from (UTC)")}
         locale={locale}
@@ -666,11 +667,12 @@ export function PriceRuleEditor({
         if (!busy) onClose();
       }}
     >
-      <form className="grid gap-3" onSubmit={(event) => void review(event)}>
+      <form className="grid gap-ods-12" onSubmit={(event) => void review(event)}>
         {conditions && !selected && !subject && (
           <Field name={L("Geltungsbereich", "Scope")}>
-            <select
-              className={control}
+            <Select
+              density="compact"
+              className="w-full min-w-0"
               value={draft.scope}
               onChange={(event) =>
                 update({
@@ -686,7 +688,7 @@ export function PriceRuleEditor({
               <option value="group">
                 {L("Kundengruppe", "Customer group")}
               </option>
-            </select>
+            </Select>
           </Field>
         )}
         {conditions &&
@@ -720,8 +722,9 @@ export function PriceRuleEditor({
           <>
             {!assignmentOnly && (
               <Field name={L("Regelart", "Rule type")}>
-                <select
-                  className={control}
+                <Select
+                  density="compact"
+                  className="w-full min-w-0"
                   value={value.kind}
                   onChange={(event) =>
                     changeKind(event.target.value as RuleValue["kind"])
@@ -732,7 +735,7 @@ export function PriceRuleEditor({
                       {priceKindLabel(kind, L)}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             {!list && (
@@ -758,8 +761,9 @@ export function PriceRuleEditor({
             )}
             {hasUnit && draft.articleId && (
               <Field name={L("Verkaufseinheit", "Sales unit")}>
-                <select
-                  className={control}
+                <Select
+                  density="compact"
+                  className="w-full min-w-0"
                   value={
                     draft.unitCode ?? (requiresPosition ? (units[0] ?? "") : "")
                   }
@@ -771,7 +775,7 @@ export function PriceRuleEditor({
                   {units.map((unit) => (
                     <option key={unit}>{unit}</option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             {isAssignment && (
@@ -785,9 +789,10 @@ export function PriceRuleEditor({
                   />
                 </Field>
                 <Field name={L("Preisliste", "Price list")}>
-                  <select
+                  <Select
+                    density="compact"
                     required
-                    className={control}
+                    className="w-full min-w-0"
                     value={draft.listId ?? ""}
                     onChange={(event) => {
                       const id = event.target.value;
@@ -817,7 +822,7 @@ export function PriceRuleEditor({
                         {choice.code} · {choice.name}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
                 {lists.errorPath === listsPath && lists.error && (
                   <Alert kind="error">{lists.error.message}</Alert>
@@ -859,9 +864,9 @@ export function PriceRuleEditor({
         </Field>
         <DateFields L={L} draft={draft} update={update} />
         {selected && (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               checked={draft.archived}
               onChange={(event) => update({ archived: event.target.checked })}
             />
@@ -903,9 +908,9 @@ function RuleValueFields({
 }) {
   if (value.kind === "assignment")
     return (
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
+      <label className="flex items-center gap-ods-8">
+        <Checkbox
+          density="compact"
           checked={value.exclusive}
           onChange={(event) =>
             onChange({ ...value, exclusive: event.target.checked })
@@ -917,10 +922,11 @@ function RuleValueFields({
 
   if (value.kind === "discount")
     return (
-      <div className="grid gap-2">
+      <div className="grid gap-ods-8">
         <Field name={L("Rabattart", "Discount type")}>
-          <select
-            className={control}
+          <Select
+            density="compact"
+            className="w-full min-w-0"
             value={value.discount.type}
             onChange={(event) =>
               onChange({
@@ -936,7 +942,7 @@ function RuleValueFields({
             <option value="fixed">
               {L("Netto-Festbetrag", "Fixed net amount")}
             </option>
-          </select>
+          </Select>
         </Field>
         {value.discount.type === "fixed" ? (
           <Field name={L("Rabatt je Einheit", "Discount per unit")}>
@@ -985,7 +991,7 @@ function RuleValueFields({
     );
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-ods-12">
       <Field name={L("Nettopreis je Einheit", "Net unit price")}>
         <Input
           required
@@ -997,9 +1003,9 @@ function RuleValueFields({
           }
         />
       </Field>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
+      <label className="flex items-center gap-ods-8">
+        <Checkbox
+          density="compact"
           checked={value.convert}
           onChange={(event) =>
             onChange({ ...value, convert: event.target.checked })
@@ -1012,9 +1018,9 @@ function RuleValueFields({
       </label>
       {value.kind === "price" && (
         <>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               checked={value.campaign}
               onChange={(event) =>
                 onChange({ ...value, campaign: event.target.checked })
@@ -1022,9 +1028,9 @@ function RuleValueFields({
             />
             {L("Sonderpreis / Aktion", "Special price / promotion")}
           </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               checked={value.combinable}
               onChange={(event) =>
                 onChange({
@@ -1042,9 +1048,9 @@ function RuleValueFields({
             )}
           </label>
           {value.combinable && (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-ods-8">
+              <Checkbox
+                density="compact"
                 checked={value.combineQuantityDiscount ?? false}
                 onChange={(event) =>
                   onChange({ ...value, combineQuantityDiscount: event.target.checked })
@@ -1075,9 +1081,9 @@ function RuleTiers({
   const tiers = value.tiers ?? [];
   const discounts = value.quantityDiscounts ?? [];
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-ods-8">
       {tiers.map(({ minimum, net }, index) => (
-        <div className="grid items-end gap-2 sm:grid-cols-3" key={index}>
+        <div className="grid items-end gap-ods-8 sm:grid-cols-3" key={index}>
           <Field name={L("Preisstaffel ab Menge", "Price tier from quantity")}>
             <Input
               required
@@ -1124,7 +1130,7 @@ function RuleTiers({
         </div>
       ))}
       {discounts.map(({ minimum, basisPoints }, index) => (
-        <div className="grid items-end gap-2 sm:grid-cols-3" key={index}>
+        <div className="grid items-end gap-ods-8 sm:grid-cols-3" key={index}>
           <Field name={L("Rabatt ab Menge", "Discount from quantity")}>
             <Input
               required
@@ -1175,7 +1181,7 @@ function RuleTiers({
           </Button>
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <Button
           type="button"
           variant="outline"

@@ -33,7 +33,7 @@ export function CustomerPricing({
   const panelId = useId();
   const [open, setOpen] = useState(false);
   return (
-    <section className="min-w-0 rounded border border-border p-3">
+    <section className="min-w-0 rounded-ods-control border border-border p-[var(--ods-space-12)]">
       <Button
         type="button"
         variant="outline"
@@ -48,9 +48,9 @@ export function CustomerPricing({
       </Button>
       <div id={panelId} hidden={!open}>
         {open && (
-          <div className="mt-4 grid min-w-0 gap-4">
+          <div className="mt-[var(--ods-space-16)] grid min-w-0 gap-ods-16">
             <dl>
-              <dt className="font-semibold">
+              <dt className="[font-weight:var(--ods-weight-semibold)]">
                 {L("Kundengruppe", "Customer group")}
               </dt>
               <dd className="wrap-anywhere">
@@ -138,11 +138,11 @@ function AssignmentList({
 
   return (
     <section
-      className="grid min-w-0 gap-3 border-t border-border pt-3"
+      className="grid min-w-0 gap-ods-12 border-t border-border pt-3"
       aria-labelledby={heading}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={heading} className="font-semibold">
+      <div className="flex flex-wrap items-center justify-between gap-ods-8">
+        <h3 id={heading} className="[font-weight:var(--ods-weight-semibold)]">
           {title}
         </h3>
         {write && allowCreate && data && !error && (
@@ -188,7 +188,7 @@ function AssignmentList({
           label={L("Zuordnungen werden geladen …", "Loading assignments…")}
         />
       ) : data.items.length ? (
-        <ul className="grid min-w-0 gap-2">
+        <ul className="grid min-w-0 gap-ods-8">
           {data.items.map((row) => (
             <AssignmentRow
               key={row.id}
@@ -202,7 +202,7 @@ function AssignmentList({
         <p className="muted">{empty}</p>
       )}
       {data && data.total > data.pageSize && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-ods-8">
           <Button
             type="button"
             size="sm"
@@ -264,18 +264,18 @@ function AssignmentRow({
     : L("Preisliste nicht verfügbar", "Price list unavailable");
   const exclusive = row.value.kind === "assignment" && row.value.exclusive;
   return (
-    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 rounded border border-border p-2">
-      <div className="grid min-w-0 gap-1">
+    <li className="flex min-w-0 flex-wrap items-start justify-between gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-8)]">
+      <div className="grid min-w-0 gap-ods-4">
         <strong className="wrap-anywhere">
           {label} · {row.currency}
         </strong>
-        <span className="text-sm">
+        <span className="text-ods-label">
           {row.validFrom}
           {row.validUntil
             ? " – " + row.validUntil
             : " – " + L("unbefristet", "no end date")}
         </span>
-        <span className="muted text-sm">
+        <span className="muted text-ods-label">
           {L("Version", "Revision")} {row.version} ·{" "}
           {L("Priorität", "Priority")} {row.priority}
           {row.archived && " · " + L("Archiviert", "Archived")}

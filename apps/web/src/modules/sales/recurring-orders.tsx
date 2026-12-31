@@ -9,6 +9,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, post, useResource } from "@/lib/api";
@@ -289,8 +290,8 @@ function RecurringTemplates({
       aria-label={L("Wiederkehrende Aufträge", "Recurring orders")}
       data-testid="sales-recurring-orders"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto font-semibold">
+      <div className="flex flex-wrap items-center gap-ods-8">
+        <h3 className="mr-auto [font-weight:var(--ods-weight-semibold)]">
           {L("Wiederkehrende Aufträge", "Recurring orders")}
         </h3>
         <Button type="button" size="sm" onClick={() => setModal("create")}>
@@ -300,7 +301,7 @@ function RecurringTemplates({
       </div>
       {notice && <p role="status">{notice}</p>}
       {templates.length === 0 && (
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {L(
             "Es gibt noch keine Auftragsvorlage.",
             "There are no order templates yet.",
@@ -311,8 +312,8 @@ function RecurringTemplates({
         <div className="work-stack min-w-0">
           <label>
             <span>{L("Auftragsvorlage", "Order template")}</span>
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={selected.id}
               onChange={(event) => {
                 setSelectedId(event.currentTarget.value);
@@ -325,14 +326,14 @@ function RecurringTemplates({
                   {template.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <article
             data-testid="sales-recurring-order"
             className="work-stack min-w-0"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <h4 className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+            <div className="flex flex-wrap items-center gap-ods-8">
+              <h4 className="min-w-0 [font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
                 {selected.title}
               </h4>
               <Badge
@@ -340,7 +341,7 @@ function RecurringTemplates({
               >
                 {stateLabel(selected.status, L)}
               </Badge>
-              <span className="muted text-sm">
+              <span className="muted text-ods-label">
                 {L("Version", "Version")} {selected.version}
               </span>
             </div>
@@ -361,7 +362,7 @@ function RecurringTemplates({
               }
               locale={locale}
             />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-ods-8">
               {selected.status !== "withdrawn" && (
                 <Button
                   type="button"
@@ -427,14 +428,14 @@ function RecurringTemplates({
                   "Generated order drafts",
                 )}
               >
-                <h5 className="font-medium">
+                <h5 className="[font-weight:var(--ods-weight-medium)]">
                   {L("Erstellte Auftragsentwürfe", "Generated order drafts")}
                 </h5>
                 <ul className="work-stack min-w-0">
                   {selected.periods.map((period) => (
                     <li
                       key={period.period}
-                      className="flex flex-wrap items-center gap-2"
+                      className="flex flex-wrap items-center gap-ods-8"
                       data-testid="sales-recurring-order-period"
                     >
                       <AppLink
@@ -443,7 +444,7 @@ function RecurringTemplates({
                       >
                         {L("Entwurf", "Draft")} {period.period}
                       </AppLink>
-                      <span className="muted text-sm">
+                      <span className="muted text-ods-label">
                         {L("Vorlage", "Template")} {period.templateVersion} ·{" "}
                         {period.mode === "schedule"
                           ? L("Automatisch", "Scheduled")
@@ -531,7 +532,7 @@ function ReviewedTerms({
 }) {
   return (
     <div className="work-stack min-w-0">
-      <ul className="text-sm">
+      <ul className="text-ods-label">
         {lines.map((line) => (
           <li key={line.id} className="[overflow-wrap:anywhere]">
             {line.description} · {line.quantity} {line.unit} · {line.unitNet}{" "}
@@ -676,8 +677,8 @@ function TemplateApprovalDialog({
         </label>
         <label>
           <span>{L("Gespeicherter Auftragsentwurf", "Saved order draft")}</span>
-          <select
-            className="input"
+          <Select
+            density="compact"
             value={sourceId}
             required
             disabled={busy}
@@ -695,11 +696,11 @@ function TemplateApprovalDialog({
                 {item.customerName && ` · ${item.customerName}`}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {listError && <p role="alert">{errorMessage(listError, L)}</p>}
         {listData && listData.total > listData.pageSize && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               type="button"
               size="sm"
@@ -725,7 +726,7 @@ function TemplateApprovalDialog({
             aria-label={L("Daten zur Freigabe", "Details for approval")}
             className="work-stack min-w-0"
           >
-            <p className="text-sm [overflow-wrap:anywhere]">
+            <p className="text-ods-label [overflow-wrap:anywhere]">
               {source.customerName} · {source.currency} ·{" "}
               {source.processProfile?.label}
             </p>
@@ -740,7 +741,7 @@ function TemplateApprovalDialog({
         {draftPath && draft.errorPath === draftPath && draft.error && (
           <p role="alert">{errorMessage(draft.error, L)}</p>
         )}
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-ods-12 orbit-shell-desktop:grid-cols-2">
           <label>
             <span>{L("Startdatum", "Start date")}</span>
             <Input
@@ -764,7 +765,7 @@ function TemplateApprovalDialog({
             />
           </label>
         </div>
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {L(
             "Je ein Entwurf am Monatsletzten um 09:00 Uhr (Europe/Berlin). Die Freigabe speichert dich als Ausführungsberechtigten.",
             "One draft on the last day of the month at 09:00 (Europe/Berlin). Approval records you as the execution identity.",
@@ -864,7 +865,7 @@ function BackfillDialog({
               {preview.title} · {preview.customerName} · {preview.period}
             </p>
             <p
-              className="muted text-sm"
+              className="muted text-ods-label"
               data-testid="sales-recurring-backfill-preview"
             >
               {L("Geplanter Termin", "Scheduled date")}{" "}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
   useEffect,
@@ -15,6 +15,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -32,6 +33,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import {
   ConfigurableTable,
@@ -233,6 +235,7 @@ function DeliveryWorklist({
   );
   const masterRef = useRef<HTMLDivElement>(null);
   const tableRegion = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const returning = useRef(Boolean(restored));
   const [missing, setMissing] = useState(false);
   if (presentationKey !== layoutKey) {
@@ -261,6 +264,10 @@ function DeliveryWorklist({
       ? L("Alle Belegtypen", "All delivery types")
       : deliveryKindLabel(kind, locale);
   const kindFilterLabel = L("Belegtypen", "Delivery types");
+  const appliedFilters = [
+    query.q,
+    query.kind !== "all" && kindLabel(query.kind),
+  ].filter(Boolean);
   const returnTo = hrefOf("sales-deliveries");
   const search = new URLSearchParams({
     sort: sort.id,
@@ -324,8 +331,16 @@ function DeliveryWorklist({
 
   function changeQuery(changes: Partial<Query>) {
     setQuery((current) => ({ ...current, page: 1, ...changes }));
+    if (changes.q !== undefined) setSearchText(changes.q);
     setSelectedId(null);
     setMissing(false);
+  }
+
+  function clearFilters() {
+    changeQuery({ q: "", kind: "all" });
+    const search = searchInput.current;
+    if (search?.getClientRects().length) search.focus();
+    else tableRegion.current?.focus();
   }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -543,6 +558,7 @@ function DeliveryWorklist({
         ) : (
           <ConfigurableTable
             label={title}
+            density="compact"
             rows={rows}
             columns={
               invoiceSelectionActive
@@ -605,8 +621,8 @@ function DeliveryWorklist({
           </span>
           <label className={styles.pageSize}>
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={query.pageSize}
               onChange={(event) =>
                 changeQuery({ pageSize: Number(event.currentTarget.value) })
@@ -615,7 +631,7 @@ function DeliveryWorklist({
               {[10, 25, 50, 100].map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {lastPage > 1 && (
             <nav
@@ -657,92 +673,114 @@ function DeliveryWorklist({
     <div className="support-page min-w-0">
       <PageHead title={title} description="" />
       <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
-      <section
-        className={styles.toolbar}
-        aria-label={L("Lieferscheinfilter", "Delivery filters")}
-      >
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-          groupClassName={styles.additionalFilters}
-        >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Lieferscheine suchen", "Search delivery notes")}
-              </span>
-              <Input
-                type="search"
-                maxLength={100}
-                value={searchText}
-                placeholder={L(
-                  "Lieferschein, Kunde oder Auftrag",
-                  "Delivery note, customer or order",
-                )}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" />
-              <span className="sr-only">{L("Suchen", "Search")}</span>
-            </Button>
-          </form>
-          <div key="kind" className={styles.facets}>
-            <div
-              className={styles.desktopFacets}
-              role="group"
-              aria-label={kindFilterLabel}
-            >
-              <span className={styles.facetHeading}>{kindFilterLabel}</span>
-              {kinds.map((kind) => (
-                <Button
-                  key={kind}
-                  type="button"
-                  variant={kind === query.kind ? "outline" : "ghost"}
-                  aria-pressed={kind === query.kind}
-                  onClick={() => {
-                    if (kind !== query.kind) changeQuery({ kind });
-                  }}
-                >
-                  {kindLabel(kind)}
-                </Button>
-              ))}
-            </div>
-            <label className={styles.mobileFacets}>
-              {kindFilterLabel}
-              <select
-                className="input"
-                value={query.kind}
-                onChange={(event) =>
-                  changeQuery({ kind: validKind(event.currentTarget.value) })
-                }
+      <section aria-label={L("Lieferscheinfilter", "Delivery filters")}>
+        <Toolbar
+          className={styles.orderToolbar}
+          filters={
+            <>
+              <StudioNativeFilters
+                filters={studio ? layout.filters : undefined}
+                locale={locale}
+                groupClassName={styles.additionalFilters}
               >
-                {kinds.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {kindLabel(kind)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </StudioNativeFilters>
+                <form
+                  key="q"
+                  onSubmit={submitSearch}
+                  role="search"
+                  className={styles.search}
+                >
+                  <label>
+                    <span className="sr-only">
+                      {L("Lieferscheine suchen", "Search delivery notes")}
+                    </span>
+                    <Input
+                      ref={searchInput}
+                      density="compact"
+                      type="search"
+                      maxLength={100}
+                      value={searchText}
+                      placeholder={L(
+                        "Lieferschein, Kunde oder Auftrag",
+                        "Delivery note, customer or order",
+                      )}
+                      onChange={(event) => setSearchText(event.currentTarget.value)}
+                    />
+                  </label>
+                  <Button type="submit" variant="outline" size="icon">
+                    <Search size={16} aria-hidden="true" />
+                    <span className="sr-only">{L("Suchen", "Search")}</span>
+                  </Button>
+                </form>
+                <div key="kind" className={styles.facets}>
+                  <div
+                    className={styles.desktopFacets}
+                    role="group"
+                    aria-label={kindFilterLabel}
+                  >
+                    <span className={styles.facetHeading} aria-hidden="true">{kindFilterLabel}</span>
+                    {kinds.map((kind) => (
+                      <Button
+                        key={kind}
+                        type="button"
+                        size="sm"
+                        variant={kind === query.kind ? "outline" : "ghost"}
+                        aria-pressed={kind === query.kind}
+                        onClick={() => {
+                          if (kind !== query.kind) changeQuery({ kind });
+                        }}
+                      >
+                        {kindLabel(kind)}
+                      </Button>
+                    ))}
+                  </div>
+                  <label className={styles.mobileFacets}>
+                    {kindFilterLabel}
+                    <Select
+                      density="compact"
+                      value={query.kind}
+                      onChange={(event) =>
+                        changeQuery({ kind: validKind(event.currentTarget.value) })
+                      }
+                    >
+                      {kinds.map((kind) => (
+                        <option key={kind} value={kind}>
+                          {kindLabel(kind)}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                </div>
+              </StudioNativeFilters>
+              {appliedFilters.length > 0 && (
+                <div className={styles.filterState}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={clearFilters}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    {L("Filter zurücksetzen", "Clear filters")}
+                  </Button>
+                  <span>{appliedFilters.join(" · ")}</span>
+                </div>
+              )}
+            </>
+          }
+          actions={studio && (
+            <>
+              <StudioTableTools
+                compact
+                model={studio}
+                locale={locale}
+                returnTo={returnTo}
+                workingLayout={workingLayout}
+              />
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            </>
+          )}
+        />
       </section>
-      {studio && (
-        <div className={styles.actions}>
-          <StudioTableTools
-            model={studio}
-            locale={locale}
-            returnTo={returnTo}
-            workingLayout={workingLayout}
-          />
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        </div>
-      )}
       {write && (
         <div
           className={styles.actions}
@@ -753,7 +791,7 @@ function DeliveryWorklist({
               <Button
                 type="button"
                 size="sm"
-                className="min-h-11 sm:min-h-9"
+                className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
                 disabled={invoiceSelection.length < 2}
                 onClick={() => setInvoiceGroupsOpen(true)}
               >
@@ -783,7 +821,7 @@ function DeliveryWorklist({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="min-h-11 sm:min-h-9"
+                className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
                 onClick={() => {
                   setSelectingInvoices(false);
                   setInvoiceSelection([]);
@@ -797,7 +835,7 @@ function DeliveryWorklist({
               type="button"
               size="sm"
               variant="outline"
-              className="min-h-11 sm:min-h-9"
+              className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
               onClick={() => setSelectingInvoices(true)}
             >
               {L(

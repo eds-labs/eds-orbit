@@ -1244,49 +1244,57 @@ function OrderDraftEditor({
     canReleaseDirectly && (releaseDestination === "pickup" || releaseDestination === "service")
       ? values.address.countryCode
       : shippingCountry;
-  const customerTerms = (
+  const fulfillmentFields = (
     <>
-    {!directSale && (
-      <OrderEntryReferences
-        yourReference={values.yourReference}
-        customerPurchaseOrderNumber={values.customerPurchaseOrderNumber}
+      {canReleaseDirectly && (
+        <label className={styles.field} htmlFor={draftFieldInputId("releaseDestination")}>
+          {L("Erfüllungsart bei Freigabe", "Fulfillment on release")}
+          <select
+            id={draftFieldInputId("releaseDestination")}
+            className="input"
+            value={releaseDestination}
+            aria-invalid={issue?.controlId === draftFieldInputId("releaseDestination") || undefined}
+            disabled={saving}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (value !== "" && value !== "delivery" && value !== "pickup" && value !== "service") return;
+              setReleaseDestination(value);
+              if (!conflict) setIssue(undefined);
+              setNotice("");
+            }}
+          >
+            <option value="">{L("Automatisch", "Automatic")}</option>
+            <option value="delivery">{L("Lieferung", "Delivery")}</option>
+            <option value="pickup">{L("Abholung", "Pickup")}</option>
+            <option value="service">{L("Dienstleistung", "Service")}</option>
+          </select>
+        </label>
+      )}
+      <ShippingMethodChoice
+        projectId={project.id}
+        method={saved?.terms?.deliveryDetails?.shippingMethod}
+        value={values.shippingMethodId ?? ""}
+        onChange={(id) => changeCustomerField("shippingMethodId", id)}
         disabled={saving}
-        change={(field, value) => change({ [field]: value })}
         L={L}
       />
-    )}
-    {canReleaseDirectly && (
-      <label className={styles.field} htmlFor={draftFieldInputId("releaseDestination")}>
-        {L("Erfüllungsart bei Freigabe", "Fulfillment on release")}
-        <select
-          id={draftFieldInputId("releaseDestination")}
-          className="input"
-          value={releaseDestination}
-          aria-invalid={issue?.controlId === draftFieldInputId("releaseDestination") || undefined}
-          disabled={saving}
-          onChange={(event) => {
-            const value = event.currentTarget.value;
-            if (value !== "" && value !== "delivery" && value !== "pickup" && value !== "service") return;
-            setReleaseDestination(value);
-            if (!conflict) setIssue(undefined);
-            setNotice("");
-          }}
-        >
-          <option value="">{L("Automatisch", "Automatic")}</option>
-          <option value="delivery">{L("Lieferung", "Delivery")}</option>
-          <option value="pickup">{L("Abholung", "Pickup")}</option>
-          <option value="service">{L("Dienstleistung", "Service")}</option>
-        </select>
-      </label>
-    )}
-    <ShippingMethodChoice
-      projectId={project.id}
-      method={saved?.terms?.deliveryDetails?.shippingMethod}
-      value={values.shippingMethodId ?? ""}
-      onChange={(id) => changeCustomerField("shippingMethodId", id)}
+    </>
+  );
+  const references = !directSale && (
+    <OrderEntryReferences
+      yourReference={values.yourReference}
+      customerPurchaseOrderNumber={values.customerPurchaseOrderNumber}
       disabled={saving}
+      change={(field, value) => change({ [field]: value })}
       L={L}
     />
+  );
+  const customerTerms = (
+    <>
+    {!integrated && references}
+    {integrated ? (
+      <div className={styles.fulfillmentFields}>{fulfillmentFields}</div>
+    ) : fulfillmentFields}
     {values.shippingMethodId && (
       <>
         <FreightFields id="draft-freight" value={values.freight ?? freightValues()} currency={values.currency}
@@ -1381,16 +1389,19 @@ function OrderDraftEditor({
         />
       )}
       addresses={
-        <OrderDraftCustomerAddresses
-          address={values.address}
-          shipping={values.shippingAddress}
-          compact={integrated}
-          invalidId={issue?.controlId}
-          disabled={saving}
-          L={L}
-          changeBilling={(address) => changeCustomerField("address", address)}
-          changeShipping={(address) => changeCustomerField("shippingAddress", address)}
-        />
+        <>
+          <OrderDraftCustomerAddresses
+            address={values.address}
+            shipping={values.shippingAddress}
+            compact={integrated}
+            invalidId={issue?.controlId}
+            disabled={saving}
+            L={L}
+            changeBilling={(address) => changeCustomerField("address", address)}
+            changeShipping={(address) => changeCustomerField("shippingAddress", address)}
+          />
+          {integrated && references}
+        </>
       }
       terms={customerTerms}
       positions={

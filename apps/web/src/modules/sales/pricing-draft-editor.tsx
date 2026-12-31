@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
+import { Alert, Button, Input, Modal, Checkbox, Select } from "@/components/ui/primitives";
+import { DateField } from "@/components/ui/date-field";
 import { ApiError, post, useResource } from "@/lib/api";
 import {
   salesPositiveDecimal,
@@ -21,7 +22,6 @@ import {
   PricingField as Field,
   PricingReferenceChooser,
   RecordChooser,
-  pricingControl,
 } from "./pricing-editors";
 
 export type PricingLocalize = (de: string, en: string) => string;
@@ -347,7 +347,7 @@ function AmountFields({
   L: PricingLocalize;
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-ods-12 sm:grid-cols-2">
       <Field
         name={
           formula
@@ -355,8 +355,9 @@ function AmountFields({
             : L("Rabattart", "Discount type")
         }
       >
-        <select
-          className={pricingControl}
+        <Select
+          density="compact"
+          className="w-full min-w-0"
           value={type}
           onChange={(event) =>
             onType(event.target.value === "fixed" ? "fixed" : "percent")
@@ -366,7 +367,7 @@ function AmountFields({
           <option value="fixed">
             {L("Festbetrag je Einheit", "Fixed amount per unit")}
           </option>
-        </select>
+        </Select>
       </Field>
       <Field
         name={
@@ -384,7 +385,7 @@ function AmountFields({
         />
       </Field>
       {formula && (
-        <p className="text-sm text-muted-foreground sm:col-span-2">
+        <p className="text-ods-label text-ods-muted-text sm:col-span-2">
           {L(
             "Minus für Abschläge, positive Werte für Aufschläge.",
             "Use a minus sign for reductions and positive values for increases.",
@@ -601,11 +602,11 @@ export function PricingDraftEditor({
         if (!lock.current) onClose();
       }}
     >
-      <form className="grid min-w-0 gap-4" onSubmit={save} aria-busy={busy}>
-        <fieldset className="grid min-w-0 gap-4" disabled={busy}>
+      <form className="grid min-w-0 gap-ods-16" onSubmit={save} aria-busy={busy}>
+        <fieldset className="grid min-w-0 gap-ods-16" disabled={busy}>
           {(value.kind === "customerDiscountGroup" ||
             value.kind === "articleDiscountGroup") && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-ods-12 sm:grid-cols-2">
               <Field name={L("Code", "Code")}>
                 <Input
                   value={value.code}
@@ -717,9 +718,9 @@ export function PricingDraftEditor({
           {value.kind === "matrix" && (
             <>
               {current ? (
-                <dl className="grid min-w-0 gap-2 rounded border border-border p-3 sm:grid-cols-2">
+                <dl className="grid min-w-0 gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-12)] sm:grid-cols-2">
                   <div className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-ods-label text-ods-muted-text">
                       {pricingDraftLabel("customerDiscountGroup", L)}
                     </dt>
                     <dd className="[overflow-wrap:anywhere]">
@@ -727,7 +728,7 @@ export function PricingDraftEditor({
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-ods-label text-ods-muted-text">
                       {pricingDraftLabel("articleDiscountGroup", L)}
                     </dt>
                     <dd className="[overflow-wrap:anywhere]">
@@ -735,7 +736,7 @@ export function PricingDraftEditor({
                     </dd>
                   </div>
                   <div className="min-w-0">
-                    <dt className="text-sm text-muted-foreground">
+                    <dt className="text-ods-label text-ods-muted-text">
                       {L("Währung / Verkaufseinheit", "Currency / sales unit")}
                     </dt>
                     <dd className="[overflow-wrap:anywhere]">
@@ -744,7 +745,7 @@ export function PricingDraftEditor({
                   </div>
                 </dl>
               ) : (
-                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-ods-12 sm:grid-cols-2">
                   <GroupChooser
                     path={path}
                     kind="customerDiscountGroup"
@@ -790,7 +791,7 @@ export function PricingDraftEditor({
                   </datalist>
                 </div>
               )}
-              <div className="grid items-end gap-3 sm:grid-cols-2">
+              <div className="grid items-end gap-ods-12 sm:grid-cols-2">
                 <Field name={L("Priorität", "Priority")}>
                   <Input
                     type="number"
@@ -805,9 +806,9 @@ export function PricingDraftEditor({
                     }
                   />
                 </Field>
-                <label className="flex min-h-11 items-center gap-2">
-                  <input
-                    type="checkbox"
+                <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
+                  <Checkbox
+                    density="compact"
                     checked={value.combinable}
                     onChange={(event) =>
                       update({ ...value, combinable: event.target.checked })
@@ -846,9 +847,9 @@ export function PricingDraftEditor({
             </>
           )}
           {current && canArchive && (
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="checkbox"
+            <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
+              <Checkbox
+                density="compact"
                 checked={archived}
                 onChange={(event) => {
                   setArchived(event.target.checked);
@@ -859,8 +860,8 @@ export function PricingDraftEditor({
             </label>
           )}
           {hasPreview && !archived && (
-            <fieldset className="grid min-w-0 gap-3 rounded border border-border p-3">
-              <legend className="px-1 font-medium">
+            <fieldset className="grid min-w-0 gap-ods-12 rounded-ods-control border border-border p-[var(--ods-space-12)]">
+              <legend className="px-[var(--ods-space-4)] [font-weight:var(--ods-weight-medium)]">
                 {L("Preisvorschau", "Price preview")}
               </legend>
               {value.kind === "derivation" && (
@@ -882,10 +883,11 @@ export function PricingDraftEditor({
                       {pricingDraftError(article.error, L)}
                     </Alert>
                   )}
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-ods-12 sm:grid-cols-2">
                     <Field name={L("Vorschau-Einheit", "Preview unit")}>
-                      <select
-                        className={pricingControl}
+                      <Select
+                        density="compact"
+                        className="w-full min-w-0"
                         value={unitCode || saleUnits[0] || ""}
                         onChange={(event) => {
                           setUnitCode(event.target.value);
@@ -905,7 +907,7 @@ export function PricingDraftEditor({
                         {saleUnits.map((unit) => (
                           <option key={unit}>{unit}</option>
                         ))}
-                      </select>
+                      </Select>
                     </Field>
                     <Field name={L("Vorschau-Menge", "Preview quantity")}>
                       <Input
@@ -923,7 +925,7 @@ export function PricingDraftEditor({
               )}
               {value.kind === "matrix" && (
                 <>
-                  <div className="grid items-end gap-3 sm:grid-cols-2">
+                  <div className="grid items-end gap-ods-12 sm:grid-cols-2">
                     <Field
                       name={L(
                         "Netto-Basispreis je Einheit",
@@ -940,9 +942,9 @@ export function PricingDraftEditor({
                         }}
                       />
                     </Field>
-                    <label className="flex min-h-11 items-center gap-2">
-                      <input
-                        type="checkbox"
+                    <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
+                      <Checkbox
+                        density="compact"
                         checked={baseCombinable}
                         onChange={(event) => {
                           setBaseCombinable(event.target.checked);
@@ -955,15 +957,16 @@ export function PricingDraftEditor({
                       )}
                     </label>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-ods-12 sm:grid-cols-2">
                     <Field
                       name={L(
                         "Individueller Rabatt zur Vorschau",
                         "Individual discount for preview",
                       )}
                     >
-                      <select
-                        className={pricingControl}
+                      <Select
+                        density="compact"
+                        className="w-full min-w-0"
                         value={individualType}
                         onChange={(event) => {
                           const next = event.target.value;
@@ -986,7 +989,7 @@ export function PricingDraftEditor({
                         <option value="fixed">
                           {L("Festbetrag", "Fixed amount")}
                         </option>
-                      </select>
+                      </Select>
                     </Field>
                     {individualType && (
                       <Field
@@ -1009,16 +1012,16 @@ export function PricingDraftEditor({
                   </div>
                 </>
               )}
-              <Field name={L("Vorschau-Stichtag", "Preview date")}>
-                <Input
-                  type="date"
-                  value={on}
-                  onChange={(event) => {
-                    setOn(event.target.value);
-                    clearFeedback();
-                  }}
-                />
-              </Field>
+              <DateField
+                label={L("Vorschau-Stichtag", "Preview date")}
+                locale={L("de", "en") === "de" ? "de" : "en"}
+                density="compact"
+                value={on}
+                onChange={(event) => {
+                  setOn(event.currentTarget.value);
+                  clearFeedback();
+                }}
+              />
               <div>
                 <Button
                   type="button"
@@ -1046,7 +1049,7 @@ export function PricingDraftEditor({
             />
           </Field>
           {error && <Alert kind="error">{error}</Alert>}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button type="submit">
               {L("Entwurf speichern", "Save draft")}
             </Button>
@@ -1082,9 +1085,9 @@ function PreviewResult({ result, L }: { result: Preview; L: PricingLocalize }) {
           · {label[result.source]}
         </p>
         {result.revisions.length > 0 && (
-          <details className="mt-1">
+          <details className="mt-[var(--ods-space-4)]">
             <summary>{L("Verwendete Revisionen", "Source revisions")}</summary>
-            <ul className="mt-1 text-sm">
+            <ul className="mt-[var(--ods-space-4)] text-ods-label">
               {result.revisions.map(({ id, version }) => (
                 <li className="break-all" key={id}>
                   {L("Version", "Revision")} {version} · {id}

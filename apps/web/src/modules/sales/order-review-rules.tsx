@@ -9,6 +9,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { post, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
@@ -331,8 +332,8 @@ function RuleEditor({
         <div className="grid min-w-0 gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2">
           <label className="grid gap-ods-4">
             {L("Geltungsbereich", "Scope")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={scopeKind}
               disabled={Boolean(initial) || mutation.pending}
               onChange={(event) => {
@@ -347,13 +348,13 @@ function RuleEditor({
                   {L(names[0], names[1])}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {scopeKind === "source_type" && (
             <label className="grid gap-ods-4">
               {L("Quelltyp", "Source type")}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 value={key}
                 required
                 disabled={Boolean(initial) || mutation.pending}
@@ -371,7 +372,7 @@ function RuleEditor({
                     {orderReviewSourceName(kind, L)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {scopeKind !== "project" && scopeKind !== "source_type" && (
@@ -392,8 +393,8 @@ function RuleEditor({
           )}
           <label className="grid gap-ods-4">
             {L("Freigabemodus", "Release mode")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={conditions.mode ?? ""}
               disabled={mutation.pending}
               onChange={(event) =>
@@ -411,12 +412,12 @@ function RuleEditor({
               <option value="automatic">
                 {L("Automatische Freigabe", "Automatic release")}
               </option>
-            </select>
+            </Select>
           </label>
           <label className="grid gap-ods-4">
             {L("Bestand", "Stock")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={conditions.stock ?? ""}
               disabled={mutation.pending}
               onChange={(event) =>
@@ -434,12 +435,12 @@ function RuleEditor({
               <option value="backorder">
                 {L("Rückstand zulassen", "Allow backorder")}
               </option>
-            </select>
+            </Select>
           </label>
           <label className="grid gap-ods-4">
             {L("Teillieferung", "Partial delivery")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={
                 conditions.partialDelivery === undefined
                   ? ""
@@ -464,7 +465,7 @@ function RuleEditor({
                   "Require a full delivery",
                 )}
               </option>
-            </select>
+            </Select>
           </label>
         </div>
         <fieldset className="work-stack min-w-0">
@@ -511,8 +512,8 @@ function RuleEditor({
               />
               <label className="grid gap-ods-4">
                 {L("Zahlungsprüfung", "Payment check")}
-                <select
-                  className="input"
+                <Select
+                  density="compact"
                   value={payment.kind}
                   disabled={mutation.pending}
                   onChange={(event) =>
@@ -530,7 +531,7 @@ function RuleEditor({
                   <option value="cod">
                     {L("Nachnahme", "Cash on delivery")}
                   </option>
-                </select>
+                </Select>
               </label>
               <Button
                 type="button"
@@ -607,8 +608,8 @@ function RuleEditor({
         <div className="grid min-w-0 gap-ods-12 orbit-sales-review-fields-wide:grid-cols-2">
           <label className="grid gap-ods-4">
             {L("Testgrundlage", "Test input")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={testMode}
               onChange={(event) => {
                 setTestMode(
@@ -623,13 +624,13 @@ function RuleEditor({
               <option value="order">
                 {L("Vorhandener Auftragsentwurf", "Existing order draft")}
               </option>
-            </select>
+            </Select>
           </label>
           {testMode === "scenario" ? (
             <label className="grid gap-ods-4">
               {L("Testfall", "Scenario")}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 value={scenario}
                 onChange={(event) => {
                   setScenario(event.currentTarget.value as Scenario);
@@ -641,7 +642,7 @@ function RuleEditor({
                     {L(scenarioLabels[value][0], scenarioLabels[value][1])}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : (
             <SalesSearchPicker

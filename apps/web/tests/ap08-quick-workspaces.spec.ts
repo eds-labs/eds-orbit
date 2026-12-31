@@ -329,6 +329,13 @@ test("guards dirty order row switches and persists only explicit saves", async (
   await revealDraftBillingAddress(editor);
   await expect(street).toHaveValue("Original first");
   await street.fill("Saved from the switch guard");
+  const orderHeading = table.getByRole("columnheader", { name: "Order", exact: true });
+  const previousSort = await orderHeading.getAttribute("aria-sort");
+  await orderHeading.getByRole("button").click();
+  await guard.getByRole("button", { name: "Keep editing", exact: true }).click();
+  expect(await orderHeading.getAttribute("aria-sort")).toBe(previousSort);
+  await expect(firstRow).toHaveAttribute("aria-current", "true");
+  await expect(street).toHaveValue("Saved from the switch guard");
   if (studio) {
     await page
       .getByRole("button", { name: "Reset personal table", exact: true })

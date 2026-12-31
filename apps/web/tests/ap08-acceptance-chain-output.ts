@@ -7,10 +7,9 @@ import type {
 } from "../../../packages/schemas/src/sales-document-output";
 import { revealDocumentActions } from "./ap08-header-helpers";
 import { expectNativePrint, expectPdfPreviewBytes } from "./ap08-pdf-helpers";
-import { body, fixture, responseFor } from "./ap08-invoice-helpers";
+import { body, fixture, responseFor, salesEmailCapturePath } from "./ap08-invoice-helpers";
 import { expect, type Page } from "./fixtures";
 
-const capturePath = ".runtime/ap08/email-capture.jsonl";
 const digest = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 
@@ -149,7 +148,7 @@ export async function inspectAndSend(
       },
     ]);
   const record = (await load()).sends[0]!;
-  const captures: { subject?: string }[] = readFileSync(capturePath, "utf8")
+  const captures: { subject?: string }[] = readFileSync(salesEmailCapturePath, "utf8")
     .trimEnd()
     .split("\n")
     .filter(Boolean)

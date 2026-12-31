@@ -1,7 +1,9 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Badge, Button, Input, Modal } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Input, Modal, Select } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, post } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
@@ -174,7 +176,7 @@ function CorrectionAmounts({
       </div>
       <div>
         <dt>{labels.total}</dt>
-        <dd className="font-semibold">{format(correction.totalMicros)}</dd>
+        <dd className="[font-weight:var(--ods-weight-semibold)]">{format(correction.totalMicros)}</dd>
       </div>
     </dl>
   );
@@ -190,7 +192,7 @@ function CorrectionLines({
     <ul className="work-stack">
       {correction.lines.map((line) => (
         <li key={line.positionId} className="min-w-0 [overflow-wrap:anywhere]">
-          <span className="font-medium">{line.description}</span>
+          <span className="[font-weight:var(--ods-weight-medium)]">{line.description}</span>
           {" · "}
           {line.quantity && (
             <>
@@ -232,21 +234,21 @@ export function InvoiceCorrectionsPanel({
       aria-label={labels.history}
       data-testid="sales-invoice-corrections"
     >
-      <h3 className="font-semibold">{labels.history}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{labels.history}</h3>
       {items.length > 0 ? (
         <ul className="work-stack">
           {items.map((correction) => (
             <li
               key={correction.id}
               data-correction-id={correction.id}
-              className="work-stack min-w-0 rounded border border-border p-3"
+              className="work-stack min-w-0 rounded border border-ods-border-default p-ods-12"
             >
               <div className="work-inline min-w-0 flex-wrap">
                 {correctionId ? (
                   <h4
                     ref={heading}
                     tabIndex={-1}
-                    className="font-semibold [overflow-wrap:anywhere]"
+                    className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]"
                   >
                     {correction.number}
                   </h4>
@@ -324,7 +326,7 @@ export function InvoiceCorrectionsPanel({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{labels.empty}</p>
+        <p className="text-ods-label text-ods-muted-text">{labels.empty}</p>
       )}
     </section>
   );
@@ -538,7 +540,7 @@ export function InvoiceCorrectionAction({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
         onClick={() => setOpen(true)}
       >
         {labels.title}
@@ -561,7 +563,7 @@ export function InvoiceCorrectionAction({
                 className="work-stack min-w-0"
                 data-testid="sales-invoice-correction-preview"
               >
-                <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold">
+                <h3 ref={reviewHeading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
                   {labels.reviewTitle}
                 </h3>
                 <dl className="record-detail min-w-0">
@@ -588,10 +590,10 @@ export function InvoiceCorrectionAction({
                 </dl>
                 <CorrectionLines correction={shownReview.preview} />
                 <CorrectionAmounts correction={shownReview.preview} />
-                <p className="text-sm text-muted-foreground">
+                <p className="text-ods-label text-ods-muted-text">
                   {labels.creditNotice}
                 </p>
-                <div className="flex flex-wrap justify-end gap-2">
+                <FormActions>
                   <Button
                     type="button"
                     variant="outline"
@@ -613,17 +615,17 @@ export function InvoiceCorrectionAction({
                   <Button type="button" disabled={busy} onClick={book}>
                     {busy ? labels.busy : attempt ? labels.retry : labels.book}
                   </Button>
-                </div>
+                </FormActions>
               </section>
             ) : (
               <form className="work-stack min-w-0" onSubmit={preview}>
                 <fieldset disabled={busy} className="work-stack min-w-0">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="grid gap-1">
+                  <div className="grid gap-ods-12 orbit-shipment-parcel-wide:grid-cols-2">
+                    <label className="grid gap-ods-4">
                       {labels.kind}
-                      <select
+                      <Select
+                        density="compact"
                         ref={kindSelect}
-                        className="input"
                         aria-label={labels.kind}
                         value={kind}
                         onChange={(event) =>
@@ -636,9 +638,9 @@ export function InvoiceCorrectionAction({
                       >
                         <option value="quantity">{labels.quantity}</option>
                         <option value="value">{labels.value}</option>
-                      </select>
+                      </Select>
                     </label>
-                    <label className="grid gap-1">
+                    <label className="grid gap-ods-4">
                       {labels.date}
                       <Input
                         type="date"
@@ -652,7 +654,7 @@ export function InvoiceCorrectionAction({
                       />
                     </label>
                   </div>
-                  <label className="grid gap-1">
+                  <label className="grid gap-ods-4">
                     {labels.reason}
                     <Input
                       required
@@ -663,11 +665,11 @@ export function InvoiceCorrectionAction({
                     />
                   </label>
                   <fieldset className="work-stack min-w-0">
-                    <legend className="mb-2 font-semibold">
+                    <legend className="mb-ods-8 [font-weight:var(--ods-weight-semibold)]">
                       {labels.positions}
                     </legend>
                     {eligible.length === 0 && (
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-ods-label text-ods-muted-text">
                         {labels.noneEligible}
                       </p>
                     )}
@@ -696,12 +698,12 @@ export function InvoiceCorrectionAction({
                       return (
                         <label
                           key={line.positionId}
-                          className="grid min-w-0 gap-1 rounded border border-border p-3"
+                          className="grid min-w-0 gap-ods-4 rounded border border-ods-border-default p-ods-12"
                         >
                           <span className="[overflow-wrap:anywhere]">
                             {line.description}
                           </span>
-                          <span className="text-sm text-muted-foreground">
+                          <span className="text-ods-label text-ods-muted-text">
                             {quantity
                               ? labels.availableQuantity
                               : labels.availableNet}{" "}
@@ -726,7 +728,7 @@ export function InvoiceCorrectionAction({
                     })}
                   </fieldset>
                 </fieldset>
-                <div className="flex flex-wrap justify-end gap-2">
+                <FormActions>
                   <Button
                     type="button"
                     variant="outline"
@@ -741,7 +743,7 @@ export function InvoiceCorrectionAction({
                   >
                     {busy ? labels.busy : labels.review}
                   </Button>
-                </div>
+                </FormActions>
               </form>
             )}
           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
   useEffect,
@@ -15,6 +15,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -32,6 +33,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
@@ -227,6 +229,7 @@ function InvoiceWorklist({
   );
   const masterRef = useRef<HTMLDivElement>(null);
   const tableRegion = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const returning = useRef(Boolean(restored));
   const [missing, setMissing] = useState(false);
   if (presentationKey !== layoutKey) {
@@ -288,6 +291,11 @@ function InvoiceWorklist({
         changeQuery({ sourceStatus: validSourceFilter(value) }),
     },
   ];
+  const appliedFilters = [
+    query.q,
+    query.documentStatus !== "all" && documentLabel(query.documentStatus),
+    query.sourceStatus !== "all" && sourceLabel(query.sourceStatus),
+  ].filter(Boolean);
   const returnTo = hrefOf("sales-invoices");
   const search = new URLSearchParams({
     sort: sort.id,
@@ -352,11 +360,23 @@ function InvoiceWorklist({
     return () => cancelAnimationFrame(frame);
   }, [error, list, outOfRange, restored, scope, selectedId]);
 
+  function applyQuery(changes: Partial<Query>) {
+    setQuery((current) => ({ ...current, page: 1, ...changes }));
+    if (changes.q !== undefined) setSearchText(changes.q);
+    setSelection(null);
+    setMissing(false);
+  }
+
   function changeQuery(changes: Partial<Query>) {
+    requestRecordNavigation(() => applyQuery(changes), "in-place");
+  }
+
+  function clearFilters() {
     requestRecordNavigation(() => {
-      setQuery((current) => ({ ...current, page: 1, ...changes }));
-      setSelection(null);
-      setMissing(false);
+      applyQuery({ q: "", sourceStatus: "all", documentStatus: "all" });
+      const search = searchInput.current;
+      if (search?.getClientRects().length) search.focus();
+      else tableRegion.current?.focus();
     }, "in-place");
   }
 
@@ -372,9 +392,11 @@ function InvoiceWorklist({
       id: next.sort.id,
       direction: next.sort.direction,
     };
-    if (canPersistSort)
-      void studio?.setSort([requested]).catch(() => undefined);
-    else setLocalSort(requested);
+    requestRecordNavigation(() => {
+      if (canPersistSort)
+        void studio?.setSort([requested]).catch(() => undefined);
+      else setLocalSort(requested);
+    }, "in-place");
   }
 
   function rememberOpen(target = selection, focusReference = false) {
@@ -529,6 +551,7 @@ function InvoiceWorklist({
         ) : (
           <ConfigurableTable
             label={title}
+            density="compact"
             rows={rows}
             columns={cellColumns}
             view={view}
@@ -587,8 +610,8 @@ function InvoiceWorklist({
           </span>
           <label className={styles.pageSize}>
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={query.pageSize}
               onChange={(event) =>
                 changeQuery({ pageSize: Number(event.currentTarget.value) })
@@ -597,7 +620,7 @@ function InvoiceWorklist({
               {[10, 25, 50, 100].map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {lastPage > 1 && (
             <nav
@@ -639,93 +662,119 @@ function InvoiceWorklist({
     <div className="support-page min-w-0">
       <PageHead title={title} description="" />
       <SalesWorkTabs showNewOrder={false} fallbackHref={returnTo} />
-      <section
-        className={styles.toolbar}
-        aria-label={L("Rechnungsfilter", "Invoice filters")}
-      >
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-          groupClassName={styles.additionalFilters}
-        >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Rechnungen suchen", "Search invoices")}
-              </span>
-              <Input
-                type="search"
-                maxLength={160}
-                value={searchText}
-                placeholder={L(
-                  "Rechnung, Kunde oder Quelle",
-                  "Invoice, customer or source",
-                )}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" />
-              <span className="sr-only">{L("Suchen", "Search")}</span>
-            </Button>
-          </form>
-          {facets.map((facet) => (
-            <div key={facet.id} className={styles.facets}>
-              <div
-                className={styles.desktopFacets}
-                role="group"
-                aria-label={facet.label}
+      <section aria-label={L("Rechnungsfilter", "Invoice filters")}>
+        <Toolbar
+          className={styles.orderToolbar}
+          filters={
+            <>
+              <StudioNativeFilters
+                filters={studio ? layout.filters : undefined}
+                locale={locale}
+                groupClassName={styles.additionalFilters}
               >
-                <span className={styles.facetHeading}>{facet.label}</span>
-                {facet.options.map(({ value, label }) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    variant={value === facet.value ? "outline" : "ghost"}
-                    aria-pressed={value === facet.value}
-                    onClick={() => {
-                      if (value !== facet.value) facet.change(value);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
-              <label className={styles.mobileFacets}>
-                {facet.label}
-                <select
-                  className="input"
-                  value={facet.value}
-                  onChange={(event) => facet.change(event.currentTarget.value)}
+                <form
+                  key="q"
+                  onSubmit={submitSearch}
+                  role="search"
+                  className={styles.search}
                 >
-                  {facet.options.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ))}
-        </StudioNativeFilters>
+                  <label>
+                    <span className="sr-only">
+                      {L("Rechnungen suchen", "Search invoices")}
+                    </span>
+                    <Input
+                      ref={searchInput}
+                      density="compact"
+                      type="search"
+                      maxLength={160}
+                      value={searchText}
+                      placeholder={L(
+                        "Rechnung, Kunde oder Quelle",
+                        "Invoice, customer or source",
+                      )}
+                      onChange={(event) => setSearchText(event.currentTarget.value)}
+                    />
+                  </label>
+                  <Button type="submit" variant="outline" size="icon">
+                    <Search size={16} aria-hidden="true" />
+                    <span className="sr-only">{L("Suchen", "Search")}</span>
+                  </Button>
+                </form>
+                {facets.map((facet) => (
+                  <div key={facet.id} className={styles.facets}>
+                    <div
+                      className={styles.desktopFacets}
+                      role="group"
+                      aria-label={facet.label}
+                    >
+                      <span className={styles.facetHeading} aria-hidden="true">
+                        {facet.label}
+                      </span>
+                      {facet.options.map(({ value, label }) => (
+                        <Button
+                          key={value}
+                          type="button"
+                          size="sm"
+                          variant={value === facet.value ? "outline" : "ghost"}
+                          aria-pressed={value === facet.value}
+                          onClick={() => {
+                            if (value !== facet.value) facet.change(value);
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+                    <label className={styles.mobileFacets}>
+                      {facet.label}
+                      <Select
+                        density="compact"
+                        value={facet.value}
+                        onChange={(event) =>
+                          facet.change(event.currentTarget.value)
+                        }
+                      >
+                        {facet.options.map(({ value, label }) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
+                    </label>
+                  </div>
+                ))}
+              </StudioNativeFilters>
+              {appliedFilters.length > 0 && (
+                <div className={styles.filterState}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={clearFilters}
+                  >
+                    <X size={14} aria-hidden="true" />
+                    {L("Filter zurücksetzen", "Clear filters")}
+                  </Button>
+                  <span>{appliedFilters.join(" · ")}</span>
+                </div>
+              )}
+            </>
+          }
+          actions={studio && (
+            <>
+              <StudioTableTools
+                compact
+                model={studio}
+                locale={locale}
+                returnTo={returnTo}
+                workingLayout={workingLayout}
+                guardViewChange={(action) => requestRecordNavigation(action, "in-place")}
+              />
+              <StudioProfilePicker projectId={project.id} locale={locale} />
+            </>
+          )}
+        />
       </section>
-      {studio && (
-        <div className={styles.actions}>
-          <StudioTableTools
-            model={studio}
-            locale={locale}
-            returnTo={returnTo}
-            workingLayout={workingLayout}
-            guardViewChange={(action) => requestRecordNavigation(action, "in-place")}
-          />
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        </div>
-      )}
       {missing && (
         <Alert>
           {L(

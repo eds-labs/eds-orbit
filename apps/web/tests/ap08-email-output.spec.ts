@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { SalesOutput } from "../../../packages/schemas/src/sales-document-output";
 import { revealDocumentActions } from "./ap08-header-helpers";
-import { body, fixture, mutate } from "./ap08-invoice-helpers";
+import { body, fixture, mutate, salesEmailCapturePath } from "./ap08-invoice-helpers";
 import { createPdfChain } from "./ap08-pdf-chain";
 import { expect, test } from "./fixtures";
 import { SEED, signIn } from "./settings-center-helpers";
@@ -14,7 +14,6 @@ const ready = Boolean(
 );
 test.skip(!ready, "needs the isolated AP08 fixture");
 
-const capturePath = ".runtime/ap08/email-capture.jsonl";
 type Capture = {
   from: { address: string };
   to: string[];
@@ -25,8 +24,8 @@ type Capture = {
 };
 
 function capturedFor(recipient: string, subject: string): Capture[] {
-  if (!existsSync(capturePath)) return [];
-  return readFileSync(capturePath, "utf8")
+  if (!existsSync(salesEmailCapturePath)) return [];
+  return readFileSync(salesEmailCapturePath, "utf8")
     .trimEnd()
     .split("\n")
     .filter(Boolean)

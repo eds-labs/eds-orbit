@@ -30,6 +30,7 @@ import { AppLink } from "@/platform/ui/app-link";
 import { BackToCustomerSales } from "@/platform/ui/partner-sales-navigation";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
 import { EarlyPaymentDiscountFields } from "@/platform/ui/early-payment-discount";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { formatExactMoney } from "@/platform/ui/money";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import { parseAmount } from "../../../../../packages/money/src/index";
@@ -74,6 +75,7 @@ import { SalesQuantityBasis } from "./sales-position-unit";
 import { displaySalesQuantity } from "./sales-position-values";
 import { SalesWorkTabs, useSalesWork } from "./work-tabs";
 import draftStyles from "./order-draft.module.css";
+import styles from "./offer-editor.module.css";
 
 type OfferDetail = SalesOfferDetailMeta & {
   snapshot: Offer["snapshot"];
@@ -106,6 +108,10 @@ export function OfferStatus({
           ? "warning"
           : "neutral";
   return <Badge tone={tone}>{states[state][locale === "de" ? 0 : 1]}</Badge>;
+}
+
+function formatOfferAmount(amount: string, currency: string, locale: Locale) {
+  return formatExactMoney(parseAmount(amount, 6).toString(), currency, locale);
 }
 
 function RecordDate({
@@ -528,7 +534,15 @@ export function OfferActions({
               disabled={pending || outcomeUnknown}
             />
           )}
-          <div className="settings-actions flex-wrap">
+          <FormActions>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setAction(null)}
+            >
+              {L("Abbrechen", "Cancel")}
+            </Button>
             {canCheckOutcome && (
               <Button type="button" disabled={pending} onClick={() => void checkOrderStatus()}>
                 {L("Auftragsstatus prüfen", "Check order status")}
@@ -545,15 +559,7 @@ export function OfferActions({
             >
               {L("Bestätigen", "Confirm")}
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => setAction(null)}
-            >
-              {L("Abbrechen", "Cancel")}
-            </Button>
-          </div>
+          </FormActions>
         </Modal>
       )}
     </>
@@ -574,7 +580,7 @@ function OfferOverview({
   const term = snapshot.paymentConditions?.term;
   return (
     <div className="work-stack min-w-0">
-      <dl className="record-detail grid min-w-0 gap-2">
+      <dl className={`record-detail ${styles.offerFacts}`}>
         <div>
           <dt>{L("Geschäftstyp", "Business type")}</dt>
           <dd>{snapshot.businessType}</dd>
@@ -660,18 +666,23 @@ function OfferPositions({
   conversion?: boolean;
 }) {
   const { snapshot, amounts } = offer;
+  const showDiscount = conversion ||
+    snapshot.lines.some((line) => (line.discountBasisPoints ?? 0) > 0);
   const label = L("Angebotspositionen", "Offer line items");
   const headings = [
     L("Position", "Item"),
     L("Verkaufsmenge", "Sales quantity"),
     L("Nettostückpreis", "Net unit price"),
-    ...(conversion ? [L("Rabatt", "Discount")] : []),
+    ...(showDiscount ? [L("Rabatt", "Discount")] : []),
     L("Steuersatz", "Tax rate"),
     L("Nettobetrag", "Net amount"),
   ];
   return (
     <div className="table-wrap" aria-label={label} role="region" tabIndex={0}>
-      <table className="data-table min-w-[35rem]" aria-label={label}>
+      <table
+        className={`data-table min-w-[35rem] ${styles.offerPositionTable}`}
+        aria-label={label}
+      >
         <thead>
           <tr>
             {headings.map((heading) => (
@@ -712,9 +723,9 @@ function OfferPositions({
                   {line.unitSnapshot?.unitCode ?? line.unit}
                 </td>
                 <td>
-                  {line.unitNet} {snapshot.currency}
+                  {formatOfferAmount(line.unitNet, snapshot.currency, locale)}
                 </td>
-                {conversion && (
+                {showDiscount && (
                   <td>{discountPercent(line.discountBasisPoints ?? 0, locale)}</td>
                 )}
                 <td>
@@ -726,7 +737,7 @@ function OfferPositions({
                 </td>
                 <td>
                   {lineAmounts
-                    ? `${lineAmounts.net} ${snapshot.currency}`
+                    ? formatOfferAmount(lineAmounts.net, snapshot.currency, locale)
                     : "—"}
                 </td>
               </tr>
@@ -738,13 +749,13 @@ function OfferPositions({
   );
 }
 
-function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
+function OfferTotals({ offer, L, locale }: { offer: OfferDetail; L: Localize; locale: Locale }) {
   const { currency, shipping, totals } = offer.amounts;
   const agreement = offer.snapshot.shippingAgreement;
   return (
     <div className="work-stack">
     <dl
-      className="record-detail flex flex-wrap gap-4"
+      className={`record-detail ${styles.offerTotals}`}
       aria-label={L("Angebotssummen", "Offer totals")}
     >
       {(
@@ -757,7 +768,7 @@ function OfferTotals({ offer, L }: { offer: OfferDetail; L: Localize }) {
         <div key={field}>
           <dt>{label}</dt>
           <dd>
-            {totals[field]} {offer.snapshot.currency}
+            {formatOfferAmount(totals[field], offer.snapshot.currency, locale)}
           </dd>
         </div>
       ))}
@@ -785,7 +796,7 @@ function OfferConversionReview({
       data-testid="sales-offer-conversion-review"
       aria-label={L("Angebotsfassung zur Übernahme", "Offer revision to convert")}
     >
-      <dl className="record-detail grid min-w-0 gap-2">
+      <dl className={`record-detail ${styles.offerFacts}`}>
         <div>
           <dt>{L("Angebot", "Offer")}</dt>
           <dd className="[overflow-wrap:anywhere]">
@@ -815,7 +826,7 @@ function OfferConversionReview({
       </dl>
       <OfferOverview offer={offer} L={L} locale={locale} />
       <OfferPositions offer={offer} L={L} locale={locale} conversion />
-      <OfferTotals offer={offer} L={L} />
+      <OfferTotals offer={offer} L={L} locale={locale} />
     </section>
   );
 }
@@ -1029,7 +1040,7 @@ function OfferReadView({
           case salesOfferRecordStudioComponentIds.positions:
             return <OfferPositions offer={offer} L={L} locale={locale} />;
           case salesOfferRecordStudioComponentIds.totals:
-            return <OfferTotals offer={offer} L={L} />;
+            return <OfferTotals offer={offer} L={L} locale={locale} />;
           case salesOfferRecordStudioComponentIds.dispatchStatus:
             return <SalesDocumentDispatchStatus output={output} />;
           case salesOfferRecordStudioComponentIds.revisions:
@@ -1108,8 +1119,8 @@ function OfferReadView({
           },
           {
             label: L("Gesamt (brutto)", "Gross total"),
-            value: formatExactMoney(
-              parseAmount(offer.amounts.totals.gross, 6).toString(),
+            value: formatOfferAmount(
+              offer.amounts.totals.gross,
               offer.amounts.currency,
               locale,
             ),

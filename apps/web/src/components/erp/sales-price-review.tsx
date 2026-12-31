@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Input } from "@/components/ui/primitives";
+import { Alert, Button, Input, Checkbox } from "@/components/ui/primitives";
 import { ApiError, api, post } from "@/lib/api";
 import type { ArticleCalculationCostBasis, ArticleCalculationInput } from "../../../../../packages/schemas/src/sales-article-calculation";
 import type { SalesPriceRuleInput, SalesPriceRuleRevision } from "../../../../../packages/schemas/src/sales-pricing";
@@ -29,7 +29,7 @@ export function PricingReviewTerms({ review, currency, L }: { review: PricingTar
   return (
     <Alert kind={review.outcome === "blocked" ? "error" : review.outcome === "warning" ? "warning" : "success"}>
       <p>{title}</p>
-      <ul className="grid gap-1">
+      <ul className="grid gap-ods-4">
         {review.terms.map((term) => (
           <li key={term.kind + ":" + term.quantity}>
             {term.kind === "base" ? L("Basispreis", "Base price") : L("Mengenstaffel", "Quantity breakpoint")}
@@ -45,8 +45,8 @@ export function PricingReviewTerms({ review, currency, L }: { review: PricingTar
 
 export function PricingWarningAcknowledgment({ accepted, onChange, L }: { accepted: boolean; onChange: (value: boolean) => void; L: L10n }) {
   return (
-    <label className="flex items-start gap-2">
-      <input type="checkbox" checked={accepted} onChange={(event) => onChange(event.target.checked)} />
+    <label className="flex items-start gap-ods-8">
+      <Checkbox density="compact" checked={accepted} onChange={(event) => onChange(event.target.checked)} />
       {L("Ich bestätige die angezeigte Mindestmargenwarnung.", "I acknowledge the minimum margin warning.")}
     </label>
   );
@@ -124,13 +124,13 @@ export function GovernedPriceActions({
       {verified && <PricingReviewTerms review={verified.review} currency={rule.currency} L={L} />}
       {verified?.review.outcome === "warning" && <PricingWarningAcknowledgment {...{ accepted, L }} onChange={setAccepted} />}
       {verified && verified.review.outcome !== "blocked" && (
-        <label className="grid gap-1">
+        <label className="grid gap-ods-4">
           <span>{L("Freigabegrund", "Reason for publication")}</span>
           <Input maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
         </label>
       )}
       {error && <Alert kind="error">{error}</Alert>}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <Button type="button" disabled={busy} onClick={() => void review()}>{L("Zielrevision prüfen", "Review target revision")}</Button>
         {ready && <Button type="button" disabled={busy} onClick={() => void publish()}>{L("Geprüfte Revision freigeben", "Publish reviewed revision")}</Button>}
       </div>

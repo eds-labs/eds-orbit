@@ -16,6 +16,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { api, ApiError, useResource } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
@@ -168,7 +169,7 @@ export function OrderReservationActions({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         onClick={() => setOpen(true)}
       >
         {editorTitle(locale)}
@@ -482,7 +483,7 @@ function ReservationEditor({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="mt-2"
+                    className="mt-ods-8"
                     disabled={refreshing}
                     onClick={() => void refreshAvailability()}
                   >
@@ -503,7 +504,7 @@ function ReservationEditor({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mt-2"
+                  className="mt-ods-8"
                   onClick={resource.refresh}
                 >
                   {de ? "Erneut versuchen" : "Try again"}
@@ -530,9 +531,10 @@ function ReservationEditor({
                 <label htmlFor={lineSelectId}>
                   {de ? "Auftragsposition" : "Order line"}
                 </label>
-                <select
+                <Select
+                  density="compact"
                   id={lineSelectId}
-                  className="input min-h-11 min-w-0 max-w-full"
+                  className="min-h-[var(--ods-mobile-touch-target)] min-w-0 max-w-full"
                   value={line?.lineId ?? ""}
                   disabled={refreshing}
                   onChange={(event) => {
@@ -551,7 +553,7 @@ function ReservationEditor({
                       {entry.description}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {line && (
                   <ReservationAvailability line={line} locale={locale} />
                 )}
@@ -638,7 +640,7 @@ function BookingRecovery({
           <code>{attempt.input.externalKey}</code>
         </p>
         {!busy && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-ods-8">
             <Button
               type="button"
               variant="outline"

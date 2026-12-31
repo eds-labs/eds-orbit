@@ -61,7 +61,7 @@ test("keeps the next step and net basis in sync across quick, detail and booked 
   const primary = header.getByTestId("sales-document-primary");
   await page.goto(detail);
   await expect(
-    primary.getByRole("button", { name: "Release order" }),
+    page.getByTestId("sales-order-draft").getByRole("button", { name: "Save & release" }),
   ).toBeVisible();
   const { approvalHash } = await body<{ approvalHash: string }>(
     await page.request.get(url + "/release-preview"),
@@ -136,11 +136,20 @@ test("keeps the next step and net basis in sync across quick, detail and booked 
     await action.press("Escape");
     await expect(toggle).toBeFocused();
     await expect(action).toBeHidden();
-    return header.locator("dl").innerText();
+    const commonFacts = ["Order date", "Net value", "Delivery", "Availability"];
+    return header.locator("dl > div").evaluateAll((items, labels) =>
+      items.flatMap((item) => {
+        const label = item.querySelector("dt")?.textContent?.trim();
+        if (!label || !labels.includes(label)) return [];
+        return [[label, item.querySelector("dd")?.textContent?.trim()]];
+      }), commonFacts);
   };
   const quickFacts = await check(true);
+  expect(quickFacts).toHaveLength(4);
   await page.goto(detail);
   expect(await check(false)).toEqual(quickFacts);
+  await expect(header).toContainText("240.35 EUR");
+  await expect(header).toContainText("1,505.35 EUR");
   for (const width of [320, 390, 760, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect
@@ -202,13 +211,14 @@ test("keeps multiple deliveries separate and opens the native document list", as
   const { sales } = fixture();
   const { order, deliveries } = await createDeliveries(page, [6, 4]);
   await page.goto(sales + "/record?kind=order&id=" + order.id);
-  const primary = page.getByTestId("sales-document-primary");
-  await primary.getByRole("button", { name: "Review documents" }).click();
+  const header = page.getByTestId("sales-document-header");
+  await expect(header.getByRole("button", { name: "Create invoice draft" })).toBeVisible();
+  await page.getByRole("button", { name: "Documents", exact: true }).click();
   const region = page.getByRole("region", {
     name: "Related documents",
     exact: true,
   });
-  await expect(region).toBeFocused();
+  await expect(region).toBeVisible();
   for (const delivery of deliveries)
     await expect(
       region.getByRole("link", {

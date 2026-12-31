@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
 import {
@@ -26,6 +27,7 @@ import {
 import { StudioLayoutRuntime } from "@/platform/studio/layout-runtime";
 import { StudioProfilePicker } from "@/platform/studio/profile-runtime";
 import { useRecordTransition } from "@/platform/ui/record-transition";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { RecordWorkspace } from "@/platform/ui/record-workspace";
 import { walkStudioNodes } from "../../../../../packages/studio/src/layout";
 import {
@@ -34,6 +36,7 @@ import {
   Button,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import type { CustomerOfferDefaults } from "../../../../../packages/schemas/src/sales-customer-conditions";
@@ -301,6 +304,7 @@ function OfferEditorForm({
   });
   const quick = managed?.presentation === "quick";
   const contextId = useId();
+  const validThroughHintId = useId();
   const studioView = quick
     ? salesOfferQuickStudioView
     : salesOfferDetailStudioView;
@@ -664,8 +668,8 @@ function OfferEditorForm({
   const businessField = (
     <label>
       {L("Geschäftstyp", "Business type")}
-      <select
-        className="input"
+      <Select
+        density="compact"
         value={businessTypeOverride}
         onChange={(event) => setBusinessTypeOverride(event.currentTarget.value)}
       >
@@ -680,14 +684,14 @@ function OfferEditorForm({
         </option>
         <option value="B2B">B2B</option>
         <option value="B2C">B2C</option>
-      </select>
+      </Select>
     </label>
   );
   const currencyField = (
     <label>
       {L("Währung", "Currency")}
-      <select
-        className="input"
+      <Select
+        density="compact"
         value={currencyOverride}
         onChange={(event) => setCurrencyOverride(event.currentTarget.value)}
       >
@@ -705,14 +709,14 @@ function OfferEditorForm({
             {value}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
   const paymentModeField = (
     <label>
       {L("Zahlungskonditionen", "Payment conditions")}
-      <select
-        className="input"
+      <Select
+        density="compact"
         value={paymentMode}
         onChange={(event) => {
           const next = event.currentTarget.value;
@@ -729,7 +733,7 @@ function OfferEditorForm({
           {L("Für diesen Beleg auswählen", "Choose for this document")}
         </option>
         <option value="none">{L("Keine", "None")}</option>
-      </select>
+      </Select>
     </label>
   );
   const deliveryDisclosureField = modern ? (
@@ -750,8 +754,8 @@ function OfferEditorForm({
   const languageField = contentLanguages && (
     <label>
       {L("Belegsprache", "Document language")}
-      <select
-        className="input"
+      <Select
+        density="compact"
         value={language}
         onChange={(event) => setLanguage(event.currentTarget.value)}
       >
@@ -760,7 +764,7 @@ function OfferEditorForm({
             {languageName(value, locale)}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
   const previousBilling = start?.documentAddresses?.billing;
@@ -944,24 +948,27 @@ function OfferEditorForm({
   );
   function validThroughField(label: string, helpText?: string) {
     return (
-      <label
+      <div
         data-studio-field={
           integratedStandard ? salesOfferStudioFieldIds.validThrough : undefined
         }
       >
-        {label}
-        <Input
+        <DateField
+          label={label}
+          locale={locale}
           name="validThrough"
-          type="date"
           value={validThrough}
           disabled={saving}
+          aria-describedby={helpText ? validThroughHintId : undefined}
           onChange={(event) => {
             setValidThrough(event.currentTarget.value);
             setDirty(true);
           }}
         />
-        {helpText && <p className="field-hint">{helpText}</p>}
-      </label>
+        {helpText && (
+          <p id={validThroughHintId} className="field-hint">{helpText}</p>
+        )}
+      </div>
     );
   }
 
@@ -1022,7 +1029,7 @@ function OfferEditorForm({
             type={cleanDraft ? "button" : "submit"}
             value="close"
             variant="outline"
-            disabled={saving || studio.loading}
+            disabled={saving || studio.loading || (!cleanDraft && !taxReady)}
             onClick={cleanDraft ? leaveEditor : undefined}
           >
             {L("Speichern & schließen", "Save & close")}
@@ -1075,7 +1082,7 @@ function OfferEditorForm({
               fullEditor ? (
                 <header className={styles.editorHeader}>
                   {heading}
-                  <div className={styles.editorActions}>
+                  <FormActions className={styles.editorActions}>
                     {saveActions(submit)}
                     {managed?.back}
                     {!isDirty && managed?.reviewRecord}
@@ -1094,7 +1101,7 @@ function OfferEditorForm({
                         </div>
                       </details>
                     )}
-                  </div>
+                  </FormActions>
                 </header>
               ) : (
                 <>
@@ -1778,7 +1785,7 @@ function OfferEditorForm({
           {fullEditor && (
             <header className={styles.editorHeader}>
               {heading}
-              <div className={styles.editorActions}>{managed?.back}</div>
+              <FormActions className={styles.editorActions}>{managed?.back}</FormActions>
             </header>
           )}
           {quick && (

@@ -522,13 +522,13 @@ function ScopedDeliveryBatchAction({
 
   return (
     <>
-      <div className="flex min-w-0 flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-ods-8">
         {orderIds.length >= 2 && (
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
             disabled={orderIds.length > SALES_DELIVERY_BATCH_LIMIT}
             onClick={previewSelected}
           >
@@ -539,13 +539,13 @@ function ScopedDeliveryBatchAction({
           type="button"
           size="sm"
           variant="ghost"
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           onClick={showHistory}
         >
           {L("Verlauf der Stapellieferungen", "Delivery batch history")}
         </Button>
         {orderIds.length > SALES_DELIVERY_BATCH_LIMIT && (
-          <p className="self-center text-sm" role="status">
+          <p className="self-center text-ods-label" role="status">
             {L("Wähle höchstens 25 Aufträge aus.", "Select up to 25 orders.")}
           </p>
         )}
@@ -574,7 +574,7 @@ function ScopedDeliveryBatchAction({
             )}
             {view.kind === "history" && (
               <>
-                <h3 ref={heading} tabIndex={-1} className="font-semibold">
+                <h3 ref={heading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
                   {L("Gespeicherte Stapel", "Saved delivery batches")}
                 </h3>
                 {pending && !history && (
@@ -598,13 +598,13 @@ function ScopedDeliveryBatchAction({
                     {history.map((item) => (
                       <li
                         key={item.id}
-                        className="panel flex min-w-0 flex-wrap items-center justify-between gap-2"
+                        className="panel flex min-w-0 flex-wrap items-center justify-between gap-ods-8"
                       >
                         <div className="min-w-0">
                           <time dateTime={item.createdAt}>
                             {created.format(new Date(item.createdAt))}
                           </time>
-                          <p className="text-sm">
+                          <p className="text-ods-label">
                             {summarize(item.counts, L, locale)}
                           </p>
                         </div>
@@ -612,7 +612,7 @@ function ScopedDeliveryBatchAction({
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="min-h-11 sm:min-h-9"
+                          className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                           disabled={pending}
                           data-testid="sales-delivery-batch-run"
                           data-batch-id={item.id}
@@ -636,18 +636,18 @@ function ScopedDeliveryBatchAction({
             )}
             {view.kind === "batch" && batch && (
               <>
-                <h3 ref={heading} tabIndex={-1} className="font-semibold">
+                <h3 ref={heading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
                   {L("Lieferung je Auftrag", "Delivery by order")}
                 </h3>
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm" role="status">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-ods-8">
+                  <p className="text-ods-label" role="status">
                     {summarize(counts, L, locale)}
                   </p>
                   {!!ready.length && (
                     <Button
                       type="button"
                       disabled={pending}
-                      className="min-h-11 sm:min-h-9"
+                      className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                       onClick={() => book(ready)}
                     >
                       {L(
@@ -691,7 +691,7 @@ function ScopedDeliveryBatchAction({
                         <FollowupReview
                           summary={
                             <>
-                              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                              <div className="flex min-w-0 flex-wrap items-center justify-between gap-ods-8">
                                 <strong className="[overflow-wrap:anywhere]">
                                   {entry.reference ??
                                     entry.preview?.orderReference ??
@@ -703,7 +703,7 @@ function ScopedDeliveryBatchAction({
                                     : statusText(status, L)}
                                 </Badge>
                               </div>
-                              {reason && <p className="text-sm">{reason}</p>}
+                              {reason && <p className="text-ods-label">{reason}</p>}
                               {preview && (
                                 <EntryPreviewMetrics
                                   preview={preview}
@@ -712,8 +712,8 @@ function ScopedDeliveryBatchAction({
                                 />
                               )}
                               {status === "succeeded" && entry.delivery && (
-                                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                                  <span className="text-sm [overflow-wrap:anywhere]">
+                                <div className="flex min-w-0 flex-wrap items-center gap-ods-8">
+                                  <span className="text-ods-label [overflow-wrap:anywhere]">
                                     {entry.delivery.reference}
                                   </span>
                                   {!pending && (
@@ -721,7 +721,7 @@ function ScopedDeliveryBatchAction({
                                       asChild
                                       size="sm"
                                       variant="outline"
-                                      className="min-h-11 sm:min-h-9"
+                                      className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                                     >
                                       <AppLink
                                         href={`${hrefOf("sales-record")}?${new URLSearchParams({ kind: "delivery", id: entry.delivery.id })}`}
@@ -735,7 +735,7 @@ function ScopedDeliveryBatchAction({
                                   )}
                                 </div>
                               )}
-                              <div className="flex flex-wrap gap-2 empty:hidden">
+                              <div className="flex flex-wrap gap-ods-8 empty:hidden">
                                 {status === "unknown" &&
                                   !entry.queued &&
                                   entry.attemptId &&
@@ -744,7 +744,7 @@ function ScopedDeliveryBatchAction({
                                       type="button"
                                       size="sm"
                                       variant="outline"
-                                      className="min-h-11 sm:min-h-9"
+                                      className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                                       disabled={pending}
                                       onClick={() => reconcile(entry)}
                                     >
@@ -756,7 +756,7 @@ function ScopedDeliveryBatchAction({
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    className="min-h-11 sm:min-h-9"
+                                    className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                                     disabled={pending}
                                     onClick={() => previewRetry(entry)}
                                   >
@@ -767,7 +767,7 @@ function ScopedDeliveryBatchAction({
                                   <Button
                                     type="button"
                                     size="sm"
-                                    className="min-h-11 sm:min-h-9"
+                                    className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                                     disabled={pending}
                                     onClick={() => book([entry])}
                                   >
@@ -867,8 +867,8 @@ function EntryPreviewPositions({ preview, L, locale }: EntryPreviewProps) {
   return (
     <ul className="divide-y divide-border">
       {preview.lines.map((line) => (
-        <li key={line.lineId} className="grid min-w-0 gap-2 py-2">
-          <strong className="text-sm">{line.description}</strong>
+        <li key={line.lineId} className="grid min-w-0 gap-ods-8 py-ods-8">
+          <strong className="text-ods-label">{line.description}</strong>
           <FollowupMetrics
             items={[
               {

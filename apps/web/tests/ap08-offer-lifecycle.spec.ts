@@ -841,3 +841,97 @@ test("applies and restores a Quick publication with native lifecycle controls at
     expect(archived.status(), await archived.text()).toBe(200);
   }
 });
+
+test("restores filters and focus and converts a two-position offer once", async ({ page }) => {
+  const { offers, api, customerId, serviceArticleId } = fixture();
+  const base = `${api}/finance/sales/offers`;
+  const reference = `ODS-OFFER-${randomUUID().slice(0, 8)}`;
+  const lines = [
+    { id: randomUUID(), quantity: 2, unitNet: "30.00", discountBasisPoints: 0 },
+    { id: randomUUID(), quantity: 1, unitNet: "20.00", discountBasisPoints: 1000 },
+  ].map((line, index) => ({
+    ...line,
+    articleId: serviceArticleId,
+    description: `Synthetic offer position ${index + 1}`,
+    unit: "hour",
+    taxBasisPoints: 1900,
+  }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const saved = await body<OfferIdentity>(
+    await mutate(page, base, {
+      customerId,
+      externalKey: reference,
+      lifecycle: "draft",
+      revision: 1,
+      validThrough: new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10),
+      snapshot: {
+        businessType: "B2B",
+        currency: "EUR",
+        destination: { kind: "service", country: "DE" },
+        recipient: {
+          name: "Synthetic filtered offer customer",
+          address: "9 Offer Road, Berlin",
+          country: "DE",
+        },
+        lines,
+      },
+    }),
+  );
+
+  await page.goto(offers);
+  const filters = page.getByRole("group", { name: "Offer filters", exact: true });
+  const search = filters.getByRole("searchbox", { name: "Search offers" });
+  await search.fill(reference);
+  await search.press("Enter");
+  await filters.getByRole("button", { name: /^Drafts\b/ }).click();
+  const listing = page.getByTestId("sales-offers-table");
+  const link = listing.getByRole("link", { name: reference, exact: true });
+  await expect(link).toBeVisible();
+  await page.setViewportSize({ width: 1020, height: 900 });
+  await expect(
+    filters.getByRole("combobox", { name: "Offer status", exact: true }),
+  ).toHaveValue("draft");
+  await page.setViewportSize({ width: 1021, height: 900 });
+  await expect(filters.getByRole("button", { name: /^Drafts\b/ })).toHaveAttribute(
+    "aria-pressed", "true",
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await link.press("Enter");
+
+  // The full editor can return through the saved list context.
+  await page.getByRole("link", { name: "Back to offers", exact: true }).click();
+  await expect(search).toHaveValue(reference);
+  await expect(link).toBeFocused();
+  await filters.getByRole("button", { name: "Clear filters", exact: true }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
+  await expect(filters.getByRole("button", { name: /^All offers\b/ })).toHaveAttribute(
+    "aria-pressed", "true",
+  );
+
+  const route = `${offers.replace(/\/offers$/, "/record")}?kind=offer&id=${saved.id}`;
+  await body(await mutate(page, `${base}/${saved.id}/release`, { confirmed: true }));
+  await page.goto(route);
+  await action(page, full(page), "Record acceptance", `${base}/${saved.id}/accept`);
+  await full(page).getByRole("button", { name: "Create order", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create order", exact: true });
+  const review = dialog.getByTestId("sales-offer-conversion-review");
+  await expect(
+    review.getByRole("table", { name: "Offer line items", exact: true }),
+  ).toBeVisible();
+  await expect(
+    review.getByRole("columnheader", { name: "Discount", exact: true }),
+  ).toBeVisible();
+  await expect(review).toContainText("92.82 EUR");
+
+  const conversion = `${base}/${saved.id}/order`;
+  const converted = postResponse(page, conversion);
+  await dialog.getByRole("button", { name: "Confirm", exact: true }).click();
+  const order = await body<{ id: string; lines: unknown[] }>(await converted);
+  expect(order.lines).toMatchObject([
+    { sourceOfferLineId: lines[0]!.id, unitNet: "30.00", quantity: 2 },
+    { sourceOfferLineId: lines[1]!.id, unitNet: "18.00", quantity: 1, taxBasisPoints: 1900 },
+  ]);
+  expect(await body(await mutate(page, conversion, {}))).toMatchObject({ id: order.id });
+});

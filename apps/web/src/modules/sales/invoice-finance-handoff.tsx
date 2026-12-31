@@ -156,7 +156,7 @@ export function InvoiceFinanceHandoff({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
         onClick={() => setOpen(true)}
       >
         {title}
@@ -234,7 +234,7 @@ export function InvoiceFinanceHandoff({
                 </label>
               ))
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-ods-8">
               <Button
                 type="button"
                 variant="outline"

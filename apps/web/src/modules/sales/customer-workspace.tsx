@@ -24,10 +24,13 @@ import {
   Input,
   Loading,
   Modal,
+  Checkbox,
+  Select,
 } from "@/components/ui/primitives";
 import { ApiError, patch, post, put, useResource } from "@/lib/api";
 import { accessReaches, moduleUsable } from "@/platform/shell/routes";
 import { useShell } from "@/platform/shell/shell-context";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { PageHead } from "@/platform/ui/collection";
 import { AppLink } from "@/platform/ui/app-link";
 import {
@@ -73,7 +76,6 @@ import {
   customerChanges,
   customerStatus,
   newCustomerDraft,
-  selectClass,
   type Customer,
   type CustomerDraft,
   type CustomerSection,
@@ -828,7 +830,7 @@ function ScopedCustomers() {
     selected && studio.loading && !studio.layout ? (
       <Loading />
     ) : selected ? (
-      <div ref={recordContent} className="space-y-4">
+      <div ref={recordContent} className="space-y-[var(--ods-space-16)]">
         {section === "general" && <OrderReviewHold kind="customer" id={selected.id} />}
         {!studio.layout && section === "general" && PartnerOverview && (
           <PartnerOverview partnerId={selected.partnerId} />
@@ -1033,11 +1035,11 @@ function ScopedCustomers() {
   );
 
   const groupFilter = (
-    <div className="grid min-w-0 gap-2" key="groupId">
-      <label className="grid min-w-0 gap-1">
+    <div className="grid min-w-0 gap-ods-8" key="groupId">
+      <label className="grid min-w-0 gap-ods-4">
         {L("Gruppe", "Group")}
-        <select
-          className={selectClass}
+        <Select
+          density="compact"
           value={group}
           onChange={(event) => {
             const value = event.currentTarget.value;
@@ -1060,10 +1062,10 @@ function ScopedCustomers() {
               {item.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {(groups.data?.total ?? 0) > 100 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-ods-8">
           <Button
             type="button"
             variant="outline"
@@ -1132,10 +1134,10 @@ function ScopedCustomers() {
     </Alert>
   );
   const activeFilter = (
-    <label className="grid min-w-0 gap-1" key="active">
+    <label className="grid min-w-0 gap-ods-4" key="active">
       {L("Kundenstatus", "Customer status")}
-      <select
-        className={selectClass}
+      <Select
+        density="compact"
         value={active}
         onChange={(event) => {
           const value = event.currentTarget.value;
@@ -1148,13 +1150,14 @@ function ScopedCustomers() {
         <option value="">{L("Alle", "All")}</option>
         <option value="true">{customerStatus(true, L)}</option>
         <option value="false">{customerStatus(false, L)}</option>
-      </select>
+      </Select>
     </label>
   );
   const searchFilter = (
     <form
       key="q"
-      className="flex min-w-0 flex-wrap items-end gap-2"
+      role="search"
+      className="flex min-w-0 flex-wrap items-end gap-ods-8"
       onSubmit={(event) => {
         event.preventDefault();
         changeList(() => {
@@ -1163,16 +1166,17 @@ function ScopedCustomers() {
         });
       }}
     >
-      <label className="grid min-w-0 flex-1 gap-1">
+      <label className="grid min-w-0 flex-1 gap-ods-4">
         {L("Name oder Kundennummer", "Name or customer number")}
         <Input
           type="search"
+          density="compact"
           maxLength={160}
           value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </label>
-      <Button type="submit" variant="outline">
+      <Button type="submit" variant="outline" size="sm">
         {L("Suchen", "Search")}
       </Button>
     </form>
@@ -1201,6 +1205,7 @@ function ScopedCustomers() {
       ) : (
         <div ref={tableRegion} className="min-w-0">
           <ConfigurableTable
+            density="compact"
             label={title}
             rows={list?.items ?? []}
             columns={tableColumns}
@@ -1309,7 +1314,7 @@ function ScopedCustomers() {
         </div>
       )}
       {list && list.total > list.pageSize && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-ods-8">
           <Button
             type="button"
             variant="outline"
@@ -1335,7 +1340,7 @@ function ScopedCustomers() {
     </>
   );
   const quickTitle = (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-ods-8">
       <strong className="wrap-anywhere">
         {selected?.name ?? L("Kundenprofil", "Customer profile")}
       </strong>
@@ -1398,7 +1403,7 @@ function ScopedCustomers() {
       masterRef={masterRegion}
       detail={
         activeId ? (
-          <div className="space-y-3 p-3">
+          <div className="space-y-[var(--ods-space-12)] p-[var(--ods-space-12)]">
             {studioEnabled && !groupEditor && feedback}
             {studio.layout ||
             (studioEnabled && (!selected || studio.loading)) ? (
@@ -1430,7 +1435,7 @@ function ScopedCustomers() {
     <RecordWorkspace
       navigation={
         groupManagement ? null : full ? (
-          <aside className="space-y-3" aria-label={sectionName}>
+          <aside className="space-y-[var(--ods-space-12)]" aria-label={sectionName}>
             <Button
               type="button"
               variant="outline"
@@ -1447,7 +1452,7 @@ function ScopedCustomers() {
               : selected &&
                 !studio.loading && (
                   <>
-                    <div className="grid gap-1 max-[760px]:hidden">
+                    <div className="grid gap-ods-4 max-[760px]:hidden">
                       {tabs.map((tab) => (
                         <Button
                           key={tab.id}
@@ -1461,10 +1466,10 @@ function ScopedCustomers() {
                         </Button>
                       ))}
                     </div>
-                    <label className="hidden gap-1 max-[760px]:grid">
+                    <label className="hidden gap-ods-4 max-[760px]:grid">
                       {sectionName}
-                      <select
-                        className="input"
+                      <Select
+                        density="compact"
                         value={section}
                         onChange={(event) => {
                           const next = tabs.find(
@@ -1478,7 +1483,7 @@ function ScopedCustomers() {
                             {tab.label}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                   </>
                 )}
@@ -1486,7 +1491,7 @@ function ScopedCustomers() {
         ) : tableLayout ? null : (
           <>
             <aside
-              className="mt-3 grid gap-3"
+              className="mt-[var(--ods-space-12)] grid gap-ods-12"
               aria-label={L("Kundenfilter", "Customer filters")}
             >
               {groupFilter}
@@ -1504,37 +1509,36 @@ function ScopedCustomers() {
           >
             <ErpPageStar />
           </PageHead>
-          <section className="panel grid gap-3 p-4">
+          <section className="panel grid gap-ods-12 p-[var(--ods-space-16)]">
             {groups.loading
               ? <Loading label={L("Kundengruppen werden geladen …", "Loading customer groups…")} />
               : groupFilter}
-            <div className="flex flex-wrap gap-2">{groupActions}</div>
+            <div className="flex flex-wrap gap-ods-8">{groupActions}</div>
             {groupError}
             {!groupEditor && feedback}
           </section>
         </>
       ) : full ? (
         <>
-          <div className="page-head">
-            <div className="min-w-0">
-              <h1 className="wrap-anywhere" tabIndex={-1} ref={heading}>
-                {selected?.name ?? L("Kundenprofil", "Customer profile")}
-              </h1>
-              {selected && (
-                <p>
-                  {L("Kundennummer", "Customer number")}{" "}
-                  {selected.formattedNumber ?? selected.number} · {statusText}
-                </p>
-              )}
-            </div>
-            <div className="page-actions">
-              {profilePicker}
-              {partnerLink}
-              {offerLink}
-              {newOrderAction}
-              {studioTools}
-            </div>
-          </div>
+          <PageHead
+            title={selected?.name ?? L("Kundenprofil", "Customer profile")}
+            headingProps={{ className: "wrap-anywhere", tabIndex: -1, ref: heading }}
+            description={selected && (
+              <>
+                {L("Kundennummer", "Customer number")}{" "}
+                {selected.formattedNumber ?? selected.number} · {statusText}
+              </>
+            )}
+            actions={
+              <>
+                {profilePicker}
+                {partnerLink}
+                {offerLink}
+                {newOrderAction}
+                {studioTools}
+              </>
+            }
+          />
           {selected && !studio.layout && !studio.loading && (
             <h2>{tabs.find((tab) => tab.id === section)?.label}</h2>
           )}
@@ -1543,79 +1547,82 @@ function ScopedCustomers() {
         </>
       ) : (
         <>
-          <div className="page-head">
-            <div>
-              <h1 tabIndex={-1} ref={heading}>
-                {title}
-              </h1>
-            </div>
-            <div className="page-actions">
-              <ErpPageStar />
-              {profilePicker}
-              {write &&
-                (listLoading ||
-                  Boolean(list?.total) ||
-                  hasFilters ||
-                  Boolean(listError && listError.status !== 403)) && (
-                  <Button type="button" onClick={openCreate}>
-                    {createLabel}
-                  </Button>
+          <PageHead
+            title={title}
+            headingProps={{ tabIndex: -1, ref: heading }}
+            actions={
+              <>
+                <ErpPageStar />
+                {profilePicker}
+                {write &&
+                  (listLoading ||
+                    Boolean(list?.total) ||
+                    hasFilters ||
+                    Boolean(listError && listError.status !== 403)) && (
+                    <Button type="button" onClick={openCreate}>
+                      {createLabel}
+                    </Button>
+                  )}
+                {write && (
+                  <details>
+                    <summary className="flex min-h-[var(--ods-mobile-touch-target)] cursor-pointer items-center text-ods-label [font-weight:var(--ods-weight-medium)]">
+                      {L("Kundeneinstellungen", "Customer settings")}
+                    </summary>
+                    <div className="flex flex-wrap items-center gap-ods-8">
+                      {owner && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => configure(() => setNumbering(true))}
+                        >
+                          {L("Kundennummernkreis", "Customer numbering")}
+                        </Button>
+                      )}
+                      {owner && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => configure(() => setTerritories(true))}
+                        >
+                          {L(
+                            "Vertriebsgebiete verwalten",
+                            "Manage sales territories",
+                          )}
+                        </Button>
+                      )}
+                      {groupActions}
+                    </div>
+                  </details>
                 )}
-              {write && (
-                <details>
-                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
-                    {L("Kundeneinstellungen", "Customer settings")}
-                  </summary>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {owner && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => configure(() => setNumbering(true))}
-                      >
-                        {L("Kundennummernkreis", "Customer numbering")}
-                      </Button>
-                    )}
-                    {owner && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => configure(() => setTerritories(true))}
-                      >
-                        {L(
-                          "Vertriebsgebiete verwalten",
-                          "Manage sales territories",
-                        )}
-                      </Button>
-                    )}
-                    {groupActions}
-                  </div>
-                </details>
-              )}
-            </div>
-          </div>
+              </>
+            }
+          />
           {groupError}
-          {tableLayout ? (
-            <div className="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-              <StudioNativeFilters
-                filters={tableLayout.filters}
-                locale={locale}
-                groupClassName="grid gap-3 md:grid-cols-3"
-              >
-                {searchFilter}
-                {groupFilter}
-                {activeFilter}
-              </StudioNativeFilters>
-            </div>
-          ) : (
-            searchFilter
-          )}
+          <Toolbar
+            label={L("Kundenfilter", "Customer filters")}
+            filters={
+              tableLayout ? (
+                <div className="grid min-w-0 flex-1 items-end gap-ods-12 orbit-sales-review-fields-wide:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                  <StudioNativeFilters
+                    filters={tableLayout.filters}
+                    locale={locale}
+                    groupClassName="grid gap-ods-12 orbit-sales-review-fields-wide:grid-cols-3"
+                  >
+                    {searchFilter}
+                    {groupFilter}
+                    {activeFilter}
+                  </StudioNativeFilters>
+                </div>
+              ) : searchFilter
+            }
+          />
           {tableLayout && (
             <StudioTableTools
               model={studioTable}
               locale={locale}
               returnTo={customerHref}
               guardViewChange={transition.run}
+              compact
             />
           )}
           {!tableLayout && preferences.saveError && (
@@ -1693,14 +1700,14 @@ function ScopedCustomers() {
           }}
         >
           {feedback}
-          <form className="grid gap-3" onSubmit={submitGroup}>
+          <form className="grid gap-ods-12" onSubmit={submitGroup}>
             {groupEditor === "new" && (
-              <label className="grid gap-1">
+              <label className="grid gap-ods-4">
                 {L("Code", "Code")}
                 <Input name="code" required maxLength={32} />
               </label>
             )}
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Name", "Name")}
               <Input
                 name="name"
@@ -1709,7 +1716,7 @@ function ScopedCustomers() {
                 defaultValue={groupEditor === "new" ? "" : groupEditor.name}
               />
             </label>
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Beschreibung", "Description")}
               <Input
                 name="description"
@@ -1720,7 +1727,7 @@ function ScopedCustomers() {
               />
             </label>
             {groupEditor !== "new" && (
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-ods-8">
                 <input
                   name="active"
                   type="checkbox"

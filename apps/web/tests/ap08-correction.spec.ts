@@ -152,6 +152,15 @@ test("corrects a partially paid invoice, preserves the payment and shows its usa
     .selectOption("quantity");
   const correctionDate =
     originalReturn?.record.receivedAt?.slice(0, 10) ?? date;
+  if (correctionDate !== date) {
+    await body(
+      await mutate(page, finance + "/fx-rates", {
+        date: correctionDate,
+        currency: "USD",
+        perEur: "1.100000",
+      }),
+    );
+  }
   await dialog
     .getByLabel("Correction date", { exact: true })
     .fill(correctionDate);

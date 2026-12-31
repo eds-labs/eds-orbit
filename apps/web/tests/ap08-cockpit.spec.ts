@@ -597,9 +597,10 @@ test("switches the cockpit to the current project and hides unavailable module c
   await expect(table(page)).toContainText(original.externalKey);
   await expect(deliveryMetric(page)).toBeVisible();
 
+  await page.getByRole("button", { name: "Switch Orbit area", exact: true }).click();
   await page
+    .getByRole("dialog", { name: "Switch Orbit area", exact: true })
     .getByRole("combobox", { name: "Project", exact: true })
-    .first()
     .selectOption(draftProjectId);
   await expect(page).toHaveURL(new RegExp(`/p/${draftProjectId}/`, "u"));
   const otherSales = `/p/${draftProjectId}/sales`;

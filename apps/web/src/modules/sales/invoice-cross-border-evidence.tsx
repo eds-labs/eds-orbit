@@ -170,13 +170,13 @@ function DeliveryEvidence({
   return (
     <fieldset className="work-stack min-w-0">
       <legend>{delivery.reference}</legend>
-      <p className="text-sm">
+      <p className="text-ods-label">
         {delivery.transportConfirmed
           ? L("Liefernachweis bestätigt", "Delivery evidence confirmed")
           : L("Liefernachweis offen", "Delivery evidence pending")}
         {vatLabel ? " · " + vatLabel : ""}
       </p>
-      <p className="text-sm">
+      <p className="text-ods-label">
         {L("Liefertag", "Delivery date")}{" "}
         <time dateTime={delivery.deliveredOn}>{delivery.deliveredOn}</time>
         {delivery.invoiceBy && (
@@ -269,7 +269,7 @@ function DeliveryEvidence({
               setConfirmed(false);
             }}
           />
-          <label className="flex items-start gap-2">
+          <label className="flex items-start gap-ods-8">
             <input
               type="checkbox"
               checked={confirmed}
@@ -322,7 +322,7 @@ export function InvoiceCrossBorderEvidence({
       className="work-stack"
       aria-label={L("Nachweise zur Steuerbefreiung", "VAT exemption evidence")}
     >
-      <h3 className="font-semibold">
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">
         {status.treatment === "intra_community"
           ? L("Innergemeinschaftliche Lieferung", "Intra-Community supply")
           : L("Ausfuhrlieferung", "Export")}

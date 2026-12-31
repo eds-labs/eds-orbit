@@ -356,9 +356,10 @@ test(
     await openOrbit(page, orbit.studio, { appearance: "dark", locale: "en" });
     await expect(page.getByText("Layout name", { exact: true })).toBeVisible();
     const editor = page.getByRole("region", { name: "Layout editor" });
-    await expect(
-      editor.getByRole("region", { name: "Component library" }),
-    ).toBeVisible();
+    const components = editor.getByRole("button", {
+      name: "Components",
+      exact: true,
+    });
     const desktopCanvas = editor.getByRole("button", {
       name: "Switch to Desktop viewport",
     });
@@ -369,6 +370,14 @@ test(
       editor
         .frameLocator("iframe")
         .getByRole("heading", { name: "Master data Default" }),
+    ).toBeVisible();
+    if ((await components.getAttribute("aria-pressed")) !== "true") {
+      await components.click();
+      await page.mouse.move(0, 0);
+    }
+    await expect(components).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      editor.getByRole("searchbox", { name: "Find fields and components" }),
     ).toBeVisible();
     await screenshot(
       page,

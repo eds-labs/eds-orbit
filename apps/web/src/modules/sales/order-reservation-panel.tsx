@@ -49,7 +49,7 @@ export function ReservationAvailability({
   );
   return (
     <div className="work-stack min-w-0">
-      <dl className="record-detail grid min-w-0 gap-2 sm:grid-cols-3">
+      <dl className="record-detail grid min-w-0 gap-ods-8 orbit-shell-desktop:grid-cols-3">
         <div>
           <dt>{de ? "Offene Menge" : "Outstanding quantity"}</dt>
           <dd className="[overflow-wrap:anywhere]">{quantity(line.open)}</dd>
@@ -150,7 +150,7 @@ function ReservationOverview({
       data-testid="sales-order-reservations"
     >
       {!fallback && (
-        <h3 className="font-semibold">{reservationTitle(locale)}</h3>
+        <h3 className="[font-weight:var(--ods-weight-semibold)]">{reservationTitle(locale)}</h3>
       )}
       {error ? (
         <Alert kind={cannotRead ? "info" : "error"}>
@@ -165,7 +165,7 @@ function ReservationOverview({
           </p>
           {!cannotRead && (
             <Button
-              className="mt-2"
+              className="mt-ods-8"
               size="sm"
               variant="outline"
               onClick={resource.refresh}
@@ -204,7 +204,7 @@ function ReservationOverview({
           <ul className="work-stack min-w-0">
             {data.lines.map((line) => (
               <li className="panel work-stack min-w-0" key={line.lineId}>
-                <h4 className="font-semibold [overflow-wrap:anywhere]">
+                <h4 className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
                   {line.description}
                 </h4>
                 <ReservationAvailability line={line} locale={locale} />
@@ -251,11 +251,11 @@ export function OrderReservationPanel({
       className="panel min-w-0"
       onToggle={(event) => setOpened(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-semibold">
+      <summary className="cursor-pointer [font-weight:var(--ods-weight-semibold)]">
         {reservationTitle(locale)}
       </summary>
       {opened && (
-        <div className="pt-3">
+        <div className="pt-ods-12">
           <ReservationOverview
             orderId={orderId}
             reference={reference}

@@ -26,11 +26,11 @@ export function OrderRevisionHistory({
       className="panel min-w-0"
       onToggle={(event) => setOpened(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-semibold">
+      <summary className="cursor-pointer [font-weight:var(--ods-weight-semibold)]">
         {locale === "de" ? "Auftragshistorie" : "Order history"}
       </summary>
       {opened && (
-        <div className="pt-3">
+        <div className="pt-ods-12">
           <RevisionList orderId={orderId} hideHeading />
         </div>
       )}
@@ -64,7 +64,7 @@ function RevisionList({
       aria-label={label}
       data-testid="sales-order-revision-history"
     >
-      {!hideHeading && <h3 className="font-semibold">{label}</h3>}
+      {!hideHeading && <h3 className="[font-weight:var(--ods-weight-semibold)]">{label}</h3>}
       {error ? (
         <Alert kind="error">
           <p>
@@ -100,7 +100,7 @@ function RevisionList({
           </ul>
           {(data.total > data.pageSize || data.page > 1) && (
             <nav
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-ods-8"
               aria-label={L(
                 "Seiten der Auftragshistorie",
                 "Order history pages",
@@ -156,9 +156,9 @@ function RevisionEntry({
           </time>
           {row.actorName && <span> · {row.actorName}</span>}
         </summary>
-        <p className="pt-2 [overflow-wrap:anywhere]">{row.reason}</p>
+        <p className="pt-ods-8 [overflow-wrap:anywhere]">{row.reason}</p>
         {open && (
-          <div className="pt-3">
+          <div className="pt-ods-12">
             <OrderRevisionComparison change={row} locale={locale} />
           </div>
         )}

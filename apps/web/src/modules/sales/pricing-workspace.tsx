@@ -12,10 +12,15 @@ import {
   Empty,
   Input,
   Loading,
+  Checkbox,
+  Select,
 } from "@/components/ui/primitives";
 import { put, useResource } from "@/lib/api";
+import { formatDateOnly } from "@/lib/date-only";
 import { salesPricingId, salesPricingSection } from "@/platform/erp/navigation";
 import { ErpPageStar } from "@/platform/erp/workspace";
+import { DateField } from "@/components/ui/date-field";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { PageHead } from "@/platform/ui/collection";
 import {
   ConfigurableTable,
@@ -58,7 +63,6 @@ const bulkSelectionLimit = priceChangeLimit;
 type Rule = SalesPriceRuleRevision & {
   article?: { sku: string; name: string } | null;
 };
-const selectClass = "min-h-11 rounded border border-border bg-background px-2";
 type Column =
   (typeof salesPriceRuleColumn.enum)[keyof typeof salesPriceRuleColumn.enum];
 const defaultView: TableView<Column> = {
@@ -104,6 +108,8 @@ function ScopedPricing({
   const shell = useShell();
   const { owner, write } = useFinanceAccess();
   const L: L10n = (de, en) => (locale === "de" ? de : en);
+  const range = ({ validFrom, validUntil }: { validFrom: string; validUntil: string | null }) =>
+    `${formatDateOnly(validFrom, locale)} – ${validUntil ? formatDateOnly(validUntil, locale) : "∞"}`;
   const [mode, setMode] = useState<Mode>(section);
   const [query, setQuery] = useState("");
   const [extendedFilters, setExtendedFilters] = useState<
@@ -306,7 +312,7 @@ function ScopedPricing({
     (!conditionMode || owner);
   const hasDetail = Boolean(activeRule || (mode === "lists" && selectedList));
   const controls = (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-ods-8">
       {canEdit && (
         <Button
           variant="outline"
@@ -330,7 +336,7 @@ function ScopedPricing({
       {tab === "details" && (
         <>
           {activeRule ? (
-            <dl className="mb-3 grid gap-2 sm:grid-cols-2">
+            <dl className="mb-[var(--ods-space-12)] grid gap-ods-8 sm:grid-cols-2">
               <div>
                 <dt>{L("Regelart", "Rule type")}</dt>
                 <dd>{priceKindLabel(activeRule.kind, L)}</dd>
@@ -372,7 +378,7 @@ function ScopedPricing({
             </dl>
           ) : (
             selectedList && (
-              <p className="mb-3">
+              <p className="mb-[var(--ods-space-12)]">
                 {selectedList.code} · {selectedList.currency} ·{" "}
                 {range(selectedList)} · {L("Version", "Revision")}{" "}
                 {selectedList.version}
@@ -390,13 +396,13 @@ function ScopedPricing({
           )}
           {history.path === historyPath && history.data && (
             <>
-              <ul className="grid gap-3">
+              <ul className="grid gap-ods-12">
                 {history.data.items.map((row, index, revisions) => {
                   const previous = revisions[index + 1];
                   return (
                     <li
                       key={row.id}
-                      className="rounded border border-border p-3"
+                      className="rounded-ods-control border border-border p-[var(--ods-space-12)]"
                     >
                       <strong>
                         {L("Version", "Revision")} {row.version}
@@ -413,7 +419,7 @@ function ScopedPricing({
                         · {row.currency} · {range(row)}
                       </p>
                       {previous && (
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-ods-label text-ods-muted-text">
                           {L("Vorherige Revision", "Previous revision")}{" "}
                           {previous.version} ·{" "}
                           {"value" in previous
@@ -421,7 +427,7 @@ function ScopedPricing({
                             : previous.name}
                         </p>
                       )}
-                      <p className="break-all text-sm">
+                      <p className="break-all text-ods-label">
                         {L("Bearbeitet durch", "Recorded by")} {row.recordedBy}{" "}
                         ·{" "}
                         {new Intl.DateTimeFormat(locale, {
@@ -445,7 +451,7 @@ function ScopedPricing({
     <RecordWorkspace
       navigation={
         full ? (
-          <div className="grid gap-2">
+          <div className="grid gap-ods-8">
             <Button
               variant="outline"
               type="button"
@@ -464,9 +470,9 @@ function ScopedPricing({
             ))}
           </div>
         ) : (
-          <div className="grid min-w-0 gap-3">
+          <div className="grid min-w-0 gap-ods-12">
             <nav
-              className="grid gap-1"
+              className="grid gap-ods-4"
               aria-label={L("Preisbereiche", "Pricing sections")}
             >
               {(
@@ -507,7 +513,7 @@ function ScopedPricing({
             </nav>
             {mode === "lists" && (
               <>
-                <label className="grid gap-1">
+                <label className="grid gap-ods-4">
                   {L("Preisliste suchen", "Find price list")}
                   <Input
                     value={query}
@@ -519,10 +525,11 @@ function ScopedPricing({
                     }}
                   />
                 </label>
-                <label className="grid min-w-0 gap-1">
+                <label className="grid min-w-0 gap-ods-4">
                   {L("Preislisten sortieren", "Sort price lists")}
-                  <select
-                    className={selectClass + " min-w-0 w-full"}
+                  <Select
+                    density="compact"
+                    className="min-w-0 w-full"
                     value={listSort}
                     onChange={(event) => {
                       setListSort(event.target.value);
@@ -549,12 +556,13 @@ function ScopedPricing({
                     <option value="currency:desc">
                       {L("Währung absteigend", "Currency descending")}
                     </option>
-                  </select>
+                  </Select>
                 </label>
-                <label className="grid min-w-0 gap-1 overflow-clip [overflow-clip-margin:6px]">
+                <label className="grid min-w-0 gap-ods-4 overflow-clip [overflow-clip-margin:6px]">
                   {L("Preisliste", "Price list")}
-                  <select
-                    className={selectClass + " min-w-0 w-full truncate"}
+                  <Select
+                    density="compact"
+                    className="min-w-0 w-full truncate"
                     value={selectedList?.listId ?? ""}
                     onChange={(event) => selectBook(event.target.value)}
                   >
@@ -566,7 +574,7 @@ function ScopedPricing({
                         {book.code} · {book.name} · {book.currency}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 {lists.errorPath === listPath && lists.error && (
                   <Alert kind="error">{lists.error.message}</Alert>
@@ -632,7 +640,7 @@ function ScopedPricing({
         <PricingPublicationPanel publication={publication} L={L} />
       )}
       {mode === "changes" ? (
-        <section className="grid gap-3">
+        <section className="grid gap-ods-12">
           {returnMode && (
             <div>
               <Button
@@ -675,7 +683,7 @@ function ScopedPricing({
           L={L}
         />
       ) : full && hasDetail ? (
-        <section className="mt-4 grid gap-4">
+        <section className="mt-[var(--ods-space-16)] grid gap-ods-16">
           {detail}
           {tab === "details" && !activeRule && selectedList && (
             <PriceListDerivations
@@ -689,62 +697,67 @@ function ScopedPricing({
         </section>
       ) : (
         <>
-          <div className="my-4 flex flex-wrap items-end gap-3">
-            <label className="grid gap-1">
-              {L("Währung", "Currency")}
-              <select
-                className={selectClass}
-                value={currency}
-                onChange={(event) => {
-                  setCurrency(event.target.value);
-                  setListId(null);
-                  setListPage(1);
-                  clearRecord();
-                }}
-              >
-                <option value="">{L("Alle", "All")}</option>
-                {salesPriceCurrency.options.map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              {L("Regelart", "Rule type")}
-              <select
-                className={selectClass}
-                value={kind}
-                onChange={(event) => {
-                  setKind(event.target.value);
-                  clearRecord();
-                }}
-              >
-                <option value="">{L("Alle", "All")}</option>
-                {(conditionMode
-                  ? (["price", "discount", "assignment"] as const)
-                  : mode === "lists"
-                    ? (["price"] as const)
-                    : (["price", "retail", "floor"] as const)
-                ).map((value) => (
-                  <option key={value} value={value}>
-                    {priceKindLabel(value, L)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="grid gap-1">
-              {L("Stichtag", "Business date")}
-              <Input
-                type="date"
-                value={on}
-                onChange={(event) => {
-                  setOn(event.target.value);
-                  clearRecord();
-                }}
-              />
-            </label>
-          </div>
+          <Toolbar
+            label={L("Preisfilter", "Price filters")}
+            className="my-[var(--ods-space-16)] items-start"
+            filters={
+              <>
+                <label className="grid gap-ods-4">
+                  {L("Währung", "Currency")}
+                  <Select
+                    density="compact"
+                    value={currency}
+                    onChange={(event) => {
+                      setCurrency(event.target.value);
+                      setListId(null);
+                      setListPage(1);
+                      clearRecord();
+                    }}
+                  >
+                    <option value="">{L("Alle", "All")}</option>
+                    {salesPriceCurrency.options.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="grid gap-ods-4">
+                  {L("Regelart", "Rule type")}
+                  <Select
+                    density="compact"
+                    value={kind}
+                    onChange={(event) => {
+                      setKind(event.target.value);
+                      clearRecord();
+                    }}
+                  >
+                    <option value="">{L("Alle", "All")}</option>
+                    {(conditionMode
+                      ? (["price", "discount", "assignment"] as const)
+                      : mode === "lists"
+                        ? (["price"] as const)
+                        : (["price", "retail", "floor"] as const)
+                    ).map((value) => (
+                      <option key={value} value={value}>
+                        {priceKindLabel(value, L)}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <DateField
+                  label={L("Stichtag", "Business date")}
+                  locale={locale}
+                  density="compact"
+                  value={on}
+                  onChange={(event) => {
+                    setOn(event.currentTarget.value);
+                    clearRecord();
+                  }}
+                />
+              </>
+            }
+          />
           {mode === "lists" && selectedList && (
-            <div className="mb-4">
+            <div className="mb-[var(--ods-space-16)]">
               <PriceListDerivations
                 list={selectedList}
                 write={write}
@@ -772,7 +785,7 @@ function ScopedPricing({
           {rulePath && (
             <>
               <div
-                className="my-3 flex flex-wrap items-center gap-2"
+                className="my-[var(--ods-space-12)] flex flex-wrap items-center gap-ods-8"
                 aria-label={L("Preisauswahl", "Price selection")}
               >
                 <span role="status">
@@ -809,7 +822,7 @@ function ScopedPricing({
                   </Button>
                 )}
                 {stableTotal > bulkSelectionLimit && (
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-ods-label text-ods-muted-text">
                     {L(
                       "Filter neu eingrenzen oder einzelne Regeln auswählen.",
                       "Narrow the filter or select individual rules.",
@@ -856,6 +869,7 @@ function ScopedPricing({
           )}
           {currentRules.length > 0 && (
             <ConfigurableTable
+              density="compact"
               label={L("Preisregeln", "Price rules")}
               rows={currentRules}
               columns={[
@@ -868,10 +882,10 @@ function ScopedPricing({
                       ? `${row.article.sku} · ${row.article.name}`
                       : priceKindLabel(row.kind, L),
                   renderPrimary: (row, value, open) => (
-                    <div className="flex min-w-0 items-center gap-2">
-                      <input
-                        type="checkbox"
-                        className="mx-1 size-4 shrink-0"
+                    <div className="flex min-w-0 items-center gap-ods-8">
+                      <Checkbox
+                        density="compact"
+                        className="mx-[var(--ods-space-4)] shrink-0"
                         aria-label={L(
                           `Regel für ${row.article?.sku ?? row.kind} auswählen`,
                           `Select rule for ${row.article?.sku ?? row.kind}`,
@@ -1016,16 +1030,6 @@ function ScopedPricing({
   );
 }
 
-function range({
-  validFrom,
-  validUntil,
-}: {
-  validFrom: string;
-  validUntil: string | null;
-}) {
-  return `${validFrom} – ${validUntil ?? "∞"}`;
-}
-
 function Pager({
   L,
   data,
@@ -1037,7 +1041,7 @@ function Pager({
 }) {
   if (!data || (data.page === 1 && data.total <= data.pageSize)) return null;
   return (
-    <div className="my-2 flex flex-wrap items-center gap-2">
+    <div className="my-[var(--ods-space-8)] flex flex-wrap items-center gap-ods-8">
       <Button
         variant="ghost"
         type="button"

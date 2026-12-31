@@ -96,9 +96,9 @@ export function OrderInvoiceSources({
             })}
             {!reviewOnly && deliveries.length > 0 && (
               <fieldset className="work-stack">
-                <legend className="font-semibold">{L("Ausgestellte Lieferscheine", "Issued delivery notes")}</legend>
+                <legend className="[font-weight:var(--ods-weight-semibold)]">{L("Ausgestellte Lieferscheine", "Issued delivery notes")}</legend>
                 {deliveries.map(({ id, reference }) => (
-                  <label key={id} className="flex min-h-11 items-center gap-2 [overflow-wrap:anywhere]">
+                  <label key={id} className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8 [overflow-wrap:anywhere]">
                     <input
                       type="checkbox"
                       aria-label={L(`Lieferschein ${reference} auswählen`, `Select delivery ${reference}`)}
@@ -136,7 +136,7 @@ export function OrderInvoiceSources({
             )}
             {proofs.length > 0 && (
               <section className="work-stack">
-                <h3 className="font-semibold">{L("Abrechenbare Leistungsnachweise", "Billable service proofs")}</h3>
+                <h3 className="[font-weight:var(--ods-weight-semibold)]">{L("Abrechenbare Leistungsnachweise", "Billable service proofs")}</h3>
                 <ul className="work-stack">
                   {proofs.map((proof) => (
                     <li key={proof.id}>

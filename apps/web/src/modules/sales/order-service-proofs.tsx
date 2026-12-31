@@ -197,7 +197,7 @@ export function OrderServiceProofs({
                     <tr key={proof.id} data-service-proof-id={proof.id}>
                       <th scope="row" className="[overflow-wrap:anywhere]">
                         {proof.reference}
-                        <span className="muted block text-sm">
+                        <span className="muted block text-ods-label">
                           {lines.get(proof.orderLineId)?.description ??
                             proof.orderLineId}
                           {" · "}
@@ -223,7 +223,7 @@ export function OrderServiceProofs({
                         )}
                       </td>
                       <td>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-ods-8">
                           {(linksByProof.get(proof.reference) ?? []).map((invoice) => {
                             const base = hrefOf("sales-record");
                             const context = new URLSearchParams({
@@ -250,7 +250,7 @@ export function OrderServiceProofs({
                               asChild
                               size="sm"
                               variant="outline"
-                              className="min-h-11 sm:min-h-9"
+                              className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
                             >
                               <AppLink
                                 href={newServiceInvoiceDraftHref(
@@ -272,7 +272,7 @@ export function OrderServiceProofs({
                             </Button>
                           )}
                           {!hasSalesQuantity(proof.availableToInvoice) && (
-                            <span className="muted text-sm">
+                            <span className="muted text-ods-label">
                               {L("Vollständig berechnet", "Fully invoiced")}
                             </span>
                           )}
@@ -409,7 +409,7 @@ export function OrderServiceRecording({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         onClick={() => {
           if (!attempt) {
             setLineId(
@@ -489,7 +489,7 @@ export function OrderServiceRecording({
                   />
                 </label>
                 {selectedLine && (
-                  <p className="muted text-sm">
+                  <p className="muted text-ods-label">
                     {L("Noch zu erbringen", "Remaining to perform")} ·{" "}
                     {quantityText(
                       selectedLine.availableToPerform,
@@ -512,7 +512,7 @@ export function OrderServiceRecording({
                 </label>
               </>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-ods-8">
               <Button
                 type="button"
                 variant="outline"

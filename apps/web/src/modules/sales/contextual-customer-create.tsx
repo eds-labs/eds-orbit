@@ -53,7 +53,7 @@ export function ContextualCustomerCreate({
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-11 self-end"
+          className="min-h-[var(--ods-mobile-touch-target)] self-end"
           data-testid="sales-create-customer"
           disabled={disabled}
           onClick={() => setOpen(true)}

@@ -91,18 +91,40 @@ test("checks purchase cost changes and presents one proposal without editing the
     .click();
   const watches = page.getByRole("region", { name: "Cost watches" });
   await watches.getByRole("button", { name: "New cost watch" }).click();
+  const watchForm = page.locator("form").filter({
+    has: page.getByRole("heading", { name: "Set up cost watch", exact: true }),
+  });
+  const article = watchForm.getByRole("combobox", { name: "Article", exact: true });
+  const targetList = watchForm.getByRole("combobox", {
+    name: "Target price list",
+    exact: true,
+  });
+  await expect(article.locator("option").first()).toHaveText("Select");
+  await expect(targetList.locator("option").first()).toHaveText("Select");
+  await page.mouse.move(0, 0);
+  await watchForm.screenshot({
+    path: testInfo.outputPath("cost-watch-form-light-en.png"),
+    animations: "disabled",
+  });
+  const desktop = page.viewportSize()!;
+  const save = watchForm.getByRole("button", { name: "Save watch", exact: true });
+  for (const width of [320, 390, 760, 761]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement;
+      return scrollWidth - clientWidth;
+    })).toBeLessThanOrEqual(0);
+    await save.scrollIntoViewIfNeeded();
+    await expect(save).toBeInViewport();
+  }
+  await page.setViewportSize(desktop);
   await page.getByLabel("Search article", { exact: true }).fill(sku);
-  const article = page.getByRole("combobox", { name: "Article", exact: true });
   expect(
     await article.selectOption({
       label: `${sku} · Synthetic observed article`,
     }),
   ).toEqual([id]);
   await page.getByLabel("Search target price list", { exact: true }).fill(sku);
-  const targetList = page.getByRole("combobox", {
-    name: "Target price list",
-    exact: true,
-  });
   expect(
     await targetList.selectOption({
       label: `${sku} · Synthetic price watch list`,
@@ -115,7 +137,7 @@ test("checks purchase cost changes and presents one proposal without editing the
     .getByRole("combobox", { name: "Purchase cost basis", exact: true })
     .selectOption("manual");
   await page.getByLabel("Reason", { exact: true }).fill(reason);
-  await page.getByRole("button", { name: "Save watch" }).click();
+  await save.click();
   const detail = page.getByRole("region", { name: "Proposal history" });
   await expect(
     detail.getByText("No change in cost has been detected yet."),

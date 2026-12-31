@@ -221,7 +221,7 @@ export function SalesDirectFulfillmentStatus({
           )}
         </Alert>
       )}
-      {blocked && <p className="muted text-sm">{blocked}</p>}
+      {blocked && <p className="muted text-ods-label">{blocked}</p>}
       {fulfillment && (
         <>
           <div aria-live="polite">
@@ -481,7 +481,7 @@ function DirectRequestDialog({
       }}
     >
       <form className="work-stack" onSubmit={submit}>
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {L(
             "Der Einkauf erhält den vollständigen Auftrag und das angezeigte Lieferziel.",
             "Purchasing receives the complete order and the destination shown below.",

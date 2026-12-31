@@ -373,14 +373,15 @@ test("requests and decides a native discount approval, invalidates a reviewed pr
           path: testInfo.outputPath("discount-approval-mobile.png"),
         });
     }
-    release = await openRelease(member, draft.id);
-    await expect(release.getByTestId(status)).toContainText(
-      "Synthetic final revision checked",
+    const approvedOrder = await openOrder(member, draft.id);
+    await revealDocumentActions(approvedOrder, releaseName);
+    const released = responseFor(
+      member,
+      `${api}/order-drafts/save-and-release`,
+      "POST",
     );
-    await release
-      .getByRole("button", { name: confirmName, exact: true })
-      .click();
-    await expect(release).toHaveCount(0);
+    await approvedOrder.getByRole("button", { name: releaseName, exact: true }).click();
+    await body(await released);
     expect(
       (await body<SalesRecord>(await member.request.get(record(draft.id))))
         .state,

@@ -121,7 +121,7 @@ export function SalesPositionQuantityError({
 }) {
   const error = salesUnitError(code, locale);
   return error ? (
-    <p role="status" className="text-sm text-destructive">
+    <p role="status" className="text-ods-label text-ods-danger">
       {error}
     </p>
   ) : null;
@@ -157,7 +157,7 @@ export function SalesPositionTotals({
   const quantityError = salesUnitError(current?.errorCode, locale);
   return (
     <section
-      className={compact ? "grid min-w-0 gap-1" : "work-stack min-w-0"}
+      className={compact ? "grid min-w-0 gap-ods-4" : "work-stack min-w-0"}
       aria-label={copy.title}
       data-position-summary={compact ? "" : undefined}
       data-testid="sales-document-totals"
@@ -168,14 +168,14 @@ export function SalesPositionTotals({
       {!quote && (shippingError ? <p role="status">{shippingError}</p> : current?.errorCode === "PRICE_DISCOUNT_INVALID" ? (
         <p role="status">{copy.invalidDiscount}</p>
       ) : quantityError ? null : current ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-ods-8">
           <p role="status">{copy.unavailable}</p>
           <Button type="button" size="sm" variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
         </div>
       ) : (
-        <p role="status" className={compact ? "sr-only" : "text-sm text-muted-foreground"}>
+        <p role="status" className={compact ? "sr-only" : "text-ods-label text-ods-muted-text"}>
           {hasInput ? copy.pending : copy.empty}
         </p>
       ))}
@@ -199,35 +199,35 @@ function SalesPositionTotalsValues({ values, shipping, locale, compact, primary 
     <dl
       className={
         compact
-          ? "flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums"
-          : "grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-4"
+          ? "flex min-w-0 flex-wrap gap-x-ods-12 gap-y-ods-4 text-ods-label tabular-nums"
+          : "grid min-w-0 grid-cols-2 gap-ods-12 sm:grid-cols-4"
       }
       data-position-summary={compact && !primary ? "" : undefined}
       aria-label={compact && !primary ? copy.title : undefined}
     >
       {shipping && (
-        <div className="flex flex-wrap items-baseline gap-x-1">
-          <dt className="text-sm text-muted-foreground">{copy.shipping}</dt>
-          <dd className="font-semibold" data-testid="sales-total-shipping">
+        <div className="flex flex-wrap items-baseline gap-x-ods-4">
+          <dt className="text-ods-label text-ods-muted-text">{copy.shipping}</dt>
+          <dd className="[font-weight:var(--ods-weight-semibold)]" data-testid="sales-total-shipping">
             {shipping.net} {values?.currency}
           </dd>
-          <dt className="text-sm text-muted-foreground">{copy.shippingTax}</dt>
-          <dd className="font-semibold" data-testid="sales-total-shipping-tax">
+          <dt className="text-ods-label text-ods-muted-text">{copy.shippingTax}</dt>
+          <dd className="[font-weight:var(--ods-weight-semibold)]" data-testid="sales-total-shipping-tax">
             {shipping.tax} {values?.currency}
           </dd>
         </div>
       )}
       {keys.map((total) => (
         <div
-          className={compact ? "flex flex-wrap items-baseline gap-x-1" : "min-w-0"}
+          className={compact ? "flex flex-wrap items-baseline gap-x-ods-4" : "min-w-0"}
           key={total}
         >
-          <dt className="text-sm text-muted-foreground">{copy[total]}</dt>
+          <dt className="text-ods-label text-ods-muted-text">{copy[total]}</dt>
           <dd
             data-testid={
               values?.[total] !== undefined && (!compact || primary) ? `sales-total-${total}` : undefined
             }
-            className="font-semibold tabular-nums [overflow-wrap:anywhere]"
+            className="[font-weight:var(--ods-weight-semibold)] tabular-nums [overflow-wrap:anywhere]"
           >
             {values?.[total] !== undefined ? `${values[total]} ${values.currency}` : "—"}
           </dd>
@@ -244,8 +244,8 @@ export function SavedSalesPositionTotals({ totals, locale }: {
   if (!totals) return null;
   const title = locale === "de" ? "Gespeicherte Belegsummen" : "Saved document totals";
   return (
-    <section aria-label={title} className="flex flex-wrap items-baseline gap-x-2">
-      <span className="text-sm text-muted-foreground">{title}</span>
+    <section aria-label={title} className="flex flex-wrap items-baseline gap-x-ods-8">
+      <span className="text-ods-label text-ods-muted-text">{title}</span>
       <SalesPositionTotalsValues values={totals} locale={locale} compact primary />
     </section>
   );

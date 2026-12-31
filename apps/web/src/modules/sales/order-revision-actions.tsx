@@ -168,9 +168,9 @@ export function OrderRevisionActions({
   if (!canWrite || !record.orderChangeAvailable || !record.orderVersion)
     return null;
   return (
-    <div className="flex min-w-0 flex-wrap gap-2">
+    <div className="flex min-w-0 flex-wrap gap-ods-8">
       <Button
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         type="button"
         size="sm"
         variant="outline"
@@ -180,7 +180,7 @@ export function OrderRevisionActions({
         {L("Auftrag ändern", "Amend order")}
       </Button>
       <Button
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         type="button"
         size="sm"
         variant="outline"
@@ -357,7 +357,7 @@ function OrderRevisionDialog({
             className="work-stack min-w-0"
             data-testid="sales-order-revision-preview"
           >
-            <h3 ref={reviewHeading} tabIndex={-1} className="font-semibold">
+            <h3 ref={reviewHeading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
               {L("Vorschau", "Preview")} · Revision {reviewed.preview.revision}
             </h3>
             <p>
@@ -373,7 +373,7 @@ function OrderRevisionDialog({
               change={reviewed.preview}
               locale={locale}
             />
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-ods-8">
               {!error?.retry && (
                 <Button
                   type="button"
@@ -463,7 +463,7 @@ function OrderRevisionDialog({
                       {unit && ` ${unit}`}
                     </p>
                   )}
-                  <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-ods-8 orbit-shell-desktop:grid-cols-2">
                     <label className="min-w-0">
                       {L("Stornomenge", "Quantity to cancel")}
                       <Input

@@ -36,15 +36,15 @@ function PickSheet({
 }) {
   return (
     <div className="work-stack min-w-0">
-      <p className="font-semibold [overflow-wrap:anywhere]">
+      <p className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
         {L("Auftrag", "Order")} {reference}
       </p>
       {plan.groups.map((group) => (
         <section
-          className="work-stack min-w-0 rounded-md border p-3"
+          className="work-stack min-w-0 rounded-ods-control border p-ods-12"
           key={`${group.warehouseId}:${group.binId}`}
         >
-          <h3 className="font-semibold [overflow-wrap:anywhere]">
+          <h3 className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
             {[group.warehouseCode, group.warehouseName, group.binCode]
               .filter(Boolean)
               .join(" · ") || L("Lagerplatz", "Stock location")}
@@ -52,7 +52,7 @@ function PickSheet({
           <ul className="work-stack min-w-0">
             {group.positions.map((position) => (
               <li
-                className="border-t pt-2 [overflow-wrap:anywhere]"
+                className="border-t pt-ods-8 [overflow-wrap:anywhere]"
                 key={`${position.lineId}:${position.itemId}:${position.traceId}`}
               >
                 <div>
@@ -304,10 +304,10 @@ export function OrderPickList({
                   )}
                 </p>
                 {!receipt && (
-                  <label className="flex items-start gap-2">
+                  <label className="flex items-start gap-ods-8">
                     <input
                       type="checkbox"
-                      className="mt-1"
+                      className="mt-ods-4"
                       checked={checked}
                       disabled={pending || uncertain}
                       onChange={(event) =>
@@ -320,7 +320,7 @@ export function OrderPickList({
                     )}
                   </label>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-ods-8">
                   <Button
                     type="button"
                     variant="outline"
@@ -358,10 +358,10 @@ export function OrderPickList({
                 onSubmit={(event) => void prepare(event)}
               >
                 <fieldset className="work-stack min-w-0" disabled={pending}>
-                  <label className="flex items-start gap-2">
+                  <label className="flex items-start gap-ods-8">
                     <input
                       type="checkbox"
-                      className="mt-1"
+                      className="mt-ods-4"
                       checked={partial}
                       onChange={(event) =>
                         setPartial(event.currentTarget.checked)

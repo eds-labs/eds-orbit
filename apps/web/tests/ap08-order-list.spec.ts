@@ -164,6 +164,9 @@ test("pages real orders, finds a service beyond the first 100 and returns to sel
     filters.getByRole("searchbox", { name: searchName }),
   ).toHaveValue("");
   await expect(
+    filters.getByRole("searchbox", { name: searchName }),
+  ).toBeFocused();
+  await expect(
     status.getByRole("button", { name: "All orders 126", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(groups).toHaveValue("");

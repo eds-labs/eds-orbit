@@ -7,6 +7,7 @@ import {
   Button,
   Empty,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -119,7 +120,7 @@ export function DispatchReasons({
   if (!reasons.length) return null;
   return (
     <ul
-      className="list-disc space-y-1 pl-5 text-sm"
+      className="list-disc space-y-ods-4 ps-ods-20 text-ods-label"
       aria-label={locale === "de" ? "Versandhinweise" : "Dispatch notices"}
     >
       {reasons.map((reason) => (
@@ -206,7 +207,7 @@ export function DispatchQuickRecord({
 
   return (
     <section className="work-stack min-w-0" data-testid="dispatch-quick">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-ods-8">
         <h2 className="min-w-0 [overflow-wrap:anywhere]">
           {row?.orderReference ??
             L("Versand-Schnellansicht", "Dispatch quick view")}
@@ -221,7 +222,7 @@ export function DispatchQuickRecord({
         <Loading />
       ) : (
         <>
-          <div className="flex flex-wrap items-start gap-2">
+          <div className="flex flex-wrap items-start gap-ods-8">
             <DeliveryAssistantAction
               orderId={id}
               eligible={canBook}
@@ -265,7 +266,7 @@ export function DispatchQuickRecord({
             retainPanels
             renderField={(_node, field) => (
               <div className="min-w-0">
-                <p className="text-sm text-muted-foreground">
+                <p className="text-ods-label text-ods-muted-text">
                   {field.label[locale]}
                 </p>
                 <div className="[overflow-wrap:anywhere]">
@@ -340,14 +341,14 @@ function DispatchLines({
         aria-label={heading}
         tabIndex={0}
       >
-        <table className="w-full border-collapse text-sm" aria-label={heading}>
+        <table className="w-full border-collapse text-ods-label" aria-label={heading}>
           <thead>
             <tr>
-              <th scope="col" className="p-2 text-start">
+              <th scope="col" className="p-ods-8 text-start">
                 {L("Position", "Position")}
               </th>
               {quantities.map((key) => (
-                <th scope="col" className="p-2 text-end" key={key}>
+                <th scope="col" className="p-ods-8 text-end" key={key}>
                   {labels[key]}
                 </th>
               ))}
@@ -356,11 +357,11 @@ function DispatchLines({
           <tbody>
             {lines.map((line) => (
               <tr key={line.lineId} className="border-t">
-                <th scope="row" className="p-2 text-start">
+                <th scope="row" className="p-ods-8 text-start">
                   {line.description}
                 </th>
                 {quantities.map((key) => (
-                  <td className="whitespace-nowrap p-2 text-end" key={key}>
+                  <td className="whitespace-nowrap p-ods-8 text-end" key={key}>
                     {key === "shipped" && line.shippedBase
                       ? `${displaySalesQuantity(line.shippedBase.quantity, locale)}${line.shippedBase.unit ? " " + line.shippedBase.unit : ""}`
                       : line[key] == null
@@ -424,10 +425,10 @@ function DispatchDocuments({
       {active ? (
         <>
           {deliveries.length > 1 && (
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {L("Lieferschein", "Delivery note")}
-              <select
-                className="input"
+              <Select
+                density="compact"
                 value={active.id}
                 onChange={(event) => {
                   const activeId = event.currentTarget.value;
@@ -442,7 +443,7 @@ function DispatchDocuments({
                     {reference} · {dispatchDate(deliveredOn, locale)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           <DispatchDelivery
@@ -489,7 +490,7 @@ function DispatchDelivery({
   const pdf = useSalesDocumentPdf(output);
   return (
     <div className="work-stack min-w-0">
-      <p className="text-sm">
+      <p className="text-ods-label">
         <strong>{delivery.reference}</strong> ·{" "}
         {dispatchDate(delivery.deliveredOn, locale)}
       </p>
@@ -498,7 +499,7 @@ function DispatchDelivery({
           {L("Lieferung gebucht.", "Delivery booked.")}
         </Alert>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         <Button asChild size="sm" variant="outline">
           <AppLink href={deliveryRecordHref(recordHref, delivery.id)}>
             {L("Lieferschein öffnen", "Open delivery note")}
@@ -515,9 +516,9 @@ function DispatchDelivery({
       <SalesDocumentPdfViewer pdf={pdf} />
       <DispatchInvoice deliveryId={delivery.id} />
       {!features?.shipmentWorkflow && delivery.shipments.length > 0 && (
-        <ul className="grid gap-1">
+        <ul className="grid gap-ods-4">
           {delivery.shipments.map(({ id, status }, index) => (
-            <li key={id} className="flex flex-wrap items-center gap-2">
+            <li key={id} className="flex flex-wrap items-center gap-ods-8">
               <AppLink
                 className="text-link"
                 href={`${hrefOf("logistics")}?${new URLSearchParams({ view: "shipments", shipment: id, dispatchReturn: returnTo })}`}
@@ -576,7 +577,7 @@ function DispatchInvoice({ deliveryId }: { deliveryId: string }) {
   };
   return (
     <div className="work-stack">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-ods-8">
         {write &&
           drafts.map(({ id, reference }) => (
             <Button
@@ -610,7 +611,7 @@ function DispatchInvoice({ deliveryId }: { deliveryId: string }) {
         ))}
       </div>
       {billing === "historical" && (
-        <p className="text-sm">
+        <p className="text-ods-label">
           {L(
             "Historische Rechnungsmengen in Finance klären.",
             "Review historical invoice quantities in Finance.",

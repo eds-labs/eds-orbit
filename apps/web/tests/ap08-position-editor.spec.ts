@@ -22,7 +22,7 @@ function fixture() {
     readFileSync(SEED, "utf8"),
   ) as {
     positionProjectId: string;
-    positions: { customerId: string; itemId: string };
+    positions: { customerId: string; itemId: string; serviceArticleId: string };
   };
   const root = `/p/${positionProjectId}/sales`;
   const api = `/api/projects/${positionProjectId}`;
@@ -110,7 +110,8 @@ test("records a telephone order using the keyboard and saves exact totals and va
   ).toBeVisible();
   await search.press("ArrowDown");
   await search.press("Enter");
-  await expect(search).toHaveValue(/AP08-GRID · Synthetic grid kit/);
+  await expect(search).toHaveValue("AP08-GRID");
+  await expect(description).toHaveValue("Synthetic grid kit");
   await openPositionDetails(first);
   await first
     .getByRole("button", { name: "Choose stock position", exact: true })
@@ -123,10 +124,11 @@ test("records a telephone order using the keyboard and saves exact totals and va
     name: /AP08 Hamburg · Available: 0/,
   });
   await expect(hamburg).toHaveCount(1);
-  await positions.selectOption((await hamburg.getAttribute("value"))!);
-  await expect(search).toHaveValue(/Red grid kit/);
+  const hamburgId = (await hamburg.getAttribute("value"))!;
+  await positions.selectOption(hamburgId);
+  await expect(positions).toHaveValue(hamburgId);
   await positions.selectOption(`stock:${itemId}`);
-  await expect(search).toHaveValue(/Blue grid kit/);
+  await expect(positions).toHaveValue(`stock:${itemId}`);
   await expect(first.getByLabel("Unit", { exact: true })).toHaveValue("piece");
   const quantity = first.getByLabel("Quantity", { exact: true });
   const price = first.getByLabel("Net unit price", { exact: true });
@@ -145,8 +147,8 @@ test("records a telephone order using the keyboard and saves exact totals and va
     first.getByText("Stock location", { exact: true }),
   ).toBeVisible();
   await expect(first.getByText("AP08 Berlin", { exact: true })).toBeVisible();
-  await tax.press("ControlOrMeta+a");
-  await page.keyboard.type("19");
+  await expect(tax).toHaveValue("19");
+  await expect(tax).not.toBeEditable();
   await editor.getByRole("button", { name: "Duplicate line 1" }).press("Enter");
   const second = rows(page).nth(1);
   await expect(second.getByLabel("Quantity", { exact: true })).toBeFocused();
@@ -273,7 +275,7 @@ test("records a telephone order using the keyboard and saves exact totals and va
 test("uses the same position terms in an offer and its next revision", async ({
   page,
 }) => {
-  const { base, customerId } = fixture();
+  const { root, base, customerId, serviceArticleId } = fixture();
   await signIn(page);
   const form = await openOffer(page);
   if (mode !== "studio") {
@@ -291,7 +293,20 @@ test("uses the same position terms in an offer and its next revision", async ({
     .getByLabel("Billing address", { exact: true })
     .fill("1 Example Road, Berlin");
   await form.getByLabel("Country code", { exact: true }).fill("DE");
+  await form
+    .getByRole("combobox", { name: "Fulfilment method", exact: true })
+    .selectOption("service");
+  await form
+    .getByLabel("Destination country (ISO code)", { exact: true })
+    .fill("DE");
   const line = form.getByRole("group", { name: "Line 1", exact: true });
+  await line
+    .getByRole("combobox", { name: "Item or service" })
+    .fill("AP08-SERVICE-TAX");
+  await page
+    .locator(`[role="option"][data-choice-id="article:${serviceArticleId}"]`)
+    .click();
+  await openPositionDetails(line);
   await line
     .getByLabel("Service / description", { exact: true })
     .fill("AP08 manual quoted service");
@@ -299,7 +314,7 @@ test("uses the same position terms in an offer and its next revision", async ({
   await line.getByLabel("Net unit price", { exact: true }).fill("12.00");
   await line.getByLabel("Discount (%)", { exact: true }).fill("12.5");
   await openPositionDetails(line);
-  await line.getByLabel("Tax rate (%)", { exact: true }).fill("19");
+  await expect(line.getByLabel("Tax rate (%)", { exact: true })).toHaveValue("19");
   await totals(page, {
     discount: "4.50",
     net: "31.50",
@@ -326,14 +341,18 @@ test("uses the same position terms in an offer and its next revision", async ({
     },
   });
 
-  const card = page.getByRole("article").filter({
-    has: page.getByRole("heading", {
-      name: `${recipient} · B2B · EUR`,
-      exact: true,
-    }),
-  });
-  await card.getByText("Edit offer draft", { exact: true }).press("Enter");
-  const revision = card.getByRole("form", {
+  const saved = await created.json();
+  await page.goto(`${root}/record?kind=offer&id=${saved.id}`);
+  const release = responseTo(page, `${base}/offers/${saved.id}/release`, "POST");
+  await page.getByRole("button", { name: "Release offer", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Release offer", exact: true })
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
+  const released = await release;
+  expect(released.status(), await released.text()).toBe(200);
+  await page.goto(`${root}/record?kind=offer&id=${saved.id}&mode=edit`);
+  const revision = page.getByRole("form", {
     name: "Edit offer draft",
     exact: true,
   });
@@ -347,10 +366,19 @@ test("uses the same position terms in an offer and its next revision", async ({
   await expect(revision.getByTestId("sales-total-gross")).toHaveText(
     "42.84 EUR",
   );
+  const submit = revision.getByRole("button", {
+    name: /^(Save draft|Save new offer revision)$/,
+  });
+  await expect(submit).toBeEnabled();
+  const invalidFields = await revision.evaluate((element) =>
+    Array.from(
+      element.querySelectorAll("input:invalid, select:invalid, textarea:invalid"),
+      (field) => field.getAttribute("name") ?? field.getAttribute("aria-label"),
+    ),
+  );
+  expect(invalidFields).toEqual([]);
   const save = responseTo(page, `${base}/offers`, "POST");
-  await revision
-    .getByRole("button", { name: "Save new offer revision" })
-    .press("Enter");
+  await submit.click();
   const updated = await save;
   expect(updated.status()).toBe(200);
   expect(await updated.json()).toMatchObject({
@@ -537,7 +565,7 @@ for (const scenario of [
   test(`edits and reopens ${count} persisted positions with exact totals`, async ({
     page,
   }, testInfo) => {
-    const { root, base, customerId } = fixture();
+    const { root, base, customerId, serviceArticleId } = fixture();
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
     const origin = new URL(page.url()).origin;
@@ -545,6 +573,7 @@ for (const scenario of [
     const lines = Array.from({ length: count }, (_, index) => ({
       id: randomUUID(),
       description: `Synthetic on-site service ${index + 1}`,
+      articleId: serviceArticleId,
       quantity: "1.5",
       unit: "hour",
       unitNet: "20.00",
@@ -603,25 +632,27 @@ for (const scenario of [
 
     if (count === 50) {
       await openPositionDetails(last);
-      await tax.fill("101");
+      await expect(tax).toHaveValue("19");
+      await expect(tax).not.toBeEditable();
       await options.click();
       await expect(tax).toBeHidden();
+      await quantity.fill("0");
       await editor
         .getByRole("button", { name: "Save draft", exact: true })
         .click();
-      await expect(tax).toBeVisible();
-      await expect(tax).toBeFocused();
-      await expect(tax).toHaveValue("101");
-      await expect(quantity).toHaveValue("2.5");
+      await expect(quantity).toBeFocused();
+      await expect(quantity).toHaveValue("0");
       await page.screenshot({
-        path: testInfo.outputPath("direct-order-invalid-tax.png"),
+        path: testInfo.outputPath("direct-order-invalid-quantity.png"),
         animations: "disabled",
       });
       const unchanged = await page.request.get(`${endpoint}/${saved.id}`);
       expect(unchanged.status()).toBe(200);
-      expect(await unchanged.json()).toMatchObject({ version: 1, lines });
-      await tax.fill("19");
-      await options.click();
+      expect(await unchanged.json()).toMatchObject({
+        version: 1,
+        lines: saved.lines,
+      });
+      await quantity.fill("2.5");
     }
 
     await add.press("Enter");

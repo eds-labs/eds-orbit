@@ -385,13 +385,19 @@ export async function revealCategoryNavigation(page: Page) {
     name: "Category tree",
     exact: true,
   });
-  const toggle = page.getByRole("button", {
+  const chooser = page.getByRole("button", {
     name: "Workspace context",
     exact: true,
   });
-  // Wait for either responsive layout to finish rendering before picking its control.
-  await expect(tree.or(toggle).first()).toBeVisible();
-  if (!(await tree.isVisible())) await toggle.click();
+  await expect(tree.or(chooser).filter({ visible: true }).first()).toBeVisible();
+  if (!(await tree.isVisible())) {
+    try {
+      await chooser.click({ timeout: 3000 });
+    } catch (error) {
+      // The desktop rail can open itself while the chooser is appearing.
+      if (!(await tree.isVisible())) throw error;
+    }
+  }
   await expect(tree).toBeVisible();
   return tree;
 }

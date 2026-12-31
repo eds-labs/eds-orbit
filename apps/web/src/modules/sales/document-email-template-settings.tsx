@@ -1,7 +1,9 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useState, type FormEvent } from "react";
-import { Alert, Button, Input, Loading, Textarea } from "@/components/ui/primitives";
+import { Alert, Button, Input, Loading, Textarea, Select } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { ApiError, put, useMutation, useResource } from "@/lib/api";
 import type { SettingsSection } from "@/platform/shell/types";
@@ -113,26 +115,26 @@ function TemplateForm({
 
   return (
     <form className="work-stack min-w-0" aria-label={title[locale]} onSubmit={submit} data-testid="sales-email-template-settings">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-ods-12 orbit-shipment-parcel-wide:grid-cols-2">
         <label>
           {L("Belegart", "Document type")}
-          <select className="input" value={selected.kind} disabled={dirty || mutation.pending} onChange={(event) =>
+          <Select density="compact" value={selected.kind} disabled={dirty || mutation.pending} onChange={(event) =>
             onSelect({ ...selected, kind: salesOutputKind.parse(event.target.value) })
           }>
             {salesOutputKind.options.map((kind) => <option key={kind} value={kind}>{kinds[kind][locale]}</option>)}
-          </select>
+          </Select>
         </label>
         <label>
           {L("Belegsprache", "Document language")}
-          <select className="input" value={selected.language} disabled={dirty || mutation.pending} onChange={(event) =>
+          <Select density="compact" value={selected.language} disabled={dirty || mutation.pending} onChange={(event) =>
             onSelect({ ...selected, language: event.target.value === "de" ? "de" : "en" })
           }>
             <option value="de">Deutsch</option>
             <option value="en">English</option>
-          </select>
+          </Select>
         </label>
       </div>
-      <label className="flex min-h-11 items-center gap-2">
+      <label className="flex min-h-[var(--ods-mobile-touch-target)] items-center gap-ods-8">
         <input type="checkbox" checked={custom} disabled={mutation.pending} onChange={(event) => setCustom(event.target.checked)} />
         {L("Eigene Vorlage verwenden", "Use a custom template")}
       </label>
@@ -151,14 +153,13 @@ function TemplateForm({
             <Textarea required maxLength={20000} rows={7} value={text} disabled={mutation.pending} onChange={(event) => setText(event.target.value)} />
           </label>
           {dirty && !proposed.success && (
-            <p className="text-sm">{L("Gib Betreff und Nachricht als Klartext mit gültigen Variablen ein.", "Enter a plain-text subject and message with supported variables.")}</p>
+            <p className="text-ods-label">{L("Gib Betreff und Nachricht als Klartext mit gültigen Variablen ein.", "Enter a plain-text subject and message with supported variables.")}</p>
           )}
         </>
       ) : <p>{L("Die Systemvorlage wird verwendet.", "The system template is used.")}</p>}
       {dirty && <p role="status">{L("Es gibt ungespeicherte Änderungen.", "You have unsaved changes.")}</p>}
       {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!dirty || conflict || mutation.pending || (custom && !proposed.success)}>{L("Vorlage speichern", "Save template")}</Button>
+      <FormActions>
         {dirty && (
           <Button type="button" variant="outline" disabled={mutation.pending} onClick={() => {
             if (conflict) onReload();
@@ -171,7 +172,8 @@ function TemplateForm({
             {L("Änderungen verwerfen", "Discard changes")}
           </Button>
         )}
-      </div>
+        <Button type="submit" disabled={!dirty || conflict || mutation.pending || (custom && !proposed.success)}>{L("Vorlage speichern", "Save template")}</Button>
+      </FormActions>
     </form>
   );
 }

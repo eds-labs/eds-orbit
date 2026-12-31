@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import {
   Empty,
   Input,
   Loading,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useResource } from "@/lib/api";
@@ -27,6 +28,7 @@ import {
 } from "@/platform/studio/table-runtime";
 import { AppLink } from "@/platform/ui/app-link";
 import { PageHead, ResourceError } from "@/platform/ui/collection";
+import { Toolbar } from "@/platform/ui/layout-patterns";
 import { SalesQuickWorkspace } from "./quick-workspace";
 import { requestRecordNavigation } from "@/platform/ui/record-transition";
 import {
@@ -228,6 +230,7 @@ function OfferWorklist({
   const masterRef = useRef<HTMLDivElement>(null);
   const tableRegion = useRef<HTMLDivElement>(null);
   const newButton = useRef<HTMLAnchorElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const previousQuick = useRef(quickOffer);
   const previousEdit = useRef(firstEditing);
   const layoutSort = initialSort(layout);
@@ -340,16 +343,28 @@ function OfferWorklist({
       setSelectedId(id);
       setEditId(null);
       setMissing(false);
-    });
+    }, "in-place");
+  }
+
+  function applyQuery(changes: Partial<Query>) {
+    setQuery((current) => ({ ...current, page: 1, ...changes }));
+    if (changes.q !== undefined) setSearchText(changes.q);
+    setSelectedId(null);
+    setEditId(null);
+    setMissing(false);
   }
 
   function changeQuery(changes: Partial<Query>) {
+    requestRecordNavigation(() => applyQuery(changes), "in-place");
+  }
+
+  function clearFilters() {
     requestRecordNavigation(() => {
-      setQuery((current) => ({ ...current, page: 1, ...changes }));
-      setSelectedId(null);
-      setEditId(null);
-      setMissing(false);
-    });
+      applyQuery({ q: "", status: "all" });
+      const search = searchInput.current;
+      if (search?.getClientRects().length) search.focus();
+      else tableRegion.current?.focus();
+    }, "in-place");
   }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
@@ -368,7 +383,7 @@ function OfferWorklist({
       if (canPersistSort)
         void studio?.setSort([requested]).catch(() => undefined);
       else setLocalSort(requested);
-    });
+    }, "in-place");
   }
 
   function rememberOpen(id = selectedId, focusReference = false) {
@@ -500,7 +515,7 @@ function OfferWorklist({
         role="group"
         aria-label={L("Angebotsstatus", "Offer status")}
       >
-        <span className={styles.facetHeading}>
+        <span className={styles.facetHeading} aria-hidden="true">
           {L("Angebotsstatus", "Offer status")}
         </span>
         {statuses.map((status) => (
@@ -520,8 +535,8 @@ function OfferWorklist({
       </div>
       <label className={styles.mobileFacets}>
         {L("Angebotsstatus", "Offer status")}
-        <select
-          className="input"
+        <Select
+          density="compact"
           value={query.status}
           onChange={(event) =>
             changeQuery({ status: validStatus(event.currentTarget.value) })
@@ -533,7 +548,7 @@ function OfferWorklist({
               {counts ? ` (${number.format(counts[status])})` : ""}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -552,6 +567,7 @@ function OfferWorklist({
         ) : (
           <ConfigurableTable
             label={title}
+            density="compact"
             rows={rows}
             columns={cellColumns}
             view={view}
@@ -612,8 +628,8 @@ function OfferWorklist({
           </span>
           <label className={styles.pageSize}>
             {L("Zeilen pro Seite", "Rows per page")}
-            <select
-              className="input"
+            <Select
+              density="compact"
               value={list.pageSize}
               onChange={(event) =>
                 changeQuery({ pageSize: Number(event.currentTarget.value) })
@@ -622,7 +638,7 @@ function OfferWorklist({
               {sizes.map((size) => (
                 <option key={size}>{size}</option>
               ))}
-            </select>
+            </Select>
           </label>
           {lastPage > 1 && (
             <nav
@@ -664,7 +680,7 @@ function OfferWorklist({
     <div className="support-page min-w-0">
       <PageHead title={title} description="">
         {write && (
-          <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+          <Button asChild size="sm" className="orbit-touch-target:min-h-[var(--ods-mobile-touch-target)]">
             <AppLink
               ref={newButton}
               href={offerRecordHref(hrefOf("sales-record"), {
@@ -699,53 +715,67 @@ function OfferWorklist({
         }
         onCloseActive={() => setEditId(null)}
       />
-      <section
+      <Toolbar
         className={styles.toolbar}
-        aria-label={L("Angebotsfilter", "Offer filters")}
-      >
-        <StudioNativeFilters
-          filters={studio ? layout.filters : undefined}
-          locale={locale}
-          groupClassName={styles.additionalFilters}
-        >
-          <form
-            key="q"
-            onSubmit={submitSearch}
-            role="search"
-            className={styles.search}
-          >
-            <label>
-              <span className="sr-only">
-                {L("Angebote suchen", "Search offers")}
-              </span>
-              <Input
-                type="search"
-                maxLength={160}
-                value={searchText}
-                placeholder={L("Angebot oder Kunde", "Offer or customer")}
-                onChange={(event) => setSearchText(event.currentTarget.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              <Search size={16} aria-hidden="true" />
-              <span className="sr-only">{L("Suchen", "Search")}</span>
-            </Button>
-          </form>
-          {statusFacet}
-        </StudioNativeFilters>
-      </section>
-      {studio && (
-        <div className={styles.actions}>
-          <StudioTableTools
-            model={studio}
-            locale={locale}
-            returnTo={offersHref}
-            workingLayout={workingLayout}
-            guardViewChange={requestRecordNavigation}
-          />
-          <StudioProfilePicker projectId={project.id} locale={locale} />
-        </div>
-      )}
+        label={L("Angebotsfilter", "Offer filters")}
+        filters={
+          <>
+            <StudioNativeFilters
+              filters={studio ? layout.filters : undefined}
+              locale={locale}
+              groupClassName={styles.additionalFilters}
+            >
+              <form key="q" onSubmit={submitSearch} role="search" className={styles.search}>
+                <label>
+                  <span className="sr-only">
+                    {L("Angebote suchen", "Search offers")}
+                  </span>
+                  <Input
+                    ref={searchInput}
+                    density="compact"
+                    type="search"
+                    maxLength={160}
+                    value={searchText}
+                    placeholder={L("Angebot oder Kunde", "Offer or customer")}
+                    onChange={(event) => setSearchText(event.currentTarget.value)}
+                  />
+                </label>
+                <Button type="submit" variant="outline" size="icon">
+                  <Search size={16} aria-hidden="true" />
+                  <span className="sr-only">{L("Suchen", "Search")}</span>
+                </Button>
+              </form>
+              {statusFacet}
+            </StudioNativeFilters>
+            {(query.q || query.status !== "all") && (
+              <div className={styles.filterState}>
+                <Button type="button" size="sm" variant="outline" onClick={clearFilters}>
+                  <X size={14} aria-hidden="true" />
+                  {L("Filter zurücksetzen", "Clear filters")}
+                </Button>
+                <span>
+                  {[query.q, query.status !== "all" && copy[query.status][t]]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </div>
+            )}
+          </>
+        }
+        actions={studio && (
+          <>
+            <StudioTableTools
+              compact
+              model={studio}
+              locale={locale}
+              returnTo={offersHref}
+              workingLayout={workingLayout}
+              guardViewChange={(next) => requestRecordNavigation(next, "in-place")}
+            />
+            <StudioProfilePicker projectId={project.id} locale={locale} />
+          </>
+        )}
+      />
       {missing && (
         <Alert>
           {L(

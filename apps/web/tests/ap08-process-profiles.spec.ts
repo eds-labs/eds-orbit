@@ -406,13 +406,37 @@ test("selects a native service profile on a new order without Inventory", async 
     ["Quantity", "2"],
     ["Unit", "h"],
     ["Net unit price", "100.00"],
-    ["Tax rate (%)", "19"],
   ]) {
     await draft.getByLabel(label!, { exact: true }).fill(value!);
   }
-  const saved = responseFor(page, `${api}/order-drafts`, "POST");
-  await draft.getByRole("button", { name: "Save draft", exact: true }).click();
-  const created = await body<SalesOrderDraftView>(await saved);
+  await expect(draft.getByLabel("Tax rate (%)", { exact: true })).not.toBeEditable();
+  await expect(draft.getByRole("button", { name: "Save draft", exact: true })).toBeDisabled();
+
+  // Exercise an existing manual-tax contract with the selected service profile.
+  const created = await body<SalesOrderDraftView>(
+    await mutate(page, `${api}/order-drafts`, {
+      id: randomUUID(),
+      customerId: draftCustomer.id,
+      currency: "EUR",
+      address: {
+        street: "12 Service Avenue",
+        postalCode: "10115",
+        city: "Berlin",
+        countryCode: "DE",
+      },
+      processProfileKind: await process.inputValue(),
+      lines: [
+        {
+          id: randomUUID(),
+          description: "Synthetic consulting",
+          quantity: 2,
+          unit: "h",
+          unitNet: "100.00",
+          taxBasisPoints: 1900,
+        },
+      ],
+    }),
+  );
   expect(created.processProfile).toMatchObject({
     kind: "service",
     source: "explicit",

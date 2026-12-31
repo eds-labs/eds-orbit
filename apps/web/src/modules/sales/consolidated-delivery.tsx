@@ -242,7 +242,7 @@ export function ConsolidatedDeliveryAction({
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
         disabled={!attempt && orderIds.length > CONSOLIDATED_DELIVERY_LIMIT}
         onClick={() =>
           setSelection(
@@ -497,11 +497,11 @@ function ConsolidatedDelivery({
             className="work-stack"
             data-testid="sales-consolidation-receipt"
           >
-            <h3 ref={focusHeading} tabIndex={-1} className="font-semibold">
+            <h3 ref={focusHeading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
               {L("Sammellieferung gebucht", "Combined delivery booked")}
             </h3>
             <p className="[overflow-wrap:anywhere]">{booked.reference}</p>
-            <Button asChild size="sm" className="min-h-11 sm:min-h-9">
+            <Button asChild size="sm" className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]">
               <AppLink
                 href={deliveryRecordHref(hrefOf("sales-record"), booked.id)}
               >
@@ -519,7 +519,7 @@ function ConsolidatedDelivery({
             />
           ) : (
             <section className="work-stack">
-              <h3 ref={focusHeading} tabIndex={-1} className="font-semibold">
+              <h3 ref={focusHeading} tabIndex={-1} className="[font-weight:var(--ods-weight-semibold)]">
                 {L("Ausgang unbekannt", "Outcome unknown")}
               </h3>
               <p>
@@ -642,7 +642,7 @@ function ConsolidatedDelivery({
                     <h3
                       ref={focusHeading}
                       tabIndex={-1}
-                      className="font-semibold"
+                      className="[font-weight:var(--ods-weight-semibold)]"
                     >
                       {L(
                         "Vorschau der Sammellieferung",
@@ -654,7 +654,7 @@ function ConsolidatedDelivery({
                       locale={locale}
                       L={L}
                     />
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-ods-8">
                       <Button
                         type="button"
                         variant="outline"
@@ -735,7 +735,7 @@ function CombinedReview({
           {preview.orders.map((order) => (
             <li
               key={order.orderId}
-              className="work-stack min-w-0 border-t border-border pt-3"
+              className="work-stack min-w-0 border-t border-ods-border-default pt-ods-12"
               data-testid="sales-consolidation-reviewed-order"
               data-order-id={order.orderId}
             >
@@ -743,7 +743,7 @@ function CombinedReview({
                 {order.orderReference}
               </strong>
               {order.lines.map((line) => (
-                <div key={line.lineId} className="grid gap-1">
+                <div key={line.lineId} className="grid gap-ods-4">
                   <span>{line.description}</span>
                   <FollowupMetrics
                     items={[
@@ -815,12 +815,12 @@ function DeliveryGroups({
         return (
           <div
             key={id}
-            className="panel work-stack min-w-0 p-3"
+            className="panel work-stack min-w-0 p-ods-12"
             data-testid="sales-consolidation-group"
             data-group-id={id}
           >
             {eligible ? (
-              <label className="flex min-h-11 min-w-0 items-center gap-2">
+              <label className="flex min-h-[var(--ods-mobile-touch-target)] min-w-0 items-center gap-ods-8">
                 <input
                   type="radio"
                   name="deliveryGroup"
@@ -837,7 +837,7 @@ function DeliveryGroups({
               <Badge>{L("Einzellieferung", "Separate delivery")}</Badge>
             )}
             {reasons.length > 0 && (
-              <p className="muted text-sm">
+              <p className="muted text-ods-label">
                 {L("Abweichende Angaben", "Different details")}
                 {" · "}
                 {reasons.map((reason) => differenceLabel(reason, L)).join(", ")}
@@ -847,7 +847,7 @@ function DeliveryGroups({
               const unavailable = entries.get(id)?.unavailableCode;
               return (
                 unavailable && (
-                  <p key={id} className="muted text-sm">
+                  <p key={id} className="muted text-ods-label">
                     {failureMessage(unavailable, L)}
                   </p>
                 )
@@ -859,13 +859,13 @@ function DeliveryGroups({
       {separated.map((order) => (
         <div
           key={order.orderId}
-          className="panel work-stack min-w-0 p-3"
+          className="panel work-stack min-w-0 p-ods-12"
           data-testid="sales-consolidation-unavailable"
         >
           <strong className="[overflow-wrap:anywhere]">
             {reference(order, order.orderId)}
           </strong>
-          <p className="muted text-sm">
+          <p className="muted text-ods-label">
             {failureMessage(order.unavailableCode, L)}
           </p>
         </div>
@@ -889,23 +889,23 @@ function QuantityEditor({
 }) {
   return (
     <section
-      className="panel work-stack min-w-0 p-3"
+      className="panel work-stack min-w-0 p-ods-12"
       data-testid="sales-consolidation-source"
       data-order-id={order.orderId}
     >
-      <h3 className="font-semibold [overflow-wrap:anywhere]">
+      <h3 className="[font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]">
         {order.orderReference}
       </h3>
       {order.lines.map((line) => (
         <div
-          className="grid min-w-0 gap-2 border-t border-border pt-3 sm:grid-cols-2"
+          className="grid min-w-0 gap-ods-8 border-t border-ods-border-default pt-ods-12 orbit-shipment-parcel-wide:grid-cols-2"
           key={line.lineId}
         >
           <div className="min-w-0">
-            <p className="font-medium [overflow-wrap:anywhere]">
+            <p className="[font-weight:var(--ods-weight-medium)] [overflow-wrap:anywhere]">
               {line.description}
             </p>
-            <dl className="record-detail text-sm">
+            <dl className="record-detail text-ods-label">
               <div>
                 <dt>{L("Offen", "Outstanding")}</dt>
                 <dd>{formatQuantity(line.outstanding, line.unit, locale)}</dd>

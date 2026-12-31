@@ -10,6 +10,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useResource } from "@/lib/api";
 import type { SalesPriceListRevision } from "../../../../../packages/schemas/src/sales-pricing";
@@ -25,7 +26,7 @@ import {
   type PricingDraftSubject,
   type PricingLocalize,
 } from "./pricing-draft-editor";
-import { PricingField, pricingControl } from "./pricing-editors";
+import { PricingField } from "./pricing-editors";
 import type { PricingPublication } from "./pricing-publication";
 
 type LabeledRevision = SalesPricingDraftRevision;
@@ -74,11 +75,12 @@ export function PricingDraftWorkspace({
   const kind =
     selected && available.includes(selected) ? selected : available[0]!;
   return (
-    <div className="my-4 grid min-w-0 gap-4">
+    <div className="my-[var(--ods-space-16)] grid min-w-0 gap-ods-16">
       <div className="max-w-sm">
         <PricingField name={L("Regelbereich", "Rule section")}>
-          <select
-            className={pricingControl}
+          <Select
+            density="compact"
+            className="w-full min-w-0"
             value={kind}
             onChange={(event) => {
               const next = available.find(
@@ -92,7 +94,7 @@ export function PricingDraftWorkspace({
                 {scopeSection(item, L)}
               </option>
             ))}
-          </select>
+          </Select>
         </PricingField>
       </div>
       <DraftSection
@@ -218,15 +220,15 @@ function DraftSection({
     kind === "articleDiscountGroup" || kind === "customerDiscountGroup";
   return (
     <section
-      className="grid min-w-0 gap-3 rounded border border-border p-3 sm:p-4"
+      className="grid min-w-0 gap-ods-12 rounded-ods-control border border-border p-[var(--ods-space-12)] sm:p-[var(--ods-space-16)]"
       aria-label={heading}
       ref={headingFocus}
       tabIndex={-1}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-ods-8">
         <div className="min-w-0">
-          <h3 className="font-semibold">{heading}</h3>
-          <p className="text-sm text-muted-foreground">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">{heading}</h3>
+          <p className="text-ods-label text-ods-muted-text">
             {L(
               "Freigegebene Versionen gelten für neue Preisentscheidungen.",
               "Published revisions apply to new price decisions.",
@@ -250,7 +252,7 @@ function DraftSection({
         )}
       </div>
       {!subject && !list && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-ods-12 sm:grid-cols-2">
           {search && (
             <PricingField
               name={L("Code oder Name suchen", "Find code or name")}
@@ -266,8 +268,9 @@ function DraftSection({
             </PricingField>
           )}
           <PricingField name={L("Entwurfsstatus", "Draft status")}>
-            <select
-              className={pricingControl}
+            <Select
+              density="compact"
+              className="w-full min-w-0"
               value={filter}
               onChange={(event) => {
                 setPage(1);
@@ -277,7 +280,7 @@ function DraftSection({
               <option value="">{L("Alle", "All")}</option>
               <option value="false">{L("Entwurf", "Draft")}</option>
               <option value="true">{L("Archiviert", "Archived")}</option>
-            </select>
+            </Select>
           </PricingField>
         </div>
       )}
@@ -290,7 +293,7 @@ function DraftSection({
         <Loading label={L("Entwürfe werden geladen …", "Loading drafts…")} />
       )}
       {failed && (
-        <div className="grid justify-items-start gap-2">
+        <div className="grid justify-items-start gap-ods-8">
           <Alert kind="error">{pricingDraftError(failed, L)}</Alert>
           <Button type="button" variant="outline" onClick={resource.refresh}>
             {L("Erneut laden", "Reload")}
@@ -313,7 +316,7 @@ function DraftSection({
       )}
       {data && (
         <>
-          <ul className="grid min-w-0 gap-2">
+          <ul className="grid min-w-0 gap-ods-8">
             {data.items.map((row) => {
               const activeVersion = publication?.activeVersion(row.draftId);
               const selected = publication?.selection.find(
@@ -326,7 +329,7 @@ function DraftSection({
               return (
                 <li
                   key={row.draftId}
-                  className="grid min-w-0 gap-2 rounded border border-border p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
+                  className="grid min-w-0 gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-12)] md:grid-cols-[minmax(0,1fr)_auto] md:items-start"
                 >
                   <DraftSummary
                     row={row}
@@ -335,7 +338,7 @@ function DraftSection({
                     subject={subject}
                     list={list}
                   />
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-ods-8">
                     {onSelectReference &&
                       row.value.kind === "derivation" &&
                       activeVersion === row.version && (
@@ -511,8 +514,8 @@ function DraftSummary({
   }
   return (
     <div className="min-w-0 break-words">
-      <p className="font-medium [overflow-wrap:anywhere]">{title}</p>
-      <div className="my-1 flex flex-wrap items-center gap-2">
+      <p className="[font-weight:var(--ods-weight-medium)] [overflow-wrap:anywhere]">{title}</p>
+      <div className="my-[var(--ods-space-4)] flex flex-wrap items-center gap-ods-8">
         {activeVersion === row.version ? (
           <Badge tone="success">{L("Freigegeben", "Published")}</Badge>
         ) : (
@@ -528,13 +531,13 @@ function DraftSummary({
             )}
           </Badge>
         )}
-        <span className="text-sm">
+        <span className="text-ods-label">
           {L("Version", "Revision")} {row.version}
         </span>
       </div>
-      {detail && <p className="text-sm [overflow-wrap:anywhere]">{detail}</p>}
+      {detail && <p className="text-ods-label [overflow-wrap:anywhere]">{detail}</p>}
       {(value.kind === "matrix" || value.kind === "derivation") && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-ods-label text-ods-muted-text">
           {L("Gültig", "Effective")} {value.validFrom} –{" "}
           {value.validUntil ?? L("offen", "open")}
         </p>
@@ -574,7 +577,7 @@ function DraftHistory({
       onClose={onClose}
       wide
     >
-      <div className="grid min-w-0 gap-3">
+      <div className="grid min-w-0 gap-ods-12">
         {resource.loading && (
           <Loading label={L("Historie wird geladen …", "Loading history…")} />
         )}
@@ -583,10 +586,10 @@ function DraftHistory({
         )}
         {data && (
           <>
-            <ol className="grid gap-2">
+            <ol className="grid gap-ods-8">
               {data.items.map((revision) => (
                 <li
-                  className="grid min-w-0 gap-2 rounded border border-border p-3"
+                  className="grid min-w-0 gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-12)]"
                   key={revision.id}
                 >
                   <DraftSummary
@@ -595,7 +598,7 @@ function DraftHistory({
                     subject={subject}
                     list={list}
                   />
-                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  <p className="text-ods-label text-ods-muted-text [overflow-wrap:anywhere]">
                     {date.format(new Date(revision.recordedAt))} ·{" "}
                     {revision.recordedBy}
                   </p>
@@ -629,7 +632,7 @@ function DraftPager({
 }) {
   if (data.page === 1 && data.total <= data.pageSize) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-ods-8">
       <Button
         type="button"
         variant="ghost"

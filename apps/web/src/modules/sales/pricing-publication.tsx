@@ -1,5 +1,7 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Modal } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
@@ -143,7 +145,7 @@ export function PricingPublicationPanel({
         </div>
       )}
       {publication.failed && (
-        <div className="my-3 flex flex-wrap items-center gap-2">
+        <div className="my-[var(--ods-space-12)] flex flex-wrap items-center gap-ods-8">
           <Alert kind="error">
             {L(
               "Die Preisfreigabe konnte nicht geladen werden.",
@@ -162,20 +164,20 @@ export function PricingPublicationPanel({
       )}
       {publication.selection.length > 0 && (
         <section
-          className="my-3 grid gap-2 rounded border border-border p-3"
+          className="my-[var(--ods-space-12)] grid gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-12)]"
           aria-label={L(
             "Auswahl für Preisfreigabe",
             "Pricing release selection",
           )}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm" role="status">
+          <div className="flex flex-wrap items-center justify-between gap-ods-8">
+            <p className="text-ods-label" role="status">
               {L(
                 `${publication.selection.length} Änderungen zur Freigabe ausgewählt.`,
                 `${publication.selection.length} changes selected for release.`,
               )}
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-ods-8">
               <Button type="button" variant="ghost" onClick={publication.clear}>
                 {L("Auswahl leeren", "Clear selection")}
               </Button>
@@ -190,7 +192,7 @@ export function PricingPublicationPanel({
             </div>
           </div>
           {publication.selection.length === publication.limit && (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-ods-label text-ods-muted-text">
               {L(
                 "Eine Freigabe kann bis zu 50 Änderungen enthalten.",
                 "A release can include up to 50 changes.",
@@ -326,18 +328,18 @@ function PublicationDialog({
   return (
     <Modal title={L("Preisfreigabe", "Pricing release")} onClose={close} wide>
       <form
-        className="grid min-w-0 gap-4"
+        className="grid min-w-0 gap-ods-16"
         onSubmit={(event) => void submit(event)}
       >
-        <ul className="grid min-w-0 gap-2">
+        <ul className="grid min-w-0 gap-ods-8">
           {publication.selection.map(({ row, active }) => (
             <li
               key={row.draftId}
-              className="flex flex-wrap items-start justify-between gap-2 rounded border border-border p-3"
+              className="flex flex-wrap items-start justify-between gap-ods-8 rounded-ods-control border border-border p-[var(--ods-space-12)]"
             >
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <p className="font-medium">{selectionLabel(row)}</p>
-                <p className="text-sm text-muted-foreground">
+                <p className="[font-weight:var(--ods-weight-medium)]">{selectionLabel(row)}</p>
+                <p className="text-ods-label text-ods-muted-text">
                   {pricingDraftLabel(row.value.kind, L)} ·{" "}
                   {L("Version", "Revision")} {row.version} ·{" "}
                   {active
@@ -383,16 +385,7 @@ function PublicationDialog({
           </Alert>
         )}
         {error && <Alert kind="error">{error}</Alert>}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            ref={publishButton}
-            type="submit"
-            disabled={busy || !reason.trim() || !publication.selection.length}
-          >
-            {review
-              ? L("Geprüfte Versionen freigeben", "Publish reviewed revisions")
-              : L("Auswahl prüfen", "Validate selection")}
-          </Button>
+        <FormActions>
           {review && !publishAttempted.current && (
             <Button type="button" variant="outline" onClick={changeReview}>
               {L(
@@ -404,7 +397,16 @@ function PublicationDialog({
           <Button type="button" variant="ghost" disabled={busy} onClick={close}>
             {L("Schließen", "Close")}
           </Button>
-        </div>
+          <Button
+            ref={publishButton}
+            type="submit"
+            disabled={busy || !reason.trim() || !publication.selection.length}
+          >
+            {review
+              ? L("Geprüfte Versionen freigeben", "Publish reviewed revisions")
+              : L("Auswahl prüfen", "Validate selection")}
+          </Button>
+        </FormActions>
       </form>
     </Modal>
   );

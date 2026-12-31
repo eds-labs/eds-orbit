@@ -1,10 +1,12 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useRouter } from "next/navigation";
 import { taxDocumentMessage } from "./document-tax-fields";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useWorkspace } from "@/components/workspace-context";
-import { Alert, Button, Loading, Modal } from "@/components/ui/primitives";
+import { Alert, Button, Loading, Modal, Select } from "@/components/ui/primitives";
 import { ApiError, post, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
@@ -392,13 +394,13 @@ export function OrderConfirmationActions({
             type="button"
             disabled={dirty || requestPending}
             onClick={() => standardRelease ? void releaseSavedDraft() : open("release")}
-            className="min-h-11 sm:min-h-9"
+            className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
           >
             {releaseLabel}
           </Button>
           {!dialog && error && <Alert kind="error">{error}</Alert>}
           {dirty && (
-            <p className="text-sm text-muted-foreground" role="status">
+            <p className="text-ods-label text-muted-foreground" role="status">
               {L(
                 "Speichere oder verwirf deine Änderungen vor der Freigabe.",
                 "Save or discard your changes before release.",
@@ -412,7 +414,7 @@ export function OrderConfirmationActions({
           size="sm"
           type="button"
           onClick={() => open("confirm")}
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         >
           {issueLabel}
         </Button>
@@ -422,7 +424,7 @@ export function OrderConfirmationActions({
           asChild
           size="sm"
           variant="outline"
-          className="min-h-11 sm:min-h-9"
+          className="min-h-[var(--ods-mobile-touch-target)] orbit-shell-desktop:min-h-[var(--ods-button-height-small)]"
         >
           <AppLink
             href={confirmationHref(archived)}
@@ -449,9 +451,9 @@ export function OrderConfirmationActions({
               <>
                 <label>
                   {L("Erfüllungsart", "Fulfillment")}
-                  <select
+                  <Select
+                    density="compact"
                     name="destinationKind"
-                    className="input"
                     value={destinationKind}
                     disabled={requestPending}
                     onChange={(event) => {
@@ -470,7 +472,7 @@ export function OrderConfirmationActions({
                         </option>
                       ),
                     )}
-                  </select>
+                  </Select>
                 </label>
                 {isStale ? (
                   <Alert kind="error">
@@ -564,9 +566,9 @@ export function OrderConfirmationActions({
             ) : (
               <label>
                 {L("Freigegebener Aussteller", "Released issuer")}
-                <select
+                <Select
+                  density="compact"
                   name="issuerReleaseId"
-                  className="input"
                   defaultValue=""
                   required
                   disabled={requestPending}
@@ -584,7 +586,7 @@ export function OrderConfirmationActions({
                       }).format(new Date(issuer.releasedAt))}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             {error && !(dialog === "confirm" && confirmationOutdated) && (
@@ -606,7 +608,15 @@ export function OrderConfirmationActions({
                   </Button>
                 </Alert>
               )}
-            <div className="flex flex-wrap gap-2">
+            <FormActions>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={requestPending}
+                onClick={close}
+              >
+                {L("Abbrechen", "Cancel")}
+              </Button>
               <Button
                 type="submit"
                 disabled={
@@ -620,15 +630,7 @@ export function OrderConfirmationActions({
                   ? L("Freigabe bestätigen", "Confirm release")
                   : L("Bestätigung ausstellen", "Issue confirmation")}
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={requestPending}
-                onClick={close}
-              >
-                {L("Abbrechen", "Cancel")}
-              </Button>
-            </div>
+            </FormActions>
           </form>
         </Modal>
       )}
@@ -682,7 +684,7 @@ function ReleasePreview({
           locale={locale}
         />
       )}
-      <dl className="record-detail grid min-w-0 gap-4 sm:grid-cols-2">
+      <dl className="record-detail grid min-w-0 gap-ods-16 orbit-shell-desktop:grid-cols-2">
         <div>
           <dt>{L("Empfänger", "Recipient")}</dt>
           <dd className="whitespace-pre-line [overflow-wrap:anywhere]">
@@ -759,7 +761,7 @@ function ReleasePreview({
         </div>
         <div>
           <dt>{L("Brutto", "Gross")}</dt>
-          <dd className="font-semibold">
+          <dd className="[font-weight:var(--ods-weight-semibold)]">
             {amounts.totals.gross} {currency}
           </dd>
         </div>

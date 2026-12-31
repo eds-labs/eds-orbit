@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { SalesInvoiceDraft } from "../../../packages/schemas/src/sales-invoice-draft";
 import type {
   SalesInvoiceIssuePreview,
@@ -7,6 +8,8 @@ import type {
 } from "../../../packages/schemas/src/sales-invoice-issue";
 import { expect, type Page } from "./fixtures";
 import { SEED } from "./settings-center-helpers";
+
+export const salesEmailCapturePath = join(dirname(SEED), "email-capture.jsonl");
 
 export function fixture() {
   const {

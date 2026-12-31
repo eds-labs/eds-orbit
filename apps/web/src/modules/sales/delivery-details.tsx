@@ -71,7 +71,7 @@ export function DeliveryDetailsReadout({
 }) {
   if (!details || (!details.shippingMethod && !deliveryFields.some(([key]) => details[key]))) return null;
   return (
-    <dl className="record-detail grid min-w-0 gap-2">
+    <dl className="record-detail grid min-w-0 gap-ods-8">
       {details.shippingMethod && <div><dt>{L("Versandart", "Shipping method")}</dt><dd>{details.shippingMethod.name}</dd></div>}
       {deliveryFields.map(([key, de, en]) =>
         details[key] ? (
@@ -116,7 +116,7 @@ export function DeliverySelectionField({
   const { mode, text } = value ?? local;
   const change = onChange ?? setLocal;
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="grid min-w-0 gap-ods-8">
       <label>
         {label}
         <select

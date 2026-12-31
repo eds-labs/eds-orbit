@@ -271,18 +271,18 @@ export function OrderShippingReadiness({
 
   return (
     <section
-      className="work-stack min-w-0 rounded-lg border border-border p-3"
+      className="work-stack min-w-0 rounded-lg border border-border p-ods-12"
       aria-labelledby={titleId}
       data-testid="sales-order-shipping-readiness"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h3 className="font-semibold" id={titleId}>
+      <div className="flex flex-wrap items-center justify-between gap-x-ods-12">
+        <h3 className="[font-weight:var(--ods-weight-semibold)]" id={titleId}>
           {L("Versandbereitschaft", "Shipping readiness")}
         </h3>
         {loadProblem !== "permission" && (
           <Button
             type="button"
-            className="min-h-11"
+            className="min-h-[var(--ods-mobile-touch-target)]"
             variant="ghost"
             size="sm"
             aria-disabled={loading || saving}
@@ -335,7 +335,7 @@ export function OrderShippingReadiness({
       )}
       {saveProblem && <Alert kind="error">{saveMessages[saveProblem]}</Alert>}
       {!loading && !saving && snapshot && snapshot.reasons.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-ods-4 ps-ods-20 text-ods-label">
           {snapshot.reasons.map((reason) => (
             <li key={reason}>
               {shippingReadinessReasonLabels[reason][locale === "de" ? 0 : 1]}
@@ -344,12 +344,12 @@ export function OrderShippingReadiness({
         </ul>
       )}
       {!loading && !saving && readyLines.length > 0 && (
-        <div className="grid gap-1">
-          <h4 className="text-sm font-medium">
+        <div className="grid gap-ods-4">
+          <h4 className="text-ods-label [font-weight:var(--ods-weight-medium)]">
             {L("Versandfähige Mengen", "Quantities ready to ship")}
           </h4>
           <ul
-            className="grid gap-1 text-sm"
+            className="grid gap-ods-4 text-ods-label"
             role="list"
             aria-label={L("Versandfähige Mengen", "Quantities ready to ship")}
           >
@@ -367,7 +367,7 @@ export function OrderShippingReadiness({
               return (
                 <li
                   key={lineId}
-                  className="flex flex-wrap justify-between gap-x-3"
+                  className="flex flex-wrap justify-between gap-x-ods-12"
                 >
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {label}
@@ -385,7 +385,7 @@ export function OrderShippingReadiness({
       )}
       {showPolicy &&
         (editPolicy ? (
-          <label className="flex min-h-11 w-fit items-center gap-2 text-sm">
+          <label className="flex min-h-[var(--ods-mobile-touch-target)] w-fit items-center gap-ods-8 text-ods-label">
             <input
               type="checkbox"
               checked={snapshot.partialDeliveryAllowed}
@@ -395,7 +395,7 @@ export function OrderShippingReadiness({
             {policyLabel}
           </label>
         ) : (
-          <p className="text-sm">
+          <p className="text-ods-label">
             {policyLabel} ·{" "}
             {snapshot.partialDeliveryAllowed ? L("Ja", "Yes") : L("Nein", "No")}
           </p>

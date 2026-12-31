@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Alert,
   Badge,
   Button,
+  Field,
+  FieldLabel,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { api, post, useMutation, useResource } from "@/lib/api";
 import { useShell } from "@/platform/shell/shell-context";
 import { AppLink } from "@/platform/ui/app-link";
+import { FormActions } from "@/platform/ui/layout-patterns";
 import type {
   ErpWorkflowDefinitionView,
   ErpWorkflowStartPreviewView,
@@ -99,6 +103,7 @@ function WorkflowStartDialog({
   const definitions = (resource.data?.items ?? []).filter(
     (definition) => definition.activeVersionId,
   );
+  const workflowFieldId = useId();
   const [definitionId, setDefinitionId] = useState("");
   const [result, setResult] = useState<ErpWorkflowStartView>();
   const [targets, setTargets] = useState(orders.map(({ id }) => id));
@@ -287,10 +292,12 @@ function WorkflowStartDialog({
                   `${orders.length} orders selected`,
                 )}
           </p>
-          <label className="grid gap-ods-4">
-            {L("Workflow", "Workflow")}
-            <select
-              className="input"
+          <Field>
+            <FieldLabel htmlFor={workflowFieldId}>
+              {L("Workflow", "Workflow")}
+            </FieldLabel>
+            <Select
+              id={workflowFieldId}
               value={definitionId}
               required
               disabled={mutation.pending}
@@ -304,8 +311,8 @@ function WorkflowStartDialog({
                   {definition.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           {needsPreview &&
             definitionId &&
             (!preview ? (
@@ -343,15 +350,7 @@ function WorkflowStartDialog({
               </ul>
             ))}
           {mutation.error && <Alert kind="error">{mutation.error}</Alert>}
-          <div className="flex flex-wrap gap-ods-8">
-            <Button
-              type="submit"
-              disabled={!definitionId || !eligible.length || mutation.pending}
-            >
-              {mutation.pending
-                ? L("Ausführung wird gestartet …", "Starting execution…")
-                : L("Ausführen", "Run")}
-            </Button>
+          <FormActions>
             <Button
               type="button"
               variant="outline"
@@ -360,7 +359,12 @@ function WorkflowStartDialog({
             >
               {L("Abbrechen", "Cancel")}
             </Button>
-          </div>
+            <Button type="submit" disabled={!definitionId || !eligible.length || mutation.pending}>
+              {mutation.pending
+                ? L("Ausführung wird gestartet …", "Starting execution…")
+                : L("Ausführen", "Run")}
+            </Button>
+          </FormActions>
         </form>
       )}
     </Modal>

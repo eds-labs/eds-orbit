@@ -290,7 +290,7 @@ export function OrderDocumentFlowFallback({
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="min-h-11 cursor-pointer py-2">
+      <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
         {copy[locale][section]}
       </summary>
       {open && <OrderDocumentFlow section={section} />}
@@ -323,7 +323,7 @@ export function OrderDocumentFlow({ section }: { section: FlowSection }) {
           : "sales-order-document-flow-sources"
       }
     >
-      <div className="flex min-w-0 flex-wrap items-end gap-3">
+      <div className="flex min-w-0 flex-wrap items-end gap-ods-12">
         <div className="field min-w-0 max-w-full">
           <label className="field-label" htmlFor={filterId}>
             {labels.positionFilter}
@@ -384,7 +384,7 @@ export function OrderDocumentFlow({ section }: { section: FlowSection }) {
             </Alert>
           )}
           {nodes.size === 0 ? (
-            <p className="text-sm text-muted-foreground">{labels.empty}</p>
+            <p className="text-ods-label text-muted-foreground">{labels.empty}</p>
           ) : section === "documentFlow" ? (
             <FlowDiagram
               data={data}
@@ -472,7 +472,7 @@ function FlowDiagram({
 
   return (
     <div
-      className="max-h-96 max-w-full overflow-auto rounded-lg border border-border bg-muted/25"
+      className="max-h-96 max-w-full overflow-auto rounded-lg border border-border bg-ods-muted-surface"
       role="region"
       aria-label={labels.documentFlow}
       tabIndex={0}
@@ -584,7 +584,7 @@ function FlowNodeCard({
     >
       <button
         type="button"
-        className="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-[inherit] px-3 py-2 text-start hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="flex min-h-[var(--ods-mobile-touch-target)] min-w-0 flex-1 flex-col items-start justify-center gap-ods-4 rounded-[inherit] px-ods-12 py-ods-8 text-start hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
         data-testid="sales-document-flow-node"
         data-node-kind={node.kind}
         data-node-id={node.id}
@@ -592,7 +592,7 @@ function FlowNodeCard({
         aria-pressed={selected}
         onClick={() => selectNode(nodeKey(node))}
       >
-        <span className="flex max-w-full items-center gap-1.5 text-xs text-muted-foreground">
+        <span className="flex max-w-full items-center gap-[var(--ods-length-6)] text-ods-metadata text-muted-foreground">
           <Icon
             size={15}
             className="shrink-0 text-primary"
@@ -601,12 +601,12 @@ function FlowNodeCard({
           {labels.kinds[node.kind]}
         </span>
         <strong
-          className={`max-w-full text-sm ${placement ? "truncate" : "[overflow-wrap:anywhere]"}`}
+          className={`max-w-full text-ods-label ${placement ? "truncate" : "[overflow-wrap:anywhere]"}`}
         >
           {node.reference}
         </strong>
         {state && (
-          <span className="text-xs text-muted-foreground">{state}</span>
+          <span className="text-ods-metadata text-muted-foreground">{state}</span>
         )}
       </button>
       <FlowRecordLink node={node} labels={labels} compact />
@@ -674,7 +674,7 @@ function EdgeList({
   if (!edges.length) return null;
   return (
     <ul
-      className="mt-2 grid min-w-0 gap-2 text-sm"
+      className="mt-ods-8 grid min-w-0 gap-ods-8 text-ods-label"
       aria-label={labels[direction]}
     >
       {edges.map((edge) => {
@@ -682,28 +682,28 @@ function EdgeList({
         if (!other) return null;
         return (
           <li
-            className="flex min-w-0 gap-2 rounded-md border border-border px-3 py-2"
+            className="flex min-w-0 gap-ods-8 rounded-ods-control border border-border px-ods-12 py-ods-8"
             key={`${edge.from}→${edge.to}`}
             data-testid="sales-document-flow-edge"
             data-from={edge.from}
             data-to={edge.to}
           >
             <ArrowDownRight
-              className="mt-0.5 shrink-0 text-muted-foreground"
+              className="mt-ods-2 shrink-0 text-muted-foreground"
               size={15}
               aria-hidden="true"
             />
             <div className="min-w-0 [overflow-wrap:anywhere]">
-              <p className="font-medium">{nodeLabel(other, labels)}</p>
+              <p className="[font-weight:var(--ods-weight-medium)]">{nodeLabel(other, labels)}</p>
               {edge.positions.length > 0 ? (
-                <ul className="grid gap-1">
+                <ul className="grid gap-ods-4">
                   {edge.positions.map((position, index) => {
                     const order = nodes.get(`order:${position.orderId}`);
                     const quantity = quantityLabel(position, locale);
                     return (
                       <li
                         key={position.allocationId ?? index}
-                        className="flex min-w-0 flex-wrap gap-x-2 gap-y-0.5"
+                        className="flex min-w-0 flex-wrap gap-x-ods-8 gap-y-ods-2"
                       >
                         {order && order !== other && (
                           <span>{order.reference}</span>
@@ -783,7 +783,7 @@ function FlowRecordLink({
       <DocumentLink
         href={href}
         prefetch={false}
-        className="inline-flex w-11 shrink-0 items-center justify-center rounded-e-[inherit] border-s border-border text-primary hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="inline-flex w-[var(--ods-button-height-default)] shrink-0 items-center justify-center rounded-e-[inherit] border-s border-border text-primary hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
         aria-label={label}
         title={label}
       >
@@ -823,14 +823,14 @@ function FlowInspector({
   const outgoing = edges.filter(({ from }) => from === key);
   return (
     <section
-      className="work-stack min-w-0 rounded-lg border border-border bg-card p-3"
+      className="work-stack min-w-0 rounded-lg border border-border bg-card p-ods-12"
       aria-label={nodeLabel(node, labels)}
       data-testid="sales-document-flow-inspector"
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-ods-8">
+        <div className="flex min-w-0 flex-wrap items-center gap-ods-8">
           <h3
-            className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+            className="min-w-0 [font-weight:var(--ods-weight-semibold)] [overflow-wrap:anywhere]"
             aria-live="polite"
           >
             {nodeLabel(node, labels)}
@@ -864,7 +864,7 @@ function FlowInspector({
       )}
       {incoming.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium">{labels.from}</h4>
+          <h4 className="text-ods-label [font-weight:var(--ods-weight-medium)]">{labels.from}</h4>
           <EdgeList
             edges={incoming}
             direction="from"
@@ -875,7 +875,7 @@ function FlowInspector({
       )}
       {outgoing.length > 0 && (
         <div>
-          <h4 className="text-sm font-medium">{labels.to}</h4>
+          <h4 className="text-ods-label [font-weight:var(--ods-weight-medium)]">{labels.to}</h4>
           <EdgeList
             edges={outgoing}
             direction="to"
@@ -885,7 +885,7 @@ function FlowInspector({
         </div>
       )}
       {incoming.length === 0 && outgoing.length === 0 && (
-        <p className="text-sm text-muted-foreground">{labels.noLinks}</p>
+        <p className="text-ods-label text-muted-foreground">{labels.noLinks}</p>
       )}
     </section>
   );

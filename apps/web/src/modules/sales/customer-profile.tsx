@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
-import { Button, Input, Loading, Textarea } from "@/components/ui/primitives";
+import { Button, Input, Loading, Textarea, Checkbox, Select } from "@/components/ui/primitives";
 import type { Locale } from "@/lib/i18n";
 import type { StudioControlText } from "@/platform/studio/layout-runtime";
 import type { CustomerStudioField } from "../../../../../packages/studio/src/sales-customer";
@@ -91,8 +91,6 @@ const inputs = [
   ],
   ["registryAuthority", "Registerbehörde", "Register authority", "text", 160],
 ] as const;
-export const selectClass =
-  "min-h-11 rounded border border-border bg-background px-2";
 const unavailableEmployee = "__unavailable__";
 
 export type CustomerSection = "general" | "sales" | "terms";
@@ -257,10 +255,11 @@ function RegistryCountry({
       </div>
     );
   return (
-    <label className="grid min-w-0 gap-1">
+    <label className="grid min-w-0 gap-ods-4">
       {label}
-      <select
-        className={`${selectClass} w-full min-w-0`}
+      <Select
+        density="compact"
+        className="w-full min-w-0"
         name="registryCountry"
         value={current}
         onChange={(event) => edit(event.currentTarget.value)}
@@ -273,7 +272,7 @@ function RegistryCountry({
             {name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -321,7 +320,7 @@ export function CustomerProfile({
     if (input) {
       const [id, de, en, type, limit] = input;
       return edit ? (
-        <label className="grid gap-1">
+        <label className="grid gap-ods-4">
           {label ?? L(de, en)}
           <Input
             type={type}
@@ -365,9 +364,9 @@ export function CustomerProfile({
         );
       case "active":
         return edit ? (
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
+          <label className="flex items-center gap-ods-8">
+            <Checkbox
+              density="compact"
               name="active"
               checked={edit.active}
               onChange={(event) =>
@@ -398,10 +397,10 @@ export function CustomerProfile({
         );
       case "groupId":
         return edit ? (
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {label ?? L("Gruppe", "Group")}
-            <select
-              className={selectClass}
+            <Select
+              density="compact"
               name="groupId"
               value={edit.groupId}
               onChange={(event) =>
@@ -422,7 +421,7 @@ export function CustomerProfile({
                     {item.name}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
         ) : (
           value("Gruppe", "Group", selected.groupName)
@@ -470,10 +469,10 @@ export function CustomerProfile({
         const employees = employeeOptions?.items ?? [];
         return (
           <LookupOnMount lookup="assignee" load={onLookup}>
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {label ?? L("Vertriebsmitarbeiter", "Sales employee")}
-              <select
-                className={selectClass}
+              <Select
+                density="compact"
                 name="assignedEmployeeUserId"
                 value={employeeSelection}
                 disabled={employeeLoading}
@@ -498,7 +497,7 @@ export function CustomerProfile({
                     {name}
                   </option>
                 ))}
-              </select>
+              </Select>
               {employeeError && (
                 <span>
                   {L(
@@ -513,10 +512,10 @@ export function CustomerProfile({
       }
       case "defaultBusinessType":
         return edit ? (
-          <label className="grid gap-1">
+          <label className="grid gap-ods-4">
             {label ?? L("Standard-Geschäftstyp", "Default business type")}
-            <select
-              className={selectClass}
+            <Select
+              density="compact"
               name={key}
               value={edit.defaultBusinessType}
               onChange={(event) =>
@@ -529,7 +528,7 @@ export function CustomerProfile({
               <option value="">{L("Keine Vorgabe", "No default")}</option>
               <option value="B2B">B2B</option>
               <option value="B2C">B2C</option>
-            </select>
+            </Select>
           </label>
         ) : (
           value(
@@ -541,10 +540,10 @@ export function CustomerProfile({
       case "defaultCurrency":
         return edit ? (
           <LookupOnMount lookup="currency" load={onLookup}>
-            <label className="grid gap-1">
+            <label className="grid gap-ods-4">
               {label ?? L("Standardwährung", "Default currency")}
-              <select
-                className={selectClass}
+              <Select
+                density="compact"
                 name={key}
                 value={edit.defaultCurrency}
                 onChange={(event) =>
@@ -565,7 +564,7 @@ export function CustomerProfile({
                     {item}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           </LookupOnMount>
         ) : (
@@ -601,7 +600,7 @@ export function CustomerProfile({
           <LookupOnMount lookup="delivery" load={onLookup}>
             {delivery.current ? (
               edit ? (
-                <label className="grid min-w-0 gap-1">
+                <label className="grid min-w-0 gap-ods-4">
                   {label ?? L(de, en)}
                   <Textarea
                     rows={3}
@@ -656,7 +655,7 @@ export function CustomerProfile({
   };
 
   const actions = isEditing ? (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-ods-8">
       <Button
         type={renderLayout ? "button" : "submit"}
         disabled={saving}
@@ -683,7 +682,7 @@ export function CustomerProfile({
 
   if (renderLayout)
     return (
-      <div className="space-y-4">
+      <div className="space-y-[var(--ods-space-16)]">
         {actions}
         {renderLayout(render)}
       </div>
@@ -701,7 +700,7 @@ export function CustomerProfile({
   if (isEditing)
     return (
       <form
-        className="space-y-4"
+        className="space-y-[var(--ods-space-16)]"
         onSubmit={(event) => {
           event.preventDefault();
           onSave();
@@ -709,7 +708,7 @@ export function CustomerProfile({
       >
         <fieldset
           disabled={saving}
-          className="grid min-w-0 gap-3 md:grid-cols-2"
+          className="grid min-w-0 gap-ods-12 md:grid-cols-2"
         >
           {controls}
           {section === "terms" &&
@@ -723,7 +722,7 @@ export function CustomerProfile({
     );
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[var(--ods-space-12)]">
       {section === "terms" &&
         (delivery.loading ? (
           <Loading />
@@ -732,7 +731,7 @@ export function CustomerProfile({
             <DeliveryDetailsReadout details={delivery.current} L={L} />
           ))
         ))}
-      <dl className="grid gap-3 sm:grid-cols-2">
+      <dl className="grid gap-ods-12 sm:grid-cols-2">
         {section === "general" &&
           selected.formattedNumber &&
           render("sequenceNumber")}

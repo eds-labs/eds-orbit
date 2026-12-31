@@ -69,8 +69,8 @@ export function InvoiceAdvanceApplication({
           <div key={label}>
             <dt>{label}</dt>
             <dd className="tabular-nums">
-              <span className="block font-medium">{money(amount.gross)}</span>
-              <span className="muted text-sm">
+              <span className="block [font-weight:var(--ods-weight-medium)]">{money(amount.gross)}</span>
+              <span className="muted text-ods-label">
                 {labels.net} {money(amount.net)} · {labels.tax}{" "}
                 {money(amount.tax)}
               </span>
@@ -80,7 +80,7 @@ export function InvoiceAdvanceApplication({
       </dl>
       {application.sources.length > 0 && (
         <details className="work-stack min-w-0">
-          <summary className="min-h-11 cursor-pointer py-2">
+          <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
             {labels.sources}
           </summary>
           <ul className="settings-rows">
@@ -88,12 +88,12 @@ export function InvoiceAdvanceApplication({
               ({ receiptId, documentNumber, valueDate, applied }) => (
                 <li
                   key={receiptId}
-                  className="min-w-0 py-2 [overflow-wrap:anywhere]"
+                  className="min-w-0 py-ods-8 [overflow-wrap:anywhere]"
                 >
                   <strong>{documentNumber}</strong> ·{" "}
                   <time dateTime={valueDate}>{valueDate}</time>
                   <p className="tabular-nums">{money(applied.gross)}</p>
-                  <p className="muted text-sm tabular-nums">
+                  <p className="muted text-ods-label tabular-nums">
                     {labels.net} {money(applied.net)} · {labels.tax}{" "}
                     {money(applied.tax)}
                   </p>
@@ -113,7 +113,7 @@ export function InvoiceAdvanceApplicationFallback(props: Props) {
       className="work-stack min-w-0"
       data-testid="sales-invoice-advance-application-fallback"
     >
-      <summary className="min-h-11 cursor-pointer py-2">
+      <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
         {copy[props.locale].title}
       </summary>
       <InvoiceAdvanceApplication {...props} />

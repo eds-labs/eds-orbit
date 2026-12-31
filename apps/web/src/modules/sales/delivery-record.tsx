@@ -436,7 +436,7 @@ function DeliveryLayout({
             asChild
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
+            className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
           >
             <AppLink href={deliveriesHref}>
               {L("Zurück zu Lieferscheinen", "Back to delivery notes")}
@@ -492,7 +492,7 @@ function DeliveryLayout({
               asChild
               variant="outline"
               size="sm"
-              className="min-h-11 sm:min-h-9"
+              className="min-h-[var(--ods-mobile-touch-target)] orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
             >
               <AppLink
                 href={deliveryRecordHref(
@@ -555,10 +555,10 @@ function DeliveryLayout({
           className="work-stack min-w-0"
           data-testid="sales-delivery-sources"
         >
-          <h3 className="font-semibold">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Quellaufträge", "Source orders")}
           </h3>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          <ul className="m-0 flex list-none flex-wrap gap-ods-8 p-0">
             {consolidatedSources.map((source) => (
               <li
                 key={source.id}
@@ -567,13 +567,13 @@ function DeliveryLayout({
               >
                 <CustomerSalesDocumentLink
                   href={orderHref(source.id)}
-                  className="text-link inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 px-2 sm:min-h-9"
+                  className="text-link inline-flex min-h-[var(--ods-mobile-touch-target)] max-w-full flex-wrap items-center gap-x-ods-8 px-2 orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)]"
                 >
                   <span className="[overflow-wrap:anywhere]">
                     {source.reference}
                   </span>
                   {source.revision !== undefined && (
-                    <span className="muted text-sm">
+                    <span className="muted text-ods-label">
                       {L("Revision", "Revision")} {source.revision}
                     </span>
                   )}
@@ -585,7 +585,7 @@ function DeliveryLayout({
       )}
       {nativeCombinedPositions && (
         <details className="work-stack min-w-0">
-          <summary className="min-h-11 cursor-pointer py-2">
+          <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-ods-8">
             {L("Positionen und Quellaufträge", "Line items and source orders")}
           </summary>
           <DeliveryPositions
@@ -688,7 +688,7 @@ function DeliveryPositions({
   const heading = L("Gelieferte Positionen", "Delivered line items");
   return (
     <section className="work-stack min-w-0">
-      <h3 className="font-semibold">{heading}</h3>
+      <h3 className="[font-weight:var(--ods-weight-semibold)]">{heading}</h3>
       {!sources && source?.reference && (
         <p className="muted min-w-0 [overflow-wrap:anywhere]">
           {L("Auftrag", "Order")} {source.reference}
@@ -736,7 +736,7 @@ function DeliveryPositions({
                             {line.source.reference}
                           </CustomerSalesDocumentLink>
                           {line.source.revision !== undefined && (
-                            <span className="muted block text-sm">
+                            <span className="muted block text-ods-label">
                               {L("Revision", "Revision")} {line.source.revision}
                             </span>
                           )}
@@ -849,14 +849,14 @@ function DeliveryContext({
       <DeliveryDetailsReadout details={record.deliveryDetails} L={L} />
       {returnsHref && returns.length > 0 && (
         <section>
-          <h3 className="font-semibold">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Zugeordnete Retouren", "Linked returns")}
           </h3>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          <ul className="m-0 flex list-none flex-wrap gap-ods-8 p-0">
             {returns.map(({ id, reference }) => (
               <li key={id} className="min-w-0 max-w-full">
                 <AppLink
-                  className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
+                  className="text-link inline-flex min-h-[var(--ods-mobile-touch-target)] items-center orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)] [overflow-wrap:anywhere]"
                   href={logisticsReturnHref(returnsHref, id)}
                 >
                   {reference}
@@ -868,14 +868,14 @@ function DeliveryContext({
       )}
       {invoices.length > 0 && (
         <section>
-          <h3 className="font-semibold">
+          <h3 className="[font-weight:var(--ods-weight-semibold)]">
             {L("Zugeordnete Rechnungen", "Linked invoices")}
           </h3>
-          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          <ul className="m-0 flex list-none flex-wrap gap-ods-8 p-0">
             {invoices.map(({ id, reference }) => (
               <li key={id} className="min-w-0 max-w-full">
                 <CustomerSalesDocumentLink
-                  className="text-link inline-flex min-h-11 items-center sm:min-h-9 [overflow-wrap:anywhere]"
+                  className="text-link inline-flex min-h-[var(--ods-mobile-touch-target)] items-center orbit-shipment-parcel-wide:min-h-[var(--ods-button-height-small)] [overflow-wrap:anywhere]"
                   href={`${invoiceRecordHref(recordHref, id)}&fromDelivery=${record.id}`}
                 >
                   {reference}

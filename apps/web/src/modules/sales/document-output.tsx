@@ -1,5 +1,7 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
+
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -10,6 +12,7 @@ import {
   Loading,
   Modal,
   Textarea,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { useShell } from "@/platform/shell/shell-context";
@@ -78,7 +81,7 @@ export function SalesDocumentDispatchStatus({
       className="work-stack min-w-0"
       data-testid="sales-document-dispatch-status"
     >
-      <h3 id={heading} className="font-semibold">
+      <h3 id={heading} className="[font-weight:var(--ods-weight-semibold)]">
         {locale === "de" ? "E-Mail-Versandstatus" : "Email dispatch status"}
       </h3>
       {output.response ? (
@@ -463,7 +466,7 @@ function ScopedOutputActions({
       <SalesDocumentPdfDownload file={pdf.file} refresh={refresh} />
       <SalesDocumentPdfAction pdf={pdf} intent="print" variant="outline" />
       {error && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-ods-label text-ods-muted-text">
           {salesDocumentPdfError(
             error instanceof ApiError ? error.code : undefined,
             locale === "de",
@@ -528,7 +531,7 @@ function ScopedOutputActions({
                     "Discard the edited email?",
                   )}
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <FormActions>
                   <Button
                     type="button"
                     variant="outline"
@@ -543,7 +546,7 @@ function ScopedOutputActions({
                   >
                     {L("Verwerfen", "Discard")}
                   </Button>
-                </div>
+                </FormActions>
               </Alert>
             )}
             {unresolved && !checked && (
@@ -630,7 +633,7 @@ function ScopedOutputActions({
                     )}
                   </Alert>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <FormActions>
                   <Button
                     type="button"
                     variant="outline"
@@ -655,7 +658,7 @@ function ScopedOutputActions({
                         )
                       : L("E-Mail jetzt senden", "Send email now")}
                   </Button>
-                </div>
+                </FormActions>
               </section>
             ) : (
               allowEdit &&
@@ -669,8 +672,8 @@ function ScopedOutputActions({
                     <FieldLabel htmlFor={`${labelId}-sender`}>
                       {L("Absender", "Sender")}
                     </FieldLabel>
-                    <select
-                      className="input"
+                    <Select
+                      density="compact"
                       id={`${labelId}-sender`}
                       required
                       value={draft.senderId}
@@ -689,7 +692,7 @@ function ScopedOutputActions({
                             : sender.address}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                   <Field>
                     <FieldLabel htmlFor={`${labelId}-recipient`}>
@@ -739,7 +742,7 @@ function ScopedOutputActions({
                     />
                   </Field>
                   {repeat && (
-                    <label className="flex items-start gap-2">
+                    <label className="flex items-start gap-ods-8">
                       <input
                         type="checkbox"
                         checked={draft.sendAgain ?? false}
@@ -754,7 +757,7 @@ function ScopedOutputActions({
                       )}
                     </label>
                   )}
-                  <div className="flex flex-wrap gap-2">
+                  <FormActions>
                     <Button
                       type="button"
                       variant="outline"
@@ -766,7 +769,7 @@ function ScopedOutputActions({
                     <Button type="submit" disabled={working}>
                       {L("E-Mail prüfen", "Review email")}
                     </Button>
-                  </div>
+                  </FormActions>
                 </form>
               )
             )}

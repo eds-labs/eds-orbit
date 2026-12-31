@@ -187,7 +187,7 @@ export function OrderProcurementStatus({
         </Alert>
       )}
       {purchasing === "unavailable" && (
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {L(
             "Einkauf ist in diesem Projekt nicht verfügbar.",
             "Purchasing is unavailable in this project.",
@@ -195,7 +195,7 @@ export function OrderProcurementStatus({
         </p>
       )}
       {purchasing === "none" && (
-        <p className="muted text-sm">
+        <p className="muted text-ods-label">
           {L(
             "Dir fehlt der Zugriff auf den Einkauf.",
             "You do not have access to Purchasing.",
@@ -208,7 +208,7 @@ export function OrderProcurementStatus({
             {visible.map((line) => (
               <li
                 key={line.lineId}
-                className="grid min-w-0 gap-1 border-b border-[var(--border)] py-2 last:border-b-0"
+                className="grid min-w-0 gap-ods-4 border-b border-[var(--border)] py-ods-8 last:border-b-0"
                 data-procurement-line={line.lineId}
                 aria-current={line.lineId === selectedLine || undefined}
               >
@@ -220,7 +220,7 @@ export function OrderProcurementStatus({
                     <Badge>{L("Rückstandsposition", "Backlog item")}</Badge>
                   )}
                 </div>
-                <span className="muted text-sm">
+                <span className="muted text-ods-label">
                   {L("Offener Bedarf", "Remaining demand")}{" "}
                   {quantity(line.need, line.unit, locale)}
                 </span>
@@ -232,13 +232,13 @@ export function OrderProcurementStatus({
                     L={L}
                   />
                 ) : (
-                  <span className="text-sm">{reasonLabel(line.reason, L)}</span>
+                  <span className="text-ods-label">{reasonLabel(line.reason, L)}</span>
                 )}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted text-sm">
+          <p className="muted text-ods-label">
             {L(
               "Zu diesem Auftrag liegt kein Beschaffungsbedarf vor.",
               "This order has no recorded purchasing demand.",
