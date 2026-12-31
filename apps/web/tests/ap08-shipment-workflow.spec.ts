@@ -405,9 +405,18 @@ test("shares parcel editing, stored label printing, cancellation and batch hando
     .getByRole("button", { name: "View label", exact: true })
     .click();
   const preview = page.getByRole("dialog", { name: "View shipping label" });
-  await expect(
-    preview.getByRole("link", { name: "Download label" }),
-  ).toBeVisible();
+  const download = preview.getByRole("link", { name: "Download label" });
+  await expect(download).toBeVisible();
+  if (await page.evaluate(() => navigator.pdfViewerEnabled)) {
+    await page.setViewportSize({ width: 390, height: 300 });
+    const viewer = preview.locator('iframe[title="Shipping label PDF"]');
+    const rootFontSize = await page.locator("html").evaluate((root) =>
+      parseFloat(getComputedStyle(root).fontSize),
+    );
+    await expect(viewer).toHaveCSS("min-height", `${rootFontSize * 10}px`);
+    await expect(download).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
   await preview.getByRole("button", { name: "Close preview" }).click();
 
   await panel

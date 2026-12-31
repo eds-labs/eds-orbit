@@ -156,7 +156,10 @@
 
 .providerEvidence {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--ods-size-analytics-provider-card-minimum)), 1fr)
+  );
   gap: var(--ods-space-20);
 }
 .providerEvidence > div {
@@ -170,7 +173,7 @@
   margin: 0;
 }
 .trendCell {
-  min-width: 110px;
+  min-width: var(--ods-size-analytics-trend-cell-minimum);
 }
 .trendTrack {
   display: block;

@@ -221,6 +221,11 @@ export const primitiveTokens = {
     "topbar-default": px(controlSizes.topbarDefault),
     "erp-topbar-mobile": px(controlSizes.erpTopbarMobile),
     "dashboard-widget-minimum": "360px",
+    "hardware-settings-column-minimum": "12rem",
+    "hardware-settings-checkbox": "1.25rem",
+    "analytics-provider-card-minimum": "300px",
+    "analytics-trend-cell-minimum": "110px",
+    "shipping-label-preview-minimum": "10rem",
   },
   duration: {
     fast: "0.12s",

@@ -193,6 +193,16 @@ export const cssTokens = {
   "size-topbar-default": "var(--ods-size-topbar-default)",
   "size-erp-topbar-mobile": "var(--ods-size-erp-topbar-mobile)",
   "size-dashboard-widget-minimum": "var(--ods-size-dashboard-widget-minimum)",
+  "size-hardware-settings-column-minimum":
+    "var(--ods-size-hardware-settings-column-minimum)",
+  "size-hardware-settings-checkbox":
+    "var(--ods-size-hardware-settings-checkbox)",
+  "size-analytics-provider-card-minimum":
+    "var(--ods-size-analytics-provider-card-minimum)",
+  "size-analytics-trend-cell-minimum":
+    "var(--ods-size-analytics-trend-cell-minimum)",
+  "size-shipping-label-preview-minimum":
+    "var(--ods-size-shipping-label-preview-minimum)",
   "duration-fast": "var(--ods-duration-fast)",
   "duration-standard": "var(--ods-duration-standard)",
   "duration-spinner": "var(--ods-duration-spinner)",

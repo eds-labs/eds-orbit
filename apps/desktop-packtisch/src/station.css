@@ -194,7 +194,10 @@ main {
 .hardware-fields {
   display: grid;
   gap: var(--ods-space-12);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--ods-size-hardware-settings-column-minimum)), 1fr)
+  );
   min-inline-size: 0;
 }
 
@@ -257,8 +260,8 @@ main {
 }
 
 .hardware-check input {
-  inline-size: 1.25rem;
-  min-block-size: 1.25rem;
+  inline-size: var(--ods-size-hardware-settings-checkbox);
+  min-block-size: var(--ods-size-hardware-settings-checkbox);
 }
 
 .hardware-sample {

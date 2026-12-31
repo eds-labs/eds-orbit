@@ -76,6 +76,11 @@
   --ods-size-topbar-default: 64px;
   --ods-size-erp-topbar-mobile: 63px;
   --ods-size-dashboard-widget-minimum: 360px;
+  --ods-size-hardware-settings-column-minimum: 12rem;
+  --ods-size-hardware-settings-checkbox: 1.25rem;
+  --ods-size-analytics-provider-card-minimum: 300px;
+  --ods-size-analytics-trend-cell-minimum: 110px;
+  --ods-size-shipping-label-preview-minimum: 10rem;
   --ods-duration-fast: 0.12s;
   --ods-duration-standard: 0.15s;
   --ods-duration-spinner: 1.1s;

@@ -143,6 +143,19 @@ test("keyboard wedge accepts consecutive identical scans while focus stays in th
     .getByRole("button", { name: "Barcodescanner", exact: true })
     .click();
   await settings.getByRole("button", { name: "Gerät hinzufügen" }).click();
+  const enabled = settings.getByRole("checkbox", { name: "Gerät aktiviert" });
+  const rootFontSize = await page.locator("html").evaluate((root) =>
+    parseFloat(getComputedStyle(root).fontSize),
+  );
+  const checkboxSize = `${rootFontSize * 1.25}px`;
+  await expect(enabled).toHaveCSS("inline-size", checkboxSize);
+  await expect(enabled).toHaveCSS("min-block-size", checkboxSize);
+  await expect(enabled.locator("..")).toHaveCSS("min-block-size", "44px");
+  await page.setViewportSize({ width: 320, height: 900 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await settings.getByLabel("Gerätename").fill("Wedge Test");
   await settings
     .getByRole("combobox", { name: "Geräteprofil", exact: true })

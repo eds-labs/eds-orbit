@@ -85,7 +85,7 @@ export function ShipmentWorkflowLabelDialog({
             {embedded && (
               <iframe
                 src={pdf.url}
-                className="h-[50vh] min-h-40 w-full rounded-ods-control border"
+                className="h-[50vh] min-h-[var(--ods-size-shipping-label-preview-minimum)] w-full rounded-ods-control border"
                 title={L("Versandetikett als PDF", "Shipping label PDF")}
               />
             )}
