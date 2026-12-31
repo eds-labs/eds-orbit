@@ -1331,24 +1331,28 @@ function OrbitSession({
   const organizationLinkLabel = multipleOrganizations
     ? `${organization?.name ?? t("organization")} · ${t("switchOrganization")}`
     : t("projects");
-  const projectOptions = (prefix: string) =>
-    multipleOrganizations
-      ? me.workspaces.map((w) => (
-          <optgroup key={`${prefix}${w.id}`} label={w.name}>
-            {me.projects
-              .filter((p) => p.workspaceId === w.id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}{p.archivedAt ? (locale === "de" ? " (Archiviert)" : " (Archived)") : ""}
-                </option>
-              ))}
+  const activeProjects = me.projects.filter((p) => !p.archivedAt);
+  const projectOption = (p: Project) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  );
+  const projectOptions = multipleOrganizations
+    ? me.workspaces.map((w) => {
+        const projects = activeProjects.filter((p) => p.workspaceId === w.id);
+        return projects.length ? (
+          <optgroup key={w.id} label={w.name}>
+            {projects.map(projectOption)}
           </optgroup>
-        ))
-      : me.projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}{p.archivedAt ? (locale === "de" ? " (Archiviert)" : " (Archived)") : ""}
-          </option>
-        ));
+        ) : null;
+      })
+    : activeProjects.map(projectOption);
+  const switcherValue = project.archivedAt ? "" : project.id;
+  const switcherPlaceholder = project.archivedAt ? (
+    <option value="" disabled>
+      {t("chooseProject")}
+    </option>
+  ) : null;
   const label = (r: Route) => r.nav?.label[locale] ?? r.key;
   const content = route?.component ? <>
     {!erpPage && route.moduleId && route.path === "" && <DashboardLinks source={route.moduleId} />}
@@ -1460,10 +1464,12 @@ function OrbitSession({
             <select
               id="project"
               title={`${t("project")}: ${project.name}`}
-              value={project.id}
+              value={switcherValue}
+              disabled={activeProjects.length === 0}
               onChange={(e) => changeProject(e.target.value)}
             >
-              {projectOptions("")}
+              {switcherPlaceholder}
+              {projectOptions}
             </select>
             <Button
               size="icon"
@@ -1627,10 +1633,12 @@ function OrbitSession({
             <label htmlFor="mobile-project-select">{t("project")}</label>
             <select
               id="mobile-project-select"
-              value={project.id}
+              value={switcherValue}
+              disabled={activeProjects.length === 0}
               onChange={(event) => changeProject(event.target.value)}
             >
-              {projectOptions("mobile-")}
+              {switcherPlaceholder}
+              {projectOptions}
             </select>
           </div>
           <main id="main" className="main">
