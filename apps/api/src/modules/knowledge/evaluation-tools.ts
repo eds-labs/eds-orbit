@@ -153,6 +153,8 @@ export async function readKnowledgeEvaluation(tx: DbTx, scope: Scope) {
       documents: s.documents,
       chunks: s.chunks,
       embeddedChunks: s.embeddedChunks,
+      activeIndexGeneration: s.activeIndexGeneration,
+      candidateCoverage: s.candidateCoverage,
     })),
     requirements: {
       cases:

@@ -175,18 +175,19 @@ export function buildEvaluationCases(
       if (
         candidate.chunkId !== p.chunkId &&
         candidate.language === p.language &&
+        (!p.publicEligible || candidate.publicEligible) &&
         (candidate.normalizedText === p.normalizedText ||
           (answerHash && candidate.answerHashes.has(answerHash)))
       )
         expectedChunkIds.push(candidate.chunkId);
     }
-    // Internal questions see every model-usable passage.
+    // Public positives measure the corpus that Marketing may actually publish from.
     add("positive", {
       query: q.question,
       expectedChunkIds,
       forbiddenChunkIds: [],
       language: p.language,
-      purpose: "internal",
+      purpose: p.publicEligible ? "public" : "internal",
     });
   }
   // One question per passage for the negatives.
@@ -235,7 +236,9 @@ async function indexPassages(
   at = new Date(),
   stableSelection = true,
 ) {
-  const index = await assertIndexCorpusCurrent(tx, s, indexId);
+  const index = await assertIndexCorpusCurrent(tx, s, indexId, {
+    forEvaluation: true,
+  });
   const manifest = index.manifest as unknown as {
     chunkId: string;
     sourceId: string;
@@ -264,8 +267,9 @@ async function indexPassages(
   for (const chunk of chunks) {
     const source = sources.get(sourceOf.get(chunk.id)!)!;
     const version = chunk.documentVersion;
-    // The evaluation's own eligibility: valid now and not stale.
+    // The Marketing ranker must be allowed to use the passage at the cutoff.
     if (
+      !servesConsumer(source.audiences, "marketing") ||
       version.validFrom.getTime() > now ||
       (version.validUntil && version.validUntil.getTime() <= now) ||
       version.fetchedAt.getTime() + source.maxAgeHours * 3600_000 <= now ||
@@ -475,8 +479,10 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
         const current = data(
           await entity(tx, scope, "index_evaluations", requestId),
         );
-        await assertManagedIndexRefresh(tx, scope, current.indexId);
-        await assertIndexCorpusCurrent(tx, scope, current.indexId);
+        await assertManagedIndexRefresh(tx, scope, current.indexId, requestId);
+        await assertIndexCorpusCurrent(tx, scope, current.indexId, {
+          forEvaluation: true,
+        });
         if (
           current.status !== "generating" ||
           current.batchesDone !== batchIndex
@@ -518,8 +524,10 @@ async function generateBatch(s: Scope, requestId: string, _jobId: string) {
   await scoped(s.workspaceId, s.projectId, async (tx) => {
     const request = await entity(tx, s, "index_evaluations", requestId);
     const current = data(request);
-    await assertManagedIndexRefresh(tx, s, current.indexId);
-    await assertIndexCorpusCurrent(tx, s, current.indexId);
+    await assertManagedIndexRefresh(tx, s, current.indexId, requestId);
+    await assertIndexCorpusCurrent(tx, s, current.indexId, {
+      forEvaluation: true,
+    });
     if (current.status !== "generating" || current.batchesDone !== batchIndex)
       throw new DomainError("EVALUATION_SET_CHANGED", 409);
     const done = batchIndex + 1;
@@ -586,6 +594,24 @@ export async function startEvaluationSet(tx: DbTx, s: Scope, raw: unknown) {
     indexId: r.indexId,
     cases,
   });
+  const at = new Date();
+  const { passages } = await indexPassages(tx, s, index.id, at);
+  const eligible = new Map(
+    passages.map((passage) => [passage.chunkId, passage]),
+  );
+  for (const test of cases) {
+    // The question was generated from its first labelled passage. Recheck
+    // use rights before a later owner review can send the question out.
+    const expected = test.expectedChunkIds[0];
+    const passage = eligible.get(expected ?? test.forbiddenChunkIds[0]!);
+    if (
+      !passage ||
+      (expected &&
+        (test.language !== passage.language ||
+          (test.purpose === "public" && !passage.publicEligible)))
+    )
+      throw new DomainError("INDEX_EVALUATION_ELIGIBILITY_CHANGED", 409);
+  }
   const dataset = await sealEvaluationDataset(tx, s, {
     indexId: index.id,
     datasetVersion: r.datasetVersion,
@@ -594,7 +620,7 @@ export async function startEvaluationSet(tx: DbTx, s: Scope, raw: unknown) {
     excludeRunId: request.id,
     manifest: index.manifest as unknown as { chunkId: string }[],
   });
-  const evaluationAt = new Date().toISOString();
+  const evaluationAt = at.toISOString();
   const eligibilityFingerprint = await evaluationEligibilityFingerprint(
     tx,
     s,
@@ -682,7 +708,7 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
     };
     if (r.status === "review" && Array.isArray(r.cases)) {
       try {
-        await assertIndexCorpusCurrent(tx, s, indexId);
+        await assertIndexCorpusCurrent(tx, s, indexId, { forEvaluation: true });
       } catch (error) {
         if (!(error instanceof KnowledgeError)) throw error;
         view.status = "failed";
@@ -707,11 +733,19 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
         include: {
           documentVersion: {
             select: {
+              id: true,
               title: true,
+              state: true,
+              sourceGeneration: true,
               fetchedAt: true,
               validFrom: true,
               validUntil: true,
-              document: { select: { source: { select: { data: true } } } },
+              document: {
+                select: {
+                  activeVersionId: true,
+                  source: { select: { data: true } },
+                },
+              },
             },
           },
         },
@@ -726,8 +760,18 @@ export async function latestEvaluations(tx: DbTx, s: Scope) {
         const version = chunk.documentVersion;
         const source = sourceData(version.document.source.data);
         if (
+          source.status !== "active" ||
+          source.authority === "generated" ||
           source.modelUse !== true ||
-          !servesConsumer(source.audiences) ||
+          !servesConsumer(source.audiences, "marketing") ||
+          version.state !== "active" ||
+          version.document.activeVersionId !== version.id ||
+          version.sourceGeneration !== source.generation ||
+          (c.expectedChunkIds.length > 0 &&
+            c.purpose === "public" &&
+            (!source.publicUse ||
+              (source.embargoUntil &&
+                Date.parse(source.embargoUntil) > now))) ||
           version.validFrom.getTime() > now ||
           (version.validUntil && version.validUntil.getTime() <= now) ||
           version.fetchedAt.getTime() + source.maxAgeHours * 3600_000 <= now

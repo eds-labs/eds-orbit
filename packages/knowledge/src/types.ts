@@ -28,7 +28,8 @@ export type ImpactHandler = (
   s: Scope,
   impact: KnowledgeImpact,
 ) => Promise<ImpactResult | void>;
-export const RETRIEVER_VERSION = "hybrid-rrf-v1";
+export const RETRIEVER_VERSION = "hybrid-rrf-v2";
+export const HYBRID_EVALUATION_RANKING = "hybrid_rrf_v2";
 export const EMBEDDING_PROFILE = "openai:text-embedding-3-small:1536:chunk-v1";
 export const CHUNK_VERSION = "structure-v1";
 export const LIMITS = {

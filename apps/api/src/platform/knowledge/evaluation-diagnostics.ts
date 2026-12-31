@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { Prisma, type DbTx } from "../../../../../packages/db/src/index.ts";
 import { compareEvaluationRuns } from "../../../../../packages/knowledge/src/evaluation-comparison.ts";
-import { eligiblePassages } from "../../../../../packages/knowledge/src/index.ts";
+import {
+  eligiblePassages,
+  HYBRID_EVALUATION_RANKING,
+} from "../../../../../packages/knowledge/src/index.ts";
 import {
   languageCode,
   type Scope,
@@ -28,9 +31,31 @@ const rankingSchema = z.object({
     .max(10)
     .optional(),
   latencyMs: z.number().nonnegative().optional(),
+  candidateRanks: z
+    .object({
+      lexical: z.int().min(0),
+      semantic: z.int().min(0),
+      fused: z.int().min(0),
+    })
+    .optional(),
 });
 type Ranking = z.infer<typeof rankingSchema>;
 type EvaluationCase = z.infer<typeof casesSchema>;
+
+const rankingMetricsSchema = z.object({
+  answered: z.int(),
+  recallAt5: z.number(),
+  recallAt10: z.number(),
+  mrr: z.number(),
+  ndcgAt10: z.number(),
+  negativeCases: z.int(),
+  negativePassed: z.int(),
+  forbiddenHits: z.int(),
+  latencyMs: z.object({
+    p50: z.number().nullable(),
+    p95: z.number().nullable(),
+  }),
+});
 
 const metricsSchema = z.object({
   passed: z.boolean(),
@@ -55,6 +80,13 @@ const metricsSchema = z.object({
   datasetFingerprint: z.string().max(128).nullish(),
   datasetRole: z.enum(["acceptance", "development"]).optional(),
   rankingMode: z.string().max(80).optional(),
+  benchmark: z
+    .object({
+      cosine: rankingMetricsSchema,
+      lexical: rankingMetricsSchema,
+      hybrid: rankingMetricsSchema,
+    })
+    .optional(),
   evaluationAt: z.string().max(40).optional(),
   profile: z.string().max(120).optional(),
   model: z.string().max(100).optional(),
@@ -254,6 +286,12 @@ function runMetrics({
 }
 
 type RunRow = Awaited<ReturnType<typeof entity>>;
+function evaluationSearchMode(rankingMode: unknown) {
+  return rankingMode === HYBRID_EVALUATION_RANKING
+    ? "hybrid_rrf"
+    : "vector_cosine_exact";
+}
+
 function runView(row: RunRow) {
   const value = data(row);
   const summary = evaluationSummary(value.evaluation, value.cases);
@@ -268,7 +306,7 @@ function runView(row: RunRow) {
     datasetRole: value.datasetRole ?? null,
     datasetVersion: String(value.datasetVersion),
     cases: Array.isArray(value.cases) ? value.cases.length : 0,
-    searchMode: "vector_cosine_exact",
+    searchMode: evaluationSearchMode(summary?.rankingMode),
     evaluation: summary && runMetrics(summary),
   };
 }
@@ -368,6 +406,7 @@ async function currentReferences(
   at: Date,
   purpose: "internal" | "public",
   includeText: boolean,
+  consumer?: string,
 ) {
   const safeIds = [
     ...new Set(ids.filter((id) => z.uuid().safeParse(id).success)),
@@ -395,7 +434,7 @@ async function currentReferences(
            LEFT(c.heading, ${includeText ? 120 : 40}::int) AS heading,
            LEFT(s.data->>'name', ${includeText ? 160 : 60}::int) AS "sourceName",
            LEFT(c.text, ${includeText ? 320 : 0}::int) AS snippet
-    ${eligiblePassages(scope, { at, language, purpose, forModel: true })}
+    ${eligiblePassages(scope, { at, language, purpose, forModel: true, consumer })}
     AND c.id IN (${Prisma.join(chunkIds.map((id) => Prisma.sql`${id}::uuid`))})
   `,
   );
@@ -424,6 +463,10 @@ export async function getEvaluationCase(
   const targets = [...test.expectedChunkIds, ...test.forbiddenChunkIds];
   const ids = [...targets, ...(retrieved?.map((row) => row.id) ?? [])];
   const now = new Date();
+  const consumer =
+    value.evaluation?.rankingMode === HYBRID_EVALUATION_RANKING
+      ? "marketing"
+      : undefined;
   const readable = await currentReferences(
     tx,
     scope,
@@ -431,10 +474,11 @@ export async function getEvaluationCase(
     now,
     "internal",
     includeText,
+    consumer,
   );
   const availableForPurpose =
     test.purpose === "public"
-      ? await currentReferences(tx, scope, ids, now, "public", false)
+      ? await currentReferences(tx, scope, ids, now, "public", false, consumer)
       : readable;
   const canShowQuestion =
     targets.length > 0 && targets.every((id) => readable.has(id));
@@ -459,7 +503,17 @@ export async function getEvaluationCase(
   });
   const matches = (retrieved ?? []).flatMap((row, i) => {
     const item = reference(row.id);
-    return item ? [{ ...item, rank: i + 1, vectorScore: row.score }] : [];
+    return item
+      ? [
+          {
+            ...item,
+            rank: i + 1,
+            ...(value.evaluation?.rankingMode === HYBRID_EVALUATION_RANKING
+              ? { rankingScore: row.score }
+              : { vectorScore: row.score }),
+          },
+        ]
+      : [];
   });
   const offset = args.referenceOffset ?? 0;
   const next = offset + 10;
@@ -468,7 +522,7 @@ export async function getEvaluationCase(
     kind,
     language: test.language,
     purpose: test.purpose,
-    searchMode: "vector_cosine_exact",
+    searchMode: evaluationSearchMode(value.evaluation?.rankingMode),
     evaluationAt: test.at ?? value.evaluation?.evaluationAt ?? null,
     query: includeText && canShowQuestion ? test.query : null,
     referenceFingerprint: canShowQuestion
@@ -485,6 +539,8 @@ export async function getEvaluationCase(
       : null,
     outcome: trace ? resultStatus(trace, kind) : "not_recorded",
     expectedRank: trace?.rank || null,
+    ...(trace?.candidateRanks &&
+      canShowQuestion && { candidateRanks: trace.candidateRanks }),
     expectedCount: test.expectedChunkIds.length,
     forbiddenCount: test.forbiddenChunkIds.length,
     forbiddenHits: trace?.forbiddenHits ?? null,

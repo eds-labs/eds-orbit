@@ -40,6 +40,12 @@ export function evaluationDatasetFingerprint(cases: readonly DatasetCase[]) {
   );
 }
 
+function questionFingerprint(question: string) {
+  return hash(
+    question.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim(),
+  );
+}
+
 /** Renaming case IDs or the dataset must not turn a development suite into a holdout. */
 function evaluationContentFingerprint(cases: readonly DatasetCase[]) {
   return hash(cases.map(evaluationCaseFingerprint).sort());
@@ -164,6 +170,10 @@ export async function sealEvaluationDataset(
   },
 ) {
   const datasetFingerprint = evaluationDatasetFingerprint(input.cases);
+  const questionFingerprints = [
+    ...new Set(input.cases.map((test) => questionFingerprint(test.query))),
+  ].sort();
+  const questions = new Set(questionFingerprints);
   const datasetContentFingerprint = evaluationContentFingerprint(input.cases);
   const runs = await tx.$queryRaw<
     {
@@ -172,14 +182,17 @@ export async function sealEvaluationDataset(
       fingerprint: string | null;
       contentFingerprint: string | null;
       role: string;
+      overlappingQuestions: boolean;
       cases: DatasetCase[] | null;
     }[]
   >`SELECT id, data->>'datasetVersion' AS version,
              data->>'datasetFingerprint' AS fingerprint,
              data->>'datasetContentFingerprint' AS "contentFingerprint",
              COALESCE(data->>'datasetRole','acceptance') AS role,
+             COALESCE(data->'questionFingerprints' ?| ${questionFingerprints}::text[],false) AS "overlappingQuestions",
              CASE WHEN data->>'datasetFingerprint' IS NULL OR
-                       data->>'datasetContentFingerprint' IS NULL
+                       data->>'datasetContentFingerprint' IS NULL OR
+                       (data->'questionFingerprints' IS NULL AND COALESCE(data->>'datasetRole','acceptance')<>${input.datasetRole})
                   THEN data->'cases' END AS cases
       FROM "Entity"
       WHERE "workspaceId"=${scope.workspaceId}::uuid AND "projectId"=${scope.projectId}::uuid
@@ -187,9 +200,8 @@ export async function sealEvaluationDataset(
         AND (
           data->>'datasetVersion'=${input.datasetVersion} OR
           data->>'datasetContentFingerprint'=${datasetContentFingerprint} OR
-          (data->>'datasetContentFingerprint' IS NULL AND
-           COALESCE(data->>'datasetRole','acceptance')<>${input.datasetRole} AND
-           data->>'status' IN ('queued','running','completed'))
+          (COALESCE(data->>'datasetRole','acceptance')<>${input.datasetRole}
+            AND (data->'questionFingerprints' IS NULL OR data->'questionFingerprints' ?| ${questionFingerprints}::text[]))
         )`;
   for (const run of runs) {
     if (run.id === input.excludeRunId) continue;
@@ -210,6 +222,16 @@ export async function sealEvaluationDataset(
         datasetContentFingerprint
     )
       throw new DomainError("EVALUATION_DATASET_ROLE_CONFLICT", 409);
+    if (
+      run.role !== input.datasetRole &&
+      (run.overlappingQuestions ||
+        cases?.some(
+          (test) =>
+            typeof test.query === "string" &&
+            questions.has(questionFingerprint(test.query)),
+        ))
+    )
+      throw new DomainError("EVALUATION_DATASET_ROLE_CONFLICT", 409);
   }
 
   const allowedIds = new Set(input.manifest.map((row) => row.chunkId));
@@ -227,7 +249,12 @@ export async function sealEvaluationDataset(
     input.indexId,
     { chunkIds },
   );
-  return { datasetFingerprint, datasetContentFingerprint, datasetReferences };
+  return {
+    datasetFingerprint,
+    datasetContentFingerprint,
+    questionFingerprints,
+    datasetReferences,
+  };
 }
 
 async function readChunkReferences(

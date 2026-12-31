@@ -21,11 +21,17 @@ import { runAfterReleaseCheck } from "./release-impact";
 export type SourceIndexStatus = {
   sourceId: string;
   name: string;
-  state: "pending" | "indexing" | "ready" | "failed" | "stale";
+  state: "pending" | "indexing" | "ready" | "failed" | "stale" | "empty";
   blockers: string[];
   documents: number;
   chunks: number;
   embeddedChunks: number;
+  activeIndexGeneration?: number | null;
+  candidateCoverage?: {
+    generation: number;
+    chunks: number;
+    embeddedChunks: number;
+  } | null;
   searchMode: "hybrid" | "lexical" | "none";
   outdatedDocuments: number;
   staleDocuments: number;
@@ -40,6 +46,7 @@ const STATE: Record<SourceIndexStatus["state"], Text> = {
   ready: { en: "Ready", de: "Bereit" },
   failed: { en: "Failed", de: "Fehlgeschlagen" },
   stale: { en: "Stale", de: "Veraltet" },
+  empty: { en: "No documents", de: "Keine Dokumente" },
 };
 const MODE: Record<SourceIndexStatus["searchMode"], Text> = {
   hybrid: {
@@ -47,8 +54,8 @@ const MODE: Record<SourceIndexStatus["searchMode"], Text> = {
     de: "Semantische + Volltextsuche",
   },
   lexical: {
-    en: "Full-text search (no embeddings)",
-    de: "Volltextsuche (ohne Embeddings)",
+    en: "Full-text search with incomplete embedding coverage",
+    de: "Volltextsuche mit unvollständiger Embedding-Abdeckung",
   },
   none: { en: "Not searchable", de: "Nicht durchsuchbar" },
 };
@@ -153,10 +160,26 @@ export function SourceIndexPanel({
         <dd>{status.documents}</dd>
         <dt>Chunks</dt>
         <dd>{status.chunks}</dd>
-        <dt>{de ? "Mit Embedding" : "Embedded"}</dt>
+        <dt>
+          {de ? "Embeddings im aktiven Index" : "Embeddings in active index"}
+        </dt>
         <dd>
           {status.embeddedChunks} / {status.chunks}
+          {status.activeIndexGeneration != null &&
+            ` · Generation ${status.activeIndexGeneration}`}
         </dd>
+        {status.candidateCoverage && (
+          <>
+            <dt>
+              {de ? "Embeddings im Kandidaten" : "Embeddings in candidate"}
+            </dt>
+            <dd>
+              {status.candidateCoverage.embeddedChunks} /{" "}
+              {status.candidateCoverage.chunks} · Generation{" "}
+              {status.candidateCoverage.generation}
+            </dd>
+          </>
+        )}
         <dt>{de ? "Suche" : "Search"}</dt>
         <dd>{L(MODE[status.searchMode], locale)}</dd>
         <dt>{de ? "Zuletzt indexiert" : "Last indexed"}</dt>

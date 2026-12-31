@@ -547,6 +547,13 @@ describe("AwaitingOwnerDraftList", () => {
     );
     expect(decisionErrorText("SLOT_EXPIRED", false)).toContain("not caught up");
     expect(decisionErrorText("SOMETHING_ELSE", true)).toBe("SOMETHING_ELSE");
+    const refusal = new ApiError("LIVE_RAG_EVAL_REQUIRED,EXTERNAL_WRITES_DISABLED", 409);
+    expect(decisionErrorText(refusal.message, true)).toBe(
+      "Der aktive Wissensindex braucht eine aktuelle, bestandene Live-Evaluation. Externe Schreibzugriffe sind ausgeschaltet.",
+    );
+    expect(decisionErrorText(refusal.message, false)).toContain(
+      "The active knowledge index needs a current, passed live evaluation.",
+    );
   });
 
   it("renders nothing without drafts", () => {

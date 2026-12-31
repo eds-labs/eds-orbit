@@ -39,6 +39,7 @@ import {
   Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
+import { blockerReason } from "@/lib/readiness-text";
 import { ShellContext } from "@/platform/shell/shell-context";
 
 /** One row of `GET /assignments`. */
@@ -878,7 +879,17 @@ const DECISION_ERRORS: Record<string, [string, string]> = {
 
 /** A refusal's code as a sentence the owner understands (codes without a text stay as they are). */
 export function decisionErrorText(message: string, de: boolean) {
-  const text = DECISION_ERRORS[message];
+  // ApiError presents underscored codes as space-separated words.
+  const codes = message.split(",").map((part) => {
+    const code = part.trim();
+    return /^[A-Z][A-Z_ ]+$/.test(code) ? code.replaceAll(" ", "_") : code;
+  });
+  const locale = de ? "de" : "en";
+  if (codes.includes("LIVE_RAG_EVAL_REQUIRED"))
+    return codes
+      .map((code) => DECISION_ERRORS[code]?.[de ? 0 : 1] ?? blockerReason(locale, code))
+      .join(" ");
+  const text = codes.length === 1 ? DECISION_ERRORS[codes[0]!] : undefined;
   return text ? text[de ? 0 : 1] : message;
 }
 
@@ -1020,6 +1031,7 @@ function ConfirmDialog({
   description,
   confirm,
   pending,
+  error,
   onCancel,
   onConfirm,
   de,
@@ -1027,6 +1039,7 @@ function ConfirmDialog({
   title: string;
   description: string;
   confirm: string;
+  error?: string | null;
   pending: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -1034,6 +1047,7 @@ function ConfirmDialog({
 }) {
   return (
     <Modal title={title} description={description} onClose={onCancel}>
+      {error && <Alert kind="error">{error}</Alert>}
       <div className="form-actions approval-actions">
         <Button variant="outline" onClick={onCancel} disabled={pending}>
           {de ? "Abbrechen" : "Cancel"}
@@ -1047,7 +1061,7 @@ function ConfirmDialog({
 }
 
 type DraftDialog =
-  | { kind: "reject"; item: AwaitingOwnerDraft }
+  | { kind: "release" | "reject"; item: AwaitingOwnerDraft }
   | { kind: "edit"; items: AwaitingOwnerDraft[] }
   | { kind: "discard" | "archive"; item: AwaitingOwnerDraft }
   | { kind: "archive-history"; item: DraftHistoryItem };
@@ -1078,6 +1092,8 @@ export function AwaitingOwnerDraftList({
   timezone,
   canRelease,
   pending,
+  releaseError,
+  clearReleaseError,
   onRelease,
   onReject = () => {},
   onDiscard = () => {},
@@ -1103,7 +1119,9 @@ export function AwaitingOwnerDraftList({
   /** Whether the viewer may decide (owner); others see the actions disabled with the reason. */
   canRelease: boolean;
   pending: boolean;
-  onRelease: (draft: AwaitingOwnerDraft) => void;
+  releaseError?: string | null;
+  clearReleaseError?: () => void;
+  onRelease: (draft: AwaitingOwnerDraft) => void | Promise<boolean | undefined>;
   onReject?: (draft: AwaitingOwnerDraft, reason: string) => void;
   onDiscard?: (draft: AwaitingOwnerDraft) => void;
   onArchive?: (draft: { id: string; version: number }) => void;
@@ -1162,7 +1180,10 @@ export function AwaitingOwnerDraftList({
           <Button
             size="sm"
             disabled={pending || !canRelease}
-            onClick={() => onRelease(item)}
+            onClick={() => {
+              clearReleaseError?.();
+              setDialog({ kind: "release", item });
+            }}
             {...named(release)}
           >
             {release}
@@ -1414,6 +1435,25 @@ export function AwaitingOwnerDraftList({
           }}
         />
       )}
+      {dialog?.kind === "release" && (
+        <ConfirmDialog
+          de={de}
+          pending={pending}
+          error={releaseError ? decisionErrorText(releaseError, de) : null}
+          title={de ? "Beitrag freigeben?" : "Release post?"}
+          description={channelText(dialog.item)}
+          confirm={de ? "Freigeben" : "Release"}
+          onCancel={() => {
+            clearReleaseError?.();
+            close();
+          }}
+          onConfirm={() => {
+            void Promise.resolve(onRelease(dialog.item)).then((released) => {
+              if (released === true) close();
+            });
+          }}
+        />
+      )}
       {dialog?.kind === "reject" && (
         <RejectDialog
           de={de}
@@ -1519,8 +1559,9 @@ export function useAssignmentApprovals() {
       );
       refresh();
     });
+  const releaseMutation = useMutation();
   const release = (item: { id: string; version: number }) =>
-    mutation.run(async () => {
+    releaseMutation.run(async () => {
       await refreshOnConflict(
         () =>
           post(
@@ -1530,6 +1571,7 @@ export function useAssignmentApprovals() {
         refresh,
       );
       refresh();
+      return true;
     });
   // The owner's edit (2026-11-11): the same text for every channel of a pair.
   const edit = (items: Array<{ id: string; version: number }>, body: string) =>
@@ -1576,6 +1618,7 @@ export function useAssignmentApprovals() {
     mutation,
     decide,
     release,
+    releaseMutation,
     edit,
     stop,
   };

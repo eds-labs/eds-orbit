@@ -121,7 +121,7 @@ const TEXT = {
       ready_for_evaluation:
         "All passages are embedded. Check next whether the search finds the right passages.",
       evaluation_failed:
-        "The last check did not pass. You can check again with new questions.",
+        "The last check did not pass. Review the misses before you repeat the check.",
       evaluated: "The check passed. Activate the generation to use it.",
       corpus_changed:
         "The knowledge changed after this generation was prepared. Prepare a new generation.",
@@ -130,6 +130,10 @@ const TEXT = {
     liveInvalid: {
       INDEX_EVALUATION_CORPUS_CHANGED:
         "No valid check: the knowledge changed after this generation was checked.",
+      INDEX_EVALUATION_ELIGIBILITY_CHANGED:
+        "Source permissions or freshness changed since the live check.",
+      INCOMPLETE_INDEX_BUILD:
+        "This index is missing embeddings from the checked generation.",
       LIVE_INDEX_EVALUATION_REQUIRED:
         "No valid check: this generation has no live check, or it is older than 30 days.",
       INDEX_EVALUATION_RECEIPTS_UNAVAILABLE:
@@ -210,6 +214,12 @@ const TEXT = {
       INDEX_REFRESH_CHECK_NOT_PASSED:
         "The new index did not pass the live check. The previous index is still active.",
       INDEX_REFRESH_TIMEOUT: "The refresh timed out. Start it again.",
+      INDEX_REEVALUATION_DATASET_UNAVAILABLE:
+        "Orbit could not load the saved questions of the failed check.",
+      INDEX_EVALUATION_ELIGIBILITY_CHANGED:
+        "Review the questions again because source permissions or freshness changed.",
+      INDEX_HYBRID_EVALUATION_REQUIRED:
+        "Run the hybrid search check before activating this generation.",
       INDEX_NOT_READY_FOR_EVALUATION:
         "This generation is not ready for a check.",
       EVALUATION_IN_PROGRESS: "A check of this generation is already running.",
@@ -272,7 +282,7 @@ const TEXT = {
       ready_for_evaluation:
         "Alle Abschnitte sind eingebettet. Prüfe als Nächstes, ob die Suche die richtigen Abschnitte findet.",
       evaluation_failed:
-        "Die letzte Prüfung wurde nicht bestanden. Du kannst mit neuen Fragen erneut prüfen.",
+        "Die letzte Prüfung wurde nicht bestanden. Prüfe die Fehlfälle vor einem weiteren Lauf.",
       evaluated:
         "Die Prüfung ist bestanden. Aktiviere die Generation, um sie zu nutzen.",
       corpus_changed:
@@ -282,6 +292,10 @@ const TEXT = {
     liveInvalid: {
       INDEX_EVALUATION_CORPUS_CHANGED:
         "Das Wissen hat sich seit der Prüfung dieser Generation geändert.",
+      INDEX_EVALUATION_ELIGIBILITY_CHANGED:
+        "Quellenrechte oder Aktualität haben sich seit der Live-Prüfung geändert.",
+      INCOMPLETE_INDEX_BUILD:
+        "Im Index fehlen Embeddings der geprüften Generation.",
       LIVE_INDEX_EVALUATION_REQUIRED:
         "Für diese Generation fehlt eine gültige Live-Prüfung oder sie ist älter als 30 Tage.",
       INDEX_EVALUATION_RECEIPTS_UNAVAILABLE:
@@ -365,6 +379,12 @@ const TEXT = {
         "Der neue Index hat die Live-Prüfung nicht bestanden. Der bisherige Index bleibt aktiv.",
       INDEX_REFRESH_TIMEOUT:
         "Die Aktualisierung hat zu lange gedauert. Starte sie erneut.",
+      INDEX_REEVALUATION_DATASET_UNAVAILABLE:
+        "Orbit konnte die gespeicherten Fragen der fehlgeschlagenen Prüfung nicht laden.",
+      INDEX_EVALUATION_ELIGIBILITY_CHANGED:
+        "Prüfe die Fragen erneut, da sich Quellenrechte oder Aktualität geändert haben.",
+      INDEX_HYBRID_EVALUATION_REQUIRED:
+        "Prüfe die hybride Suche, bevor du diese Generation aktivierst.",
       INDEX_NOT_READY_FOR_EVALUATION:
         "Diese Generation ist nicht bereit für eine Prüfung.",
       EVALUATION_IN_PROGRESS:

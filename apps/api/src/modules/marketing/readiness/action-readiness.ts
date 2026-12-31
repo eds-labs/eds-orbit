@@ -43,6 +43,7 @@ export type ReadinessInputs = {
   executionMode: string | undefined;
   externalWritesEnabled: boolean;
   currentPublicKnowledge: boolean;
+  liveKnowledgeEvaluation: boolean;
   activePolicy: boolean;
   paidMandate: boolean;
   policyHasChannelsAndTypes: boolean;
@@ -102,6 +103,7 @@ export function actionReadiness(
   const live = [
     i.executionMode !== "live" && "EXECUTION_MODE_TEST",
     !i.externalWritesEnabled && "EXTERNAL_WRITES_DISABLED",
+    !i.liveKnowledgeEvaluation && "LIVE_RAG_EVAL_REQUIRED",
   ];
   const postizBase = [
     !i.postizConnected && "POSTIZ_NOT_CONNECTED",

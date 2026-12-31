@@ -2620,6 +2620,18 @@ describe.skipIf(!enabled)(
           errorCode: "INDEX_REFRESH_CHECK_NOT_PASSED",
         });
         expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(prior.id);
+        const failed = await run((tx) => entity(tx, s, "index_evaluations", result.id));
+        const retry = await run((tx) => startIndexRefresh(tx, s, refreshConsent));
+        expect(retry).toEqual({ indexId, status: "running" });
+        expect((await refreshStatus()).run?.stage).toBe("evaluation");
+        const retried = await run(async (tx) => (await list(tx, s, "index_evaluations"))
+          .find((record) => record.id !== failed.id && data(record).indexId === indexId));
+        expect(data(retried)).toMatchObject({
+          datasetVersion: data(failed).datasetVersion,
+          datasetFingerprint: data(failed).datasetFingerprint,
+          cases: data(failed).cases,
+        });
+        expect((await run((tx) => getActiveIndex(tx, s))).id).toBe(prior.id);
         return;
       }
       expect((await refreshStatus()).run?.status).toBe("completed");

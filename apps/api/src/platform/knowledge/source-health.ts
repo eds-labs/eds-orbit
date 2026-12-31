@@ -147,6 +147,8 @@ export async function knowledgeSourceHealth(
       documents: state?.documents ?? 0,
       chunks,
       embeddedChunks,
+      activeIndexGeneration: state?.activeIndexGeneration ?? null,
+      candidateCoverage: state?.candidateCoverage ?? null,
       missingEmbeddings:
         tracks && source.modelUse && source.authority !== "generated"
           ? Math.max(0, chunks - embeddedChunks)

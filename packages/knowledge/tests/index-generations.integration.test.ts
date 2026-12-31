@@ -56,11 +56,13 @@ suite("isolated index generations / synthetic SQL mechanics only", () => {
     cases: [
       ...Array.from({ length: 48 }, (_, i) => ({
         id: "positive-" + i,
+        query: "INDEXGEN728 fixture",
         queryVector: vector(dimensions),
         expectedChunkIds: [publicChunk],
       })),
       ...Array.from({ length: 12 }, (_, i) => ({
         id: "permission-" + i,
+        query: "Internal secret fixture",
         queryVector: vector(dimensions, 1),
         expectedChunkIds: [],
         forbiddenChunkIds: [privateChunk],

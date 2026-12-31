@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Locator } from "./fixtures";
@@ -158,5 +159,43 @@ test("keeps the draft preview and both channel actions inside the approval panel
   await expect(discard).toBeVisible();
   await discard.getByRole("button", { name: "Abbrechen" }).click();
   await expect(discard).toBeHidden();
+  let releaseAttempts = 0;
+  await page.route(
+    `${prefix}/assignment-drafts/draft-facebook/release`,
+    (route) => {
+      releaseAttempts++;
+      return route.fulfill({
+        status: 409,
+        json: { error: { code: "LIVE_RAG_EVAL_REQUIRED" } },
+      });
+    },
+  );
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await rows
+      .last()
+      .getByRole("button", { name: "Freigeben: Familienalltag" })
+      .press("Enter");
+    const release = page.getByRole("dialog", { name: "Beitrag freigeben?" });
+    await expect(release).toBeVisible();
+    const before = releaseAttempts;
+    await release
+      .getByRole("button", { name: "Freigeben", exact: true })
+      .press("Enter");
+    await expect(release.getByRole("alert")).toContainText(
+      "Der aktive Wissensindex braucht eine aktuelle, bestandene Live-Evaluation.",
+    );
+    expect(releaseAttempts).toBe(before + 1);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include("dialog[open]")
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+    await release.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(release).toBeHidden();
+  }
   await expect(rows).toHaveCount(2);
 });

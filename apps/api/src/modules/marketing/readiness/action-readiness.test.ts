@@ -13,6 +13,7 @@ const draftOnly: ReadinessInputs = {
   executionMode: "test",
   externalWritesEnabled: false,
   currentPublicKnowledge: true,
+  liveKnowledgeEvaluation: true,
   activePolicy: true,
   paidMandate: true,
   policyHasChannelsAndTypes: true,
@@ -371,12 +372,26 @@ describe("publishing readiness per backend (ADR 0020, S9/S10)", () => {
     });
   });
 
+  it.each(["postiz", "postiz_draining", "social"] as const)(
+    "reports a failed knowledge gate on scheduling and live %s actions",
+    (publishingBackend) => {
+      const actions = actionReadiness({ ...fullyVerified, publishingBackend, liveKnowledgeEvaluation: false });
+      expect(actions.publish_schedule.blockers).toContain("LIVE_RAG_EVAL_REQUIRED");
+      expect(actions.publish_live.blockers).toContain("LIVE_RAG_EVAL_REQUIRED");
+      expect(actions.publish_draft.blockers).not.toContain("LIVE_RAG_EVAL_REQUIRED");
+      expect(actions.internal_review.blockers).toEqual([]);
+      if (publishingBackend !== "social")
+        expect(actions.postiz_live.blockers).toContain("LIVE_RAG_EVAL_REQUIRED");
+    },
+  );
+
   it("describes every code it can raise in the blocker catalog", () => {
     const worst: ReadinessInputs = {
       paused: true,
       executionMode: "test",
       externalWritesEnabled: false,
       currentPublicKnowledge: false,
+      liveKnowledgeEvaluation: false,
       activePolicy: false,
       paidMandate: false,
       policyHasChannelsAndTypes: false,

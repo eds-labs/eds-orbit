@@ -89,7 +89,9 @@ export async function assertEvaluationCases(
     ).length < 12
   )
     throw new DomainError("EVALUATION_CASE_COVERAGE_REQUIRED");
-  const index = await assertIndexCorpusCurrent(tx, s, input.indexId);
+  const index = await assertIndexCorpusCurrent(tx, s, input.indexId, {
+    forEvaluation: true,
+  });
   const manifest = index.manifest as unknown as { chunkId: string }[];
   const memberIds = new Set(manifest.map((row) => row.chunkId));
   const [{ count } = { count: 0 }] = await tx.$queryRaw<{ count: number }[]>`
@@ -120,7 +122,9 @@ export async function queueIndexEvaluation(
     ? evaluationDatasetFingerprint(input.cases)
     : undefined;
   if (input.rebindFromRunId) {
-    const target = await assertIndexCorpusCurrent(tx, s, input.indexId);
+    const target = await assertIndexCorpusCurrent(tx, s, input.indexId, {
+      forEvaluation: true,
+    });
     if (input.expectedCorpusFingerprint !== target.manifestHash)
       throw new DomainError("INDEX_EVALUATION_CORPUS_MISMATCH", 409);
     input.cases = await rebindDevelopmentDataset(tx, s, {
@@ -210,8 +214,10 @@ async function runIndexEvaluationBatch(
     if (r.status === "completed") return null;
     if (!["queued", "running"].includes(r.status))
       throw new DomainError("EVALUATION_REQUEST_CHANGED", 409);
-    await assertManagedIndexRefresh(tx, s, r.indexId);
-    const index = await assertIndexCorpusCurrent(tx, s, r.indexId);
+    await assertManagedIndexRefresh(tx, s, r.indexId, requestId);
+    const index = await assertIndexCorpusCurrent(tx, s, r.indexId, {
+      forEvaluation: true,
+    });
     if (r.corpusFingerprint && r.corpusFingerprint !== index.manifestHash)
       throw new DomainError("INDEX_EVALUATION_CORPUS_MISMATCH", 409);
     const datasetFingerprint = evaluationDatasetFingerprint(
@@ -261,7 +267,7 @@ async function runIndexEvaluationBatch(
       { agentRunId, taskClass: "index_evaluation", model: index.model },
     );
     // License/activation may change while budget or provider configuration is awaited.
-    await assertManagedIndexRefresh(tx, s, index.id);
+    await assertManagedIndexRefresh(tx, s, index.id, requestId);
     await markTransmitted(tx, s, reservation.id);
     return {
       request,
@@ -338,8 +344,10 @@ async function runIndexEvaluationBatch(
       Date.now() >= Date.parse(data(p).endAt)
     )
       throw new DomainError("INDEX_EVALUATION_POLICY_CHANGED");
-    await assertManagedIndexRefresh(tx, s, prepared.index.id);
-    await assertIndexCorpusCurrent(tx, s, prepared.index.id);
+    await assertManagedIndexRefresh(tx, s, prepared.index.id, requestId);
+    await assertIndexCorpusCurrent(tx, s, prepared.index.id, {
+      forEvaluation: true,
+    });
     const request = await entity(tx, s, "index_evaluations", requestId);
     if (request.version !== prepared.request.version)
       throw new DomainError("EVALUATION_REQUEST_CHANGED");
@@ -388,6 +396,12 @@ async function runIndexEvaluationBatch(
         `index-evaluation:${request.id}:${r.batch + 1}`,
       );
     }
+    const cases = r.cases as DatasetCase[];
+    if (
+      results.length !== cases.length ||
+      cases.some((c, i) => results[i]?.id !== c.id)
+    )
+      throw new DomainError("EVALUATION_REQUEST_CHANGED", 409);
     const builds = await tx.budgetReservation.findMany({
       where: {
         projectId: s.projectId,
@@ -410,8 +424,11 @@ async function runIndexEvaluationBatch(
         ...budgetReservationIds,
         ...builds.map((b) => b.id),
       ],
-      cases: results.map((c: any) => ({
+      cases: cases.map((c, i) => ({
         ...c,
+        expectedChunkIds: [...c.expectedChunkIds],
+        forbiddenChunkIds: [...(c.forbiddenChunkIds ?? [])],
+        queryVector: results[i].queryVector,
         at: c.at ? new Date(c.at) : undefined,
       })),
     });

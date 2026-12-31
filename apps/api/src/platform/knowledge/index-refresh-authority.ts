@@ -24,15 +24,24 @@ export async function assertManagedIndexRefresh(
   tx: DbTx,
   s: Scope,
   indexId: string,
+  evaluationId?: string,
 ) {
   // This guard is also called immediately before a paid batch transmits. A
   // manually initiated job has no refresh run but must not bypass revocation.
+  // Evaluation jobs belong to their exact refresh record. An independently
+  // approved evaluation may use a complete generation from a terminal run.
   await assertModuleEnabled(tx, s, "knowledge");
   const run = await tx.entity.findFirst({
     where: {
       ...refreshRunWhere(s),
-      data: { path: ["indexId"], equals: indexId },
+      AND: [
+        { data: { path: ["indexId"], equals: indexId } },
+        ...(evaluationId
+          ? [{ data: { path: ["evaluationId"], equals: evaluationId } }]
+          : []),
+      ],
     },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   if (!run) return;
   const value = data(run);

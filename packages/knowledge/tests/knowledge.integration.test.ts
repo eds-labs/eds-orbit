@@ -227,7 +227,7 @@ suite("PostgreSQL pgvector knowledge / nonprivileged RLS", () => {
             sourceSha256: sourceHash.digest("hex"),
             commit,
             runtime: process.version,
-            retrieverVersion: "hybrid-rrf-v1",
+            retrieverVersion: "hybrid-rrf-v2",
             chunkingVersion: "structure-v1",
             contextTokenEstimateMax: Math.max(...contextEstimates),
             executedAt: new Date().toISOString(),
