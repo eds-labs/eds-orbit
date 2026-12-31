@@ -533,11 +533,16 @@ describe.skipIf(!enabled)("Route × role access matrix", () => {
     expect(reached).toEqual([]);
   });
 
-  it("covers all 33 Packtisch operations with the intended cookie policy", () => {
+  it("covers all 34 Packtisch operations with the intended cookie policy", () => {
     const operations = Object.entries(actual).filter(([key]) =>
       key.includes("/packtisch/"),
     );
-    expect(operations).toHaveLength(33);
+    expect(operations).toHaveLength(34);
+    expect(actual["POST /api/projects/{projectId}/erp/packtisch/devices/{id}/invitation"]).toMatchObject({
+      anonymous: "unauthenticated",
+      editor: "forbidden:FORBIDDEN",
+      owner: "not_found:MODULE_DISABLED",
+    });
     for (const [key, roles] of operations) {
       if (key === "GET /api/desktop/v1/packtisch/compatibility") {
         expect(Object.values(roles), key).toEqual(ROLES.map(() => "allowed:200"));

@@ -421,7 +421,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       const replacement = await post(rotationPath(projectId), {});
       expect(replacement.statusCode).toBe(200);
       expect(replacement.headers["cache-control"]).toBe("no-store");
-      const invite = replacement.json<{ deviceId: string; code: string }>();
+      const rotated = replacement.json<{ deviceId: string; code: string }>();
+      const invite = { deviceId: rotated.deviceId, code: rotated.code };
       expect(invite.deviceId).toBe(original.deviceId);
       expect(invite.code).not.toBe(original.code);
       expect((await desktop("POST", "/enroll", projectId, original)).statusCode).toBe(404);
