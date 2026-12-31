@@ -17415,6 +17415,14 @@
     "sysadmin": "allowed:400",
     "owner": "allowed:400"
   },
+  "POST /api/projects/{projectId}/erp/packtisch/devices/{id}/invitation": {
+    "anonymous": "unauthenticated",
+    "outsider": "not_found",
+    "viewer": "forbidden:FORBIDDEN",
+    "editor": "forbidden:FORBIDDEN",
+    "sysadmin": "not_found",
+    "owner": "not_found:MODULE_DISABLED"
+  },
   "POST /api/projects/{projectId}/erp/packtisch/stations": {
     "anonymous": "unauthenticated",
     "outsider": "not_found",

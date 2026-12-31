@@ -1,4 +1,8 @@
-# Orbit Packtisch 0.2.0-beta.1
+# Orbit Packtisch 0.2.0-beta.2
+
+This internal beta adds a read-only order preview, confirmed cancellation before delivery booking, readable workstation administration, pairing-code renewal, an authenticator QR code, and weight rules by shipping method. It requires the corresponding Orbit Core and Web update for pilot acceptance.
+
+## Previous beta
 
 Internal Packtisch pilot for Windows 11 x64 and macOS on Apple Silicon.
 

@@ -1,0 +1,15 @@
+.page {
+  max-inline-size: var(--ods-size-dashboard-widget-minimum);
+}
+.setup {
+  display: grid;
+  gap: var(--ods-length-12);
+}
+.setup code {
+  overflow-wrap: anywhere;
+}
+.qr {
+  display: block;
+  inline-size: 60%;
+  block-size: auto;
+}

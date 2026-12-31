@@ -238,6 +238,13 @@ async function methodReferences(
     if (!warehouse) throw unavailable();
   }
 
+  if (input.weightRequired === false && (
+    (dispatchMode !== "manual" && dispatchMode !== "external") ||
+    account?.environment !== "manual" || account.connectionId ||
+    input.labelFormat !== "pdf" || input.defaultPackagingId || input.insuranceText
+  )) {
+    throw new DomainError("SHIPPING_WEIGHT_OPTIONAL_UNSUPPORTED", 409);
+  }
   if (input.defaultPackagingId) {
     const packaging = await tx.logisticsPackaging.findFirst({
       where: { ...where, id: input.defaultPackagingId },
@@ -493,6 +500,7 @@ export async function saveShippingMethod(
 ) {
   input = { ...input, baseAmount: normalizeAmount(input.baseAmount) };
   if ("code" in input) {
+    input = { ...input, weightRequired: input.weightRequired ?? true };
     const old = await tx.logisticsShippingMethod.findFirst({
       where: { ...scopeOf(scope), code: input.code },
     });
@@ -531,6 +539,7 @@ export async function saveShippingMethod(
     old?.accountId === data.accountId && old?.type === data.type;
   const settings = {
     ...data,
+    weightRequired: data.weightRequired ?? old!.weightRequired,
     dispatchMode:
       data.dispatchMode ??
       (sameRoute
@@ -558,6 +567,7 @@ export async function saveShippingMethod(
     old?.warehouseId !== settings.warehouseId ||
     old?.senderProfileId !== settings.senderProfileId ||
     old?.defaultPackagingId !== settings.defaultPackagingId ||
+    old?.weightRequired !== settings.weightRequired ||
     old?.taxClassId !== settings.taxClassId
   ) {
     settings.dispatchMode = (
@@ -638,6 +648,7 @@ export async function resolveShippingMethodForShipment(
     transitDays: method.transitDays,
     insuranceText: method.insuranceText,
     trackingRequired: method.trackingRequired,
+    weightRequired: method.weightRequired,
     trackingUrlTemplate: carrier?.trackingUrlTemplate ?? null,
     mailEnabled: method.mailEnabled,
     labelFormat: method.labelFormat,

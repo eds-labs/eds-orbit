@@ -30,6 +30,16 @@ const active = (key: string, search = "", canReadConditions = true) =>
   );
 
 describe("ERP targets on the project route table", () => {
+  it("links enabled pack stations to their project settings", () => {
+    const targets = erpNavigationTargets({
+      table, hrefOf: (key) => key, projectCenterHref, locale: "de",
+      moduleShown: (id) => id === "packtisch",
+    });
+    expect(targets).toContainEqual(expect.objectContaining({
+      id: "packtisch-settings",
+      href: "/manage/p/p-1/modules/packtisch/settings",
+    }));
+  });
   it("resolves the narrowest supported filter and keeps the invoice bookmark", () => {
     const route = table.routes.find(({ key }) => key === "finance.invoices")!;
     expect(projectHref("p-1", route)).toBe("/p/p-1/finance/invoices");

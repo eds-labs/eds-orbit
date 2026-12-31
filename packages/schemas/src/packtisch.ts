@@ -185,6 +185,7 @@ export const packAction = z.discriminatedUnion("type", [
   packMutation.extend({ type: z.literal("remove-piece"), pieceId: packId }),
   packMutation.extend({ type: z.literal("renew") }),
   packMutation.extend({ type: z.literal("pause") }),
+  packMutation.extend({ type: z.literal("cancel"), confirmed: z.literal(true) }),
   packMutation.extend({ type: z.literal("check") }),
   packMutation.extend({ type: z.literal("book") }),
 ]);
@@ -252,6 +253,7 @@ export const packOrderView = z.strictObject({
   status: z.string(),
   methodId: packId,
   methodName: z.string().nullable().optional(),
+  weightRequired: z.boolean().optional(),
   blocker: z.string().nullable(),
   groups: salesPickListPreviewView.shape.groups,
   articles: z.array(

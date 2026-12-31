@@ -46,7 +46,11 @@ const messages: Record<string, string> = {
   PACKAGING_MATERIAL_POSITION_REQUIRED: "Für diese Verpackung ist eine Materialposition erforderlich.",
   PACKTISCH_PARCEL_FORMAT_UNSUPPORTED: "Paletten erfordern einen gesonderten ERP-Versandprozess.",
   PACKTISCH_PARCEL_INPUT_REQUIRED:
-    "Bitte Artikel, Maße und Gewicht für jedes Packstück prüfen.",
+    "Bitte Artikel und Maße für jedes Packstück prüfen.",
+  SHIPPING_WEIGHT_REQUIRED:
+    "Für diese Versandart oder Verpackung ist ein Gewicht erforderlich. Du kannst es manuell eingeben.",
+  PACKTISCH_CANCEL_UNAVAILABLE:
+    "Diese Pack-Session kann nicht mehr abgebrochen werden. Bitte prüfe den aktuellen Status.",
   PACKTISCH_TRACE_REQUIRES_NATIVE_REVIEW:
     "Diese Position erfordert eine Prüfung im ERP.",
   PACKTISCH_TLS_FAILED: "Das TLS-Zertifikat konnte nicht geprüft werden. Bitte Adresse und Zertifikatskette prüfen.",

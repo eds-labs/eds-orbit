@@ -198,7 +198,7 @@ export async function preparePackShipment(
   authorize(logistics, LOGISTICS_WRITE);
   const draft = packDraftSchema.parse(row.draft);
   const piece = draft.pieces.find((piece) => piece.id === pieceId);
-  if (!piece?.dimensionsMm || !piece.weightG || !piece.positions.length)
+  if (!piece?.dimensionsMm || !piece.positions.length)
     throw new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409);
   const requireInspection = draft.nextPieceNumber !== undefined;
   const existingLink = requireInspection

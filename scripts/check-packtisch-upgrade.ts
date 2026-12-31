@@ -139,6 +139,17 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
     [warehouseId, workspaceId, projectId, "UPGRADE", "Retained warehouse"],
   );
 
+  const senderId = randomUUID();
+  await database.query(
+    'INSERT INTO "LogisticsSenderProfile" (id, "workspaceId", "projectId", code, name, address) VALUES ($1, $2, $3, $4, $5, $6)',
+    [senderId, workspaceId, projectId, "UPGRADE", "Retained sender", {}],
+  );
+  const methodId = randomUUID();
+  await database.query(
+    'INSERT INTO "LogisticsShippingMethod" (id, "workspaceId", "projectId", code, name, type, "senderProfileId") VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    [methodId, workspaceId, projectId, "UPGRADE", "Retained method", "pickup", senderId],
+  );
+
   const deploy = () =>
     run(
       ["--import", "tsx", "scripts/db-deploy.ts"],
@@ -160,6 +171,7 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
       "202612280003_packtisch_queue_priority",
       "202612290006_packtisch_project_lifecycle",
       "202612300002_packtisch_piece_shipment",
+      "202612310001_packtisch_reopen_order",
     ],
   );
   deploy();
@@ -167,6 +179,23 @@ export default defineConfig({ schema: "schema.prisma", migrations: { path: "migr
   await fresh.connect();
   assert.deepEqual(await ledger(fresh), upgraded);
   assert.deepEqual(await packSchema(database), await packSchema(fresh));
+  const method = await database.query(
+    'SELECT version, "weightRequired" FROM "LogisticsShippingMethod" WHERE id = $1',
+    [methodId],
+  );
+  assert.deepEqual(method.rows, [{ version: 1, weightRequired: true }]);
+  const indexes = (client: Client) => client.query(
+    "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'PackSession' ORDER BY indexname",
+  );
+  const upgradedIndexes = (await indexes(database)).rows;
+  assert.deepEqual((await indexes(fresh)).rows, upgradedIndexes);
+  assert.match(upgradedIndexes.find(({ indexname }) => indexname === "PackSession_retained_task_key")?.indexdef ?? "",
+    /UNIQUE INDEX.*WHERE.*status <> 'cancelled'/);
+  const grants = await database.query(`SELECT
+    has_column_privilege('orbit_app', '"LogisticsShippingMethod"', 'weightRequired', 'UPDATE') AS app,
+    has_column_privilege('orbit_auth', '"LogisticsShippingMethod"', 'weightRequired', 'UPDATE') AS auth
+  `);
+  assert.deepEqual(grants.rows, [{ app: true, auth: false }]);
   const retained = await database.query(
     'SELECT code, name FROM "InventoryWarehouse" WHERE id = $1',
     [warehouseId],

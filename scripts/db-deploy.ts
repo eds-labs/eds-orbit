@@ -461,7 +461,7 @@ try {
       GRANT UPDATE ("name", "active", "version", "logoFileId", "trackingUrlTemplate") ON "LogisticsCarrier" TO orbit_app;
       GRANT UPDATE ("name", "active", "version", "address") ON "LogisticsSenderProfile" TO orbit_app;
       GRANT UPDATE ("name", "active", "version", "carrierId", "customerNumber", "contractReference", "connectionId", "environment", "productCodes", "capabilities") ON "LogisticsCarrierAccount" TO orbit_app;
-      GRANT UPDATE ("name", "active", "version", "type", "accountId", "senderProfileId", "productCode", "baseAmount", "baseCurrency", "taxClassId", "transitDays", "insuranceText", "trackingRequired", "mailEnabled", "labelFormat", "defaultPackagingId") ON "LogisticsShippingMethod" TO orbit_app;
+      GRANT UPDATE ("name", "active", "version", "type", "accountId", "senderProfileId", "productCode", "baseAmount", "baseCurrency", "taxClassId", "transitDays", "insuranceText", "trackingRequired", "weightRequired", "mailEnabled", "labelFormat", "defaultPackagingId") ON "LogisticsShippingMethod" TO orbit_app;
       GRANT UPDATE ("dispatchKey", "dispatchedAt") ON "LogisticsShipmentMethod" TO orbit_app;
     END IF;
     IF to_regclass('public."LogisticsShipmentTariff"') IS NOT NULL THEN

@@ -415,7 +415,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           )
         ).statusCode,
       ).toBe(404);
-      const invite = await invites(stationId);
+      const original = await invites(stationId);
+      const rotationPath = (project: string) => `${projectPath(project)}/devices/${original.deviceId}/invitation`;
+      expect((await post(rotationPath(siblingId), {})).statusCode).toBe(404);
+      const replacement = await post(rotationPath(projectId), {});
+      expect(replacement.statusCode).toBe(200);
+      expect(replacement.headers["cache-control"]).toBe("no-store");
+      const invite = replacement.json<{ deviceId: string; code: string }>();
+      expect(invite.deviceId).toBe(original.deviceId);
+      expect(invite.code).not.toBe(original.code);
+      expect((await desktop("POST", "/enroll", projectId, original)).statusCode).toBe(404);
       const expired = await invites(stationId);
       await inProject(async (tx) =>
         tx.packDevice.updateMany({
@@ -438,6 +447,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       expect(
         (await desktop("POST", "/enroll", projectId, invite)).statusCode,
       ).toBe(404);
+      expect((await post(rotationPath(projectId), {})).statusCode).toBe(404);
       const proof = {
         "x-orbit-pack-device": invite.deviceId,
         "x-orbit-pack-credential": enrolled.json().credential as string,

@@ -133,6 +133,8 @@ const session = z.object({
 const detail = z.object({
   reference: z.string().nullable(),
   methodName: z.string().nullable().optional(),
+  weightRequired: z.boolean().default(true),
+  blocker: z.string().nullish(),
   groups: z.array(
     z.object({
       positions: z.array(
@@ -349,9 +351,16 @@ export function ConnectedStation({
   const [pageIndex, setPageIndex] = useState(0);
   const [orderScan, setOrderScan] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<string>();
+  const [weightRequired, setWeightRequired] = useState(true);
   const [selectedMethod, setSelectedMethod] = useState<string>();
   const [selectedQueueRow, setSelectedQueueRow] =
     useState<z.infer<typeof order>>();
+  const [preview, setPreview] = useState<{ row: z.infer<typeof order>; info: z.infer<typeof detail> }>();
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (preview) previewHeading.current?.focus();
+  }, [preview]);
   const [manualOpen, setManualOpen] = useState(false);
   const [pieceEditorOpen, setPieceEditorOpen] = useState(false);
   const [moveRecovery, setMoveRecovery] = useState(0);
@@ -364,6 +373,7 @@ export function ConnectedStation({
   const [pack, renderPack] = useState<Session>();
   const currentPack = useRef<Session | undefined>(undefined);
   function setPack(value: Session | undefined) {
+    if (value?.status === "cancelled") value = undefined;
     const previous = currentPack.current;
     if (
       previous?.id !== value?.id ||
@@ -471,6 +481,7 @@ export function ConnectedStation({
   const selectedPackaging = packageTypes.find((option) => option.id === packaging);
   const dimensionsMm = pieceSize.map((value) => scaledMeasure(value, 1));
   const weightG = scaledMeasure(weight, 3);
+  const pieceWeightRequired = weightRequired || !!packaging;
   const invalidMeasures = dimensionsMm.some(
     (value, index) => !!pieceSize[index] && (value === null || value > 3_000),
   ) || (!!weight && (weightG === null || weightG > 70_000));
@@ -480,7 +491,7 @@ export function ConnectedStation({
   const packedContents = JSON.stringify(piece?.positions);
   const inspectionConfirmed = inspectedContents !== undefined && inspectedContents === packedContents;
   const canInspect = !!piece?.positions.length && !invalidMeasures && hasSelectedMaterial &&
-    dimensionsMm.every((value) => value !== null) && weightG !== null &&
+    dimensionsMm.every((value) => value !== null) && (!pieceWeightRequired || weightG !== null) &&
     (!packaging || selectedPackaging?.version !== undefined);
 
   const [busy, setBusy] = useState(false);
@@ -743,6 +754,8 @@ export function ConnectedStation({
 
   async function openPack(next: Session) {
     const info = await native("order", detail, { id: next.taskId });
+    setPreview(undefined);
+    setWeightRequired(info.weightRequired);
     setPack(next);
     setSelectedOrder(
       info.reference ??
@@ -923,6 +936,18 @@ export function ConnectedStation({
     if (updated.deliveryId) await refreshShipment(updated.id);
   }
 
+  async function cancelPack() {
+    const current = currentPack.current;
+    if (!current || !connection.current || pendingScan.current || queuedScans.current.length)
+      return;
+    const result = await sendAction(current, { type: "cancel", confirmed: true });
+    if (result.status !== "cancelled") throw "PACKTISCH_RESPONSE_INVALID";
+    setPack(undefined);
+    setRecoveryNotice("");
+    await loadContext();
+    setMessage("Packen abgebrochen. Der Auftrag ist wieder packbereit.");
+  }
+
   async function moveContents(input: Record<string, unknown>, onSuccess: () => void) {
     const current = currentPack.current;
     if (!current || !connection.current) return;
@@ -989,6 +1014,7 @@ export function ConnectedStation({
   }
 
   function receiveArticle(code: string, sourceId?: string) {
+    if (cancelDialog.current?.open) return;
     const current = currentPack.current;
     if (!current || current.status !== "active" || !connection.current || !code)
       return;
@@ -1558,7 +1584,7 @@ export function ConnectedStation({
           })}>Einrichtung abschließen</Button>
         </>)}
       {station && !hardwareSetup && !pack && (
-        <section
+        !preview && <section
           className="station-panel pack-queue-panel"
           aria-labelledby="pack-queue-title"
         >
@@ -1735,13 +1761,16 @@ export function ConnectedStation({
                       </td>
                       <td>
                         <Button
-                          aria-label={`Auftrag öffnen · ${row.orderReference}`}
-                          disabled={busy || !online || !!station.current}
+                          aria-label={`Auftrag ansehen · ${row.orderReference}`}
+                          disabled={busy || !online}
                           onClick={() =>
-                            void run(() => claim("claim", { taskId: row.id }))
+                            void run(async () => {
+                              const info = await native("order", detail, { id: row.id });
+                              setPreview({ row, info });
+                            })
                           }
                         >
-                          <ArrowRight aria-hidden="true" /> Auftrag öffnen
+                          <ArrowRight aria-hidden="true" /> Auftrag ansehen
                         </Button>
                       </td>
                     </tr>
@@ -1824,6 +1853,33 @@ export function ConnectedStation({
             </ul>
           </>,
         )}
+      {preview && !pack && (
+        <section className="station-panel pack-queue-panel" aria-labelledby="pack-preview-title">
+          <div className="pack-record-bar">
+            <Button variant="ghost" onClick={() => setPreview(undefined)}>
+              <ArrowLeft aria-hidden="true" /> Zur Auftragsliste
+            </Button>
+            <h1 id="pack-preview-title" ref={previewHeading} tabIndex={-1}>
+              Auftrag {preview.row.orderReference}
+            </h1>
+          </div>
+          <p>{[preview.row.customer, preview.info.methodName].filter(Boolean).join(" · ")}</p>
+          <ul>
+            {preview.info.groups.flatMap((group) => group.positions).map((position, index) => (
+              <li key={`${position.lineId}:${position.itemId}:${index}`}>
+                {position.itemTitle} · {position.sku} · {position.quantity} {formatUnit(position.unitCode)}
+              </li>
+            ))}
+          </ul>
+          {preview.info.blocker && <p role="status">{packFeedback(preview.info.blocker)}</p>}
+          <Button
+            disabled={busy || !online || !!station?.current || !!preview.info.blocker}
+            onClick={() => void run(() => claim("claim", { taskId: preview.row.id }))}
+          >
+            Packen starten
+          </Button>
+        </section>
+      )}
       {pack && (
         <section className="pack-work" aria-labelledby="pack-work-title">
           <div className="pack-record-bar">
@@ -2332,7 +2388,7 @@ export function ConnectedStation({
                         <Scale aria-hidden="true" />{" "}
                         {entry.weightG
                           ? `${kgLabel.format(entry.weightG / 1_000)} kg`
-                          : "Gewicht offen"}
+                          : weightRequired || entry.packagingId ? "Gewicht offen" : "Ohne Gewicht"}
                       </StationBadge>
                       {pack.status === "active" && (
                         <Button
@@ -2508,7 +2564,7 @@ export function ConnectedStation({
                     ))}
                   </div>
                   <label>
-                    Bruttogewicht in kg
+                    Bruttogewicht in kg{pieceWeightRequired ? " (erforderlich)" : " (optional)"}
                     <input
                       inputMode="decimal"
                       maxLength={9}
@@ -2608,7 +2664,7 @@ export function ConnectedStation({
                 </div>
                 <div>
                   <span className="pack-quiet">Waage</span>
-                  <strong>{weightText(reading)}</strong>
+                  <strong>{reading ? weightText(reading) : "Manuelle Erfassung verfügbar"}</strong>
                   {pack.status === "active" && reading && (
                     <Button
                       variant="outline"
@@ -2642,6 +2698,39 @@ export function ConnectedStation({
                     <Truck aria-hidden="true" /> {selectedMethod}
                   </strong>
                 </div>
+              )}
+              {["active", "checked", "paused"].includes(pack.status) && !pack.deliveryId && (
+                <>
+                  <Button
+                    variant="ghost"
+                    disabled={busy || !online || outstanding > 0}
+                    onClick={() => cancelDialog.current?.showModal()}
+                  >
+                    Packen abbrechen
+                  </Button>
+                  <dialog ref={cancelDialog} className="station-panel pack-cancel-dialog" aria-labelledby="pack-cancel-title">
+                    <h2 id="pack-cancel-title">Packen abbrechen?</h2>
+                    <p>
+                      Erfasste Mengen, Seriennummern, Chargen und Packstückdaten werden verworfen.
+                      Der Auftrag erscheint wieder als packbereit.
+                    </p>
+                    <p>Lege bereits gepackte Ware zurück, bevor du den Auftrag freigibst.</p>
+                    <div className="pack-actions">
+                      <Button variant="ghost" autoFocus onClick={() => cancelDialog.current?.close()}>
+                        Weiterarbeiten
+                      </Button>
+                      <Button
+                        disabled={busy || !online || outstanding > 0}
+                        onClick={() => {
+                          cancelDialog.current?.close();
+                          void run(cancelPack);
+                        }}
+                      >
+                        Abbruch bestätigen
+                      </Button>
+                    </div>
+                  </dialog>
+                </>
               )}
               {["active", "checked"].includes(pack.status) && (
                 <div className="pack-shipping-actions">

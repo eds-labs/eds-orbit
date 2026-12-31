@@ -280159,7 +280159,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280172,7 +280172,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280457,7 +280457,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -280470,7 +280470,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281029,7 +281029,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281042,7 +281042,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281327,7 +281327,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281340,7 +281340,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281836,7 +281836,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -281849,7 +281849,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282134,7 +282134,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282147,7 +282147,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282712,7 +282712,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -282725,7 +282725,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283010,7 +283010,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283023,7 +283023,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283390,7 +283390,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -283404,7 +283404,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -283634,7 +283634,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283647,7 +283647,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283932,7 +283932,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -283945,7 +283945,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284309,7 +284309,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -284322,7 +284322,7 @@
                         "type": "number",
                         "exclusiveMinimum": 0,
                         "maximum": 1000000000,
-                        "multipleOf": 1e-06
+                        "multipleOf": 0.000001
                       },
                       {
                         "type": "null"
@@ -284548,7 +284548,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284561,7 +284561,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284846,7 +284846,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -284859,7 +284859,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285385,7 +285385,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285398,7 +285398,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285683,7 +285683,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -285696,7 +285696,7 @@
                                 "type": "number",
                                 "exclusiveMinimum": 0,
                                 "maximum": 1000000000,
-                                "multipleOf": 1e-06
+                                "multipleOf": 0.000001
                               },
                               {
                                 "type": "null"
@@ -464064,6 +464064,10 @@
                               "insurance"
                             ],
                             "additionalProperties": false
+                          },
+                          "weightRequired": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -464089,6 +464093,7 @@
                           "insuranceText",
                           "trackingRequired",
                           "trackingUrlTemplate",
+                          "weightRequired",
                           "mailEnabled",
                           "labelFormat",
                           "defaultPackagingId",
@@ -464431,6 +464436,10 @@
                               "insurance"
                             ],
                             "additionalProperties": false
+                          },
+                          "weightRequired": {
+                            "default": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -464456,6 +464465,7 @@
                           "insuranceText",
                           "trackingRequired",
                           "trackingUrlTemplate",
+                          "weightRequired",
                           "mailEnabled",
                           "labelFormat",
                           "defaultPackagingId",
@@ -464673,108 +464683,183 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "parcel": {
-                    "type": "object",
-                    "properties": {
-                      "weightGrams": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 70000
-                      },
-                      "lengthMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "widthMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "heightMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "recipient": {
+                    "anyOf": [
+                      {
                         "type": "object",
                         "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "weightGrams": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 70000
                           },
-                          "street": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "lengthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "postalCode": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "widthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "city": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "heightMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "country": {
-                            "type": "string",
-                            "pattern": "^[A-Z]{2}$"
+                          "recipient": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "street": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "postalCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "country": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{2}$"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "street",
+                              "postalCode",
+                              "city",
+                              "country"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "transport": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "road",
+                                  "rail",
+                                  "air",
+                                  "sea",
+                                  "inland_waterway"
+                                ]
+                              },
+                              "packaging": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "condition": {
+                                "type": "string",
+                                "enum": [
+                                  "normal",
+                                  "damaged",
+                                  "defective"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "packaging",
+                              "condition"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
-                          "name",
-                          "street",
-                          "postalCode",
-                          "city",
-                          "country"
+                          "weightGrams",
+                          "lengthMm",
+                          "widthMm",
+                          "heightMm",
+                          "recipient"
                         ],
                         "additionalProperties": false
                       },
-                      "transport": {
+                      {
                         "type": "object",
                         "properties": {
-                          "mode": {
-                            "type": "string",
-                            "enum": [
-                              "road",
-                              "rail",
-                              "air",
-                              "sea",
-                              "inland_waterway"
-                            ]
+                          "weightGrams": {
+                            "type": "null"
                           },
-                          "packaging": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "lengthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "condition": {
-                            "type": "string",
-                            "enum": [
-                              "normal",
-                              "damaged",
-                              "defective"
-                            ]
+                          "widthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
+                          },
+                          "heightMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
+                          },
+                          "recipient": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "street": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "postalCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "country": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{2}$"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "street",
+                              "postalCode",
+                              "city",
+                              "country"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "transport": {
+                            "not": {}
                           }
                         },
                         "required": [
-                          "mode",
-                          "packaging",
-                          "condition"
+                          "weightGrams",
+                          "lengthMm",
+                          "widthMm",
+                          "heightMm",
+                          "recipient"
                         ],
                         "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "weightGrams",
-                      "lengthMm",
-                      "widthMm",
-                      "heightMm",
-                      "recipient"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "lines": {
                     "minItems": 1,
@@ -465258,6 +465343,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -465283,6 +465372,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -465714,6 +465804,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -465739,6 +465833,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -466378,6 +466473,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -466403,6 +466502,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -466834,6 +466934,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -466859,6 +466963,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -467563,6 +467668,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -467588,6 +467697,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -468019,6 +468129,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -468044,6 +468158,7 @@
                         "insuranceText",
                         "trackingRequired",
                         "trackingUrlTemplate",
+                        "weightRequired",
                         "mailEnabled",
                         "labelFormat",
                         "defaultPackagingId",
@@ -468619,108 +468734,183 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "parcel": {
-                    "type": "object",
-                    "properties": {
-                      "weightGrams": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 70000
-                      },
-                      "lengthMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "widthMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "heightMm": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": 3000
-                      },
-                      "recipient": {
+                    "anyOf": [
+                      {
                         "type": "object",
                         "properties": {
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "weightGrams": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 70000
                           },
-                          "street": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "lengthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "postalCode": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "widthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "city": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "heightMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "country": {
-                            "type": "string",
-                            "pattern": "^[A-Z]{2}$"
+                          "recipient": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "street": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "postalCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "country": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{2}$"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "street",
+                              "postalCode",
+                              "city",
+                              "country"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "transport": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "road",
+                                  "rail",
+                                  "air",
+                                  "sea",
+                                  "inland_waterway"
+                                ]
+                              },
+                              "packaging": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "condition": {
+                                "type": "string",
+                                "enum": [
+                                  "normal",
+                                  "damaged",
+                                  "defective"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "packaging",
+                              "condition"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
-                          "name",
-                          "street",
-                          "postalCode",
-                          "city",
-                          "country"
+                          "weightGrams",
+                          "lengthMm",
+                          "widthMm",
+                          "heightMm",
+                          "recipient"
                         ],
                         "additionalProperties": false
                       },
-                      "transport": {
+                      {
                         "type": "object",
                         "properties": {
-                          "mode": {
-                            "type": "string",
-                            "enum": [
-                              "road",
-                              "rail",
-                              "air",
-                              "sea",
-                              "inland_waterway"
-                            ]
+                          "weightGrams": {
+                            "type": "null"
                           },
-                          "packaging": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 250
+                          "lengthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
                           },
-                          "condition": {
-                            "type": "string",
-                            "enum": [
-                              "normal",
-                              "damaged",
-                              "defective"
-                            ]
+                          "widthMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
+                          },
+                          "heightMm": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3000
+                          },
+                          "recipient": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "street": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "postalCode": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 250
+                              },
+                              "country": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{2}$"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "street",
+                              "postalCode",
+                              "city",
+                              "country"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "transport": {
+                            "not": {}
                           }
                         },
                         "required": [
-                          "mode",
-                          "packaging",
-                          "condition"
+                          "weightGrams",
+                          "lengthMm",
+                          "widthMm",
+                          "heightMm",
+                          "recipient"
                         ],
                         "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "weightGrams",
-                      "lengthMm",
-                      "widthMm",
-                      "heightMm",
-                      "recipient"
-                    ],
-                    "additionalProperties": false
+                    ]
                   },
                   "lines": {
                     "minItems": 1,
@@ -469103,6 +469293,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -469128,6 +469322,7 @@
                               "insuranceText",
                               "trackingRequired",
                               "trackingUrlTemplate",
+                              "weightRequired",
                               "mailEnabled",
                               "labelFormat",
                               "defaultPackagingId",
@@ -469714,6 +469909,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -469739,6 +469938,7 @@
                               "insuranceText",
                               "trackingRequired",
                               "trackingUrlTemplate",
+                              "weightRequired",
                               "mailEnabled",
                               "labelFormat",
                               "defaultPackagingId",
@@ -471943,6 +472143,10 @@
                                       }
                                     ]
                                   },
+                                  "weightRequired": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  },
                                   "mailEnabled": {
                                     "type": "boolean"
                                   },
@@ -472015,6 +472219,7 @@
                                   "insuranceText",
                                   "trackingRequired",
                                   "trackingUrlTemplate",
+                                  "weightRequired",
                                   "mailEnabled",
                                   "labelFormat",
                                   "defaultPackagingId",
@@ -472733,6 +472938,10 @@
                                       }
                                     ]
                                   },
+                                  "weightRequired": {
+                                    "default": true,
+                                    "type": "boolean"
+                                  },
                                   "mailEnabled": {
                                     "type": "boolean"
                                   },
@@ -472805,6 +473014,7 @@
                                   "insuranceText",
                                   "trackingRequired",
                                   "trackingUrlTemplate",
+                                  "weightRequired",
                                   "mailEnabled",
                                   "labelFormat",
                                   "defaultPackagingId",
@@ -473753,6 +473963,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -473825,6 +474039,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -474403,6 +474618,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -474475,6 +474694,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -475332,6 +475552,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -475404,6 +475628,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -475982,6 +476207,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -476054,6 +476283,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -476861,6 +477091,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -476933,6 +477167,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -477511,6 +477746,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -477583,6 +477822,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -478407,6 +478647,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -478479,6 +478723,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -479057,6 +479302,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -479129,6 +479378,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -479915,6 +480165,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -479987,6 +480241,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -480565,6 +480820,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -480637,6 +480896,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -481423,6 +481683,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -481495,6 +481759,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -482073,6 +482338,10 @@
                                 }
                               ]
                             },
+                            "weightRequired": {
+                              "default": true,
+                              "type": "boolean"
+                            },
                             "mailEnabled": {
                               "type": "boolean"
                             },
@@ -482145,6 +482414,7 @@
                             "insuranceText",
                             "trackingRequired",
                             "trackingUrlTemplate",
+                            "weightRequired",
                             "mailEnabled",
                             "labelFormat",
                             "defaultPackagingId",
@@ -507920,6 +508190,9 @@
                           },
                           "active": {
                             "type": "boolean"
+                          },
+                          "weightRequired": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -508168,6 +508441,9 @@
                             "maximum": 2147483646
                           },
                           "active": {
+                            "type": "boolean"
+                          },
+                          "weightRequired": {
                             "type": "boolean"
                           }
                         },
@@ -508582,6 +508858,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "weightRequired": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -508824,6 +509103,9 @@
                     },
                     "active": {
                       "type": "boolean"
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -509056,6 +509338,9 @@
                       "maximum": 2147483646
                     },
                     "active": {
+                      "type": "boolean"
+                    },
+                    "weightRequired": {
                       "type": "boolean"
                     }
                   },
@@ -509468,6 +509753,9 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "weightRequired": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -509720,6 +510008,9 @@
                     },
                     "active": {
                       "type": "boolean"
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -509952,6 +510243,9 @@
                       "maximum": 2147483646
                     },
                     "active": {
+                      "type": "boolean"
+                    },
+                    "weightRequired": {
                       "type": "boolean"
                     }
                   },
@@ -911843,6 +912137,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -912440,6 +912737,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -915324,6 +915624,52 @@
                       "type": {
                         "type": "string",
                         "enum": [
+                          "cancel"
+                        ]
+                      },
+                      "confirmed": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "generation",
+                      "revision",
+                      "type",
+                      "confirmed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "contractVersion": {
+                        "type": "number",
+                        "enum": [
+                          4
+                        ]
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
                           "check"
                         ]
                       }
@@ -917664,6 +918010,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -918187,6 +918537,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -918938,6 +919292,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -919361,6 +919719,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -920063,6 +920425,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -920486,6 +920852,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -944621,6 +944991,236 @@
                     "items"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/erp/packtisch/devices/{id}/invitation": {
+      "post": {
+        "operationId": "POST__api_projects__projectId_erp_packtisch_devices__id_invitation",
+        "summary": "/api/projects/:projectId/erp/packtisch/devices/:id/invitation",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "projectId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }

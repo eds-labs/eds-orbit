@@ -5936,6 +5936,7 @@ model LogisticsShippingMethod {
   transitDays         Int?
   insuranceText       String?
   trackingRequired    Boolean @default(false)
+  weightRequired      Boolean @default(true)
   mailEnabled         Boolean @default(false)
   labelFormat         String?
   defaultPackagingId  String? @db.Uuid
@@ -9295,7 +9296,7 @@ model PackSession {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
 
-  @@unique([workspaceId, projectId, taskId])
+  @@index([workspaceId, projectId, taskId])
   @@unique([workspaceId, projectId, id, deliveryId], map: "PackSession_delivery_scope_key")
   @@index([workspaceId, projectId, stationId, status])
 }

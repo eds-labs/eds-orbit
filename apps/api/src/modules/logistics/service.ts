@@ -1,6 +1,7 @@
 import { assertLegacyShipmentAllowed } from "./commerce-channel.ts";
 import { assertBoundShipmentChannel } from "./shipment-tariff.ts";
 import { publishParcelWorkflowEvent } from "./erp-events.ts";
+import { managedParcel } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import { actualShippingCostInput } from "../../../../../packages/schemas/src/logistics-actual-cost.ts";
 import { shipmentViewForOperator, visibleActualShippingCost } from "./shipping-cost-access.ts";
 import { withModuleRecovery } from "../../platform/modules/recovery.ts";
@@ -139,7 +140,7 @@ export async function createShipment(tx: DbTx, s: Scope, raw: unknown) {
 export async function validateOutboundShipment(
   tx: DbTx,
   s: Scope,
-  i: Pick<ShipmentInput, "deliveryId" | "lines" | "parcel">,
+  i: Pick<ConfiguredShipmentInput, "deliveryId" | "lines" | "parcel">,
   pickupCountry?: string,
   excludedShipmentId?: string,
 ) {
@@ -173,10 +174,14 @@ export async function validateOutboundShipment(
   return reference.companyId;
 }
 
+type ConfiguredShipmentInput = Omit<ShipmentInput, "parcel"> & {
+  parcel: z.output<typeof managedParcel>;
+};
+
 export function createConfiguredShipment(
   tx: DbTx,
   scope: Scope,
-  input: ShipmentInput,
+  input: ConfiguredShipmentInput,
   configuration: {
     bookingState: string;
     creationKey: string;
@@ -189,7 +194,7 @@ export function createConfiguredShipment(
 async function insertShipment(
   tx: DbTx,
   s: Scope,
-  i: ShipmentInput,
+  i: ConfiguredShipmentInput,
   originShipmentId: string | null,
   configuration?: {
     bookingState: string;
@@ -272,7 +277,9 @@ async function shipmentOperation(
   if (row.bookingState === SUPPLIER_DISPATCHED)
     conflict("SUPPLIER_DISPATCH_EXTERNAL");
   const pickup = pickupShipment(row.bookingState);
-  const parcel = shipmentInput.shape.parcel.parse(row.parcel);
+  const parcel = manualShipment(row.bookingState)
+    ? managedParcel.parse(row.parcel)
+    : shipmentInput.shape.parcel.parse(row.parcel);
   const shipmentItems = await shipmentRegulatoryItems(
     tx,
     s,
@@ -298,7 +305,7 @@ async function shipmentOperation(
       ? parcel.sender.country
       : parcel.recipient.country,
     shipment:
-      !pickup && parcel.transport
+      !pickup && parcel.transport && parcel.weightGrams !== null
         ? {
             ...parcel.transport,
             carrier: row.carrier,
@@ -791,7 +798,9 @@ export async function insertReturnShipment(
   manual = false,
 ) {
   const { transport: _outboundContext, ...parcel } =
-    shipmentInput.shape.parcel.parse(origin.parcel);
+    managedParcel.parse(origin.parcel);
+  const weightGrams = returnTransport?.weightGrams ?? parcel.weightGrams;
+  if (weightGrams === null) throw new DomainError("SHIPPING_WEIGHT_REQUIRED", 409);
   const input = {
     externalKey: "return:" + externalKey,
     deliveryId: origin.deliveryId,
@@ -802,9 +811,9 @@ export async function insertReturnShipment(
       ...parcel,
       sender: parcel.recipient,
       recipient: parcel.sender,
+      weightGrams,
       ...(returnTransport
         ? {
-            weightGrams: returnTransport.weightGrams,
             lengthMm: returnTransport.lengthMm,
             widthMm: returnTransport.widthMm,
             heightMm: returnTransport.heightMm,

@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useId, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
@@ -40,6 +40,9 @@ export type FormField = {
   showWhen?: { name: string; values: string[] };
   /** HTML pattern the whole value must match. */
   pattern?: string;
+  inputMode?: "numeric";
+  maxLength?: number;
+  autoComplete?: "one-time-code";
   /** Shown, not edited (such as a callback URL to copy). */
   readOnly?: boolean;
   /** Adds a button that copies the value, with this label. */
@@ -100,6 +103,7 @@ export function DataForm({
    */
   canSubmit?: (values: FormValues) => boolean;
 }) {
+  const formId = useId();
   const [invalid, setInvalid] = useState(false);
   const [ready, setReady] = useState(
     () => !canSubmit || canSubmit(initialValues(fields)),
@@ -146,14 +150,14 @@ export function DataForm({
                 data-invalid={invalid || undefined}
                 className={field.type === "checkbox" ? "field-check" : ""}
               >
-                <FieldLabel htmlFor={`form-${field.name}`}>
+                <FieldLabel htmlFor={`${formId}-${field.name}`}>
                   {field.label}
                   {field.required && <span aria-hidden="true"> *</span>}
                 </FieldLabel>
                 {field.type === "textarea" ? (
                   <Textarea
-                    id={`form-${field.name}`}
-                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
+                    id={`${formId}-${field.name}`}
+                    aria-describedby={field.hint ? `${formId}-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultValue={String(field.value ?? "")}
                     required={field.required}
@@ -163,8 +167,8 @@ export function DataForm({
                   />
                 ) : field.type === "select" ? (
                   <Select
-                    id={`form-${field.name}`}
-                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
+                    id={`${formId}-${field.name}`}
+                    aria-describedby={field.hint ? `${formId}-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultValue={String(field.value ?? "")}
                     required={field.required}
@@ -189,16 +193,16 @@ export function DataForm({
                   </Select>
                 ) : field.type === "checkbox" ? (
                   <Checkbox
-                    id={`form-${field.name}`}
-                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
+                    id={`${formId}-${field.name}`}
+                    aria-describedby={field.hint ? `${formId}-${field.name}-hint` : undefined}
                     name={field.name}
                     defaultChecked={Boolean(field.value)}
                     required={field.required}
                   />
                 ) : (
                   <Input
-                    id={`form-${field.name}`}
-                    aria-describedby={field.hint ? `form-${field.name}-hint` : undefined}
+                    id={`${formId}-${field.name}`}
+                    aria-describedby={field.hint ? `${formId}-${field.name}-hint` : undefined}
                     type={field.type || "text"}
                     name={field.name}
                     defaultValue={
@@ -211,14 +215,16 @@ export function DataForm({
                     placeholder={field.placeholder}
                     accept={field.accept}
                     pattern={field.pattern}
+                    inputMode={field.inputMode}
+                    maxLength={field.maxLength}
                     readOnly={field.readOnly}
                     spellCheck={field.type === "password" || field.pattern ? false : undefined}
                     autoComplete={
-                      field.type === "password"
+                      field.autoComplete ?? (field.type === "password"
                         ? "new-password"
                         : field.type === "email"
                           ? "email"
-                          : "off"
+                          : "off")
                     }
                   />
                 )}{" "}
@@ -232,7 +238,7 @@ export function DataForm({
                     {field.copyLabel}
                   </Button>
                 )}
-                {field.hint && <FieldHint id={`form-${field.name}-hint`}>{field.hint}</FieldHint>}
+                {field.hint && <FieldHint id={`${formId}-${field.name}-hint`}>{field.hint}</FieldHint>}
               </Field>
             </Fragment>
           ))}

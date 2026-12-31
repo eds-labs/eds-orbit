@@ -716,3 +716,14 @@ main {
   min-block-size: var(--ods-space-48);
   gap: var(--ods-space-8);
 }
+
+.pack-cancel-dialog:not([open]) {
+  display: none;
+}
+.pack-cancel-dialog {
+  inline-size: min(var(--ods-modal-width), calc(100% - var(--ods-space-32)));
+  color: inherit;
+}
+.pack-cancel-dialog::backdrop {
+  background: var(--ods-modal-scrim);
+}

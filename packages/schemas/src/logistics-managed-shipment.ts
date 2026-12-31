@@ -11,9 +11,17 @@ import {
 import { shippingMethodSnapshot } from "./logistics-shipping-master.ts";
 
 const uuid = z.uuid().toLowerCase();
+const unweighedManualParcel = parcelInput.extend({
+  weightGrams: z.null(),
+  transport: z.never().optional(),
+});
+export const managedParcel = z.union([parcelInput, unweighedManualParcel]);
 const managedShipmentDraft = z.strictObject({
   deliveryId: uuid,
-  parcel: parcelInput.omit({ sender: true }),
+  parcel: z.union([
+    parcelInput.omit({ sender: true }),
+    unweighedManualParcel.omit({ sender: true }),
+  ]),
   lines: shipmentInput.shape.lines,
 });
 const uniquePositions = ({ lines }: z.infer<typeof managedShipmentDraft>) =>

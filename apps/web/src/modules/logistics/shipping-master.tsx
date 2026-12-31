@@ -64,6 +64,7 @@ type MasterRecord = BaseRecord & {
   transitDays?: number | null;
   insuranceText?: string | null;
   trackingRequired?: boolean;
+  weightRequired?: boolean;
   mailEnabled?: boolean;
   labelFormat?: string | null;
   defaultPackagingId?: string | null;
@@ -370,6 +371,11 @@ export function ShippingMaster({
         L("Dokumentierter Versicherungsschutz", "Documented insurance cover"),
       ),
       bool(
+        "weightRequired",
+        L("Versandgewicht erforderlich", "Shipping weight required"),
+        selected?.weightRequired ?? true,
+      ),
+      bool(
         "trackingRequired",
         L("Tracking erforderlich", "Tracking required"),
         selected?.trackingRequired,
@@ -463,6 +469,7 @@ export function ShippingMaster({
           methodType === "pickup" ? null : optional("insuranceText"),
         trackingRequired:
           methodType !== "pickup" && enabled("trackingRequired"),
+        weightRequired: methodType === "pickup" || enabled("weightRequired"),
         mailEnabled: enabled("mailEnabled"),
         labelFormat: methodType === "pickup" ? null : optional("labelFormat"),
         defaultPackagingId: optional("defaultPackagingId"),
@@ -775,6 +782,12 @@ export function ShippingMaster({
                     "An active shipping method uses a product code you removed.",
                   ),
                 );
+              }
+              if (error instanceof ApiError && error.code === "SHIPPING_WEIGHT_OPTIONAL_UNSUPPORTED") {
+                throw new Error(L(
+                  "Optionales Gewicht ist bei manuellem PDF-Versand ohne Standardverpackung und ohne hinterlegten Versicherungsschutz verfügbar.",
+                  "Optional weight is available for manual PDF shipping without default packaging or configured insurance.",
+                ));
               }
               if (error instanceof ApiError && error.status === 409) {
                 throw new Error(

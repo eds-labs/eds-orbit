@@ -504,6 +504,15 @@ export const erpTargets: readonly ErpTarget[] = [
     feature: "feature" in view ? view.feature : undefined,
   })),
   target({
+    id: "packtisch-settings",
+    area: "administration",
+    routeKey: "settings",
+    icon: "settings",
+    label: { en: "Pack stations", de: "Packtische" },
+    requirements: read("packtisch", "platform.project.own"),
+    settingsPath: ["modules", "packtisch", "settings"],
+  }),
+  target({
     id: "general-settings",
     area: "administration",
     routeKey: "settings",

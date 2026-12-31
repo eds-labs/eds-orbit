@@ -3,7 +3,7 @@ import type { PackAction } from "../../../packages/schemas/src/packtisch.ts";
 import { changeTrackingPolicy, readTrackingPolicy } from "../src/modules/inventory/tracking-policy.ts";
 import { postTrackedMovement } from "../src/modules/inventory/tracked-movements.ts";
 import { salesPickListPreviewView } from "../../../packages/schemas/src/sales-pick-list.ts";
-import { claimPackBarcode, mutatePackSession, packQueue, packRecoveries, readPackSession, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
+import { claimPackBarcode, mutatePackSession, packOrderDetails, packQueue, packRecoveries, readPackSession, resolvePackSession } from "../src/modules/packtisch/sessions.ts";
 import { listPackStations, type StationBinding } from "../src/modules/packtisch/stations.ts";
 import { handoverPackShipment, packShipmentStatus, preparePackShipment } from "../src/modules/packtisch/shipping.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -1327,12 +1327,37 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("Sales shipping readiness", () =
       const orderRef = queue.items.find((row) => row.id === task.id)!.orderReference;
       expect((await fixture.run((tx, s) => packQueue(tx, s, bindings[0], 1, undefined, orderRef))).items)
         .toEqual([expect.objectContaining({ id: task.id, orderReference: orderRef })]);
+      const [station, otherStation] = bindings;
+      const preview = await fixture.run((tx, s) => packOrderDetails(tx, s, station, task.id));
+      expect(preview.session).toBeNull();
+      const opened = await fixture.run((tx, s) => claimPackBarcode(tx, s, station, barcode));
+      const captured = await fixture.run((tx, s) => mutatePackSession(tx, s, station, opened.id, {
+        type: "scan", requestId: randomUUID(), generation: opened.generation,
+        revision: opened.revision, pieceId: opened.draft.activePiece,
+        code: pick.groups[0]!.positions[0]!.sku,
+      }));
+      expect(captured.draft.pieces[0]!.positions[0]!.quantity).toBe("1");
+      const abort = {
+        type: "cancel" as const, confirmed: true as const, requestId: randomUUID(),
+        revision: captured.revision, generation: captured.generation,
+      };
+      await expect(fixture.run((tx, s) => mutatePackSession(tx, s, otherStation, opened.id, abort)))
+        .rejects.toMatchObject({ code: "NOT_FOUND" });
+      const closed = await fixture.run((tx, s) => mutatePackSession(tx, s, station, opened.id, abort));
+      expect(closed).toMatchObject({ status: "cancelled", deliveryId: null });
+      expect(closed.draft.pieces[0]!.positions).toEqual([]);
+      expect(await fixture.run((tx, s) => mutatePackSession(tx, s, station, opened.id, abort))).toEqual(closed);
+      expect((await fixture.run((tx, s) => packQueue(tx, s, station, 20))).items)
+        .toContainEqual(expect.objectContaining({ id: task.id }));
+
       const competing = await Promise.allSettled(bindings.map((binding) =>
         fixture.run((tx, scope) => claimPackBarcode(tx, scope, binding, barcode))));
       expect(competing.filter((result) => result.status === "fulfilled")).toHaveLength(1);
       const winnerIndex = competing.findIndex((result) => result.status === "fulfilled");
       const result = competing[winnerIndex];
       if (!result || result.status !== "fulfilled") throw new Error("Missing claim");
+      expect(result.value.id).not.toBe(opened.id);
+      expect(result.value.draft.pieces[0]!.positions).toEqual([]);
       const keeper = bindings[winnerIndex]!;
       const other = bindings[1 - winnerIndex]!;
       const scan = {

@@ -8,7 +8,7 @@ The Packtisch pilot runs on Orbit Core. The project-scoped queue is created from
 - Enable the Packtisch installation feature with `ORBIT_PACKTISCH=true`. Assign the explicit Packtisch entitlement to the workspace. An internal test workspace can use `ORBIT_INTERNAL_PACKTISCH_WORKSPACE_ID`.
 - Enable Packtisch and its Sales, Inventory and Logistics dependencies in the project. Enable the Sales dispatch workspace and ERP document output features for the exercised paths.
 - A system administrator can enable an existing pilot account through `PUT /api/admin/packtisch/pilot-users/:id`. The user enrolls an authenticator in the Orbit browser flow. A completed TOTP check is required for the Desktop grant.
-- A project owner opens Pack stations from the ERP navigation, configures the warehouse, site, document routes and station roles, and issues a short-lived device invitation. The operator pairs the authorized native installation using the invitation. The native app uses the system browser and the OS credential store.
+- A project owner opens **ERP → Administration → Pack stations** or **Project settings → Modules → Pack stations**, configures the warehouse, site, document routes and station roles, and issues a short-lived device invitation. The operator pairs the authorized native installation using the invitation. The native app uses the system browser and the OS credential store.
 - Select a manual PDF shipping method and configure the existing WF.08 document routes. Configure the matching OS queue and print parameters in the native Device Manager. The route's printer label must match the name of the locally approved device.
 
 ## Contracts and recovery
@@ -17,7 +17,7 @@ The native endpoints live under `/api/desktop/v1/projects/{projectId}/packtisch`
 
 - **Packing.** A database lease fences writes by generation and revision. The current lock also protects the order from Web, consolidated, batch and workflow deliveries. A paused or expired lease retains the protected task. A supervisor checks the goods before transferring the task or freeing it for Web delivery. On the station, the recovery list shows interrupted work in the same warehouse and previously booked work for continued shipment and printing.
 - **Network loss.** New scans pause. The client reloads the server draft and resolves submitted observation IDs before it resumes capture. An identical request returns its recorded result. Request IDs with different payloads conflict.
-- **Shipping.** Sales books the confirmed delivery once. Logistics validates its native parcel portions, packaging and manual PDF method. Confirm that each parcel has items, dimensions and a measured weight before booking. Supply the PDF through the scoped Logistics upload. When a packaging type tracks material, confirm its Inventory position through the existing Logistics packaging workflow. Confirm handover explicitly after checking the shipment. Use native owner correction paths for already booked effects.
+- **Shipping.** Sales books the confirmed delivery once. Logistics validates its native parcel portions, packaging and manual PDF method. Each parcel requires confirmed items and valid dimensions. Weight is required by default. A versioned manual PDF method can permit an omitted weight when the applicable tariff, regulatory and packaging checks allow it. Selected packaging requires an actual weight. Operators can enter a measured weight manually. Supply the PDF through the scoped Logistics upload. When a packaging type tracks material, confirm its Inventory position through the existing Logistics packaging workflow. Confirm handover explicitly after checking the shipment. Use native owner correction paths for already booked effects.
 - **Printing.** WF.08 keeps the job, immutable artifact, route and attempt. The Desktop verifies the signed claim and digest and submits only to the approved AP02 local queue. A spool receipt records acceptance. A crash or uncertain submission requires case resolution before another attempt. Reprint uses a linked WF.08 job and the same PDF version.
 
 ## Installed station setup
@@ -35,6 +35,16 @@ The native endpoints live under `/api/desktop/v1/projects/{projectId}/packtisch`
   bundled activation code includes both values. An optional
   `expectedStationId` binds the enrollment to the selected station. The
   update consumes exactly one unexpired invitation within its scope.
+- As long as Orbit still has the newly issued code in the open settings page,
+  an owner can hide, show or copy the complete code. On reopening the page,
+  **Create new pairing code** issues a replacement for the same unpaired device
+  and invalidates the previous code. Credentials are stored as verifiers.
+- **View order** opens a read-only preview. **Start packing** takes the lease.
+  **Cancel packing** requires confirmation and is available for the owning
+  operator and device before delivery booking, including after capture or pause.
+  Return physical goods as indicated before confirming. The cancelled draft is
+  closed and the same confirmed pick returns to the queue. A new claim starts
+  with an empty draft. The order and its confirmed pick remain auditable.
 - `GET /context` includes booleans for other open work on the bound device
   and unresolved WF.08 work at the station. The server continues to own
   session receipts, lease fencing, print state and device restrictions.

@@ -3849,6 +3849,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4446,6 +4449,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "weightRequired": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -7330,6 +7336,52 @@
                       "type": {
                         "type": "string",
                         "enum": [
+                          "cancel"
+                        ]
+                      },
+                      "confirmed": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      }
+                    },
+                    "required": [
+                      "requestId",
+                      "generation",
+                      "revision",
+                      "type",
+                      "confirmed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "generation": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "revision": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "contractVersion": {
+                        "type": "number",
+                        "enum": [
+                          4
+                        ]
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
                           "check"
                         ]
                       }
@@ -9670,6 +9722,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -10193,6 +10249,10 @@
                                   "insurance"
                                 ],
                                 "additionalProperties": false
+                              },
+                              "weightRequired": {
+                                "default": true,
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -10944,6 +11004,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -11367,6 +11431,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -12069,6 +12137,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -12492,6 +12564,10 @@
                             "insurance"
                           ],
                           "additionalProperties": false
+                        },
+                        "weightRequired": {
+                          "default": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [

@@ -19,6 +19,7 @@ import { audit, DomainError } from "../../platform/shared.ts";
 import { projectMembership } from "../../platform/tenancy/member-scope.ts";
 import { moduleScope } from "../../platform/tenancy/module-roles.ts";
 import { authorize } from "../../platform/tenancy/permissions.ts";
+import { moduleMembers } from "../../platform/tenancy/module-members.ts";
 import { SALES_READ, SALES_SETTINGS, SALES_WRITE } from "../sales/contract.ts";
 import { INVENTORY_READ } from "../inventory/contract.ts";
 import { LOGISTICS_READ } from "../logistics/contract.ts";
@@ -128,7 +129,7 @@ export async function listPackStations(tx: DbTx, s: Scope) {
       take: 100,
     }),
   ]);
-  const [devices, grants, sessions] = await Promise.all([
+  const [devices, grants, sessions, members, warehouses, methods] = await Promise.all([
     tx.packDevice.findMany({
       where: scope,
       select: {
@@ -139,6 +140,7 @@ export async function listPackStations(tx: DbTx, s: Scope) {
         revokedAt: true,
         lastSeenAt: true,
         appVersion: true,
+        enrollmentEnds: true,
       },
     }),
     tx.packStationGrant.findMany({
@@ -154,11 +156,25 @@ export async function listPackStations(tx: DbTx, s: Scope) {
         leaseUntil: true,
       },
     }),
+    moduleMembers(s, "packtisch"),
+    tx.inventoryWarehouse.findMany({
+      where: scope,
+      select: { id: true, code: true, name: true, siteLabel: true, active: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    tx.logisticsShippingMethod.findMany({
+      where: scope,
+      select: { id: true, code: true, name: true, active: true, labelFormat: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
   ]);
   const fresh = new Date(Date.now() - 90_000);
   return {
     routes,
     held,
+    members,
+    warehouses,
+    methods,
     stations: stations.map((station) => {
       const stationDevices = devices.filter((d) => d.stationId === station.id);
       return {
@@ -194,15 +210,22 @@ export async function savePackStation(
   if (warehouse.siteLabel && warehouse.siteLabel !== input.site)
     throw new DomainError("PACKTISCH_WORKSTATION_SITE_MISMATCH", 409);
   const { expectedRevision, grants, ...values } = input;
+  const previous = id
+    ? await tx.packStationGrant.findMany({ where: { ...scope, stationId: id } })
+    : [];
+  const eligible = new Set((await moduleMembers(s, "packtisch")).map(({ userId }) => userId));
   for (const grant of grants) {
+    if (previous.some((item) => item.userId === grant.userId && item.role === grant.role))
+      continue;
     const member = await projectMembership(s.projectId, grant.userId);
     if (
-      !member?.role ||
+      !eligible.has(grant.userId) || !member?.role ||
       member.archivedAt ||
       member.workspaceId !== s.workspaceId
     )
       throw new DomainError("PACKTISCH_GRANT_MEMBER_REQUIRED", 409);
   }
+  const removed = previous.filter((item) => !grants.some((grant) => grant.userId === item.userId));
   if (id) {
     const existing = await tx.packWorkstation.findFirst({
       where: { ...scope, id },
@@ -225,12 +248,14 @@ export async function savePackStation(
       where: { id },
       data: { ...values, revision: { increment: 1 } },
     });
-    if (existing.enabled && !values.enabled) {
+    const disabling = existing.enabled && !values.enabled;
+    if (disabling || removed.length) {
       await tx.packSession.updateMany({
         where: {
           ...scope,
           stationId: id,
           status: { in: ["active", "checked"] },
+          ...(disabling ? {} : { userId: { in: removed.map(({ userId }) => userId) } }),
         },
         data: {
           status: "paused",
@@ -249,8 +274,16 @@ export async function savePackStation(
     await tx.packStationGrant.createMany({
       data: grants.map((grant) => ({ ...scope, ...grant, stationId: id! })),
     });
+  const grantChanges = [
+    ...grants.flatMap(({ userId, role }) => {
+      const priorRole = previous.find((item) => item.userId === userId)?.role ?? null;
+      return priorRole === role ? [] : [{ userId, priorRole, role }];
+    }),
+    ...removed.map(({ userId, role }) => ({ userId, priorRole: role, role: null })),
+  ];
   await audit(tx, s, "packtisch.station.saved", id, {
     enabled: values.enabled,
+    ...(grantChanges.length && { grantChanges }),
   });
   return { id };
 }
@@ -321,6 +354,26 @@ export async function invitePackDevice(
   });
   await audit(tx, s, "packtisch.device.invited", device.id, { stationId });
   return { deviceId: device.id, code, expiresAt: expiresAt.toISOString() };
+}
+
+export async function rotatePackDeviceInvitation(tx: DbTx, s: Scope, id: string) {
+  const scope = packTenant(s);
+  const pending = { ...scope, id, activatedAt: null, revokedAt: null };
+  const device = await tx.packDevice.findFirst({
+    where: pending,
+    select: { stationId: true },
+  });
+  if (!device) throw new DomainError("NOT_FOUND", 404);
+  await liveStation(tx, s, device.stationId);
+  const code = newCredential();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const rotated = await tx.packDevice.updateMany({
+    where: pending,
+    data: { enrollmentHash: digest(code), enrollmentEnds: expiresAt },
+  });
+  if (rotated.count !== 1) throw new DomainError("NOT_FOUND", 404);
+  await audit(tx, s, "packtisch.device.invitation_rotated", id, { stationId: device.stationId });
+  return { deviceId: id, code, expiresAt: expiresAt.toISOString() };
 }
 
 export async function revokePackDevice(tx: DbTx, s: Scope, id: string) {

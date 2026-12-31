@@ -39,8 +39,12 @@ export function inspectionIsCurrent(piece: Piece) {
   );
 }
 
-export function packPieceMeasures(piece: Piece) {
-  const result = parcelMeasures.safeParse({
+const optionalParcelMeasures = parcelMeasures.extend({
+  weightGrams: parcelMeasures.shape.weightGrams.nullable(),
+});
+
+export function packPieceMeasures(piece: Piece, weightRequired = true) {
+  const result = optionalParcelMeasures.safeParse({
     weightGrams: piece.weightG,
     lengthMm: piece.dimensionsMm?.[0],
     widthMm: piece.dimensionsMm?.[1],
@@ -51,6 +55,10 @@ export function packPieceMeasures(piece: Piece) {
       new DomainError("PACKTISCH_PARCEL_INPUT_REQUIRED", 409),
       { detail: { pieceId: piece.id } },
     );
+  if ((weightRequired || piece.packagingId) && result.data.weightGrams === null)
+    throw Object.assign(new DomainError("SHIPPING_WEIGHT_REQUIRED", 409), {
+      detail: { pieceId: piece.id },
+    });
   return result.data;
 }
 
@@ -61,7 +69,6 @@ async function currentPackaging(
   method: { methodId: string; methodRevision: number },
   expectedVersion: number | null | undefined,
 ) {
-  const measures = packPieceMeasures(piece);
   const shipping = await resolveShippingMethodForShipment(
     tx,
     scope,
@@ -70,7 +77,9 @@ async function currentPackaging(
   );
   if (shipping.environment !== "manual" || shipping.labelFormat !== "pdf")
     throw new DomainError("PACKTISCH_MANUAL_PDF_REQUIRED", 409);
+  const { weightGrams, ...measures } = packPieceMeasures(piece, shipping.weightRequired);
   if (!piece.packagingId) return null;
+  if (weightGrams === null) throw new DomainError("SHIPPING_WEIGHT_REQUIRED", 409);
   const packaging = viewPackaging(
     await activePackaging(tx, scope, piece.packagingId),
     false,
@@ -82,7 +91,7 @@ async function currentPackaging(
   assertShipmentPackagingMeasures(
     packaging,
     shipping.productCode ?? shipping.type,
-    measures,
+    { ...measures, weightGrams },
   );
   return packaging;
 }

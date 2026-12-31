@@ -1,6 +1,6 @@
 # Orbit Desktop distribution
 
-The Packtisch app has distinct development, beta and stable bundle identities. The internal pilot is `0.2.0-beta.1`, build 1, for Windows 11 25H2 x64 and macOS 15 Apple Silicon or later. Cargo, the frontend, Tauri, the registered heartbeat version and the release manifest use the same SemVer. macOS additionally records the numeric marketing and build versions.
+The Packtisch app has distinct development, beta and stable bundle identities. The internal pilot follow-up targets `0.2.0-beta.2`, build 2, for Windows 11 25H2 x64 and macOS 15 Apple Silicon or later. Cargo, the frontend, Tauri, the registered heartbeat version and the release manifest use the same SemVer. macOS additionally records the numeric marketing and build versions.
 
 ## Private workflow
 

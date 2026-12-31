@@ -1,8 +1,8 @@
 {
   "application": "packtisch",
   "product": "Orbit Packtisch",
-  "version": "0.2.0-beta.1",
-  "build": 1,
+  "version": "0.2.0-beta.2",
+  "build": 2,
   "channel": "beta",
   "bundleId": "com.edslabs.orbit.packtisch.beta",
   "minimum": { "windows-x64": "Windows 11 25H2", "macos-arm64": "macOS 15" }

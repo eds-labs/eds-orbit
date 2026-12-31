@@ -50,6 +50,16 @@ import {
 const leaseMs = 120_000;
 const leaseEnd = () => new Date(Date.now() + leaseMs);
 const open = ["active", "checked"];
+const retainedSession = { not: "cancelled" } as const;
+
+function emptyPackDraft(): PackDraft {
+  const pieceId = randomUUID();
+  return {
+    activePiece: pieceId,
+    pieces: [{ id: pieceId, packagingId: null, dimensionsMm: null, weightG: null, positions: [] }],
+    checkedToken: null,
+  };
+}
 const snapshotSchema = z.object({ plan: salesPickListPreviewView });
 type Session = NonNullable<
   Awaited<ReturnType<DbTx["packSession"]["findFirst"]>>
@@ -229,7 +239,7 @@ export async function packOrderDetails(
 ) {
   const task = await taskFor(tx, s, id, bound.station.warehouseId);
   const session = await tx.packSession.findFirst({
-    where: { ...packTenant(s), taskId: id },
+    where: { ...packTenant(s), taskId: id, status: retainedSession },
   });
   if (
     session &&
@@ -256,7 +266,7 @@ export async function packOrderDetails(
     }),
     tx.logisticsShippingMethod.findFirst({
       where: { ...packTenant(s), id: task.methodId, version: task.methodRevision },
-      select: { name: true },
+      select: { name: true, weightRequired: true },
     }),
   ]);
   let reference: string | null = null;
@@ -281,6 +291,7 @@ export async function packOrderDetails(
     status: task.status,
     methodId: task.methodId,
     methodName: method?.name ?? null,
+    weightRequired: method?.weightRequired ?? true,
     blocker,
     groups: plan.groups,
     articles: articles.map((article) => ({
@@ -391,7 +402,7 @@ export async function claimPackTask(
   const task = await taskFor(tx, s, id, bound.station.warehouseId);
   await expireStationWriter(tx, s, stationId);
   const prior = await tx.packSession.findFirst({
-    where: { ...scope, taskId: id },
+    where: { ...scope, taskId: id, status: retainedSession },
   });
   if (
     prior &&
@@ -413,20 +424,7 @@ export async function claimPackTask(
   });
   if (conflict) throw new DomainError("PACKTISCH_CLAIM_CONFLICT", 409);
   await taskAssistant(tx, s, task);
-  const pieceId = randomUUID();
-  const draft: PackDraft = {
-    activePiece: pieceId,
-    pieces: [
-      {
-        id: pieceId,
-        packagingId: null,
-        dimensionsMm: null,
-        weightG: null,
-        positions: [],
-      },
-    ],
-    checkedToken: null,
-  };
+  const draft = emptyPackDraft();
   const row = await tx.packSession.create({
     data: {
       ...scope,
@@ -631,6 +629,8 @@ export async function mutatePackSession(
     (input.type === "move" || (input.type === "piece" && input.inspectionConfirmed))
   )
     throw new DomainError("NOT_FOUND", 404);
+  if (row.status === "cancelled" && input.type !== "cancel")
+    throw new DomainError("PACKTISCH_CANCEL_UNAVAILABLE", 409);
   const requestHash = hash(input);
   const previous = await previousReceipt(
     tx,
@@ -641,6 +641,30 @@ export async function mutatePackSession(
   );
   if (previous) return previous;
   fence(row, input);
+  if (input.type === "cancel") {
+    if (
+      (!open.includes(row.status) && row.status !== "paused") ||
+      task.status !== "claimed" || row.deliveryId || task.deliveryId
+    )
+      throw new DomainError("PACKTISCH_CANCEL_UNAVAILABLE", 409);
+
+    const closed = await tx.packSession.update({
+      where: { id },
+      data: {
+        status: "cancelled",
+        draft: emptyPackDraft(),
+        leaseUntil: new Date(),
+        revision: { increment: 1 },
+        generation: { increment: 1 },
+      },
+    });
+    await tx.packTask.update({ where: { id: task.id }, data: { status: "ready" } });
+    await audit(tx, s, "packtisch.session.cancelled", id, { taskId: task.id, hadEvidence: row.hasEvidence });
+    return record(tx, s, closed, input.requestId, requestHash, {
+      requestId: input.requestId,
+      outcome: "accepted",
+    });
+  }
   if (!open.includes(row.status) || row.leaseUntil <= new Date())
     throw new DomainError("PACKTISCH_LEASE_EXPIRED", 409);
   const draft = packDraftSchema.parse(row.draft);
@@ -797,7 +821,12 @@ export async function mutatePackSession(
         )
       )
         throw new DomainError("PACKTISCH_QUANTITY_INCOMPLETE", 409);
-      for (const piece of draft.pieces) packPieceMeasures(piece);
+      const method = await tx.logisticsShippingMethod.findFirst({
+        where: { ...packTenant(s), id: task.methodId, version: task.methodRevision, active: true },
+        select: { weightRequired: true },
+      });
+      if (!method) throw new DomainError("PACKTISCH_SHIPPING_CHANGED", 409);
+      for (const piece of draft.pieces) packPieceMeasures(piece, method.weightRequired);
       if (multiParcel) {
         const currentRoute = await tx.packPilotRoute.findFirst({
           where: {
@@ -941,6 +970,8 @@ export async function resolvePackSession(
     (row.deviceId !== bound.deviceId || row.userId !== s.userId)
   )
     throw new DomainError("PACKTISCH_CLAIM_CONFLICT", 409);
+  if (row.status === "cancelled")
+    throw new DomainError("PACKTISCH_CANCEL_UNAVAILABLE", 409);
   const requestHash = hash({
     ...input,
     actor: s.userId,
@@ -1014,7 +1045,7 @@ export async function releasePackTaskForWeb(
   if (task.status === "booked")
     throw new DomainError("PACKTISCH_BOOKING_ALREADY_EXISTS", 409);
   const row = await tx.packSession.findFirst({
-    where: { ...tenant, taskId: id },
+    where: { ...tenant, taskId: id, status: retainedSession },
   });
   if (row && open.includes(row.status) && row.leaseUntil > new Date())
     throw new DomainError("PACKTISCH_LEASE_STILL_ACTIVE", 409);

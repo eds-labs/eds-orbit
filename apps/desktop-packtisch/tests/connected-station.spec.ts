@@ -1,20 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import { browserHardware } from "@orbit/desktop-core";
 
 const projectId = "00000000-0000-4000-8000-000000000001";
 const orderId = "00000000-0000-4000-8000-000000000002";
 
-test("connected station claims by barcode and reconciles ambiguous scans without replay", async ({
-  page,
-}, testInfo) => {
+async function setupStation(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(
     ({ projectId, orderId, hardwareSnapshot }) => {
       const uuid = (suffix: string) =>
         `00000000-0000-4000-8000-0000000000${suffix}`;
       const taskId = uuid("03");
-      const sessionId = uuid("04");
+      let sessionId = uuid("04");
       const pieceId = uuid("05");
       const item = {
         lineId: uuid("06"),
@@ -252,7 +250,7 @@ test("connected station claims by barcode and reconciles ambiguous scans without
               case "context":
                 return {
                   ...station,
-                  current: claimCount
+                  current: claimCount && status !== "cancelled"
                     ? { id: sessionId, taskId: selectedRow.id }
                     : null,
                 };
@@ -282,6 +280,11 @@ test("connected station claims by barcode and reconciles ambiguous scans without
                 if (!match) throw "PACKTISCH_ORDER_NOT_READY";
                 selectedRow = match;
                 claimCount++;
+                if (status === "cancelled") {
+                  sessionId = uuid("39");
+                  revision = 1;
+                  status = "active";
+                }
                 return view();
               }
               case "claimBarcode":
@@ -374,6 +377,12 @@ test("connected station claims by barcode and reconciles ambiguous scans without
                       throw "PACKTISCH_CONNECTION_LOST";
                     }
                     return view(observation);
+                  } else if (input.type === "cancel") {
+                    if (input.confirmed !== true || deliveryId) throw "PACKTISCH_CANCEL_UNAVAILABLE";
+                    status = "cancelled";
+                    dimensionsMm = null;
+                    weightG = null;
+                    for (const piece of quantities.values()) piece.clear();
                   } else if (input.type === "check") {
                     const allPacked = articles.every((article) => {
                       const key = positionKey(article);
@@ -434,13 +443,33 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await page.getByLabel("Aktivierungscode").fill("ORBIT-PACK-1:fixture");
   await page.getByRole("button", { name: "Arbeitsplatz aktivieren" }).click();
   await page.getByRole("button", { name: "Einrichtung abschließen" }).click();
+}
+
+test("cancels a captured pack session after confirmation and reopens an empty session", async ({ page }) => {
+  await setupStation(page);
+  const preview = page.getByRole("button", { name: "Auftrag ansehen · SO-10512" });
+  await preview.click();
+  await page.getByRole("button", { name: "Packen starten" }).click();
+  const montage = page.getByRole("row", { name: /Montagewinkel/ });
+  await montage.getByRole("button", { name: "Menge für Montagewinkel erhöhen" }).click();
+  await expect(montage.getByRole("cell", { name: "Rest 4" })).toBeVisible();
+  await page.getByRole("button", { name: "Packen abbrechen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Abbruch bestätigen" }).click();
+  await expect(page.getByText("Packen abgebrochen. Der Auftrag ist wieder packbereit.")).toBeVisible();
+  await preview.click();
+  await page.getByRole("button", { name: "Packen starten" }).click();
+  await expect(montage.getByRole("cell", { name: "Rest 5" })).toBeVisible();
+});
+
+test("connected station claims by barcode and reconciles ambiguous scans without replay", async ({ page }, testInfo) => {
+  await setupStation(page);
   await expect(
     page.getByRole("cell", { name: "Werkstatt Linden" }),
   ).toBeVisible();
   expect(
     (
       await page
-        .getByRole("button", { name: "Auftrag öffnen · SO-10512" })
+        .getByRole("button", { name: "Auftrag ansehen · SO-10512" })
         .boundingBox()
     )?.height,
   ).toBeGreaterThanOrEqual(48);
@@ -456,6 +485,11 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await expect(
     page.getByRole("cell", { name: "Werkstatt Linden" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Auftrag ansehen · SO-10512" }).click();
+  await expect(page.getByRole("heading", { name: "Auftrag SO-10512" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Packen starten" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Packen abbrechen" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Zur Auftragsliste" }).click();
   await page.getByLabel("Auftragsbarcode").fill(`ORBIT:${orderId}`);
   await page.getByLabel("Auftragsbarcode").press("Enter");
   await expect(
@@ -491,6 +525,11 @@ test("connected station claims by barcode and reconciles ambiguous scans without
   await increment.press("Enter");
   await expect(montage.getByRole("cell", { name: "Rest 4" })).toBeVisible();
   await expect(increment).toBeFocused();
+  await page.getByRole("button", { name: "Packen abbrechen" }).click();
+  const cancel = page.getByRole("dialog", { name: "Packen abbrechen?" });
+  await expect(cancel.getByText(/Erfasste Mengen/)).toBeVisible();
+  await cancel.getByRole("button", { name: "Weiterarbeiten" }).click();
+  await expect(montage.getByRole("cell", { name: "Rest 4" })).toBeVisible();
   await decrement.click();
   await expect(montage.getByRole("cell", { name: "Rest 5" })).toBeVisible();
 

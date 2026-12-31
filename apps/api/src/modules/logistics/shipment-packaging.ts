@@ -4,7 +4,7 @@ import {
   ids,
   json,
 } from "../../../../../packages/module-contracts/src/domain-values.ts";
-import { parcelInput } from "../../../../../packages/schemas/src/customer-shipping.ts";
+import { managedParcel } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import type { Scope } from "../../../../../packages/schemas/src/index.ts";
 import {
   shipmentPackagingSnapshot,
@@ -157,9 +157,10 @@ function fits(item: Contents, packaging: Packaging) {
 }
 
 function parcelMeasures(row: Shipment) {
-  const { lengthMm, widthMm, heightMm, weightGrams } = parcelInput.parse(
+  const { lengthMm, widthMm, heightMm, weightGrams } = managedParcel.parse(
     row.parcel,
   );
+  if (weightGrams === null) throw new DomainError("SHIPPING_WEIGHT_REQUIRED", 409);
   return { lengthMm, widthMm, heightMm, weightGrams };
 }
 

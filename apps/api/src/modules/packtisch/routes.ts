@@ -95,6 +95,7 @@ import {
   requirePackModules,
   requirePackSettings,
   revokePackDevice,
+  rotatePackDeviceInvitation,
   savePackRoute,
   savePackStation,
   stationBinding,
@@ -273,15 +274,34 @@ export function registerPacktischRoutes(
   app.post(
     adminPrefix + "/stations/:id/devices",
     { config: deferredRequest, schema: { body: json(packDeviceInput) } },
-    (req) =>
-      admin(req, (tx, s) =>
+    (req, reply) => {
+      reply.header("Cache-Control", "no-store");
+      return admin(req, (tx, s) =>
         invitePackDevice(
           tx,
           s,
           idOf(req),
           packDeviceInput.parse(req.body).label,
         ),
-      ),
+      );
+    },
+  );
+  app.post(
+    adminPrefix + "/devices/:id/invitation",
+    {
+      config: deferredRequest,
+      schema: {
+        response: { 200: json(z.strictObject({
+          deviceId: packId,
+          code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+          expiresAt: z.iso.datetime(),
+        })) },
+      },
+    },
+    (req, reply) => {
+      reply.header("Cache-Control", "no-store");
+      return admin(req, (tx, s) => rotatePackDeviceInvitation(tx, s, idOf(req)));
+    },
   );
   app.delete(adminPrefix + "/devices/:id", { config: deferredRequest }, (req) =>
     admin(req, (tx, s) => revokePackDevice(tx, s, idOf(req))),

@@ -265,6 +265,47 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         parcel,
         lines: [{ lineId, quantity: 1 }],
       };
+      expect((await call("owner", "POST", "/managed", {
+        ...input, parcel: { ...parcel, weightGrams: null },
+      })).json()).toMatchObject({ error: { code: "SHIPPING_WEIGHT_REQUIRED" } });
+      expect((await call("owner", "POST", master + "/methods", {
+        ...fields, code: "UNWEIGHED-DEFAULT", weightRequired: false,
+      })).json()).toMatchObject({ error: { code: "SHIPPING_WEIGHT_OPTIONAL_UNSUPPORTED" } });
+      const unweighedMethod = await result<{ id: string; version: number }>(
+        call("owner", "POST", master + "/methods", {
+          ...fields, code: "UNWEIGHED-PDF", defaultPackagingId: null,
+          weightRequired: false, trackingRequired: false, mailEnabled: false,
+        }),
+      );
+      const { unweighedDelivery, unweighedLineId } = await f.run(async (tx, scope) => {
+        const offer = await sales.createOffer(tx, scope, { ...f.offerInput, externalKey: randomUUID() });
+        await sales.acceptOffer(tx, scope, offer.id);
+        const order = await sales.createOrder(tx, scope, offer.id);
+        const unweighedLineId = order.lines[0]!.id;
+        const lines = [{ lineId: unweighedLineId, quantity: 1 }];
+        await sales.reserve(tx, scope, order.id, { externalKey: randomUUID(), lines });
+        const unweighedDelivery = await sales.deliver(tx, scope, order.id, {
+          externalKey: randomUUID(), deliveredOn: "2026-11-29", lines,
+        });
+        return { unweighedDelivery, unweighedLineId };
+      });
+      const unweighed = await result<ManagedShipmentView>(
+        call("owner", "POST", "/managed", {
+          ...input, externalKey: randomUUID(), deliveryId: unweighedDelivery.id,
+          methodId: unweighedMethod.id, methodVersion: unweighedMethod.version,
+          parcel: { ...parcel, weightGrams: null },
+          lines: [{ lineId: unweighedLineId, quantity: 1 }],
+        }),
+      );
+      expect(unweighed.method.weightRequired).toBe(false);
+      const stored = await f.run((tx) =>
+        tx.financeShipment.findUniqueOrThrow({ where: { id: unweighed.shipmentId } }),
+      );
+      expect(stored.parcel).toMatchObject({ weightGrams: null });
+      expect(await result(call("owner", "POST", `/${unweighed.shipmentId}/dispatch`, {
+        externalKey: randomUUID(), confirmed: true,
+      }))).toMatchObject({ bookingState: "managed_dispatched" });
+
       const view = await result<ManagedShipmentView>(
         call("owner", "POST", "/managed", input),
       );

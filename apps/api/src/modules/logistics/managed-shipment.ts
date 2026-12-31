@@ -16,7 +16,7 @@ import type {
   ManagedShipmentView,
   ManagedTrackingEventInput,
 } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
-import { parcelInput } from "../../../../../packages/schemas/src/customer-shipping.ts";
+import { managedParcel } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import {
   fileRow,
@@ -145,6 +145,10 @@ export async function prepareManagedShipment(
     input.methodVersion,
   );
   const pickup = method.type === "pickup";
+  if (input.parcel.weightGrams === null && (
+    method.weightRequired || method.environment !== "manual" || method.labelFormat !== "pdf" ||
+    method.defaultPackagingId || method.insuranceText
+  )) throw new DomainError("SHIPPING_WEIGHT_REQUIRED", 409);
   if (pickup && input.parcel.transport)
     throw new DomainError("SHIPMENT_PICKUP_TRANSPORT_INVALID", 409);
   const acceptedTariff = await acceptShipmentTariff(tx, scope, input, method);
@@ -283,7 +287,12 @@ export async function revalidateManagedShipmentTariff(
   row: Awaited<ReturnType<typeof shipment>>,
   method: ReturnType<typeof shippingMethodSnapshot.parse>,
 ) {
-  const { sender: _sender, ...parcel } = parcelInput.parse(row.parcel);
+  const { sender: _sender, ...parcel } = managedParcel.parse(row.parcel);
+  if (parcel.weightGrams === null) {
+    const current = await resolveShippingMethodForShipment(tx, scope, method.methodId, method.methodVersion);
+    if (hash(current) !== hash(method))
+      throw new DomainError("SHIPPING_METHOD_VERSION_CONFLICT", 409);
+  }
   return acceptShipmentTariff(
     tx,
     scope,
@@ -374,7 +383,7 @@ export async function dispatchManagedShipment(
   if (packaging && (!packaging.confirmedAt || packaging.returnedAt)) {
     throw new DomainError("SHIPPING_PACKAGING_CONFIRMATION_REQUIRED", 409);
   }
-  if (expectedVersion !== undefined) {
+  if (expectedVersion !== undefined || !snapshot.weightRequired) {
     await revalidateManagedShipmentTariff(tx, scope, row, snapshot);
   }
   await assertShipmentHandoff(tx, scope, row, true);

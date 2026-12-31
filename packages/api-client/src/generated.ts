@@ -28109,6 +28109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/erp/packtisch/devices/{id}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** /api/projects/:projectId/erp/packtisch/devices/:id/invitation */
+        post: operations["POST__api_projects__projectId_erp_packtisch_devices__id_invitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -194813,6 +194830,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         }[];
                     };
                 };
@@ -194868,6 +194887,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         }[];
                     };
                 };
@@ -194991,6 +195012,19 @@ export interface operations {
                             /** @enum {string} */
                             condition: "normal" | "damaged" | "defective";
                         };
+                    } | {
+                        weightGrams: null;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                        recipient: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        transport?: unknown;
                     };
                     lines: {
                         /** Format: uuid */
@@ -195072,6 +195106,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195140,6 +195176,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195306,6 +195344,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195374,6 +195414,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195557,6 +195599,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195625,6 +195669,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -195897,6 +195943,19 @@ export interface operations {
                             /** @enum {string} */
                             condition: "normal" | "damaged" | "defective";
                         };
+                    } | {
+                        weightGrams: null;
+                        lengthMm: number;
+                        widthMm: number;
+                        heightMm: number;
+                        recipient: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                        };
+                        transport?: unknown;
                     };
                     lines: {
                         /** Format: uuid */
@@ -195961,6 +196020,8 @@ export interface operations {
                                     pdfLabel: boolean;
                                     insurance: boolean;
                                 };
+                                /** @default true */
+                                weightRequired: boolean;
                             };
                             decision: {
                                 /** Format: uuid */
@@ -196051,6 +196112,8 @@ export interface operations {
                                     pdfLabel: boolean;
                                     insurance: boolean;
                                 };
+                                /** @default true */
+                                weightRequired: boolean;
                             };
                             decision: {
                                 /** Format: uuid */
@@ -196527,6 +196590,8 @@ export interface operations {
                                 insuranceText: string | null;
                                 trackingRequired: boolean;
                                 trackingUrlTemplate: string | null;
+                                /** @default true */
+                                weightRequired: boolean;
                                 mailEnabled: boolean;
                                 labelFormat: "pdf" | null;
                                 defaultPackagingId: string | null;
@@ -196656,6 +196721,8 @@ export interface operations {
                                 insuranceText: string | null;
                                 trackingRequired: boolean;
                                 trackingUrlTemplate: string | null;
+                                /** @default true */
+                                weightRequired: boolean;
                                 mailEnabled: boolean;
                                 labelFormat: "pdf" | null;
                                 defaultPackagingId: string | null;
@@ -196890,6 +196957,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -196994,6 +197063,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197214,6 +197285,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197318,6 +197391,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197526,6 +197601,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197630,6 +197707,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197842,6 +197921,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -197946,6 +198027,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -198148,6 +198231,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -198252,6 +198337,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -198454,6 +198541,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -198558,6 +198647,8 @@ export interface operations {
                             insuranceText: string | null;
                             trackingRequired: boolean;
                             trackingUrlTemplate: string | null;
+                            /** @default true */
+                            weightRequired: boolean;
                             mailEnabled: boolean;
                             labelFormat: "pdf" | null;
                             defaultPackagingId: string | null;
@@ -207066,6 +207157,7 @@ export interface operations {
                             id: string;
                             version: number;
                             active: boolean;
+                            weightRequired?: boolean;
                         }[];
                     };
                 };
@@ -207104,6 +207196,7 @@ export interface operations {
                             id: string;
                             version: number;
                             active: boolean;
+                            weightRequired?: boolean;
                         }[];
                     };
                 };
@@ -207227,6 +207320,7 @@ export interface operations {
                     mailEnabled: boolean;
                     labelFormat: "pdf" | null;
                     defaultPackagingId: string | null;
+                    weightRequired?: boolean;
                 };
             };
         };
@@ -207263,6 +207357,7 @@ export interface operations {
                         id: string;
                         version: number;
                         active: boolean;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -207298,6 +207393,7 @@ export interface operations {
                         id: string;
                         version: number;
                         active: boolean;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -207422,6 +207518,7 @@ export interface operations {
                     defaultPackagingId: string | null;
                     version: number;
                     active: boolean;
+                    weightRequired?: boolean;
                 };
             };
         };
@@ -207458,6 +207555,7 @@ export interface operations {
                         id: string;
                         version: number;
                         active: boolean;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -207493,6 +207591,7 @@ export interface operations {
                         id: string;
                         version: number;
                         active: boolean;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -347446,6 +347545,7 @@ export interface operations {
                                 reason?: string;
                             };
                         } | null;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -347580,6 +347680,7 @@ export interface operations {
                                 reason?: string;
                             };
                         } | null;
+                        weightRequired?: boolean;
                     };
                 };
             };
@@ -348407,6 +348508,17 @@ export interface operations {
                     /** @enum {number} */
                     contractVersion?: 4;
                     /** @enum {string} */
+                    type: "cancel";
+                    /** @enum {boolean} */
+                    confirmed: true;
+                } | {
+                    /** Format: uuid */
+                    requestId: string;
+                    generation: number;
+                    revision: number;
+                    /** @enum {number} */
+                    contractVersion?: 4;
+                    /** @enum {string} */
                     type: "check";
                 } | {
                     /** Format: uuid */
@@ -349022,6 +349134,8 @@ export interface operations {
                                     pdfLabel: boolean;
                                     insurance: boolean;
                                 };
+                                /** @default true */
+                                weightRequired: boolean;
                             };
                         }[];
                         pieces?: {
@@ -349106,6 +349220,8 @@ export interface operations {
                                     pdfLabel: boolean;
                                     insurance: boolean;
                                 };
+                                /** @default true */
+                                weightRequired: boolean;
                             };
                         }[];
                         pieces?: {
@@ -349294,6 +349410,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -349358,6 +349476,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -349538,6 +349658,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -349602,6 +349724,8 @@ export interface operations {
                                 pdfLabel: boolean;
                                 insurance: boolean;
                             };
+                            /** @default true */
+                            weightRequired: boolean;
                         };
                     };
                 };
@@ -355806,6 +355930,126 @@ export interface operations {
                             site: string;
                             warehouseName: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: {
+                            code: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    POST__api_projects__projectId_erp_packtisch_devices__id_invitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
                     };
                 };
             };

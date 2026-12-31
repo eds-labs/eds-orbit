@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import {
   packOrderBarcode,
   packOrderBarcodePrefix,
 } from "../../../packages/schemas/src/packtisch.ts";
 import type { SalesPickListPreview } from "../../../packages/schemas/src/sales-pick-list.ts";
+import { packPieceMeasures } from "../src/modules/packtisch/packaging.ts";
 import { salesPickListPdf } from "../src/modules/sales/pdf.ts";
 
 it("prints the same order identifier on both pick-list states and retains the human reference", () => {
@@ -49,4 +51,28 @@ it("prints the same order identifier on both pick-list states and retains the hu
     packOrderBarcode.safeParse(`${packOrderBarcodePrefix}${orderId}`).success,
   ).toBe(true);
   expect(packOrderBarcode.safeParse(orderId).success).toBe(false);
+});
+
+it("preserves absent weight for an optional unbound parcel and requires weight for packaging", () => {
+  const piece = {
+    id: randomUUID(),
+    dimensionsMm: [200, 150, 100] as [number, number, number],
+    weightG: null,
+    packagingId: null,
+    positions: [{ lineId: randomUUID(), itemId: randomUUID(), quantity: "1" }],
+  };
+  expect(packPieceMeasures(piece, false)).toEqual({
+    lengthMm: 200,
+    widthMm: 150,
+    heightMm: 100,
+    weightGrams: null,
+  });
+  const required = expect.objectContaining({
+    code: "SHIPPING_WEIGHT_REQUIRED",
+  });
+  expect(() => packPieceMeasures(piece)).toThrow(required);
+  expect(() =>
+    packPieceMeasures({ ...piece, packagingId: randomUUID() }, false),
+  ).toThrow(required);
+  expect(packPieceMeasures({ ...piece, weightG: 200 }).weightGrams).toBe(200);
 });

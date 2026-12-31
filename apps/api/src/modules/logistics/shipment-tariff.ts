@@ -1,4 +1,4 @@
-import { parcelInput } from "../../../../../packages/schemas/src/customer-shipping.ts";
+import { managedParcel } from "../../../../../packages/schemas/src/logistics-managed-shipment.ts";
 import { shippingMethodSnapshot } from "../../../../../packages/schemas/src/logistics-shipping-master.ts";
 import { resolveShipmentChannel } from "./commerce-channel.ts";
 import { resolveShippingMethodForShipment } from "./shipping-master.ts";
@@ -145,7 +145,7 @@ async function tariffInput(
     items: source.items,
     destinationCountry: country,
     shipment:
-      !pickup && transport
+      !pickup && transport && weightGrams !== null
         ? {
             ...transport,
             carrier: method.carrierCode?.toLowerCase() ?? "manual",
@@ -235,6 +235,7 @@ export async function evaluateShipmentTariffs(
     : null;
   const candidates = methods.filter(
     (method) =>
+      (input.parcel.weightGrams !== null || !method.weightRequired) &&
       (channel.status !== "mapped" ||
         (channel.methodId === method.methodId &&
           channel.methodVersion === method.methodVersion)) &&
@@ -461,7 +462,7 @@ export async function inspectBoundShipmentChannel(
     const current = await resolveShippingMethodForShipment(tx, scope, pinned.methodId, pinned.methodVersion);
     if (hash(current) !== hash(pinned))
       return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_METHOD_CHANGED", mapped: false } as const;
-    const { sender: _sender, ...parcel } = parcelInput.parse(row.parcel);
+    const { sender: _sender, ...parcel } = managedParcel.parse(row.parcel);
     const [evaluated] = await evaluateShipmentTariffs(tx, scope, { deliveryId: row.deliveryId, lines, parcel },
       [current], row.id, channel);
     if (!evaluated) return { status: "blocked", reasonCode: "COMMERCE_SHIPMENT_METHOD_CHANGED", mapped: false } as const;
