@@ -167,12 +167,46 @@ The remote ref last verified during this work was `fb46b559`.
 | GitHub delivery and follow-up event simulation | Both passed. A synthetic new size occurrence was rejected with exit 1 against the active baseline. |
 | Lint, typecheck, production build and framework validation | Passed on the activation revision. Framework validation reported zero errors and zero warnings. |
 | Pinned browser evidence | The 65 passed browser checks above cover the same application source. The activation commit changes the gate policy, baseline and decision record. |
-| Full repository suite | Started on the exact activation revision and stopped after host storage fell to approximately 150 MiB free. The run did not produce a final test result. A new complete run is pending. |
+| Full repository suite | Started on the exact activation revision and stopped after host storage fell to approximately 150 MiB free. The run did not produce a final test result. See the completed rerun below. |
 | Fixture disposal | The isolated Redis and PostgreSQL services stopped. Docker reported a container metadata I/O error during removal and returned EOF when disposal and inventory were retried. Removal of the two test containers, two volumes and project network could not be verified. The temporary test worktree was removed. No new test images were pulled. |
 
-The local gate activation is complete. A passing full repository result and
-verification of Docker fixture disposal remain open. No deployment or remote
-delivery was performed.
+The local gate activation was complete at this point. The repository result
+and fixture disposal were still open after the interrupted run. No deployment
+or remote delivery was performed.
+
+## Repository acceptance rerun
+
+The rerun tested local `main` at `7e5c6143`, including the blocking ODS 06.G
+policy. The three shard reports cover 1,075 distinct test files. Each shard
+used its own migrated test database and queue namespace, with API contracts
+regenerated as in Orbit CI.
+
+| Shard | Files | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| 1 of 3 | 359 | 3,973 | 0 | 15 |
+| 2 of 3 | 358 | 3,530 | 0 | 35 |
+| 3 of 3 | 358 | 3,106 | 0 | 7 |
+| Total | 1,075 | 10,609 | 0 | 57 |
+
+Recovered approximately 8.5 GiB by removing 14 regenerable Next.js build
+outputs from older Orbit worktrees. After the coordinated Docker Desktop
+restart, the Docker API responded and the existing Paperless service was
+healthy. The rerun limited the disposable PostgreSQL fixture's WAL budget to
+192 MB, used at most two concurrent shards, and guarded 3 GiB of host free
+space. The host still had about 8 GiB free after teardown.
+
+Both the interrupted activation fixture and the rerun fixture were verified
+to have zero remaining containers, volumes and networks. Temporary test
+worktrees were removed and the shared Orbit Docker lock was released. The
+rerun used pre-existing PostgreSQL and Redis images with pulling disabled.
+The wrapper returned a post-test error because other Docker work changed the
+daemon-wide image inventory. All three Vitest processes exited successfully,
+and the scoped fixture checks passed. Paperless remained reachable after
+teardown. Logs, the three JSON reports and the aggregate are saved in
+`.runtime/ods06g-recovery/`.
+
+The repository acceptance is green for the tested local source revision.
+The rerun and this evidence update were kept local.
 
 ## ODS 07 reference
 
