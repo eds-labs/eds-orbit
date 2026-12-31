@@ -105,12 +105,13 @@ export const delegationDoneSignal: SignalDefinition = {
         origin: "assistant",
         requestedBy: { path: ["batchId"], equals: requester.data.batchId },
       },
-      select: { status: true },
+      select: { status: true, result: true },
       take: 10,
     });
     // One notice when the whole batch is over, like the Phase 3 notice.
     if (!batch.length || batch.some((w) => !TERMINAL.has(w.status))) return [];
-    const done = batch.filter((w) => w.status === "succeeded").length;
+    const done = batch.filter((w) => w.status === "succeeded" &&
+      (w.result as { outcome?: unknown } | null)?.outcome !== "needs_human").length;
     return [
       {
         fingerprint: `delegation_done:${requester.data.batchId}`,

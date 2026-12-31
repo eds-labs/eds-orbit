@@ -1,3 +1,4 @@
+import type { AgentDelivery } from "../../../../../packages/schemas/src/agent-delivery";
 import type { AgentSchedulingStatus } from "../../../../../packages/schemas/src/agent-scheduling";
 
 // The agent platform's API shapes as the web reads them (ADR 0021, WP1.5).
@@ -218,6 +219,11 @@ export type WorkOrderView = {
   result: {
     outcome?: string;
     summary?: string;
+    delivery?: AgentDelivery;
+    usage?: {
+      modelCalls: number; toolCalls: number; webSearches: number; elapsedMs: number;
+      limits: { maxModelCalls: number; maxToolCalls: number; maxWebSearches?: number; wallSeconds: number };
+    };
     actionRequestIds?: string[];
     testPreviews?: Array<{ title: string; locale?: string; excerpt?: string; text?: string }>;
   } | null;

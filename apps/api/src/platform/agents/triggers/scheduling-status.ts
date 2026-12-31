@@ -1,3 +1,4 @@
+import { readWorkOrderDelivery } from "../work-orders/progress.ts";
 import { Prisma, type DbTx } from "../../../../../../packages/db/src/index.ts";
 import {
   agentSchedulingView,
@@ -9,10 +10,9 @@ import { entitlementsFor, entitled } from "../../entitlements/entitlements.ts";
 import { AgentDefinition } from "../definitions/schema.ts";
 import { maySeeAgent, type agentView } from "../definitions/service.ts";
 import { agentAutomationEnabled } from "../definitions/flags.ts";
-import { AGENT_WORK_QUEUE } from "../work-orders/service.ts";
-import { plannedScheduleSlots } from "./schedule.ts";
+import { AGENT_WORK_QUEUE, agentTestCapacity } from "../work-orders/service.ts";
 import { staticScheduleBlocker } from "./schedule-guards.ts";
-import { effectiveScheduleRecovery } from "./schedule-policy.ts";
+import { effectiveScheduleRecovery, plannedScheduleSlots } from "./schedule-policy.ts";
 
 type VisibleAgent = Pick<ReturnType<typeof agentView>, "id" | "active" | "status" | "activation">;
 type Cursor = {
@@ -185,7 +185,7 @@ export async function visibleScheduleHistory(
   const key = { ...projectKey(scope), agentId: agent.id };
   const slot = { ...key, activationVersion: { in: versions } };
   const work = { ...key, target: "agent", origin: "schedule", agentVersion: { in: versions } };
-  const [statuses, rows, grouped, lastSlot, latest, started, succeeded, project, dispatches] = await Promise.all([
+  const [statuses, rows, grouped, lastSlot, latest, started, succeeded, delivered, project, dispatches, testCapacity] = await Promise.all([
     visibleScheduleStatuses(tx, scope, [agent], at),
     tx.agentScheduleSlot.findMany({
       where: { ...slot, ...(input.before ? { plannedAt: { lt: new Date(input.before) } } : {}) },
@@ -195,12 +195,29 @@ export async function visibleScheduleHistory(
     tx.agentScheduleSlot.groupBy({ by: ["state"], where: slot, _count: { _all: true } }),
     tx.agentScheduleSlot.findFirst({ where: slot, select: { plannedAt: true }, orderBy: { plannedAt: "desc" } }),
     tx.agentWorkOrder.findFirst({
-      where: work, select: { createdAt: true, status: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      where: work, select: { createdAt: true, status: true, result: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
     tx.agentWorkOrder.aggregate({ where: work, _max: { startedAt: true } }),
-    tx.agentWorkOrder.aggregate({ where: { ...work, status: "succeeded" }, _max: { finishedAt: true } }),
+    versions.length ? tx.$queryRaw<Array<{ finishedAt: Date | null }>>`
+      SELECT max("finishedAt") AS "finishedAt" FROM "AgentWorkOrder"
+      WHERE "workspaceId" = ${scope.workspaceId}::uuid AND "projectId" = ${scope.projectId}::uuid
+        AND "agentId" = ${agent.id}::uuid AND "agentVersion" IN (${Prisma.join(versions)})
+        AND target = 'agent' AND origin = 'schedule' AND status = 'succeeded'
+        AND (result->'delivery'->>'state' = 'completed'
+          OR (result->'delivery' IS NULL AND result->>'outcome' = 'done'))
+    ` : [],
+    tx.agentWorkOrder.aggregate({
+      where: { ...work, OR: [
+        { result: { path: ["delivery", "state"], equals: "completed" } },
+        { result: { path: ["delivery", "state"], equals: "partial" } },
+      ] },
+      _max: { finishedAt: true },
+    }),
     tx.project.findUniqueOrThrow({ where: { id: scope.projectId }, select: { workDueAt: true } }),
     recentScheduledDispatches(tx, scope, agent.id, versions, at),
+    agent.status === "active" && agent.active && agent.activation
+      ? agentTestCapacity(tx, scope, { id: agent.id, config: agent.active, activation: agent.activation }, at)
+      : undefined,
   ]);
   const scheduling = statuses.get(agent.id)!;
   const schedulerLagSeconds = scheduling.overdueSince
@@ -224,7 +241,10 @@ export async function visibleScheduleHistory(
     lastPlannedAt: iso(lastSlot?.plannedAt),
     lastCreatedAt: iso(latest?.createdAt),
     lastStartedAt: iso(started._max.startedAt),
-    lastSucceededAt: iso(succeeded._max.finishedAt),
+    lastSucceededAt: iso(succeeded[0]?.finishedAt),
+    lastDeliveredAt: iso(delivered._max.finishedAt),
+    latestDelivery: readWorkOrderDelivery(latest?.result) ?? null,
+    ...(testCapacity ? { testCapacity } : {}),
     latestWorkOrderStatus: latest?.status ?? null,
     operations: {
       workDueAt: project.workDueAt.toISOString(),

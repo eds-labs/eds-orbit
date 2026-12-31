@@ -51881,6 +51881,29 @@ export interface operations {
                             nextRetryAt: string | null;
                         }[];
                         nextCursor: string | null;
+                        lastDeliveredAt?: string | null;
+                        latestDelivery?: {
+                            /** @enum {number} */
+                            version: 1;
+                            /** @enum {string} */
+                            state: "completed" | "partial" | "blocked" | "needs_human" | "nothing_to_do";
+                            reason?: string;
+                            artifacts: {
+                                kind: string;
+                                /** Format: uuid */
+                                id: string;
+                                version: number;
+                                locale?: string;
+                            }[];
+                        } | null;
+                        testCapacity?: {
+                            used: number;
+                            max: number;
+                            reserved: number;
+                            remaining: number;
+                            /** Format: date-time */
+                            resetsAt: string;
+                        };
                     };
                 };
             };

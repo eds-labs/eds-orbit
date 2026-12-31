@@ -1,5 +1,6 @@
 import { scoped, type DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
+import { agentDelivery, type AgentDelivery } from "../../../../../../packages/schemas/src/agent-delivery.ts";
 import type { StructuredRunDiagnostic } from "../structured-run.ts";
 
 type ProjectScope = Pick<Scope, "workspaceId" | "projectId">;
@@ -19,6 +20,11 @@ function resultObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+export function readWorkOrderDelivery(value: unknown) {
+  const result = resultObject(value);
+  return agentDelivery.safeParse(result.delivery).data;
 }
 
 export function workOrderDiagnosticsResult(value: unknown) {
@@ -118,6 +124,9 @@ export function makeWorkOrderProgress(
           ].slice(-MAX_STEPS),
         };
       });
+    },
+    delivery(value: AgentDelivery) {
+      return write((row) => ({ result: { ...resultObject(row.result), delivery: value } }));
     },
     diagnostic(diagnostic: StructuredRunDiagnostic) {
       return write((row) => {

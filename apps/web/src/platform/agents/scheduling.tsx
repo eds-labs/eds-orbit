@@ -10,7 +10,7 @@ import type { AgentSchedulingStatus, AgentSchedulingView } from "../../../../../
 import { agentPaths, errorCode } from "./api";
 import { executionHref } from "./logic";
 import { AgentError } from "./parts";
-import { scheduleReasonText, workStatusText } from "./text";
+import { deliveryText, scheduleReasonText, workStatusText } from "./text";
 import type { WorkOrderStatus } from "./types";
 
 const readiness = {
@@ -86,8 +86,23 @@ export function AgentScheduling({ agentId, base }: { agentId: string; base: stri
               <div><dt>{de ? "Letzte Ausführung angelegt" : "Latest run created"}</dt><dd>{date(history.lastCreatedAt)}</dd></div>
               <div><dt>{de ? "Letzter Start" : "Latest start"}</dt><dd>{date(history.lastStartedAt)}</dd></div>
               <div><dt>{de ? "Letzter Erfolg" : "Latest success"}</dt><dd>{date(history.lastSucceededAt)}</dd></div>
-              <div><dt>{de ? "Status der letzten Ausführung" : "Latest run status"}</dt><dd>{history.latestWorkOrderStatus
-                ? workStatusText(history.latestWorkOrderStatus as WorkOrderStatus, locale) : "—"}</dd></div>
+              {history.lastDeliveredAt && (
+                <div><dt>{de ? "Letztes bestätigtes Arbeitsergebnis" : "Last verified deliverable"}</dt><dd>{date(history.lastDeliveredAt)}</dd></div>
+              )}
+              <div><dt>{de ? "Status der letzten Ausführung" : "Latest run status"}</dt><dd>{history.latestDelivery
+                ? deliveryText(history.latestDelivery.state, locale)
+                : history.latestWorkOrderStatus ? workStatusText(history.latestWorkOrderStatus as WorkOrderStatus, locale) : "—"}</dd></div>
+              {history.testCapacity && (
+                <div>
+                  <dt>{de ? "Verfügbare Testläufe" : "Available test runs"}</dt>
+                  <dd>{history.testCapacity.remaining}/{history.testCapacity.max}
+                    {history.testCapacity.reserved > 0 && (
+                      <small>{history.testCapacity.reserved} {de ? "für Zeitplan reserviert" : "reserved for scheduled runs"}</small>
+                    )}
+                    <small>{de ? "Tageswechsel" : "Daily reset"} {date(history.testCapacity.resetsAt)}</small>
+                  </dd>
+                </div>
+              )}
               <div><dt>{de ? "Letzte Scheduler-Prüfung" : "Last scheduler check"}</dt><dd>{date(schedule.lastSuccessfulSweepAt)}</dd></div>
               <div><dt>{de ? "Verpasste Termine" : "Missed slots"}</dt><dd>{history.counts.missed}</dd></div>
               <div><dt>{de ? "Blockierte Termine" : "Blocked slots"}</dt><dd>{history.counts.blocked}</dd></div>

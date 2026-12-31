@@ -414,3 +414,47 @@ test("starts a test from a schedule-only agent and polls its execution", async (
     body: { expectedActivationVersion: 1, requestId: expect.any(String), mode: "test", goal, testTargetLocal },
   }]);
 });
+
+test("shows the editorial outcome and opens a verified Tuesday draft", async ({ page }) => {
+  const { projectId, writes } = await fixture(page);
+  const draftId = "30000000-0000-4000-8000-000000000003";
+  const base = `/p/${projectId}/agents/saved-agent/executions`;
+  await page.route("**/agent-work-orders/tuesday-*", async (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    const saved = id === "tuesday-saved";
+    return route.fulfill({ json: {
+      id, agentId: "saved-agent", agentVersion: 3, origin: "schedule", mode: "live",
+      status: "succeeded", errorCode: null, retryable: !saved, retryMode: "test",
+      ceilingMicros: 1_000_000, spentMicros: 264_000, costUnknown: false,
+      createdAt: "2026-12-29T08:00:00.000Z",
+      startedAt: "2026-12-29T08:00:06.000Z",
+      finishedAt: "2026-12-29T08:01:48.000Z",
+      goal: "",
+      onBehalfOf: { sponsorUserId: "synthetic-user", requesterUserId: null },
+      result: {
+        outcome: "needs_human",
+        summary: saved ? "Titelbild und Freigabe stehen aus." : "Die redaktionelle Prüfung ist noch offen.",
+        delivery: saved
+          ? { version: 1, state: "partial", artifacts: [{ kind: "cms_draft", id: draftId, version: 1, locale: "de" }] }
+          : { version: 1, state: "blocked", reason: "AGENT_MODEL_CALL_LIMIT", artifacts: [] },
+        usage: { modelCalls: 12, toolCalls: 11, webSearches: 0, elapsedMs: 102_000,
+          limits: { maxModelCalls: 12, maxToolCalls: 16, maxWebSearches: 3, wallSeconds: 300 } },
+      },
+      steps: [],
+    } });
+  });
+  await page.goto(`${base}/tuesday-blocked`);
+  await expect(page.getByRole("status").filter({ hasText: "Ohne bestätigtes Arbeitsergebnis" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "alle verfügbaren Modellaufrufe" })).toBeVisible();
+  await page.goto(`${base}/tuesday-saved`);
+  const result = page.getByRole("status").filter({ hasText: "Ergebnis vorhanden, weitere Schritte offen" });
+  const draft = page.getByRole("link", { name: /CMS-Entwurf de/ });
+  await expect(result).toBeVisible();
+  await expect(draft).toHaveAttribute("href", `/p/${projectId}/cms/entries?entry=${draftId}`);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(draft).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(writes).toEqual([]);
+});

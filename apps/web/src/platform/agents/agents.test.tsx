@@ -66,7 +66,7 @@ function render(
   { locale = "en" as Locale, owner = true, canEdit = true } = {},
 ) {
   const shell = {
-    hrefOf: (key: string) => `/p/p1/${key}`,
+    hrefOf: (key: string) => `/p/p1/${key === "cms.entries" ? "cms/entries" : key}`,
     modules: [],
   } as unknown as ShellContextValue;
   return renderToStaticMarkup(
@@ -640,6 +640,30 @@ describe("execution detail", () => {
     for (const value of ["Test run", "Test article", "Test preview target", "2030-01-04T08:00:00.000Z", "Decision required", "fixture-model", "3,000 / 64,000", "12,000 B", "$0.05 of $0.50", "$0.03"]) {
       expect(html).toContain(value);
     }
+  });
+
+  it("shows a verified CMS draft and the remaining work for a completed execution", () => {
+    const id = "10000000-0000-4000-8000-000000000001";
+    const html = render(
+      <ExecutionView
+        item={workOrder({
+          origin: "schedule", status: "succeeded", errorCode: null,
+          result: {
+            outcome: "needs_human", summary: "Image and approval pending.",
+            delivery: { version: 1, state: "partial", artifacts: [{ kind: "cms_draft", id, version: 1, locale: "de" }] },
+            usage: { modelCalls: 12, toolCalls: 11, webSearches: 0, elapsedMs: 2000,
+              limits: { maxModelCalls: 12, maxToolCalls: 16, maxWebSearches: 3, wallSeconds: 300 } },
+          },
+        })}
+        agentId="a1"
+        canRun
+        onChanged={() => {}}
+      />,
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Deliverable saved, steps pending");
+    expect(html).toContain(`href="/p/p1/cms/entries?entry=${id}"`);
+    expect(html).toContain("12/12");
   });
 
   it("offers cancel for an open execution and nothing to members who may not run", () => {

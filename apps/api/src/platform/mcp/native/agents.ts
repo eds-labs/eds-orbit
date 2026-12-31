@@ -1,3 +1,5 @@
+import { agentDelivery } from "../../../../../../packages/schemas/src/agent-delivery.ts";
+import { readWorkOrderDelivery } from "../../agents/work-orders/progress.ts";
 import { z } from "zod";
 import { scopedRead, type DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
@@ -116,6 +118,7 @@ const workSummary = z.strictObject({
   ceilingMicros: z.number(),
   spentMicros: z.number(),
   costUnknown: z.boolean(),
+  delivery: agentDelivery.optional(),
 });
 
 type Permission = Parameters<typeof authorize>[1];
@@ -195,6 +198,7 @@ function allowedRun(access: AgentMcpAccess, order: { allow: unknown }) {
 }
 
 function summarizeRun(order: ReturnType<typeof workOrderView>) {
+  const delivery = readWorkOrderDelivery(order.result);
   return {
     id: order.id,
     agentId: order.agentId,
@@ -205,6 +209,7 @@ function summarizeRun(order: ReturnType<typeof workOrderView>) {
     ceilingMicros: order.ceilingMicros,
     spentMicros: order.spentMicros,
     costUnknown: order.costUnknown,
+    ...(delivery ? { delivery } : {}),
     startedAt: order.startedAt?.toISOString() ?? null,
     finishedAt: order.finishedAt?.toISOString() ?? null,
     createdAt: order.createdAt.toISOString(),

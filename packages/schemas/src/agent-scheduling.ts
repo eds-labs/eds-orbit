@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentDelivery } from "./agent-delivery.ts";
 
 export const agentSlotState = z.enum(["queued", "recovered", "blocked", "missed", "skipped"]);
 export const agentSchedulingStatus = z.strictObject({
@@ -22,6 +23,15 @@ export const agentSchedulingView = z.strictObject({
   lastCreatedAt: z.iso.datetime().nullable(),
   lastStartedAt: z.iso.datetime().nullable(),
   lastSucceededAt: z.iso.datetime().nullable(),
+  lastDeliveredAt: z.iso.datetime().nullable().optional(),
+  latestDelivery: agentDelivery.nullable().optional(),
+  testCapacity: z.strictObject({
+    used: z.int().nonnegative(),
+    max: z.int().positive(),
+    reserved: z.int().nonnegative(),
+    remaining: z.int().nonnegative(),
+    resetsAt: z.iso.datetime(),
+  }).optional(),
   latestWorkOrderStatus: z.string().nullable(),
   operations: z.strictObject({
     workDueAt: z.iso.datetime(),

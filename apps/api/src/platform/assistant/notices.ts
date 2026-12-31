@@ -164,11 +164,13 @@ export const delegationNoticeSubscriber: EventSubscription = {
       const value = found?.data as { active?: { name?: string }; draft?: { name?: string } } | undefined;
       return value?.active?.name ?? value?.draft?.name ?? "Agent";
     };
-    const failed = batch.filter((w) => w.status !== "succeeded");
+    const needsHuman = (w: typeof batch[number]) =>
+      w.status === "succeeded" && (w.result as { outcome?: unknown } | null)?.outcome === "needs_human";
+    const failed = batch.filter((w) => w.status !== "succeeded" || needsHuman(w));
     const cards: ChatCard[] = batch.map((w) => ({
       kind: "status",
       label: `${agentName(w.agentId)}${w.subjectId ? ` · ${w.subjectType ?? "item"}` : ""}`.slice(0, 160),
-      status: w.errorCode ? `${w.status}:${w.errorCode}`.slice(0, 80) : w.status,
+      status: w.errorCode ? `${w.status}:${w.errorCode}`.slice(0, 80) : needsHuman(w) ? "needs_human" : w.status,
       // No resourceId: it would be checked against the personal space.
       projectId: scope.projectId,
       projectName,
@@ -177,7 +179,7 @@ export const delegationNoticeSubscriber: EventSubscription = {
         : {}),
     }));
     const text = failed.length
-      ? `${batch.length - failed.length} of ${batch.length} delegated work orders in ${projectName} finished; ${failed.length} did not.`
+      ? `${batch.length - failed.length} of ${batch.length} delegated work orders in ${projectName} finished; ${failed.length} need attention.`
       : `${batch.length} delegated work order${batch.length === 1 ? "" : "s"} in ${projectName} finished.`;
     const personal: Scope = {
       workspaceId: scope.workspaceId,

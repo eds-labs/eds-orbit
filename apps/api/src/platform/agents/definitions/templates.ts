@@ -11,6 +11,15 @@ import type { AgentConfig } from "./schema.ts";
 import type { z } from "zod";
 import type { DbTx } from "../../../../../../packages/db/src/index.ts";
 import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
+import type { AgentArtifact } from "../../../../../../packages/schemas/src/agent-delivery.ts";
+
+export type ScheduledAgentDelivery = {
+  requiredReads: readonly string[];
+  writeTools: readonly string[];
+  verificationTools: readonly string[];
+  verify(tx: DbTx, scope: Scope, config: AgentConfig, items: ReadonlyMap<string, unknown>):
+    Promise<{ artifacts: AgentArtifact[]; pending: boolean }>;
+};
 
 export type AgentTemplateGuard = {
   /** Tools the agent must keep. */
@@ -33,6 +42,8 @@ export type AgentTemplate = {
   guard: AgentTemplateGuard;
   /** Server-only module configuration; never serialized into the catalogue. */
   parametersSchema?: z.ZodType;
+  /** Server-side evidence and tool policy for an unprompted scheduled run. */
+  scheduledDelivery?: ScheduledAgentDelivery;
   validate?(tx: DbTx, scope: Scope, config: AgentConfig): Promise<void>;
 };
 

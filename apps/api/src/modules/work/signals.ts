@@ -119,7 +119,9 @@ export const weeklyReportSubscriber: EventSubscription = {
     if (!row?.agentId || row.status !== "succeeded") return;
     const stored = await readAgentDefinition(tx, scope, row.agentId).catch(() => null);
     if (stored?.definition.active?.templateKey !== WEEKLY_REPORT_TEMPLATE) return;
-    const summary = String((row.result as { summary?: unknown } | null)?.summary ?? "").trim();
+    const result = row.result as { outcome?: unknown; summary?: unknown } | null;
+    if (result?.outcome !== "done" || typeof result.summary !== "string") return;
+    const summary = result.summary.trim();
     if (!summary) return;
     const initiative =
       row.subjectType === "work.initiative" && row.subjectId

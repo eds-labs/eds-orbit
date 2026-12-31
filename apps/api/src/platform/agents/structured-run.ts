@@ -84,6 +84,14 @@ export type StructuredRunLimits = {
 /** The AgentRun status of a failure code (see `failureStatus`). */
 export type StructuredRunFailureStatus = "blocked" | "failed" | "canceled";
 
+export type StructuredRunUsage = {
+  modelCalls: number;
+  toolCalls: number;
+  webSearches: number;
+  elapsedMs: number;
+  deliveryWindowReached: boolean;
+};
+
 /**
  * One run's specification. The optional fields after `guard` let a module
  * keep its own conventions on the shared host (Marketing's specialists,
@@ -123,6 +131,15 @@ export type StructuredRunSpec<O, R = O> = {
   /** Content-free configured work-order diagnostics, keyed by attempt. */
   onDiagnostic?(diagnostic: StructuredRunDiagnostic): void | Promise<void>;
   onTestPreview?(preview: AgentTestPreview): void;
+  onUsage?(usage: StructuredRunUsage): void;
+  delivery?: {
+    ceilingMicros: number;
+    requiredReads: readonly string[];
+    writeTools: readonly string[];
+    verificationTools: readonly string[];
+    hasReceipt(): boolean;
+    onReceipt(output: unknown): void | Promise<void>;
+  };
   /** Configured work orders use the model budget by default. */
   workContext?: false | { eagerToolNames?: readonly string[] };
   /** A verified model the task class routes to for this run (a configured agent's choice). */
@@ -271,6 +288,12 @@ export type StructuredRunResult<O> =
       agentRunId: string | null;
       costMicros: number;
     };
+
+function functionToolName(tool: unknown) {
+  if (tool && typeof tool === "object" && "type" in tool && tool.type === "function" &&
+    "name" in tool && typeof tool.name === "string") return tool.name;
+  return undefined;
+}
 
 const isWebSearch = (tool: unknown) =>
   ["web_search", "web_search_preview"].includes((tool as any)?.type);
@@ -425,7 +448,12 @@ export async function runStructured<O, R = O>(
   const knownTools = new Set(spec.tools.map((tool) => tool.name));
   let modelCalls = 0;
   let webSearches = 0;
+  let toolCalls = 0;
+  let deliveryWindowReached = false;
+  const completedReads = new Set<string>();
+  const started = performance.now();
   let costMicros = 0;
+  let lastEstimateMicros = 0;
   let lastOutput: unknown[] = [];
   // The last answer stopped at the route's output limit (thinking included).
   let lastTruncated = false;
@@ -450,26 +478,51 @@ export async function runStructured<O, R = O>(
   const model: BudgetedModel = {
     async call(request) {
       const finalResponseOnly = usesWorkContext && modelCalls + 1 === spec.limits.maxModelCalls;
+      const toolsLeft = spec.limits.maxToolCalls - toolCalls;
+      const delivery = spec.delivery;
+      const remainingMs = spec.limits.timeoutMs - (performance.now() - started);
+      const timePressure = remainingMs <= Math.min(60_000, spec.limits.timeoutMs / 3);
+      // The previous reservation is a conservative signal for preserving paid
+      // capacity for the next write, verification, and handoff.
+      const costPressure = delivery && costMicros + 3 * lastEstimateMicros >= delivery.ceilingMicros;
+      const reservedForDelivery = delivery && !finalResponseOnly &&
+        (spec.limits.maxModelCalls - modelCalls <= 3 || toolsLeft <= 2 || timePressure || costPressure);
+      const hasReceipt = delivery?.hasReceipt() === true;
+      const missingReads = delivery?.requiredReads.filter((name) => !completedReads.has(name)) ?? [];
+      if (reservedForDelivery) deliveryWindowReached = true;
       const callInstructions = finalResponseOnly
         ? `${instructions}
 This is the last available model call. Return the final structured result using existing evidence. Report completed work, any blocker and the next step. If work remains, use needs_human and do not claim a draft or approval that was not recorded.`
-        : instructions;
-      // Searches left: priced into the reservation and capped at the
-      // provider; none left, no search tool.
-      const searchesLeft = searchable && !finalResponseOnly
+        : reservedForDelivery
+          ? `${instructions}
+The remaining tool-capable calls are reserved for the required deliverable. ${hasReceipt
+    ? "Verify the saved result if necessary and provide the handoff."
+    : missingReads.length ? "Finish the remaining required reads. If there is no safe draft path, report the blocker."
+    : "If the required checks passed, save the deliverable now. If a required check is unresolved, report it and do not save."}`
+          : instructions;
+      const searchesLeft = searchable && !finalResponseOnly && !reservedForDelivery
         ? Math.max(0, spec.limits.maxWebSearches - webSearches)
         : 0;
       const workFunctionTools = toolLoading
         ? [...toolLoading.staticTools, ...(request.loadedTools ?? [])]
         : functionTools;
+      const stageTools = reservedForDelivery
+        ? new Set(hasReceipt ? delivery.verificationTools : missingReads.length ? missingReads : delivery.writeTools)
+        : delivery && !hasReceipt
+          ? new Set([...(missingReads.length ? [] : delivery.writeTools),
+            ...spec.tools.filter((tool) => tool.risk === "R0_read").map((tool) => tool.name)])
+          : undefined;
+      const offeredFunctions = stageTools
+        ? workFunctionTools.filter((tool) => stageTools.has(functionToolName(tool) ?? ""))
+        : workFunctionTools;
       const tools = finalResponseOnly ? [] : [
-        ...workFunctionTools,
+        ...offeredFunctions,
         ...hostedTools.filter((tool) => !isWebSearch(tool) || searchesLeft > 0),
       ];
-      if (toolLoading) {
-        offeredTools = new Set(tools.flatMap((tool) => {
-          const candidate = tool as { type?: string; name?: string };
-          return candidate?.type === "function" && candidate.name ? [candidate.name] : [];
+      if (toolLoading || delivery) {
+        offeredTools = new Set(finalResponseOnly ? [] : offeredFunctions.flatMap((tool) => {
+          const name = functionToolName(tool);
+          return name ? [name] : [];
         }));
       }
       const bytes = Buffer.byteLength(
@@ -592,8 +645,10 @@ This is the last available model call. Return the final structured result using 
           provider: plan.provider,
           fallbackFrom: plan.fallbackFrom,
           reservationId: reservation.id,
+          estimateMicros: plan.estimateMicros,
         };
       });
+      lastEstimateMicros = prepared.estimateMicros;
       inFlight.reservationId = prepared.reservationId;
       inFlight.model = prepared.route.model;
       inFlight.provider = prepared.provider;
@@ -662,8 +717,8 @@ This is the last available model call. Return the final structured result using 
       });
       webSearches += searches;
       for (const url of responseSources(result.output, sourceUrl)) sources.add(url);
-      if (webSearches > spec.limits.maxWebSearches)
-        throw new DomainError("AGENT_LIMIT");
+      if (webSearches > spec.limits.maxWebSearches || (spec.delivery && searches > searchesLeft))
+        throw new DomainError(spec.delivery ? "AGENT_WEB_SEARCH_LIMIT" : "AGENT_LIMIT");
       lastOutput = result.output;
       lastTruncated = result.truncated;
       return {
@@ -688,6 +743,7 @@ This is the last available model call. Return the final structured result using 
       return [];
     },
     async execute(call, callIndex) {
+      toolCalls++;
       const startedAt = new Date();
       let output: unknown;
       let failure: string | null = null;
@@ -696,8 +752,11 @@ This is the last available model call. Return the final structured result using 
       const discovery = toolLoading !== null && call.name === LOAD_WORK_TOOLS;
       const tool = findTool(spec.tools, call.name);
       try {
-        if (toolLoading && !offeredTools.has(call.name))
+        if ((toolLoading || spec.delivery) && !offeredTools.has(call.name))
           throw new DomainError("AGENT_TOOL_NOT_ALLOWED", 403);
+        if (spec.delivery && !spec.delivery.hasReceipt() &&
+          !spec.delivery.writeTools.includes(call.name) && toolCalls >= spec.limits.maxToolCalls - 1)
+          throw new DomainError("AGENT_DELIVERY_TOOL_RESERVED", 409);
         if (discovery && spec.principal && toolLoading) {
           const principal = spec.principal;
           output = await toolLoading.load(JSON.parse(call.arguments), (candidate) =>
@@ -782,6 +841,10 @@ This is the last available model call. Return the final structured result using 
         inputHash: hashText(String(call.arguments ?? "")),
       });
       if (receiptUnavailable) throw new DomainError(WORK_TOOL_RESULT_LIMIT_CODE);
+      if (!failure && !simulated && spec.delivery) {
+        if (spec.delivery.requiredReads.includes(call.name)) completedReads.add(call.name);
+        if (spec.delivery.writeTools.includes(call.name)) await spec.delivery.onReceipt(output);
+      }
       return capped;
     },
   };
@@ -910,7 +973,11 @@ This is the last available model call. Return the final structured result using 
       await finishRun(scope, agentRunId, "unknown", "AGENT_OUTCOME_UNKNOWN");
       return { status: "outcome_unknown", code: "AGENT_OUTCOME_UNKNOWN", agentRunId, costMicros };
     }
-    const code = limit ? "AGENT_LIMIT" : raw;
+    const code = limit && spec.delivery
+      ? deadline.aborted
+        ? "AGENT_WALL_TIME_LIMIT"
+        : modelCalls >= spec.limits.maxModelCalls ? "AGENT_MODEL_CALL_LIMIT" : "AGENT_TOOL_CALL_LIMIT"
+      : limit ? "AGENT_LIMIT" : raw;
     if (!limit && code === "UNEXPECTED" && modelCalls === 0) {
       await finishRun(scope, agentRunId, "failed", "AGENT_FAILED");
       throw error;
@@ -923,5 +990,8 @@ This is the last available model call. Return the final structured result using 
       agentRunId,
       costMicros,
     };
+  } finally {
+    spec.onUsage?.({ modelCalls, toolCalls, webSearches,
+      elapsedMs: Math.max(0, Math.round(performance.now() - started)), deliveryWindowReached });
   }
 }

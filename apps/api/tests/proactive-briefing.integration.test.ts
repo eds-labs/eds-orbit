@@ -254,25 +254,23 @@ describe.skipIf(!enabled)("Briefings and the report template (ADR 0023)", () => 
         data: { id: initiativeId, workspaceId: f.workspaceId, projectId: workProject, key: "SYN", title: "Synthetic initiative", createdBy: f.owner, ownerUserId: f.editor },
       }),
     );
+    const reportWorkOrder = {
+      workspaceId: f.workspaceId,
+      projectId: workProject,
+      target: "agent",
+      origin: "schedule",
+      agentId: agent.id,
+      sponsorUserId: f.owner,
+      requestedBy: { kind: "schedule" },
+      allow: {},
+      goal: "Weekly report",
+      status: "running",
+      ceilingMicros: BigInt(100_000),
+      subjectType: "work.initiative",
+      subjectId: initiativeId,
+    };
     const row = await scoped(f.workspaceId, workProject, (tx) =>
-      tx.agentWorkOrder.create({
-        data: {
-          workspaceId: f.workspaceId,
-          projectId: workProject,
-          target: "agent",
-          origin: "schedule",
-          agentId: agent.id,
-          sponsorUserId: f.owner,
-          idempotencyKey: `test:${randomUUID()}`,
-          requestedBy: { kind: "schedule" },
-          allow: {},
-          goal: "Weekly report",
-          status: "running",
-          ceilingMicros: BigInt(100_000),
-          subjectType: "work.initiative",
-          subjectId: initiativeId,
-        },
-      }),
+      tx.agentWorkOrder.create({ data: { ...reportWorkOrder, idempotencyKey: `test:${randomUUID()}` } }),
     );
     await scoped(f.workspaceId, workProject, (tx) =>
       finishWorkOrder(tx, f.worker(workProject), row, {
@@ -292,6 +290,20 @@ describe.skipIf(!enabled)("Briefings and the report template (ADR 0023)", () => 
       expect(rows).toHaveLength(1);
       expect(rows[0]!.dedupeKey).toBe(`weekly_report:${row.id}`);
     }
+    const incomplete = await scoped(f.workspaceId, workProject, async (tx) => {
+      const next = await tx.agentWorkOrder.create({
+        data: { ...reportWorkOrder, idempotencyKey: `test:${randomUUID()}` },
+      });
+      return finishWorkOrder(tx, f.worker(workProject), next, {
+        status: "succeeded",
+        result: { outcome: "needs_human", summary: "Project evidence is missing." },
+      });
+    });
+    expect(incomplete?.status).toBe("succeeded");
+    expect(await f.runSubscriber(workProject, "work.weekly_report_results")).toBe(1);
+    expect(await scoped(f.workspaceId, workProject, (tx) =>
+      tx.workPmReport.count({ where: { projectId: workProject, initiativeId } }))).toBe(1);
+    expect((await f.notices(workProject, f.owner)).filter((notice) => notice.kind === "work_pm_report")).toHaveLength(1);
     expect(provider.calls).toBe(0);
     void scope;
     void authDb;

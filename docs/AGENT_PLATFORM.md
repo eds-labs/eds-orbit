@@ -78,7 +78,7 @@ Proposals become ActionRequests that name the agent (`requestedBy.kind = "agent"
 | `event` | A module-declared triggerable event matching the trigger's filter; events caused by agents never start agents | `agent:<id>:evt:<eventId>`, plus one open work order per agent and subject |
 
 Each work order is one bounded turn on the task host:
-- at most 8 model calls and 16 tool calls;
+- the configured model-call and tool-call limits;
 - a wall-time limit;
 - the run ceiling and the agent's month ceiling, checked before every reservation;
 - the project's spending authority and budgets, enforced by `reserve` as for every paid call.
@@ -88,7 +88,9 @@ Spend is attributed to the agent (`BudgetReservation.agentId`). Reaching the mon
 The history keeps:
 - origin, on whose behalf, and the frozen allowlist;
 - the step log: tool, risk and outcome code, never arguments or results;
-- cost, the redacted result summary, the ActionRequests the work order created, and the error code.
+- cost, the redacted result summary, the ActionRequests the work order created, and the error code;
+- actual model, function-tool and hosted-search counts and their configured limits;
+- for scheduled templates with a required deliverable, a versioned delivery state and scoped artifact receipts. The execution status still records the technical completion. A blocked deliverable activates the failure notice and the execution can be inspected with a test retry.
 
 Recovery:
 - A crash before any paid call starts the work order over.
@@ -111,6 +113,10 @@ Activation of an automatic trigger requires the agent platform, its applicable a
 The configured maximum age is 15–1,440 minutes and the configured count is 1–3. Late recovery still uses the agent's UTC daily count, concurrency, monthly ceiling, sponsor and module authority, and project spending mandate. A newly tracked legacy agent's first pass treats older outstanding slots as historical decisions. The first regular tick can evaluate a slot within the 15-minute tolerance. The cursor drains older history from the current eligible interval in bounded batches. Already recorded decisions stay visible across stops and version changes. Earlier eligible slots that were never observed before the interval closed cannot be reconstructed by this cursor.
 
 Project-scoped schedule history stores the planned UTC timestamp and zone, activation version, decision, observation time, reason, retry hint and any work order link. The project, agent and planned UTC time identify a slot across activation versions. A `missed` slot reached the end of its recovery window, a `blocked` slot met an authority or capacity guard, and a `skipped` slot was excluded by policy or by the end of its active interval. `queued` and `recovered` link to the normal execution record. Execution start, result and possible failure are recorded on that work order. Each recovered order carries the original planned slot and zone independently of the actual start.
+
+When adding a scheduled or event-triggered template, define the required result and its trusted evidence. Exercise a successful run, an exhausted limit, an interrupted effect and a legitimate no-work or human-decision path with the real work-order handler and a scripted provider.
+
+Scheduled starts and test starts share the existing UTC-day count. Within that cap, native tests leave capacity for eligible slots still due before the next UTC reset. Scheduling history exposes remaining test starts, reserved capacity, reset time, latest delivery and the last verified artifact time. An ambiguous transmitted call remains fenced for reconciliation. Verified draft receipts recorded before an interruption remain visible.
 
 The agent list reports scheduling readiness. Detail and history use `GET /api/projects/:projectId/agents/:id/scheduling` with `limit` and an ISO `before` cursor. MCP has the scoped [agent scheduling read](MCP_AGENTS.md). Member notifications are delivered after planning through the existing notification preferences. See the [scheduler recovery runbook](deployment/AGENT_SCHEDULER_RECOVERY.md) for the independent health probe and the December incident.
 

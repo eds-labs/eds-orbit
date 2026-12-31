@@ -17,6 +17,10 @@ import {
 import { registerModules } from "../src/modules/registry.ts";
 import { cmsAgentTemplates } from "../src/modules/cms/agent-template.ts";
 import { createSite } from "../src/modules/cms/sites/sites.ts";
+import { agentScheduleScheduler } from "../src/platform/agents/triggers/schedule.ts";
+import { visibleScheduleHistory } from "../src/platform/agents/triggers/scheduling-status.ts";
+import { createSeoWebsite } from "../src/modules/seo/service.ts";
+import { saveOpenAiConfiguration } from "../src/modules/openai-configuration.ts";
 import { createPackageProject } from "./support/package-project.ts";
 import {
   createAgent,
@@ -35,7 +39,7 @@ import {
   type AgentPrincipal,
 } from "../src/platform/agents/principal.ts";
 import { agentTestWorkJob, agentWorkJob } from "../src/platform/agents/work-orders/execute.ts";
-import { retryWorkOrder, startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
+import { cancelWorkOrder, retryWorkOrder, startManualWorkOrder } from "../src/platform/agents/work-orders/service.ts";
 import { workOrderProgressView } from "../src/platform/agents/work-orders/progress.ts";
 import { createTask } from "../src/modules/work/tasks.ts";
 import { userActor } from "../src/modules/work/common.ts";
@@ -56,6 +60,8 @@ const mock = vi.hoisted(() => ({
   requests: [] as any[],
   beforeRespond: undefined as undefined | ((request: any) => Promise<void>),
   legacyContext: false,
+  replayWithoutDeliveryWindow: false,
+  modelCost: 7,
 }));
 vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
   ...(await original<typeof import("../../../packages/ai/src/index.ts")>()),
@@ -73,7 +79,7 @@ vi.mock("../../../packages/ai/src/index.ts", async (original) => ({
         cacheWriteTokens: 0,
         outputTokens: 20,
         reasoningTokens: 0,
-        costMicros: 7,
+        costMicros: mock.modelCost,
       },
       responseId: randomUUID(),
       truncated: false,
@@ -85,7 +91,11 @@ vi.mock("../src/platform/agents/structured-run.ts", async (original) => {
   return {
     ...actual,
     runStructured: (scope: Parameters<typeof actual.runStructured>[0], spec: Parameters<typeof actual.runStructured>[1]) =>
-      actual.runStructured(scope, mock.legacyContext ? { ...spec, workContext: false } : spec),
+      actual.runStructured(scope, {
+        ...spec,
+        ...(mock.legacyContext ? { workContext: false as const } : {}),
+        ...(mock.replayWithoutDeliveryWindow ? { delivery: undefined } : {}),
+      }),
   };
 });
 registerModules();
@@ -117,21 +127,20 @@ const functionCall = (name: string, args: unknown) => [
     arguments: JSON.stringify(args),
   },
 ];
-const done = [
+const finalReply = (outcome: "done" | "needs_human" | "nothing_to_do", summary: string, blocker?: string) => [
   {
     type: "message",
     role: "assistant",
     content: [
       {
         type: "output_text",
-        text: JSON.stringify({
-          outcome: "done",
-          summary: "The article draft is saved for review.",
-        }),
+        text: JSON.stringify({ outcome, summary, ...(blocker ? { blocker } : {}) }),
       },
     ],
   },
 ];
+
+const done = finalReply("done", "The article draft is saved for review.");
 
 describe("Blog & SEO agent contracts", () => {
   const prior = process.env.ORBIT_CMS;
@@ -276,8 +285,8 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     ORBIT_AGENT_PLATFORM: "true",
     ORBIT_AGENT_AUTOMATION: "true",
   };
-  async function enableModules(project: Project) {
-    for (const moduleId of ["cms", "knowledge", "work"])
+  async function enableModules(project: Project, modules = ["cms", "knowledge", "work"]) {
+    for (const moduleId of modules)
       await project.run((tx) =>
         tx.projectModule.upsert({
           where: {
@@ -404,6 +413,8 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     mock.replies.length = 0;
     mock.requests.length = 0;
     mock.legacyContext = false;
+    mock.replayWithoutDeliveryWindow = false;
+    mock.modelCost = 7;
     mock.beforeRespond = undefined;
   });
   afterAll(async () => {
@@ -1064,6 +1075,263 @@ describe.skipIf(!enabled)("Blog & SEO agent across projects (SQL)", () => {
     expect(final.input).toHaveLength(1);
     expect(JSON.parse(final.input[0].content).priorCompletedExchanges).toHaveLength(11);
     expect(final.input[0].content).toContain(editorialTopic);
+  });
+
+  const tuesdaySlot = "2026-12-29T08:00:00.000Z";
+  const articleTitle = "Wöchentlicher Essensplan mit Einkaufsliste";
+  const optionalTools = ["seo_websites_list", "seo_keywords", "seo_recommendations"];
+
+  async function scheduledTuesday<T>(
+    run: (fixture: {
+      project: Project;
+      order: Awaited<ReturnType<DbTx["agentWorkOrder"]["findFirstOrThrow"]>>;
+      who: Awaited<ReturnType<typeof agent>>;
+      editorialSiteId: string;
+      historicalReads: unknown[][];
+      worker: () => Promise<void>;
+    }) => Promise<T>,
+    options: { reserveCapacity?: boolean; candidate?: "eligible" | "duplicate" | "none" } = {},
+  ) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T07:55:00.000Z"));
+    vi.stubEnv("ORBIT_SEO", "true");
+    vi.stubEnv("ORBIT_MODULES", "false");
+    let project: Project | undefined;
+    try {
+      project = await projectFixture("Synthetic family blog on Tuesday");
+      const fixture = project;
+      vi.stubEnv("ORBIT_MODULES", "true");
+      await enableModules(fixture, ["cms", "knowledge", "work", "seo", "marketing"]);
+      const model = "gpt-6.1-sol";
+      await fixture.run((tx) => saveOpenAiConfiguration(tx, fixture.owner, {
+        verifiedModels: [model],
+        rateCard: { [model]: { inputMicrosPerMillion: 1_500_000, outputMicrosPerMillion: 7_000_000,
+          verifiedAt: new Date().toISOString() } },
+        modelRoutes: { fast: model, standard: model, quality: model, escalation: model },
+      }));
+      const baseUrl = "https://family-editorial.example.invalid";
+      const { site } = await fixture.run((tx) => createSite(tx, fixture.owner, {
+        name: "Synthetic blog", baseUrl, locales: ["de"], defaultLocale: "de",
+        routes: { article: { de: "/ratgeber/{slug}/" } },
+      }));
+      const website = await fixture.run((tx) => createSeoWebsite(tx, fixture.owner, {
+        name: "Synthetic blog", url: baseUrl,
+      }));
+      const who = await agent(fixture, site.id, {
+        name: "Tuesday editorial run",
+        instructions: "On Tuesdays prepare a German article for Friday at 09:00 Europe/Berlin. Select one eligible Work task, check CMS overlap and draft the article. Request an image review after a draft exists. Review weekly SEO performance if capacity permits.",
+        parameters: { ...params(site.id, ["de"]), topics: ["Essensplanung"], imagePolicy: "request", proposePublication: true },
+        modules: ["cms", "knowledge", "work", "seo", "marketing"],
+        tools: [...blogTools, ...optionalTools, "seo_content_performance", "seo_indexing", "marketing_image_propose"],
+        limits: { maxModelCalls: 12, maxToolCalls: 16, maxWebSearches: 3, wallSeconds: 300, maxRunsPerDay: 3, maxConcurrent: 1 },
+        budget: { runCeilingMicros: 1_000_000, monthlyCeilingMicros: 10_000_000 },
+        triggers: blogSchedule,
+      });
+      const related = await op(who, "cms_draft_create", {
+        ...draft(site.id, options.candidate === "duplicate" ? articleTitle : "Wochenplanung mit Kindern"), locale: "de",
+        text: "Plant Termine und verteilt die Aufgaben für Haushalt und Schule.",
+      }, fixture);
+      const task = options.candidate === "none" ? null : await fixture.run((tx) => createTask(tx, fixture.owner, {
+        title: articleTitle,
+        description: "Erstelle einen praktischen deutschen Essensplan mit sieben Abendessen und einer nach Warengruppen sortierten Einkaufsliste.",
+      }, userActor(fixture.owner)));
+      if (options.reserveCapacity) {
+        const testStart = () => fixture.run((tx) => startManualWorkOrder(tx, fixture.owner, who.active.id, {
+          requestId: randomUUID(), mode: "test",
+        }));
+        for (let count = 0; count < 2; count++) {
+          const testOrder = await testStart();
+          await fixture.run((tx) => cancelWorkOrder(tx, fixture.owner, testOrder.id));
+        }
+        await expect(testStart()).rejects.toMatchObject({ code: "AGENT_SCHEDULE_CAPACITY_RESERVED" });
+        const view = await fixture.run((tx) => visibleScheduleHistory(tx, fixture.owner,
+          { id: who.active.id, ...who.active.definition }, { limit: 5 },
+        ));
+        expect(view.testCapacity).toEqual({ used: 2, max: 3, reserved: 1, remaining: 0, resetsAt: "2026-12-30T00:00:00.000Z" });
+      }
+      const scope = { ...fixture.owner, userId: "worker" };
+      const sweep = (at: string) => fixture.run((tx) => agentScheduleScheduler.sweep(tx, scope, new Date(at)));
+      expect(await sweep("2026-12-29T07:59:30.000Z")).toEqual({ queued: 0 });
+      vi.setSystemTime(new Date(tuesdaySlot));
+      expect(await sweep(tuesdaySlot)).toEqual({ queued: 1 });
+      expect(await sweep(tuesdaySlot)).toEqual({ queued: 0 });
+      const order = await fixture.run((tx) => tx.agentWorkOrder.findFirstOrThrow({
+        where: { agentId: who.active.id, origin: "schedule", originRef: tuesdaySlot },
+      }));
+      expect(order).toMatchObject({ origin: "schedule", originRef: tuesdaySlot, goal: "", status: "queued", ceilingMicros: 1_000_000n });
+      expect(await fixture.run((tx) => tx.agentScheduleSlot.count({ where: { agentId: who.active.id, workOrderId: order.id } }))).toBe(1);
+      expect(await fixture.run((tx) => tx.outbox.count({ where: { entityId: order.jobId!, topic: "agent_work" } }))).toBe(1);
+      const reads = [
+        functionCall("cms_editorial_context", {}),
+        functionCall("cms_entries", { siteId: site.id, locale: "de", limit: 5 }),
+        functionCall("work_search_tasks", { query: "Essensplan", openOnly: true }),
+        functionCall("work_search_tasks", { query: "Einkaufsliste", openOnly: true }),
+        functionCall("work_get_task", { number: task?.number ?? 0 }),
+        functionCall("cms_entry_get", { entryId: related.entryId, includeBody: false }),
+        functionCall("seo_websites_list", {}),
+        functionCall("seo_keywords", { websiteId: website.id, source: "persisted" }),
+        functionCall("cms_entry_get", { entryId: related.entryId, includeBody: true }),
+        functionCall("seo_websites_list", {}),
+        functionCall("seo_recommendations", { websiteId: website.id }),
+      ];
+      vi.setSystemTime(new Date("2026-12-29T08:00:06.000Z"));
+      return await run({
+        project: fixture, order, who, editorialSiteId: site.id, historicalReads: reads,
+        async worker() {
+          await agentWorkJob.handler({ scope, jobId: order.jobId!, job: { resourceId: order.id }, executionMode: "test" });
+        },
+      });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      await project?.cleanup();
+    }
+  }
+
+  it.each([
+    { legacy: true, calls: 12, reason: "AGENT_MODEL_CALL_LIMIT" },
+    { legacy: false, calls: 10, reason: "AGENT_REQUIRED_DELIVERABLE_MISSING" },
+  ])("reports an unfinished Tuesday after $calls model calls", async ({ legacy, calls, reason }) => {
+    mock.replayWithoutDeliveryWindow = legacy;
+    await scheduledTuesday(async ({ project, order, who, historicalReads, worker }) => {
+      mock.beforeRespond = async (request) => {
+        const tool = historicalReads[mock.requests.length - 1]?.[0] as { name?: string } | undefined;
+        if (tool && request.tools.some((offered: { name?: string }) => offered.name === tool.name)) {
+          mock.replies.push(historicalReads[mock.requests.length - 1]!);
+          return;
+        }
+        mock.replies.push(finalReply("needs_human", "The remaining work is to check possible overlap and prepare a draft."));
+      };
+      await worker();
+      const row = await project.run((tx) => tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } }));
+      expect(row.result).toMatchObject({ outcome: "needs_human", actionRequestIds: [],
+        delivery: { state: "blocked", reason, artifacts: [] },
+        usage: { deliveryWindowReached: !legacy, modelCalls: calls },
+      });
+      expect(mock.requests).toHaveLength(calls);
+      expect(await project.run((tx) => tx.cmsEntry.count({
+        where: { originRef: { path: ["workOrderId"], equals: order.id } },
+      }))).toBe(0);
+      const schedule = await project.run((tx) => visibleScheduleHistory(tx, project.owner, {
+        id: who.active.id, ...who.active.definition,
+      }, { limit: 5 }));
+      expect(schedule.lastSucceededAt).toBeNull();
+    });
+  });
+
+  it.each([
+    { description: "with a complete handoff", losesProviderResult: false },
+    { description: "when the next model response is lost", losesProviderResult: true },
+  ])("saves one German Tuesday draft under the unchanged limits $description", async ({ losesProviderResult }) => {
+    mock.modelCost = 22_000;
+    await scheduledTuesday(async ({ project, order, who, editorialSiteId, historicalReads, worker }) => {
+      const topics = ["Linsen mit Tomaten", "Ofengemüse mit Reis", "Kartoffeln mit Kräuterquark",
+        "Nudeln mit Spinat", "Bohneneintopf", "Gemüsepfanne mit Ei", "Vollkornbrot mit Aufstrich",
+        "Einkaufsliste nach Warengruppen"];
+      const article = topics.map((title) => [
+        `## ${title}`,
+        "Plane vor dem Einkauf gemeinsam, wer am Abend zu Hause isst und wer Zeit zum Kochen hat. Schreibe die benötigten Zutaten auf und prüfe zuerst, welche davon noch im Vorrat liegen. So lässt sich eine Portion für den folgenden Tag einplanen, ohne beim nächsten Einkauf dieselben Lebensmittel erneut zu kaufen.",
+        "Bereite die Zutaten am Nachmittag vor und stelle sie beschriftet in den Kühlschrank. Kinder können die Liste abhaken oder Gemüse waschen. Halte eine einfache Alternative bereit, falls ein Termin länger dauert. Notiere nach dem Essen, wie viel übrig blieb. Nutze diese Information, um die Mengen und die Aufteilung beim nächsten Wochenplan anzupassen.",
+      ].join("\n\n")).join("\n\n");
+      mock.beforeRespond = async (request) => {
+        const round = mock.requests.length;
+        const offered = (name: string) => request.tools.some((tool: { name?: string }) => tool.name === name);
+        if (!offered("seo_websites_list") && offered("cms_draft_create")) {
+          mock.replies.push(functionCall("cms_draft_create", {
+            ...draft(editorialSiteId, articleTitle), locale: "de",
+            excerpt: "Ein Essensplan mit sieben Abendessen und einer sortierten Einkaufsliste.",
+            seo: {
+              seoTitle: articleTitle,
+              metaDescription: "Sieben Abendessen, ein Wochenplan und eine Einkaufsliste für die Familie.",
+              focusKeyword: "Essensplan Familie",
+            },
+            text: article,
+          }));
+        } else if (round === 11 && offered("cms_entry_get")) {
+          if (losesProviderResult) throw new Error("Synthetic connection loss after transmission");
+          const saved = await project.run((tx) => tx.cmsEntry.findFirstOrThrow({
+            where: { originRef: { path: ["workOrderId"], equals: order.id } },
+          }));
+          mock.replies.push(functionCall("cms_entry_get", { entryId: saved.id, includeBody: false }));
+        } else if (round === 12) {
+          expect(request.tools).toEqual([]);
+          mock.replies.push(finalReply("needs_human", "Der Entwurf ist gespeichert. Titelbild und Freigabe stehen aus."));
+        } else {
+          mock.replies.push(historicalReads[round - 1]!);
+        }
+      };
+      await worker();
+      await worker();
+      const outcome = await project.run(async (tx) => {
+        const row = await tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } });
+        const entries = await tx.cmsEntry.findMany({ where: { originRef: { path: ["workOrderId"], equals: order.id } } });
+        const reservations = await tx.budgetReservation.findMany({
+          where: { key: { startsWith: `${project.owner.projectId}:agent-work-order:${order.id}:` } },
+        });
+        const schedule = await visibleScheduleHistory(tx, project.owner, { id: who.active.id, ...who.active.definition }, { limit: 5 });
+        return { row, entries, reservations, schedule };
+      });
+      expect(outcome.entries, JSON.stringify({
+        status: outcome.row.status, code: outcome.row.errorCode, steps: outcome.row.steps,
+        delivery: (outcome.row.result as { delivery?: unknown } | null)?.delivery,
+      })).toHaveLength(1);
+      const entry = outcome.entries[0]!;
+      expect(entry).toMatchObject({ locale: "de", status: "draft", publishedRevisionId: null, scheduledRevisionId: null });
+      if (losesProviderResult) {
+        expect(outcome.row).toMatchObject({ status: "outcome_unknown", costUnknown: true,
+          result: { delivery: { state: "partial", artifacts: [{ kind: "cms_draft", id: entry.id, version: 1, locale: "de" }] } },
+        });
+        expect(mock.requests).toHaveLength(11);
+        expect(outcome.reservations.filter((item) => item.state === "unknown")).toHaveLength(1);
+        await expect(project.run((tx) => retryWorkOrder(tx, project.owner, order.id, { requestId: randomUUID() })))
+          .rejects.toMatchObject({ code: "AGENT_WORK_ORDER_NOT_RETRYABLE" });
+        return;
+      }
+      expect(outcome.row).toMatchObject({
+        status: "succeeded", errorCode: null,
+        result: {
+          delivery: { state: "partial", artifacts: [{ kind: "cms_draft", id: entry.id, version: 1, locale: "de" }] },
+          actionRequestIds: [],
+          usage: { modelCalls: 12, toolCalls: 11, webSearches: 0 },
+        },
+      });
+      expect(outcome.row.steps).toEqual(expect.arrayContaining([
+        expect.objectContaining({ tool: "cms_draft_create", outcome: "succeeded" }),
+        expect.objectContaining({ tool: "cms_entry_get", outcome: "succeeded" }),
+      ]));
+      expect(outcome.schedule.lastDeliveredAt).toBe(outcome.row.finishedAt?.toISOString());
+      expect(mock.requests).toHaveLength(12);
+      expect(outcome.reservations).toHaveLength(12);
+      expect(outcome.reservations.every((reservation) => reservation.state === "settled")).toBe(true);
+      expect(outcome.reservations.reduce((sum, item) => sum + (item.settledMicros ?? 0n), 0n)).toBe(outcome.row.spentMicros);
+      expect(outcome.row.spentMicros).toBe(264_000n);
+      expect(outcome.row.spentMicros).toBeLessThan(outcome.row.ceilingMicros);
+    }, { reserveCapacity: !losesProviderResult });
+  });
+
+  it.each([
+    { candidate: "duplicate", reported: "needs_human", blocker: "DUPLICATE_REVIEW",
+      state: "blocked", reason: "DUPLICATE_REVIEW", reads: 6 },
+    { candidate: "eligible", reported: "needs_human", blocker: "MISSING_EVIDENCE",
+      state: "blocked", reason: "MISSING_EVIDENCE", reads: 4 },
+    { candidate: "none", reported: "nothing_to_do", blocker: "NO_ELIGIBLE_TOPIC",
+      state: "nothing_to_do", reason: undefined, reads: 4 },
+    { candidate: "eligible", reported: "done", blocker: undefined,
+      state: "blocked", reason: "AGENT_REQUIRED_DELIVERABLE_MISSING", reads: 6 },
+  ] as const)("classifies the Tuesday handoff as $state with $blocker", async (scenario) => {
+    await scheduledTuesday(async ({ project, order, historicalReads, worker }) => {
+      mock.replies.push(...historicalReads.slice(0, scenario.reads),
+        finalReply(scenario.reported, "Synthetic editorial handoff.", scenario.blocker));
+      await worker();
+      const row = await project.run((tx) => tx.agentWorkOrder.findUniqueOrThrow({ where: { id: order.id } }));
+      expect(row.result).toMatchObject({
+        delivery: { state: scenario.state, artifacts: [], ...(scenario.reason ? { reason: scenario.reason } : {}) },
+        actionRequestIds: [],
+      });
+      expect(await project.run((tx) => tx.cmsEntry.count({
+        where: { originRef: { path: ["workOrderId"], equals: order.id } },
+      }))).toBe(0);
+    }, { candidate: scenario.candidate });
   });
 
   it("keeps disabled modules and insufficient roles unavailable in the catalogue", async () => {

@@ -34,6 +34,8 @@ Point an independent health monitor at `GET /api/health/agent-scheduler`. It ret
 
 For a queued slot, use Operations to inspect outbox age and job state. If an external effect or model outcome is uncertain, reconcile the existing work order and provider accounting before any decision about a retry. Preserve slot, outbox and lease history during investigation.
 
+For a template that requires a deliverable, inspect `latestDelivery` and `lastDeliveredAt` after the linked work order finishes. Use the artifact reference to verify the saved draft revision. A finished execution can still have an explicit delivery blocker. If a provider response is lost after the host recorded a draft, keep the draft available for review and reconcile the existing reservation before any new work. Test starts share the hard UTC-day limit and yield capacity to due scheduled slots. The scheduling view shows the remaining test starts and the reset time.
+
 ## Acceptance and change control
 
 - Rehearse on an isolated database and Redis with a scheduled test agent, synthetic sponsor permissions and fake provider. Disable external publishing. Check on-time dispatch, worker stop/restart inside and outside policy, independent overdue detection, one linked work order across concurrency and transport loss, and duplicate-free notification on subsequent ticks.

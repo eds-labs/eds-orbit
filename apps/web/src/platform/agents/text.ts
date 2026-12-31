@@ -1,5 +1,6 @@
 // Texts of the agent pages (ADR 0021, WP1.8). German terms per D-13:
 // "Agenten" for agents, "Ausführungen" for work orders.
+import type { AgentDelivery } from "../../../../../packages/schemas/src/agent-delivery";
 import type { Locale } from "@/lib/i18n";
 import type {
   AgentMode,
@@ -136,6 +137,42 @@ const ERRORS: Readonly<Record<string, Bilingual>> = {
   AGENT_OUTPUT_INVALID: {
     en: "The model's answer did not match the expected result format.",
     de: "Die Antwort des Modells passte nicht zum erwarteten Ergebnisformat.",
+  },
+  AGENT_SCHEDULE_CAPACITY_RESERVED: {
+    en: "The remaining daily capacity is reserved for scheduled runs.",
+    de: "Die verbleibende Tageskapazität ist für Zeitplanläufe reserviert.",
+  },
+  AGENT_REQUIRED_DELIVERABLE_MISSING: {
+    en: "The scheduled run finished without a verified deliverable.",
+    de: "Der Zeitplanlauf endete ohne bestätigtes Arbeitsergebnis.",
+  },
+  AGENT_MODEL_CALL_LIMIT: {
+    en: "The run used all available model calls.",
+    de: "Die Ausführung hat alle verfügbaren Modellaufrufe verbraucht.",
+  },
+  AGENT_TOOL_CALL_LIMIT: {
+    en: "The run used all available tool calls.",
+    de: "Die Ausführung hat alle verfügbaren Tool-Aufrufe verbraucht.",
+  },
+  AGENT_WALL_TIME_LIMIT: {
+    en: "The scheduled run reached its time limit.",
+    de: "Die Ausführung hat ihr Zeitlimit erreicht.",
+  },
+  AGENT_WEB_SEARCH_LIMIT: {
+    en: "The run reached its web search limit.",
+    de: "Die Ausführung hat die Obergrenze für Websuchen erreicht.",
+  },
+  DUPLICATE_REVIEW: {
+    en: "Review possible duplicate content before drafting.",
+    de: "Prüfe mögliche Inhaltsdubletten vor dem Entwurf.",
+  },
+  MISSING_EVIDENCE: {
+    en: "The required evidence could not be verified.",
+    de: "Die erforderlichen Belege konnten nicht bestätigt werden.",
+  },
+  EDITORIAL_WINDOW_CLOSED: {
+    en: "The workflow needs a new editorial date.",
+    de: "Für den Entwurf ist ein neuer Redaktionstermin nötig.",
   },
   AGENT_LIMIT: {
     en: "The execution reached a limit (model calls, tool calls or time).",
@@ -400,3 +437,16 @@ const FIELDS: Readonly<Record<string, Bilingual>> = {
 };
 export const fieldText = (field: string, locale: Locale) =>
   FIELDS[field] ? pick(FIELDS[field], locale) : field;
+
+
+const deliveryLabels: Record<AgentDelivery["state"], Bilingual> = {
+  completed: { de: "Arbeitsergebnis bestätigt", en: "Deliverable verified" },
+  partial: { de: "Ergebnis vorhanden, weitere Schritte offen", en: "Deliverable saved, steps pending" },
+  blocked: { de: "Ohne bestätigtes Arbeitsergebnis", en: "No verified deliverable" },
+  needs_human: { de: "Entscheidung nötig", en: "Decision required" },
+  nothing_to_do: { de: "Kein Handlungsbedarf", en: "No action needed" },
+};
+
+export function deliveryText(state: AgentDelivery["state"], locale: Locale) {
+  return pick(deliveryLabels[state], locale);
+}

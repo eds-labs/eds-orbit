@@ -56,6 +56,14 @@ support hosted web search before external research can be used.
 - Boundaries: the run reports partial completion when call, time or budget limits
   interrupt it. Already saved drafts remain available for review or another run.
 
+## Scheduled draft delivery
+
+An unprompted scheduled draft run reserves its final tool-capable rounds for the draft and compact verification. The final model call reports the outcome. While the draft is pending, the host offers read tools and authorized draft creation and editing. Optional write proposals become available after a draft receipt is recorded. The reservation window closes optional research and web search independently of prompt wording. A missing candidate, unresolved overlap or unavailable required evidence can still block the run.
+
+Orbit verifies the saved site, locale, draft version, length, SEO fields and cited fact versions before counting a draft as delivered. With open image or publishing work it shows partial delivery and links to the CMS draft. Manual test runs continue to show simulated previews. Publishing still requires the existing exact-revision approval.
+
+The local regression replays the 29 December 2026 Tuesday slot, 09:00 Europe/Berlin, using an isolated PostgreSQL database, the real scheduler and work-order handler, and scripted model replies. The research-only replay uses twelve model calls and records no draft. With the delivery reservation and an eligible synthetic topic, the same scheduled path saves exactly one German draft, verifies its revision, and reports the pending image and publishing work. It uses twelve model calls, eleven function-tool calls and simulated settled spend of USD 0.264 against the unchanged USD 1 ceiling. A connection loss after saving preserves the verified draft and leaves the transmitted call for reconciliation. The worker also claims the scheduled order after two test starts used the available test capacity. [Tuesday acceptance tests](../apps/api/tests/cms-agent.integration.test.ts)
+
 ## Knowledge, permissions and compatibility
 
 The editorial context returns only current, public, model-usable verified facts

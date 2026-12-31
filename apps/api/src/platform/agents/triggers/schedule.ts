@@ -8,13 +8,12 @@ import type { Scope } from "../../../../../../packages/schemas/src/index.ts";
 import type { SchedulerContribution } from "../../jobs/types.ts";
 import { entitlementsFor, type Entitlements } from "../../entitlements/entitlements.ts";
 import { audit, DomainError } from "../../shared.ts";
-import { localOf, resolveLocalTime } from "../../time/zoned-time.ts";
-import { AGENT_DEFINITIONS, AgentDefinition, type AgentActivation, type AgentConfig, type Trigger } from "../definitions/schema.ts";
+import { AGENT_DEFINITIONS, AgentDefinition, type AgentActivation, type AgentConfig } from "../definitions/schema.ts";
 import { assertScheduleAuthority, staticScheduleBlocker } from "./schedule-guards.ts";
-import { effectiveScheduleRecovery, MINUTE_MS, NORMAL_TICK_MS } from "./schedule-policy.ts";
+import { effectiveScheduleRecovery, MINUTE_MS, NORMAL_TICK_MS, plannedScheduleSlots } from "./schedule-policy.ts";
 import { insertWorkOrder } from "../work-orders/service.ts";
 
-export { SLOT_GRACE_MS } from "./schedule-policy.ts";
+export { SLOT_GRACE_MS, slotsBetween, plannedScheduleSlots } from "./schedule-policy.ts";
 
 const DAY = 86_400_000;
 const HORIZON_DAYS = 8;
@@ -24,53 +23,12 @@ const FAULT_RETRY_MS = 5 * MINUTE_MS;
 const RETRY_MS = MINUTE_MS;
 const SCHEDULE_SWEEP_FAILED = "AGENT_SCHEDULE_SWEEP_FAILED";
 
-type ScheduleTrigger = Extract<Trigger, { kind: "schedule" }>;
 type Cursor = NonNullable<Awaited<ReturnType<DbTx["agentScheduleCursor"]["findFirst"]>>>;
 type Slot = NonNullable<Awaited<ReturnType<DbTx["agentScheduleSlot"]["findFirst"]>>>;
 type Decision = Pick<Slot, "reasonCode" | "workOrderId" | "nextRetryAt"> & {
   state: "queued" | "recovered" | "blocked" | "missed" | "skipped";
 };
 type ProjectSchedule = { timezone: string; scheduleResumedAt: Date | null; paused: boolean };
-
-const instant = (local: string, timeZone: string) => {
-  const r = resolveLocalTime(local, timeZone);
-  return r.kind === "exact" ? r.at : r.kind === "gap" ? r.suggestedAt : r.earlier;
-};
-
-/** ISO weekday 1 (Monday) to 7 (Sunday) of a local date `YYYY-MM-DD`. */
-const weekday = (date: string) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
-
-/** The trigger's slots in [from, to], ascending. */
-export function slotsBetween(trigger: ScheduleTrigger, timeZone: string, from: Date, to: Date): Date[] {
-  const out: Date[] = [];
-  if (trigger.rhythm === "interval") {
-    const step = trigger.everyMinutes! * 60_000;
-    for (let at = Math.ceil(from.getTime() / step) * step; at <= to.getTime(); at += step)
-      out.push(new Date(at));
-    return out;
-  }
-  const first = Date.parse(`${localOf(from, timeZone).slice(0, 10)}T00:00:00Z`) - DAY;
-  const last = Date.parse(`${localOf(to, timeZone).slice(0, 10)}T00:00:00Z`) + DAY;
-  for (let day = first; day <= last; day += DAY) {
-    const date = new Date(day).toISOString().slice(0, 10);
-    if (trigger.rhythm === "weekly" && !trigger.days?.includes(weekday(date))) continue;
-    for (const time of trigger.times) {
-      const at = instant(`${date}T${time}`, timeZone);
-      if (at >= from && at <= to) out.push(at);
-    }
-  }
-  return [...new Map(out.map((d) => [d.getTime(), d])).values()].sort((a, b) => a.getTime() - b.getTime());
-}
-
-/** All configured slots in a window, merged across triggers. */
-export function plannedScheduleSlots(config: Pick<AgentConfig, "triggers">, timeZone: string, from: Date, to: Date) {
-  if (from > to) return [];
-  const slots = config.triggers
-    .filter((trigger): trigger is ScheduleTrigger => trigger.kind === "schedule")
-    .flatMap((trigger) => slotsBetween(trigger, timeZone, from, to));
-  return [...new Map(slots.map((slot) => [slot.getTime(), slot])).values()]
-    .sort((a, b) => a.getTime() - b.getTime());
-}
 
 const hasSchedule = (config: AgentConfig | null): config is AgentConfig =>
   Boolean(config?.triggers.some((trigger) => trigger.kind === "schedule"));

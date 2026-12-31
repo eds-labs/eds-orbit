@@ -9,6 +9,7 @@ import { api, ApiError, post, useResource, usd, when } from "@/lib/api";
 import type { Locale } from "@/lib/i18n";
 import {
   Alert,
+  Badge,
   Button,
   Empty,
   Loading,
@@ -22,6 +23,7 @@ import { agentHref, executionHref, OPEN_WORK } from "./logic";
 import { AgentError, WorkStatusBadge } from "./parts";
 import {
   agentErrorText,
+  deliveryText,
   originText,
   riskText,
   WORK_ORDER_STATUSES,
@@ -39,6 +41,18 @@ const outcomeLabels: Record<string, Record<Locale, string>> = {
   needs_human: { de: "Entscheidung nötig", en: "Decision required" },
   nothing_to_do: { de: "Kein Handlungsbedarf", en: "No action needed" },
 };
+
+function ExecutionStatus({ item, locale }: { item: WorkOrderView; locale: Locale }) {
+  const delivery = item.result?.delivery;
+  if (item.status === "succeeded" && delivery) {
+    const tone = delivery.state === "completed" ? "success"
+      : delivery.state === "nothing_to_do" ? "neutral" : "warning";
+    return <Badge tone={tone}>{deliveryText(delivery.state, locale)}</Badge>;
+  }
+  if (item.status === "succeeded" && item.result?.outcome === "needs_human")
+    return <Badge tone="warning">{outcomeLabels.needs_human![locale]}</Badge>;
+  return <WorkStatusBadge status={item.status} locale={locale} />;
+}
 
 /** "$0.12 of $0.50", or the unclear note. */
 export function costText(
@@ -152,7 +166,7 @@ export function ExecutionList({
                     </td>
                   )}
                   <td>
-                    <WorkStatusBadge status={item.status} locale={locale} />
+                    <ExecutionStatus item={item} locale={locale} />
                     {item.errorCode && (
                       <small>{agentErrorText(item.errorCode, locale)}</small>
                     )}
@@ -290,6 +304,8 @@ export function ExecutionView({
     : item;
   const steps = item.steps ?? [];
   const requests = item.result?.actionRequestIds ?? [];
+  const delivery = item.result?.delivery;
+  const usage = item.result?.usage;
   const me = identity.user.id;
   return (
     <div className="agents-stack">
@@ -310,9 +326,22 @@ export function ExecutionView({
               {when(item.createdAt, locale, project.timezone)}
             </h2>
             <p role="status">
-              <WorkStatusBadge status={item.status} locale={locale} /> ·{" "}
+              <ExecutionStatus item={item} locale={locale} /> ·{" "}
               {originText(item.origin, locale)}
-              {item.mode === "test" && (de ? " · Testlauf" : " · Test run")}
+              {!!delivery?.artifacts.length && (
+            <ul className="agents-list">
+              {delivery.artifacts.map((artifact) => (
+                <li key={artifact.id}>
+                  {artifact.kind === "cms_draft" ? (
+                    <AppLink href={`${shell.hrefOf("cms.entries")}?entry=${artifact.id}`}>
+                      {de ? "CMS-Entwurf" : "CMS draft"} {artifact.locale} · {de ? "Version" : "version"} {artifact.version}
+                    </AppLink>
+                  ) : <code>{artifact.id}</code>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {item.mode === "test" && (de ? " · Testlauf" : " · Test run")}
               {item.agentVersion !== null &&
                 ` · ${de ? "Version" : "version"} ${item.agentVersion}`}
             </p>
@@ -346,14 +375,12 @@ export function ExecutionView({
         </div>
         <div className="agents-section-body">
           <AgentError code={cancel.code} locale={locale} />
-          {item.errorCode && (
+          {item.errorCode ? (
             <Alert kind={item.status === "canceled" ? "info" : "error"}>
               <p>{agentErrorText(item.errorCode, locale)}</p>
-              <p className="agents-code">
-                <code>{item.errorCode}</code>
-              </p>
+              <p className="agents-code"><code>{item.errorCode}</code></p>
             </Alert>
-          )}
+          ) : <AgentError code={delivery?.reason} locale={locale} />}
           <dl className="agents-facts">
             <div>
               <dt>
@@ -388,6 +415,16 @@ export function ExecutionView({
                 {when(item.finishedAt, locale, project.timezone)}
               </dd>
             </div>
+            {usage && (
+              <div>
+                <dt>{de ? "Verbrauch" : "Usage"}</dt>
+                <dd>
+                  {usage.modelCalls}/{usage.limits.maxModelCalls} {de ? "Modellaufrufe" : "model calls"}
+                  {" · "}{usage.toolCalls}/{usage.limits.maxToolCalls} {de ? "Tool-Aufrufe" : "tool calls"}
+                  {" · "}{usage.webSearches}/{usage.limits.maxWebSearches ?? 0} {de ? "Websuchen" : "web searches"}
+                </dd>
+              </div>
+            )}
             {item.subject && (
               <div>
                 <dt>{de ? "Gegenstand" : "Subject"}</dt>
@@ -434,7 +471,8 @@ export function ExecutionView({
           <h3 className="agents-subhead">{de ? "Ergebnis" : "Result"}</h3>
           {item.result?.summary ? (
             <>
-              {item.result.outcome && (
+              {item.result.outcome && !delivery &&
+                !(item.status === "succeeded" && item.result.outcome === "needs_human") && (
                 <p className="agents-note">
                   {outcomeLabels[item.result.outcome]?.[locale] ?? item.result.outcome}
                 </p>

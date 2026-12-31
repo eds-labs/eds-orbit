@@ -29,3 +29,6 @@ Use `orbit_action_status` to follow the request and `orbit_get_action_result` af
 - With release authorization, reconnect an explicitly scoped MCP client and check tool discovery. Verify the granted project's template catalog and a known agent read. To test changes, use an approved fixture and verify an inactive draft produces no run. Use a mocked provider for the full execution rehearsal.
 - Set `ORBIT_MCP_AGENTS=false` for the API, worker and gateway to withdraw the tools and prevent approval of pending MCP agent operations. Already approved native runs and active configurations continue under their own Orbit controls. The web interface can pause or cancel them.
 - Audit events retain operation IDs, decisions and hashes used for retries. The gateway omits raw agent tool steps and provider outputs from run reads. No database migration or provider credentials are needed.
+
+
+Configured-agent run reads can include a versioned `delivery` object for templates with required artifacts. It carries a business state, an optional reason code and verified artifact references. The `status` field continues to describe the execution. Scheduling reads expose the latest delivery, latest verified artifact time and current test capacity when available. All these reads retain the agent and project visibility checks.

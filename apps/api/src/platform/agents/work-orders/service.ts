@@ -20,10 +20,12 @@ import {
   PROJECT_READ,
   PROJECT_WRITE,
 } from "../../tenancy/permissions.ts";
-import type { AgentConfig } from "../definitions/schema.ts";
+import type { AgentActivation, AgentConfig } from "../definitions/schema.ts";
+import { effectiveScheduleRecovery, plannedScheduleSlots } from "../triggers/schedule-policy.ts";
+import { agentScheduleAutomationEnabled } from "../definitions/flags.ts";
 import { readVisibleAgent } from "../definitions/service.ts";
 import { readAgentDefinition } from "../definitions/store.ts";
-import { publicWorkOrderResult } from "./progress.ts";
+import { publicWorkOrderResult, readWorkOrderDelivery } from "./progress.ts";
 
 export const AGENT_WORK_QUEUE = "agent_work";
 // Workers from before test mode never consume test orders, including rollback.
@@ -102,6 +104,50 @@ export function maySeeWorkOrder(scope: Scope, row: { allow: unknown }) {
       effectiveRole(scope, module) !== "none" &&
       can(moduleScope(scope, module), PROJECT_READ),
   );
+}
+
+const UTC_DAY_MS = 86_400_000;
+const utcDay = (at: Date) => new Date(Math.floor(at.getTime() / UTC_DAY_MS) * UTC_DAY_MS);
+
+export async function agentTestCapacity(
+  tx: DbTx,
+  scope: Scope,
+  agent: { id: string; config: AgentConfig; activation: AgentActivation },
+  at: Date,
+  knownUsed?: number,
+) {
+  const start = utcDay(at);
+  const end = new Date(start.getTime() + UTC_DAY_MS);
+  const key = { workspaceId: scope.workspaceId, projectId: scope.projectId, agentId: agent.id };
+  const max = agent.config.limits.maxRunsPerDay;
+  const used = knownUsed ?? await tx.agentWorkOrder.count({
+    where: { ...key, createdAt: { gte: start, lt: end } },
+  });
+  let reserved = 0;
+  if (used < max && agentScheduleAutomationEnabled() && agent.config.triggers.some(({ kind }) => kind === "schedule")) {
+    const project = await tx.project.findUniqueOrThrow({
+      where: { id: scope.projectId },
+      select: { paused: true, timezone: true, scheduleResumedAt: true },
+    });
+    if (!project.paused) {
+      const firstEligible = Math.max(start.getTime(),
+        Date.parse(agent.activation.scheduledSince ?? agent.activation.activatedAt),
+        project.scheduleResumedAt?.getTime() ?? 0,
+        at.getTime() - effectiveScheduleRecovery(agent.config).maxAgeMs,
+      );
+      const slots = plannedScheduleSlots(agent.config, project.timezone, new Date(firstEligible), new Date(end.getTime() - 1));
+      if (slots.length) {
+        const settled = await tx.agentScheduleSlot.count({
+          where: {
+            ...key, plannedAt: { in: slots },
+            OR: [{ workOrderId: { not: null } }, { nextRetryAt: null }],
+          },
+        });
+        reserved = Math.min(max - used, slots.length - settled);
+      }
+    }
+  }
+  return { used, max, reserved, remaining: Math.max(0, max - used - reserved), resetsAt: end.toISOString() };
 }
 
 /**
@@ -191,11 +237,20 @@ export async function insertWorkOrder(
     });
     if (open) return { workOrder: open, created: false };
   }
-  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const day = utcDay(now);
   const today = await tx.agentWorkOrder.count({
-    where: { projectId: scope.projectId, agentId: input.agentId, createdAt: { gte: day } },
+    where: { projectId: scope.projectId, agentId: input.agentId,
+      createdAt: { gte: day, lt: new Date(day.getTime() + UTC_DAY_MS) } },
   });
   if (today >= config.limits.maxRunsPerDay) throw new DomainError("AGENT_RUN_LIMIT", 429);
+  if (isNativeWorkOrder({ origin: input.origin, startRequestId: input.startRequestId ?? null }) &&
+    nativeRunMetadata.safeParse(input.input?.[NATIVE_RUN_KEY]).data?.mode === "test" &&
+    config.triggers.some(({ kind }) => kind === "schedule")) {
+    const capacity = await agentTestCapacity(tx, scope, {
+      id: input.agentId, config, activation: definition.activation,
+    }, now, today);
+    if (!capacity.remaining) throw new DomainError("AGENT_SCHEDULE_CAPACITY_RESERVED", 429);
+  }
   const id = crypto.randomUUID();
   const ceiling = Math.min(
     config.budget.runCeilingMicros,
@@ -491,9 +546,11 @@ function allowSnapshotOf(row: WorkOrderRow) {
 const replayableCmsTools = new Set(["cms_draft_create", "cms_publish_propose"]);
 export function workOrderRetryMode(row: WorkOrderRow, cmsReplay = true): WorkOrderRunMode | null {
   const result = row.result as { effectOutcomeUnknown?: boolean } | null;
+  const unfinishedSchedule = row.origin === "schedule" && row.status === "succeeded" &&
+    readWorkOrderDelivery(row.result)?.state === "blocked";
   if (!row.finishedAt || row.costUnknown || result?.effectOutcomeUnknown ||
     row.subjectType === "seo.content_brief" ||
-    !["failed", "blocked", "canceled"].includes(row.status)) return null;
+    (!unfinishedSchedule && !["failed", "blocked", "canceled"].includes(row.status))) return null;
   // A test may inspect a failed schedule slot. A live manual retry must not
   // inherit the semantics of a dated production slot after it has passed.
   if (readNativeRun(row).mode === "test" || row.origin === "schedule") return "test";
