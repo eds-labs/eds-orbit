@@ -156,6 +156,24 @@ delivery, the trusted ratchet rejects a policy downgrade. Any emergency
 rollback then follows the separately approved and audited rollback process
 described above.
 
+## Local activation verification
+
+The activation commit is `ee78d3e2`. Local `main` is the delivery candidate.
+The remote ref last verified during this work was `fb46b559`.
+
+| Check | Result |
+| --- | --- |
+| Active gate and exact-revision delivery preflight | Passed in blocking mode with 5,549 known occurrences, zero additions, zero exceptions and zero policy issues. |
+| GitHub delivery and follow-up event simulation | Both passed. A synthetic new size occurrence was rejected with exit 1 against the active baseline. |
+| Lint, typecheck, production build and framework validation | Passed on the activation revision. Framework validation reported zero errors and zero warnings. |
+| Pinned browser evidence | The 65 passed browser checks above cover the same application source. The activation commit changes the gate policy, baseline and decision record. |
+| Full repository suite | Started on the exact activation revision and stopped after host storage fell to approximately 150 MiB free. The run did not produce a final test result. A new complete run is pending. |
+| Fixture disposal | The isolated Redis and PostgreSQL services stopped. Docker reported a container metadata I/O error during removal and returned EOF when disposal and inventory were retried. Removal of the two test containers, two volumes and project network could not be verified. The temporary test worktree was removed. No new test images were pulled. |
+
+The local gate activation is complete. A passing full repository result and
+verification of Docker fixture disposal remain open. No deployment or remote
+delivery was performed.
+
 ## ODS 07 reference
 
 The Inventory pilot provides the shared ERP workspace, configurable tables,
