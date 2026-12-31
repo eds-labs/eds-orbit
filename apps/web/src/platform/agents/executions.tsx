@@ -328,23 +328,28 @@ export function ExecutionView({
             <p role="status">
               <ExecutionStatus item={item} locale={locale} /> ·{" "}
               {originText(item.origin, locale)}
-              {!!delivery?.artifacts.length && (
-            <ul className="agents-list">
-              {delivery.artifacts.map((artifact) => (
-                <li key={artifact.id}>
-                  {artifact.kind === "cms_draft" ? (
-                    <AppLink href={`${shell.hrefOf("cms.entries")}?entry=${artifact.id}`}>
-                      {de ? "CMS-Entwurf" : "CMS draft"} {artifact.locale} · {de ? "Version" : "version"} {artifact.version}
-                    </AppLink>
-                  ) : <code>{artifact.id}</code>}
-                </li>
-              ))}
-            </ul>
-          )}
-          {item.mode === "test" && (de ? " · Testlauf" : " · Test run")}
+              {item.mode === "test" && (de ? " · Testlauf" : " · Test run")}
               {item.agentVersion !== null &&
                 ` · ${de ? "Version" : "version"} ${item.agentVersion}`}
             </p>
+            {!!delivery?.artifacts.length && (
+              <ul className="agents-list">
+                {delivery.artifacts.map((artifact) => (
+                  <li key={artifact.id}>
+                    {artifact.kind === "cms_draft" ? (
+                      <AppLink
+                        href={`${shell.hrefOf("cms.entries")}?entry=${artifact.id}`}
+                      >
+                        {de ? "CMS-Entwurf" : "CMS draft"} {artifact.locale} ·{" "}
+                        {de ? "Version" : "version"} {artifact.version}
+                      </AppLink>
+                    ) : (
+                      <code>{artifact.id}</code>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {canRun && (
             <div className="page-actions agents-wrap">

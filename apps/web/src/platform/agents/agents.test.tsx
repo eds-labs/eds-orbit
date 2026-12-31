@@ -662,6 +662,7 @@ describe("execution detail", () => {
     );
     expect(html).toContain('role="status"');
     expect(html).toContain("Deliverable saved, steps pending");
+    expect(html).toContain('</p><ul class="agents-list">');
     expect(html).toContain(`href="/p/p1/cms/entries?entry=${id}"`);
     expect(html).toContain("12/12");
   });
