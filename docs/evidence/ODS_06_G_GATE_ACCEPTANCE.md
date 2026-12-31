@@ -1,9 +1,8 @@
 # ODS 06.G gate acceptance
 
-**December 31, 2026. Four dated main inventories are available for
-calibration review. The preparation candidate resolves the six additional
-findings and passes blocking preview. The fifth working-day review,
-final-candidate acceptance, and activation approval are pending.**
+**December 31, 2026. Mario approved local activation with the four reviewed
+main inventories. The approved exception applies to the fifth measurement
+for this activation. The six additional findings are resolved.**
 
 ## Revisions and measurement
 
@@ -65,8 +64,8 @@ Keep the report and metadata for each date. The exact commit, checker tree, CLI,
 | 1 | [December 28 · `4820db1d`](https://github.com/eds-labs/eds-orbit/actions/runs/52377981216) | Starting inventory: 5,555 occurrences, 5,549 known and six additional `literal-size` findings. |
 | 2 | [December 29 · `67897477`](https://github.com/eds-labs/eds-orbit/actions/runs/52480259824) | Zero added and zero removed by exact key and count. The six findings came from intentional dimensions in Packtisch, Analytics, and Logistics. |
 | 3 | [December 30 · `f8d252eb`](https://github.com/eds-labs/eds-orbit/actions/runs/52706715854) | Zero added and zero removed. Geometry review kept the card and field wrapping, table minimum, and PDF viewer minimum. Studio's runtime layout and personal geometry are outside the six findings. |
-| 4 | [December 31 · `1f4eaf9d`](https://github.com/eds-labs/eds-orbit/actions/runs/52927143757) | Zero added and zero removed. Each additional occurrence is an independent static dimension, including both dimensions of the Packtisch checkbox. The candidate uses named tokens for all six. Count this date if it is an Orbit working day. |
-| 5 | Pending next qualifying working-day measurement | Freeze the rules and review the final baseline, preview, and exact-candidate evidence. |
+| 4 | [December 31 · `1f4eaf9d`](https://github.com/eds-labs/eds-orbit/actions/runs/52927143757) | Zero added and zero removed. Each additional occurrence is an independent static dimension, including both dimensions of the Packtisch checkbox. The candidate uses named tokens for all six. Mario accepted the four dated inventories as the evidence for this activation. |
+| 5 | Waived by Mario on December 31 for this activation | Freeze the existing rules and review the baseline from the green preparation preview. |
 
 The four inventory jobs passed. Their metadata identifies the same checker
 tree, calibration revision and report mode. December 28 uses the successful
@@ -132,13 +131,34 @@ after calibration. The isolated test containers and volumes were removed and
 no test-only Docker images were added. SafariDriver could not open a native session because
 remote automation is disabled. The VoiceOver sample remains pending.
 
-## ODS 07 reference and recommendation
+## Activation decision
 
-The pilot uses the shared ERP workspace with visible wide-screen context, separate narrow-screen context selection, configurable tables, resizable Quick Edit, section navigation for full details, shared Assistant placement, and localized date-only and unit presentation. Personal layouts, panel heights, column resizing and pinning, and older Studio publications retain their existing contracts. These are the reference patterns proposed for the migration waves. The final per-module priorities and baseline require day-five evidence.
+Mario explicitly approved ODS 06.G on December 31, 2026 and waived the
+fifth working-day measurement for this activation. The existing instruction
+keeps delivery local. The four recorded main inventories remain the reviewed
+calibration evidence.
 
-**GO for report-mode preparation. NO-GO for activation and ODS 07 delivery.**
-The final working-day record and exact-candidate review must precede the
-activation decision. The eventual activation change sets blocking mode and
-checks in the reviewed baseline using Mario's explicit approval reference.
-Native Safari and VoiceOver sampling and the post-deployment demo article
-check retain their own evidence entries.
+The blocking policy uses the reviewed report-mode preparation at `4d4b3867`
+and the same trusted calibration revision. The fresh preview supplied the
+versioned baseline of 5,149 finding keys and 5,549 occurrences. The checker
+rules were frozen without edits and the exception list stays empty. New or
+increased counts block delivery.
+
+This activation affects the engineering delivery gate. No production image
+promotion, schema change, environment change or release of the ODS 07
+migration is part of the approval. The production Inventory demo smoke check
+belongs to any separately approved deployment. The exact-candidate results
+and remaining delivery checks are recorded below.
+
+A local reversal before delivery can restore the reviewed reporting state
+using the local preparation revision under Mario's authorization. After
+delivery, the trusted ratchet rejects a policy downgrade. Any emergency
+rollback then follows the separately approved and audited rollback process
+described above.
+
+## ODS 07 reference
+
+The Inventory pilot provides the shared ERP workspace, configurable tables,
+resizable Quick Edit, section navigation, and Studio compatibility for
+subsequent migration waves. Apply the active gate and each package's
+acceptance criteria on its own final delivery candidate.
