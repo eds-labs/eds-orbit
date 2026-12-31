@@ -1,6 +1,9 @@
 # ODS 06.G gate acceptance
 
-**Status as of December 27, 2026. Preparation in report mode. Calibration 0/5. Activation and production acceptance pending.**
+**December 31, 2026. Four dated main inventories are available for
+calibration review. The preparation candidate resolves the six additional
+findings and passes blocking preview. The fifth working-day review,
+final-candidate acceptance, and activation approval are pending.**
 
 ## Revisions and measurement
 
@@ -33,7 +36,9 @@ Article core uses the Inventory source-name prefixes `inventory.`, `article-`, `
 
 ## Review of the 113 additions
 
-The [occurrence ledger](ods-06-g/calibration-additions.tsv) records the exact key, source location on starting main, classification, and disposition. Shared spacing, typography, radius, and touch-target tokens, existing Button and Textarea variants, and named responsive variants address 110 additions. The three remaining occurrences still fail blocking preview.
+The [occurrence ledger](ods-06-g/calibration-additions.tsv) records the exact key, source location on starting main, classification, and disposition. Shared spacing, typography, radius, and touch-target tokens, existing Button and Textarea variants, and named responsive variants addressed 110 additions in the December 27 preparation. The three remaining
+occurrences later appeared alongside three Packtisch findings in the dated main
+inventories below.
 
 | Area | Reviewed | Corrected | Open |
 | --- | ---: | ---: | ---: |
@@ -43,7 +48,7 @@ The [occurrence ledger](ods-06-g/calibration-additions.tsv) records the exact ke
 | Agents | 1 | 1 | 0 |
 | Total | 113 | 110 | 3 |
 
-| Open geometry | Technical rationale to verify | Owner area |
+| December 27 geometry | Technical rationale | Owner area |
 | --- | --- | --- |
 | `literal-size` · `reports.module.css` · `.providerEvidence` · `grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr))` | Readable minimum width for provider comparison cards. Compare wrapping and column count around the minimum under zoom and long localized text. | Analytics |
 | `literal-size` · `reports.module.css` · `.trendCell` · `min-width: 110px` | Minimum room for the quantitative trend cell and its bars. Verify table overflow stays local and that the minimum is necessary. | Analytics |
@@ -55,13 +60,31 @@ No exceptions have been approved. A retained occurrence requires a decision for 
 
 Keep the report and metadata for each date. The exact commit, checker tree, CLI, boundary configuration, token source and lockfile identify the measured input. The report contains complete rule and module counts, occurrences, suggestions and the proposed baseline. Compare successive reports by exact key and count. Review the calendar separately for holidays and non-working days. Record false positives, legitimate runtime geometry, Studio and personalization impact, and rule decisions on each accepted day.
 
-| Day | Main measurement and review | Status |
+| Day | Main measurement (Europe/Berlin) | Review |
 | --- | --- | --- |
-| 1 | Starting measurements and rule/module counts | Pending |
-| 2 | Additional and removed occurrences and UI review | Pending |
-| 3 | Responsive geometry, Studio layouts and personal sizes | Pending |
-| 4 | Precision, formatting, duplicate counts and exception review | Pending |
-| 5 | Rule freeze, candidate report and preview, and approval evidence | Pending |
+| 1 | [December 28 · `4820db1d`](https://github.com/eds-labs/eds-orbit/actions/runs/52377981216) | Starting inventory: 5,555 occurrences, 5,549 known and six additional `literal-size` findings. |
+| 2 | [December 29 · `67897477`](https://github.com/eds-labs/eds-orbit/actions/runs/52480259824) | Zero added and zero removed by exact key and count. The six findings came from intentional dimensions in Packtisch, Analytics, and Logistics. |
+| 3 | [December 30 · `f8d252eb`](https://github.com/eds-labs/eds-orbit/actions/runs/52706715854) | Zero added and zero removed. Geometry review kept the card and field wrapping, table minimum, and PDF viewer minimum. Studio's runtime layout and personal geometry are outside the six findings. |
+| 4 | [December 31 · `1f4eaf9d`](https://github.com/eds-labs/eds-orbit/actions/runs/52927143757) | Zero added and zero removed. Each additional occurrence is an independent static dimension, including both dimensions of the Packtisch checkbox. The candidate uses named tokens for all six. Count this date if it is an Orbit working day. |
+| 5 | Pending next qualifying working-day measurement | Freeze the rules and review the final baseline, preview, and exact-candidate evidence. |
+
+The four inventory jobs passed. Their metadata identifies the same checker
+tree, calibration revision and report mode. December 28 uses the successful
+manual main inventory. The December 29–31 scheduled runs also produced valid
+inventory pairs. The enclosing acceptance workflow reported failures in
+other jobs and does not establish a passing release result. The original report and
+metadata pairs are archived with checksums under
+`.runtime/ods06g/calibration-archive/` in the preparation worktree.
+
+The latest main comparison on December 31 used `fb46b559`. Blocking preview
+on that revision failed for the same six occurrences as the dated main reports.
+The preparation diff replaces the two Packtisch checkbox dimensions with a
+shared checkbox size and uses one named dimension each for the hardware
+settings grid, Analytics provider cards, Analytics trend cells, and the
+shipping-label PDF preview. The existing pixel and root-relative values are
+preserved, as are the viewer and download paths. Blocking preview for the
+preparation yields 5,549 known occurrences, zero additions, zero exceptions,
+and zero policy issues. No checker rule or exception decision was needed.
 
 `pnpm design:calibrate` records a clean Git revision and exits with the checker's status. The existing Orbit acceptance workflow adds a lightweight inventory job for each main push and the scheduled and manual main runs. The scheduled full acceptance and PR paths remain in place. GitHub artifacts retain paired `measurement.json` and `report.json` files for 30 days. The local command writes to `.runtime/design-calibration/` and can capture evidence before the new job is available on main. Before the job reaches main, open a clean checkout of current `origin/main` with its frozen dependencies installed and run `node /path/to/ods-06-g-calibration/scripts/design-calibration.mjs` from that checkout. This uses the checked-out main revision's checker and records the local snapshot as main only when it matches the live remote tip. A local December 27 run through this path reproduced the 5,738 starting findings. The calendar review determines whether a measurement counts.
 
@@ -73,7 +96,7 @@ Keep the report and metadata for each date. The exact commit, checker tree, CLI,
 - **Verification.** Final acceptance requires the full repository and ERP browser checks on the approved exact candidate after calibration. Native Safari and VoiceOver, and a read-only production check on the demo article after a separately approved deployment, are separate evidence items.
 - **Rollback.** Preparation changes can be reverted independently, with the report policy still active and no schema or saved Studio changes. Once blocking is active, an ordinary revert to report is rejected. An emergency gate rollback requires Mario's explicit approval, an audited change to the trusted enforcement path, and revalidation of the policy and baseline after recovery. Production rollback uses the separately approved previous image pair and its normal health and smoke checks.
 
-## Preparation verification
+## December 27 preparation verification
 
 | Check | Result on the preparation candidate |
 | --- | --- |
@@ -88,8 +111,34 @@ Keep the report and metadata for each date. The exact commit, checker tree, CLI,
 | Logistics shipment operations | The isolated ERP browser scenario passed, including a manual PDF return. |
 | Isolated date component probe | Chromium 153 and Playwright WebKit 26.6 kept ISO submission and localized DE/EN descriptions for controlled edits, uncontrolled defaults, and native reset with the opposite browser locale. |
 
+## December 31 preparation verification
+
+Runtime and browser-test commit `f25693c7` is based on main at `fb46b559`.
+Tests use isolated synthetic data. Reports and logs are under
+`.runtime/ods06g/` in the preparation worktree.
+
+| Check | Result |
+| --- | --- |
+| Report and blocking preview | Passed with 5,549 known occurrences, zero additions and zero exceptions. Six exact findings were removed. |
+| Generated tokens, lint, production build and framework validation | Passed. Framework validation reported zero errors and zero warnings. |
+| Checker and token tests | 37 passed. |
+| Pinned ODS browser release | 65 passed. Studio on passed 19 visual, 34 Chromium and nine WebKit cases. Studio off passed two visual and one Chromium case. All checked-in visual references matched. |
+| Packtisch | Build and four unit tests passed. Twelve browser cases passed across Chromium and WebKit, including checkbox dimensions, the 44 px label target and settings overflow at 320 CSS px. |
+| Analytics provider geometry | Chromium and WebKit matched the baseline card wrapping and trend cell widths at 280, 300, 619, 620 and 960 CSS px with synthetic comparison content. The trend table keeps its own scroll region. |
+| Shipping label | Three Chromium and three WebKit workflow cases passed on the isolated ERP fixture. Chromium exercised the download fallback. WebKit exercised the embedded PDF minimum on a short viewport and the download link. |
+
+The full repository result on the final activation candidate is still needed
+after calibration. The isolated test containers and volumes were removed and
+no test-only Docker images were added. SafariDriver could not open a native session because
+remote automation is disabled. The VoiceOver sample remains pending.
+
 ## ODS 07 reference and recommendation
 
 The pilot uses the shared ERP workspace with visible wide-screen context, separate narrow-screen context selection, configurable tables, resizable Quick Edit, section navigation for full details, shared Assistant placement, and localized date-only and unit presentation. Personal layouts, panel heights, column resizing and pinning, and older Studio publications retain their existing contracts. These are the reference patterns proposed for the migration waves. The final per-module priorities and baseline require day-five evidence.
 
-**GO for preparation in report mode. NO-GO for activation and ODS 07 migration.** Complete all five reviewed working days, resolve the three outstanding findings or approve exact exceptions, obtain a clean preview and final test results, and record Mario's explicit activation approval.
+**GO for report-mode preparation. NO-GO for activation and ODS 07 delivery.**
+The final working-day record and exact-candidate review must precede the
+activation decision. The eventual activation change sets blocking mode and
+checks in the reviewed baseline using Mario's explicit approval reference.
+Native Safari and VoiceOver sampling and the post-deployment demo article
+check retain their own evidence entries.
