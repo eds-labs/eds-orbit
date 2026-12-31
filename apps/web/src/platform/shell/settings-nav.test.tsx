@@ -286,6 +286,7 @@ describe("module settings links into the settings center (P5-R6)", () => {
       issues: "/manage/p/p1/modules/issues/settings",
       finance: "/manage/p/p1/modules/finance/mailboxes",
       sales: "/manage/p/p1/modules/sales/process-profiles",
+      packtisch: "/manage/p/p1/modules/packtisch/settings",
       // Content opens on its websites (ADR 0029, CH1.14f).
       cms: "/manage/p/p1/modules/cms/sites",
     });

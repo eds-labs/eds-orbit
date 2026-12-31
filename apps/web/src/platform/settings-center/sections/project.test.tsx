@@ -307,6 +307,7 @@ describe("adaptModuleSections", () => {
         "sales/process-profiles",
         "sales/discount-approvals",
         "sales/email-templates",
+        "packtisch/settings",
       ].sort(),
     );
     for (const s of sections) {

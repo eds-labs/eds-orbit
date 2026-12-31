@@ -19,6 +19,10 @@ export const packtischWeb: WebModule = {
         label: { en: "Pack stations", de: "Packtische" },
         order: 10,
       },
+      description: {
+        en: "Manage pack stations, pair devices and assign roles.",
+        de: "Packtische verwalten, Geräte koppeln und Rollen zuweisen.",
+      },
       order: 10,
       keywords: { en: "Workstation pairing", de: "Arbeitsplatz Kopplung" },
       useSection: () => ({ content: <PacktischAdministration inSettings /> }),
