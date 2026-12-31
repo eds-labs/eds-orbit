@@ -205,6 +205,8 @@ test("simulates an ordered draft and publishes it for a dispatch selection", asy
 
   await page.goto(`${projectPath}/logistics?view=dispatch`);
   const list = page.getByTestId("dispatch-list");
+  await expect(list.getByRole("button", { name: "Batch history", exact: true })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Delivery batch history", exact: true })).toBeVisible();
   await list
     .getByRole("searchbox", { name: "Order or customer" })
     .fill(customerName);

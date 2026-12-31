@@ -527,6 +527,19 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
           </StudioNativeFilters>
         }
       />
+      {canSelect && write && (
+        <div className="flex flex-wrap items-center gap-ods-8">
+          <DeliveryBatchAction orderIds={[...selected]} dispatch onChange={resource.refresh} />
+          <OrderBatchActions
+            orders={[...selected].map((id) => ({
+              id,
+              label: list?.items.find((row) => row.orderId === id)?.orderReference,
+            }))}
+            canWrite={write}
+            onChange={resource.refresh}
+          />
+        </div>
+      )}
       {canSelect && selected.size > 0 && (
         <div className="work-stack">
           <div className="flex flex-wrap items-center gap-ods-8">
@@ -547,19 +560,6 @@ function DispatchQueue({ prepareShipment }: DispatchWorkspaceProps) {
                 ? L("Auswahl wird geprüft …", "Checking selection…")
                 : L("Auswahl prüfen", "Check selection")}
             </Button>
-            {write && (
-              <>
-                <DeliveryBatchAction orderIds={[...selected]} dispatch onChange={resource.refresh} />
-                <OrderBatchActions
-                  orders={[...selected].map((id) => ({
-                    id,
-                    label: list?.items.find((row) => row.orderId === id)?.orderReference,
-                  }))}
-                  canWrite={write}
-                  onChange={resource.refresh}
-                />
-              </>
-            )}
             <WorkflowStartAction
               canWrite={write}
               orders={[...selected].map((id) => ({
