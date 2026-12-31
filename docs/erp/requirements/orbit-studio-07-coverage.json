@@ -188,6 +188,15 @@
           ]
         },
         {
+          "id": "crm.partner.panel.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
+          ]
+        },
+        {
           "id": "crm.partner.panel.purchasing",
           "permission": "purchasing.prices.read",
           "license": "purchasing",
@@ -248,15 +257,6 @@
           "state": "own",
           "dataNeeds": [
             "collaboration.partner-history"
-          ]
-        },
-        {
-          "id": "crm.partner.panel.commerce",
-          "permission": "commerce.read",
-          "license": "commerce",
-          "state": "own",
-          "dataNeeds": [
-            "commerce.partner.customer-context"
           ]
         }
       ]
@@ -705,6 +705,15 @@
           ]
         },
         {
+          "id": "sales.customer.commerce",
+          "permission": "commerce.read",
+          "license": "commerce",
+          "state": "own",
+          "dataNeeds": [
+            "commerce.partner.customer-context"
+          ]
+        },
+        {
           "id": "sales.customer.finance-history",
           "permission": "finance.read",
           "license": null,
@@ -744,15 +753,6 @@
           "license": null,
           "state": "own",
           "dataNeeds": []
-        },
-        {
-          "id": "sales.customer.commerce",
-          "permission": "commerce.read",
-          "license": "commerce",
-          "state": "own",
-          "dataNeeds": [
-            "commerce.partner.customer-context"
-          ]
         }
       ]
     },
@@ -963,21 +963,21 @@
           ]
         },
         {
-          "id": "sales.customer.change-history",
-          "permission": "crm.partner.audit.read",
-          "license": null,
-          "state": "own",
-          "dataNeeds": [
-            "crm.partner.changes"
-          ]
-        },
-        {
           "id": "sales.customer.commerce",
           "permission": "commerce.read",
           "license": "commerce",
           "state": "own",
           "dataNeeds": [
             "commerce.partner.customer-context"
+          ]
+        },
+        {
+          "id": "sales.customer.change-history",
+          "permission": "crm.partner.audit.read",
+          "license": null,
+          "state": "own",
+          "dataNeeds": [
+            "crm.partner.changes"
           ]
         }
       ]
@@ -3530,14 +3530,15 @@
         "license": [
           "module:commerce"
         ],
-        "saveBoundary": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
+        "saveBoundary": "Existing account, identity, channel and confirmed import references",
         "status": "registered",
         "registryIds": [
           "crm.partner.panel.commerce"
         ],
+        "exception": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
         "supportedViews": [
-          "crm.partner.quick-edit",
-          "crm.partner.detail"
+          "crm.partner.detail",
+          "crm.partner.quick-edit"
         ]
       },
       {
@@ -6347,6 +6348,7 @@
         "registryIds": [
           "sales.customer.commerce"
         ],
+        "exception": "Read-only Commerce projection. Account, channel and identity authority remain with Commerce.",
         "supportedViews": [
           "sales.customer.quick",
           "sales.customer.detail"

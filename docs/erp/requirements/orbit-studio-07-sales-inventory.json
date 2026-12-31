@@ -1854,7 +1854,7 @@
     {
       "id": "external-ids-and-sales-channels",
       "kind": "component",
-      "module": "sales",
+      "module": "commerce",
       "entity": "customer",
       "source": [
         "apps/api/src/modules/commerce/partner-history.ts",
