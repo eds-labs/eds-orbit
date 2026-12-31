@@ -218,7 +218,8 @@ describe.skipIf(!enabled)(
           sourceId,
           externalId: "paid-race-embedded",
           title: "Embedded fixture",
-          text: "An already embedded fixture document.",
+          // Managed evaluation question generation requires at least 40 characters.
+          text: "An already embedded fixture document for the paid retrieval tests.",
           mimeType: "text/plain",
           language: "en",
           validFrom: past,
