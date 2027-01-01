@@ -1,12 +1,15 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Input,
   Modal,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -186,11 +189,11 @@ export function ReturnReplacementDetails({
     >
       <h3 className="font-semibold">{copy.title}</h3>
       {available.length > 0 && (
-        <ul className="m-0 list-none space-y-2 p-0">
+        <ul className="m-0 list-none space-y-[var(--ods-space-8)] p-0">
           {available.map((line) => (
             <li
               key={line.dispositionLineId}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+              className="flex flex-wrap items-baseline justify-between gap-x-[var(--ods-space-16)] gap-y-[var(--ods-space-4)]"
             >
               <span className="font-medium [overflow-wrap:anywhere]">
                 {line.label}
@@ -211,15 +214,14 @@ export function ReturnReplacementDetails({
         />
       )}
       {available.length === 0 && replacement.approvals.length === 0 && (
-        <p className="text-sm text-muted-foreground">{copy.empty}</p>
+        <p className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">{copy.empty}</p>
       )}
       {canCreateOrder && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-[var(--ods-space-8)] gap-y-[var(--ods-space-4)]">
           <Button
             asChild
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
           >
             <AppLink
               href={`${salesRecordHref}?${paidPath}`}
@@ -234,7 +236,7 @@ export function ReturnReplacementDetails({
               {copy.paid}
             </AppLink>
           </Button>
-          <span className="text-sm text-muted-foreground">{copy.paidHelp}</span>
+          <span className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">{copy.paidHelp}</span>
         </div>
       )}
     </section>
@@ -440,7 +442,6 @@ export function ReturnReplacementAction({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-9"
         onClick={() => {
           if (!operation.retry)
             setDraft({
@@ -460,7 +461,7 @@ export function ReturnReplacementAction({
             onSubmit={(event) => void submit(event)}
             onChange={() => setDirty(true)}
           >
-            <p className="text-sm text-muted-foreground">{copy.noChargeHelp}</p>
+            <p className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">{copy.noChargeHelp}</p>
             {operation.error && (
               <div ref={announcement} tabIndex={-1}>
                 <Alert kind="error">{operation.error}</Alert>
@@ -507,7 +508,7 @@ export function ReturnReplacementAction({
                   <Alert kind="error">{copy.conflict}</Alert>
                 ) : (
                   <label className="support-check">
-                    <input type="checkbox" name="confirmed" required />
+                    <Checkbox name="confirmed" required />
                     {copy.confirmation}
                   </label>
                 )}
@@ -516,8 +517,7 @@ export function ReturnReplacementAction({
               <fieldset disabled={saving} className="work-stack min-w-0">
                 <label className="work-stack">
                   <span>{copy.inspected}</span>
-                  <select
-                    className="input"
+                  <Select
                     name="dispositionLineId"
                     value={draft.dispositionLineId}
                     onChange={(event) =>
@@ -538,7 +538,7 @@ export function ReturnReplacementAction({
                         {number.format(line.availableQuantity)} {line.unitCode}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label className="work-stack">
                   <span>{copy.quantity}</span>
@@ -557,8 +557,7 @@ export function ReturnReplacementAction({
                 {replacement.canCombine && (
                   <label className="work-stack">
                     <span>{copy.resolution}</span>
-                    <select
-                      className="input"
+                    <Select
                       name="resolution"
                       value={draft.resolution}
                       onChange={(event) =>
@@ -571,7 +570,7 @@ export function ReturnReplacementAction({
                       <option value="replacement_and_correction">
                         {copy.replacement_and_correction}
                       </option>
-                    </select>
+                    </Select>
                   </label>
                 )}
                 <label className="work-stack">
@@ -588,7 +587,7 @@ export function ReturnReplacementAction({
                 </label>
               </fieldset>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <FormActions>
               <Button
                 type="button"
                 variant="outline"
@@ -619,7 +618,7 @@ export function ReturnReplacementAction({
                       ? copy.confirm
                       : copy.review}
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Modal>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
@@ -7,6 +8,7 @@ import {
   Input,
   Loading,
   Modal,
+  Select,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
 import { post, useResource } from "@/lib/api";
@@ -253,7 +255,6 @@ export function ReturnRequestAction({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-9"
         onClick={() => setOpen(true)}
       >
         {copy.title}
@@ -284,12 +285,12 @@ export function ReturnRequestAction({
                 }
                 className="work-stack min-w-0"
               >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1">
+                <div className="grid gap-[var(--ods-space-12)] sm:grid-cols-2">
+                  <label className="grid gap-[var(--ods-space-4)]">
                     {copy.reason}
                     <Input name="reason" maxLength={250} required />
                   </label>
-                  <label className="grid gap-1">
+                  <label className="grid gap-[var(--ods-space-4)]">
                     {copy.message}
                     <Input name="customerMessage" maxLength={250} required />
                   </label>
@@ -297,12 +298,12 @@ export function ReturnRequestAction({
                 {eligible.length === 0 && <p>{copy.empty}</p>}
                 {eligible.map((line) => (
                   <div
-                    className="work-stack min-w-0 rounded border border-border p-3"
+                    className="work-stack min-w-0 rounded-[var(--ods-radius-control)] border border-border p-[var(--ods-space-12)]"
                     key={line.lineId}
                   >
                     <div className="min-w-0 [overflow-wrap:anywhere]">
                       <strong>{line.description}</strong>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">
                         {copy.shipped} {number.format(line.shippedQuantity)} ·{" "}
                         {copy.claimed} {number.format(line.claimedQuantity)} ·{" "}
                         <span data-testid="logistics-return-available">
@@ -312,8 +313,8 @@ export function ReturnRequestAction({
                         </span>
                       </p>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <label className="grid gap-1">
+                    <div className="grid gap-[var(--ods-space-8)] sm:grid-cols-3">
+                      <label className="grid gap-[var(--ods-space-4)]">
                         {copy.quantity}
                         <Input
                           aria-label={`${copy.quantity}: ${line.description}`}
@@ -324,7 +325,7 @@ export function ReturnRequestAction({
                           name={`quantity-${line.lineId}`}
                         />
                       </label>
-                      <label className="grid gap-1">
+                      <label className="grid gap-[var(--ods-space-4)]">
                         {copy.lineReason}
                         <Input
                           aria-label={`${copy.lineReason}: ${line.description}`}
@@ -332,11 +333,10 @@ export function ReturnRequestAction({
                           name={`reason-${line.lineId}`}
                         />
                       </label>
-                      <label className="grid gap-1">
+                      <label className="grid gap-[var(--ods-space-4)]">
                         {copy.handling}
-                        <select
+                        <Select
                           aria-label={`${copy.handling}: ${line.description}`}
-                          className="input"
                           name={`handling-${line.lineId}`}
                           defaultValue=""
                         >
@@ -346,7 +346,7 @@ export function ReturnRequestAction({
                               {copy[option]}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </label>
                     </div>
                   </div>
@@ -354,8 +354,7 @@ export function ReturnRequestAction({
                 {!manualOnly && (
                   <label>
                     {L("Etikettenquelle", "Label source")}
-                    <select
-                      className="input"
+                    <Select
                       value={manual ? "manual" : "fixture"}
                       onChange={(event) =>
                         setManual(event.currentTarget.value === "manual")
@@ -372,7 +371,7 @@ export function ReturnRequestAction({
                               "Original shipping service",
                             )}
                       </option>
-                    </select>
+                    </Select>
                   </label>
                 )}
                 <ReturnTransport
@@ -382,7 +381,7 @@ export function ReturnRequestAction({
                   L={L}
                 />
               </fieldset>
-              <div className="flex flex-wrap justify-end gap-2">
+              <FormActions>
                 <Button
                   type="button"
                   variant="outline"
@@ -405,7 +404,7 @@ export function ReturnRequestAction({
                       ? copy.retry
                       : copy.save}
                 </Button>
-              </div>
+              </FormActions>
             </form>
           )}
         </Modal>
@@ -470,21 +469,21 @@ function ReturnTransport({
   ];
   return (
     <details className="min-w-0" open={manual || undefined}>
-      <summary className="min-h-11 cursor-pointer py-2">
+      <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-[var(--ods-space-8)]">
         {L("Rücktransport", "Return transport")}
       </summary>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-[var(--ods-space-12)] sm:grid-cols-3">
         {fields.map((field) => (
-          <label key={field.name} className="grid min-w-0 gap-1">
+          <label key={field.name} className="grid min-w-0 gap-[var(--ods-space-4)]">
             {field.label}
             {field.options ? (
-              <select className="input" name={field.name} defaultValue="">
+              <Select name={field.name} defaultValue="">
                 {field.options.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : (
               <Input
                 name={field.name}

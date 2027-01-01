@@ -1,5 +1,6 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { CommerceLifecycleLink } from "@/platform/commerce/lifecycle-link";
 import {
   useEffect,
@@ -12,6 +13,7 @@ import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   Empty,
   Input,
   Loading,
@@ -344,7 +346,7 @@ function ReturnLayout({
   };
   const content = (
     <div className="work-stack min-w-0">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-[var(--ods-space-8)]">
         <h2
           className="min-w-0 font-semibold [overflow-wrap:anywhere]"
           ref={heading}
@@ -357,7 +359,6 @@ function ReturnLayout({
           type="button"
           size="sm"
           variant="outline"
-          className="min-h-11 sm:min-h-9"
           onClick={quick ? openFull : close}
         >
           {quick ? copy.open : copy.back}
@@ -367,7 +368,6 @@ function ReturnLayout({
             type="button"
             size="sm"
             variant="outline"
-            className="min-h-11 sm:min-h-9"
             onClick={close}
           >
             {copy.close}
@@ -377,7 +377,6 @@ function ReturnLayout({
           asChild
           size="sm"
           variant="outline"
-          className="min-h-11 sm:min-h-9"
         >
           <AppLink
             href={shipmentHref(hrefOf("logistics"), record.originShipmentId)}
@@ -471,7 +470,7 @@ function ReturnLayout({
         registeredComponents.has(componentId) ||
         !components[componentId] ? null : (
           <details key={componentId} className="work-stack min-w-0">
-            <summary className="min-h-11 cursor-pointer py-2">{title}</summary>
+            <summary className="min-h-[var(--ods-mobile-touch-target)] cursor-pointer py-[var(--ods-space-8)]">{title}</summary>
             {components[componentId]}
           </details>
         ),
@@ -687,7 +686,6 @@ function ReceiveReturnAction({
         ref={trigger}
         type="button"
         size="sm"
-        className="min-h-11 sm:min-h-9"
         onClick={() => setOpen(true)}
       >
         {copy.receive}
@@ -727,11 +725,11 @@ function ReceiveReturnAction({
             >
               {!legacy &&
                 remaining.map((line) => (
-                  <label key={line.lineId} className="grid gap-1">
+                  <label key={line.lineId} className="grid gap-[var(--ods-space-4)]">
                     <span className="[overflow-wrap:anywhere]">
                       {line.description}
                     </span>
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">
                       {copy.pending}{" "}
                       {number.format(
                         line.requestedQuantity - line.receivedQuantity,
@@ -750,11 +748,11 @@ function ReceiveReturnAction({
                   </label>
                 ))}
               <label className="support-check">
-                <input type="checkbox" name="confirmed" required />
+                <Checkbox name="confirmed" required />
                 {copy.confirmed}
               </label>
             </fieldset>
-            <div className="flex flex-wrap justify-end gap-2">
+            <FormActions>
               <Button
                 type="button"
                 variant="outline"
@@ -770,7 +768,7 @@ function ReceiveReturnAction({
                     ? copy.retry
                     : copy.book}
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Modal>
       )}

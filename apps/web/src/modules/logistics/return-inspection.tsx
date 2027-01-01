@@ -1,11 +1,14 @@
 "use client";
 
+import { FormActions } from "@/platform/ui/layout-patterns";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Input,
   Modal,
+  Select,
   Textarea,
 } from "@/components/ui/primitives";
 import { useWorkspace } from "@/components/workspace-context";
@@ -150,11 +153,11 @@ export function ReturnInspection({
       {pending.length > 0 ? (
         <div className="work-stack min-w-0">
           <h4 className="font-medium">{copy.pending}</h4>
-          <ul className="m-0 list-none space-y-2 p-0">
+          <ul className="m-0 list-none space-y-[var(--ods-space-8)] p-0">
             {pending.map((source) => (
               <li
                 key={source.key}
-                className="grid gap-1 [overflow-wrap:anywhere]"
+                className="grid gap-[var(--ods-space-4)] [overflow-wrap:anywhere]"
               >
                 <span>
                   {source.description ?? copy.unnamed} ·{" "}
@@ -162,7 +165,7 @@ export function ReturnInspection({
                 </span>
                 {source.receivedAt && (
                   <time
-                    className="text-sm text-muted-foreground"
+                    className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground"
                     dateTime={source.receivedAt}
                   >
                     {when(source.receivedAt, locale, project.timezone)}
@@ -173,20 +176,20 @@ export function ReturnInspection({
           </ul>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground">
           {historical ? copy.legacy : copy.empty}
         </p>
       )}
       {history.length > 0 && (
         <div className="work-stack min-w-0">
           <h4 className="font-medium">{copy.recorded}</h4>
-          <ul className="m-0 list-none space-y-3 p-0">
+          <ul className="m-0 list-none space-y-[var(--ods-space-12)] p-0">
             {history.map((entry) => (
-              <li key={entry.id} className="grid gap-1">
+              <li key={entry.id} className="grid gap-[var(--ods-space-4)]">
                 <time dateTime={entry.decidedAt}>
                   {when(entry.decidedAt, locale, project.timezone)}
                 </time>
-                <ul className="m-0 list-none space-y-2 p-0">
+                <ul className="m-0 list-none space-y-[var(--ods-space-8)] p-0">
                   {entry.lines.map((line, index) => {
                     const original = lines.get(line.lineId);
                     return (
@@ -226,20 +229,20 @@ function DecisionSummary({
   number: Intl.NumberFormat;
 }) {
   return (
-    <li className="grid min-w-0 gap-1">
+    <li className="grid min-w-0 gap-[var(--ods-space-4)]">
       <span className="[overflow-wrap:anywhere]">
         {description ?? copy.unnamed} · {number.format(line.quantity)}{" "}
         {unitCode}
       </span>
       {date && (
-        <time className="text-sm text-muted-foreground" dateTime={date.value}>
+        <time className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground" dateTime={date.value}>
           {date.display}
         </time>
       )}
       <span>
         {copy[line.result]} · {copy[line.decision]}
       </span>
-      <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <span className="text-[length:var(--ods-font-size-metadata)] text-muted-foreground [overflow-wrap:anywhere]">
         {line.reason}
       </span>
     </li>
@@ -393,7 +396,6 @@ export function ReturnDispositionAction({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 sm:min-h-9"
         onClick={() => {
           if (!operation.retry) setDrafts([newDecision(sources[0]?.key)]);
           setOpen(true);
@@ -436,7 +438,7 @@ export function ReturnDispositionAction({
                 <h3 ref={review} tabIndex={-1} className="font-semibold">
                   {copy.reviewHeading}
                 </h3>
-                <ul className="m-0 list-none space-y-2 p-0">
+                <ul className="m-0 list-none space-y-[var(--ods-space-8)] p-0">
                   {preview.lines.map((line, index) => {
                     const source = sources.find(
                       ({ key }) => key === sourceKey(line),
@@ -466,7 +468,7 @@ export function ReturnDispositionAction({
                   })}
                 </ul>
                 <label className="support-check">
-                  <input type="checkbox" name="confirmed" required />
+                  <Checkbox name="confirmed" required />
                   {copy.confirmation}
                 </label>
               </fieldset>
@@ -520,7 +522,7 @@ export function ReturnDispositionAction({
                 )}
               </>
             )}
-            <div className="flex flex-wrap justify-end gap-2">
+            <FormActions>
               <Button
                 type="button"
                 variant="outline"
@@ -551,7 +553,7 @@ export function ReturnDispositionAction({
                       ? copy.confirm
                       : copy.review}
               </Button>
-            </div>
+            </FormActions>
           </form>
         </Modal>
       )}
@@ -582,14 +584,14 @@ function DecisionFields({
   const source = sources.find(({ key }) => key === draft.source);
   const noRestock = draft.result !== "good";
   return (
-    <fieldset className="grid min-w-0 gap-3 rounded-md border p-3 sm:grid-cols-2">
-      <legend className="px-1 font-medium">
+    <fieldset className="grid min-w-0 gap-[var(--ods-space-12)] rounded-[var(--ods-radius-control)] border p-[var(--ods-space-12)] sm:grid-cols-2">
+      <legend className="px-[var(--ods-space-4)] font-medium">
         {copy.item} {index}
       </legend>
-      <label className="grid min-w-0 gap-1 sm:col-span-2">
+      <label className="grid min-w-0 gap-[var(--ods-space-4)] sm:col-span-2">
         {copy.receivedLine}
-        <select
-          className="input min-w-0"
+        <Select
+          className="min-w-0"
           aria-label={`${copy.receivedLine} ${index}`}
           value={draft.source}
           onChange={(event) => onChange({ source: event.target.value })}
@@ -603,9 +605,9 @@ function DecisionFields({
               {` · ${number.format(option.availableQuantity)} ${option.unitCode ?? ""}`}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid gap-[var(--ods-space-4)]">
         {copy.quantity}
         <Input
           type="number"
@@ -617,10 +619,9 @@ function DecisionFields({
           required
         />
       </label>
-      <label className="grid gap-1">
+      <label className="grid gap-[var(--ods-space-4)]">
         {copy.result}
-        <select
-          className="input"
+        <Select
           aria-label={`${copy.result} ${index}`}
           value={draft.result}
           onChange={(event) =>
@@ -636,12 +637,11 @@ function DecisionFields({
           <option value="">{copy.choose}</option>
           <option value="good">{copy.good}</option>
           <option value="defective">{copy.defective}</option>
-        </select>
+        </Select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid gap-[var(--ods-space-4)]">
         {copy.decision}
-        <select
-          className="input"
+        <Select
           aria-label={`${copy.decision} ${index}`}
           value={draft.decision}
           onChange={(event) => onChange({ decision: event.target.value })}
@@ -653,9 +653,9 @@ function DecisionFields({
           </option>
           <option value="keep_blocked">{copy.keep_blocked}</option>
           <option value="dispose">{copy.dispose}</option>
-        </select>
+        </Select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid gap-[var(--ods-space-4)]">
         {copy.reason}
         <Textarea
           aria-label={`${copy.reason} ${index}`}
